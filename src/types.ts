@@ -37,6 +37,11 @@ export interface Audit {
   sections: AuditSection[];
   planActionId?: string;
   synced: boolean;
+  secteur?: string;
+  chantier?: string;
+  personnesRencontrees?: string;
+  objetVisite?: string;
+  typeTravaux?: string;
 }
 
 export interface Anomaly {

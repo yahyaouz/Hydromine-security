@@ -332,23 +332,75 @@ export const generateMonthlyHSEReport = (
 
 export const generateAuditPDF = (data: Audit) => {
   const doc = new jsPDF();
-  addHeader(doc, `AUDIT DE CONFORMITÉ MINIÈRE - ${data.site}`);
-  doc.setFontSize(10);
-  doc.text(`Auditeur: ${data.auditeur} | Date: ${new Date(data.date).toLocaleDateString()}`, 14, 70);
-  doc.text(`Score Final: ${data.score}%`, 160, 70);
-  let currentY = 85;
-  data.sections.forEach(section => {
-    autoTable(doc, {
-      startY: currentY,
-      head: [[{ content: section.title, colSpan: 2 }]],
-      body: section.items.map(p => [p.label, p.conforme ? 'CONFORME' : 'NON CONFORME']),
-      headStyles: { fillColor: [16, 91, 216] },
-      styles: { fontSize: 8 }
-    });
-    currentY = (doc as any).lastAutoTable.finalY + 10;
-    if (currentY > 260) { doc.addPage(); currentY = 20; }
+  addHeader(doc, `Visite effectué par l’animateur de sécurité`, true);
+  
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  
+  const metadata = [
+    ['Animateur :', data.auditeur],
+    ['Secteur :', data.secteur || 'SMI - Fond de Mine'],
+    ['Chantiers :', data.chantier || 'Tout Site'],
+    ['Personnes rencontrées :', data.personnesRencontrees || 'Équipe de poste'],
+    ['Objet de visite :', data.objetVisite || 'Audit de Conformité et Sensibilisation'],
+    ['Type de travaux :', data.typeTravaux || 'Opérations minières']
+  ];
+  
+  autoTable(doc, {
+    startY: 65,
+    body: metadata,
+    theme: 'plain',
+    styles: { fontSize: 8.5, cellPadding: 1.5, textColor: [30, 41, 59] },
+    columnStyles: {
+      0: { fontStyle: 'bold', cellWidth: 45 },
+      1: { fontStyle: 'normal' }
+    }
   });
-  doc.save(`Audit_${data.site}_${(data.id || 'err').slice(0,5)}.pdf`);
+
+  let currentY = (doc as any).lastAutoTable.finalY + 8;
+  
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.text('Etat des chantiers :', 14, currentY);
+  
+  currentY += 4;
+  
+  const tableRows: any[] = [];
+  data.sections.forEach(section => {
+    tableRows.push([
+      { content: section.title, colSpan: 4, styles: { fillColor: [248, 250, 252], fontStyle: 'bold', textColor: [15, 23, 42], fontSize: 8.5 } }
+    ]);
+    
+    section.items.forEach(item => {
+      const ouiValue = item.conforme ? (item.commentaire || 'OUI') : '';
+      const nonValue = !item.conforme ? (item.commentaire || 'NON') : '';
+      tableRows.push([
+        data.chantier || 'Chantier',
+        item.label,
+        ouiValue,
+        nonValue
+      ]);
+    });
+  });
+  
+  autoTable(doc, {
+    startY: currentY,
+    head: [['Chantier', 'Contrôle', 'OUI', 'NON']],
+    body: tableRows,
+    headStyles: { fillColor: [14, 165, 233], textColor: [255, 255, 255], fontStyle: 'bold' },
+    styles: { fontSize: 8, cellPadding: 2, textColor: [15, 23, 42] },
+    columnStyles: {
+      0: { cellWidth: 25 },
+      1: { cellWidth: 55 },
+      2: { cellWidth: 55 },
+      3: { cellWidth: 55 }
+    },
+    didDrawPage: (data) => {
+      // Avoid table overlapping if multi-page
+    }
+  });
+  
+  doc.save(`Audit_${data.site}_${data.secteur || 'Fond'}_${data.chantier || 'Site'}.pdf`);
 };
 
 export const generateAnomalyPDF = (data: Anomaly) => {

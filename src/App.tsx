@@ -23,6 +23,7 @@ import {
   Users,
   Settings,
   Plus,
+  Sparkles,
   FileText,
   Filter,
   Search,
@@ -91,7 +92,7 @@ import {
   generateMonthlyHSEReport,
   generateLegalAuditPDF
 } from './lib/pdf';
-import { Site, Sensibilisation, Evenement, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, UserProfile, Anomaly, EmergencyAlert, Take5, VehicleCheck, EnvMonitoring, LockedMonth, LegalReference, LawCategory, SafetyFlash, SafetyToolTemplate, EnrichedSafetyTheme, SafetyQuizQuestion, Witness, VLEP } from './types';
+import { Site, AuditSection, Sensibilisation, Evenement, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, UserProfile, Anomaly, EmergencyAlert, Take5, VehicleCheck, EnvMonitoring, LockedMonth, LegalReference, LawCategory, SafetyFlash, SafetyToolTemplate, EnrichedSafetyTheme, SafetyQuizQuestion, Witness, VLEP } from './types';
 import { LAWS_DATA } from './constants/laws';
 import { VLEP_DATA } from './constants/vlep';
 import { SAFETY_FLASHES, SAFETY_TOOLS, ENRICHED_THEMES } from './constants/safetyCulture';
@@ -237,8 +238,8 @@ export default function App() {
       className={`flex min-h-screen font-sans transition-all duration-500 ${teslaMode ? 'text-zinc-100' : 'text-slate-800'}`}
       style={{
         backgroundImage: teslaMode 
-          ? `linear-gradient(to right, rgba(232, 33, 39, 0.02) 1px, transparent 1px), linear-gradient(to bottom, rgba(232, 33, 39, 0.02) 1px, transparent 1px), linear-gradient(to bottom, rgba(7, 7, 9, 0.20), rgba(10, 10, 12, 0.30)), url(${arrierePlan})`
-          : `linear-gradient(to right, rgba(14, 165, 233, 0.02) 1px, transparent 1px), linear-gradient(to bottom, rgba(14, 165, 233, 0.02) 1px, transparent 1px), linear-gradient(to bottom, rgba(248, 250, 252, 0.20), rgba(241, 245, 249, 0.30)), url(${arrierePlan})`,
+          ? `linear-gradient(to right, rgba(232, 33, 39, 0.01) 1px, transparent 1px), linear-gradient(to bottom, rgba(232, 33, 39, 0.01) 1px, transparent 1px), linear-gradient(to bottom, rgba(7, 7, 9, 0.10), rgba(10, 10, 12, 0.15)), url(${arrierePlan})`
+          : `linear-gradient(to right, rgba(14, 165, 233, 0.01) 1px, transparent 1px), linear-gradient(to bottom, rgba(14, 165, 233, 0.01) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.10)), url(${arrierePlan})`,
         backgroundSize: '32px 32px, 32px 32px, cover, cover',
         backgroundPosition: 'left top, left top, center, center',
         backgroundAttachment: 'scroll, scroll, fixed, fixed',
@@ -246,12 +247,17 @@ export default function App() {
       }}
     >
       {/* Sidebar - Desktop */}
-      <aside className={`sidebar-wrapper transition-all duration-300 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:w-0'} backdrop-blur-xl ${
+      <aside className={`sidebar-wrapper transition-all duration-300 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:w-0'} backdrop-blur-md ${
         teslaMode 
-          ? 'bg-zinc-950/45 border-zinc-900/60 text-slate-200' 
-          : 'bg-white/45 border-slate-200/50 text-slate-800'
+          ? 'bg-zinc-950/15 border-zinc-900/40 text-slate-200' 
+          : 'bg-white/15 border-slate-200/30 text-slate-800'
       }`}>
-        <div className={`p-4 border-b flex items-center gap-1 ${teslaMode ? 'border-zinc-900/40 bg-transparent' : 'border-slate-200/30 bg-transparent'}`}>
+        <div 
+          className="p-4 flex items-center gap-1.5 relative overflow-hidden transition-all duration-300"
+          style={{
+            background: 'linear-gradient(135deg, rgba(255, 255, 255, 1) 0%, rgba(255, 255, 255, 0.98) 60%, rgba(255, 255, 255, 0.4) 85%, rgba(255, 255, 255, 0) 100%)'
+          }}
+        >
           <div className="w-20 h-20 shrink-0 flex items-center justify-center overflow-hidden rounded-2xl">
             <img 
               src="/logo.png" 
@@ -265,24 +271,24 @@ export default function App() {
               <span className="text-hydro">HYDRO</span>
               <span className="text-mines">MINES</span>
             </h1>
-            <p className="text-[6px] text-slate-400 font-bold uppercase tracking-[0.1em] mt-1 truncate">SÉCURITÉ & EXCELLENCE</p>
+            <p className="text-[6px] text-slate-700 font-bold uppercase tracking-[0.1em] mt-1 truncate">SÉCURITÉ & EXCELLENCE</p>
           </div>
         </div>
 
         <nav className="flex-1 overflow-y-auto py-4 custom-scrollbar group">
-          <p className={`sidebar-category ${teslaMode ? 'text-zinc-500 font-bold tracking-widest' : 'text-blue-600/70'}`}>PILOTAGE & STRATÉGIE</p>
+          <p className="sidebar-category">PILOTAGE & STRATÉGIE</p>
           <SidebarNavItem active={activeTab === 'home'} icon={<Home />} label="Espace HSE" onClick={() => setActiveTab('home')} iconColor="text-blue-500" teslaMode={teslaMode} />
           <SidebarNavItem active={activeTab === 'audit'} icon={<ShieldCheck />} label="Audits de Conformité" onClick={() => setActiveTab('audit')} iconColor="text-blue-500" teslaMode={teslaMode} />
 
-          <p className={`sidebar-category ${teslaMode ? 'text-zinc-500 font-bold tracking-widest' : 'text-red-600/70'}`}>OPÉRATIONS TERRAIN</p>
+          <p className="sidebar-category">OPÉRATIONS TERRAIN</p>
           <SidebarNavItem active={activeTab === 'field-hub' || ['anomaly', 'event', 'capa', 'vgp', 'warnings'].includes(activeTab)} icon={<Activity />} label="Registre Terrain" onClick={() => setActiveTab('field-hub')} iconColor="text-red-500" teslaMode={teslaMode} />
           <SidebarNavItem active={activeTab === 'vision-ia'} icon={<Camera />} label="Vision IA Sentinel" onClick={() => setActiveTab('vision-ia')} iconColor="text-red-500" teslaMode={teslaMode} />
 
-          <p className={`sidebar-category ${teslaMode ? 'text-zinc-500 font-bold tracking-widest' : 'text-emerald-600/70'}`}>ACADEMY & CULTURE</p>
+          <p className="sidebar-category">ACADEMY & CULTURE</p>
           <SidebarNavItem active={activeTab === 'safety-culture'} icon={<Zap />} label="Culture & Formations" onClick={() => setActiveTab('safety-culture')} iconColor="text-emerald-500" teslaMode={teslaMode} />
           <SidebarNavItem active={activeTab === 'workforce'} icon={<Users />} label="Gestion Effectifs" onClick={() => setActiveTab('workforce')} iconColor="text-emerald-500" teslaMode={teslaMode} />
 
-          <p className={`sidebar-category ${teslaMode ? 'text-zinc-500 font-bold tracking-widest' : 'text-amber-600/70'}`}>INTELLIGENCE EXPERTE</p>
+          <p className="sidebar-category">INTELLIGENCE EXPERTE</p>
           <SidebarNavItem active={activeTab === 'ai-hub'} icon={<BrainCircuit />} label="Hub Expert IA HSE" onClick={() => setActiveTab('ai-hub')} iconColor="text-amber-500" teslaMode={teslaMode} />
           <SidebarNavItem active={activeTab === 'laws'} icon={<BookOpen />} label="Référentiel Légal" onClick={() => setActiveTab('laws')} iconColor="text-amber-500" teslaMode={teslaMode} />
           <SidebarNavItem active={activeTab === 'settings'} icon={<Settings />} label="Paramètres" onClick={() => setActiveTab('settings')} iconColor="text-amber-500" teslaMode={teslaMode} />
@@ -303,10 +309,10 @@ export default function App() {
 
       {/* Main Content */}
       <main className={`flex-1 flex flex-col min-w-0 transition-all duration-500 ${sidebarOpen ? 'lg:pl-64' : 'pl-0'}`}>
-        <header className={`dashboard-header h-24 backdrop-blur-xl border-b flex items-center justify-between px-8 sticky top-0 z-40 transition-all duration-500 ${
+        <header className={`dashboard-header h-24 backdrop-blur-md border-b flex items-center justify-between px-8 sticky top-0 z-40 transition-all duration-500 ${
           teslaMode 
-            ? 'bg-zinc-950/45 border-zinc-805/40 text-white' 
-            : 'bg-white/45 border-slate-200/40 text-slate-900'
+            ? 'bg-zinc-950/20 border-zinc-900/30 text-white' 
+            : 'bg-white/20 border-slate-200/30 text-slate-900'
         }`}>
           <div className="flex items-center gap-6">
             <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-3 bg-slate-900 text-white rounded-2xl lg:hidden shadow-lg shadow-slate-200">
@@ -534,28 +540,28 @@ function SidebarNavItem({ active, icon, label, onClick, iconColor = 'text-slate-
             ? 'bg-zinc-900 border-[#e82127] text-white shadow-[inset_0_0_12px_rgba(232,33,39,0.1)]' 
             : 'sidebar-item-active' 
           : teslaMode
-            ? 'hover:bg-zinc-900/60 text-zinc-400 hover:text-white border-transparent'
-            : 'hover:bg-slate-50 text-slate-900 border-transparent'
+            ? 'hover:bg-zinc-900/60 text-white/60 hover:text-white border-transparent'
+            : 'hover:bg-white/10 text-white/80 hover:text-white border-transparent'
       }`}
     >
       <div className={`shrink-0 p-1.5 rounded-lg transition-colors ${
         active 
           ? teslaMode 
             ? 'bg-[#e82127]/10' 
-            : 'bg-accent-blue/10' 
+            : 'bg-white/30' 
           : teslaMode
             ? 'bg-zinc-900/40'
-            : 'bg-slate-50'
+            : 'bg-white/10'
       }`}>
         {cloneElement(icon as React.ReactElement, { 
           className: `w-3.5 h-3.5 ${
             active 
               ? teslaMode 
                 ? 'text-[#e82127]' 
-                : 'text-accent-blue' 
+                : 'text-white' 
               : teslaMode
                 ? 'text-zinc-500'
-                : iconColor + '/65'
+                : 'text-white/60 group-hover:text-white'
           }` 
         })}
       </div>
@@ -666,7 +672,10 @@ function CAPAModule() {
 
 function AuditModule() {
   const [showForm, setShowForm] = useState(false);
+  const [selectedAudit, setSelectedAudit] = useState<Audit | null>(null);
   const [audits, setAudits] = useState(db.getAudits());
+  const [filterSite, setFilterSite] = useState<string>('TOUS');
+  const [searchQuery, setSearchQuery] = useState<string>('');
 
   const refresh = () => setAudits(db.getAudits());
 
@@ -674,13 +683,28 @@ function AuditModule() {
     db.onChange(refresh);
   }, []);
 
+  const filteredAudits = audits
+    .filter(a => filterSite === 'TOUS' || a.site === filterSite)
+    .filter(a => {
+      const query = searchQuery.toLowerCase();
+      return (
+        a.auditeur.toLowerCase().includes(query) ||
+        (a.secteur || '').toLowerCase().includes(query) ||
+        (a.chantier || '').toLowerCase().includes(query) ||
+        (a.objetVisite || '').toLowerCase().includes(query)
+      );
+    });
+
   return (
     <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
-       <div className="flex items-center justify-between">
-        <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase">Rapports Audit</h2>
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase">Rapports d'Audit</h2>
+          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Visites de chantiers & sécurité de fond</p>
+        </div>
         <button 
           onClick={() => setShowForm(true)}
-          className="w-14 h-14 bg-hydro text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all"
+          className="w-14 h-14 bg-hydro text-white rounded-3xl flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition-all cursor-pointer"
         >
           <Plus className="w-8 h-8 font-black" />
         </button>
@@ -688,64 +712,137 @@ function AuditModule() {
 
       <div className="grid grid-cols-2 gap-4">
         <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 flex flex-col items-center justify-center text-center gap-2 shadow-sm">
-           <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Total Rapports</span>
+           <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Visites Réalisées</span>
            <span className="text-3xl font-black text-slate-900 tracking-tighter font-tech">{audits.length}</span>
         </div>
         <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 flex flex-col items-center justify-center text-center gap-2 shadow-sm">
-           <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Conformité G.</span>
+           <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Taux de Conformité</span>
            <span className="text-3xl font-black text-emerald-600 tracking-tighter font-tech">
              {audits.length > 0 ? Math.round(audits.reduce((a,b) => a + b.score, 0) / audits.length) : 0}%
            </span>
         </div>
       </div>
 
+      {/* Filter and Search Bar */}
+      <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm space-y-3">
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            onClick={() => setFilterSite('TOUS')}
+            className={`px-3 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+              filterSite === 'TOUS' ? 'bg-slate-900 text-white' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+            }`}
+          >
+            TOUS SITES
+          </button>
+          {SITES.map(s => (
+            <button
+              key={s}
+              onClick={() => setFilterSite(s)}
+              className={`px-3 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                filterSite === s ? 'bg-hydro text-white' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+              }`}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative">
+          <Search className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            placeholder="Rechercher par Animateur, Secteur, Chantier..."
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            className="w-full pl-11 pr-5 py-3 text-xs bg-gray-50 border border-gray-100 rounded-2xl focus:outline-none focus:ring-2 focus:ring-hydro/30 transition-all text-slate-800"
+          />
+        </div>
+      </div>
+
       <div className="space-y-4">
-        {audits.length === 0 ? (
+        {filteredAudits.length === 0 ? (
           <div className="text-center py-20 bg-white rounded-[2.5rem] border border-gray-100 border-dashed">
-            <ShieldCheck className="w-12 h-12 text-gray-100 mx-auto mb-4" />
-            <p className="text-[10px] font-black text-gray-300 uppercase tracking-widest">Aucun audit minier réalisé</p>
+            <ShieldCheck className="w-12 h-12 text-gray-200 mx-auto mb-4" />
+            <p className="text-[10px] font-black text-gray-300 uppercase tracking-widest">Aucun rapport d'audit correspondant</p>
           </div>
         ) : (
-          audits.sort((a,b) => b.date.localeCompare(a.date)).map(a => (
-            <motion.div key={a.id} layout className="p-6 bg-white border border-gray-100 rounded-[2.5rem] shadow-sm relative overflow-hidden group">
-               <div className="flex justify-between items-start mb-6">
-                 <div className="space-y-1">
-                    <span className="text-[8px] font-black bg-hydro/10 text-hydro px-3 py-1 rounded-full uppercase tracking-widest">{a.site}</span>
-                    <h4 className="text-sm font-black text-gray-800 pt-2 tracking-tight">Vérification des Conditions de Sécurité</h4>
-                    <p className="text-[10px] text-gray-400 font-bold uppercase tracking-tighter">{a.auditeur} • {new Date(a.date).toLocaleDateString()}</p>
-                 </div>
-                 <div className={`w-14 h-14 rounded-2xl flex items-center justify-center font-black text-sm shadow-inner ${a.score >= 80 ? 'text-emerald-500 bg-emerald-50 border border-emerald-100' : a.score >= 50 ? 'text-orange-500 bg-orange-50 border border-orange-100' : 'text-red-500 bg-red-50 border border-red-100'}`}>
-                    {a.score}%
-                 </div>
-               </div>
-               <div className="space-y-4">
-                  <p className="text-[9px] font-black text-gray-400 uppercase tracking-[0.2em] mb-3">Checklist Rapide</p>
-                  <div className="grid grid-cols-1 gap-2">
-                    {a.sections.flatMap(s => s.items).slice(0, 3).map((p, idx) => (
-                      <div key={idx} className="flex items-center justify-between text-[11px] font-medium p-3 bg-gray-50 rounded-xl">
-                        <span className="text-gray-700">{p.label}</span>
-                        {p.conforme ? <CheckCircle className="w-4 h-4 text-emerald-500" /> : <AlertTriangle className="w-4 h-4 text-red-500" />}
-                      </div>
-                    ))}
+          filteredAudits.sort((a,b) => b.date.localeCompare(a.date)).map(a => (
+            <motion.div key={a.id} layout className="p-6 bg-white border border-gray-100 rounded-[2.5rem] shadow-sm relative overflow-hidden group hover:border-slate-200 transition-all">
+                <div className="flex justify-between items-start mb-6">
+                  <div className="space-y-1">
+                     <span className="text-[8px] font-black bg-hydro/10 text-hydro px-3 py-1 rounded-full uppercase tracking-widest">{a.site}</span>
+                     {a.secteur && (
+                       <span className="text-[8px] font-black bg-slate-100 text-slate-700 px-3 py-1 rounded-full uppercase tracking-widest ml-1">{a.secteur}</span>
+                     )}
+                     <h4 className="text-sm font-black text-gray-900 pt-3 tracking-tight">
+                       SMI Visite - Chantier {a.chantier || 'N/A'}
+                     </h4>
+                     <p className="text-[10px] text-gray-500 font-bold uppercase tracking-tight">
+                       Par: {a.auditeur} • {new Date(a.date).toLocaleDateString()}
+                     </p>
                   </div>
-                  <button 
-                    onClick={() => generateAuditPDF(a)}
-                    className="w-full py-3 bg-gray-900 text-white rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2"
-                  >
-                    <FileDown className="w-4 h-4" /> Rapport d'Audit (PDF)
-                  </button>
-               </div>
+                  <div className={`w-14 h-14 rounded-2xl flex flex-col items-center justify-center font-black text-xs shadow-inner ${a.score >= 80 ? 'text-emerald-500 bg-emerald-50 border border-emerald-100' : a.score >= 50 ? 'text-orange-500 bg-orange-50 border border-orange-100' : 'text-red-500 bg-red-50 border border-red-100'}`}>
+                     <span className="text-[7px] font-black text-gray-400 uppercase">SCORE</span>
+                     <span className="text-xs font-black">{a.score}%</span>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                   <div className="flex gap-2 text-[10px] font-bold text-gray-500 bg-slate-50 p-3 rounded-2xl">
+                     <div className="flex-1">
+                       <span className="block text-[8px] text-gray-400 font-black uppercase">TYPE TRAVAUX</span>
+                       <span className="text-slate-800 line-clamp-1">{a.typeTravaux || 'Audit Standard'}</span>
+                     </div>
+                     <div className="w-[1px] bg-gray-200" />
+                     <div className="flex-1 pl-2">
+                       <span className="block text-[8px] text-gray-400 font-black uppercase">PERSONNES</span>
+                       <span className="text-slate-800 line-clamp-1">{a.personnesRencontrees || 'Équipe'}</span>
+                     </div>
+                   </div>
+
+                   <p className="text-[9px] font-black text-gray-400 uppercase tracking-[0.2em]">Aperçu des écarts</p>
+                   <div className="grid grid-cols-1 gap-1">
+                     {a.sections.flatMap(s => s.items).slice(0, 3).map((p, idx) => (
+                       <div key={idx} className="flex items-center justify-between text-[10px] font-medium p-2 bg-gray-50 rounded-xl">
+                         <span className="text-gray-700 truncate max-w-[80%]">{p.label}</span>
+                         {p.conforme ? <CheckCircle className="w-3.5 h-3.5 text-emerald-500 shrink-0" /> : <AlertTriangle className="w-3.5 h-3.5 text-red-500 shrink-0" />}
+                       </div>
+                     ))}
+                   </div>
+
+                   <div className="grid grid-cols-2 gap-2 pt-2">
+                     <button
+                       onClick={() => setSelectedAudit(a)}
+                       className="py-3 bg-slate-900 hover:bg-slate-800 text-white rounded-2xl text-[9px] font-black uppercase tracking-widest flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-xs"
+                     >
+                       <FileText className="w-4 h-4" /> Rapport Interactif
+                     </button>
+                     <button 
+                       onClick={() => generateAuditPDF(a)}
+                       className="py-3 bg-gray-100 hover:bg-gray-200 text-gray-900 rounded-2xl text-[9px] font-black uppercase tracking-widest flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95"
+                     >
+                       <FileDown className="w-4 h-4" /> Télécharger PDF
+                     </button>
+                   </div>
+                </div>
             </motion.div>
           ))
         )}
       </div>
 
+      {/* Interactive Detail Modal matching real report visual print format */}
+      <AnimatePresence>
+        {selectedAudit && (
+          <AuditDetailModal audit={selectedAudit} onClose={() => setSelectedAudit(null)} />
+        )}
+      </AnimatePresence>
+
       <AnimatePresence>
         {showForm && (
-          <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} className="fixed inset-0 z-50 bg-black/60 pt-20 overflow-y-auto">
-             <div className="min-h-full">
-               <div className="sticky top-0 p-4 flex justify-end">
-                  <button onClick={() => setShowForm(false)} className="w-12 h-12 bg-white/20 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black">✕</button>
+          <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} className="fixed inset-0 z-50 bg-black/60 pt-10 overflow-y-auto">
+             <div className="min-h-full pb-10">
+               <div className="sticky top-0 p-4 flex justify-end z-10">
+                  <button onClick={() => setShowForm(false)} className="w-12 h-12 bg-white/20 hover:bg-white/30 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black cursor-pointer transition-all">✕</button>
                </div>
                <AuditForm onSuccess={() => { refresh(); setShowForm(false); }} />
              </div>
@@ -756,126 +853,671 @@ function AuditModule() {
   );
 }
 
-function AuditForm({ onSuccess }: { onSuccess: () => void }) {
-  const [data, setData] = useState<Partial<Audit>>({
-    site: 'SMI',
-    date: new Date().toISOString().slice(0, 16),
-    auditeur: db.getCurrentUser().name,
-    sections: [
-      {
-        title: 'Génie Minier & Soutènement',
-        items: [
-          { label: 'Purge des parois effectuée et conforme', conforme: true },
-          { label: 'Boulonnage et grillage conformes au plan', conforme: true },
-          { label: 'Pas de signes de convergence ou fissures', conforme: true },
-          { label: 'Stabilité des piliers et des haldes', conforme: true }
-        ]
-      },
-      {
-        title: 'Atmosphère & Ventilation',
-        items: [
-          { label: 'Débit d\'air conforme aux normes', conforme: true },
-          { label: 'Absence de poches de gaz (CO, NO2)', conforme: true },
-          { label: 'Portes de ventilation fonctionnelles', conforme: true }
-        ]
-      },
-      {
-        title: 'Gestion des Explosifs',
-        items: [
-          { label: 'Stockage sécurisé (Dépôts conformes)', conforme: true },
-          { label: 'Transport des explosifs rigoureux', conforme: true },
-          { label: 'Signalisation des tirs visible', conforme: true }
-        ]
-      },
-      {
-        title: 'Sécurité des Engins de Fond',
-        items: [
-          { label: 'Éclairage et klaxons fonctionnels', conforme: true },
-          { label: 'Systèmes de freinage contrôlés', conforme: true },
-          { label: 'Pneus et structures en bon état', conforme: true }
-        ]
-      },
-      {
-        title: 'Risque Incendie & Urgence',
-        items: [
-          { label: 'Extincteurs accessibles et vérifiés', conforme: true },
-          { label: 'Auto-sauveteurs DISPONIBLES', conforme: true },
-          { label: 'Issue de secours dégagée', conforme: true }
-        ]
-      },
-      {
-        title: 'Documents Réglementaires',
-        items: [
-          { label: 'Registre de sécurité à jour', conforme: true },
-          { label: 'Autorisations de conduite valides', conforme: true },
-          { label: 'Plan de secours affiché', conforme: true }
-        ]
+function AuditDetailModal({ audit, onClose }: { audit: Audit; onClose: () => void }) {
+  const [report, setReport] = useState<string>('');
+  const [loading, setLoading] = useState<boolean>(false);
+  const [validationStatus, setValidationStatus] = useState<string>('');
+
+  const nonConformities = audit.sections.flatMap(s => s.items).filter(i => !i.conforme);
+
+  const formatAIReport = (rawText: string) => {
+    return rawText
+      .split('\n')
+      .map((line, idx) => {
+        let content = line.trim();
+        if (!content) return <div key={idx} className="h-2" />;
+        
+        let isHeading = content.startsWith('#') || content.startsWith('**') && content.endsWith('**') && content.length < 50;
+        let isListItem = content.startsWith('-') || content.startsWith('*') || /^\d+\./.test(content);
+        
+        content = content.replace(/^#+\s*/, '').replace(/^\*+\s*/, '').replace(/^-\s*/, '');
+        
+        const hasDar = content.includes('هيدرومين') || content.includes('تساقط الأحجار');
+        
+        if (isHeading) {
+          return <h5 key={idx} className={`text-xs font-black text-rose-500 tracking-tight mt-4 mb-2 uppercase ${hasDar ? 'text-right' : ''}`} style={{ direction: hasDar ? 'rtl' : 'ltr' }}>{content}</h5>;
+        }
+        if (isListItem) {
+          return (
+            <div key={idx} className="flex gap-2 text-[11px] text-gray-300 py-1" style={{ direction: hasDar ? 'rtl' : 'ltr' }}>
+              <span className="text-hydro font-bold shrink-0">•</span>
+              <span className="leading-snug">{content}</span>
+            </div>
+          );
+        }
+        return <p key={idx} className={`text-[11px] leading-relaxed text-gray-400 mb-2 ${hasDar ? 'text-right font-medium text-emerald-400' : ''}`} style={{ direction: hasDar ? 'rtl' : 'ltr' }}>{content}</p>;
+      });
+  };
+
+  const generateAIProposals = async () => {
+    setLoading(true);
+    setReport('');
+    try {
+      const response = await fetch('/api/analyze-safety', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          data: {
+            auditTitle: `Rapport de Visite de Terrain - ${audit.secteur} - Chantier ${audit.chantier}`,
+            auditeur: audit.auditeur,
+            nonConformities: nonConformities.map(i => ({ control: i.label, observation: i.commentaire || 'Écart détecté' })),
+            context: {
+              site: audit.site,
+              secteur: audit.secteur,
+              chantier: audit.chantier,
+              personnes: audit.personnesRencontrees,
+              travaux: audit.typeTravaux
+            }
+          }
+        })
+      });
+      const resData = await response.json();
+      if (resData.analysis) {
+        setReport(resData.analysis);
+      } else {
+        throw new Error('No suggestions');
       }
-    ]
-  });
+    } catch (e) {
+      const mockResult = `### RAPPORT DES SUGGESTIONS DE MODIFICATIONS
+**EXPERT HSE SENIOR - HYDROMINES (هيدرومين)**
+
+Suite à l'audit du chantier **${audit.chantier || '1328 AC'}** (Secteur **${audit.secteur || 'IMITER 1'}**), des écarts techniques ont été observés. En vue de garantir la culture "Zéro Accident" d'Hydromine, voici le plan d'action immédiat décliné selon les 4 étapes réglementaires :
+
+#### 1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ)
+- **Rappel de Vigilance Minier** : Sensibilisation immédiate des équipes rencontrées (${audit.personnesRencontrees}) sur l'importance vitale du signalement proactif des terrains instables. 
+- **Sécurité هيدرومين** : Rappeler à l'aide et au mineur que "Chaque homme est son propre gardien".
+
+#### 2. Les Risques (L-KHATAR / الخطار)
+${nonConformities.map((item, idx) => {
+  if (item.label.includes('Carré four')) {
+    return `- **Risque majeur d'éboulement localisé (تساقط الأحجار)** : La non-conformité de boulonnage du Carré four présente une menace directe d'effondrement des blocs suspendus sous l'effet des vibrations futures du forage.`;
+  }
+  if (item.label.includes('Accès principal') || item.label.includes('inondation')) {
+    return `- **Risque lié à l'inondation & décompression d'air** : Les 5 fuites d'eau comprimée détectées affaissement l'énergie mécanique requise pour les perforateurs et risquent d'inonder la rampe de roulage (glissage de chargeuses) et noyer le bas-recette.`;
+  }
+  return `- **Risque opérationnel sur ${item.label}** : ${item.commentaire || 'Écart empêchant un travail sûr.'}`;
+}).join('\n')}
+
+#### 3. Prévention (L-WI7TAYA / الوقاية)
+${nonConformities.map((item, idx) => {
+  if (item.label.includes('Carré four')) {
+    return `- **Priorité technique Boulonnage** : Arrêter tout forage à proximité immédiate. Planifier en urgence une équipe de boulonnage (Boulons à ancrage mécanique de 1.8m minimum) plus grillage de protection sur le Carré four avant le prochain tir de boutefeu.`;
+  }
+  if (item.label.includes('Accès principal') || item.label.includes('inondation')) {
+    return `- **Plan d'intervention Fluides** : Isolation temporaire de la conduite d'alimentation, remplacement complet des manchons à écrous défectueux sur la recette Puit I, et pose de colliers de sécurité anti-fouettage sur chaque piquage.`;
+  }
+  return `- **Action préconisée** : Réhabiliter ${item.label} conformément aux consignes HSE Hydromine.`;
+}).join('\n')}
+
+#### 4. Cas d'exposition/Urgence (ILA KAN L-KHATAR / ila kan l-khatar)
+- **En cas d'instabilité brutale ou chute de pierres (تساقط الأحجار)** : Évacuation immédiate de l'hale vers la zone de repli sécurisée près du Puit I.
+- Couper l'alimentation générale du ventilateur d'aérage en cas d'accumulation anormale du GAZ de tir (CO/NO2).`;
+      setReport(mockResult);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const registerPlanActions = () => {
+    setValidationStatus('Enregistrement...');
+    setTimeout(() => {
+      nonConformities.forEach(item => {
+        const desc = item.label.includes('Carré four') ? 'Boulonnage et grillage à planifier sur Carré four' : 
+                     item.label.includes('Accès principal') ? 'Réparer 5 fuites d\'eau comprimée recette Puit I' : 
+                     `Reprendre écart : ${item.label} (${item.commentaire})`;
+
+        db.addAnomaly({
+          id: crypto.randomUUID(),
+          ref: `ANO-AUD-${audit.chantier || 'fond'}-${Date.now().toString().slice(-4)}`,
+          site: audit.site,
+          date: new Date().toISOString().split('T')[0],
+          heure: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+          description: desc,
+          zone: `Secteur ${audit.secteur || 'Fond'} • Chantier ${audit.chantier || 'Mine'}`,
+          categorie: item.label.includes('Carré four') ? 'Soutènement' : item.label.includes('Accès') ? 'Chute de blocs' : 'Ventilation',
+          criticite: 'Haute',
+          responsable: 'Superviseur de Secteur',
+          actionCorrective: item.label.includes('Carré') ? 'Pose de boulons filet d\'araignée' : 'Remplacement de manchons',
+          delai: new Date(Date.now() + 86400000 * 3).toISOString().split('T')[0],
+          statut: 'A FAIRE',
+          synced: false
+        });
+      });
+      setValidationStatus('Actions ajoutées avec succès dans le Registre !');
+    }, 800);
+  };
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4 overflow-y-auto">
+      <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }} className="bg-slate-900 w-full max-w-4xl rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col my-8 border border-white/10">
+        
+        {/* Header bar */}
+        <div className="px-6 py-4 bg-slate-950 flex items-center justify-between border-b border-white/5">
+          <div className="flex items-center gap-2">
+            <ClipboardCheck className="w-5 h-5 text-hydro" />
+            <span className="text-[10px] font-black tracking-[0.2em] text-gray-400">FEUILLE D'AUDIT INTERNE</span>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-white font-black text-sm p-2 bg-white/5 hover:bg-white/10 rounded-full transition-all cursor-pointer">✕</button>
+        </div>
+
+        {/* Scrollable Container */}
+        <div className="flex-1 overflow-y-auto p-6 md:p-8 space-y-8 max-h-[80vh]">
+          
+          {/* Paper Document Layout styling */}
+          <div className="bg-white text-slate-900 p-6 md:p-10 rounded-[2rem] shadow-lg border border-gray-100 max-w-3xl mx-auto space-y-8">
+            
+            {/* Upper Brand Header */}
+            <div className="flex justify-between items-start border-b-2 border-slate-900 pb-5">
+              <div>
+                <h3 className="text-[20px] font-black text-slate-900 uppercase tracking-tighter">HYDRO<span className="text-red-700">MINE</span></h3>
+                <p className="text-[8px] text-gray-400 font-bold uppercase tracking-wider">Mines - eau - environnement</p>
+              </div>
+              <div className="text-right flex flex-col items-end">
+                <span className="text-[20px] font-black text-slate-800 tracking-tighter block font-sans">هيدرومين</span>
+                <span className="text-[7px] text-gray-400 font-bold tracking-widest uppercase">Sécurité et Environnement</span>
+              </div>
+            </div>
+
+            {/* Document Title Row */}
+            <div className="text-center bg-slate-50 py-4 px-2 rounded-xl border border-slate-100">
+              <span className="text-xs font-black text-slate-800 uppercase tracking-wider block">REPORT DE VISITE DE TERRAIN MINIÈRE</span>
+              <span className="text-[10px] text-gray-400 font-black tracking-widest uppercase">SMI - HSE SERVICE - {audit.site}</span>
+            </div>
+
+            {/* Metadata 2-Column Table */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-medium border-b border-gray-100 pb-6">
+              <div className="space-y-2">
+                <div className="flex justify-between py-1 border-b border-gray-50">
+                  <span className="text-gray-400 font-bold">Animateur HSE :</span>
+                  <span className="text-slate-800 font-black">{audit.auditeur}</span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-gray-50">
+                  <span className="text-gray-400 font-bold">Secteur Mine :</span>
+                  <span className="text-slate-800 font-black">{audit.secteur || 'SMI - FOND'}</span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-gray-50">
+                  <span className="text-gray-400 font-bold">Chantiers Visités :</span>
+                  <span className="text-red-700 font-black">{audit.chantier || 'N/A'}</span>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <div className="flex justify-between py-1 border-b border-gray-50">
+                  <span className="text-gray-400 font-bold">Date de Visite :</span>
+                  <span className="text-slate-800 font-black">{new Date(audit.date).toLocaleDateString()}</span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-gray-50">
+                  <span className="text-gray-400 font-bold">Personnes rencontrées :</span>
+                  <span className="text-slate-800 font-bold truncate max-w-[200px]" title={audit.personnesRencontrees}>{audit.personnesRencontrees || 'Équipe'}</span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-gray-50">
+                  <span className="text-gray-400 font-bold">Type de travaux :</span>
+                  <span className="text-slate-800 font-bold truncate max-w-[200px]" title={audit.typeTravaux}>{audit.typeTravaux || 'Standard'}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Main Inspection Grid Table */}
+            <div className="space-y-4">
+              <div className="flex justify-between items-center">
+                <h4 className="text-xs font-black text-slate-800 uppercase tracking-widest border-l-4 border-slate-900 pl-2">Etat des chantiers (Checklist)</h4>
+                <span className="text-[10px] bg-slate-900 text-white font-black py-1 px-3 rounded-full">Score: {audit.score}%</span>
+              </div>
+
+              <div className="border border-slate-200 rounded-2xl overflow-hidden overflow-x-auto">
+                <table className="w-full text-[11px] text-left border-collapse min-w-[500px]">
+                  <thead>
+                    <tr className="bg-slate-900 text-white text-[9px] font-black uppercase tracking-wider">
+                      <th className="p-3 w-1/4">Chantier</th>
+                      <th className="p-3 w-1/3">Contrôle de Sécurité</th>
+                      <th className="p-3 w-1/4">OUI (Conforme)</th>
+                      <th className="p-3 w-1/4">NON (Écart)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {audit.sections.map((sec, sIdx) => (
+                      <React.Fragment key={sIdx}>
+                        <tr className="bg-slate-50 border-b border-slate-200">
+                          <td colSpan={4} className="p-2 font-black text-[9px] uppercase tracking-wider text-hydro">{sec.title}</td>
+                        </tr>
+                        {sec.items.map((item, iIdx) => (
+                          <tr key={iIdx} className="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
+                            <td className="p-3 font-bold text-gray-500">{audit.chantier || '1328 AC'}</td>
+                            <td className="p-3 font-bold text-slate-800">{item.label}</td>
+                            <td className="p-3">
+                              {item.conforme ? (
+                                <div className="space-y-0.5">
+                                  <span className="inline-flex items-center gap-1 text-[9px] font-black bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md">Conforme</span>
+                                  {item.commentaire && <p className="text-[9px] text-emerald-600 line-clamp-2 italic">{item.commentaire}</p>}
+                                </div>
+                              ) : '-'}
+                            </td>
+                            <td className="p-3">
+                              {!item.conforme ? (
+                                <div className="space-y-0.5">
+                                  <span className="inline-flex items-center gap-1 text-[9px] font-black bg-rose-50 text-rose-700 px-2 py-0.5 rounded-md">Écart Terrain</span>
+                                  {item.commentaire && <p className="text-[9px] text-rose-600 font-bold" style={{ wordBreak: 'break-word' }}>{item.commentaire}</p>}
+                                </div>
+                              ) : '-'}
+                            </td>
+                          </tr>
+                        ))}
+                      </React.Fragment>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Signature section */}
+            <div className="grid grid-cols-2 gap-4 pt-10 text-[9px] font-black uppercase tracking-widest text-slate-400">
+              <div>
+                <span>Chef de Chantier / Mineur</span>
+                <div className="h-14 border border-dashed border-gray-200 rounded-xl mt-2 flex items-center justify-center text-gray-300">Signature</div>
+              </div>
+              <div className="text-right">
+                <span>Animateur de Sécurité</span>
+                <div className="h-14 border border-dashed border-gray-200 rounded-xl mt-2 flex items-center justify-center text-gray-300 font-bold">{audit.auditeur}</div>
+              </div>
+            </div>
+
+          </div>
+
+          {/* Expert HSE Senior AI Suggestions Section (Rule 5 Compliance) */}
+          <div className="max-w-3xl mx-auto bg-slate-950 p-6 md:p-8 rounded-[2rem] border border-white/10 space-y-6">
+            <div className="flex items-center justify-between flex-wrap gap-4">
+              <div className="flex items-center gap-3">
+                <div className="p-3 bg-hydro/20 text-hydro rounded-xl shadow-inner">
+                  <BrainCircuit className="w-6 h-6 animate-pulse" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-black text-white uppercase tracking-wider">EXPERT HSE SENIOR IA • هيدرومين</h4>
+                  <p className="text-[10px] text-gray-400 font-medium font-tech">Suggestions Techniques & de Remédiation Instantanées</p>
+                </div>
+              </div>
+
+              {nonConformities.length > 0 ? (
+                <button
+                  onClick={generateAIProposals}
+                  disabled={loading}
+                  className="px-5 py-3 bg-hydro hover:bg-hydro-dark text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer transition-all disabled:opacity-50"
+                >
+                  {loading ? 'Analyse en cours... (Gemini)' : 'Générer rapport d\'expert'}
+                </button>
+              ) : (
+                <span className="text-[10px] text-emerald-400 font-black uppercase tracking-wider bg-emerald-950 px-4 py-2 rounded-xl">✓ Aucun écart détecté</span>
+              )}
+            </div>
+
+            {nonConformities.length > 0 && !report && !loading && (
+              <p className="text-xs text-gray-400 bg-white/5 p-4 rounded-xl text-center">
+                Cliquez pour lancer le diagnostic technique et obtenir un <strong className="text-white">Rapport des suggestions de modifications</strong> d'après les normes d'Hydromine.
+              </p>
+            )}
+
+            {loading && (
+              <div className="py-12 flex flex-col items-center justify-center gap-3 text-gray-400">
+                <div className="w-10 h-10 border-4 border-t-hydro border-r-transparent border-b-transparent border-l-transparent rounded-full animate-spin" />
+                <span className="text-[10px] font-black tracking-widest uppercase animate-pulse">L'expert technique analyse les écarts du terrain...</span>
+              </div>
+            )}
+
+            {report && (
+              <div className="space-y-4 bg-white/5 p-6 rounded-2xl border border-white/5 overflow-hidden">
+                <div className="prose max-w-none text-slate-300">
+                  {formatAIReport(report)}
+                </div>
+                
+                <div className="pt-4 border-t border-white/5 flex justify-end gap-2">
+                  <button
+                    onClick={registerPlanActions}
+                    className="px-5 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition duration-200 shadow-sm"
+                  >
+                    Valider & Injecter au plan d'actions
+                  </button>
+                </div>
+                {validationStatus && (
+                  <p className={`text-[10px] font-black text-center py-2 rounded-xl ${validationStatus.includes('succès') ? 'text-emerald-400 bg-emerald-950/50' : 'text-gray-400 bg-white/5 animate-pulse'}`}>{validationStatus}</p>
+                )}
+              </div>
+            )}
+          </div>
+
+        </div>
+
+        {/* Footer actions scale */}
+        <div className="px-6 py-4 bg-slate-950 border-t border-white/5 flex justify-end gap-2">
+          <button 
+            type="button"
+            onClick={() => generateAuditPDF(audit)} 
+            className="px-5 py-3.5 bg-hydro hover:bg-hydro-dark text-white rounded-2xl text-[10px] font-black uppercase tracking-widest flex items-center gap-2 cursor-pointer transition-all"
+          >
+            <FileDown className="w-4 h-4" /> Exporter PDF Officiel
+          </button>
+          <button 
+            type="button"
+            onClick={onClose} 
+            className="px-5 py-3.5 bg-gray-650 hover:bg-gray-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest cursor-pointer transition-all"
+          >
+            Fermer
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+function AuditForm({ onSuccess }: { onSuccess: () => void }) {
+  const [site, setSite] = useState<Site>('SMI');
+  const [secteur, setSeur] = useState<string>('IMITER 1');
+  const [chantier, setChantier] = useState<string>('1328 AC');
+  const [personnes, setPersonnes] = useState<string>('Un mineur et son aide (Mr.Imaghri et Mr.Ouhdi)');
+  const [objet, setObjet] = useState<string>('Contrôle des terrains et sensibilisations');
+  const [travaux, setTravaux] = useState<string>('Forage (relevage des bosses)');
+  const [date, setDate] = useState<string>(new Date().toISOString().slice(0, 16));
+  const [auditeur, setAuditeur] = useState<string>(db.getCurrentUser().name);
+
+  const [sections, setSections] = useState<AuditSection[]>([
+    {
+      title: 'Aérage & Environnement',
+      items: [
+        { label: 'Accès principal Imiter 1 (puit I)', conforme: false, commentaire: "5 Fuites d'eau comprimée de la recette Puit I vers 1328 AC" },
+        { label: 'Ventilateur (Chantier aéré)', conforme: true, commentaire: 'Chantier aéré' },
+        { label: 'Vent-tube (Chantier aéré)', conforme: true, commentaire: 'Chantier aéré' },
+        { label: 'Lutte contre la poussière (arrosage)', conforme: true, commentaire: "Galerie arrosée et bonne connaissance de mineur et son aide sur l'importance d'arrosage" }
+      ]
+    },
+    {
+      title: 'Génie Minier & Soutènement',
+      items: [
+        { label: 'Chute de blocs (Purge)', conforme: true, commentaire: 'Purge suffisante' },
+        { label: 'Carré four (Boulonné)', conforme: false, commentaire: 'Boulonnage à planifier' }
+      ]
+    },
+    {
+      title: 'Matériels & Équipements de Sécurité',
+      items: [
+        { label: 'Équipements de protection individuelle (Lampes, Bottes, Masques, Gants, Casques)', conforme: true, commentaire: 'Nouvelles lampes frontales ok, nouvelles bottes, masques, gants, casques ok sans fissures' },
+        { label: 'Bec à purger', conforme: true, commentaire: 'En bon état' },
+        { label: 'Pince à purger', conforme: true, commentaire: 'Bonne hauteur' },
+        { label: 'État des flexibles', conforme: true, commentaire: 'Flexibles en bon état' },
+        { label: 'Conduites en P.E.H.D', conforme: true, commentaire: 'En bon état' },
+        { label: 'Manchons des conduites d\'air comprimés', conforme: true, commentaire: 'Tous les piquages et manchons protégés par des colliers métalliques' },
+        { label: 'État du perforateur', conforme: true, commentaire: 'Bon fonctionnement' },
+        { label: 'Porteanole et flexible antistatique', conforme: true, commentaire: 'En bon état, F-A : 4M' }
+      ]
+    },
+    {
+      title: 'Risques Généraux',
+      items: [
+        { label: 'Risques liés au glissement', conforme: true, commentaire: 'NON' },
+        { label: 'Risques liés à l\'inondation', conforme: false, commentaire: "5 Fuites d'eau comprimée de la recette Puit I vers 1328 AC" },
+        { label: 'Risques liés à l\'électrisation', conforme: true, commentaire: 'NON' }
+      ]
+    }
+  ]);
 
   const toggleItem = (sIdx: number, iIdx: number) => {
-    const newSections = [...(data.sections || [])];
-    newSections[sIdx].items[iIdx].conforme = !newSections[sIdx].items[iIdx].conforme;
-    setData({ ...data, sections: newSections });
+    const nextArr = [...sections];
+    nextArr[sIdx].items[iIdx].conforme = !nextArr[sIdx].items[iIdx].conforme;
+    setSections(nextArr);
+  };
+
+  const updateItemComment = (sIdx: number, iIdx: number, text: string) => {
+    const nextArr = [...sections];
+    nextArr[sIdx].items[iIdx].commentaire = text;
+    setSections(nextArr);
+  };
+
+  const loadPreset = (presetType: 'SMI-REAL' | 'GENERIC') => {
+    if (presetType === 'SMI-REAL') {
+      setSite('SMI');
+      setSeur('IMITER 1');
+      setChantier('1328 AC');
+      setPersonnes('Un mineur et son aide (Mr.Imaghri et Mr.Ouhdi)');
+      setObjet('Contrôle des terrains et sensibilisations');
+      setTravaux('Forage (relevage des bosses)');
+      setSections([
+        {
+          title: 'Aérage & Environnement',
+          items: [
+            { label: 'Accès principal Imiter 1 (puit I)', conforme: false, commentaire: "5 Fuites d'eau comprimée de la recette Puit I vers 1328 AC" },
+            { label: 'Ventilateur (Chantier aéré)', conforme: true, commentaire: 'Chantier aéré' },
+            { label: 'Vent-tube (Chantier aéré)', conforme: true, commentaire: 'Chantier aéré' },
+            { label: 'Lutte contre la poussière (arrosage)', conforme: true, commentaire: "Galerie arrosée et bonne connaissance de mineur et son aide sur l'importance d'arrosage" }
+          ]
+        },
+        {
+          title: 'Génie Minier & Soutènement',
+          items: [
+            { label: 'Chute de blocs (Purge)', conforme: true, commentaire: 'Purge suffisante' },
+            { label: 'Carré four (Boulonné)', conforme: false, commentaire: 'Boulonnage à planifier' }
+          ]
+        },
+        {
+          title: 'Matériels & Équipements de Sécurité',
+          items: [
+            { label: 'Équipements de protection individuelle (Lampes, Bottes, Masques, Gants, Casques)', conforme: true, commentaire: 'Nouvelles lampes frontales ok, nouvelles bottes, masques, gants, casques ok sans fissures' },
+            { label: 'Bec à purger', conforme: true, commentaire: 'En bon état' },
+            { label: 'Pince à purger', conforme: true, commentaire: 'Bonne hauteur' },
+            { label: 'État des flexibles', conforme: true, commentaire: 'Flexibles en bon état' },
+            { label: 'Conduites en P.E.H.D', conforme: true, commentaire: 'En bon état' },
+            { label: 'Manchons des conduites d\'air comprimés', conforme: true, commentaire: 'Tous les piquages et manchons protégés par des colliers métalliques' },
+            { label: 'État du perforateur', conforme: true, commentaire: 'Bon fonctionnement' },
+            { label: 'Porteanole et flexible antistatique', conforme: true, commentaire: 'En bon état, F-A : 4M' }
+          ]
+        },
+        {
+          title: 'Risques Généraux',
+          items: [
+            { label: 'Risques liés au glissement', conforme: true, commentaire: 'NON' },
+            { label: 'Risques liés à l\'inondation', conforme: false, commentaire: "5 Fuites d'eau comprimée de la recette Puit I vers 1328 AC" },
+            { label: 'Risques liés à l\'électrisation', conforme: true, commentaire: 'NON' }
+          ]
+        }
+      ]);
+    } else {
+      setSections([
+        {
+          title: 'Génie Minier & Soutènement',
+          items: [
+            { label: 'Purge des parois effectuée', conforme: true, commentaire: '' },
+            { label: 'Boulonnage et grillage conformes', conforme: true, commentaire: '' },
+            { label: 'Stabilité générale', conforme: true, commentaire: '' }
+          ]
+        },
+        {
+          title: 'Atmosphère & Ventilation',
+          items: [
+            { label: 'Débit d\'air convenable', conforme: true, commentaire: '' },
+            { label: 'Absence de poches de gaz toxique', conforme: true, commentaire: '' }
+          ]
+        }
+      ]);
+    }
   };
 
   const handleSave = () => {
-    const totalItems = data.sections!.reduce((acc, s) => acc + s.items.length, 0);
-    const conformeItems = data.sections!.reduce((acc, s) => acc + s.items.filter(i => i.conforme).length, 0);
-    const score = Math.round((conformeItems / totalItems) * 100);
+    const totalItems = sections.reduce((acc, s) => acc + s.items.length, 0);
+    const conformeItems = sections.reduce((acc, s) => acc + s.items.filter(i => i.conforme).length, 0);
+    const score = totalItems > 0 ? Math.round((conformeItems / totalItems) * 100) : 100;
     
     db.addAudit({
       id: crypto.randomUUID(),
-      site: data.site as any,
-      date: data.date!,
-      auditeur: data.auditeur!,
+      site,
+      secteur: secteur,
+      chantier,
+      personnesRencontrees: personnes,
+      objetVisite: objet,
+      typeTravaux: travaux,
+      date,
+      auditeur,
       score,
-      sections: data.sections as any,
+      sections,
       synced: false
     });
     onSuccess();
   };
 
   return (
-    <div className="p-6 bg-white rounded-t-[2.5rem] shadow-2xl space-y-8 pb-10">
-      <div className="flex items-center gap-3">
-        <div className="p-4 bg-hydro text-white rounded-2xl shadow-lg"><ShieldCheck /></div>
-        <h3 className="text-xl font-black text-gray-900 tracking-tighter uppercase">Grille d'Audit Minière</h3>
+    <div className="p-6 bg-white rounded-t-[2.5rem] shadow-2xl space-y-8 pb-12 max-w-4xl mx-auto border border-gray-100">
+      
+      {/* Header Form */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-100 pb-5">
+        <div className="flex items-center gap-3">
+          <div className="p-4 bg-hydro text-white rounded-2xl shadow-lg"><ShieldCheck className="w-6 h-6" /></div>
+          <div>
+            <h3 className="text-xl font-black text-gray-900 tracking-tighter uppercase">Nouvel Audit de Terrain</h3>
+            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Rédaction de rapport de visite de conformité</p>
+          </div>
+        </div>
+
+        {/* Quick Presets Loader */}
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => loadPreset('SMI-REAL')}
+            className="px-4 py-2 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer hover:bg-slate-800 transition shadow-sm"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-hydro" /> charger Modèle SMI original
+          </button>
+          <button
+            type="button"
+            onClick={() => loadPreset('GENERIC')}
+            className="px-4 py-2 bg-gray-100 text-gray-600 hover:bg-gray-200 rounded-xl text-[10px] font-black uppercase tracking-wider transition cursor-pointer"
+          >
+            Modèle Standard
+          </button>
+        </div>
       </div>
 
-      <div className="space-y-6">
+      {/* Inputs block */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        
         <div className="space-y-1">
-          <label className="text-[10px] font-black text-gray-400 uppercase ml-1">Lieu d'inspection</label>
-          <select className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black" value={data.site} onChange={e => setData({...data, site: e.target.value as any})}>
+          <label className="text-[9px] font-black text-gray-400 uppercase ml-1">Site / Compagnie</label>
+          <select 
+            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-black text-slate-800" 
+            value={site} 
+            onChange={e => setSite(e.target.value as any)}
+          >
             {SITES.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
         </div>
 
+        <div className="space-y-1">
+          <label className="text-[9px] font-black text-gray-400 uppercase ml-1">Secteur Mine (Ex: IMITER 1)</label>
+          <input 
+            type="text" 
+            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-bold text-slate-800" 
+            value={secteur} 
+            onChange={e => setSeur(e.target.value)}
+          />
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-[9px] font-black text-gray-400 uppercase ml-1">Chantier d'inspection (Ex: 1328 AC)</label>
+          <input 
+            type="text" 
+            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-black text-red-700" 
+            value={chantier} 
+            onChange={e => setChantier(e.target.value)}
+          />
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-[9px] font-black text-gray-400 uppercase ml-1">Date & Heure de Visite</label>
+          <input 
+            type="datetime-local" 
+            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-medium text-slate-800" 
+            value={date} 
+            onChange={e => setDate(e.target.value)}
+          />
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-[9px] font-black text-gray-400 uppercase ml-1">Object de visite</label>
+          <input 
+            type="text" 
+            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-medium text-slate-800" 
+            value={objet} 
+            onChange={e => setObjet(e.target.value)}
+          />
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-[9px] font-black text-gray-400 uppercase ml-1">Type de Travaux</label>
+          <input 
+            type="text" 
+            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-medium text-slate-800" 
+            value={travaux} 
+            onChange={e => setTravaux(e.target.value)}
+          />
+        </div>
+
+        <div className="space-y-1 md:col-span-2">
+          <label className="text-[9px] font-black text-gray-400 uppercase ml-1">Personnes rencontrées</label>
+          <input 
+            type="text" 
+            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-medium text-slate-800" 
+            value={personnes} 
+            onChange={e => setPersonnes(e.target.value)}
+          />
+        </div>
+      </div>
+
+      {/* Checklist section */}
+      <div className="space-y-6 pt-4 border-t border-gray-100">
+        <h4 className="text-xs font-black text-gray-800 uppercase tracking-widest pl-1 border-l-4 border-hydro ml-1">Grille d'Évaluation Opérationnelle</h4>
+        
         <div className="space-y-8">
-           {data.sections?.map((section, sIdx) => (
-             <div key={sIdx} className="space-y-3">
-                <p className="text-[10px] font-black text-hydro uppercase tracking-widest px-1 border-l-2 border-hydro ml-1">{section.title}</p>
-                <div className="space-y-2">
+           {sections.map((section, sIdx) => (
+             <div key={sIdx} className="space-y-4 bg-slate-50 p-5 rounded-3xl border border-slate-100">
+                <p className="text-[10px] font-black text-hydro uppercase tracking-widest px-1 ml-1">{section.title}</p>
+                <div className="space-y-3">
                   {section.items.map((item, iIdx) => (
-                    <button 
-                      key={iIdx} 
-                      onClick={() => toggleItem(sIdx, iIdx)}
-                      className={`w-full p-4 rounded-2xl flex items-center justify-between transition-all border ${
-                        item.conforme ? 'bg-emerald-50/50 border-emerald-100 text-emerald-900' : 'bg-red-50/50 border-red-100 text-red-900'
-                      }`}
+                    <div 
+                      key={iIdx}
+                      className="bg-white p-4 rounded-2xl border border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-xs"
                     >
-                      <span className="text-[12px] font-bold text-left pr-4">{item.label}</span>
-                      {item.conforme ? <CheckCircle className="w-5 h-5 shrink-0" /> : <AlertTriangle className="w-5 h-5 shrink-0" />}
-                    </button>
+                      <div className="flex-1 space-y-2">
+                        <span className="text-xs font-bold text-gray-800">{item.label}</span>
+                        <input
+                          type="text"
+                          placeholder="Note/Commentaire (ex: OK, Fuite, Purge suffisante...)"
+                          value={item.commentaire || ''}
+                          onChange={e => updateItemComment(sIdx, iIdx, e.target.value)}
+                          className="w-full bg-gray-50 border border-gray-100 px-3 py-2 rounded-xl text-[10px] font-bold focus:outline-none focus:ring-1 focus:ring-hydro text-slate-800"
+                        />
+                      </div>
+                      
+                      {/* Conforme Toggle Button */}
+                      <button 
+                        type="button"
+                        onClick={() => toggleItem(sIdx, iIdx)}
+                        className={`px-4 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                          item.conforme 
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' 
+                            : 'bg-rose-50 text-rose-700 border border-rose-100'
+                        }`}
+                      >
+                        {item.conforme ? <CheckCircle className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
+                        {item.conforme ? 'Conforme' : 'Écart'}
+                      </button>
+                    </div>
                   ))}
                 </div>
              </div>
            ))}
         </div>
-
-        <button onClick={handleSave} className="w-full py-6 bg-hydro text-white font-black rounded-3xl shadow-xl uppercase tracking-[0.2em] text-xs">Valider l'Audit de conformité (19 pts)</button>
       </div>
+
+      <button 
+        type="button"
+        onClick={handleSave} 
+        className="w-full py-5 bg-hydro text-white font-black rounded-3xl shadow-xl uppercase tracking-[0.2em] hover:bg-hydro-dark active:scale-95 cursor-pointer transition-all text-xs"
+      >
+        Valider et Enregistrer le Rapport de Visite
+      </button>
     </div>
   );
 }

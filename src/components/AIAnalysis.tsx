@@ -3,7 +3,7 @@ import { Sparkles, Loader2, BrainCircuit, TrendingUp, AlertTriangle, CheckCircle
 import { motion, AnimatePresence } from 'motion/react';
 import { db } from '../lib/db';
 
-export function AIAnalysis() {
+export function AIAnalysis({ teslaMode = false }: { teslaMode?: boolean }) {
   const [analyzing, setAnalyzing] = useState(false);
   const [analysis, setAnalysis] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -41,20 +41,20 @@ export function AIAnalysis() {
   };
 
   return (
-    <div className="bg-slate-900 rounded-[2.5rem] p-8 text-white shadow-2xl overflow-hidden relative group">
+    <div className={`relative overflow-hidden group transition-all duration-300 rounded-[2.5rem] ${teslaMode ? 'text-white' : 'text-slate-900 bg-transparent'}`}>
       <div className="absolute top-0 right-0 p-8 opacity-10 group-hover:opacity-20 transition-opacity">
-        <BrainCircuit className="w-32 h-32" />
+        <BrainCircuit className={`w-32 h-32 ${teslaMode ? 'text-[#e82127]' : 'text-slate-300'}`} />
       </div>
 
-      <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-dashed border-slate-500/20">
         <div className="space-y-2">
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-hydro/20 rounded-xl">
+            <div className={`p-2 rounded-xl ${teslaMode ? 'bg-hydro/10' : 'bg-hydro/20'}`}>
               <Sparkles className="w-6 h-6 text-hydro animate-pulse" />
             </div>
-            <h2 className="text-2xl font-black tracking-tighter uppercase italic">Gemini Safety Intelligence</h2>
+            <h2 className={`text-3xl font-black tracking-tighter uppercase italic ${teslaMode ? 'text-white' : 'text-slate-950'}`}>Gemini Safety Intelligence</h2>
           </div>
-          <p className="text-slate-400 text-sm max-w-xl">
+          <p className={`text-base font-bold max-w-xl ${teslaMode ? 'text-zinc-400' : 'text-slate-700'}`}>
             Analyse stratégique de la performance sécurité par Intelligence Artificielle. 
             Évaluation des risques, tendances et recommandations d'experts.
           </p>
@@ -89,33 +89,39 @@ export function AIAnalysis() {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="mt-8 pt-8 border-t border-slate-800 space-y-6"
+            className={`mt-8 pt-8 border-t space-y-6 ${teslaMode ? 'border-zinc-800' : 'border-slate-200'}`}
           >
             <div className="prose prose-invert max-w-none">
               <div className="grid md:grid-cols-3 gap-6">
-                <div className="bg-slate-800/50 p-6 rounded-2xl border border-slate-700">
-                  <div className="flex items-center gap-2 mb-4 text-hydro font-bold uppercase text-xs tracking-widest">
-                    <TrendingUp className="w-4 h-4" /> Résumé Stratégique
+                <div className={`p-6 rounded-2xl border backdrop-blur-md transition-all duration-300 ${
+                  teslaMode ? 'bg-zinc-950/40 border-zinc-800/60' : 'bg-slate-100/65 border-slate-200/55 shadow-sm'
+                }`}>
+                  <div className="flex items-center gap-2 mb-4 text-hydro font-black uppercase text-sm tracking-widest">
+                    <TrendingUp className="w-4 h-4 text-hydro animate-pulse" /> Résumé Stratégique
                   </div>
-                  <p className="text-sm text-slate-300 leading-relaxed font-medium">
+                  <p className={`text-base leading-relaxed font-extrabold ${teslaMode ? 'text-zinc-200' : 'text-slate-900'}`}>
                     {analysis.split('2.')[0].replace('1.', '').trim()}
                   </p>
                 </div>
 
-                <div className="bg-slate-800/50 p-6 rounded-2xl border border-slate-700">
-                  <div className="flex items-center gap-2 mb-4 text-amber-400 font-bold uppercase text-xs tracking-widest">
-                    <AlertTriangle className="w-4 h-4" /> Risques Majeurs
+                <div className={`p-6 rounded-2xl border backdrop-blur-md transition-all duration-300 ${
+                  teslaMode ? 'bg-zinc-950/40 border-zinc-800/60' : 'bg-amber-50/60 border-amber-200/40 shadow-sm'
+                }`}>
+                  <div className="flex items-center gap-2 mb-4 text-amber-500 font-black uppercase text-sm tracking-widest">
+                    <AlertTriangle className="w-4 h-4 animate-bounce" /> Risques Majeurs
                   </div>
-                  <p className="text-sm text-slate-300 leading-relaxed font-medium">
+                  <p className={`text-base leading-relaxed font-extrabold ${teslaMode ? 'text-zinc-200' : 'text-amber-955'}`}>
                     {analysis.split('3.')[0].split('2.')[1]?.trim()}
                   </p>
                 </div>
 
-                <div className="bg-slate-800/50 p-6 rounded-2xl border border-slate-700">
-                  <div className="flex items-center gap-2 mb-4 text-emerald-400 font-bold uppercase text-xs tracking-widest">
-                    <CheckCircle2 className="w-4 h-4" /> Recommandations
+                <div className={`p-6 rounded-2xl border backdrop-blur-md transition-all duration-300 ${
+                  teslaMode ? 'bg-zinc-950/40 border-zinc-800/60' : 'bg-emerald-50/60 border-emerald-200/40 shadow-sm'
+                }`}>
+                  <div className="flex items-center gap-2 mb-4 text-emerald-500 font-black uppercase text-sm tracking-widest">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> Recommandations
                   </div>
-                  <p className="text-sm text-slate-300 leading-relaxed font-medium">
+                  <p className={`text-base leading-relaxed font-extrabold ${teslaMode ? 'text-zinc-200' : 'text-emerald-955'}`}>
                     {analysis.split('3.')[1]?.trim()}
                   </p>
                 </div>
@@ -123,7 +129,7 @@ export function AIAnalysis() {
             </div>
             
             <div className="flex justify-end">
-              <p className="text-[10px] text-slate-500 font-black italic">
+              <p className={`text-xs font-black italic ${teslaMode ? 'text-zinc-550' : 'text-slate-500'}`}>
                 * Analyse générée en temps réel par Gemini - Modèle Flash Preview
               </p>
             </div>

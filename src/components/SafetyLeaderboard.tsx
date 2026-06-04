@@ -37,7 +37,7 @@ export function SafetyLeaderboard({ teslaMode = false }: { teslaMode?: boolean }
             <h3 className={`text-2xl font-black tracking-tighter uppercase italic transition-colors duration-500 ${
               teslaMode ? 'text-white' : 'text-slate-900'
             }`}>Challenge "Zéro Accident"</h3>
-            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">Classement Performance Sécurité Group</p>
+            <p className={`text-[10px] font-black uppercase tracking-widest mt-1 ${teslaMode ? 'text-zinc-400' : 'text-slate-705'}`}>Classement Performance Sécurité Group</p>
           </div>
         </div>
         <div className={`px-6 py-3 rounded-2xl border transition-all duration-550 ${
@@ -88,11 +88,11 @@ export function SafetyLeaderboard({ teslaMode = false }: { teslaMode?: boolean }
                   index === 0 ? 'text-white' : teslaMode ? 'text-zinc-100' : 'text-slate-900'
                 }`}>{site.name}</h4>
                 <div className="flex items-center gap-3 mt-1">
-                   <span className="text-[9px] font-black uppercase text-slate-400">TF1: {site.tf1} • TF2: {site.tf2} • TG: {site.tg}</span>
+                   <span className={`text-[9px] font-black uppercase ${index === 0 ? 'text-zinc-300' : teslaMode ? 'text-zinc-400' : 'text-slate-705'}`}>TF1: {site.tf1} • TF2: {site.tf2} • TG: {site.tg}</span>
                    <span className="w-1 h-1 rounded-full bg-slate-300" />
                    <span className={`text-[9px] font-black uppercase flex items-center gap-1 ${
                      site.trend === 'UP' ? 'text-emerald-500' : 
-                     site.trend === 'DOWN' ? 'text-rose-500' : 'text-slate-400'
+                     site.trend === 'DOWN' ? 'text-rose-500' : index === 0 ? 'text-zinc-400' : 'text-slate-500'
                    }`}>
                      {site.trend === 'UP' && <TrendingUp className="w-3 h-3" />}
                      {site.trend === 'DOWN' && <TrendingDown className="w-3 h-3" />}
@@ -105,7 +105,7 @@ export function SafetyLeaderboard({ teslaMode = false }: { teslaMode?: boolean }
 
             <div className="flex items-center gap-10">
                <div className="text-right">
-                  <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Index Sécurité</p>
+                  <p className={`text-[9px] font-black uppercase tracking-widest mb-1 ${index === 0 ? 'text-zinc-300' : teslaMode ? 'text-zinc-400' : 'text-slate-705'}`}>Index Sécurité</p>
                   <p className={`text-2xl font-black font-tech transition-colors duration-500 ${
                     index === 0 
                       ? teslaMode ? 'text-red-500' : 'text-hydro' 
@@ -119,7 +119,7 @@ export function SafetyLeaderboard({ teslaMode = false }: { teslaMode?: boolean }
                      ? 'bg-zinc-950/70 border border-zinc-800' 
                      : 'bg-white border border-slate-100'
                }`}>
-                  <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Sans Accident</p>
+                  <p className={`text-[8px] font-black uppercase tracking-widest ${index === 0 ? 'text-zinc-300' : teslaMode ? 'text-zinc-400' : 'text-slate-705'}`}>Sans Accident</p>
                   <p className={`text-lg font-black font-tech transition-colors duration-500 ${
                     index === 0 
                       ? 'text-white' 

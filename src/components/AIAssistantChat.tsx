@@ -152,22 +152,22 @@ export function AIAssistantChat({ teslaMode = false }: AIAssistantChatProps) {
   };
 
   return (
-    <div className={`flex flex-col h-[calc(100vh-180px)] rounded-[2.5rem] shadow-xl overflow-hidden relative transition-all duration-300 border ${
-      teslaMode ? 'bg-zinc-950/80 border-zinc-850 text-zinc-100 shadow-2xl' : 'bg-white border-slate-100 text-slate-800'
+    <div className={`flex flex-col h-[calc(100vh-180px)] rounded-[2.5rem] shadow-xl overflow-hidden relative transition-all duration-300 border backdrop-blur-md ${
+      teslaMode ? 'bg-zinc-950/35 border-zinc-900/40 text-zinc-100 shadow-2xl' : 'bg-white/45 border-slate-200/50 text-slate-800'
     }`}>
       {/* Header */}
       <div className={`p-6 flex items-center justify-between border-b transition-all duration-300 ${
-        teslaMode ? 'bg-[#0f0707]/40 border-zinc-900 text-white' : 'bg-white text-slate-900 border-slate-100'
+        teslaMode ? 'bg-zinc-950/20 border-zinc-900 text-white' : 'bg-white/25 text-slate-900 border-slate-200/40'
       }`}>
         <div className="flex items-center gap-4">
           <div className={`p-3 rounded-2xl transition-all duration-300 ${teslaMode ? 'bg-[#e82127]/10 border border-[#e82127]/20' : 'bg-sky-50'}`}>
             <BrainCircuit className={`w-6 h-6 animate-pulse ${teslaMode ? 'text-[#e82127]' : 'text-sky-400'}`} />
           </div>
           <div>
-            <h2 className="text-xl font-black tracking-tighter uppercase italic">HSE expert IA</h2>
-            <div className="flex items-center gap-2">
+            <h2 className={`text-2xl font-black tracking-tighter uppercase italic ${teslaMode ? 'text-white' : 'text-slate-950'}`}>HSE expert IA</h2>
+            <div className="flex items-center gap-2 mt-0.5">
               <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">IA Spécialisée Mines Maroc</span>
+              <span className={`text-xs font-black uppercase tracking-widest ${teslaMode ? 'text-zinc-400' : 'text-slate-700'}`}>IA Spécialisée Mines Maroc</span>
             </div>
           </div>
         </div>
@@ -178,25 +178,23 @@ export function AIAssistantChat({ teslaMode = false }: AIAssistantChatProps) {
             className={`px-4 py-2 border rounded-xl flex items-center gap-2 transition-all duration-300 group ${
               teslaMode 
                 ? 'bg-zinc-900 border-zinc-800 hover:bg-zinc-800' 
-                : 'bg-amber-50 border-amber-200 hover:bg-amber-100'
+                : 'bg-amber-100/80 border-amber-200 hover:bg-amber-100'
             }`}
           >
-            <Zap className={`w-4 h-4 ${isAuditing ? 'text-amber-500 animate-spin' : teslaMode ? 'text-[#e82127]' : 'text-amber-500'}`} />
-            <span className={`text-[10px] font-black uppercase tracking-widest ${teslaMode ? 'text-zinc-300' : 'text-amber-700'}`}>Auditer les Sensibilisations</span>
+            <Zap className={`w-4 h-4 ${isAuditing ? 'text-amber-500 animate-spin' : teslaMode ? 'text-[#e82127]' : 'text-amber-555'}`} />
+            <span className={`text-xs font-black uppercase tracking-widest ${teslaMode ? 'text-zinc-300' : 'text-amber-800'}`}>Auditer les Sensibilisations</span>
           </button>
           <div className={`px-4 py-2 border rounded-xl flex items-center gap-2 ${
-            teslaMode ? 'bg-[#0f0707]/60 border-zinc-800 text-zinc-400' : 'bg-slate-50 border-slate-100 text-slate-500'
+            teslaMode ? 'bg-zinc-900/60 border-zinc-800 text-zinc-400' : 'bg-slate-100/60 border-slate-200/50 text-slate-700'
           }`}>
             <ShieldCheck className={`w-4 h-4 ${teslaMode ? 'text-[#e82127]' : 'text-sky-400'}`} />
-            <span className="text-[9px] font-black uppercase tracking-widest">Base de Connaissance HSE</span>
+            <span className="text-xs font-black uppercase tracking-widest">Base de Connaissance HSE</span>
           </div>
         </div>
       </div>
 
       {/* Chat Area */}
-      <div className={`flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar transition-all duration-300 ${
-        teslaMode ? 'bg-[#040406]' : 'bg-slate-50/50'
-      }`}>
+      <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar transition-all duration-300 bg-transparent">
         {messages.map((m, idx) => (
           <motion.div
             key={idx}
@@ -205,21 +203,21 @@ export function AIAssistantChat({ teslaMode = false }: AIAssistantChatProps) {
             className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
           >
             <div className={`flex gap-3 max-w-[85%] ${m.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
-              <div className={`w-8 h-8 rounded-xl shrink-0 flex items-center justify-center shadow-sm ${
+              <div className={`w-9 h-9 rounded-xl shrink-0 flex items-center justify-center shadow-sm ${
                 m.role === 'user' 
                   ? teslaMode ? 'bg-[#1c0d0d] text-[#e82127] border border-[#e82127]/20' : 'bg-slate-900 text-hydro' 
                   : teslaMode ? 'bg-[#e82127] text-white' : 'bg-hydro text-slate-900'
               }`}>
-                {m.role === 'user' ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
+                {m.role === 'user' ? <User className="w-5 h-5" /> : <Bot className="w-5 h-5" />}
               </div>
-              <div className={`p-4 rounded-2xl text-sm leading-relaxed shadow-sm transition-all duration-300 ${
+              <div className={`p-4 rounded-2xl text-[14.5px] leading-relaxed shadow-sm transition-all duration-300 ${
                 m.role === 'user' 
                   ? teslaMode 
-                    ? 'bg-[#1a0c0c] border border-[#e82127]/25 text-white rounded-tr-none font-medium shadow-2xl'
-                    : 'bg-slate-900 text-white rounded-tr-none font-medium' 
+                    ? 'bg-[#1a0c0c] border border-[#e82127]/25 text-white rounded-tr-none font-bold shadow-2xl'
+                    : 'bg-slate-900 text-white rounded-tr-none font-bold' 
                   : teslaMode
-                    ? 'bg-zinc-900/70 border border-zinc-850 text-zinc-200 rounded-tl-none font-medium'
-                    : 'bg-white text-slate-700 border border-slate-100 rounded-tl-none font-medium'
+                    ? 'bg-zinc-950/40 border border-zinc-800/40 text-zinc-150 backdrop-blur-md rounded-tl-none font-extrabold'
+                    : 'bg-white/70 border border-slate-200/40 text-slate-850 backdrop-blur-md rounded-tl-none font-extrabold shadow-sm'
               }`}>
                 {m.content.split('\n').filter(l => !l.includes('[PROPOSED_CHANGES')).map((line, i) => {
                   if (line.match(/^\[.*\]$/)) return null; // Skip raw JSON lines
@@ -270,8 +268,8 @@ export function AIAssistantChat({ teslaMode = false }: AIAssistantChatProps) {
       </div>
 
       {/* Quick Suggestions */}
-      <div className={`px-6 py-3 border-t flex gap-2 overflow-x-auto scrollbar-hide transition-all duration-300 ${
-        teslaMode ? 'bg-[#0f0707]/30 border-zinc-900 text-zinc-300' : 'bg-white border-slate-50'
+      <div className={`px-6 py-3 border-t flex gap-2 overflow-x-auto scrollbar-hide transition-all duration-300 backdrop-blur-md ${
+        teslaMode ? 'bg-zinc-950/25 border-zinc-900/40 text-zinc-300' : 'bg-white/20 border-slate-200/30'
       }`}>
          {[
            "Risques gaz en mine souterraine",
@@ -283,10 +281,10 @@ export function AIAssistantChat({ teslaMode = false }: AIAssistantChatProps) {
            <button 
              key={i}
              onClick={() => setInput(s)}
-             className={`px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all whitespace-nowrap shadow-sm border ${
+             className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all whitespace-nowrap shadow-sm border ${
                teslaMode 
-                 ? 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:bg-[#e82127]/10 hover:border-[#e82127]/30 hover:text-white' 
-                 : 'bg-slate-50 border-slate-100 text-slate-500 hover:bg-hydro/5 hover:border-hydro/20 hover:text-hydro'
+                 ? 'bg-zinc-900/55 border-zinc-800/45 text-zinc-300 hover:bg-[#e82127]/15 hover:border-[#e82127]/30 hover:text-white' 
+                 : 'bg-white border-slate-200/50 text-slate-700 hover:bg-hydro/5 hover:border-hydro/25 hover:text-hydro'
              }`}
            >
              {s}
@@ -411,8 +409,8 @@ export function AIAssistantChat({ teslaMode = false }: AIAssistantChatProps) {
       </AnimatePresence>
 
       {/* Input Area */}
-      <div className={`p-6 border-t transition-all duration-300 ${
-        teslaMode ? 'bg-[#0f0707]/40 border-zinc-900' : 'bg-white border-slate-100'
+      <div className={`p-6 border-t transition-all duration-300 backdrop-blur-md ${
+        teslaMode ? 'bg-zinc-950/25 border-zinc-900/40' : 'bg-white/20 border-slate-200/30'
       }`}>
         <div className="flex gap-3 items-center">
           <div className="flex-1 relative">
@@ -422,10 +420,10 @@ export function AIAssistantChat({ teslaMode = false }: AIAssistantChatProps) {
               onChange={e => setInput(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleSend()}
               placeholder="Posez votre question à l'Expert IA HSE..."
-              className={`w-full rounded-[1.5rem] px-6 py-4 text-sm font-medium focus:ring-2 focus:ring-hydro/20 transition-all shadow-inner ${
+              className={`w-full rounded-[1.5rem] px-6 py-4 text-base font-extrabold focus:ring-2 focus:ring-hydro/20 transition-all shadow-inner ${
                 teslaMode 
-                  ? 'bg-zinc-900 border-transparent text-white focus:bg-zinc-850 placeholder:text-zinc-650' 
-                  : 'bg-slate-50 border-transparent text-slate-800 focus:bg-white placeholder:text-slate-400'
+                  ? 'bg-zinc-900/80 border-transparent text-white focus:bg-zinc-850/90 placeholder:text-zinc-500' 
+                  : 'bg-white/80 border-slate-200/60 text-slate-800 focus:bg-white placeholder:text-slate-500 shadow-sm'
               }`}
             />
             <div className="absolute right-4 top-1/2 -translate-y-1/2">
@@ -444,8 +442,8 @@ export function AIAssistantChat({ teslaMode = false }: AIAssistantChatProps) {
             <Send className="w-5 h-5" />
           </button>
         </div>
-        <p className="text-[9px] text-slate-400 font-black uppercase text-center mt-4 tracking-widest opacity-50 flex items-center justify-center gap-2">
-          <Zap className={`w-3 h-3 ${teslaMode ? 'text-[#e82127]' : 'text-amber-400'}`} /> Zéro Accident : L'Excellence Opérationnelle par <span className="text-[#e82127]/90 font-black">هيدرومين</span>
+        <p className={`text-xs font-black uppercase text-center mt-4 tracking-widest opacity-80 flex items-center justify-center gap-2 ${teslaMode ? 'text-zinc-450' : 'text-slate-600'}`}>
+          <Zap className={`w-3.5 h-3.5 ${teslaMode ? 'text-[#e82127]' : 'text-amber-500 animate-pulse'}`} /> Zéro Accident : L'Excellence Opérationnelle par <span className="text-[#e82127]/90 font-black">هيدرومين</span>
         </p>
       </div>
     </div>

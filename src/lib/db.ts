@@ -116,6 +116,65 @@ class DB {
       ];
       this.save('stats_heures', initialStats);
     }
+
+    if (!localStorage.getItem(this.prefix + 'audits') || JSON.parse(localStorage.getItem(this.prefix + 'audits') || '[]').length === 0) {
+      const initialAudits = [
+        {
+          id: 'audit-smi-17juillet2025',
+          site: 'SMI',
+          date: '2025-07-17T08:00',
+          auditeur: 'Ouzrirou Yahya',
+          secteur: 'IMITER 1',
+          chantier: '1328 AC',
+          personnesRencontrees: 'Un mineur et son aide (Mr.Imaghri et Mr.Ouhdi)',
+          objetVisite: 'Contrôle des terrains et sensibilisations',
+          typeTravaux: 'Forage (relevage des bosses)',
+          score: 83,
+          synced: true,
+          sections: [
+            {
+              title: 'Aérage & Environnement',
+              items: [
+                { label: 'Accès principal Imiter 1 (puit I)', conforme: false, commentaire: "5 Fuites d'eau comprimée de la recette Puit I vers 1328 AC" },
+                { label: 'Ventilateur (Chantier aéré)', conforme: true, commentaire: 'Chantier aéré' },
+                { label: 'Vent-tube (Chantier aéré)', conforme: true, commentaire: 'Chantier aéré' },
+                { label: 'Lutte contre la poussière (arrosage)', conforme: true, commentaire: "Galerie arrosée et bonne connaissance de mineur et son aide sur l'importance d'arrosage" }
+              ]
+            },
+            {
+              title: 'Génie Minier & Soutènement',
+              items: [
+                { label: 'Chute de blocs (Purge)', conforme: true, commentaire: 'Purge suffisante' },
+                { label: 'Carré four (Boulonné)', conforme: false, commentaire: 'Boulonnage à planifier' }
+              ]
+            },
+            {
+              title: 'Matériels & Équipements de Sécurité',
+              items: [
+                { label: 'Équipements de protection individuelle (Lampes frontales, bottes, masques anti-poussières, gants, casques)', conforme: true, commentaire: 'Nouvelles lampes frontales ok, nouvelles bottes, masques, gants, casques ok sans fissures' },
+                { label: 'Bec à purger', conforme: true, commentaire: 'En bon état' },
+                { label: 'Pince à purger', conforme: true, commentaire: 'Bonne hauteur' },
+                { label: 'État des flexibles', conforme: true, commentaire: 'Flexibles en bon état' },
+                { label: 'Conduites en P.E.H.D', conforme: true, commentaire: 'En bon état' },
+                { label: 'Manchons des conduites d\'air comprimés', conforme: true, commentaire: 'Tous les piquages et manchons protégés par des colliers métalliques' },
+                { label: 'État de perforateur', conforme: true, commentaire: 'Bon fonctionnement' },
+                { label: 'Porteanole et flexible antistatique', conforme: true, commentaire: 'En bon état, F-A : 4M' }
+              ]
+            },
+            {
+              title: 'Risques Généraux',
+              items: [
+                { label: 'Risques liés au glissement', conforme: true, commentaire: 'NON' },
+                { label: 'Risques liés à l\'inondation', conforme: false, commentaire: "5 Fuites d'eau comprimée de la recette Puit I vers 1328 AC" },
+                { label: 'Risques liés à l\'électrisation', conforme: true, commentaire: 'NON' }
+              ]
+            }
+          ]
+        }
+      ];
+      this.save('audits', initialAudits);
+      initialAudits.forEach(a => this.pushToFirebase('audits', a));
+    }
   }
 
   private save<T>(key: string, data: T[]) {

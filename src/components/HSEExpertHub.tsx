@@ -16,10 +16,10 @@ export function HSEExpertHub({ teslaMode = false }: { teslaMode?: boolean }) {
   return (
     <div className="space-y-6 pb-20">
       {/* Header Hub */}
-      <div className={`p-8 rounded-[3rem] text-white shadow-2xl relative overflow-hidden border transition-all duration-500 ${
+      <div className={`p-8 rounded-[3rem] text-white shadow-2xl relative overflow-hidden border transition-all duration-500 backdrop-blur-md ${
         teslaMode 
-          ? 'bg-gradient-to-b from-[#09090b] to-[#040406] border-zinc-850 shadow-black shadow-2xl' 
-          : 'bg-slate-900 border-transparent'
+          ? 'bg-zinc-950/35 border-zinc-900/40 shadow-black' 
+          : 'bg-white/45 border-slate-200/50 text-slate-900 shadow-xl'
       }`}>
         <div 
           className="absolute inset-0 bg-cover bg-center transition-opacity duration-500 opacity-15" 
@@ -37,10 +37,10 @@ export function HSEExpertHub({ teslaMode = false }: { teslaMode?: boolean }) {
               <Sparkles className="w-8 h-8 animate-pulse" />
             </div>
             <div>
-              <h2 className="text-3xl font-black tracking-tighter uppercase italic">Sentinel Expert IA</h2>
-              <div className="flex items-center gap-2">
+              <h2 className={`text-4xl font-black tracking-tighter uppercase italic ${teslaMode ? 'text-white' : 'text-slate-950'}`}>Sentinel Expert IA</h2>
+              <div className="flex items-center gap-2 mt-1">
                 <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">
+                <span className={`text-xs font-extrabold uppercase tracking-widest leading-none ${teslaMode ? 'text-zinc-400' : 'text-slate-700'}`}>
                   Intelligence Artificielle Spécialisée Mines Maroc
                 </span>
               </div>
@@ -50,12 +50,14 @@ export function HSEExpertHub({ teslaMode = false }: { teslaMode?: boolean }) {
           <div className="flex gap-2 pt-4">
             <button 
               onClick={() => setActiveMode('CHAT')}
-              className={`px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-3 border ${
+              className={`px-6 py-3 rounded-2xl text-xs font-black uppercase tracking-widest transition-all flex items-center gap-3 border ${
                 activeMode === 'CHAT' 
                   ? teslaMode 
                     ? 'bg-[#e82127] text-white border-none shadow-[0_0_20px_rgba(232,33,39,0.35)]' 
                     : 'bg-hydro text-slate-900 border-hydro shadow-[0_0_20px_rgba(34,211,238,0.3)]' 
-                  : 'bg-white/5 text-slate-400 border-white/10 hover:bg-white/10'
+                  : teslaMode
+                    ? 'bg-zinc-900/40 text-zinc-400 border-zinc-800/40 hover:bg-zinc-800/45 hover:text-white'
+                    : 'bg-slate-100/55 text-slate-600 border-slate-200/50 hover:bg-slate-200/45'
               }`}
             >
               <MessageSquare className="w-4 h-4" />
@@ -63,12 +65,14 @@ export function HSEExpertHub({ teslaMode = false }: { teslaMode?: boolean }) {
             </button>
             <button 
               onClick={() => setActiveMode('STRATEGY')}
-              className={`px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-3 border ${
+              className={`px-6 py-3 rounded-2xl text-xs font-black uppercase tracking-widest transition-all flex items-center gap-3 border ${
                 activeMode === 'STRATEGY' 
                   ? teslaMode 
                     ? 'bg-[#e82127] text-white border-none shadow-[0_0_20px_rgba(232,33,39,0.35)]' 
                     : 'bg-hydro text-slate-900 border-hydro shadow-[0_0_20px_rgba(34,211,238,0.3)]' 
-                  : 'bg-white/5 text-slate-400 border-white/10 hover:bg-white/10'
+                  : teslaMode
+                    ? 'bg-zinc-900/40 text-zinc-400 border-zinc-800/40 hover:bg-zinc-800/45 hover:text-white'
+                    : 'bg-slate-100/55 text-slate-600 border-slate-200/50 hover:bg-slate-200/45'
               }`}
             >
               <Zap className="w-4 h-4" />
@@ -97,65 +101,65 @@ export function HSEExpertHub({ teslaMode = false }: { teslaMode?: boolean }) {
             exit={{ opacity: 0, y: -20 }}
             className="space-y-8"
           >
-            <div className={`p-8 rounded-[3rem] border shadow-sm transition-all duration-305 ${
-              teslaMode ? 'bg-zinc-900/60 border-zinc-850 text-zinc-350' : 'bg-white border-slate-100 text-slate-800'
+            <div className={`p-8 rounded-[3rem] border transition-all duration-305 backdrop-blur-md ${
+              teslaMode ? 'bg-zinc-950/35 border-zinc-900/30 text-zinc-100' : 'bg-white/45 border-slate-200/50 text-slate-850 shadow-sm'
             }`}>
                 <div className="flex items-center gap-3 mb-6">
                     <div className={`p-2 rounded-xl transition-colors duration-300 ${teslaMode ? 'bg-[#e82127]/10 text-[#e82127]' : 'bg-sky-50 text-sky-500'}`}>
                         <ShieldCheck className="w-5 h-5" />
                     </div>
-                    <h3 className={`text-lg font-black uppercase tracking-tight italic transition-colors duration-300 ${teslaMode ? 'text-white' : 'text-slate-900'}`}>Rapport Stratégique de l'Expert IA</h3>
+                    <h3 className={`text-xl font-black uppercase tracking-tight italic transition-colors duration-300 ${teslaMode ? 'text-white' : 'text-slate-950'}`}>Rapport Stratégique de l'Expert IA</h3>
                 </div>
-                <AIAnalysis />
+                <AIAnalysis teslaMode={teslaMode} />
             </div>
             
             <div className="grid md:grid-cols-2 gap-6">
-                <div className={`p-8 border rounded-[2.5rem] relative overflow-hidden group transition-all duration-300 ${
-                  teslaMode ? 'bg-[#1c0d0d] border-[#e82127]/20 text-[#e82127]' : 'bg-amber-50 border-amber-100 text-amber-900 shadow-sm'
+                <div className={`p-8 border rounded-[2.5rem] relative overflow-hidden group transition-all duration-300 backdrop-blur-md ${
+                  teslaMode ? 'bg-[#e82127]/10 border-[#e82127]/20 text-[#e82127]' : 'bg-amber-50/60 border-amber-200/50 text-amber-950 shadow-sm'
                 }`}>
-                    <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:rotate-12 transition-transform">
+                    <div className="absolute top-0 right-0 p-4 opacity-15 group-hover:rotate-12 transition-transform">
                         <TriangleAlert className="w-12 h-12" />
                     </div>
-                    <h4 className={`text-[10px] font-black uppercase tracking-widest mb-4 italic ${teslaMode ? 'text-[#e82127]' : 'text-amber-700'}`}>Avertissement Terrain Prédictif</h4>
-                    <p className={`text-sm font-bold leading-relaxed ${teslaMode ? 'text-zinc-200' : 'text-amber-950'}`}>
+                    <h4 className={`text-xs font-black uppercase tracking-widest mb-4 italic ${teslaMode ? 'text-[#e82127]' : 'text-amber-705'}`}>Avertissement Terrain Prédictif</h4>
+                    <p className={`text-base font-extrabold leading-relaxed ${teslaMode ? 'text-zinc-100' : 'text-slate-900'}`}>
                         L'IA a détecté une recommandation majeure : Augmenter la fréquence des audits de purge au niveau 450 (Galerie Sud) du site {currentSite}.
                     </p>
-                    <p className={`text-[10px] mt-4 font-black uppercase ${teslaMode ? 'text-[#e82127]' : 'text-amber-600'}`}>Cause : Dérive des micro-vibrations (+12%)</p>
+                    <p className={`text-xs mt-4 font-black uppercase ${teslaMode ? 'text-[#e82127]' : 'text-amber-600'}`}>Cause : Dérive des micro-vibrations (+12%)</p>
                 </div>
-                <div className={`p-8 border rounded-[2.5rem] relative overflow-hidden group transition-all duration-300 ${
-                  teslaMode ? 'bg-zinc-900/60 border-zinc-850 text-zinc-350' : 'bg-sky-50 border-sky-100 text-sky-950 shadow-sm'
+                <div className={`p-8 border rounded-[2.5rem] relative overflow-hidden group transition-all duration-300 backdrop-blur-md ${
+                  teslaMode ? 'bg-zinc-950/35 border-zinc-900/30 text-zinc-300' : 'bg-sky-50/60 border-sky-200/50 text-sky-950 shadow-sm'
                 }`}>
-                    <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:rotate-12 transition-transform">
+                    <div className="absolute top-0 right-0 p-4 opacity-15 group-hover:rotate-12 transition-transform">
                         <Users className="w-12 h-12" />
                     </div>
-                    <h4 className={`text-[10px] font-black uppercase tracking-widest mb-4 italic ${teslaMode ? 'text-[#e82127]' : 'text-sky-700'}`}>Optimisation Formation REX</h4>
-                    <p className={`text-sm font-bold leading-relaxed ${teslaMode ? 'text-zinc-200' : 'text-sky-900'}`}>
+                    <h4 className={`text-xs font-black uppercase tracking-widest mb-4 italic ${teslaMode ? 'text-sky-400' : 'text-sky-705'}`}>Optimisation Formation REX</h4>
+                    <p className={`text-base font-extrabold leading-relaxed ${teslaMode ? 'text-zinc-100' : 'text-slate-900'}`}>
                         92% du personnel a validé le module "Auto-Sauveteur". La cible de 100% est stratégique pour le maintien de l'accréditation Groupe.
                     </p>
-                    <p className={`text-[10px] mt-4 font-black uppercase ${teslaMode ? 'text-[#e82127]' : 'text-sky-600'}`}>Suggéré : Session Flash Niveau 300 à 07h00</p>
+                    <p className={`text-xs mt-4 font-black uppercase ${teslaMode ? 'text-sky-400' : 'text-sky-600'}`}>Suggéré : Session Flash Niveau 300 à 07h00</p>
                 </div>
             </div>
 
-            <div className={`p-10 rounded-[3rem] overflow-hidden relative shadow-2xl transition-all duration-300 border ${
+            <div className={`p-10 rounded-[3rem] overflow-hidden relative shadow-2xl transition-all duration-300 border backdrop-blur-md ${
               teslaMode 
-                ? 'bg-gradient-to-b from-[#09090b] to-[#040406] border-zinc-850 shadow-black' 
-                : 'bg-slate-900 border-transparent text-white'
+                ? 'bg-zinc-950/35 border-zinc-900/40 shadow-black text-white' 
+                : 'bg-white/45 border-slate-200/50 text-slate-900 shadow-xl'
             }`}>
                 <div className="flex justify-between items-center mb-8">
-                   <h3 className="text-xl font-black italic tracking-tighter uppercase text-white">Analyse de Risque Sémantique ({currentSite})</h3>
-                   <span className={`px-4 py-2 border rounded-full text-[9px] font-black uppercase tracking-widest ${
-                     teslaMode ? 'bg-[#e82127]/10 text-[#e82127] border-[#e82127]/20 font-bold' : 'bg-hydro/10 text-hydro border-hydro/20 font-black'
+                   <h3 className={`text-2xl font-black italic tracking-tighter uppercase ${teslaMode ? 'text-white' : 'text-slate-950'}`}>Analyse de Risque Sémantique ({currentSite})</h3>
+                   <span className={`px-4 py-2 border rounded-full text-xs font-black uppercase tracking-widest ${
+                     teslaMode ? 'bg-[#e82127]/10 text-[#e82127] border-[#e82127]/20 font-bold' : 'bg-hydro/20 text-slate-900 border-hydro/30 font-black'
                    }`}>IA en continu</span>
                 </div>
                 <div className="space-y-6">
                    <div className="flex items-center justify-between">
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Cohérence des Procédures</p>
-                      <span className={`text-xl font-black font-tech transition-colors duration-300 ${teslaMode ? 'text-[#e82127]' : 'text-emerald-400'}`}>{complianceScore}%</span>
+                      <p className={`text-xs font-black uppercase tracking-widest ${teslaMode ? 'text-zinc-400' : 'text-slate-600'}`}>Cohérence des Procédures</p>
+                      <span className={`text-2xl font-black font-tech transition-colors duration-300 ${teslaMode ? 'text-[#e82127]' : 'text-emerald-500'}`}>{complianceScore}%</span>
                    </div>
-                   <div className="w-full bg-white/5 h-2 rounded-full overflow-hidden">
-                      <div className={`h-full transition-all duration-1000 ${teslaMode ? 'bg-[#e82127]' : 'bg-emerald-400'}`} style={{ width: `${complianceScore}%` }} />
+                   <div className="w-full bg-slate-200/40 dark:bg-zinc-900/45 h-3 rounded-full overflow-hidden">
+                      <div className={`h-full transition-all duration-1000 ${teslaMode ? 'bg-[#e82127]' : 'bg-emerald-500'}`} style={{ width: `${complianceScore}%` }} />
                    </div>
-                   <p className="text-xs text-slate-300 italic font-medium leading-relaxed">
+                   <p className={`text-sm italic font-extrabold leading-relaxed ${teslaMode ? 'text-zinc-200' : 'text-slate-800'}`}>
                       "L'Expert IA confirme que {complianceScore}% des sensibilisations respectent le standard Hydromine 'Zero Harm'. L'alignement entre les chefs d'équipe et la direction HSE est suivi en temps réel."
                    </p>
                 </div>
