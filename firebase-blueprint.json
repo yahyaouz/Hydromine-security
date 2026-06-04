@@ -1,0 +1,179 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile data",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN_HSE", "CHEF_SITE", "INSPECTEUR"] },
+        "site": { "type": "string" },
+        "avatar": { "type": "string" }
+      },
+      "required": ["id", "name", "role", "site"]
+    },
+    "Anomaly": {
+      "title": "Anomaly",
+      "description": "HSE Anomaly record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ref": { "type": "string" },
+        "site": { "type": "string" },
+        "date": { "type": "string" },
+        "description": { "type": "string" },
+        "statut": { "type": "string", "enum": ["A FAIRE", "EN COURS", "RESOLU"] }
+      }
+    },
+    "Sensibilisation": {
+      "title": "Sensibilisation",
+      "description": "Safety dialogue record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "site": { "type": "string" },
+        "date": { "type": "string" },
+        "theme": { "type": "string" },
+        "statut": { "type": "string", "enum": ["A FAIRE", "EN COURS", "FAIT"] }
+      }
+    },
+    "Evenement": {
+      "title": "Evenement",
+      "description": "Incident or Accident record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string", "enum": ["ACCIDENT", "INCIDENT", "QUASI ACCIDENT", "SOIN"] },
+        "site": { "type": "string" },
+        "date": { "type": "string" },
+        "statut": { "type": "string", "enum": ["OUVERT", "CLOTURE"] }
+      }
+    },
+    "StatsHeures": {
+      "title": "StatsHeures",
+      "description": "Monthly site hours statistics",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "site": { "type": "string" },
+        "periode": { "type": "string" },
+        "heures": { "type": "number" },
+        "joursPerdus": { "type": "number" }
+      }
+    },
+    "PlanAction": {
+      "title": "PlanAction",
+      "description": "Action plan for HSE items",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "description": { "type": "string" },
+        "responsable": { "type": "string" },
+        "delai": { "type": "string" },
+        "statut": { "type": "string", "enum": ["A FAIRE", "EN COURS", "TERMINE"] },
+        "site": { "type": "string" }
+      }
+    },
+    "Audit": {
+      "title": "Audit",
+      "description": "HSE Audit record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "site": { "type": "string" },
+        "date": { "type": "string" },
+        "auditeur": { "type": "string" },
+        "score": { "type": "number" }
+      }
+    },
+    "Avertissement": {
+      "title": "Avertissement",
+      "description": "Warning record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "nom": { "type": "string" },
+        "site": { "type": "string" },
+        "date": { "type": "string" },
+        "sanction": { "type": "string" }
+      }
+    },
+    "Travailleur": {
+      "title": "Travailleur",
+      "description": "Workforce record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "nom": { "type": "string" },
+        "prenom": { "type": "string" },
+        "poste": { "type": "string" },
+        "site": { "type": "string" },
+        "actif": { "type": "boolean" }
+      }
+    },
+    "VehicleCheck": {
+      "title": "VehicleCheck",
+      "description": "VGP inspection record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "site": { "type": "string" },
+        "date": { "type": "string" },
+        "inspecteur": { "type": "string" },
+        "vehiculeId": { "type": "string" }
+      }
+    },
+    "LockedMonth": {
+      "title": "LockedMonth",
+      "description": "Locked month period",
+      "type": "object",
+      "properties": {
+        "periode": { "type": "string" },
+        "lockedAt": { "type": "string" },
+        "lockedBy": { "type": "string" }
+      }
+    },
+    "EmergencyAlert": {
+      "title": "EmergencyAlert",
+      "description": "Emergency alert message",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "site": { "type": "string" },
+        "message": { "type": "string" },
+        "date": { "type": "string" },
+        "emetteur": { "type": "string" },
+        "niveau": { "type": "string", "enum": ["INFO", "ALERTE", "URGENT"] }
+      }
+    },
+    "EnvMonitoring": {
+      "title": "EnvMonitoring",
+      "description": "Environmental monitoring data",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "site": { "type": "string" },
+        "date": { "type": "string" },
+        "type": { "type": "string" },
+        "valeur": { "type": "number" },
+        "unite": { "type": "string" }
+      }
+    }
+  },
+  "firestore": {
+    "/anomalies/{id}": { "schema": "Anomaly", "description": "HSE Anomalies" },
+    "/sensibilisations/{id}": { "schema": "Sensibilisation", "description": "Safety Dialogues" },
+    "/evenements/{id}": { "schema": "Evenement", "description": "Incidents" },
+    "/stats_heures/{id}": { "schema": "StatsHeures", "description": "Hours stats" },
+    "/users/{id}": { "schema": "UserProfile", "description": "User profiles" },
+    "/plan_actions/{id}": { "schema": "PlanAction", "description": "Action plans" },
+    "/audits/{id}": { "schema": "Audit", "description": "Audits" },
+    "/avertissements/{id}": { "schema": "Avertissement", "description": "Warnings" },
+    "/travailleurs/{id}": { "schema": "Travailleur", "description": "Workforce" },
+    "/vehicle_checks/{id}": { "schema": "VehicleCheck", "description": "VGP" },
+    "/locked_months/{id}": { "schema": "LockedMonth", "description": "Locked periods" },
+    "/emergency_alerts/{id}": { "schema": "EmergencyAlert", "description": "Emergency alerts" },
+    "/env_monitoring/{id}": { "schema": "EnvMonitoring", "description": "Env monitoring" }
+  }
+}

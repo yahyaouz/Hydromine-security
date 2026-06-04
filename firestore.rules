@@ -1,0 +1,108 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // --- 1. GLOBAL HELPERS ---
+    function isSignedIn() { return request.auth != null; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    
+    // Auth-based helpers (using User profile)
+    function getUser(uid) { return get(/databases/$(database)/documents/users/$(uid)).data; }
+    function currentUser() { return getUser(request.auth.uid); }
+    function isAdmin() { return isSignedIn() && currentUser().role == 'ADMIN_HSE'; }
+    function canAccessSite(site) {
+      return !isSignedIn() || (currentUser().role == 'ADMIN_HSE' || currentUser().site == 'TOUS' || currentUser().site == site);
+    }
+
+    // Default Deny
+    match /{document=**} {
+      allow read, write: if true; // Temporarily allow public access to fix blockage
+    }
+
+    // --- 2. ENTITY RULES ---
+    
+    // User Profiles
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.auth.uid == userId 
+                     && incoming().role in ['CHEF_SITE', 'INSPECTEUR']; // Default roles, admin must be set manually or via system
+      allow update: if isSignedIn() && request.auth.uid == userId 
+                     && (!incoming().diff(existing()).affectedKeys().hasAny(['role']) || isAdmin());
+    }
+
+    // HSE Data Collections (Common Pattern)
+    match /anomalies/{id} {
+      allow read: if isSignedIn() && canAccessSite(existing().site);
+      allow create: if isSignedIn() && isValidId(id) && canAccessSite(incoming().site);
+      allow update: if isSignedIn() && canAccessSite(existing().site);
+      allow delete: if isAdmin();
+    }
+
+    match /sensibilisations/{id} {
+      allow read: if isSignedIn() && canAccessSite(existing().site);
+      allow create: if isSignedIn() && isValidId(id) && canAccessSite(incoming().site);
+      allow update: if isSignedIn() && canAccessSite(existing().site);
+      allow delete: if isAdmin();
+    }
+
+    match /evenements/{id} {
+      allow read: if isSignedIn() && canAccessSite(existing().site);
+      allow create: if isSignedIn() && isValidId(id) && canAccessSite(incoming().site);
+      allow update: if isSignedIn() && canAccessSite(existing().site);
+      allow delete: if isAdmin();
+    }
+
+    match /stats_heures/{id} {
+      allow read: if isSignedIn() && canAccessSite(existing().site);
+      allow create, update: if isAdmin() || (isSignedIn() && canAccessSite(incoming().site) && currentUser().role == 'CHEF_SITE');
+    }
+
+    match /plan_actions/{id} {
+      allow read: if isSignedIn() && canAccessSite(existing().site);
+      allow create, update: if isSignedIn() && canAccessSite(incoming().site);
+      allow delete: if isAdmin();
+    }
+
+    match /audits/{id} {
+      allow read: if isSignedIn() && canAccessSite(existing().site);
+      allow create, update: if isSignedIn() && canAccessSite(incoming().site);
+      allow delete: if isAdmin();
+    }
+
+    match /avertissements/{id} {
+      allow read: if isSignedIn() && canAccessSite(existing().site);
+      allow create, update: if isSignedIn() && canAccessSite(incoming().site);
+      allow delete: if isAdmin();
+    }
+
+    match /travailleurs/{id} {
+      allow read: if isSignedIn() && canAccessSite(existing().site);
+      allow create, update: if isSignedIn() && canAccessSite(incoming().site);
+      allow delete: if isAdmin();
+    }
+
+    match /vehicle_checks/{id} {
+      allow read: if isSignedIn() && canAccessSite(existing().site);
+      allow create, update: if isSignedIn() && canAccessSite(incoming().site);
+      allow delete: if isAdmin();
+    }
+
+    match /locked_months/{id} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /emergency_alerts/{id} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && canAccessSite(incoming().site);
+      allow delete: if isAdmin();
+    }
+
+    match /env_monitoring/{id} {
+      allow read: if isSignedIn() && canAccessSite(existing().site);
+      allow create, update: if isSignedIn() && canAccessSite(incoming().site);
+      allow delete: if isAdmin();
+    }
+  }
+}

@@ -1,0 +1,4343 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useState, useEffect, useRef, cloneElement } from 'react';
+import { 
+  Shield, 
+  Home, 
+  BookOpen, 
+  AlertTriangle, 
+  Slash, 
+  BarChart3, 
+  CheckCircle, 
+  RefreshCcw,
+  User,
+  MapPin,
+  Clock,
+  ChevronRight,
+  TrendingDown,
+  TrendingUp,
+  Triangle,
+  Users,
+  Settings,
+  Plus,
+  FileText,
+  Filter,
+  Search,
+  Trash2,
+  ChartArea,
+  FileDown,
+  ClipboardCheck,
+  Activity,
+  Newspaper,
+  ShieldCheck,
+  BrainCircuit,
+  Award,
+  Camera,
+  Timer,
+  History,
+  Edit,
+  Globe,
+  Calendar,
+  Zap,
+  Wind,
+  Flame,
+  Lightbulb,
+  ArrowLeft,
+  ArrowRight,
+  ShieldAlert,
+  Book,
+  HelpCircle,
+  Scale,
+  ExternalLink,
+  AlertOctagon,
+  Mic,
+  MessageSquare,
+  Square,
+  Play,
+  Pause,
+  Circle,
+  RotateCcw,
+  Cpu,
+  XCircle,
+  Bell,
+  TriangleAlert,
+  Moon,
+  Sun
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import { 
+  BarChart, 
+  Bar, 
+  XAxis, 
+  YAxis, 
+  CartesianGrid, 
+  Tooltip, 
+  ResponsiveContainer,
+  Cell
+} from 'recharts';
+
+import { AIAnalysis } from './components/AIAnalysis';
+import { AIAssistantChat } from './components/AIAssistantChat';
+import { db } from './lib/db';
+import { 
+  generateSensibilisationPDF, 
+  generateEvenementPDF, 
+  generateSafetyHighlightsPDF,
+  generateAuditPDF,
+  generateAnomalyPDF,
+  generateMonthlyHSEReport,
+  generateLegalAuditPDF
+} from './lib/pdf';
+import { Site, Sensibilisation, Evenement, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, UserProfile, Anomaly, EmergencyAlert, Take5, VehicleCheck, EnvMonitoring, LockedMonth, LegalReference, LawCategory, SafetyFlash, SafetyToolTemplate, EnrichedSafetyTheme, SafetyQuizQuestion, Witness, VLEP } from './types';
+import { LAWS_DATA } from './constants/laws';
+import { VLEP_DATA } from './constants/vlep';
+import { SAFETY_FLASHES, SAFETY_TOOLS, ENRICHED_THEMES } from './constants/safetyCulture';
+
+import { HSEExpertHub } from './components/HSEExpertHub';
+import { FieldRecordsHub } from './components/FieldRecordsHub';
+import { PilotageDashboard } from './components/PilotageDashboard';
+import { VisionIAView } from './components/VisionIAView';
+import arrierePlan from './assets/images/arriere_plan.png';
+
+const SITES: Site[] = ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'];
+const THEMES = [
+  "Gestion des parois et purge (Puits/Galeries)",
+  "Risques Gaz : CO, NO2 et méthane au fond",
+  "Ventilation : Circuit d'air et barrages",
+  "Manipulation des explosifs et tirs de mine",
+  "Consignation et Lock-Out électrique",
+  "Circulation des engins en rampe et galeries",
+  "Soutènement : Boulonnage, Grillage et Gunitage",
+  "Incendie au fond : Utilisation des auto-sauveteurs",
+  "Stabilité des haldes et versements",
+  "Travail en hauteur sur échelles et plateformes",
+  "Manutention manuelle et ergonomie en milieu exigu",
+  "Risques liés aux convoyeurs et points rentrants",
+  "Signalisation et communication au fond (Radio/Codes)",
+  "Lutte contre la poussière : Abattage et Arrosage",
+  "Premiers secours en milieu souterrain",
+  "Gestion des effluents et huiles usagées",
+  "Vérification des engins avant poste (Prise en main)",
+  "Consignes en cas de perte de visibilité (Fumée/Poussière)",
+  "Sécurité du personnel en zone de tir",
+  "Gestion des déchets et propreté des galeries"
+];
+
+function Pagination({ items, itemsPerPage, renderItem, noItemsMessage }: { items: any[], itemsPerPage: number, renderItem: (item: any, idx: number) => React.ReactNode, noItemsMessage?: string }) {
+  const [currentPage, setCurrentPage] = useState(1);
+  const totalPages = Math.ceil(items.length / itemsPerPage);
+  
+  if (items.length === 0) return <div className="text-center py-20 text-[10px] font-black text-gray-300 uppercase tracking-widest">{noItemsMessage || "Aucun enregistrement"}</div>;
+
+  const currentItems = items.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
+  return (
+    <div className="space-y-4">
+      <div className="space-y-4">
+        {currentItems.map((item, idx) => renderItem(item, (currentPage - 1) * itemsPerPage + idx))}
+      </div>
+      {totalPages > 1 && (
+        <div className="flex items-center justify-center gap-2 pt-4">
+          <button 
+            disabled={currentPage === 1}
+            onClick={() => setCurrentPage(p => p - 1)}
+            className="w-10 h-10 rounded-xl bg-white border border-slate-100 flex items-center justify-center text-slate-400 disabled:opacity-30"
+          >
+            ←
+          </button>
+          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Page {currentPage} / {totalPages}</span>
+          <button 
+            disabled={currentPage === totalPages}
+            onClick={() => setCurrentPage(p => p + 1)}
+            className="w-10 h-10 rounded-xl bg-white border border-slate-100 flex items-center justify-center text-slate-400 disabled:opacity-30"
+          >
+            →
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+const ZONES = ['Galerie Nord', 'Galerie Sud', 'Niveau 300', 'Niveau 450', 'Laverie', 'Atelier Fond', 'Zone Dynamitage', 'Puits Principal'];
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState('home');
+  const [teslaMode, setTeslaMode] = useState(() => localStorage.getItem('teslaMode') === 'true');
+  const [unsynced, setUnsynced] = useState(0);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [user, setUser] = useState<UserProfile>(db.getCurrentUser());
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [isActionMenuOpen, setIsActionMenuOpen] = useState(false);
+
+  const notifiedIds = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    // Request permission for push notifications
+    if (Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+
+    const checkSync = () => setUnsynced(db.getUnsyncedCount());
+    checkSync();
+    
+    // Real-time synchronization callback with notification system
+    db.onChange(() => {
+      checkSync();
+      
+      // Check for new urgent items
+      const anomalies = db.getAnomalies();
+      const criticalAnomaly = anomalies.find(a => a.criticite === 'CRITIQUE' && !notifiedIds.current.has(a.id));
+      if (criticalAnomaly && Notification.permission === 'granted') {
+        notifiedIds.current.add(criticalAnomaly.id);
+        new Notification("ALERTE SÉCURITÉ CRITIQUE", {
+          body: `${criticalAnomaly.site}: ${criticalAnomaly.description}`,
+          icon: '/logo.png'
+        });
+      }
+
+      const events = db.getEvenements();
+      // Find latest un-notified urgent event
+      const urgentEvent = events.find(e => e.type === 'ACCIDENT' && !notifiedIds.current.has(e.id));
+      if (urgentEvent && Notification.permission === 'granted') {
+        notifiedIds.current.add(urgentEvent.id);
+        new Notification("FLASH ACCIDENT", {
+          body: `${urgentEvent.site}: ${urgentEvent.nom} ${urgentEvent.prenom}`,
+          icon: '/logo.png'
+        });
+      }
+    });
+    
+    const interval = setInterval(checkSync, 5000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const handleSync = async () => {
+    if (!navigator.onLine) {
+      alert("Mode hors-ligne : Synchronisation impossible.");
+      return;
+    }
+    setIsSyncing(true);
+    await db.syncAll();
+    setUnsynced(0);
+    setIsSyncing(false);
+    triggerSuccess('Synchronisation terminée');
+  };
+
+  const triggerSuccess = (msg?: string) => {
+    setShowSuccess(true);
+    setTimeout(() => setShowSuccess(false), 3000);
+  };
+
+  return (
+    <div 
+      className={`flex min-h-screen font-sans transition-all duration-500 ${teslaMode ? 'text-zinc-100' : 'text-slate-800'}`}
+      style={{
+        backgroundImage: teslaMode 
+          ? `linear-gradient(to right, rgba(232, 33, 39, 0.02) 1px, transparent 1px), linear-gradient(to bottom, rgba(232, 33, 39, 0.02) 1px, transparent 1px), linear-gradient(to bottom, rgba(7, 7, 9, 0.20), rgba(10, 10, 12, 0.30)), url(${arrierePlan})`
+          : `linear-gradient(to right, rgba(14, 165, 233, 0.02) 1px, transparent 1px), linear-gradient(to bottom, rgba(14, 165, 233, 0.02) 1px, transparent 1px), linear-gradient(to bottom, rgba(248, 250, 252, 0.20), rgba(241, 245, 249, 0.30)), url(${arrierePlan})`,
+        backgroundSize: '32px 32px, 32px 32px, cover, cover',
+        backgroundPosition: 'left top, left top, center, center',
+        backgroundAttachment: 'scroll, scroll, fixed, fixed',
+        backgroundRepeat: 'repeat, repeat, no-repeat, no-repeat'
+      }}
+    >
+      {/* Sidebar - Desktop */}
+      <aside className={`sidebar-wrapper transition-all duration-300 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:w-0'} ${
+        teslaMode ? 'bg-[#0a0a0c] border-zinc-900 text-slate-200' : 'bg-white border-slate-100'
+      }`}>
+        <div className={`p-4 border-b flex items-center gap-1 ${teslaMode ? 'border-zinc-900 bg-[#0c0c0e]/40' : 'border-slate-50 bg-white'}`}>
+          <div className="w-20 h-20 shrink-0 flex items-center justify-center overflow-hidden rounded-2xl">
+            <img 
+              src="/logo.png" 
+              alt="Logo" 
+              className="w-32 h-32 max-w-none object-contain logo-cinematic" 
+              style={{ transform: 'scale(1.5)' }}
+            />
+          </div>
+          <div className="flex-1 flex flex-col justify-center min-w-0">
+            <h1 className="text-[14px] font-black tracking-tighter uppercase leading-none title-shining-pulse whitespace-nowrap overflow-visible">
+              <span className="text-hydro">HYDRO</span>
+              <span className="text-mines">MINES</span>
+            </h1>
+            <p className="text-[6px] text-slate-400 font-bold uppercase tracking-[0.1em] mt-1 truncate">SÉCURITÉ & EXCELLENCE</p>
+          </div>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto py-4 custom-scrollbar group">
+          <p className={`sidebar-category ${teslaMode ? 'text-zinc-500 font-bold tracking-widest' : 'text-blue-600/70'}`}>PILOTAGE & STRATÉGIE</p>
+          <SidebarNavItem active={activeTab === 'home'} icon={<Home />} label="Espace HSE" onClick={() => setActiveTab('home')} iconColor="text-blue-500" teslaMode={teslaMode} />
+          <SidebarNavItem active={activeTab === 'audit'} icon={<ShieldCheck />} label="Audits de Conformité" onClick={() => setActiveTab('audit')} iconColor="text-blue-500" teslaMode={teslaMode} />
+
+          <p className={`sidebar-category ${teslaMode ? 'text-zinc-500 font-bold tracking-widest' : 'text-red-600/70'}`}>OPÉRATIONS TERRAIN</p>
+          <SidebarNavItem active={activeTab === 'field-hub' || ['anomaly', 'event', 'capa', 'vgp', 'warnings'].includes(activeTab)} icon={<Activity />} label="Registre Terrain" onClick={() => setActiveTab('field-hub')} iconColor="text-red-500" teslaMode={teslaMode} />
+          <SidebarNavItem active={activeTab === 'vision-ia'} icon={<Camera />} label="Vision IA Sentinel" onClick={() => setActiveTab('vision-ia')} iconColor="text-red-500" teslaMode={teslaMode} />
+
+          <p className={`sidebar-category ${teslaMode ? 'text-zinc-500 font-bold tracking-widest' : 'text-emerald-600/70'}`}>ACADEMY & CULTURE</p>
+          <SidebarNavItem active={activeTab === 'safety-culture'} icon={<Zap />} label="Culture & Formations" onClick={() => setActiveTab('safety-culture')} iconColor="text-emerald-500" teslaMode={teslaMode} />
+          <SidebarNavItem active={activeTab === 'workforce'} icon={<Users />} label="Gestion Effectifs" onClick={() => setActiveTab('workforce')} iconColor="text-emerald-500" teslaMode={teslaMode} />
+
+          <p className={`sidebar-category ${teslaMode ? 'text-zinc-500 font-bold tracking-widest' : 'text-amber-600/70'}`}>INTELLIGENCE EXPERTE</p>
+          <SidebarNavItem active={activeTab === 'ai-hub'} icon={<BrainCircuit />} label="Hub Expert IA HSE" onClick={() => setActiveTab('ai-hub')} iconColor="text-amber-500" teslaMode={teslaMode} />
+          <SidebarNavItem active={activeTab === 'laws'} icon={<BookOpen />} label="Référentiel Légal" onClick={() => setActiveTab('laws')} iconColor="text-amber-500" teslaMode={teslaMode} />
+          <SidebarNavItem active={activeTab === 'settings'} icon={<Settings />} label="Paramètres" onClick={() => setActiveTab('settings')} iconColor="text-amber-500" teslaMode={teslaMode} />
+        </nav>
+
+        <div className={`p-6 border-t ${teslaMode ? 'border-zinc-900 bg-[#0c0c0e]/30' : 'border-slate-50'}`}>
+           <div className={`flex items-center gap-3 p-3 rounded-2xl ${teslaMode ? 'bg-zinc-900/60' : 'bg-slate-50'}`}>
+              <div className="w-8 h-8 rounded-lg bg-hydro text-white flex items-center justify-center font-black text-[10px]">
+                {user.name.split(' ').map(n => n[0]).join('')}
+              </div>
+              <div className="flex-1 overflow-hidden">
+                <p className={`text-[10px] font-black truncate relative z-10 ${teslaMode ? 'text-white' : 'text-slate-800'}`}>{user.name}</p>
+                <p className="text-[8px] text-slate-400 font-bold uppercase truncate">{user.role}</p>
+              </div>
+           </div>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className={`flex-1 flex flex-col min-w-0 transition-all duration-500 ${sidebarOpen ? 'lg:pl-64' : 'pl-0'}`}>
+        <header className={`dashboard-header h-24 backdrop-blur-xl border-b flex items-center justify-between px-8 sticky top-0 z-40 transition-all duration-500 ${
+          teslaMode 
+            ? 'bg-[#08080a]/90 border-zinc-805/80 text-white' 
+            : 'bg-white/80 border-slate-100 text-slate-900'
+        }`}>
+          <div className="flex items-center gap-6">
+            <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-3 bg-slate-900 text-white rounded-2xl lg:hidden shadow-lg shadow-slate-200">
+               <Activity className="w-5 h-5" />
+            </button>
+            
+            <div className={`hidden md:flex items-center gap-2 p-1 rounded-2xl border transition-all duration-500 ${
+              teslaMode 
+                ? 'bg-[#030304] border-zinc-850 text-zinc-300 shadow-[inset_0_0_10px_rgba(0,0,0,0.6)]' 
+                : 'bg-slate-100 border-slate-200/50'
+            }`}>
+              {SITES.concat('TOUS' as any).map((s) => (
+                <button
+                  key={s}
+                  onClick={() => {
+                    const newUser = { ...user, site: s as Site | 'TOUS' };
+                    db.setCurrentUser(newUser);
+                    setUser(newUser);
+                  }}
+                  className={`px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
+                    user.site === s 
+                      ? teslaMode
+                        ? 'bg-gradient-to-r from-red-600 to-red-700 text-white shadow-[0_0_12px_rgba(232,33,39,0.45)]'
+                        : 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200' 
+                      : teslaMode
+                        ? 'text-zinc-500 hover:text-zinc-300'
+                        : 'text-slate-400 hover:text-slate-600'
+                  }`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+
+            <h2 className={`text-sm font-black uppercase tracking-tighter italic border-l pl-6 ml-2 hidden xl:block transition-all duration-500 ${
+              teslaMode ? 'text-white border-zinc-800' : 'text-slate-900 border-slate-100'
+            }`}>
+              {activeTab === 'home' && "ESPACE HSE - PILOTAGE DE DIRECTION"}
+              {activeTab === 'vision-ia' && "Vision IA Sentinel"}
+              {activeTab === 'audit' && "HSE Audits"}
+              {(activeTab === 'field-hub' || ['anomaly', 'event', 'capa', 'vgp', 'warnings'].includes(activeTab)) && "Registre Terrain"}
+              {activeTab === 'workforce' && "Effectifs"}
+              {activeTab === 'settings' && "Paramètres"}
+              {activeTab === 'ai-hub' && "HSE Expert IA"}
+              {activeTab === 'laws' && "Référentiel Légal"}
+              {activeTab === 'safety-culture' && "Safety Academy"}
+            </h2>
+          </div>
+
+          <div className="flex items-center gap-4">
+             {/* Night Mode Switcher */}
+             <button
+               id="night-mode-toggle"
+               onClick={() => {
+                 const newVal = !teslaMode;
+                 setTeslaMode(newVal);
+                 localStorage.setItem('teslaMode', String(newVal));
+               }}
+               className={`relative overflow-hidden flex items-center gap-2.5 px-5 py-3 rounded-2xl text-[10px] font-black uppercase tracking-[0.15em] transition-all duration-500 border cursor-pointer ${
+                 teslaMode 
+                   ? 'bg-zinc-900 text-amber-500 border-zinc-800 shadow-[0_0_15px_rgba(245,158,11,0.15)] hover:text-white hover:border-[#e82127]/40 scale-[1.02]' 
+                   : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:text-slate-900 shadow-sm hover:scale-[1.02]'
+               }`}
+             >
+               {teslaMode ? (
+                 <>
+                   <Moon className="w-3.5 h-3.5 text-amber-500 animate-[pulse_2s_infinite]" />
+                   <span className="font-tech text-amber-500">MODE NUIT 🌙</span>
+                 </>
+               ) : (
+                 <>
+                   <Sun className="w-3.5 h-3.5 text-amber-500 animate-[spin_8s_linear_infinite]" />
+                   <span className="font-tech text-slate-700">MODE JOUR ☀️</span>
+                 </>
+               )}
+             </button>
+
+             <button className={`relative p-3 transition-all border rounded-2xl ${
+               teslaMode 
+                 ? 'bg-zinc-900/60 text-zinc-400 hover:text-white border-zinc-800' 
+                 : 'bg-slate-50 text-slate-400 hover:text-slate-900 border-slate-100'
+             }`}>
+               <Bell className="w-5 h-5" />
+               <span className={`absolute top-3 right-3 w-2.5 h-2.5 rounded-full border-2 shadow-sm ${
+                 teslaMode ? 'bg-red-500 border-zinc-900 animate-pulse' : 'bg-mines border-white'
+               }`}></span>
+             </button>
+
+             <button 
+                onClick={handleSync}
+                className={`flex items-center gap-2 px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all shadow-sm ${
+                  unsynced > 0 
+                    ? 'bg-mines text-white shadow-mines/20' 
+                    : teslaMode
+                      ? 'bg-emerald-950/20 text-emerald-400 border border-emerald-900/30'
+                      : 'bg-emerald-50 text-emerald-600 border border-emerald-100'
+                }`}
+              >
+                <RefreshCcw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+                {unsynced > 0 ? `${unsynced} SYNC` : 'SYNC OK'}
+              </button>
+              
+              <div 
+                onClick={() => setActiveTab('settings')}
+                className="w-12 h-12 rounded-2xl bg-gradient-to-br from-slate-800 to-slate-900 flex items-center justify-center text-white font-black text-sm shadow-xl cursor-pointer hover:scale-105 active:scale-95 transition-all italic border border-white/10"
+              >
+                {user.name.charAt(0)}
+              </div>
+          </div>
+        </header>
+
+        <section className="flex-1 p-8 overflow-y-auto relative custom-scrollbar">
+           {/* Quick Action FAB */}
+           <div className="fixed bottom-10 right-10 z-[100] flex flex-col items-end gap-3 translate-x-4 md:translate-x-0">
+             <AnimatePresence>
+                {isActionMenuOpen && (
+                  <motion.div 
+                    initial={{ opacity: 0, y: 10, scale: 0.9 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 10, scale: 0.9 }}
+                    className="mb-2 space-y-3 flex flex-col items-end"
+                  >
+                    <button 
+                      onClick={() => { setActiveTab('anomaly'); setIsActionMenuOpen(false); }}
+                      className="bg-white text-slate-900 px-6 py-4 rounded-3xl shadow-2xl border border-slate-100 flex items-center gap-3 hover:bg-slate-50 transition-all group shrink-0 whitespace-nowrap"
+                    >
+                      <span className="text-[10px] font-black uppercase tracking-widest">Chasser une Anomalie</span>
+                      <Search className="w-5 h-5 text-amber-500 group-hover:scale-110 transition-transform" />
+                    </button>
+                    <button 
+                      onClick={() => { setActiveTab('event'); setIsActionMenuOpen(false); }}
+                      className="bg-white text-slate-900 px-6 py-4 rounded-3xl shadow-2xl border border-slate-100 flex items-center gap-3 hover:bg-slate-50 transition-all group shrink-0 whitespace-nowrap"
+                    >
+                      <span className="text-[10px] font-black uppercase tracking-widest">Signaler Flash Accident</span>
+                      <TriangleAlert className="w-5 h-5 text-red-500 group-hover:scale-110 transition-transform" />
+                    </button>
+                    <button 
+                      onClick={() => { setActiveTab('meeting'); setIsActionMenuOpen(false); }}
+                      className="bg-white text-slate-900 px-6 py-4 rounded-3xl shadow-2xl border border-slate-100 flex items-center gap-3 hover:bg-slate-50 transition-all group shrink-0 whitespace-nowrap"
+                    >
+                      <span className="text-[10px] font-black uppercase tracking-widest">Nouveau Dialogue Sécurité</span>
+                      <BookOpen className="w-5 h-5 text-emerald-500 group-hover:scale-110 transition-transform" />
+                    </button>
+                  </motion.div>
+                )}
+             </AnimatePresence>
+             <button 
+                onClick={() => setIsActionMenuOpen(!isActionMenuOpen)}
+                className={`w-18 h-18 rounded-[2.5rem] flex items-center justify-center shadow-2xl transition-all active:scale-90 ${
+                  isActionMenuOpen ? 'bg-slate-900 text-white rotate-45' : 'bg-hydro text-slate-900 ring-4 ring-hydro/20'
+                }`}
+             >
+                <Plus className="w-10 h-10" />
+             </button>
+          </div>
+           {showSuccess && (
+            <motion.div 
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="mb-8 bg-emerald-500 text-white px-6 py-4 rounded-2xl shadow-xl flex items-center gap-3"
+            >
+              <CheckCircle className="w-5 h-5" />
+              <p className="text-xs font-black uppercase tracking-widest">Opération transmise avec succès</p>
+            </motion.div>
+          )}
+
+          <AnimatePresence mode="wait">
+            {activeTab === 'home' && <PilotageDashboard teslaMode={teslaMode} />}
+            {activeTab === 'field-hub' && (
+              <FieldRecordsHub 
+                currentTab={activeTab === 'field-hub' ? 'anomaly' : activeTab} 
+                onTabChange={setActiveTab} 
+                renderModule={(tab) => {
+                  if (tab === 'anomaly') return <AnomalyModule />;
+                  if (tab === 'event') return <EvenementModule />;
+                  if (tab === 'capa') return <CAPAModule />;
+                  if (tab === 'vgp') return <VGPModule />;
+                  if (tab === 'warnings') return <AvertissementModule />;
+                  return null;
+                }}
+              />
+            )}
+            {/* Fallback for deep linking if tab was set directly */}
+            {['anomaly', 'event', 'capa', 'vgp', 'warnings'].includes(activeTab) && (
+               <FieldRecordsHub 
+                currentTab={activeTab} 
+                onTabChange={setActiveTab} 
+                renderModule={(tab) => {
+                  if (tab === 'anomaly') return <AnomalyModule />;
+                  if (tab === 'event') return <EvenementModule />;
+                  if (tab === 'capa') return <CAPAModule />;
+                  if (tab === 'vgp') return <VGPModule />;
+                  if (tab === 'warnings') return <AvertissementModule />;
+                  return null;
+                }}
+              />
+            )}
+            {activeTab === 'meeting' && <SensibilisationModule />}
+            {activeTab === 'audit' && <AuditModule />}
+            {activeTab === 'workforce' && <WorkforceModule />}
+            {activeTab === 'settings' && <SettingsModule 
+                user={user} 
+                setUser={(u) => { db.setCurrentUser(u); setUser(u); }} 
+                onSuccess={triggerSuccess}
+              />}
+            {activeTab === 'ai-hub' && <HSEExpertHub teslaMode={teslaMode} />}
+            {activeTab === 'laws' && <LawModule />}
+            {activeTab === 'safety-culture' && <SafetyCultureModule />}
+            {activeTab === 'vision-ia' && <VisionIAView teslaMode={teslaMode} />}
+          </AnimatePresence>
+        </section>
+      </main>
+    </div>
+  );
+}
+
+function SidebarNavItem({ active, icon, label, onClick, iconColor = 'text-slate-400', teslaMode = false }: { active: boolean, icon: any, label: string, onClick: () => void, iconColor?: string, teslaMode?: boolean }) {
+  return (
+    <div 
+      onClick={onClick}
+      className={`sidebar-item ${
+        active 
+          ? teslaMode 
+            ? 'bg-zinc-900 border-[#e82127] text-white shadow-[inset_0_0_12px_rgba(232,33,39,0.1)]' 
+            : 'sidebar-item-active' 
+          : teslaMode
+            ? 'hover:bg-zinc-900/60 text-zinc-400 hover:text-white border-transparent'
+            : 'hover:bg-slate-50 text-slate-900 border-transparent'
+      }`}
+    >
+      <div className={`shrink-0 p-1.5 rounded-lg transition-colors ${
+        active 
+          ? teslaMode 
+            ? 'bg-[#e82127]/10' 
+            : 'bg-accent-blue/10' 
+          : teslaMode
+            ? 'bg-zinc-900/40'
+            : 'bg-slate-50'
+      }`}>
+        {cloneElement(icon as React.ReactElement, { 
+          className: `w-3.5 h-3.5 ${
+            active 
+              ? teslaMode 
+                ? 'text-[#e82127]' 
+                : 'text-accent-blue' 
+              : teslaMode
+                ? 'text-zinc-500'
+                : iconColor + '/65'
+          }` 
+        })}
+      </div>
+      <span className="truncate">{label}</span>
+    </div>
+  );
+}
+
+
+
+
+// --- NEW MODULES ---
+
+function CAPAModule() {
+  const [actions, setActions] = useState(db.getPlanActions());
+  const [filter, setFilter] = useState<'TOUS' | 'A FAIRE' | 'EN COURS' | 'TERMINE'>('TOUS');
+
+  const refresh = () => setActions(db.getPlanActions());
+
+  const filtered = actions.filter(a => filter === 'TOUS' || a.statut === filter);
+
+  const rotateStatus = (id: string, current: string) => {
+    let next: 'A FAIRE' | 'EN COURS' | 'TERMINE' = 'A FAIRE';
+    if (current === 'A FAIRE') next = 'EN COURS';
+    else if (current === 'EN COURS') next = 'TERMINE';
+    else next = 'A FAIRE';
+    
+    db.updatePlanAction(id, { statut: next });
+    refresh();
+  };
+
+  return (
+    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
+      <div className="flex items-center justify-between">
+        <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase">Plan Action CAPA</h2>
+        <div className="w-12 h-12 bg-hydro text-white rounded-2xl flex items-center justify-center font-black shadow-lg">{actions.length}</div>
+      </div>
+
+      <div className="bg-white p-2 rounded-2xl shadow-sm border border-slate-100 flex gap-1 overflow-x-auto scrollbar-hide">
+         {['TOUS', 'A FAIRE', 'EN COURS', 'TERMINE'].map(f => (
+           <button 
+            key={f} 
+            onClick={() => setFilter(f as any)}
+            className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shrink-0 ${filter === f ? 'bg-slate-900 text-white shadow-xl' : 'text-slate-400'}`}
+           >
+            {f}
+           </button>
+         ))}
+      </div>
+
+      <div className="space-y-4">
+        {filtered.length === 0 ? (
+          <div className="text-center py-20 bg-white rounded-[2.5rem] border border-gray-100 border-dashed">
+            <ClipboardCheck className="w-12 h-12 text-gray-100 mx-auto mb-4" />
+            <p className="text-[10px] font-black text-gray-300 uppercase tracking-widest">Aucune action en attente</p>
+          </div>
+        ) : (
+          filtered.map(a => (
+            <motion.div key={a.id} layout className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-gray-100 relative overflow-hidden group">
+               <div className="flex justify-between items-start mb-4">
+                  <div className="space-y-1">
+                     <span className={`text-[8px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest ${
+                       a.originType === 'INCIDENT' ? 'bg-red-50 text-red-600' : 
+                       a.originType === 'ANOMALIE' ? 'bg-blue-50 text-blue-600' : 'bg-orange-50 text-orange-600'
+                     }`}>
+                        {a.originType} • {a.site}
+                     </span>
+                     <h4 className="text-sm font-black text-gray-800 leading-tight pt-2">{a.description}</h4>
+                  </div>
+                  <button 
+                    onClick={() => rotateStatus(a.id, a.statut)}
+                    className={`p-3 rounded-xl transition-all shadow-sm ${
+                      a.statut === 'TERMINE' ? 'bg-emerald-500 text-white' : 
+                      a.statut === 'EN COURS' ? 'bg-orange-500 text-white animate-pulse' : 'bg-gray-100 text-gray-400'
+                    }`}
+                  >
+                    {a.statut === 'TERMINE' ? <CheckCircle className="w-5 h-5" /> : 
+                     a.statut === 'EN COURS' ? <Activity className="w-5 h-5" /> : <Clock className="w-5 h-5" />}
+                  </button>
+               </div>
+               <div className="flex items-center justify-between pt-4 border-t border-gray-50">
+                  <div className="flex gap-4">
+                    <div className="flex flex-col">
+                       <span className="text-[8px] font-black text-gray-300 uppercase tracking-widest">Responsable</span>
+                       <span className="text-[10px] font-bold text-gray-700">{a.responsable}</span>
+                    </div>
+                    <div className="flex flex-col">
+                       <span className="text-[8px] font-black text-gray-300 uppercase tracking-widest">Échéance</span>
+                       <span className="text-[10px] font-bold text-mines">{a.delai}</span>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <span className={`text-[8px] font-black uppercase px-2 py-1 rounded-lg ${
+                      a.statut === 'TERMINE' ? 'text-emerald-500 bg-emerald-50' : 
+                      a.statut === 'EN COURS' ? 'text-orange-500 bg-orange-50' : 'text-gray-400 bg-gray-50'
+                    }`}>
+                      {a.statut}
+                    </span>
+                  </div>
+               </div>
+            </motion.div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
+function AuditModule() {
+  const [showForm, setShowForm] = useState(false);
+  const [audits, setAudits] = useState(db.getAudits());
+
+  const refresh = () => setAudits(db.getAudits());
+
+  useEffect(() => {
+    db.onChange(refresh);
+  }, []);
+
+  return (
+    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
+       <div className="flex items-center justify-between">
+        <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase">Rapports Audit</h2>
+        <button 
+          onClick={() => setShowForm(true)}
+          className="w-14 h-14 bg-hydro text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all"
+        >
+          <Plus className="w-8 h-8 font-black" />
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 flex flex-col items-center justify-center text-center gap-2 shadow-sm">
+           <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Total Rapports</span>
+           <span className="text-3xl font-black text-slate-900 tracking-tighter font-tech">{audits.length}</span>
+        </div>
+        <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 flex flex-col items-center justify-center text-center gap-2 shadow-sm">
+           <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Conformité G.</span>
+           <span className="text-3xl font-black text-emerald-600 tracking-tighter font-tech">
+             {audits.length > 0 ? Math.round(audits.reduce((a,b) => a + b.score, 0) / audits.length) : 0}%
+           </span>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        {audits.length === 0 ? (
+          <div className="text-center py-20 bg-white rounded-[2.5rem] border border-gray-100 border-dashed">
+            <ShieldCheck className="w-12 h-12 text-gray-100 mx-auto mb-4" />
+            <p className="text-[10px] font-black text-gray-300 uppercase tracking-widest">Aucun audit minier réalisé</p>
+          </div>
+        ) : (
+          audits.sort((a,b) => b.date.localeCompare(a.date)).map(a => (
+            <motion.div key={a.id} layout className="p-6 bg-white border border-gray-100 rounded-[2.5rem] shadow-sm relative overflow-hidden group">
+               <div className="flex justify-between items-start mb-6">
+                 <div className="space-y-1">
+                    <span className="text-[8px] font-black bg-hydro/10 text-hydro px-3 py-1 rounded-full uppercase tracking-widest">{a.site}</span>
+                    <h4 className="text-sm font-black text-gray-800 pt-2 tracking-tight">Vérification des Conditions de Sécurité</h4>
+                    <p className="text-[10px] text-gray-400 font-bold uppercase tracking-tighter">{a.auditeur} • {new Date(a.date).toLocaleDateString()}</p>
+                 </div>
+                 <div className={`w-14 h-14 rounded-2xl flex items-center justify-center font-black text-sm shadow-inner ${a.score >= 80 ? 'text-emerald-500 bg-emerald-50 border border-emerald-100' : a.score >= 50 ? 'text-orange-500 bg-orange-50 border border-orange-100' : 'text-red-500 bg-red-50 border border-red-100'}`}>
+                    {a.score}%
+                 </div>
+               </div>
+               <div className="space-y-4">
+                  <p className="text-[9px] font-black text-gray-400 uppercase tracking-[0.2em] mb-3">Checklist Rapide</p>
+                  <div className="grid grid-cols-1 gap-2">
+                    {a.sections.flatMap(s => s.items).slice(0, 3).map((p, idx) => (
+                      <div key={idx} className="flex items-center justify-between text-[11px] font-medium p-3 bg-gray-50 rounded-xl">
+                        <span className="text-gray-700">{p.label}</span>
+                        {p.conforme ? <CheckCircle className="w-4 h-4 text-emerald-500" /> : <AlertTriangle className="w-4 h-4 text-red-500" />}
+                      </div>
+                    ))}
+                  </div>
+                  <button 
+                    onClick={() => generateAuditPDF(a)}
+                    className="w-full py-3 bg-gray-900 text-white rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2"
+                  >
+                    <FileDown className="w-4 h-4" /> Rapport d'Audit (PDF)
+                  </button>
+               </div>
+            </motion.div>
+          ))
+        )}
+      </div>
+
+      <AnimatePresence>
+        {showForm && (
+          <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} className="fixed inset-0 z-50 bg-black/60 pt-20 overflow-y-auto">
+             <div className="min-h-full">
+               <div className="sticky top-0 p-4 flex justify-end">
+                  <button onClick={() => setShowForm(false)} className="w-12 h-12 bg-white/20 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black">✕</button>
+               </div>
+               <AuditForm onSuccess={() => { refresh(); setShowForm(false); }} />
+             </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function AuditForm({ onSuccess }: { onSuccess: () => void }) {
+  const [data, setData] = useState<Partial<Audit>>({
+    site: 'SMI',
+    date: new Date().toISOString().slice(0, 16),
+    auditeur: db.getCurrentUser().name,
+    sections: [
+      {
+        title: 'Génie Minier & Soutènement',
+        items: [
+          { label: 'Purge des parois effectuée et conforme', conforme: true },
+          { label: 'Boulonnage et grillage conformes au plan', conforme: true },
+          { label: 'Pas de signes de convergence ou fissures', conforme: true },
+          { label: 'Stabilité des piliers et des haldes', conforme: true }
+        ]
+      },
+      {
+        title: 'Atmosphère & Ventilation',
+        items: [
+          { label: 'Débit d\'air conforme aux normes', conforme: true },
+          { label: 'Absence de poches de gaz (CO, NO2)', conforme: true },
+          { label: 'Portes de ventilation fonctionnelles', conforme: true }
+        ]
+      },
+      {
+        title: 'Gestion des Explosifs',
+        items: [
+          { label: 'Stockage sécurisé (Dépôts conformes)', conforme: true },
+          { label: 'Transport des explosifs rigoureux', conforme: true },
+          { label: 'Signalisation des tirs visible', conforme: true }
+        ]
+      },
+      {
+        title: 'Sécurité des Engins de Fond',
+        items: [
+          { label: 'Éclairage et klaxons fonctionnels', conforme: true },
+          { label: 'Systèmes de freinage contrôlés', conforme: true },
+          { label: 'Pneus et structures en bon état', conforme: true }
+        ]
+      },
+      {
+        title: 'Risque Incendie & Urgence',
+        items: [
+          { label: 'Extincteurs accessibles et vérifiés', conforme: true },
+          { label: 'Auto-sauveteurs DISPONIBLES', conforme: true },
+          { label: 'Issue de secours dégagée', conforme: true }
+        ]
+      },
+      {
+        title: 'Documents Réglementaires',
+        items: [
+          { label: 'Registre de sécurité à jour', conforme: true },
+          { label: 'Autorisations de conduite valides', conforme: true },
+          { label: 'Plan de secours affiché', conforme: true }
+        ]
+      }
+    ]
+  });
+
+  const toggleItem = (sIdx: number, iIdx: number) => {
+    const newSections = [...(data.sections || [])];
+    newSections[sIdx].items[iIdx].conforme = !newSections[sIdx].items[iIdx].conforme;
+    setData({ ...data, sections: newSections });
+  };
+
+  const handleSave = () => {
+    const totalItems = data.sections!.reduce((acc, s) => acc + s.items.length, 0);
+    const conformeItems = data.sections!.reduce((acc, s) => acc + s.items.filter(i => i.conforme).length, 0);
+    const score = Math.round((conformeItems / totalItems) * 100);
+    
+    db.addAudit({
+      id: crypto.randomUUID(),
+      site: data.site as any,
+      date: data.date!,
+      auditeur: data.auditeur!,
+      score,
+      sections: data.sections as any,
+      synced: false
+    });
+    onSuccess();
+  };
+
+  return (
+    <div className="p-6 bg-white rounded-t-[2.5rem] shadow-2xl space-y-8 pb-10">
+      <div className="flex items-center gap-3">
+        <div className="p-4 bg-hydro text-white rounded-2xl shadow-lg"><ShieldCheck /></div>
+        <h3 className="text-xl font-black text-gray-900 tracking-tighter uppercase">Grille d'Audit Minière</h3>
+      </div>
+
+      <div className="space-y-6">
+        <div className="space-y-1">
+          <label className="text-[10px] font-black text-gray-400 uppercase ml-1">Lieu d'inspection</label>
+          <select className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black" value={data.site} onChange={e => setData({...data, site: e.target.value as any})}>
+            {SITES.map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </div>
+
+        <div className="space-y-8">
+           {data.sections?.map((section, sIdx) => (
+             <div key={sIdx} className="space-y-3">
+                <p className="text-[10px] font-black text-hydro uppercase tracking-widest px-1 border-l-2 border-hydro ml-1">{section.title}</p>
+                <div className="space-y-2">
+                  {section.items.map((item, iIdx) => (
+                    <button 
+                      key={iIdx} 
+                      onClick={() => toggleItem(sIdx, iIdx)}
+                      className={`w-full p-4 rounded-2xl flex items-center justify-between transition-all border ${
+                        item.conforme ? 'bg-emerald-50/50 border-emerald-100 text-emerald-900' : 'bg-red-50/50 border-red-100 text-red-900'
+                      }`}
+                    >
+                      <span className="text-[12px] font-bold text-left pr-4">{item.label}</span>
+                      {item.conforme ? <CheckCircle className="w-5 h-5 shrink-0" /> : <AlertTriangle className="w-5 h-5 shrink-0" />}
+                    </button>
+                  ))}
+                </div>
+             </div>
+           ))}
+        </div>
+
+        <button onClick={handleSave} className="w-full py-6 bg-hydro text-white font-black rounded-3xl shadow-xl uppercase tracking-[0.2em] text-xs">Valider l'Audit de conformité (19 pts)</button>
+      </div>
+    </div>
+  );
+}
+
+function SettingsModule({ user, setUser, onSuccess }: { user: UserProfile, setUser: (u: UserProfile) => void, onSuccess?: (m: string) => void }) {
+  const [name, setName] = useState(user.name);
+  const [role, setRole] = useState(user.role);
+  const [site, setSite] = useState(user.site);
+  
+  const [stats, setStats] = useState<StatsHeures[]>(db.getStatsHeures());
+  const [locked, setLocked] = useState<LockedMonth[]>(db.getLockedMonths());
+  
+  const [monthToLock, setMonthToLock] = useState(new Date().toISOString().slice(0, 7));
+  const [siteHours, setSiteHours] = useState<Record<Site, number>>({ SMI: 0, OUMEJRANE: 0, KOUDIA: 0, OUANSIMI: 0, 'BOU-AZZER': 0 });
+
+  const refresh = () => {
+    setStats(db.getStatsHeures());
+    setLocked(db.getLockedMonths());
+  };
+
+  useEffect(() => {
+    db.onChange(refresh);
+  }, []);
+
+  useEffect(() => {
+    const hours = db.getStatsHeures().filter(h => h.periode === monthToLock);
+    const newSiteHours = { SMI: 0, OUMEJRANE: 0, KOUDIA: 0, OUANSIMI: 0, 'BOU-AZZER': 0 };
+    hours.forEach(h => {
+      newSiteHours[h.site] = h.heures;
+    });
+    setSiteHours(newSiteHours);
+  }, [monthToLock]);
+
+  const saveHours = () => {
+    SITES.forEach(s => {
+      if (siteHours[s] > 0) {
+        db.saveStatsHeure({
+          id: `${s}_${monthToLock}`,
+          site: s,
+          periode: monthToLock,
+          heures: siteHours[s],
+          joursPerdus: 0
+        });
+      }
+    });
+    refresh();
+    alert('Heures enregistrées pour la période ' + monthToLock);
+  };
+
+  const handleLock = () => {
+    if (confirm('Voulez-vous clore le mois ' + monthToLock + ' ? Cette action protégera les données contre toute modification.')) {
+      db.lockMonth(monthToLock, user.name);
+      refresh();
+      if (onSuccess) onSuccess('Mois ' + monthToLock + ' clôturé avec succès');
+    }
+  };
+
+  const handleGenerateMonthly = () => {
+    const data = {
+      sites: SITES,
+      getSiteStats: (s: Site | 'TOUS') => ({
+        score: db.getSafetyScore(s),
+        tf1: db.getTF1(s),
+        tf2: 0,
+        daysSinceLast: db.getDaysSinceLastAccident(s)
+      }),
+      sensibs: db.getSensibilisations().filter(s => s.date.startsWith(monthToLock)),
+      anomalies: db.getAnomalies().filter(a => a.date.startsWith(monthToLock)),
+      events: db.getEvenements().filter(e => e.date.startsWith(monthToLock)),
+      averts: db.getAvertissements().filter(a => a.date.startsWith(monthToLock)),
+      plans: db.getPlanActions()
+    };
+    generateMonthlyHSEReport(monthToLock, data);
+  };
+
+  return (
+    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
+       <div className="flex items-center gap-3">
+        <div className="p-3 bg-slate-900 rounded-xl text-white shadow-lg"><Settings className="w-5 h-5" /></div>
+        <h2 className="text-2xl font-black text-slate-900 tracking-tighter uppercase leading-none">Administration Système HSE</h2>
+      </div>
+
+      <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
+         <div className="flex items-center justify-between">
+           <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+              <User className="w-3 h-3 text-hydro" /> Mon Profil Expert
+           </h3>
+           <button 
+             onClick={() => db.login()}
+             className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-xl text-[9px] font-black text-slate-600 hover:bg-slate-50 transition-all shadow-sm"
+           >
+              <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" className="w-3 h-3" />
+              AUTHENTIFICATION GOOGLE
+           </button>
+         </div>
+         <div className="flex items-center gap-6">
+            <div className="w-16 h-16 bg-slate-900 text-hydro rounded-2xl flex items-center justify-center text-xl font-black shadow-xl">
+               {name.split(' ').map(n => n[0]).join('')}
+            </div>
+            <div className="flex-1 space-y-4">
+               <input value={name} onChange={e => setName(e.target.value)} className="w-full bg-slate-50 border-transparent rounded-xl px-4 py-3 text-xs font-black" placeholder="NOM COMPLET" />
+               <select value={site} onChange={e => setSite(e.target.value as any)} className="w-full bg-slate-50 border-transparent rounded-xl px-4 py-3 text-[10px] font-black uppercase">
+                 <option value="TOUS">TOUS LES SITES</option>
+                 {SITES.map(s => <option key={s} value={s}>{s}</option>)}
+               </select>
+               <button onClick={() => setUser({ ...user, name, site: site as any })} className="w-full py-2.5 bg-hydro text-white text-[9px] font-black uppercase tracking-widest rounded-xl">Mettre à jour profil</button>
+            </div>
+         </div>
+      </div>
+
+      <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
+         <div className="flex items-center justify-between">
+           <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+              <Clock className="w-3 h-3 text-orange-500" /> Saisie des Heures & Clôture
+           </h3>
+           <input type="month" value={monthToLock} onChange={e => setMonthToLock(e.target.value)} className="bg-slate-50 border-transparent rounded-lg px-3 py-1.5 text-[9px] font-black" />
+         </div>
+
+         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+            {SITES.map(s => (
+              <div key={s} className="p-3 bg-slate-50 rounded-xl space-y-1">
+                <p className="text-[8px] font-black text-slate-400 uppercase">{s}</p>
+                <input 
+                  type="number" 
+                  placeholder="H. Travail" 
+                  className="w-full bg-white border border-slate-100 rounded-lg px-3 py-2 text-[10px] font-black"
+                  value={siteHours[s]}
+                  onChange={e => setSiteHours({...siteHours, [s]: parseInt(e.target.value) || 0})}
+                />
+              </div>
+            ))}
+         </div>
+
+         <div className="flex gap-2 pt-2">
+            <button onClick={saveHours} className="flex-1 py-4 bg-slate-800 text-white text-[9px] font-black uppercase tracking-widest rounded-2xl flex items-center justify-center gap-2">
+              <ClipboardCheck className="w-4 h-4" /> Sauver Heures
+            </button>
+            <button 
+              onClick={handleLock}
+              disabled={db.isMonthLocked(monthToLock + '-01')}
+              className={`flex-1 py-4 border-2 text-[9px] font-black uppercase tracking-widest rounded-2xl flex items-center justify-center gap-2 transition-all ${
+                db.isMonthLocked(monthToLock + '-01') ? 'border-emerald-100 bg-emerald-50 text-emerald-500' : 'border-slate-100 bg-white text-slate-400 hover:border-mines hover:text-mines'
+              }`}
+            >
+              <ShieldCheck className="w-4 h-4" /> {db.isMonthLocked(monthToLock + '-01') ? 'MOIS CLÔTURÉ' : 'CLÔTURER MOIS'}
+            </button>
+         </div>
+      </div>
+
+      <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
+         <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+            <FileDown className="w-3 h-3 text-mines" /> Rapports HSE Officiels
+         </h3>
+         <button 
+           onClick={handleGenerateMonthly}
+           className="w-full py-6 bg-mines text-white text-[10px] font-black uppercase tracking-widest rounded-[2rem] shadow-xl shadow-mines/20 flex items-center justify-center gap-4 transition-transform active:scale-95"
+         >
+           <FileText className="w-6 h-6" /> Générer Rapport Mensuel Professionnel
+         </button>
+         <p className="text-[8px] text-slate-400 font-bold uppercase text-center italic">Priorité Sécurité & Excellence Opérationnelle - <span className="text-sky-400">Hydro</span><span className="text-red-900">Mines</span> Group</p>
+      </div>
+
+      <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 space-y-4">
+         <h4 className="text-[10px] font-black text-slate-900 uppercase tracking-widest px-2">Tableau des KPIs ({monthToLock})</h4>
+         <div className="overflow-x-auto">
+            <table className="w-full text-left text-[10px]">
+               <thead>
+                 <tr className="border-b border-slate-50 text-slate-400">
+                    <th className="py-2 font-black uppercase tracking-widest">Site</th>
+                    <th className="py-2 font-black uppercase tracking-widest text-center">Score Sécurité</th>
+                    <th className="py-2 font-black uppercase tracking-widest text-center">Taux Fréquence</th>
+                    <th className="py-2 font-black uppercase tracking-widest text-center">J. Sans Acc.</th>
+                 </tr>
+               </thead>
+               <tbody>
+                  {SITES.map(s => (
+                    <tr key={s} className="border-b border-slate-50 last:border-0">
+                       <td className="py-3 font-black text-slate-800">{s}</td>
+                       <td className="py-3 text-center font-black text-emerald-600">{db.getSafetyScore(s)} %</td>
+                       <td className="py-3 text-center font-black text-slate-600">{db.getTF1(s)}</td>
+                       <td className="py-3 text-center font-black text-emerald-500">{db.getDaysSinceLastAccident(s)} j</td>
+                    </tr>
+                  ))}
+               </tbody>
+            </table>
+         </div>
+      </div>
+    </div>
+  );
+}
+
+// --- MODULE 1: SENSIBILISATION (DIALOGUES DE SÉCURITÉ) ---
+function SensibilisationModule() {
+  const [showForm, setShowForm] = useState(false);
+  const [search, setSearch] = useState('');
+  const [filterSite, setFilterSite] = useState<string>('TOUS');
+  const [items, setItems] = useState<Sensibilisation[]>(db.getSensibilisations());
+
+  const refresh = () => setItems(db.getSensibilisations());
+
+  useEffect(() => {
+    db.onChange(refresh);
+  }, []);
+
+  const filteredItems = items
+    .filter(item => filterSite === 'TOUS' || item.site === filterSite)
+    .filter(item => item.theme.toLowerCase().includes(search.toLowerCase()))
+    .sort((a,b) => b.date.localeCompare(a.date));
+
+  const updateStatus = (id: string, statut: 'A FAIRE' | 'EN COURS' | 'FAIT') => {
+    db.updateSensibilisation(id, { statut });
+    refresh();
+  };
+
+  return (
+    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
+      <div className="flex items-center justify-between">
+        <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase font-tech leading-none">Dialogues de sécurité</h2>
+        <button 
+          onClick={() => setShowForm(true)}
+          className="w-14 h-14 bg-mines text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all"
+        >
+          <Plus className="w-8 h-8 font-black" />
+        </button>
+      </div>
+
+      <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-4">
+        <div className="relative">
+          <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
+          <input 
+            type="text" 
+            placeholder="RECHERCHER UNE CAUSERIE..."
+            className="w-full bg-slate-50 border-transparent rounded-2xl pl-14 pr-5 py-5 text-[10px] font-black uppercase tracking-widest text-slate-900 placeholder:text-slate-300"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+        </div>
+        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+          {['TOUS', ...SITES].map(s => (
+            <button 
+              key={s}
+              onClick={() => setFilterSite(s)}
+              className={`px-6 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-widest border transition-all shrink-0 ${filterSite === s ? 'bg-slate-900 border-slate-900 text-white shadow-md' : 'bg-white border-slate-100 text-slate-400'}`}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <Pagination 
+          items={filteredItems}
+          itemsPerPage={5}
+          renderItem={(item) => (
+            <motion.div 
+              key={item.id}
+              layout
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="p-6 bg-white border border-gray-100 rounded-[2.5rem] shadow-sm hover:shadow-md transition-all relative overflow-hidden group"
+            >
+              <div className="flex justify-between items-start mb-6">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[8px] font-black bg-blue-50 text-blue-600 px-2.5 py-1 rounded-full uppercase tracking-widest">{item.site}</span>
+                    <span className="text-[9px] font-bold text-gray-300 font-mono italic">{new Date(item.date).toLocaleDateString()}</span>
+                    <select 
+                      value={item.statut || 'FAIT'} 
+                      onChange={(e) => updateStatus(item.id, e.target.value as any)}
+                      className={`text-[8px] font-black px-2 py-0.5 rounded-full uppercase tracking-widest border-0 cursor-pointer ${
+                        item.statut === 'FAIT' ? 'bg-emerald-50 text-emerald-600' : 
+                        item.statut === 'EN COURS' ? 'bg-orange-50 text-orange-600' : 'bg-slate-50 text-slate-400'
+                      }`}
+                    >
+                      <option value="A FAIRE">À FAIRE</option>
+                      <option value="EN COURS">EN COURS</option>
+                      <option value="FAIT">FAIT</option>
+                    </select>
+                  </div>
+                  <h4 className="font-black text-gray-800 text-sm leading-tight mt-2">{item.theme}</h4>
+                </div>
+                <button 
+                  onClick={() => generateSensibilisationPDF(item)}
+                  className="p-4 bg-gray-50 text-gray-900 rounded-2xl group-hover:bg-mines group-hover:text-white transition-all shadow-sm"
+                >
+                  <FileDown className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-6">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 bg-gray-50 rounded-lg flex items-center justify-center text-gray-400">
+                    <Users className="w-4 h-4" />
+                  </div>
+                  <span className="text-[10px] font-black text-gray-600">{item.presents} <span className="text-[8px] opacity-40 uppercase">Agents</span></span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 bg-gray-50 rounded-lg flex items-center justify-center text-gray-400">
+                    <Clock className="w-4 h-4" />
+                  </div>
+                  <span className="text-[10px] font-black text-gray-600">{item.duree}<span className="text-[8px] opacity-40 uppercase">min</span></span>
+                </div>
+              </div>
+
+              <div className="absolute top-0 right-0 p-8 opacity-[0.02] group-hover:opacity-[0.05] transition-opacity">
+                <BookOpen className="w-24 h-24" />
+              </div>
+            </motion.div>
+          )}
+        />
+      </div>
+
+      <AnimatePresence>
+        {showForm && (
+          <motion.div 
+            initial={{ y: "100%" }} 
+            animate={{ y: 0 }} 
+            exit={{ y: "100%" }}
+            className="fixed inset-0 z-50 overflow-y-auto bg-black/60 shadow-2xl pt-20"
+          >
+            <div className="min-h-full">
+              <div className="sticky top-0 p-4 flex justify-end">
+                <button onClick={() => setShowForm(false)} className="w-12 h-12 bg-white/20 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black text-xl hover:bg-white/30 transition-all shadow-lg">✕</button>
+              </div>
+              <SensibilisationForm onSuccess={() => { setShowForm(false); refresh(); }} />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function SensibilisationForm({ onSuccess }: { onSuccess: () => void }) {
+  const [data, setData] = useState<Partial<Sensibilisation>>({
+    site: 'SMI',
+    date: new Date().toISOString().slice(0, 16),
+    theme: THEMES[0],
+    duree: 15,
+    presents: 0,
+    statut: 'FAIT',
+    details: {
+      esprit: '',
+      risques: '',
+      prevention: '',
+      urgence: ''
+    },
+    photo: null
+  });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleCapture = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => setData({ ...data, photo: reader.result as string });
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleSave = async () => {
+    if (!data.site || !data.theme) {
+      alert('ERREUR : Le site et le thème sont obligatoires.');
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const newItem: Sensibilisation = {
+        id: crypto.randomUUID(),
+        site: data.site as Site,
+        date: data.date!,
+        theme: data.theme!,
+        duree: data.duree!,
+        presents: data.presents!,
+        statut: data.statut as any || 'FAIT',
+        details: data.details as any,
+        photo: data.photo,
+        synced: false
+      };
+
+      db.addSensibilisation(newItem);
+      generateSensibilisationPDF(newItem);
+      onSuccess();
+    } catch (err) {
+      alert('Erreur lors de l\'enregistrement.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="p-4 space-y-6 bg-white rounded-t-3xl shadow-inner">
+      <h2 className="text-xl font-bold flex items-center gap-3 text-gray-800">
+        <BookOpen className="text-hydro" /> Nouvelle Sensibilisation
+      </h2>
+
+      <div className="space-y-5">
+        <div className="grid grid-cols-1 gap-4">
+          <div className="space-y-1">
+            <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">Site HYDROMINES</label>
+            <select 
+              className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-4 font-semibold"
+              value={data.site}
+              onChange={e => setData({ ...data, site: e.target.value as Site })}
+            >
+              {SITES.map(s => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-1">
+            <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">Date & Heure</label>
+            <input 
+              type="datetime-local" 
+              className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-4 text-xs font-medium"
+              value={data.date}
+              onChange={e => setData({ ...data, date: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">Durée (min)</label>
+            <input 
+              type="number" 
+              className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-4 font-bold"
+              value={data.duree}
+              onChange={e => setData({ ...data, duree: parseInt(e.target.value) || 0 })}
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">Thématique abordée</label>
+          <select 
+            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-4 font-semibold"
+            value={data.theme}
+            onChange={e => setData({ ...data, theme: e.target.value })}
+          >
+            {THEMES.map(t => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">Statut du Dialogue</label>
+          <div className="flex gap-2">
+            {(['A FAIRE', 'EN COURS', 'FAIT'] as const).map(s => (
+              <button 
+                key={s}
+                type="button"
+                onClick={() => setData({ ...data, statut: s })}
+                className={`flex-1 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest border transition-all ${data.statut === s ? 'bg-slate-900 border-slate-900 text-white shadow-lg' : 'bg-white border-slate-100 text-slate-400'}`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">Nombre de Travailleurs</label>
+          <input 
+            type="number" 
+            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-4 font-bold"
+            placeholder="Ex: 12"
+            value={data.presents || ''}
+            onChange={e => setData({ ...data, presents: parseInt(e.target.value) || 0 })}
+          />
+        </div>
+
+        {/* Plan en 4 étapes Hydromine */}
+        <div className="space-y-4 pt-4 border-t border-gray-50">
+          <p className="text-[10px] font-black text-hydro uppercase tracking-widest leading-none">Standard Sensibilisation (4 Étapes)</p>
+          
+          <div className="space-y-3">
+            <div className="flex justify-between items-center mb-1">
+              <label className="text-[10px] font-bold text-gray-400 uppercase">1. Esprit de sécurité</label>
+              <span className="text-xs font-bold text-slate-900" dir="rtl">روح السلامة</span>
+            </div>
+            <textarea 
+              dir="rtl"
+              className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3 text-sm font-medium min-h-[80px]"
+              placeholder="R-ROU7 D S-SEKURITÉ..."
+              value={data.details?.esprit}
+              onChange={e => setData({ ...data, details: { ...data.details!, esprit: e.target.value } })}
+            />
+          </div>
+
+          <div className="space-y-3">
+             <div className="flex justify-between items-center mb-1">
+              <label className="text-[10px] font-bold text-gray-400 uppercase">2. Les Risques</label>
+              <span className="text-xs font-bold text-slate-900" dir="rtl">الخطر</span>
+            </div>
+            <textarea 
+              dir="rtl"
+              className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3 text-sm font-medium min-h-[80px]"
+              placeholder="L-KHATAR..."
+              value={data.details?.risques}
+              onChange={e => setData({ ...data, details: { ...data.details!, risques: e.target.value } })}
+            />
+          </div>
+
+          <div className="space-y-3">
+             <div className="flex justify-between items-center mb-1">
+              <label className="text-[10px] font-bold text-gray-400 uppercase">3. Prévention</label>
+              <span className="text-xs font-bold text-slate-900" dir="rtl">الوقاية</span>
+            </div>
+            <textarea 
+              dir="rtl"
+              className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3 text-sm font-medium min-h-[80px]"
+              placeholder="L-WI7TAYA..."
+              value={data.details?.prevention}
+              onChange={e => setData({ ...data, details: { ...data.details!, prevention: e.target.value } })}
+            />
+          </div>
+
+          <div className="space-y-3">
+             <div className="flex justify-between items-center mb-1">
+              <label className="text-[10px] font-bold text-gray-400 uppercase">4. Urgence / Exposition</label>
+              <span className="text-xs font-bold text-slate-900" dir="rtl">إلا كان الخطر</span>
+            </div>
+            <textarea 
+              dir="rtl"
+              className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3 text-sm font-medium min-h-[80px]"
+              placeholder="ILA KAN L-KHATAR..."
+              value={data.details?.urgence}
+              onChange={e => setData({ ...data, details: { ...data.details!, urgence: e.target.value } })}
+            />
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">Preuve visuelle (Obligatoire)</label>
+          <label className={`w-full h-44 border-2 border-dashed rounded-3xl flex flex-col items-center justify-center gap-3 transition-all cursor-pointer overflow-hidden ${data.photo ? 'border-hydro bg-hydro/5' : 'border-gray-200 bg-gray-50'}`}>
+            {data.photo ? (
+              <img src={data.photo} className="w-full h-full object-cover" alt="Capture terrain" />
+            ) : (
+              <>
+                <div className="p-4 bg-white rounded-full shadow-sm text-hydro">
+                  <Camera className="w-8 h-8" />
+                </div>
+                <span className="text-xs text-gray-500 font-bold uppercase tracking-tight">Prendre la photo du groupe</span>
+              </>
+            )}
+            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={handleCapture} />
+          </label>
+        </div>
+
+        <button 
+          onClick={handleSave}
+          disabled={isSubmitting}
+          className="w-full py-5 bg-hydro text-white font-black rounded-2xl shadow-xl shadow-hydro/30 active:scale-95 transition-all mt-6 uppercase tracking-widest flex items-center justify-center gap-2"
+        >
+          {isSubmitting ? 'Enregistrement...' : <>AJOUTER & GÉNÉRER PDF</>}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function LawModule() {
+  const [laws] = useState<LegalReference[]>(LAWS_DATA);
+  const [filter, setFilter] = useState<LawCategory | 'TOUS'>('TOUS');
+  const [search, setSearch] = useState('');
+
+  // Charger la conformité interactive depuis le stockage local ou les valeurs par défaut
+  const [complianceStates, setComplianceStates] = useState<Record<string, boolean>>(() => {
+    const saved = localStorage.getItem('hydromines_laws_compliance');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {
+        // Ignorer l'erreur
+      }
+    }
+    const initial: Record<string, boolean> = {};
+    LAWS_DATA.forEach(l => {
+      initial[l.id] = l.isCompliant;
+    });
+    return initial;
+  });
+
+  const [checkedPoints, setCheckedPoints] = useState<Record<string, Record<number, boolean>>>(() => {
+    const saved = localStorage.getItem('hydromines_laws_points');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {
+        // Ignorer l'erreur
+      }
+    }
+    return {};
+  });
+
+  const toggleCompliance = (id: string) => {
+    const updated = { ...complianceStates, [id]: !complianceStates[id] };
+    setComplianceStates(updated);
+    localStorage.setItem('hydromines_laws_compliance', JSON.stringify(updated));
+  };
+
+  const togglePoint = (lawId: string, idx: number) => {
+    const lawPoints = { ...(checkedPoints[lawId] || {}) };
+    lawPoints[idx] = !lawPoints[idx];
+    const updated = { ...checkedPoints, [lawId]: lawPoints };
+    setCheckedPoints(updated);
+    localStorage.setItem('hydromines_laws_points', JSON.stringify(updated));
+
+    // Si tous les points clés (4 points) sont cochés, on valide automatiquement la conformité
+    const law = laws.find(l => l.id === lawId);
+    if (law) {
+      const allChecked = law.keyPoints.every((_, i) => lawPoints[i]);
+      if (allChecked && !complianceStates[lawId]) {
+        const nextCompliance = { ...complianceStates, [lawId]: true };
+        setComplianceStates(nextCompliance);
+        localStorage.setItem('hydromines_laws_compliance', JSON.stringify(nextCompliance));
+      }
+    }
+  };
+
+  const lawsCheckedCount = (lawId: string) => {
+    return Object.values(checkedPoints[lawId] || {}).filter(Boolean).length;
+  };
+
+  const categories: (LawCategory | 'TOUS')[] = [
+    'TOUS', 
+    'Droit Minier', 
+    'Substances Explosives', 
+    'Santé et Sécurité', 
+    'Équipements', 
+    'Environnement & Eau', 
+    'Normes Internationales'
+  ];
+
+  const filtered = laws.filter(l => {
+    const matchesFilter = filter === 'TOUS' || l.category === filter;
+    const matchesSearch = l.title.toLowerCase().includes(search.toLowerCase()) || 
+                          l.officialName.toLowerCase().includes(search.toLowerCase()) ||
+                          l.category.toLowerCase().includes(search.toLowerCase()) ||
+                          l.keyPoints.some(kp => kp.toLowerCase().includes(search.toLowerCase()));
+    return matchesFilter && matchesSearch;
+  });
+
+  const lawOfMonth = laws.find(l => l.isLawOfMonth);
+
+  // Statistiques de conformité dynamiques
+  const totalCount = laws.length;
+  const compliantCount = laws.filter(l => complianceStates[l.id]).length;
+  const complianceScore = totalCount > 0 ? (compliantCount / totalCount) * 100 : 100;
+
+  return (
+    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
+      {/* 1. Header Section - 100% White Background with Sky Blue & Red Touches */}
+      <div className="bg-white border-t-8 border-t-hydro rounded-[2.5rem] p-8 shadow-sm space-y-6 relative overflow-hidden">
+        {/* Top brand line representing sky blue (hydro) & deep red (mines) */}
+        <div className="absolute top-0 left-0 w-2/3 h-1 bg-hydro" />
+        <div className="absolute top-0 right-0 w-1/3 h-1 bg-mines" />
+        
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-3">
+            <div className="flex items-center gap-3">
+              <span className="text-[9px] font-black bg-mines/10 text-mines px-3.5 py-1.5 rounded-full uppercase tracking-widest font-tech">
+                Standard Haute Sécurité d'Hydromine
+              </span>
+              <span className="text-[9px] font-black bg-hydro/10 text-hydro px-3.5 py-1.5 rounded-full uppercase tracking-widest font-tech">
+                Plateforme Juridique Active
+              </span>
+            </div>
+            <div>
+              <h2 className="text-4xl font-extrabold text-slate-900 tracking-tighter uppercase font-tech leading-none flex items-center gap-4">
+                <Scale className="w-9 h-9 text-hydro" /> Référentiel Légal
+              </h2>
+              <p className="text-slate-500 font-medium max-w-3xl text-sm mt-3 leading-relaxed">
+                La conformité réglementaire est le socle de la culture <span className="font-bold text-mines">"Zéro Accident" de هيدرومين</span>. Ce portail interactif synthétise les textes majeurs de la législation marocaine (Code Minier, Règlement des Mines, Lois sur l'Eau) et offre des outils d'audit terrain en temps réel.
+              </p>
+            </div>
+          </div>
+
+          {/* Dynamic score card in header */}
+          <div className="flex flex-col sm:flex-row items-stretch gap-4 shrink-0">
+            <div className="p-5 bg-slate-50 rounded-3xl border border-slate-100 flex items-center gap-4">
+              <div className={`w-14 h-14 rounded-2xl flex items-center justify-center font-tech font-black text-xl shadow-inner ${complianceScore >= 80 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                {Math.round(complianceScore)}%
+              </div>
+              <div>
+                <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none">Taux de Conformité</p>
+                <p className="text-xs font-bold text-slate-800 mt-1">{compliantCount} / {totalCount} Textes Validés</p>
+                <p className="text-[9px] text-slate-400 font-medium">Auto-évaluation interactive</p>
+              </div>
+            </div>
+
+            <button 
+              onClick={() => generateLegalAuditPDF(laws, complianceStates, complianceScore)}
+              className="px-6 py-4 bg-slate-950 text-white font-black rounded-3xl shadow-xl shadow-slate-900/10 hover:bg-mines hover:shadow-mines/10 active:scale-95 transition-all text-xs uppercase tracking-widest flex items-center justify-center gap-2 border-b-4 border-b-slate-950 shrink-0"
+            >
+              <FileDown className="w-5 h-5 text-hydro animate-pulse" />
+              <span>Générer Bilan (PDF)</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Bilingual Arabic Rule 4 inclusion in header */}
+        <div className="border-t border-slate-100 pt-5 flex flex-col md:flex-row items-center justify-between gap-4" dir="rtl">
+          <div className="text-right space-y-1">
+            <p className="text-xl font-extrabold text-slate-900 leading-tight">المنصة القانونية والمطابقة التنظيمية - هيدرومين</p>
+            <p className="text-xs font-bold text-slate-400">إدارة معايير السلامة المهنية، القوانين المائية والتحكم في مخاطر تساقط الأحجار بالوسط المنجمي</p>
+          </div>
+          <div className="text-[10px] font-mono text-slate-400 tracking-wider font-semibold">
+            HYDROMINES HSE COMPLIANCE STANDARD v2.1
+          </div>
+        </div>
+      </div>
+
+      {lawOfMonth && (
+        <div className="bg-slate-900 p-10 rounded-[3rem] shadow-2xl relative overflow-hidden group">
+          <div className="relative z-10 space-y-6">
+            <div className="flex justify-between items-start">
+              <span className="text-[10px] font-black text-hydro uppercase tracking-[0.3em] bg-hydro/10 px-4 py-2 rounded-full border border-hydro/20 flex items-center gap-2">
+                <Award className="w-4 h-4" /> Focus Réglementaire du Mois
+              </span>
+              <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{lawOfMonth.category}</span>
+            </div>
+            <div className="space-y-2">
+              <h3 className="text-3xl font-black text-white tracking-tighter italic leading-tight">{lawOfMonth.title}</h3>
+              <p className="text-xs text-hydro font-black uppercase tracking-widest">{lawOfMonth.officialName}</p>
+            </div>
+            <div className="bg-white/5 p-6 rounded-[2rem] border border-white/10 backdrop-blur-sm">
+              <p className="text-slate-300 font-medium italic leading-relaxed">
+                "{lawOfMonth.decisionSummary}"
+              </p>
+            </div>
+            <div className="flex gap-4">
+              {lawOfMonth.keyPoints.slice(0, 2).map((kp, i) => (
+                <div key={i} className="px-4 py-2 bg-white/5 rounded-xl border border-white/5 text-[9px] font-bold text-slate-400 uppercase tracking-widest">
+                  {kp}
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="absolute -bottom-20 -right-20 w-96 h-96 bg-hydro/20 blur-[120px] rounded-full" />
+        </div>
+      )}
+
+      {/* Filter & Search */}
+      <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
+        <div className="relative">
+          <Search className="absolute left-6 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-300" />
+          <input 
+            type="text" 
+            placeholder="RECHERCHER UN TEXTE, UNE LOI (ex: BOUTEFEU, EAU, PURGE)..."
+            className="w-full bg-slate-50 border-transparent rounded-[1.5rem] pl-16 pr-8 py-6 text-xs font-black uppercase tracking-widest text-slate-900 placeholder:text-slate-300 focus:ring-2 focus:ring-hydro/20 transition-all"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+        </div>
+        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+          {categories.map(c => (
+            <button 
+              key={c}
+              onClick={() => setFilter(c)}
+              className={`px-8 py-3.5 rounded-2xl text-[9px] font-black uppercase tracking-widest border-2 transition-all shrink-0 ${filter === c ? 'bg-slate-900 border-slate-900 text-white shadow-xl scale-105' : 'bg-white border-slate-50 text-slate-400 hover:border-slate-200'}`}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Content Grid */}
+      <div className="grid grid-cols-1 gap-6">
+        {filtered.map(law => (
+          <motion.div 
+            key={law.id}
+            layout
+            className="p-8 bg-white border border-slate-100 rounded-[3rem] shadow-sm hover:shadow-xl transition-all relative overflow-hidden group"
+          >
+            <div className="flex flex-col md:flex-row justify-between items-start gap-6 mb-8">
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <span className="text-[9px] font-black bg-hydro/10 text-hydro px-4 py-1.5 rounded-full uppercase tracking-widest border border-hydro/10">{law.category}</span>
+                  <span className="text-[10px] font-bold text-slate-300 flex items-center gap-1">
+                    <Calendar className="w-3 h-3" /> {new Date(law.date).getFullYear()}
+                  </span>
+                  {complianceStates[law.id] ? (
+                    <span className="text-[9px] font-black bg-emerald-50 text-emerald-600 px-3 py-1.5 rounded-full flex items-center gap-2 border border-emerald-100 italic">
+                      <ShieldCheck className="w-3.5 h-3.5" /> CONFORME
+                    </span>
+                  ) : (
+                    <span className="text-[9px] font-black bg-amber-50 text-amber-600 px-3 py-1.5 rounded-full flex items-center gap-2 border border-amber-100 italic">
+                      <AlertTriangle className="w-3.5 h-3.5" /> ÉCART IDENTIFIÉ
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <h4 className="font-black text-slate-800 text-2xl tracking-tight leading-tight group-hover:text-hydro transition-colors italic">{law.title}</h4>
+                  <p className="text-[11px] text-slate-400 font-bold uppercase tracking-[0.1em] mt-1">{law.officialName}</p>
+                </div>
+              </div>
+              <button className="p-4 bg-slate-50 text-slate-400 rounded-2xl hover:bg-slate-900 hover:text-white transition-all group/btn">
+                <ExternalLink className="w-5 h-5 group-hover/btn:scale-110 transition-transform" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+              <div className="lg:col-span-3 space-y-4">
+                <div className="bg-slate-50/50 p-6 rounded-[2rem] border border-slate-100 relative">
+                  <div className="flex items-center justify-between mb-4">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-2">
+                      <CheckCircle className="w-3.5 h-3.5 text-hydro" /> Incontournables Terrains (Audit Checklist)
+                    </p>
+                    <span className="text-[9px] font-tech font-bold text-slate-400 bg-slate-100 px-2.5 py-1 rounded-full uppercase tracking-widest">
+                      {lawsCheckedCount(law.id)} / {law.keyPoints.length} Vérifiés
+                    </span>
+                  </div>
+                  
+                  <div className="grid grid-cols-1 gap-3">
+                    {law.keyPoints.map((kp, idx) => {
+                      const isPointChecked = !!(checkedPoints[law.id] && checkedPoints[law.id][idx]);
+                      return (
+                        <div 
+                          key={idx} 
+                          onClick={() => togglePoint(law.id, idx)}
+                          className={`p-4 rounded-2xl border flex items-start gap-4 cursor-pointer transition-all ${isPointChecked ? 'bg-hydro/5 border-hydro/20 text-slate-800' : 'bg-white border-slate-100 text-slate-600 hover:border-slate-200'}`}
+                        >
+                          <div className={`mt-0.5 w-5 h-5 rounded-md flex items-center justify-center border transition-all shrink-0 ${isPointChecked ? 'bg-hydro border-hydro text-white' : 'border-slate-300 bg-slate-50'}`}>
+                            {isPointChecked && <span className="text-[9px] font-extrabold">✔</span>}
+                          </div>
+                          <span className="text-[12px] font-bold leading-relaxed">
+                            {kp}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="lg:col-span-2 flex flex-col justify-between gap-4">
+                <div className="bg-sky-50 p-6 rounded-[2rem] border border-sky-100/50 flex-1 relative">
+                  <div className="absolute top-6 right-6 opacity-10">
+                    <HelpCircle className="w-12 h-12 text-sky-900" />
+                  </div>
+                  <p className="text-[10px] font-black text-sky-600 uppercase tracking-[0.2em] mb-4 italic font-tech">Synthèse Décisionnelle</p>
+                  <p className="text-[13px] font-semibold text-slate-800 leading-relaxed italic relative z-10">
+                    "{law.decisionSummary}"
+                  </p>
+                </div>
+
+                {/* Audit toggle trigger */}
+                <div className="p-4 rounded-[2rem] border flex items-center justify-between gap-4 transition-all bg-slate-50 border-slate-100">
+                  <div className="space-y-1">
+                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none">Diagnostic Audit</p>
+                    <p className={`text-xs font-bold font-tech mt-1 ${complianceStates[law.id] ? 'text-emerald-600' : 'text-amber-600'}`}>
+                      {complianceStates[law.id] ? 'CONFORME (CONTRÔLE OK)' : 'ÉCART / ACTION REQUIS'}
+                    </p>
+                  </div>
+                  <button 
+                    onClick={() => toggleCompliance(law.id)}
+                    className={`px-4 py-2.5 rounded-xl font-bold text-[9px] uppercase tracking-widest transition-all ${complianceStates[law.id] ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/10' : 'bg-amber-100 text-amber-800 border border-amber-200'}`}
+                  >
+                    {complianceStates[law.id] ? '✓ Validé' : '⚠ Déclarer Écart'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        ))}
+      </div>
+
+      {/* Official Access Section */}
+      <div className="bg-white p-12 rounded-[3.5rem] border border-slate-100 shadow-sm space-y-8 relative overflow-hidden">
+        <div className="relative z-10 flex flex-col md:flex-row items-center gap-10">
+          <div className="bg-slate-900 p-8 rounded-[2.5rem] shadow-xl shrink-0 rotate-3">
+            <AlertOctagon className="w-12 h-12 text-hydro" />
+          </div>
+          <div className="space-y-4">
+            <h3 className="text-2xl font-black text-slate-900 tracking-tight italic">Accès aux Textes Complets & Avertissement</h3>
+            <p className="text-slate-500 font-medium leading-relaxed text-sm">
+              Les fiches ci-dessus sont des <span className="font-bold text-slate-900 font-tech">synthèses opérationnelles</span> destinées à faciliter la compréhension immédiate des obligations sur le terrain. Elles ne remplacent en aucun cas les textes législatifs officiels. 
+              <br /><br />
+              Pour toute application juridique, technique détaillée ou audit de conformité, vous <span className="font-bold text-slate-900 italic">devez impérativement vous procurer les versions PDF intégrales</span> sur les portails officiels :
+            </p>
+            <div className="flex flex-wrap gap-4 pt-2">
+              <a href="http://www.sgg.gov.ma/BulletinOfficiel.aspx" target="_blank" className="flex items-center gap-2 px-5 py-3 bg-slate-50 rounded-xl text-[10px] font-black uppercase tracking-widest text-slate-900 hover:bg-hydro hover:text-white transition-all shadow-sm">
+                <Globe className="w-4 h-4" /> Bulletin Officiel (SGG)
+              </a>
+              <a href="https://www.mem.gov.ma/" target="_blank" className="flex items-center gap-2 px-5 py-3 bg-slate-50 rounded-xl text-[10px] font-black uppercase tracking-widest text-slate-900 hover:bg-hydro hover:text-white transition-all shadow-sm">
+                <Globe className="w-4 h-4" /> Ministère des Mines
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Moroccan VLEP Section */}
+      <div className="space-y-6">
+        <div className="flex items-center gap-4">
+          <div className="p-3 bg-red-100 rounded-2xl"><Wind className="w-6 h-6 text-red-600" /></div>
+          <div>
+            <h3 className="text-2xl font-black text-slate-900 tracking-tighter uppercase italic">Valeurs Limites d'Exposition (VLEP Maroc)</h3>
+            <p className="text-slate-500 font-medium text-sm">Seuils réglementaires officiels pour les gaz en milieu minier (Arrêté 147-08)</p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {VLEP_DATA.map(v => (
+            <div key={v.id} className="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm hover:shadow-md transition-all relative overflow-hidden group">
+              <div className="relative z-10 space-y-6">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <h4 className="text-xl font-black text-slate-900 leading-none">{v.gaz}</h4>
+                    <p className="text-sm font-bold text-red-600 mt-1">{v.formule}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{v.referenceReglementaire}</p>
+                    <p className="text-xs font-bold text-slate-900 mt-1">Norme Marocaine NM</p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">VLEP (ppm)</p>
+                    <p className="text-2xl font-black text-slate-900">{v.vlep_ppm} <sub className="text-xs font-medium text-slate-400 uppercase">ppm</sub></p>
+                  </div>
+                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">VLEP (mg/m³)</p>
+                    <p className="text-2xl font-black text-slate-900">{v.vlep_mgm3} <sub className="text-xs font-medium text-slate-400 uppercase">mg/m³</sub></p>
+                  </div>
+                </div>
+
+                <div className="bg-red-50 p-6 rounded-3xl border border-red-100">
+                  <p className="text-[10px] font-black text-red-600 uppercase tracking-widest mb-2 flex items-center gap-2 italic">
+                    <AlertTriangle className="w-3 h-3" /> Effets sur la Santé
+                  </p>
+                  <p className="text-sm font-medium text-slate-700 leading-relaxed">
+                    {v.effetsSante}
+                  </p>
+                </div>
+              </div>
+              <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
+                <Wind className="w-24 h-24 text-red-900" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Expert Advice Section */}
+      <div className="bg-sky-900 p-12 rounded-[3.5rem] text-white relative overflow-hidden">
+        <div className="relative z-10 flex flex-col md:flex-row items-center gap-10">
+          <div className="space-y-6">
+            <div className="flex items-center gap-3">
+              <div className="p-3 bg-hydro rounded-2xl"><Lightbulb className="w-6 h-6 text-white" /></div>
+              <h3 className="text-2xl font-black tracking-tighter uppercase italic">Conseil d'Expert : Préparer un audit DRE</h3>
+            </div>
+            <div className="space-y-4 text-sky-100 font-medium leading-relaxed">
+              <p>Lors d'une visite de la Direction Régionale de l'Énergie (DRE), l'animateur HSE doit avoir les documents suivants prêts et classés :</p>
+              <ul className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {[
+                  "Le Règlement Général d'Exploitation (RGE) à jour",
+                  "Le registre du personnel habilité (Artificiers, Conducteurs)",
+                  "Les rapports de VGP récents des treuils et compresseurs",
+                  "Le plan d'aérage avec mesures de gaz hebdomadaires",
+                  "Le registre des tirs et de consommation d'explosifs",
+                  "Les comptes rendus du CSH des 4 derniers trimestres"
+                ].map((item, i) => (
+                  <li key={i} className="flex items-start gap-3 text-sm">
+                    <CheckCircle className="w-4 h-4 text-hydro mt-1 shrink-0" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+          <div className="shrink-0">
+             <div className="w-32 h-32 rounded-full border-4 border-white/10 flex items-center justify-center bg-white/5 backdrop-blur-xl">
+                <span className="text-4xl font-black text-hydro">!</span>
+             </div>
+          </div>
+        </div>
+        <div className="absolute top-0 right-0 w-96 h-96 bg-hydro/10 blur-[150px] -mr-48 -mt-48 rounded-full" />
+      </div>
+    </div>
+  );
+}
+
+function SafetyFlashCard({ flash }: { flash: SafetyFlash }) {
+  return (
+    <motion.div 
+      layout
+      className="p-6 bg-white border border-gray-100 rounded-[2.5rem] shadow-sm hover:shadow-md transition-all space-y-4"
+    >
+      <div className="flex justify-between items-start">
+        <div className="space-y-1">
+          <span className={`text-[8px] font-black px-3 py-1 rounded-full uppercase tracking-widest ${
+            flash.priority === 'CRITIQUE' ? 'bg-red-100 text-red-600' : 
+            flash.priority === 'Haute' ? 'bg-orange-100 text-orange-600' : 'bg-blue-100 text-blue-600'
+          }`}>
+            Priorité {flash.priority}
+          </span>
+          <h4 className="font-black text-gray-800 text-xl tracking-tight leading-none mt-2">{flash.theme}</h4>
+        </div>
+        <div className="p-3 bg-slate-50 rounded-2xl">
+          {flash.theme === 'Aérage et Gaz' ? <Wind className="w-5 h-5 text-hydro" /> : 
+           flash.theme === 'Risque Électrique' ? <Zap className="w-5 h-5 text-amber-500" /> :
+           flash.theme === 'Utilisation des Explosifs' ? <Flame className="w-5 h-5 text-red-500" /> :
+           <AlertTriangle className="w-5 h-5 text-slate-400" />}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="space-y-3">
+          <div className="bg-red-50/30 p-4 rounded-2xl border border-red-50">
+            <p className="text-[8px] font-black text-red-600 uppercase tracking-widest mb-1">Le Risque</p>
+            <p className="text-xs font-bold text-slate-700 leading-relaxed">{flash.risk}</p>
+          </div>
+          <div className="bg-gray-50 p-4 rounded-2xl border border-gray-100">
+            <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">La Conséquence</p>
+            <p className="text-xs font-medium text-slate-600 leading-relaxed">{flash.consequence}</p>
+          </div>
+        </div>
+        <div className="space-y-3">
+          <div className="bg-emerald-50/30 p-4 rounded-2xl border border-emerald-50">
+            <p className="text-[8px] font-black text-emerald-600 uppercase tracking-widest mb-1">Règle de Sécurité (Action)</p>
+            <p className="text-xs font-black text-emerald-700 leading-relaxed uppercase">{flash.action}</p>
+          </div>
+          <div className="bg-sky-50/30 p-4 rounded-2xl border border-sky-100">
+            <p className="text-[8px] font-black text-sky-600 uppercase tracking-widest mb-1">Point de Contrôle</p>
+            <p className="text-[10px] font-bold text-sky-800 leading-tight italic">
+              <span className="mr-2">🔍</span> {flash.controlPoint}
+            </p>
+          </div>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+function ThemeDeepDive({ theme, onClose }: { theme: EnrichedSafetyTheme, onClose: () => void }) {
+  const [activeView, setActiveView] = useState<'SENSIBILISATION' | 'SUMMARY' | 'TECHNICAL' | 'LEGAL' | 'QUIZ'>('SENSIBILISATION');
+  const [quizScore, setQuizScore] = useState<number | null>(null);
+  const [language, setLanguage] = useState<'FR' | 'AR'>('FR');
+
+  const associatedLaws = LAWS_DATA.filter(l => theme.legalBaseIds.includes(l.id));
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex flex-col">
+      {/* Header */}
+      <div className="bg-white p-6 border-b border-slate-100 flex items-center justify-between sticky top-0 z-50">
+        <div className="flex items-center gap-4">
+          <button onClick={onClose} className="p-2 hover:bg-slate-50 rounded-xl transition-all">
+            <ArrowLeft className="w-5 h-5 text-slate-400" />
+          </button>
+          <div>
+            <span className="text-[9px] font-black text-hydro uppercase tracking-widest">{theme.category}</span>
+            <h3 className="text-lg font-black text-slate-900 tracking-tight leading-none">{theme.title}</h3>
+          </div>
+        </div>
+        <div className="flex gap-1 overflow-x-auto pb-1 no-scrollbar">
+          {['SENSIBILISATION', 'SUMMARY', 'TECHNICAL', 'LEGAL', 'QUIZ'].map((view) => (
+            <button
+              key={view}
+              onClick={() => setActiveView(view as any)}
+              className={`px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all whitespace-nowrap ${activeView === view ? 'bg-slate-900 text-white shadow-md' : 'text-slate-400 hover:bg-slate-50'}`}
+            >
+              {view === 'SENSIBILISATION' && 'Sensibilisation'}
+              {view === 'SUMMARY' && 'Résumé'}
+              {view === 'TECHNICAL' && 'Technologie'}
+              {view === 'LEGAL' && 'Lois'}
+              {view === 'QUIZ' && 'Quiz'}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex-1 p-6 md:p-12 max-w-5xl mx-auto w-full pb-24">
+        <AnimatePresence mode="wait">
+          {activeView === 'SENSIBILISATION' && (
+            <motion.div
+              key="sensibilisation"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 1.05 }}
+              className="space-y-8"
+            >
+              <div className="bg-white p-10 rounded-[3rem] shadow-xl border border-slate-100 relative overflow-hidden">
+                <div className="relative z-10 space-y-8">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                    <div className="flex items-center gap-4">
+                      <div className="p-4 bg-hydro/10 rounded-2xl"><ShieldCheck className="w-8 h-8 text-hydro" /></div>
+                      <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase italic">Module de Sensibilisation</h2>
+                    </div>
+                    
+                    {/* Language Tabs */}
+                    <div className="flex bg-slate-100 p-1.5 rounded-2xl w-fit">
+                      <button 
+                        onClick={() => setLanguage('FR')}
+                        className={`px-6 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${language === 'FR' ? 'bg-white text-hydro shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
+                      >
+                        Français
+                      </button>
+                      <button 
+                        onClick={() => setLanguage('AR')}
+                        className={`px-6 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${language === 'AR' ? 'bg-white text-hydro shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
+                      >
+                        Darija
+                      </button>
+                    </div>
+                  </div>
+
+                  {(theme.fullSensitisation?.speech || theme.fullSensitisation?.speechDarija) && (
+                    <div className="bg-slate-900 p-8 rounded-[2.5rem] relative group border-2 border-hydro/30 shadow-2xl overflow-hidden">
+                      {/* Decorative elements */}
+                      <div className="absolute top-0 right-0 w-64 h-64 bg-hydro/5 rounded-full -translate-y-1/2 translate-x-1/2 blur-3xl pointer-events-none"></div>
+                      
+                      <div className="absolute -top-4 -left-4 bg-hydro p-4 rounded-2xl shadow-lg transform -rotate-12 group-hover:rotate-0 transition-transform duration-500 z-10">
+                        <MessageSquare className="w-6 h-6 text-white" />
+                      </div>
+                      <div className="relative z-10 space-y-4">
+                        <div className="flex items-center justify-between">
+                          <p className="text-[10px] font-black text-hydro uppercase tracking-[0.2em] mb-2">
+                            {language === 'FR' ? "Discours de l'Animateur HYDROMINES" : "خطاب منشط السلامة هيدرومين"}
+                          </p>
+                          <div className="flex items-center gap-2">
+                             <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                             <span className="text-[9px] font-black text-emerald-500 uppercase tracking-widest">
+                               {language === 'FR' ? 'Version Vocale Prête' : 'النسخة الصوتية جاهزة'}
+                             </span>
+                          </div>
+                        </div>
+                        <p 
+                          className={`text-xl font-bold text-white leading-relaxed italic pr-4 whitespace-pre-wrap ${language === 'AR' ? 'text-right font-arabic' : ''}`}
+                          dir={language === 'AR' ? 'rtl' : 'ltr'}
+                        >
+                          "{language === 'FR' ? theme.fullSensitisation?.speech : theme.fullSensitisation?.speechDarija}"
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div className="space-y-6">
+                      <h4 className="text-xl font-black text-red-600 uppercase italic flex items-center gap-2">
+                        <AlertTriangle className="w-5 h-5" /> Les Risques Majeurs
+                      </h4>
+                      <div className="space-y-3">
+                        {theme.fullSensitisation?.risks.map((risk, i) => (
+                          <div key={i} className="flex gap-4 p-4 bg-red-50/50 rounded-2xl border border-red-100">
+                            <span className="font-black text-red-600">0{i+1}</span>
+                            <p className="text-sm font-bold text-slate-700">{risk}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-6">
+                      <h4 className="text-xl font-black text-emerald-600 uppercase italic flex items-center gap-2">
+                        <CheckCircle className="w-5 h-5" /> Mesures de Prévention
+                      </h4>
+                      <div className="space-y-3">
+                        {theme.fullSensitisation?.prevention.map((prev, i) => (
+                          <div key={i} className="flex gap-4 p-4 bg-emerald-50/50 rounded-2xl border border-emerald-100">
+                            <span className="font-black text-emerald-600">{i+1}</span>
+                            <p className="text-sm font-bold text-slate-700">{prev}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-8 border-t border-slate-100">
+                    <h4 className="text-xl font-black text-slate-900 uppercase italic mb-6">Indicateurs de Performance (KPIs)</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                      {theme.fullSensitisation?.kpis.map((kpi, i) => (
+                        <div key={i} className="bg-slate-50 p-6 rounded-3xl border border-slate-100 text-center hover:bg-slate-100 transition-all">
+                          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">{kpi.label}</p>
+                          <p className="text-4xl font-black text-slate-900 tracking-tighter">{kpi.value}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          )}
+
+          {activeView === 'SUMMARY' && (
+            <motion.div
+              key="summary"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="space-y-8"
+            >
+              <div className="bg-white p-10 rounded-[3rem] shadow-xl border border-slate-100 relative overflow-hidden">
+                <div className="relative z-10 space-y-6">
+                  <div className="p-4 bg-hydro/10 w-fit rounded-3xl">
+                    <Lightbulb className="w-8 h-8 text-hydro" />
+                  </div>
+                  <h1 className="text-4xl font-black text-slate-900 tracking-tighter italic">L'Essentiel en Bref</h1>
+                  <p className="text-xl text-slate-500 font-medium leading-relaxed italic border-l-4 border-hydro pl-6">
+                    {theme.summary || theme.introduction}
+                  </p>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6">
+                    <div className="p-6 bg-red-50 rounded-[2.5rem] border border-red-100 flex items-start gap-4">
+                      <div className="p-3 bg-white rounded-2xl shadow-sm"><AlertTriangle className="w-6 h-6 text-red-500" /></div>
+                      <div>
+                        <p className="text-[10px] font-black text-red-600 uppercase tracking-widest mb-1">Impact Critique</p>
+                        <p className="text-sm font-bold text-slate-800">{theme.criticalRisks[0].title}</p>
+                      </div>
+                    </div>
+                    <div className="p-6 bg-emerald-50 rounded-[2.5rem] border border-emerald-100 flex items-start gap-4">
+                      <div className="p-3 bg-white rounded-2xl shadow-sm"><ShieldCheck className="w-6 h-6 text-emerald-500" /></div>
+                      <div>
+                        <p className="text-[10px] font-black text-emerald-600 uppercase tracking-widest mb-1">Règle de Vie</p>
+                        <p className="text-sm font-bold text-slate-800">{theme.goldenRules[0]}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-slate-900 text-white p-10 rounded-[3rem] shadow-2xl relative overflow-hidden">
+                <div className="relative z-10 flex items-center gap-8">
+                  <div className="p-6 bg-white/10 rounded-full shrink-0"><Zap className="w-10 h-10 text-hydro" /></div>
+                  <div>
+                    <p className="text-[10px] font-black text-hydro uppercase tracking-[0.3em] mb-2">Did You Know? / Le Saviez-vous ?</p>
+                    <p className="text-xl font-medium text-slate-300 italic">"{theme.didYouKnow}"</p>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          )}
+
+          {activeView === 'TECHNICAL' && (
+            <motion.div
+              key="technical"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              className="space-y-8"
+            >
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div className="space-y-6">
+                  <h4 className="text-2xl font-black text-slate-900 tracking-tighter uppercase italic flex items-center gap-3">
+                    <Cpu className="w-6 h-6 text-blue-500" /> Technologies Déployées
+                  </h4>
+                  <div className="space-y-4">
+                    {(theme.technology || []).map((tech, idx) => (
+                      <div key={idx} className="p-6 bg-white rounded-[2rem] border border-slate-100 shadow-sm flex items-center gap-4 group hover:border-blue-200 transition-all">
+                        <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center font-black text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-all">{idx + 1}</div>
+                        <p className="font-black text-slate-800 uppercase text-xs">{tech}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="space-y-6">
+                  <h4 className="text-2xl font-black text-slate-900 tracking-tighter uppercase italic flex items-center gap-3">
+                    <History className="w-6 h-6 text-sky-500" /> Méthodes de Travail
+                  </h4>
+                  <div className="space-y-4">
+                    {theme.goldenRules.map((rule, idx) => (
+                      <div key={idx} className="p-6 bg-sky-50/50 rounded-[2rem] border border-sky-100 flex items-start gap-4">
+                        <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center shrink-0 font-black text-sky-600 text-xs shadow-sm">{idx + 1}</div>
+                        <p className="text-sm font-bold text-slate-700 leading-relaxed">{rule}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          )}
+
+          {activeView === 'LEGAL' && (
+            <motion.div
+              key="legal"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              className="space-y-8"
+            >
+              <div className="grid grid-cols-1 gap-6">
+                {(theme.laws || associatedLaws.map(l => l.title)).map((law, idx) => {
+                  const fullLaw = associatedLaws.find(l => l.title === law || l.officialName === law);
+                  return (
+                    <div key={idx} className="p-8 bg-white rounded-[2.5rem] border border-slate-100 shadow-sm hover:shadow-md transition-all">
+                      <div className="flex justify-between items-start mb-6">
+                        <div className="space-y-1">
+                          <span className="text-[9px] font-black text-sky-600 uppercase tracking-widest">Base Légale</span>
+                          <h4 className="text-xl font-black text-slate-900">{fullLaw?.title || law}</h4>
+                        </div>
+                        <Scale className="w-6 h-6 text-slate-200" />
+                      </div>
+                      <div className="bg-slate-50 p-6 rounded-3xl border border-slate-100">
+                        <p className="text-sm font-medium text-slate-700 leading-relaxed">
+                          {fullLaw?.decisionSummary || "Référence obligatoire au Règlement de Police des Mines et aux directives de sécurité nationales."}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </motion.div>
+          )}
+
+          {activeView === 'QUIZ' && (
+            <motion.div
+              key="quiz"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="max-w-2xl mx-auto"
+            >
+              <SafetyQuiz quiz={theme.quiz} onComplete={setQuizScore} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Branding Footer */}
+        <div className="mt-12 pt-8 border-t border-slate-200 text-center">
+          <p className="text-sm font-bold text-slate-400 italic">
+            La vigilance est notre bouclier, la sécurité notre priorité absolue pour <span className="text-sky-400 font-extrabold uppercase tracking-tighter">HYDRO</span><span className="text-red-900 font-extrabold uppercase tracking-tighter">MINES</span>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SafetyQuiz({ quiz, onComplete }: { quiz: SafetyQuizQuestion[], onComplete: (score: number) => void }) {
+  const [currentStep, setCurrentStep] = useState(0);
+  const [score, setScore] = useState(0);
+  const [showResult, setShowResult] = useState(false);
+  const [selectedOption, setSelectedOption] = useState<number | null>(null);
+  const [isAnswered, setIsAnswered] = useState(false);
+
+  const handleOptionClick = (idx: number) => {
+    if (isAnswered) return;
+    setSelectedOption(idx);
+    setIsAnswered(true);
+    if (idx === quiz[currentStep].correctAnswer) {
+      setScore(prev => prev + 1);
+    }
+  };
+
+  const handleNext = () => {
+    if (currentStep < quiz.length - 1) {
+      setCurrentStep(prev => prev + 1);
+      setSelectedOption(null);
+      setIsAnswered(false);
+    } else {
+      setShowResult(true);
+      onComplete(score);
+    }
+  };
+
+  if (showResult) {
+    const percentage = Math.round((score / quiz.length) * 100);
+    return (
+      <motion.div 
+        initial={{ opacity: 0, scale: 0.9 }}
+        animate={{ opacity: 1, scale: 1 }}
+        className="bg-white p-12 rounded-[3.5rem] shadow-2xl border border-slate-100 text-center space-y-8"
+      >
+        <div className={`w-32 h-32 rounded-full mx-auto flex items-center justify-center text-4xl shadow-lg ${percentage >= 70 ? 'bg-emerald-100 text-emerald-600' : 'bg-red-100 text-red-600'}`}>
+          {percentage >= 70 ? '🏆' : '📚'}
+        </div>
+        <div>
+          <h3 className="text-3xl font-black text-slate-900 tracking-tighter uppercase italic">Résultat du Quiz</h3>
+          <p className="text-slate-500 font-bold mt-2">Score : {score} / {quiz.length} ({percentage}%)</p>
+        </div>
+        <div className="bg-slate-50 p-6 rounded-3xl border border-slate-100 italic font-medium text-slate-600">
+          {percentage >= 70 ? "Félicitations Expert ! Vous maîtrisez parfaitement ce module de sécurité." : "Bonne tentative. Nous vous recommandons de relire la section Sensibilisation avant de réessayer."}
+        </div>
+        <button 
+          onClick={() => { setShowResult(false); setCurrentStep(0); setScore(0); setSelectedOption(null); setIsAnswered(false); }}
+          className="w-full py-5 bg-slate-900 text-white rounded-[1.5rem] font-black uppercase tracking-widest shadow-xl hover:shadow-2xl transition-all"
+        >
+          Recommencer le module
+        </button>
+      </motion.div>
+    );
+  }
+
+  const currentQuestion = quiz[currentStep];
+
+  return (
+    <div className="space-y-8">
+      <div className="flex justify-between items-center px-4">
+        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Question {currentStep + 1} sur {quiz.length}</span>
+        <div className="flex gap-1">
+          {quiz.map((_, idx) => (
+            <div key={idx} className={`w-2 h-1 rounded-full transition-all ${idx === currentStep ? 'w-6 bg-hydro' : idx < currentStep ? 'bg-emerald-400' : 'bg-slate-200'}`} />
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-white p-10 rounded-[3rem] shadow-xl border border-slate-100 space-y-8">
+        <h3 className="text-2xl font-black text-slate-900 leading-tight">{currentQuestion.question}</h3>
+        
+        <div className="space-y-4">
+          {currentQuestion.options.map((option, idx) => {
+            const isCorrect = idx === currentQuestion.correctAnswer;
+            const isSelected = idx === selectedOption;
+            
+            return (
+              <button
+                key={idx}
+                disabled={isAnswered}
+                onClick={() => handleOptionClick(idx)}
+                className={`w-full p-6 rounded-2xl border-2 text-left transition-all flex justify-between items-center group ${
+                  isAnswered 
+                    ? isCorrect 
+                      ? 'border-emerald-500 bg-emerald-50' 
+                      : isSelected 
+                        ? 'border-red-500 bg-red-50' 
+                        : 'border-slate-100 bg-slate-50 opacity-50'
+                    : 'border-slate-100 hover:border-hydro hover:bg-slate-50'
+                }`}
+              >
+                <span className={`font-bold ${isAnswered && isCorrect ? 'text-emerald-700' : isAnswered && isSelected ? 'text-red-700' : 'text-slate-700'}`}>
+                  {option}
+                </span>
+                {isAnswered && isCorrect && <CheckCircle className="w-5 h-5 text-emerald-500" />}
+                {isAnswered && isSelected && !isCorrect && <XCircle className="w-5 h-5 text-red-500" />}
+              </button>
+            );
+          })}
+        </div>
+
+        {isAnswered && (
+          <motion.button
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            onClick={handleNext}
+            className="w-full py-5 bg-hydro text-white rounded-[1.5rem] font-black uppercase tracking-widest shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-3"
+          >
+            {currentStep < quiz.length - 1 ? 'Question Suivante' : 'Voir le Résultat'}
+            <ArrowRight className="w-4 h-4" />
+          </motion.button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SafetyCultureModule() {
+  const [flashes] = useState<SafetyFlash[]>(SAFETY_FLASHES);
+  const [tools] = useState<SafetyToolTemplate[]>(SAFETY_TOOLS);
+  const [enrichedThemes] = useState<EnrichedSafetyTheme[]>(ENRICHED_THEMES);
+  const [search, setSearch] = useState('');
+  const [activeSubTab, setActiveSubTab] = useState<'EXPERTISE' | 'FLASH' | 'TOOLS'>('EXPERTISE');
+  const [selectedTheme, setSelectedTheme] = useState<EnrichedSafetyTheme | null>(null);
+
+  // Simulated badges based on quiz performance
+  const badges = [
+    { id: '1', name: 'Expert Purge', icon: '⛏️', unlocked: true },
+    { id: '2', name: 'Gardien Gaz', icon: '🎭', unlocked: true },
+    { id: '3', name: 'Maître LOTO', icon: '🔒', unlocked: false },
+    { id: '4', name: 'Vigilant Engins', icon: '🚜', unlocked: false },
+  ];
+
+  const filteredFlashes = flashes.filter(f => 
+    f.theme.toLowerCase().includes(search.toLowerCase()) ||
+    f.risk.toLowerCase().includes(search.toLowerCase()) ||
+    f.action.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const filteredThemes = enrichedThemes.filter(t => 
+    t.title.toLowerCase().includes(search.toLowerCase()) ||
+    t.category.toLowerCase().includes(search.toLowerCase())
+  );
+
+  if (selectedTheme) {
+    return <ThemeDeepDive theme={selectedTheme} onClose={() => setSelectedTheme(null)} />;
+  }
+
+  return (
+    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
+      {/* Profil Mineur & Badges Engagement */}
+      <div className="bg-slate-900 p-8 rounded-[3rem] shadow-2xl text-white relative overflow-hidden group">
+         <div className="relative z-10">
+            <div className="flex justify-between items-start mb-6">
+              <div className="flex items-center gap-4">
+                <div className="p-4 bg-hydro/20 rounded-2xl border border-hydro/30 shadow-lg shadow-hydro/5">
+                  <Award className="w-8 h-8 text-hydro" />
+                </div>
+                <div>
+                  <h3 className="text-2xl font-black tracking-tighter uppercase italic">Mon Passeport Sécurité</h3>
+                  <p className="text-[10px] font-black text-hydro uppercase tracking-widest mt-1">Mineur Engagé HydroMine</p>
+                </div>
+              </div>
+              <div className="text-right">
+                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Niveau</p>
+                <p className="text-2xl font-black text-white font-tech italic">Niveau 2</p>
+              </div>
+            </div>
+
+            <div className="flex gap-4 overflow-x-auto pb-2 no-scrollbar">
+               {badges.map(badge => (
+                 <div key={badge.id} className={`flex-none p-4 rounded-3xl border-2 transition-all flex flex-col items-center gap-2 min-w-[100px] ${badge.unlocked ? 'bg-white/10 border-hydro/40 shadow-lg shadow-hydro/5' : 'bg-white/5 border-white/5 opacity-40 grayscale'}`}>
+                    <span className="text-3xl">{badge.icon}</span>
+                    <span className="text-[8px] font-black uppercase tracking-widest text-center">{badge.name}</span>
+                 </div>
+               ))}
+            </div>
+         </div>
+         <div className="absolute top-0 right-0 w-64 h-64 bg-hydro/10 blur-[80px] rounded-full pointer-events-none" />
+      </div>
+
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase font-tech leading-none">Culture Sécurité</h2>
+          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-2">Excellence Opérationnelle & Prévention</p>
+        </div>
+        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+           <button 
+             onClick={() => setActiveSubTab('EXPERTISE')}
+             className={`px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap ${activeSubTab === 'EXPERTISE' ? 'bg-hydro text-white shadow-lg' : 'bg-white text-slate-400 border border-slate-100'}`}
+           >
+             Modules Expertise
+           </button>
+           <button 
+             onClick={() => setActiveSubTab('FLASH')}
+             className={`px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap ${activeSubTab === 'FLASH' ? 'bg-hydro text-white shadow-lg' : 'bg-white text-slate-400 border border-slate-100'}`}
+           >
+             Fiches Flash
+           </button>
+           <button 
+             onClick={() => setActiveSubTab('TOOLS')}
+             className={`px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap ${activeSubTab === 'TOOLS' ? 'bg-hydro text-white shadow-lg' : 'bg-white text-slate-400 border border-slate-100'}`}
+           >
+             Outils Terrain
+           </button>
+        </div>
+      </div>
+
+      <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-4">
+        <div className="relative">
+          <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
+          <input 
+            type="text" 
+            placeholder="RECHERCHER UN THÈME, UN RISQUE OU UNE LOI..."
+            className="w-full bg-slate-50 border-transparent rounded-2xl pl-14 pr-5 py-5 text-[10px] font-black uppercase tracking-widest text-slate-900 placeholder:text-slate-300"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+        </div>
+      </div>
+
+      <div className="space-y-6">
+        {activeSubTab === 'EXPERTISE' && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {filteredThemes.map(theme => (
+              <motion.div 
+                key={theme.id}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={() => setSelectedTheme(theme)}
+                className="p-8 bg-white border border-slate-100 rounded-[3rem] shadow-sm hover:shadow-xl transition-all cursor-pointer relative overflow-hidden group"
+              >
+                <div className="relative z-10 space-y-4">
+                  <div className="flex justify-between items-start">
+                    <span className="text-[9px] font-black text-hydro uppercase tracking-widest bg-hydro/5 px-3 py-1 rounded-full border border-hydro/10">
+                      {theme.category}
+                    </span>
+                    <ArrowRight className="w-5 h-5 text-slate-200 group-hover:text-hydro group-hover:translate-x-1 transition-all" />
+                  </div>
+                  <div>
+                    <h4 className="text-xl font-black text-slate-900 tracking-tight leading-tight">{theme.title}</h4>
+                    <p className="text-[11px] font-medium text-slate-400 mt-2 line-clamp-2">{theme.introduction}</p>
+                  </div>
+                  <div className="flex items-center gap-4 pt-2">
+                    <div className="flex -space-x-2">
+                      <div className="w-6 h-6 rounded-full bg-emerald-100 border-2 border-white flex items-center justify-center"><ShieldCheck className="w-3 h-3 text-emerald-600" /></div>
+                      <div className="w-6 h-6 rounded-full bg-sky-100 border-2 border-white flex items-center justify-center"><BookOpen className="w-3 h-3 text-sky-600" /></div>
+                      <div className="w-6 h-6 rounded-full bg-amber-100 border-2 border-white flex items-center justify-center"><HelpCircle className="w-3 h-3 text-amber-600" /></div>
+                    </div>
+                    <span className="text-[9px] font-black text-slate-300 uppercase tracking-widest">Contenu Interactif</span>
+                  </div>
+                </div>
+                <div className="absolute -bottom-10 -right-10 w-32 h-32 bg-slate-50 rounded-full group-hover:bg-hydro/5 transition-colors" />
+              </motion.div>
+            ))}
+          </div>
+        )}
+
+        {activeSubTab === 'FLASH' && (
+          <div className="grid grid-cols-1 gap-6">
+            {filteredFlashes.map(flash => (
+              <div key={flash.id}>
+                <SafetyFlashCard flash={flash} />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {activeSubTab === 'TOOLS' && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {tools.map(tool => (
+              <div key={tool.id} className="p-8 bg-white border border-slate-100 rounded-[3rem] shadow-sm hover:shadow-md transition-all space-y-6 flex flex-col justify-between">
+                <div className="space-y-4">
+                   <div className="w-16 h-16 bg-slate-900 rounded-3xl flex items-center justify-center">
+                     {tool.type === 'Take 5' ? <Timer className="w-8 h-8 text-hydro" /> : 
+                      tool.type === 'Toolbox Meeting' ? <Users className="w-8 h-8 text-hydro" /> : 
+                      <ClipboardCheck className="w-8 h-8 text-hydro" />}
+                   </div>
+                   <div>
+                     <p className="text-[10px] font-black text-hydro uppercase tracking-widest">{tool.type}</p>
+                     <h4 className="text-xl font-black text-slate-900 tracking-tight leading-tight mt-1">{tool.title}</h4>
+                     <p className="text-[11px] font-medium text-slate-400 leading-relaxed mt-2">{tool.description}</p>
+                   </div>
+                   <div className="space-y-2 pt-4">
+                     {tool.content.map((item, idx) => (
+                       <div key={idx} className="flex gap-3 items-start">
+                         <div className="w-5 h-5 rounded-full bg-slate-50 flex items-center justify-center shrink-0 text-[10px] font-bold text-slate-400 border border-slate-100">{idx + 1}</div>
+                         <p className="text-[11px] font-bold text-slate-600 italic">"{item}"</p>
+                       </div>
+                     ))}
+                   </div>
+                </div>
+                <button className="w-full py-4 bg-slate-50 text-slate-900 text-[10px] font-black uppercase tracking-widest rounded-2xl hover:bg-slate-900 hover:text-white transition-all">
+                  Imprimer fiche terrain
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {activeSubTab === 'FLASH' && filteredFlashes.length === 0 && (
+        <div className="text-center py-20 bg-white rounded-[3rem] border border-slate-100">
+           <Lightbulb className="w-12 h-12 text-slate-200 mx-auto mb-4" />
+           <p className="text-[10px] font-black text-slate-300 uppercase tracking-widest">Aucune fiche ne correspond à votre recherche</p>
+        </div>
+      )}
+    </div>
+  );
+}
+function HistoryView({ item, onClose }: { item: Evenement, onClose: () => void }) {
+  if (!item.history || item.history.length === 0) {
+    return (
+      <div className="p-8 text-center space-y-4 bg-white rounded-t-[2.5rem]">
+        <div className="w-20 h-20 bg-gray-50 rounded-3xl flex items-center justify-center mx-auto">
+          <History className="w-10 h-10 text-gray-200" />
+        </div>
+        <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Aucun historique de modification</p>
+        <button onClick={onClose} className="text-hydro font-black text-[10px] uppercase mt-4">Fermer</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 space-y-6 bg-white rounded-t-[2.5rem] max-h-[80vh] overflow-y-auto">
+      <div className="flex items-center justify-between sticky top-0 bg-white pb-4 z-10">
+        <h3 className="text-xl font-black text-gray-800 tracking-tighter uppercase">Historique des modifications</h3>
+        <button onClick={onClose} className="w-10 h-10 bg-gray-50 rounded-xl flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <div className="space-y-4">
+        {item.history.map((log) => (
+          <div key={log.id} className="relative pl-6 pb-6 border-l-2 border-gray-100 last:pb-0">
+            <div className="absolute left-[-9px] top-0 w-4 h-4 bg-white border-2 border-hydro rounded-full" />
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                   <p className="text-[10px] font-black text-hydro uppercase tracking-widest">{log.userName}</p>
+                   <p className="text-[8px] font-bold text-gray-300 uppercase">{log.userId === 'system' ? 'Système' : 'Utilisateur'}</p>
+                </div>
+                <p className="text-[9px] font-bold text-gray-400">{new Date(log.timestamp).toLocaleString('fr-FR')}</p>
+              </div>
+              <div className="bg-gray-50 p-4 rounded-2xl space-y-2 border border-gray-100 shadow-inner">
+                {log.changes.map((change, idx) => (
+                  <div key={idx} className="text-[10px] flex flex-col gap-1">
+                    <span className="font-black uppercase text-gray-400 text-[8px]">{change.field}</span>
+                    <div className="flex items-center gap-2">
+                       <span className="text-red-500 line-through opacity-50 truncate max-w-[100px]">{String(change.oldValue || 'vide')}</span>
+                       <span className="text-slate-300">→</span>
+                       <span className="text-emerald-600 font-bold">{String(change.newValue || 'vide')}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function EvenementModule() {
+  const [user] = useState<UserProfile>(db.getCurrentUser());
+  const [showForm, setShowForm] = useState(false);
+  const [editingItem, setEditingItem] = useState<Evenement | null>(null);
+  const [viewHistory, setViewHistory] = useState<Evenement | null>(null);
+  const [items, setItems] = useState<Evenement[]>(db.getEvenements());
+  const [filterSite, setFilterSite] = useState<string>('TOUS');
+  const [search, setSearch] = useState('');
+
+  const refresh = () => setItems(db.getEvenements());
+
+  useEffect(() => {
+    db.onChange(refresh);
+  }, []);
+
+  const filteredItems = items
+    .filter(item => filterSite === 'TOUS' || item.site === filterSite)
+    .filter(item => 
+      item.localisation.toLowerCase().includes(search.toLowerCase()) || 
+      item.nom.toLowerCase().includes(search.toLowerCase()) ||
+      item.type.toLowerCase().includes(search.toLowerCase())
+    )
+    .sort((a,b) => b.date.localeCompare(a.date));
+
+  const toggleStatut = (id: string) => {
+    const item = items.find(i => i.id === id);
+    if (item && item.planAction) {
+      const newStatus = item.planAction.statut === 'FAIT' ? 'A FAIRE' : 'FAIT';
+      db.updateEvenement(id, { 
+        planAction: { ...item.planAction, statut: newStatus },
+        statut: newStatus === 'FAIT' ? 'CLOTURE' : 'OUVERT'
+      });
+      refresh();
+    }
+  };
+
+  return (
+    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
+      <div className="flex items-center justify-between">
+        <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase font-tech leading-none">Flash Alertes Accidents</h2>
+        <button 
+          onClick={() => setShowForm(true)}
+          className="w-14 h-14 bg-mines text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all"
+        >
+          <Plus className="w-8 h-8 font-black" />
+        </button>
+      </div>
+
+      <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-4">
+        <div className="relative">
+          <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
+          <input 
+            type="text" 
+            placeholder="RECHERCHER UNE ALERTE..."
+            className="w-full bg-slate-50 border-transparent rounded-2xl pl-14 pr-5 py-5 text-[10px] font-black uppercase tracking-widest text-slate-900 placeholder:text-slate-300"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+        </div>
+        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+          {['TOUS', ...SITES].map(s => (
+            <button 
+              key={s}
+              onClick={() => setFilterSite(s)}
+              className={`px-6 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-widest border transition-all shrink-0 ${filterSite === s ? 'bg-mines border-mines text-white shadow-md' : 'bg-white border-slate-100 text-slate-400'}`}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <Pagination 
+          items={filteredItems}
+          itemsPerPage={5}
+          renderItem={(item) => (
+            <motion.div 
+              key={item.id}
+              layout
+              className="p-6 bg-white border border-gray-100 rounded-[2.5rem] shadow-sm relative overflow-hidden group"
+            >
+              <div className="flex justify-between items-start mb-6">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className={`text-[8px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest ${
+                      item.type === 'ACCIDENT' ? 'bg-red-50 text-red-600' : 'bg-orange-50 text-orange-600'
+                    }`}>{item.type}</span>
+                    <span className="text-[9px] font-black text-gray-300 uppercase tracking-widest">{item.site}</span>
+                  </div>
+                  <h4 className="font-black text-gray-800 text-sm leading-tight mt-2">{item.nom} {item.prenom}</h4>
+                  <div className="flex items-center gap-3">
+                    <p className="text-[10px] text-gray-400 font-medium flex items-center gap-1"><MapPin className="w-3 h-3" /> {item.localisation}</p>
+                    {item.descriptionAudio && (
+                      <div className="flex items-center gap-1 px-2 py-0.5 bg-red-50 rounded-lg">
+                        <Mic className="w-2.5 h-2.5 text-red-500 animate-pulse" />
+                        <span className="text-[7px] font-black text-red-500 uppercase tracking-widest">Dictée Audio</span>
+                      </div>
+                    )}
+                    {item.temoins && item.temoins.length > 0 && (
+                      <div className="flex items-center gap-1 px-2 py-0.5 bg-blue-50 rounded-lg">
+                        <Users className="w-2.5 h-2.5 text-blue-500" />
+                        <span className="text-[7px] font-black text-blue-500 uppercase tracking-widest">{item.temoins.length} Témoins</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+                  <div className="flex flex-col items-end gap-2">
+                    <div className="flex items-center gap-1">
+                      {user.role === 'ADMIN_HSE' && item.history && item.history.length > 0 && (
+                        <button 
+                          onClick={() => setViewHistory(item)}
+                          className="p-2 bg-hydro/10 text-hydro rounded-lg hover:bg-hydro hover:text-white transition-all shadow-sm"
+                          title="Historique des modifications"
+                        >
+                          <History className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      <button 
+                        onClick={() => { setEditingItem(item); setShowForm(true); }}
+                        className="p-2 bg-slate-100 text-slate-600 rounded-lg hover:bg-slate-200 transition-all shadow-sm"
+                        title="Modifier"
+                      >
+                        <Edit className="w-3.5 h-3.5" />
+                      </button>
+                      <button 
+                        onClick={() => generateEvenementPDF(item)}
+                        className="p-2 bg-gray-50 text-gray-900 rounded-lg hover:bg-red-600 hover:text-white transition-all shadow-sm"
+                      >
+                        <FileDown className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <span className={`text-[8px] font-black px-3 py-1.5 rounded-full ${item.statut === 'CLOTURE' ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600'}`}>
+                      {item.statut || 'OUVERT'}
+                    </span>
+                  </div>
+              </div>
+
+              <div className="p-4 bg-gray-50 rounded-2xl space-y-3">
+                <p className="text-[11px] text-gray-600 font-medium leading-relaxed italic">"{item.causeDirecte}"</p>
+                
+                {item.planAction && (
+                  <div className="pt-3 border-t border-gray-200 mt-2 space-y-3">
+                     <div className="flex items-center justify-between">
+                       <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest">Plan d'action</p>
+                       <button 
+                        onClick={() => toggleStatut(item.id)}
+                        className={`text-[8px] font-black px-3 py-1 rounded-full transition-all border ${
+                          item.planAction.statut === 'FAIT' ? 'bg-emerald-500 border-emerald-500 text-white' : 'bg-white border-gray-300 text-gray-500'
+                        }`}
+                       >
+                          {item.planAction.statut === 'FAIT' ? 'RÉSOLU' : 'MARQUER RÉALISÉE'}
+                       </button>
+                     </div>
+                     <p className="text-[10px] font-black text-gray-800">{item.planAction.description}</p>
+                     <div className="flex gap-4">
+                        <span className="text-[8px] font-bold text-gray-400 uppercase">Resp: {item.planAction.responsable}</span>
+                        <span className="text-[8px] font-bold text-gray-400 uppercase">Délai: {item.planAction.delai}</span>
+                     </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="absolute top-0 right-0 p-8 opacity-[0.02] group-hover:opacity-[0.05] transition-opacity">
+                <AlertTriangle className="w-24 h-24" />
+              </div>
+            </motion.div>
+          )}
+        />
+      </div>
+
+      <AnimatePresence>
+        {showForm && (
+          <motion.div 
+            initial={{ y: "100%" }} 
+            animate={{ y: 0 }} 
+            exit={{ y: "100%" }}
+            className="fixed inset-0 z-50 overflow-y-auto bg-black/60 shadow-2xl pt-20"
+          >
+            <div className="min-h-full">
+              <div className="sticky top-0 p-4 flex justify-end">
+                <button onClick={() => setShowForm(false)} className="w-12 h-12 bg-white/20 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black">✕</button>
+              </div>
+              <EvenementForm 
+                initialData={editingItem || undefined} 
+                onSuccess={() => { refresh(); setShowForm(false); setEditingItem(null); }} 
+              />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {viewHistory && (
+          <motion.div 
+            initial={{ y: "100%" }} 
+            animate={{ y: 0 }} 
+            exit={{ y: "100%" }}
+            className="fixed inset-0 z-50 overflow-y-auto bg-black/60 shadow-2xl pt-20"
+          >
+            <HistoryView item={viewHistory} onClose={() => setViewHistory(null)} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+function VoiceRecorder({ onRecordingComplete, label }: { onRecordingComplete: (base64: string) => void, label: string }) {
+  const [isRecording, setIsRecording] = useState(false);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [duration, setDuration] = useState(0);
+  const timerRef = useRef<any>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+
+  const startRecording = async () => {
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error("L'API MediaDevices n'est pas supportée par ce navigateur.");
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4';
+      const mediaRecorder = new MediaRecorder(stream, { mimeType });
+      mediaRecorderRef.current = mediaRecorder;
+      chunksRef.current = [];
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunksRef.current.push(e.data);
+      };
+
+      mediaRecorder.onstop = () => {
+        const audioBlob = new Blob(chunksRef.current, { type: 'audio/webm' });
+        const url = URL.createObjectURL(audioBlob);
+        setAudioUrl(url);
+        
+        const reader = new FileReader();
+        reader.readAsDataURL(audioBlob);
+        reader.onloadend = () => {
+          onRecordingComplete(reader.result as string);
+        };
+      };
+
+      mediaRecorder.start();
+      setIsRecording(true);
+      setDuration(0);
+      timerRef.current = setInterval(() => setDuration(d => d + 1), 1000);
+    } catch (err: any) {
+      console.error("Mic error:", err);
+      alert(`Erreur micro : ${err.message || "Assurez-vous d'autoriser l'accès au micro."}`);
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop();
+      mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
+      setIsRecording(false);
+      clearInterval(timerRef.current);
+    }
+  };
+
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  return (
+    <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 flex flex-col gap-3 group/voice transition-all hover:bg-slate-100/50">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Mic className={`w-3 h-3 ${isRecording ? 'text-red-600' : 'text-slate-400'}`} />
+          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{label}</span>
+        </div>
+        {isRecording && (
+          <div className="flex items-center gap-2 bg-red-50 px-2 py-0.5 rounded-full border border-red-100">
+            <div className="w-1.5 h-1.5 bg-red-600 rounded-full animate-pulse" />
+            <span className="text-[10px] font-black text-red-600 tabular-nums">{formatTime(duration)}</span>
+          </div>
+        )}
+      </div>
+      
+      <div className="flex items-center gap-2">
+        {!isRecording ? (
+          <button 
+            type="button"
+            onClick={startRecording}
+            className="p-4 bg-white border border-slate-200 text-slate-900 rounded-[1.5rem] shadow-sm hover:shadow-md hover:border-hydro/30 transition-all flex items-center justify-center gap-3 flex-1 group/btn"
+          >
+            <div className="w-8 h-8 rounded-full bg-hydro/10 flex items-center justify-center group-hover/btn:bg-hydro group-hover/btn:text-white transition-all">
+              <Mic className="w-4 h-4" />
+            </div>
+            <div className="text-left">
+              <p className="text-[10px] font-black uppercase tracking-widest leading-none mb-0.5">Démarrer la dictée</p>
+              <p className="text-[8px] font-bold text-slate-400 uppercase tracking-tighter">Autorisez le micro si demandé</p>
+            </div>
+          </button>
+        ) : (
+          <button 
+            type="button"
+            onClick={stopRecording}
+            className="p-4 bg-slate-900 text-white rounded-[1.5rem] shadow-xl hover:bg-slate-800 transition-all flex items-center justify-center gap-3 flex-1 animate-shimmer"
+          >
+            <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
+              <Square className="w-4 h-4 fill-white" />
+            </div>
+            <div className="text-left">
+              <p className="text-[10px] font-black uppercase tracking-widest leading-none mb-0.5">Arrêter & Sauvegarder</p>
+              <p className="text-[8px] font-bold text-white/50 uppercase tracking-tighter">Enregistrement en cours...</p>
+            </div>
+          </button>
+        )}
+        
+        {audioUrl && !isRecording && (
+          <div className="flex items-center gap-2">
+            <audio src={audioUrl} controls className="h-10 rounded-lg w-40" />
+            <button 
+              type="button"
+              onClick={() => { setAudioUrl(null); }}
+              className="p-3 bg-red-50 text-red-600 rounded-xl hover:bg-red-100 transition-all"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function EvenementForm({ onSuccess, initialData }: { onSuccess: () => void, initialData?: Evenement }) {
+  const [workers] = useState<Travailleur[]>(db.getTravailleurs());
+  const [data, setData] = useState<Partial<Evenement>>(initialData || {
+    type: 'ACCIDENT',
+    site: 'SMI',
+    gravite: 1,
+    estLTA: false,
+    date: new Date().toISOString().slice(0, 10),
+    heure: new Date().toTimeString().slice(0, 5),
+    nom: '',
+    prenom: '',
+    localisation: '',
+    causeDirecte: '',
+    causeRacine: '',
+    equipement: '',
+    photo: '',
+    temoins: []
+  });
+
+  const [newWitness, setNewWitness] = useState<Partial<Witness>>({
+    nomComplet: '',
+    fonction: '',
+    matricule: '',
+    telephone: '',
+    statut: 'En attente'
+  });
+
+  const addWitness = () => {
+    if (!newWitness.nomComplet) return;
+    const witness: Witness = {
+      id: crypto.randomUUID(),
+      nomComplet: newWitness.nomComplet!,
+      fonction: newWitness.fonction || '',
+      matricule: newWitness.matricule || '',
+      telephone: newWitness.telephone || '',
+      statut: (newWitness.statut as any) || 'En attente',
+      audioDescription: newWitness.audioDescription
+    };
+    setData({ ...data, temoins: [...(data.temoins || []), witness] });
+    setNewWitness({ nomComplet: '', fonction: '', matricule: '', telephone: '', statut: 'En attente' });
+  };
+
+  const removeWitness = (id: string) => {
+    setData({ ...data, temoins: (data.temoins || []).filter(w => w.id !== id) });
+  };
+
+  const siteWorkers = workers.filter(w => w.site === data.site);
+
+  const handleCapture = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => setData({ ...data, photo: reader.result as string });
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleWorkerSelect = (fullName: string) => {
+    const [prenom, ...rest] = fullName.split(' ');
+    const nom = rest.join(' ');
+    setData({ ...data, prenom, nom });
+  };
+
+  const handleSave = () => {
+    if (!data.nom) {
+      alert('ERREUR : Le nom de la personne concernée est obligatoire.');
+      return;
+    }
+
+    const newItem: Evenement = {
+      id: initialData?.id || crypto.randomUUID(),
+      type: data.type as any,
+      site: data.site as Site,
+      nom: data.nom!,
+      prenom: data.prenom!,
+      localisation: data.localisation || 'Secteur non spécifié',
+      date: data.date!,
+      heure: data.heure!,
+      causeDirecte: data.causeDirecte!,
+      causeRacine: data.causeRacine!,
+      gravite: data.gravite!,
+      estLTA: data.type === 'ACCIDENT' ? !!data.estLTA : false,
+      joursPerdus: (data.type === 'ACCIDENT' && data.estLTA) ? Number(data.joursPerdus) || 0 : 0,
+      equipement: data.equipement!,
+      photo: data.photo || null,
+      descriptionAudio: data.descriptionAudio,
+      temoins: data.temoins || [],
+      statut: (initialData?.statut as any) || 'OUVERT',
+      planAction: data.planAction?.description ? {
+        id: initialData?.planAction?.id || crypto.randomUUID(),
+        originId: initialData?.id || '',
+        originType: 'INCIDENT',
+        site: data.site as Site,
+        description: data.planAction.description,
+        responsable: data.planAction.responsable || 'A désigner',
+        delai: data.planAction.delai || data.date!,
+        statut: initialData?.planAction?.statut || 'A FAIRE'
+      } as any : null,
+      synced: false,
+      history: initialData?.history || []
+    };
+
+    if (initialData) {
+      db.updateEvenement(initialData.id, newItem);
+    } else {
+      db.addEvenement(newItem);
+    }
+    
+    generateEvenementPDF(newItem);
+    onSuccess();
+  };
+
+  return (
+    <div className="p-4 space-y-6 bg-white rounded-t-[2.5rem] shadow-[0_-10px_40px_rgba(0,0,0,0.05)] scroll-smooth mb-10">
+      <div className="flex items-center justify-between px-2">
+        <h2 className="text-xl font-black flex items-center gap-3 text-gray-800 tracking-tighter">
+          <div className="p-2 bg-mines/10 rounded-xl"><AlertTriangle className="text-mines w-5 h-5" /></div>
+          Déclaration Terrain
+        </h2>
+        <span className="text-[10px] font-black bg-red-50 text-red-600 px-3 py-1.5 rounded-full uppercase tracking-widest border border-red-100">Flash</span>
+      </div>
+
+      <div className="space-y-6 pb-10">
+        <div className="space-y-3">
+          <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Nature de l'événement</label>
+          <div className="grid grid-cols-2 gap-2">
+            {['ACCIDENT', 'INCIDENT', 'QUASI ACCIDENT', 'SOIN'].map(t => (
+              <button 
+                key={t}
+                onClick={() => setData({ ...data, type: t as any })}
+                className={`py-4 rounded-2xl border-2 transition-all text-[10px] font-black tracking-tight ${
+                  data.type === t 
+                    ? 'bg-mines border-mines text-white shadow-xl shadow-mines/20 scale-[1.02]' 
+                    : 'bg-gray-50 border-transparent text-gray-400'
+                }`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="bg-gray-50/50 p-6 rounded-[2rem] border border-gray-100 space-y-5">
+          <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-4">Informations primaires</p>
+          
+          <div className="space-y-1">
+            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">Site</label>
+            <select 
+              className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-gray-700 shadow-sm"
+              value={data.site}
+              onChange={e => setData({ ...data, site: e.target.value as Site, nom: '', prenom: '' })}
+            >
+              {SITES.map(s => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">Salarié impliqué</label>
+            <select 
+              className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-gray-700 shadow-sm"
+              value={data.nom ? `${data.prenom} ${data.nom}` : ''}
+              onChange={e => handleWorkerSelect(e.target.value)}
+            >
+              <option value="">-- Sélectionner --</option>
+              {siteWorkers.map(w => (
+                <option key={w.id} value={`${w.prenom} ${w.nom}`}>{w.prenom} {w.nom} ({w.poste})</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1">
+              <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">Date</label>
+              <input 
+                type="date" 
+                className="w-full bg-white border border-gray-100 rounded-[1.25rem] px-5 py-3 text-xs font-bold shadow-sm"
+                value={data.date}
+                onChange={e => setData({ ...data, date: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">Heure</label>
+              <input 
+                type="time" 
+                className="w-full bg-white border border-gray-100 rounded-[1.25rem] px-5 py-3 text-xs font-bold shadow-sm"
+                value={data.heure}
+                onChange={e => setData({ ...data, heure: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1 pt-2">
+            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">Gravité réelle (1-5)</label>
+            <div className="flex gap-1 h-12">
+              {[1, 2, 3, 4, 5].map(v => (
+                <button 
+                  key={v}
+                  type="button"
+                  onClick={() => setData({ ...data, gravite: v })}
+                  className={`flex-1 rounded-xl font-black text-xs transition-all ${
+                    data.gravite === v 
+                      ? 'ring-4 ring-gray-900/10 scale-105 z-10' 
+                      : 'opacity-30 grayscale'
+                  }`}
+                  style={{ backgroundColor: v < 3 ? '#10b981' : v < 5 ? '#f59e0b' : '#ef4444', color: 'white' }}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {data.type === 'ACCIDENT' && (
+          <div className="bg-amber-50 p-6 rounded-[2rem] border border-amber-100 flex items-center justify-between">
+            <div>
+              <p className="text-[10px] font-black text-amber-700 uppercase tracking-widest leading-none">Accident avec arrêt (LTA)</p>
+              <p className="text-[9px] text-amber-600 font-medium mt-1">Cochez si l'accident entraîne des jours d'arrêt de travail.</p>
+            </div>
+            <button 
+              type="button"
+              onClick={() => setData({ ...data, estLTA: !data.estLTA })}
+              className={`w-14 h-8 rounded-full p-1 transition-all ${data.estLTA ? 'bg-amber-500' : 'bg-gray-200'}`}
+            >
+              <div className={`w-6 h-6 bg-white rounded-full shadow-sm transition-transform ${data.estLTA ? 'translate-x-6' : 'translate-x-0'}`} />
+            </button>
+          </div>
+        )}
+
+        {data.type === 'ACCIDENT' && data.estLTA && (
+           <div className="space-y-1">
+             <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">Jours perdus déclarés</label>
+             <input 
+               type="number" 
+               className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-gray-700 shadow-sm"
+               value={data.joursPerdus || ''}
+               placeholder="Nombre de jours..."
+               onChange={e => setData({ ...data, joursPerdus: parseInt(e.target.value) || 0 })}
+             />
+           </div>
+        )}
+
+        {/* Voice Dictation for Description */}
+        <div className="space-y-3">
+          <label className="block text-[10px] font-black text-gray-400 uppercase ml-1 tracking-widest">Dictée Vocale : Description des Faits</label>
+          <VoiceRecorder 
+            label="Enregistrement Animateur HSE" 
+            onRecordingComplete={(audio) => setData({ ...data, descriptionAudio: audio })} 
+          />
+        </div>
+
+        <div className="space-y-5">
+          <div className="space-y-2">
+            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">Si vous disposez d'une photographie de l'événement, veuillez la joindre ici</label>
+            <label className={`w-full h-48 border-2 border-dashed rounded-[2rem] flex flex-col items-center justify-center gap-3 transition-all cursor-pointer overflow-hidden ${data.photo ? 'border-mines bg-mines/5' : 'border-gray-200 bg-gray-50'}`}>
+              {data.photo ? (
+                <img src={data.photo} className="w-full h-full object-cover" alt="Preuve" />
+              ) : (
+                <>
+                  <Camera className="w-10 h-10 text-gray-300" />
+                  <span className="text-[10px] text-gray-400 font-black uppercase tracking-widest">Prendre une photo</span>
+                </>
+              )}
+              <input type="file" accept="image/*" capture="environment" className="hidden" onChange={handleCapture} />
+            </label>
+          </div>
+
+        <div className="space-y-5">
+          <div className="space-y-1">
+            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1 tracking-widest">Localisation précise</label>
+            <div className="relative">
+              <MapPin className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-300" />
+              <input 
+                type="text" 
+                placeholder="Ex: Galerie 400, Niveau 2"
+                className="w-full bg-white border border-gray-100 rounded-2xl pl-14 pr-5 py-5 font-bold shadow-sm text-gray-700"
+                value={data.localisation}
+                onChange={e => setData({ ...data, localisation: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1 tracking-widest">Équipement impliqué</label>
+            <div className="relative">
+              <Settings className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-300" />
+              <input 
+                type="text" 
+                placeholder="Ex: Chargeuse LHD-02"
+                className="w-full bg-white border border-gray-100 rounded-2xl pl-14 pr-5 py-5 font-bold shadow-sm text-gray-700"
+                value={data.equipement}
+                onChange={e => setData({ ...data, equipement: e.target.value })}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+          <div className="space-y-1">
+            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1 tracking-widest">Description des faits</label>
+            <textarea 
+              className="w-full bg-white border border-gray-100 rounded-[2rem] px-6 py-6 h-32 text-sm font-medium shadow-sm"
+              placeholder="Décrivez l'enchaînement des événements..."
+              value={data.causeDirecte}
+              onChange={e => setData({ ...data, causeDirecte: e.target.value })}
+            />
+          </div>
+
+          {/* Witnesses Section */}
+          <div className="bg-slate-50 p-6 rounded-[2.5rem] border border-slate-100 space-y-6">
+            <div className="flex items-center justify-between">
+              <p className="text-[10px] font-black text-slate-900 uppercase tracking-[0.2em] flex items-center gap-2">
+                <Users className="w-3.5 h-3.5" /> Témoins & Déclarations
+              </p>
+              <span className="text-[10px] font-bold text-slate-400">{(data.temoins || []).length} Témoin(s)</span>
+            </div>
+
+            <div className="space-y-4">
+              {/* Added Witnesses List */}
+              {(data.temoins || []).map(w => (
+                <div key={w.id} className="bg-white p-4 rounded-2xl border border-slate-200 flex justify-between items-center shadow-sm">
+                  <div className="space-y-1">
+                    <p className="text-xs font-black text-slate-900">{w.nomComplet}</p>
+                    <p className="text-[9px] font-bold text-slate-400 uppercase">{w.fonction} • {w.matricule}</p>
+                    {w.audioDescription && (
+                      <div className="flex items-center gap-1 text-emerald-600">
+                        <Mic className="w-3 h-3" />
+                        <span className="text-[8px] font-black uppercase">Témoignage Audio Enregistré</span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className={`text-[8px] font-black px-2 py-1 rounded-full uppercase ${w.statut === 'Déclaration recueillie' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}`}>
+                      {w.statut}
+                    </span>
+                    <button onClick={() => removeWitness(w.id)} className="p-2 text-red-300 hover:text-red-600">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+
+              {/* Add New Witness Form */}
+              <div className="bg-white p-6 rounded-3xl border-2 border-dashed border-slate-200 space-y-4">
+                <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest italic">Nouveau Témoin</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <input 
+                    placeholder="Nom Complet"
+                    className="col-span-2 bg-slate-50 border-none rounded-xl px-4 py-3 text-xs font-bold"
+                    value={newWitness.nomComplet}
+                    onChange={e => setNewWitness({ ...newWitness, nomComplet: e.target.value })}
+                  />
+                  <input 
+                    placeholder="Fonction"
+                    className="bg-slate-50 border-none rounded-xl px-4 py-3 text-xs font-bold"
+                    value={newWitness.fonction}
+                    onChange={e => setNewWitness({ ...newWitness, fonction: e.target.value })}
+                  />
+                  <input 
+                    placeholder="Matricule"
+                    className="bg-slate-50 border-none rounded-xl px-4 py-3 text-xs font-bold"
+                    value={newWitness.matricule}
+                    onChange={e => setNewWitness({ ...newWitness, matricule: e.target.value })}
+                  />
+                  <input 
+                    placeholder="Téléphone"
+                    className="bg-slate-50 border-none rounded-xl px-4 py-3 text-xs font-bold"
+                    value={newWitness.telephone}
+                    onChange={e => setNewWitness({ ...newWitness, telephone: e.target.value })}
+                  />
+                </div>
+                
+                <VoiceRecorder 
+                  label="Dictée Vocale du Témoin" 
+                  onRecordingComplete={(audio) => setNewWitness({ ...newWitness, audioDescription: audio, statut: 'Déclaration recueillie' })} 
+                />
+
+                <button 
+                  type="button"
+                  onClick={addWitness}
+                  className="w-full py-4 bg-slate-900 text-white text-[10px] font-black uppercase tracking-widest rounded-2xl flex items-center justify-center gap-2"
+                >
+                  <Plus className="w-4 h-4" /> Ajouter ce Témoin au Dossier
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-mines/[0.03] border border-mines/5 p-6 rounded-[2.5rem] space-y-4">
+            <p className="text-[10px] font-black text-mines uppercase tracking-[0.2em] flex items-center gap-2">
+              <Shield className="w-3.5 h-3.5" /> Analyse de l'expert HSE
+            </p>
+            <div className="space-y-1">
+              <label className="block text-[9px] font-bold text-mines/60 uppercase ml-1">Cause Racine (RCA)</label>
+              <textarea 
+                className="w-full bg-white border border-mines/10 rounded-2xl px-5 py-5 h-24 text-sm font-medium text-mines"
+                placeholder="Pourquoi est-ce arrivé ? (ex: défaut de calage)"
+                value={data.causeRacine}
+                onChange={e => setData({ ...data, causeRacine: e.target.value })}
+              />
+            </div>
+            
+            <div className="bg-white p-5 rounded-2xl border border-mines/10 space-y-4 shadow-sm">
+              <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest">Plan d'Action Corrective (CAPA)</p>
+              <div className="space-y-3">
+                <input 
+                  placeholder="Action à entreprendre..."
+                  className="w-full bg-gray-50 border-transparent rounded-xl px-4 py-3 text-xs font-bold"
+                  value={data.planAction?.description || ''}
+                  onChange={e => setData({ ...data, planAction: { ...(data.planAction || { description: '', responsable: '', delai: '', statut: 'A FAIRE' }), description: e.target.value } })}
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input 
+                    placeholder="Responsable"
+                    className="w-full bg-gray-50 border-transparent rounded-xl px-4 py-3 text-[10px] font-bold"
+                    value={data.planAction?.responsable || ''}
+                    onChange={e => setData({ ...data, planAction: { ...(data.planAction || { description: '', responsable: '', delai: '', statut: 'A FAIRE' }), responsable: e.target.value } })}
+                  />
+                  <input 
+                    type="date"
+                    className="w-full bg-gray-50 border-transparent rounded-xl px-4 py-3 text-[10px] font-bold"
+                    value={data.planAction?.delai || ''}
+                    onChange={e => setData({ ...data, planAction: { ...(data.planAction || { description: '', responsable: '', delai: '', statut: 'A FAIRE' }), delai: e.target.value } })}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button 
+          onClick={handleSave}
+          className="w-full py-6 bg-mines text-white font-black rounded-3xl shadow-2xl shadow-mines/30 active:scale-95 transition-all mt-4 uppercase tracking-[0.25em] text-xs flex items-center justify-center gap-3"
+        >
+          <FileText className="w-5 h-5" /> Diffuser le Rapport
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// --- MODULE 3: AVERTISSEMENTS ---
+// --- MODULE: ANOMALIE (CHASSE AUX ANOMALIES) ---
+function AnomalyModule() {
+  const [showForm, setShowForm] = useState(false);
+  const [items, setItems] = useState<Anomaly[]>(db.getAnomalies());
+  const [filter, setFilter] = useState<'TOUS' | 'A FAIRE' | 'EN COURS' | 'RESOLU'>('TOUS');
+
+  const refresh = () => setItems(db.getAnomalies());
+
+  useEffect(() => {
+    db.onChange(refresh);
+  }, []);
+
+  const filtered = items.filter(i => filter === 'TOUS' || i.statut === filter);
+
+  return (
+    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
+      <div className="flex items-center justify-between">
+        <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase">Anomalies Mine</h2>
+        <button 
+          onClick={() => setShowForm(true)}
+          className="w-14 h-14 bg-hydro text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all"
+        >
+          <Plus className="w-8 h-8 font-black" />
+        </button>
+      </div>
+
+      <div className="flex gap-2 overflow-x-auto pb-4 scrollbar-hide">
+        {['TOUS', 'A FAIRE', 'EN COURS', 'RESOLU'].map(f => (
+          <button 
+            key={f}
+            onClick={() => setFilter(f as any)}
+            className={`px-8 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest border transition-all shrink-0 ${filter === f ? 'bg-slate-900 border-slate-900 text-white shadow-xl' : 'bg-white border-slate-100 text-slate-400'}`}
+          >
+            {f}
+          </button>
+        ))}
+      </div>
+
+      <div className="space-y-4">
+        <Pagination 
+          items={filtered}
+          itemsPerPage={5}
+          renderItem={(a) => (
+            <motion.div key={a.id} layout className="p-6 bg-white border border-gray-100 rounded-[2.5rem] shadow-sm relative overflow-hidden">
+               <div className="flex justify-between items-start mb-4">
+                  <div className="space-y-1">
+                     <span className="text-[8px] font-black bg-gray-900 text-white px-3 py-1 rounded-full uppercase tracking-widest">{a.ref}</span>
+                     <p className="text-[10px] text-gray-400 font-bold uppercase pt-2">{a.zone} • {a.site}</p>
+                     <h4 className="text-sm font-black text-gray-800 leading-tight">{a.description}</h4>
+                  </div>
+                  <div className={`px-3 py-1.5 rounded-xl font-black text-[9px] uppercase ${
+                    a.criticite === 'CRITIQUE' ? 'bg-red-600 text-white shadow-lg' : 
+                    a.criticite === 'Haute' ? 'bg-orange-500 text-white' : 
+                    a.criticite === 'Moyenne' ? 'bg-yellow-400 text-gray-900' : 'bg-green-500 text-white'
+                  }`}>{a.criticite}</div>
+               </div>
+
+               <div className="mt-4 flex flex-col justify-between py-1">
+                  <div className="space-y-1">
+                    <p className="text-[9px] font-black text-gray-400 uppercase">Responsable</p>
+                    <p className="text-[11px] font-bold text-gray-800">{a.responsable}</p>
+                  </div>
+                  <div className="space-y-1 mt-4">
+                    <p className="text-[9px] font-black text-gray-400 uppercase">Statut</p>
+                    <select 
+                      value={a.statut}
+                      onChange={(e) => {
+                        db.updateAnomaly(a.id, { statut: e.target.value as any });
+                        setItems(db.getAnomalies());
+                      }}
+                      className={`w-full py-4 text-[10px] font-black uppercase rounded-2xl border-transparent ${
+                        a.statut === 'RESOLU' ? 'bg-emerald-500 text-white' : 'bg-gray-100 text-gray-400'
+                      }`}
+                    >
+                      <option value="A FAIRE">À FAIRE</option>
+                      <option value="EN COURS">EN COURS</option>
+                      <option value="RESOLU">RÉSOLU</option>
+                    </select>
+                  </div>
+               </div>
+
+               <div className="mt-6 pt-4 border-t border-gray-50 flex justify-between items-center">
+                  <span className="text-[9px] font-black text-gray-300 uppercase">Délai: <span className="text-mines">{a.delai}</span></span>
+                  <button 
+                    onClick={() => generateAnomalyPDF(a)}
+                    className="flex items-center gap-2 text-[9px] font-black text-hydro uppercase tracking-widest"
+                  >
+                    <FileDown className="w-3 h-3" /> Rapport PDF
+                  </button>
+               </div>
+            </motion.div>
+          )}
+        />
+      </div>
+
+      <AnimatePresence>
+        {showForm && (
+          <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} className="fixed inset-0 z-50 bg-black/60 pt-20 overflow-y-auto">
+             <div className="min-h-full">
+               <div className="sticky top-0 p-4 flex justify-end">
+                  <button onClick={() => setShowForm(false)} className="w-12 h-12 bg-white/40 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black">✕</button>
+               </div>
+               <AnomalyForm onSuccess={() => { refresh(); setShowForm(false); }} />
+             </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function AnomalyForm({ onSuccess }: { onSuccess: () => void }) {
+  const [data, setData] = useState<Partial<Anomaly>>({
+    site: 'SMI',
+    date: new Date().toISOString().slice(0,10),
+    heure: new Date().toTimeString().slice(0,5),
+    description: '',
+    zone: ZONES[0],
+    categorie: 'Chute de blocs',
+    criticite: 'Faible',
+    responsable: '',
+    actionCorrective: '',
+    delai: new Date(Date.now() + 86400000 * 7).toISOString().slice(0,10),
+    statut: 'A FAIRE'
+  });
+
+  const handleSave = () => {
+    if (!data.description) {
+      alert('ERREUR : La description est obligatoire.');
+      return;
+    }
+
+    const ref = `ANO-${data.site}-${new Date().getFullYear()}-${Math.floor(Math.random() * 900) + 100}`;
+    
+    db.addAnomaly({
+      ...data as any,
+      responsable: data.responsable || 'A désigner',
+      id: crypto.randomUUID(),
+      ref,
+      synced: false
+    });
+    onSuccess();
+  };
+
+  return (
+    <div className="p-6 bg-white rounded-t-[2.5rem] shadow-2xl space-y-6 pb-12">
+      <div className="flex items-center gap-3">
+        <div className="p-4 bg-hydro text-white rounded-2xl shadow-lg"><Search /></div>
+        <h3 className="text-xl font-black text-gray-900 tracking-tighter uppercase">Chasse aux Anomalies (CAA)</h3>
+      </div>
+
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+           <div className="space-y-1">
+              <label className="text-[10px] font-black text-gray-400 uppercase ml-1">Site</label>
+              <select className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black" value={data.site} onChange={e => setData({...data, site: e.target.value as any})}>
+                {SITES.map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+           </div>
+           <div className="space-y-1">
+              <label className="text-[10px] font-black text-gray-400 uppercase ml-1">Zone</label>
+              <select className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black" value={data.zone} onChange={e => setData({...data, zone: e.target.value})}>
+                {ZONES.map(z => <option key={z} value={z}>{z}</option>)}
+              </select>
+           </div>
+        </div>
+
+        <div className="space-y-1">
+           <label className="text-[10px] font-black text-gray-400 uppercase ml-1">Description Technique</label>
+           <textarea className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black text-xs h-24" placeholder="Décrivez l'anomalie constatée..." value={data.description} onChange={e => setData({...data, description: e.target.value})} />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+           <div className="space-y-1">
+              <label className="text-[10px] font-black text-gray-400 uppercase ml-1">Criticité</label>
+              <select className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black" value={data.criticite} onChange={e => setData({...data, criticite: e.target.value as any})}>
+                <option value="Faible">Faible</option>
+                <option value="Moyenne">Moyenne</option>
+                <option value="Haute">Haute</option>
+                <option value="CRITIQUE">CRITIQUE</option>
+              </select>
+           </div>
+           <div className="space-y-1">
+              <label className="text-[10px] font-black text-gray-400 uppercase ml-1">Responsable Action</label>
+              <input className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black" placeholder="NOM" value={data.responsable} onChange={e => setData({...data, responsable: e.target.value})} />
+           </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+           <div className="space-y-1">
+              <label className="text-[10px] font-black text-gray-400 uppercase ml-1">Action Corrective Immédiate</label>
+              <input className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black" placeholder="Ce qui doit être fait..." value={data.actionCorrective} onChange={e => setData({...data, actionCorrective: e.target.value})} />
+           </div>
+           <div className="space-y-1">
+              <label className="text-[10px] font-black text-gray-400 uppercase ml-1">Délai de Résolution</label>
+              <input type="date" className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black" value={data.delai} onChange={e => setData({...data, delai: e.target.value})} />
+           </div>
+        </div>
+
+        <button onClick={handleSave} className="w-full py-6 bg-hydro text-white font-black rounded-3xl shadow-xl uppercase tracking-widest text-xs transition-transform active:scale-95">Enregistrer l'Anomalie</button>
+      </div>
+    </div>
+  );
+}
+
+function AvertissementModule() {
+  const [view, setView] = useState<'form' | 'history'>('form');
+  const [items, setItems] = useState<Avertissement[]>(db.getAvertissements());
+  const [search, setSearch] = useState('');
+  const [filterSite, setFilterSite] = useState<Site | 'TOUS'>('TOUS');
+
+  const refresh = () => setItems(db.getAvertissements());
+  const filtered = (filterSite === 'TOUS' ? items : items.filter(i => i.site === filterSite))
+    .filter(i => i.nom.toLowerCase().includes(search.toLowerCase()));
+
+  return (
+    <div className="space-y-4">
+      <div className="flex p-4 pb-0 gap-2">
+        <button onClick={() => setView('form')} className={`flex-1 py-3 rounded-xl font-bold text-sm ${view === 'form' ? 'bg-orange-600 text-white shadow-lg' : 'bg-gray-100 text-gray-500'}`}>ÉMETTRE</button>
+        <button onClick={() => { setView('history'); refresh(); }} className={`flex-1 py-3 rounded-xl font-bold text-sm ${view === 'history' ? 'bg-orange-600 text-white shadow-lg' : 'bg-gray-100 text-gray-500'}`}>HISTORIQUE ({items.length})</button>
+      </div>
+
+      <AnimatePresence mode="wait">
+        {view === 'form' ? (
+          <AvertissementForm onSuccess={() => { refresh(); setView('history'); }} />
+        ) : (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="px-4 pb-10 space-y-3">
+            <div className="space-y-2 sticky top-0 bg-white pt-2 z-10 pb-2">
+              <input 
+                type="text" 
+                placeholder="Rechercher un salarié..." 
+                className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2 text-sm"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+              />
+              <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+                <button 
+                  onClick={() => setFilterSite('TOUS')} 
+                  className={`px-3 py-1.5 rounded-full text-[10px] font-bold border transition-all shrink-0 ${filterSite === 'TOUS' ? 'bg-orange-500 border-orange-500 text-white' : 'bg-white border-gray-200 text-gray-500'}`}
+                >
+                  TOUS
+                </button>
+                {SITES.map(s => (
+                  <button 
+                    key={s} 
+                    onClick={() => setFilterSite(s)} 
+                    className={`px-3 py-1.5 rounded-full text-[10px] font-bold border transition-all shrink-0 ${filterSite === s ? 'bg-orange-500 border-orange-500 text-white' : 'bg-white border-gray-200 text-gray-500'}`}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {filtered.length === 0 ? (
+              <div className="text-center py-20 text-gray-400">Aucun avertissement trouvé.</div>
+            ) : (
+              filtered.sort((a,b) => b.date.localeCompare(a.date)).map(item => (
+                <div key={item.id} className="bg-white border border-orange-100 rounded-xl p-4 shadow-sm">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <span className="text-[10px] bg-orange-100 text-orange-600 px-2 py-0.5 rounded font-bold uppercase">{item.site}</span>
+                      <h4 className="font-bold text-sm mt-1">{item.nom}</h4>
+                      <p className="text-xs text-mines mt-1">{item.manquement}</p>
+                    </div>
+                    <p className="text-[10px] text-gray-400">{item.date}</p>
+                  </div>
+                  <div className="mt-2 pt-2 border-t border-orange-50 flex justify-between items-center">
+                    <span className="text-[10px] font-bold text-gray-400 italic">Sanction: {item.sanction}</span>
+                  </div>
+                </div>
+              ))
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function AvertissementForm({ onSuccess }: { onSuccess: () => void }) {
+  const [workers] = useState<Travailleur[]>(db.getTravailleurs());
+  const [data, setData] = useState<Partial<Avertissement>>({
+    site: 'SMI',
+    nom: '',
+    manquement: 'EPI non portés',
+    date: new Date().toISOString().slice(0, 10),
+    sanction: '',
+    planAction: {
+      description: '',
+      responsable: '',
+      delai: '',
+      statut: 'A FAIRE'
+    }
+  });
+
+  const siteWorkers = workers.filter(w => w.site === data.site);
+  const history = db.getAvertissements().filter(a => a.nom.toLowerCase() === data.nom?.toLowerCase() && data.nom !== '');
+
+  const handleSave = () => {
+    if (!data.nom || !data.sanction) {
+      alert('Veuillez remplir les informations.');
+      return;
+    }
+    const id = crypto.randomUUID();
+    db.addAvertissement({
+      id,
+      nom: data.nom!,
+      site: data.site as Site,
+      manquement: data.manquement!,
+      date: data.date!,
+      sanction: data.sanction!,
+      planAction: data.planAction?.description ? {
+        ...data.planAction as any,
+        id: crypto.randomUUID(),
+        originId: id,
+        originType: 'AVERTISSEMENT',
+        site: data.site as Site
+      } : null,
+      synced: false
+    });
+    onSuccess();
+  };
+
+  return (
+    <div className="p-4 space-y-6 bg-white rounded-t-[2.5rem] shadow-2xl">
+      <div className="bg-orange-50 border border-orange-100 p-6 rounded-[2rem] flex items-center gap-4">
+        <div className="bg-orange-500 p-3 rounded-2xl shadow-lg">
+          <AlertTriangle className="text-white w-6 h-6" />
+        </div>
+        <p className="text-[10px] text-orange-900 font-bold leading-tight uppercase tracking-tight">Respectez la procédure HSE : l'entretien préalable est obligatoire avant sanction.</p>
+      </div>
+
+      <div className="space-y-6">
+        <div className="bg-gray-50/50 p-6 rounded-[2rem] border border-gray-100 space-y-5">
+           <div className="space-y-1">
+            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">Site</label>
+            <select 
+              className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-gray-700 shadow-sm"
+              value={data.site}
+              onChange={e => setData({ ...data, site: e.target.value as Site, nom: '' })}
+            >
+              {SITES.map(s => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">Salarié concerné</label>
+            <select 
+              className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-gray-700 shadow-sm"
+              value={data.nom}
+              onChange={e => setData({ ...data, nom: e.target.value })}
+            >
+              <option value="">-- Sélectionner --</option>
+              {siteWorkers.map(w => (
+                <option key={w.id} value={`${w.prenom} ${w.nom}`}>{w.prenom} {w.nom} ({w.poste})</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {history.length > 0 && (
+          <div className="p-6 bg-red-50 border-2 border-red-100 rounded-[2rem] space-y-3">
+            <p className="text-[10px] font-black text-red-600 uppercase tracking-[0.2em] flex items-center gap-2">
+              <Clock className="w-4 h-4" /> Récidive ({history.length} antécédents)
+            </p>
+            {history.map((h, i) => (
+              <div key={i} className="text-[11px] flex justify-between border-b border-red-200/50 py-2 text-red-900 font-medium">
+                <span>{h.date}</span>
+                <span className="font-black uppercase">{h.manquement}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="space-y-5">
+          <div className="space-y-1">
+            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">Nature du Manquement</label>
+            <select 
+              className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-4 font-bold"
+              value={data.manquement}
+              onChange={e => setData({ ...data, manquement: e.target.value })}
+            >
+              <option>EPI non portés</option>
+              <option>Comportement dangereux</option>
+              <option>Zone interdite</option>
+              <option>Utilisation mobile au volant</option>
+              <option>Manquement au plan de tir</option>
+              <option>Consommation interdite</option>
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">Sanction émise</label>
+            <input 
+              type="text" 
+              placeholder="Ex: Mise à pied 3j, Avertissement 1..."
+              className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-4 font-bold text-red-600"
+              value={data.sanction}
+              onChange={e => setData({ ...data, sanction: e.target.value })}
+            />
+          </div>
+        </div>
+
+        <div className="bg-gray-900 p-6 rounded-[2.5rem] space-y-4 shadow-xl">
+           <p className="text-[10px] font-black text-hydro uppercase tracking-[0.2em] flex items-center gap-2">
+            <Shield className="w-3.5 h-3.5" /> Mesure de remédiation (Action)
+          </p>
+          <textarea 
+            placeholder="Action de sensibilisation spécifique ou formation..."
+            className="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 h-24 text-sm font-medium text-white placeholder:text-gray-600"
+            value={data.planAction?.description}
+            onChange={e => setData({ ...data, planAction: { ...(data.planAction || { description: '', responsable: '', delai: '', statut: 'A FAIRE' }), description: e.target.value } })}
+          />
+        </div>
+
+        <button 
+          onClick={handleSave}
+          disabled={!data.nom}
+          className="w-full py-6 bg-orange-600 text-white font-black rounded-3xl shadow-xl shadow-orange-600/30 active:scale-95 transition-all mt-4 uppercase tracking-widest text-xs disabled:opacity-50"
+        >
+          CONFIRMER LA SANCTION DISCIPLINAIRE
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// --- MODULE 5: EFFECTIF (WORKFORCE) ---
+function WorkforceModule() {
+  const [filterSite, setFilterSite] = useState<Site>('SMI');
+  const [showAdd, setShowAdd] = useState(false);
+  const [search, setSearch] = useState('');
+  const [workers, setWorkers] = useState<Travailleur[]>(db.getTravailleurs());
+  const [newWorker, setNewWorker] = useState<Partial<Travailleur>>({
+    nom: '',
+    prenom: '',
+    poste: '',
+    matricule: '',
+    actif: true
+  });
+
+  const refresh = () => setWorkers(db.getTravailleurs());
+
+  const filteredWorkers = workers
+    .filter(w => w.site === filterSite)
+    .filter(w => (w.prenom + ' ' + w.nom).toLowerCase().includes(search.toLowerCase()));
+
+  const handleAdd = () => {
+    if (!newWorker.nom || !newWorker.prenom || !newWorker.poste) {
+      alert('Veuillez remplir les informations obligatoires.');
+      return;
+    }
+    const worker: Travailleur = {
+      id: crypto.randomUUID(),
+      nom: (newWorker.nom || '').toUpperCase(),
+      prenom: (newWorker.prenom || '').charAt(0).toUpperCase() + (newWorker.prenom || '').slice(1).toLowerCase(),
+      poste: newWorker.poste || 'Non spécifié',
+      matricule: newWorker.matricule || '',
+      site: filterSite,
+      actif: true
+    };
+    db.addTravailleur(worker);
+    refresh();
+    setShowAdd(false);
+    setNewWorker({ nom: '', prenom: '', poste: '', matricule: '', actif: true });
+  };
+
+  const deleteWorker = (id: string) => {
+    if (!confirm('Supprimer ce collaborateur ?')) return;
+    db.removeTravailleur(id);
+    refresh();
+  };
+
+  return (
+    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
+      <div className="flex items-center justify-between">
+        <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase leading-none">Effectifs Site</h2>
+        <button 
+          onClick={() => setShowAdd(true)}
+          className="w-14 h-14 bg-mines text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all"
+        >
+          <Plus className="w-8 h-8" />
+        </button>
+      </div>
+
+      <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-4">
+        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+          {SITES.map(s => (
+            <button 
+              key={s}
+              onClick={() => setFilterSite(s)}
+              className={`px-6 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-widest border transition-all ${filterSite === s ? 'bg-slate-900 border-slate-900 text-white shadow-md' : 'bg-white border-slate-100 text-slate-400'}`}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+        <div className="relative">
+          <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
+          <input 
+            type="text" 
+            placeholder="RECHERCHE SALARIÉ..."
+            className="w-full bg-slate-50 border-transparent rounded-2xl pl-14 pr-5 py-5 text-[10px] font-black uppercase tracking-widest text-slate-900 placeholder:text-slate-300"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <h3 className="text-[10px] font-black text-gray-400 uppercase tracking-[0.25em] flex items-center gap-3 px-2">
+          <div className="w-2 h-2 rounded-full bg-hydro"></div>
+          Effectif {filterSite} ({filteredWorkers.length})
+        </h3>
+        
+        <Pagination 
+          items={filteredWorkers}
+          itemsPerPage={5}
+          noItemsMessage="Aucun personnel enregistré"
+          renderItem={(w) => (
+            <motion.div 
+              key={w.id}
+              layout
+              className="bg-white p-5 rounded-[2rem] border border-gray-100 shadow-sm group hover:shadow-md transition-all space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-gray-900 rounded-2xl flex items-center justify-center text-hydro font-black text-xs shadow-lg">
+                    {w.prenom[0]}{w.nom[0]}
+                  </div>
+                  <div>
+                    <p className="font-black text-gray-800 text-sm leading-tight">{w.prenom} {w.nom}</p>
+                    <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-0.5">{w.poste}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-4">
+                  <div className="hidden sm:block text-right">
+                    <p className="text-[9px] font-black text-gray-300 uppercase leading-none mb-1">Matricule</p>
+                    <p className="text-[11px] font-mono font-black text-gray-600">{w.matricule || '-----'}</p>
+                  </div>
+                  <button onClick={() => deleteWorker(w.id)} className="p-3 bg-red-50 text-red-100 hover:text-red-500 hover:bg-red-100 rounded-xl transition-all shadow-sm">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        />
+      </div>
+
+      <AnimatePresence>
+        {showAdd && (
+          <motion.div 
+            initial={{ y: "100%" }} 
+            animate={{ y: 0 }} 
+            exit={{ y: "100%" }}
+            className="fixed inset-0 z-50 overflow-y-auto bg-black/60 pt-20"
+          >
+            <div className="min-h-full">
+              <div className="sticky top-0 p-4 flex justify-end">
+                <button onClick={() => setShowAdd(false)} className="w-12 h-12 bg-white/20 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black">✕</button>
+              </div>
+              <div className="p-4 space-y-6 bg-white rounded-t-[2.5rem] shadow-2xl">
+                 <div className="flex items-center gap-3 px-2">
+                    <div className="p-3 bg-hydro/10 rounded-2xl text-hydro"><Users className="w-6 h-6" /></div>
+                    <h3 className="text-xl font-black text-gray-900 tracking-tighter uppercase">Nouveau Dossier RH</h3>
+                 </div>
+                 
+                 <div className="space-y-6">
+                    <div className="bg-gray-50/50 p-6 rounded-[2rem] border border-gray-100 space-y-5">
+                      <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Identité Individuelle</p>
+                      <div className="grid grid-cols-2 gap-4">
+                        <input 
+                          placeholder="Prénom"
+                          className="bg-white border border-gray-100 rounded-2xl px-5 py-4 text-sm font-bold shadow-sm"
+                          value={newWorker.prenom}
+                          onChange={e => setNewWorker({...newWorker, prenom: e.target.value})}
+                        />
+                        <input 
+                          placeholder="NOM"
+                          className="bg-white border border-gray-100 rounded-2xl px-5 py-4 text-sm font-bold uppercase shadow-sm"
+                          value={newWorker.nom}
+                          onChange={e => setNewWorker({...newWorker, nom: e.target.value})}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-5">
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-black text-gray-400 uppercase ml-1">Poste & Fonction</label>
+                        <input 
+                          placeholder="Ex: Opérateur Jumbo, Ingénieur HSE..."
+                          className="w-full bg-gray-50 border border-transparent rounded-2xl px-5 py-5 text-sm font-black text-gray-800"
+                          value={newWorker.poste}
+                          onChange={e => setNewWorker({...newWorker, poste: e.target.value})}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-black text-gray-400 uppercase ml-1">Matricule Interne</label>
+                        <input 
+                          placeholder="Ex: SM-2024-001"
+                          className="w-full bg-gray-50 border border-transparent rounded-2xl px-5 py-5 text-sm font-black text-gray-800"
+                          value={newWorker.matricule}
+                          onChange={e => setNewWorker({...newWorker, matricule: e.target.value})}
+                        />
+                      </div>
+                    </div>
+
+                    <button 
+                      onClick={handleAdd}
+                      className="w-full py-6 bg-hydro text-white font-black rounded-3xl shadow-2xl shadow-hydro/30 active:scale-95 transition-all mt-4 uppercase tracking-[0.25em] text-xs"
+                    >
+                      Enregistrer le Collaborateur
+                    </button>
+                 </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+// --- MODULE 6: ADVANCED HSE DASHBOARD ---
+function DashboardView() {
+  const [filterSite, setFilterSite] = useState<string>('TOUS');
+  const [periode, setPeriode] = useState(new Date().toISOString().slice(0, 7));
+  const [heuresSaisies, setHeuresSaisies] = useState(10000);
+  const [joursPerdus, setJoursPerdus] = useState(0);
+
+  const allEvents = db.getEvenements();
+  const allAverts = db.getAvertissements();
+  const allSensib = db.getSensibilisations();
+
+  const filteredEvents = filterSite === 'TOUS' ? allEvents : allEvents.filter(e => e.site === filterSite);
+  const filteredAverts = filterSite === 'TOUS' ? allAverts : allAverts.filter(e => e.site === filterSite);
+  const filteredSensib = filterSite === 'TOUS' ? allSensib : allSensib.filter(e => e.site === filterSite);
+
+  const quasiAccidents = filteredEvents.filter(e => e.type === 'QUASI ACCIDENT').length;
+  const incidents = filteredEvents.filter(e => e.type === 'INCIDENT').length;
+  const accidents = filteredEvents.filter(e => e.type === 'ACCIDENT').length;
+
+  const tf = heuresSaisies > 0 ? ((accidents * 1000000) / heuresSaisies).toFixed(2) : '0.00';
+  const tg = heuresSaisies > 0 ? ((joursPerdus * 1000) / heuresSaisies).toFixed(2) : '0.00';
+
+  const chartData = SITES.map(s => ({
+    name: s,
+    count: allEvents.filter(e => e.site === s).length
+  }));
+
+  const handleGenerateReport = () => {
+    const stats: StatsHeures[] = [{
+      id: crypto.randomUUID(),
+      site: filterSite === 'TOUS' ? 'SMI' : (filterSite as Site),
+      periode: periode,
+      heures: heuresSaisies,
+      joursPerdus: joursPerdus
+    }];
+    
+    generateSafetyHighlightsPDF(
+      filterSite as any, 
+      periode, 
+      stats, 
+      filteredEvents, 
+      filteredAverts, 
+      filteredSensib
+    );
+  };
+
+  return (
+    <div className="p-6 space-y-8 bg-slate-50 pb-24 min-h-screen">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <div className="p-4 bg-slate-900 rounded-2xl text-white shadow-xl"><BarChart3 className="w-8 h-8" /></div>
+          <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase leading-none">Pilotage Stratégique HSE</h2>
+        </div>
+        <select 
+          value={filterSite} 
+          onChange={e => setFilterSite(e.target.value)}
+          className="bg-white border border-slate-100 rounded-xl text-[10px] font-black px-6 py-3 shadow-sm focus:border-hydro transition-all"
+        >
+          <option value="TOUS">VUE GLOBALE</option>
+          {SITES.map(s => <option key={s} value={s}>{s}</option>)}
+        </select>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <StatCard label="Taux de Fréquence" value={tf} trend={parseFloat(tf) > 1 ? 'up' : 'down'} unit="TF" />
+        <StatCard label="Taux de Gravité" value={tg} trend={parseFloat(tg) > 0.1 ? 'up' : 'down'} unit="TG" />
+      </div>
+
+      <div className="bg-gray-900 rounded-[2.5rem] p-8 text-white space-y-6 shadow-2xl relative overflow-hidden">
+        <div className="relative z-10 flex flex-col items-center">
+          <h3 className="text-[11px] font-black text-hydro uppercase tracking-[0.25em] mb-12">Pyramide de Bird (Site: {filterSite})</h3>
+          
+          <div className="relative w-full max-w-[220px] flex flex-col items-center">
+             <div className="w-[50px] h-12 bg-red-600 rounded-t-2xl flex items-center justify-center text-white font-black shadow-[0_10px_30px_rgba(220,38,38,0.3)] mb-[4px] relative active:scale-110 transition-transform cursor-pointer">
+              {accidents}
+              <div className="absolute left-[120%] text-[8px] font-black text-red-400 uppercase whitespace-nowrap">Fatals / Graves</div>
+            </div>
+            
+            <div className="w-[100px] h-14 bg-orange-500 flex items-center justify-center text-white font-black shadow-[0_10px_30px_rgba(249,115,22,0.3)] mb-[4px] relative active:scale-110 transition-transform cursor-pointer">
+              {incidents}
+              <div className="absolute right-[120%] text-[8px] font-black text-orange-400 uppercase whitespace-nowrap">Incidents Matériels</div>
+            </div>
+
+            <div className="w-[150px] h-16 bg-yellow-400 flex items-center justify-center text-gray-900 font-black shadow-[0_10px_30px_rgba(250,204,21,0.3)] mb-[4px] relative active:scale-110 transition-transform cursor-pointer">
+              {quasiAccidents}
+              <div className="absolute left-[110%] text-[8px] font-black text-yellow-300 uppercase whitespace-nowrap">Presque Accidents</div>
+            </div>
+
+            <div className="w-[200px] h-20 bg-emerald-500 rounded-b-2xl flex items-center justify-center text-white font-black shadow-[0_10px_30px_rgba(16,185,129,0.3)] relative active:scale-110 transition-transform cursor-pointer">
+              {filteredAverts.length}
+              <div className="absolute right-[110%] text-[8px] font-black text-emerald-400 uppercase whitespace-nowrap">Manquements EPI / Comportementaux</div>
+            </div>
+          </div>
+
+          <div className="mt-12 flex items-start gap-4 p-4 bg-white/5 rounded-2xl border border-white/5 backdrop-blur-sm">
+            <Triangle className="w-5 h-5 text-hydro shrink-0" />
+            <p className="text-[10px] text-gray-400 font-medium leading-relaxed italic">
+              "En agissant sur la base (comportements), on éradique statistiquement le sommet (accidents graves)."
+            </p>
+          </div>
+        </div>
+        <div className="absolute top-0 right-0 p-8 text-white/5"><Shield className="w-32 h-32" /></div>
+      </div>
+
+      <div className="bg-white p-7 rounded-[2.5rem] shadow-sm border border-gray-100">
+        <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center gap-2">
+            <div className="w-2 h-2 rounded-full bg-hydro"></div>
+            <h3 className="text-[11px] font-black text-gray-400 uppercase tracking-widest">Répartition des risques</h3>
+          </div>
+          <TrendingUp className="w-4 h-4 text-gray-200" />
+        </div>
+        
+        <div className="h-56 w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={chartData}>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+              <XAxis dataKey="name" fontSize={9} stroke="#64748b" axisLine={false} tickLine={false} />
+              <YAxis fontSize={9} stroke="#64748b" axisLine={false} tickLine={false} />
+              <Tooltip 
+                contentStyle={{ backgroundColor: '#111827', border: 'none', borderRadius: '16px', fontSize: '10px', color: '#fff', padding: '12px' }}
+                cursor={{ fill: '#f8fafc', radius: 12 }}
+              />
+              <Bar dataKey="count" radius={[12, 12, 12, 12]} barSize={25}>
+                {chartData.map((entry, index) => (
+                  <Cell key={`cell-${index}`} fill={SITES[index % SITES.length] === filterSite ? '#105bd8' : '#e2e8f0'} />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      <div className="bg-white p-7 rounded-[2.5rem] shadow-sm border border-emerald-100 space-y-6">
+        <div className="flex items-center justify-between">
+           <div className="flex items-center gap-2">
+            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl"><Activity className="w-4 h-4" /></div>
+            <h3 className="text-[11px] font-black text-gray-900 uppercase tracking-widest">Dashboard Environnemental (Prop 19)</h3>
+          </div>
+          <span className="text-[10px] font-black text-emerald-500 bg-emerald-50 px-2.5 py-1 rounded-full uppercase">ISO 14001</span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+           <div className="p-5 bg-slate-50 rounded-2xl space-y-1">
+              <p className="text-[8px] font-black text-gray-400 uppercase">Consommation Eau</p>
+              <p className="text-xl font-black text-blue-600 font-tech">450 <span className="text-[10px]">m³</span></p>
+           </div>
+           <div className="p-5 bg-slate-50 rounded-2xl space-y-1">
+              <p className="text-[8px] font-black text-gray-400 uppercase">Gasoil Engins</p>
+              <p className="text-xl font-black text-slate-900 font-tech">12.5k <span className="text-[10px]">L</span></p>
+           </div>
+           <div className="p-5 bg-slate-50 rounded-2xl space-y-1">
+              <p className="text-[8px] font-black text-gray-400 uppercase">Poussières (TSP)</p>
+              <p className="text-xl font-black text-orange-500 font-tech">0.12 <span className="text-[10px]">mg/m³</span></p>
+           </div>
+           <div className="p-5 bg-slate-50 rounded-2xl space-y-1">
+              <p className="text-[8px] font-black text-gray-400 uppercase">Déchets Triés</p>
+              <p className="text-xl font-black text-emerald-600 font-tech">85 <span className="text-[10px]">%</span></p>
+           </div>
+        </div>
+      </div>
+
+      <div className="bg-white p-7 rounded-[2.5rem] shadow-sm border border-gray-100 space-y-6">
+        <p className="text-[11px] font-black text-gray-900 uppercase tracking-widest flex items-center gap-3">
+          <FileDown className="text-hydro" /> Reporting PDF Mensuel
+        </p>
+        
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-1">
+            <p className="text-[9px] font-black text-gray-400 uppercase ml-1">Période</p>
+            <input type="month" value={periode} onChange={e => setPeriode(e.target.value)} className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 text-xs font-black text-gray-800" />
+          </div>
+          <div className="space-y-1">
+            <p className="text-[9px] font-black text-gray-400 uppercase ml-1">H. Travaillées</p>
+            <input type="number" value={heuresSaisies} onChange={e => setHeuresSaisies(parseInt(e.target.value) || 0)} className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 text-xs font-black text-gray-800" />
+          </div>
+        </div>
+
+        <button 
+          onClick={handleGenerateReport}
+          className="w-full py-5 bg-hydro text-white font-black rounded-3xl shadow-xl shadow-hydro/20 active:scale-95 transition-all text-xs uppercase tracking-[0.2em] flex items-center justify-center gap-3"
+        >
+          <FileText className="w-5 h-5" /> Générer Rapport Complet
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function StatCard({ label, value, trend, unit }: { label: string, value: string, trend: 'up' | 'down', unit?: string }) {
+  return (
+    <div className="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-2 relative overflow-hidden group">
+      <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] leading-none">{label}</p>
+      <div className="flex items-baseline gap-2">
+        <span className="text-3xl font-black text-slate-900 tracking-tighter font-tech leading-none">{value}</span>
+        {unit && <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">{unit}</span>}
+      </div>
+      <div className={`flex items-center gap-1 text-[9px] font-black uppercase tracking-widest ${trend === 'up' ? 'text-emerald-500' : 'text-mines'}`}>
+        {trend === 'up' ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />} 
+        {trend === 'up' ? '+2.4%' : '-1.2%'}
+      </div>
+      <div className="absolute top-0 right-0 p-6 opacity-[0.03] group-hover:scale-125 transition-transform">
+         <Activity className="w-16 h-16" />
+      </div>
+    </div>
+  );
+}
+
+// --- NEW HSE EXPERT MODULES ---
+
+function EmergencyBanner({ site }: { site: Site | 'TOUS' }) {
+  const [alerts, setAlerts] = useState<EmergencyAlert[]>(db.getEmergencyAlerts());
+  
+  useEffect(() => {
+    const check = () => setAlerts(db.getEmergencyAlerts());
+    const interval = setInterval(check, 3000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const activeAlerts = alerts.filter(a => a.site === 'TOUS' || a.site === site);
+
+  if (activeAlerts.length === 0) return null;
+
+  return (
+    <div className="space-y-2 mb-4">
+      {activeAlerts.map(alert => (
+        <motion.div 
+          key={alert.id}
+          initial={{ x: -20, opacity: 0 }}
+          animate={{ x: 0, opacity: 1 }}
+          className={`p-4 rounded-2xl border-2 flex items-center gap-4 shadow-lg ${
+            alert.niveau === 'CRITIQUE' ? 'bg-red-600 border-red-500 text-white' : 
+            alert.niveau === 'URGENT' ? 'bg-orange-500 border-orange-400 text-white' : 'bg-hydro border-hydro text-white'
+          }`}
+        >
+          <div className="p-2 bg-white/20 rounded-xl">
+            <AlertTriangle className="w-5 h-5" />
+          </div>
+          <div className="flex-1">
+            <p className="text-[10px] font-black uppercase tracking-widest opacity-80">{alert.niveau} • Site {alert.site}</p>
+            <p className="text-xs font-bold leading-tight">{alert.message}</p>
+          </div>
+        </motion.div>
+      ))}
+    </div>
+  );
+}
+
+function VGPModule() {
+  const [showForm, setShowForm] = useState(false);
+  const [items, setItems] = useState<VehicleCheck[]>(db.getVehicleChecks());
+
+  const refresh = () => setItems(db.getVehicleChecks());
+
+  return (
+    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
+       <div className="flex items-center justify-between">
+        <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase">Contrôles VGP (Matériel)</h2>
+        <button 
+          onClick={() => setShowForm(true)}
+          className="w-14 h-14 bg-orange-600 text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all"
+        >
+          <Plus className="w-8 h-8" />
+        </button>
+      </div>
+
+      <div className="space-y-4">
+        <Pagination 
+          items={items}
+          itemsPerPage={5}
+          renderItem={(item) => (
+            <div key={item.id} className="p-6 bg-white border border-gray-100 rounded-[2.5rem] shadow-sm space-y-4">
+               <div className="flex justify-between items-start">
+                  <div>
+                    <span className="text-[8px] font-black bg-orange-50 text-orange-600 px-3 py-1 rounded-full uppercase tracking-widest">{item.site}</span>
+                    <h4 className="text-sm font-black text-gray-800 pt-2">{item.vehiculeId}</h4>
+                    <p className="text-[10px] text-gray-400 font-bold uppercase">{item.inspecteur} • {item.date}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[10px] font-black text-gray-400 uppercase">Horamètre</p>
+                    <p className="text-xs font-black text-gray-900">{item.kilometrage}</p>
+                  </div>
+               </div>
+            </div>
+          )}
+        />
+      </div>
+
+      <AnimatePresence>
+        {showForm && (
+          <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} className="fixed inset-0 z-50 bg-black/60 pt-20 overflow-y-auto">
+             <div className="min-h-full">
+               <div className="sticky top-0 p-4 flex justify-end">
+                  <button onClick={() => setShowForm(false)} className="w-12 h-12 bg-white/20 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black">✕</button>
+               </div>
+               <VGPForm onSuccess={() => { refresh(); setShowForm(false); }} />
+             </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function VGPForm({ onSuccess }: { onSuccess: () => void }) {
+  const [data, setData] = useState<Partial<VehicleCheck>>({
+    site: 'SMI',
+    date: new Date().toISOString().slice(0,10),
+    inspecteur: db.getCurrentUser().name,
+    vehiculeId: '',
+    kilometrage: 0,
+    items: [
+      { label: 'Niveau Huile & Eau', conforme: true },
+      { label: 'État des Pneus / Train', conforme: true },
+      { label: 'Klaxon & Signalisation SONORE', conforme: true },
+      { label: 'Éclairage & Gyrophare', conforme: true },
+      { label: 'Système de FREINAGE', conforme: true },
+      { label: 'Direction & Directionnel', conforme: true },
+      { label: 'Extincteur présent & vérifié', conforme: true }
+    ]
+  });
+
+  const handleSave = () => {
+    if (!data.vehiculeId) {
+      alert('ERREUR : ID Véhicule obligatoire.');
+      return;
+    }
+    db.addVehicleCheck({
+      ...data as any,
+      id: crypto.randomUUID(),
+      synced: false
+    });
+    onSuccess();
+  };
+
+  return (
+    <div className="p-6 bg-white rounded-t-[2.5rem] shadow-2xl space-y-6 pb-12">
+      <div className="flex items-center gap-3">
+        <div className="p-4 bg-orange-600 text-white rounded-2xl shadow-lg"><Activity /></div>
+        <h3 className="text-xl font-black text-gray-900 tracking-tighter uppercase">Inspection VGP Engins</h3>
+      </div>
+
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-4">
+           <div className="space-y-1">
+              <label className="text-[10px] font-black text-gray-400 uppercase ml-1">ID Engin / Matos</label>
+              <input className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black" placeholder="Ex: LHD-45" value={data.vehiculeId} onChange={e => setData({...data, vehiculeId: e.target.value})} />
+           </div>
+           <div className="space-y-1">
+              <label className="text-[10px] font-black text-gray-400 uppercase ml-1">Horamètre / Km</label>
+              <input type="number" className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black" value={data.kilometrage} onChange={e => setData({...data, kilometrage: parseInt(e.target.value) || 0})} />
+           </div>
+        </div>
+
+        <div className="space-y-2">
+           <p className="text-[10px] font-black text-orange-500 uppercase tracking-widest pl-2 border-l-2 border-orange-500">Checklist Sécurité VGP</p>
+           {data.items?.map((item, idx) => (
+             <button 
+              key={idx}
+              onClick={() => {
+                const ni = [...data.items!];
+                ni[idx].conforme = !ni[idx].conforme;
+                setData({...data, items: ni});
+              }}
+              className={`w-full p-4 rounded-2xl flex items-center justify-between border transition-all ${item.conforme ? 'bg-emerald-50 border-emerald-100 text-emerald-900' : 'bg-red-50 border-red-100 text-red-900'}`}
+             >
+              <span className="text-xs font-bold text-left">{item.label}</span>
+              {item.conforme ? <CheckCircle className="w-5 h-5" /> : <AlertTriangle className="w-5 h-5" />}
+             </button>
+           ))}
+        </div>
+
+        <button onClick={handleSave} className="w-full py-6 bg-orange-600 text-white font-black rounded-3xl shadow-xl uppercase tracking-widest text-xs">Valider le Contrôle VGP</button>
+      </div>
+    </div>
+  );
+}

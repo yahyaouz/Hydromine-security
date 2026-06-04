@@ -1,0 +1,155 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;700&family=Amiri:ital,wght@0,400;0,700;1,400;1,700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-tech: "JetBrains Mono", monospace;
+  
+  --color-hydro: #0ea5e9;
+  --color-mines: #991b1b;
+  --color-accent-blue: #1d4ed8;
+  --color-bg-main: #f8fafc;
+}
+
+@layer base {
+  body {
+    @apply font-sans font-medium text-slate-800 bg-bg-main selection:bg-hydro/30 antialiased;
+  }
+}
+
+/* Sidebar Styling per reference photo */
+.sidebar-wrapper {
+  @apply fixed top-0 left-0 h-full w-64 bg-white border-r border-slate-100 flex flex-col z-50;
+}
+
+.sidebar-category {
+  @apply text-[10px] font-black text-slate-400 uppercase tracking-[0.1em] px-6 mt-2 mb-1 leading-none;
+}
+
+.sidebar-item {
+  @apply flex items-center gap-3 px-6 py-2 text-[12px] font-semibold text-slate-600 transition-all duration-200 cursor-pointer border-l-4 border-transparent;
+}
+
+.sidebar-item-active {
+  @apply bg-blue-50/60 text-accent-blue border-accent-blue;
+}
+
+.sidebar-item:hover:not(.sidebar-item-active) {
+  @apply bg-slate-50 text-slate-900;
+}
+
+/* Main Dashboard Elements */
+.dashboard-card {
+  @apply bg-white rounded-2xl border border-slate-100 shadow-sm p-6 hover:shadow-md transition-shadow;
+}
+
+.dashboard-header {
+  @apply sticky top-0 bg-white/80 backdrop-blur-md border-b border-slate-100 px-8 py-4 z-40 flex items-center justify-between;
+}
+
+.status-pill {
+  @apply text-[9px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider;
+}
+
+.status-pill-ok {
+  @apply bg-emerald-50 text-emerald-600;
+}
+
+/* Animations from previous turns */
+@keyframes cinematic-glow {
+  0%, 100% { filter: brightness(1) drop-shadow(0 0 10px rgba(255, 255, 255, 0.3)); transform: scale(1); }
+  50% { filter: brightness(1.25) drop-shadow(0 0 25px rgba(255, 255, 255, 0.6)); transform: scale(1.03); }
+}
+
+@keyframes title-glow {
+  0%, 100% { text-shadow: 0 0 0 rgba(255, 255, 255, 0); }
+  50% { text-shadow: 0 0 12px rgba(255, 255, 255, 0.6); }
+}
+
+@keyframes scanline {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(100%); }
+}
+
+@keyframes radar-sweep {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes grid-pulse {
+  0%, 100% { opacity: 0.15; }
+  50% { opacity: 0.35; }
+}
+
+.logo-cinematic {
+  animation: cinematic-glow 5s infinite ease-in-out;
+}
+
+.title-shining-pulse {
+  animation: title-glow 4s infinite ease-in-out;
+}
+
+/* Hyper-Premium Beyond Tesla elements */
+.cyber-panel {
+  background: rgba(10, 10, 14, 0.75);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(232, 33, 39, 0.15);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.8), inset 0 0 16px rgba(232, 33, 39, 0.05);
+}
+
+.cyber-grid {
+  background-size: 32px 32px;
+  background-image: 
+    linear-gradient(to right, rgba(232, 33, 39, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(232, 33, 39, 0.03) 1px, transparent 1px);
+}
+
+.cyber-grid-light {
+  background-size: 32px 32px;
+  background-image: 
+    linear-gradient(to right, rgba(14, 165, 233, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(14, 165, 233, 0.03) 1px, transparent 1px);
+}
+
+.cyber-scan {
+  position: relative;
+  overflow: hidden;
+}
+
+.cyber-scan::after {
+  content: " ";
+  display: block;
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(to bottom, transparent 50%, rgba(232, 33, 39, 0.08) 50%), linear-gradient(to right, transparent 50%, rgba(232, 33, 39, 0.03) 50%);
+  background-size: 100% 4px, 4px 100%;
+  pointer-events: none;
+}
+
+.cyber-scanner-bar {
+  height: 2px;
+  background: linear-gradient(to right, transparent, #e82127, transparent);
+  animation: scanline 4s linear infinite;
+}
+
+.radar-sweep-effect {
+  animation: radar-sweep 8s linear infinite;
+  transform-origin: center;
+}
+
+.scrollbar-hide::-webkit-scrollbar { display: none; }
+.scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 12px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}

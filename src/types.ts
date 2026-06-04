@@ -1,0 +1,289 @@
+export type Site = 'SMI' | 'OUMEJRANE' | 'KOUDIA' | 'OUANSIMI' | 'BOU-AZZER';
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  role: 'ADMIN_HSE' | 'CHEF_SITE' | 'INSPECTEUR';
+  site: Site | 'TOUS';
+  avatar?: string;
+}
+
+export interface PlanAction {
+  id: string;
+  description: string;
+  responsable: string;
+  delai: string;
+  statut: 'A FAIRE' | 'EN COURS' | 'TERMINE';
+  originId: string;
+  originType: 'INCIDENT' | 'AVERTISSEMENT' | 'AUDIT' | 'ANOMALIE';
+  site: Site;
+}
+
+export interface AuditSection {
+  title: string;
+  items: {
+    label: string;
+    conforme: boolean;
+    commentaire?: string;
+  }[];
+}
+
+export interface Audit {
+  id: string;
+  site: Site;
+  date: string;
+  auditeur: string;
+  score: number;
+  sections: AuditSection[];
+  planActionId?: string;
+  synced: boolean;
+}
+
+export interface Anomaly {
+  id: string;
+  ref: string;
+  site: Site;
+  date: string;
+  heure: string;
+  description: string;
+  photo?: string;
+  zone: string;
+  categorie: 'Électricité' | 'Incendie' | 'Engins' | 'Chute de blocs' | 'Explosifs' | 'Ventilation' | 'Soutènement';
+  criticite: 'Faible' | 'Moyenne' | 'Haute' | 'CRITIQUE';
+  responsable: string;
+  actionCorrective: string;
+  delai: string;
+  statut: 'A FAIRE' | 'EN COURS' | 'RESOLU';
+  gps?: { lat: number; lng: number };
+  synced: boolean;
+}
+
+export interface EvenementLog {
+  id: string;
+  timestamp: string;
+  userId: string;
+  userName: string;
+  changes: {
+    field: string;
+    oldValue: any;
+    newValue: any;
+  }[];
+}
+
+export interface Evenement {
+  id: string;
+  type: 'ACCIDENT' | 'INCIDENT' | 'QUASI ACCIDENT' | 'SOIN';
+  site: Site;
+  nom: string;
+  prenom: string;
+  localisation: string;
+  date: string;
+  heure: string;
+  gravite: number;
+  equipement: string;
+  causeDirecte: string;
+  causeRacine: string;
+  photo?: string;
+  descriptionAudio?: string;
+  temoins?: Witness[];
+  statut: 'OUVERT' | 'CLOTURE';
+  estLTA: boolean;
+  joursPerdus?: number;
+  planAction?: PlanAction;
+  synced: boolean;
+  history?: EvenementLog[];
+}
+
+export interface Sensibilisation {
+  id: string;
+  site: Site;
+  date: string;
+  theme: string;
+  duree: number;
+  presents: number;
+  photo?: string;
+  synced: boolean;
+  statut: 'A FAIRE' | 'EN COURS' | 'FAIT';
+  details?: {
+    esprit: string; // 1. Esprit de sécurité
+    risques: string; // 2. Les Risques
+    prevention: string; // 3. Prévention
+    urgence: string; // 4. Cas d'exposition/Urgence
+  };
+}
+
+export interface Avertissement {
+  id: string;
+  nom: string;
+  site: Site;
+  manquement: string;
+  date: string;
+  sanction: string;
+  planAction?: PlanAction;
+  synced: boolean;
+}
+
+export interface Habilitation {
+  type: 'ÉLECTRIQUE' | 'TRAVAIL EN HAUTEUR' | 'CONDUITE ENGINS' | 'ESPACE CONFINÉ' | 'PREMIERS SECOURS';
+  dateObtention: string;
+  dateExpiration: string;
+}
+
+export interface EPI {
+  type: string;
+  dotationDate: string;
+  etat: 'BON' | 'USÉ' | 'À RÉFORMER';
+}
+
+export interface Travailleur {
+  id: string;
+  nom: string;
+  prenom: string;
+  poste: string;
+  site: Site;
+  matricule: string;
+  actif: boolean;
+  habilitations?: Habilitation[];
+  epis?: EPI[];
+}
+
+export interface Take5 {
+  id: string;
+  site: Site;
+  date: string;
+  heure: string;
+  travailleur: string;
+  tache: string;
+  questions: {
+    label: string;
+    reponse: boolean;
+  }[];
+  synced: boolean;
+}
+
+export interface VehicleCheck {
+  id: string;
+  site: Site;
+  date: string;
+  inspecteur: string;
+  vehiculeId: string;
+  kilometrage: number;
+  items: {
+    label: string;
+    conforme: boolean;
+  }[];
+  synced: boolean;
+}
+
+export interface EmergencyAlert {
+  id: string;
+  site: Site | 'TOUS';
+  message: string;
+  date: string;
+  emetteur: string;
+  niveau: 'INFO' | 'URGENT' | 'CRITIQUE';
+}
+
+export interface EnvMonitoring {
+  id: string;
+  site: Site;
+  date: string;
+  consommationEau: number; // m3
+  consommationGasoil: number; // L
+  poussieres: number; // mg/m3
+  dechetsProduits: number; // kg
+}
+
+export interface LockedMonth {
+  periode: string; // YYYY-MM
+  lockedAt: string;
+  lockedBy: string;
+}
+
+export interface StatsHeures {
+  id: string;
+  site: Site;
+  periode: string; // YYYY-MM
+  heures: number;
+  joursPerdus: number;
+}
+
+export type LawCategory = 'Droit Minier' | 'Substances Explosives' | 'Santé et Sécurité' | 'Équipements' | 'Normes Internationales' | 'Environnement & Eau';
+
+export interface LegalReference {
+  id: string;
+  category: LawCategory;
+  title: string;
+  officialName: string;
+  date: string;
+  keyPoints: string[];
+  decisionSummary: string;
+  isCompliant: boolean;
+  isLawOfMonth?: boolean;
+}
+
+export interface SafetyFlash {
+  id: string;
+  theme: string;
+  priority: 'Basse' | 'Moyenne' | 'Haute' | 'CRITIQUE';
+  risk: string;
+  consequence: string;
+  action: string;
+  controlPoint: string;
+}
+
+export interface SafetyToolTemplate {
+  id: string;
+  title: string;
+  type: 'Take 5' | 'Toolbox Meeting' | 'VGP Checklist';
+  description: string;
+  content: string[];
+}
+
+export interface SafetyQuizQuestion {
+  question: string;
+  options: string[];
+  correctAnswer: number;
+}
+
+export interface EnrichedSafetyTheme {
+  id: string;
+  category: string;
+  title: string;
+  introduction: string;
+  fullSensitisation: {
+    risks: string[];
+    prevention: string[];
+    kpis: { label: string; value: string }[];
+    speech?: string;
+    speechDarija?: string;
+  };
+  summary: string;
+  technology: string[];
+  laws: string[];
+  criticalRisks: { title: string; description: string }[];
+  goldenRules: string[];
+  didYouKnow: string;
+  legalBaseIds: string[];
+  quiz: SafetyQuizQuestion[];
+}
+
+export interface Witness {
+  id: string;
+  nomComplet: string;
+  fonction: string;
+  matricule: string;
+  telephone: string;
+  statut: 'Déclaration recueillie' | 'En attente';
+  audioDescription?: string;
+}
+
+export interface VLEP {
+  id: string;
+  gaz: string;
+  formule: string;
+  vlep_ppm: number;
+  vlep_mgm3: number;
+  effetsSante: string;
+  referenceReglementaire: string;
+}

@@ -1,0 +1,6 @@
+{
+  "name": "HYDROMINES Safety Expert",
+  "description": "Plateforme Enterprise HSE d'Elite pour HYDROMINES. Pilotage décisionnel IA, Vision par ordinateur pour la détection de risques, audits de conformité et registre terrain 'Zero Accident'.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
