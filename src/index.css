@@ -19,7 +19,7 @@
 
 /* Sidebar Styling per reference photo */
 .sidebar-wrapper {
-  @apply fixed top-0 left-0 h-full w-64 bg-white border-r border-slate-100 flex flex-col z-50;
+  @apply fixed top-0 left-0 h-full w-64 border-r flex flex-col z-50;
 }
 
 .sidebar-category {

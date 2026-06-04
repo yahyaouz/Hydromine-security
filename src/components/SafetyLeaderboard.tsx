@@ -21,10 +21,10 @@ export function SafetyLeaderboard({ teslaMode = false }: { teslaMode?: boolean }
   }).sort((a, b) => b.score - a.score);
 
   return (
-    <div className={`rounded-[3rem] p-10 overflow-hidden relative group transition-all duration-500 border ${
+    <div className={`rounded-[3rem] p-10 overflow-hidden relative group transition-all duration-500 border backdrop-blur-md ${
       teslaMode 
-        ? 'bg-[#09090b] border-zinc-900 text-zinc-100 shadow-2xl shadow-black/80' 
-        : 'bg-white border-slate-100 shadow-xl'
+        ? 'bg-zinc-950/35 border-zinc-900/40 text-zinc-100 shadow-2xl shadow-black/80' 
+        : 'bg-white/45 border-slate-200/50 shadow-xl'
     }`}>
       <div className="flex items-center justify-between mb-10 relative z-10">
         <div className="flex items-center gap-4">
@@ -42,8 +42,8 @@ export function SafetyLeaderboard({ teslaMode = false }: { teslaMode?: boolean }
         </div>
         <div className={`px-6 py-3 rounded-2xl border transition-all duration-550 ${
           teslaMode 
-            ? 'bg-zinc-950/80 border-zinc-800 text-zinc-100 shadow-[inset_0_0_10px_rgba(0,0,0,0.8)]' 
-            : 'bg-emerald-50 border-emerald-100'
+            ? 'bg-zinc-950/40 border-zinc-800/40 text-zinc-100 shadow-[inset_0_0_10px_rgba(0,0,0,0.8)] backdrop-blur-md' 
+            : 'bg-emerald-50/60 border-emerald-100/60'
         }`}>
           <p className="text-[9px] font-black text-emerald-600 uppercase tracking-widest leading-none">Record de Groupe</p>
           <p className={`text-xl font-black font-tech mt-1 ${teslaMode ? 'text-red-500' : 'text-slate-900'}`}>
@@ -62,11 +62,11 @@ export function SafetyLeaderboard({ teslaMode = false }: { teslaMode?: boolean }
             className={`flex items-center justify-between p-6 rounded-[2.5rem] border transition-all duration-500 ${
               index === 0 
                 ? teslaMode
-                  ? 'bg-[#1c0d0d] border-[#e82127]/80 text-white shadow-[0_0_25px_rgba(232,33,39,0.25)] scale-[1.02]'
-                  : 'bg-slate-900 border-slate-800 shadow-2xl scale-[1.02] text-white' 
+                  ? 'bg-[#1c0d0d]/60 border-[#e82127]/80 text-white shadow-[0_0_25px_rgba(232,33,39,0.15)] scale-[1.02] backdrop-blur-md'
+                  : 'bg-slate-900/60 border-slate-700 shadow-2xl scale-[1.02] text-white backdrop-blur-md' 
                 : teslaMode
-                  ? 'bg-zinc-900/40 border-zinc-800 text-zinc-300 hover:bg-[#0c0c0f] hover:border-zinc-700/80'
-                  : 'bg-slate-50 border-slate-100 hover:bg-white hover:shadow-xl hover:border-hydro/30'
+                  ? 'bg-zinc-900/15 border-zinc-850/40 text-zinc-300 hover:bg-[#0c0c0f]/30 hover:border-zinc-705/80'
+                  : 'bg-slate-100/35 border-slate-100 hover:bg-white/50 hover:shadow-xl hover:border-hydro/30'
             }`}
           >
             <div className="flex items-center gap-6">

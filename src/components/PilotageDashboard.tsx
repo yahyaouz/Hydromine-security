@@ -125,15 +125,15 @@ export function PilotageDashboard({ teslaMode = false }: PilotageDashboardProps)
         ].map((stat, i) => (
           <div 
             key={i} 
-            className={`p-5 rounded-[2rem] border flex flex-col justify-between min-h-[160px] transition-all duration-300 ${
+            className={`p-5 rounded-[2rem] border flex flex-col justify-between min-h-[160px] transition-all duration-300 backdrop-blur-md ${
               teslaMode 
-                ? 'bg-[#09090b]/90 border-zinc-850 text-white hover:border-[#e82127]/50 shadow-[0_4px_25px_rgba(0,0,0,0.5)] hover:shadow-[#e82127]/5' 
-                : 'bg-white border-slate-100 shadow-sm hover:border-slate-300'
+                ? 'bg-zinc-950/35 border-zinc-850/40 text-white hover:border-[#e82127]/50 shadow-[0_4px_25px_rgba(0,0,0,0.5)] hover:shadow-[#e82127]/5' 
+                : 'bg-white/45 border-slate-200/50 shadow-sm hover:border-slate-300'
             }`}
           >
             <div>
               <div className="flex justify-between items-start mb-3">
-                <div className={`p-2.5 rounded-xl transition-colors duration-500 ${teslaMode ? 'bg-zinc-900/60' : 'bg-slate-50'}`}>{stat.icon}</div>
+                <div className={`p-2.5 rounded-xl transition-colors duration-500 ${teslaMode ? 'bg-zinc-900/60' : 'bg-slate-50/60'}`}>{stat.icon}</div>
                 {stat.trend && <span className={`text-[8.5px] font-black uppercase tracking-widest ${stat.trendColor || 'text-slate-400'}`}>{stat.trend}</span>}
               </div>
               <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none mt-1">{stat.label}</p>
@@ -141,7 +141,7 @@ export function PilotageDashboard({ teslaMode = false }: PilotageDashboardProps)
             </div>
             {stat.subtitle && (
               <p className={`text-[8px] font-bold uppercase tracking-wider mt-3 pt-2 border-t transition-colors duration-550 ${
-                teslaMode ? 'text-zinc-500 border-zinc-850' : 'text-slate-400 border-slate-100/60'
+                teslaMode ? 'text-zinc-500 border-zinc-850/40' : 'text-slate-400 border-slate-100/60'
               }`}>
                 {stat.subtitle}
               </p>
@@ -151,10 +151,10 @@ export function PilotageDashboard({ teslaMode = false }: PilotageDashboardProps)
       </div>
 
       {/* Formules et Légende HSE */}
-      <div className={`border p-5 rounded-[2rem] flex flex-col xl:flex-row xl:items-center justify-between gap-4 transition-all duration-500 ${
+      <div className={`border p-5 rounded-[2rem] flex flex-col xl:flex-row xl:items-center justify-between gap-4 transition-all duration-500 backdrop-blur-md ${
         teslaMode 
-          ? 'bg-[#0a0a0f] border-zinc-90 w-full shadow-[inset_0_0_15px_rgba(0,0,0,0.6)] text-zinc-300' 
-          : 'bg-gradient-to-r from-slate-900/5 via-slate-50 to-slate-900/5 border border-slate-100'
+          ? 'bg-[#0a0a0f]/40 border-zinc-800/40 w-full shadow-[inset_0_0_15px_rgba(0,0,0,0.6)] text-zinc-300' 
+          : 'bg-white/40 border border-slate-200/55 shadow-sm'
       }`}>
         <div className="flex items-center gap-3">
           <div className={`p-2.5 rounded-xl transition-colors duration-500 ${teslaMode ? 'bg-[#e82127] text-white shadow-[0_0_12px_rgba(232,33,39,0.3)]' : 'bg-slate-950 text-white'}`}>
@@ -176,10 +176,10 @@ export function PilotageDashboard({ teslaMode = false }: PilotageDashboardProps)
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Graphique d'évolution */}
-        <div className={`lg:col-span-2 p-8 rounded-[3rem] border transition-all duration-500 ${
+        <div className={`lg:col-span-2 p-8 rounded-[3rem] border transition-all duration-500 backdrop-blur-md ${
           teslaMode 
-            ? 'bg-[#09090b] border-zinc-850 text-zinc-100 shadow-2xl' 
-            : 'bg-white border-slate-100 shadow-sm'
+            ? 'bg-zinc-950/35 border-zinc-850/40 text-zinc-100 shadow-2xl' 
+            : 'bg-white/45 border-slate-200/50 shadow-sm'
         }`}>
           <div className="flex justify-between items-center mb-8">
             <div>
@@ -215,15 +215,15 @@ export function PilotageDashboard({ teslaMode = false }: PilotageDashboardProps)
           <div className="h-[300px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={incidentsData}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={teslaMode ? '#18181c' : '#f1f5f9'} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={teslaMode ? 'rgba(82, 82, 91, 0.15)' : '#f1f5f9'} />
                 <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 900, fill: teslaMode ? '#52525b' : '#94a3b8' }} />
                 <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 900, fill: teslaMode ? '#52525b' : '#94a3b8' }} />
                 <RechartsTooltip 
-                  cursor={{ fill: teslaMode ? '#18181c/30' : '#f8fafc' }}
+                  cursor={{ fill: teslaMode ? 'rgba(232, 33, 39, 0.05)' : '#f8fafc' }}
                   contentStyle={
                     teslaMode 
-                      ? { borderRadius: '1rem', border: '1px solid #27272a', backgroundColor: '#09090b', color: '#fff', fontSize: '10px', fontWeight: 'bold' }
-                      : { borderRadius: '1rem', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)', fontSize: '10px', fontWeight: 'bold' }
+                      ? { borderRadius: '1rem', border: '1px solid rgba(161, 161, 170, 0.2)', backgroundColor: 'rgba(9, 9, 11, 0.65)', backdropFilter: 'blur(10px)', color: '#fff', fontSize: '10px', fontWeight: 'bold' }
+                      : { borderRadius: '1rem', border: '1px solid rgba(226, 232, 240, 0.6)', backgroundColor: 'rgba(255, 255, 255, 0.65)', backdropFilter: 'blur(10px)', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)', fontSize: '10px', fontWeight: 'bold' }
                   }
                 />
                 <Bar dataKey="count" fill={teslaMode ? '#e82127' : '#ef4444'} radius={[4, 4, 0, 0]} />
@@ -233,10 +233,10 @@ export function PilotageDashboard({ teslaMode = false }: PilotageDashboardProps)
         </div>
 
         {/* Distribution par Nature */}
-        <div className={`p-8 rounded-[3rem] border transition-all duration-500 ${
+        <div className={`p-8 rounded-[3rem] border transition-all duration-500 backdrop-blur-md ${
           teslaMode 
-            ? 'bg-[#09090b] border-zinc-850 text-zinc-300 shadow-2xl' 
-            : 'bg-white border-slate-100 shadow-sm'
+            ? 'bg-zinc-950/35 border-zinc-850/40 text-zinc-300 shadow-2xl' 
+            : 'bg-white/45 border-slate-200/50 shadow-sm'
         }`}>
            <h3 className={`text-xl font-black tracking-tighter uppercase italic mb-8 transition-colors duration-500 ${teslaMode ? 'text-white font-mono' : 'text-slate-900'}`}>Nature des Risques</h3>
            <div className="h-[250px] w-full relative">
@@ -276,10 +276,10 @@ export function PilotageDashboard({ teslaMode = false }: PilotageDashboardProps)
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* Module de Déclaration d'Incident (Surface) */}
-        <div className={`p-8 rounded-[3rem] border transition-all duration-500 ${
+        <div className={`p-8 rounded-[3rem] border transition-all duration-500 backdrop-blur-md ${
           teslaMode 
-            ? 'bg-gradient-to-b from-[#140b0b] to-[#09090b] border-[#e82127]/20 shadow-[0_4px_30px_rgba(232,33,39,0.06)] text-white' 
-            : 'bg-slate-900 text-white shadow-2xl border-transparent'
+            ? 'bg-gradient-to-b from-[#140b0b]/40 to-[#09090b]/40 border-[#e82127]/20 shadow-[0_4px_30px_rgba(232,33,39,0.06)] text-white' 
+            : 'bg-slate-900/60 text-white shadow-2xl border-white/5'
         }`}>
            <div className="flex items-center gap-4 mb-8">
               <div className={`p-3 rounded-2xl ${teslaMode ? 'bg-[#e82127]/10 text-[#e82127]' : 'bg-hydro/20 text-hydro'}`}>
@@ -293,7 +293,7 @@ export function PilotageDashboard({ teslaMode = false }: PilotageDashboardProps)
                   <label className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Site</label>
                   <select className={`w-full border rounded-xl px-4 py-3 text-xs font-bold outline-none transition-all duration-300 ${
                     teslaMode 
-                      ? 'bg-zinc-900 border-zinc-800 text-white focus:border-[#e82127]' 
+                      ? 'bg-zinc-900/60 border-zinc-800 focus:border-[#e82127]' 
                       : 'bg-white/5 border-white/10 text-white focus:border-hydro'
                   }`}>
                     <option value="SMI">SMI</option>
@@ -310,7 +310,7 @@ export function PilotageDashboard({ teslaMode = false }: PilotageDashboardProps)
                     placeholder="24°C - Clair" 
                     className={`w-full border rounded-xl px-4 py-3 text-xs font-bold outline-none transition-all duration-300 ${
                       teslaMode 
-                        ? 'bg-zinc-900 border-zinc-800 text-white focus:border-[#e82127]' 
+                        ? 'bg-zinc-900/60 border-zinc-800 text-white focus:border-[#e82127]' 
                         : 'bg-white/5 border-white/10 text-white focus:border-hydro'
                     }`} 
                   />
@@ -323,7 +323,7 @@ export function PilotageDashboard({ teslaMode = false }: PilotageDashboardProps)
                   placeholder="Détaillez l'incident constaté..." 
                   className={`w-full border rounded-xl px-4 py-3 text-xs font-bold outline-none transition-all duration-300 resize-none ${
                     teslaMode 
-                      ? 'bg-zinc-900 border-zinc-800 text-white focus:border-[#e82127]' 
+                      ? 'bg-zinc-900/60 border-zinc-800 text-white focus:border-[#e82127]' 
                       : 'bg-white/5 border-white/10 text-white focus:border-hydro'
                   }`}
                 ></textarea>
@@ -339,10 +339,10 @@ export function PilotageDashboard({ teslaMode = false }: PilotageDashboardProps)
         </div>
 
         {/* Planning VGP */}
-        <div className={`p-8 rounded-[3rem] border flex flex-col transition-all duration-550 ${
+        <div className={`p-8 rounded-[3rem] border flex flex-col transition-all duration-550 backdrop-blur-md ${
           teslaMode 
-            ? 'bg-[#09090b] border-zinc-855 text-zinc-100 shadow-2xl' 
-            : 'bg-white border-slate-100 shadow-sm'
+            ? 'bg-zinc-950/35 border-zinc-855/40 text-zinc-100 shadow-2xl' 
+            : 'bg-white/45 border-slate-200/50 shadow-sm'
         }`}>
            <div className="flex justify-between items-center mb-8">
               <h3 className={`text-xl font-black tracking-tighter uppercase italic transition-colors duration-500 ${teslaMode ? 'text-white font-mono' : 'text-slate-900'}`}>Planning VGP Immédiat</h3>

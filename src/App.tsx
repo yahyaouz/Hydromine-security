@@ -246,10 +246,12 @@ export default function App() {
       }}
     >
       {/* Sidebar - Desktop */}
-      <aside className={`sidebar-wrapper transition-all duration-300 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:w-0'} ${
-        teslaMode ? 'bg-[#0a0a0c] border-zinc-900 text-slate-200' : 'bg-white border-slate-100'
+      <aside className={`sidebar-wrapper transition-all duration-300 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:w-0'} backdrop-blur-xl ${
+        teslaMode 
+          ? 'bg-zinc-950/45 border-zinc-900/60 text-slate-200' 
+          : 'bg-white/45 border-slate-200/50 text-slate-800'
       }`}>
-        <div className={`p-4 border-b flex items-center gap-1 ${teslaMode ? 'border-zinc-900 bg-[#0c0c0e]/40' : 'border-slate-50 bg-white'}`}>
+        <div className={`p-4 border-b flex items-center gap-1 ${teslaMode ? 'border-zinc-900/40 bg-transparent' : 'border-slate-200/30 bg-transparent'}`}>
           <div className="w-20 h-20 shrink-0 flex items-center justify-center overflow-hidden rounded-2xl">
             <img 
               src="/logo.png" 
@@ -286,8 +288,8 @@ export default function App() {
           <SidebarNavItem active={activeTab === 'settings'} icon={<Settings />} label="Paramètres" onClick={() => setActiveTab('settings')} iconColor="text-amber-500" teslaMode={teslaMode} />
         </nav>
 
-        <div className={`p-6 border-t ${teslaMode ? 'border-zinc-900 bg-[#0c0c0e]/30' : 'border-slate-50'}`}>
-           <div className={`flex items-center gap-3 p-3 rounded-2xl ${teslaMode ? 'bg-zinc-900/60' : 'bg-slate-50'}`}>
+        <div className={`p-6 border-t ${teslaMode ? 'border-zinc-900/45 bg-transparent' : 'border-slate-200/30'}`}>
+           <div className={`flex items-center gap-3 p-3 rounded-2xl ${teslaMode ? 'bg-zinc-900/40 border border-zinc-800/40' : 'bg-slate-100/40 border border-slate-200/50'}`}>
               <div className="w-8 h-8 rounded-lg bg-hydro text-white flex items-center justify-center font-black text-[10px]">
                 {user.name.split(' ').map(n => n[0]).join('')}
               </div>
@@ -303,8 +305,8 @@ export default function App() {
       <main className={`flex-1 flex flex-col min-w-0 transition-all duration-500 ${sidebarOpen ? 'lg:pl-64' : 'pl-0'}`}>
         <header className={`dashboard-header h-24 backdrop-blur-xl border-b flex items-center justify-between px-8 sticky top-0 z-40 transition-all duration-500 ${
           teslaMode 
-            ? 'bg-[#08080a]/90 border-zinc-805/80 text-white' 
-            : 'bg-white/80 border-slate-100 text-slate-900'
+            ? 'bg-zinc-950/45 border-zinc-805/40 text-white' 
+            : 'bg-white/45 border-slate-200/40 text-slate-900'
         }`}>
           <div className="flex items-center gap-6">
             <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-3 bg-slate-900 text-white rounded-2xl lg:hidden shadow-lg shadow-slate-200">
