@@ -1,5 +1,19 @@
 export type Site = 'SMI' | 'OUMEJRANE' | 'KOUDIA' | 'OUANSIMI' | 'BOU-AZZER';
 
+export interface ChecklistItemConfig {
+  id: string;
+  category: string;
+  label: string;
+  conformeDefault: string;
+  ecartDefault: string;
+}
+
+export interface SiteConfig {
+  site: Site;
+  secteurs: string[];
+  checklist: ChecklistItemConfig[];
+}
+
 export interface UserProfile {
   id: string;
   name: string;
@@ -25,6 +39,14 @@ export interface AuditSection {
     label: string;
     conforme: boolean;
     commentaire?: string;
+    conformeDefault?: string;
+    ecartDefault?: string;
+    chantiersStatuses?: {
+      [chantier: string]: {
+        conforme: boolean;
+        commentaire?: string;
+      };
+    };
   }[];
 }
 
@@ -42,6 +64,13 @@ export interface Audit {
   personnesRencontrees?: string;
   objetVisite?: string;
   typeTravaux?: string;
+  poste?: string;
+  deleteRequested?: boolean;
+  deleteRequestedBy?: string;
+  deleteRequestedAt?: string;
+  deleted?: boolean;
+  deletedBy?: string;
+  deletedAt?: string;
 }
 
 export interface Anomaly {

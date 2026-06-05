@@ -1,4 +1,4 @@
-import { Site, Sensibilisation, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth } from '../types';
+import { Site, Sensibilisation, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig } from '../types';
 import { db as firestore, auth } from './firebase';
 import { collection, doc, setDoc, getDocs, onSnapshot, updateDoc, deleteDoc, getDoc } from 'firebase/firestore';
 import { signInWithPopup, GoogleAuthProvider, onAuthStateChanged } from 'firebase/auth';
@@ -68,7 +68,10 @@ class DB {
         // Skip notify if this snapshot is just confirming our own local write
         if (snapshot.metadata.hasPendingWrites) return;
 
-        const data = snapshot.docs.map(doc => ({ ...doc.data() }));
+        const data = snapshot.docs.map(doc => {
+          const d = doc.data();
+          return { id: doc.id, ...d };
+        });
         this.save(col, data);
       }, (error) => {
         // Only log serious errors
@@ -88,6 +91,28 @@ class DB {
   }
 
   private initMocks() {
+    // Migration to replace old "Accès principal Imiter 1 (puit I)" label with "Accès principal et cage"
+    const storedConfigs = localStorage.getItem(this.prefix + 'site_configs');
+    if (storedConfigs && storedConfigs.includes('Accès principal Imiter 1 (puit I)')) {
+      try {
+        const parsed = JSON.parse(storedConfigs);
+        const migrated = parsed.map((c: any) => {
+          if (c.site === 'SMI') {
+            c.checklist = c.checklist.map((item: any) => {
+              if (item.label === 'Accès principal Imiter 1 (puit I)') {
+                item.label = 'Accès principal et cage';
+              }
+              return item;
+            });
+          }
+          return c;
+        });
+        localStorage.setItem(this.prefix + 'site_configs', JSON.stringify(migrated));
+      } catch (e) {
+        console.error('Migration error:', e);
+      }
+    }
+
     if (!localStorage.getItem(this.prefix + 'emergency_alerts')) {
       this.save('emergency_alerts', [
         { id: '1', site: 'SMI', message: 'Alerte : Maintenance préventive Galerie Nord en cours. Port du masque FFP3 obligatoire.', date: new Date().toISOString(), emetteur: 'Yahya O.', niveau: 'INFO' }
@@ -135,7 +160,7 @@ class DB {
             {
               title: 'Aérage & Environnement',
               items: [
-                { label: 'Accès principal Imiter 1 (puit I)', conforme: false, commentaire: "5 Fuites d'eau comprimée de la recette Puit I vers 1328 AC" },
+                { label: 'Accès principal et cage', conforme: false, commentaire: "5 Fuites d'eau comprimée de la recette Puit I vers 1328 AC" },
                 { label: 'Ventilateur (Chantier aéré)', conforme: true, commentaire: 'Chantier aéré' },
                 { label: 'Vent-tube (Chantier aéré)', conforme: true, commentaire: 'Chantier aéré' },
                 { label: 'Lutte contre la poussière (arrosage)', conforme: true, commentaire: "Galerie arrosée et bonne connaissance de mineur et son aide sur l'importance d'arrosage" }
@@ -174,6 +199,68 @@ class DB {
       ];
       this.save('audits', initialAudits);
       initialAudits.forEach(a => this.pushToFirebase('audits', a));
+    }
+
+    if (!localStorage.getItem(this.prefix + 'site_configs')) {
+      const initialConfigs: SiteConfig[] = [
+        {
+          site: 'SMI',
+          secteurs: ['IMITER 1', 'IMITER 2', 'IMITER EST'],
+          checklist: [
+            { id: 'smi-1', category: 'Aérage & Environnement', label: 'Accès principal et cage', conformeDefault: 'Sain et fonctionnel', ecartDefault: "5 Fuites d'eau comprimée" },
+            { id: 'smi-2', category: 'Aérage & Environnement', label: 'Ventilateur (Chantier aéré)', conformeDefault: 'Chantier aéré convenablement', ecartDefault: 'Ventilateur non fonctionnel ou débit insuffisant' },
+            { id: 'smi-3', category: 'Aérage & Environnement', label: 'Vent-tube (Chantier aéré)', conformeDefault: 'Vent-tube bien raccordé', ecartDefault: 'Vent-tube déchiré ou mal positionné' },
+            { id: 'smi-4', category: 'Aérage & Environnement', label: 'Lutte contre la poussière (arrosage)', conformeDefault: 'Galerie arrosée et absence de poussière', ecartDefault: 'Arrosage insuffisant, poussière en suspension' },
+            { id: 'smi-5', category: 'Génie Minier & Soutènement', label: 'Chute de blocs (Purge)', conformeDefault: 'Purge suffisante effectuée', ecartDefault: 'Présence de blocs instables (Purge à refaire)' },
+            { id: 'smi-6', category: 'Génie Minier & Soutènement', label: 'Carré four (Boulonné)', conformeDefault: 'Boulonné', ecartDefault: 'Boulonnage à planifier' },
+            { id: 'smi-7', category: 'Matériels & Équipements de Sécurité', label: 'Équipements de protection individuelle (Lampes, Bottes, Masques, Gants, Casques)', conformeDefault: 'Remplis et conformes sans fissure', ecartDefault: "Manque d'EPI ou EPI endommagés" },
+            { id: 'smi-8', category: 'Matériels & Équipements de Sécurité', label: 'Bec à purger', conformeDefault: 'En bon état', ecartDefault: 'Bec à purger endommagé ou manquant' },
+            { id: 'smi-9', category: 'Matériels & Équipements de Sécurité', label: 'Pince à purger', conformeDefault: 'Bonne hauteur', ecartDefault: 'Pince à purger non conforme' },
+            { id: 'smi-10', category: 'Matériels & Équipements de Sécurité', label: 'État des flexibles', conformeDefault: 'Flexibles en bon état', ecartDefault: 'Flexibles présentant des hernies ou usés' },
+            { id: 'smi-11', category: 'Matériels & Équipements de Sécurité', label: "Conduites en P.E.H.D", conformeDefault: 'En bon état', ecartDefault: 'Conduites fuyardes ou mal suspendues' },
+            { id: 'smi-12', category: 'Matériels & Équipements de Sécurité', label: "Manchons des conduites d'air comprimés", conformeDefault: "Sécurisés par colliers d'arrimage", ecartDefault: "Manque de colliers de sécurité d'arrimage" },
+            { id: 'smi-13', category: 'Matériels & Équipements de Sécurité', label: 'État du perforateur', conformeDefault: 'Bon fonctionnement', ecartDefault: "Fuite d'huile ou dysfonctionnement" },
+            { id: 'smi-14', category: 'Matériels & Équipements de Sécurité', label: 'Porteanole et flexible antistatique', conformeDefault: 'En bon état', ecartDefault: 'Dysfonctionnement ou flexible non antistatique' },
+            { id: 'smi-15', category: 'Risques Généraux', label: 'Risques liés au glissement', conformeDefault: 'Maîtrisé', ecartDefault: 'Sol glissant ou présence de boue' },
+            { id: 'smi-16', category: 'Risques Généraux', label: "Risques liés à l'inondation", conformeDefault: 'Sec', ecartDefault: 'Fuites recette Puit I / Accumulation d\'eau' },
+            { id: 'smi-17', category: 'Risques Généraux', label: "Risques liés à l'électrisation", conformeDefault: 'Aucun câble dénudé', ecartDefault: 'Câble électrique endommagé ou non suspendu' }
+          ]
+        },
+        {
+          site: 'OUMEJRANE',
+          secteurs: ['ZONE A', 'ZONE B', 'RAMPE SUD'],
+          checklist: [
+            { id: 'oumj-1', category: 'Aérage & Environnement', label: 'Ventilation secondaire', conformeDefault: "Débit d'air conforme", ecartDefault: 'Ventilateur arrêté ou gaine décrochée' },
+            { id: 'oumj-2', category: 'Génie Minier & Soutènement', label: 'Tenue des terrains', conformeDefault: 'Soutènement par boulonnage résine conforme', ecartDefault: 'Boulons non conformes ou plaques desserrées' },
+            { id: 'oumj-3', category: 'Risques Généraux', label: 'Poches de Gaz toxiques (CO/NO2)', conformeDefault: 'Teneur en gaz inférieure aux VLEP', ecartDefault: 'Présence de gaz CO/NO2 détectée' }
+          ]
+        },
+        {
+          site: 'KOUDIA',
+          secteurs: ['SECTEUR NORD', 'SECTEUR SUD'],
+          checklist: [
+            { id: 'koud-1', category: 'Soutènement', label: 'État du soutènement actif', conformeDefault: 'Soutènement adéquat', ecartDefault: 'À renforcer immédiatement' },
+            { id: 'koud-2', category: 'Risques Généraux', label: 'État de la piste', conformeDefault: 'Piste sèche et sécurisée', ecartDefault: "Risque de glissement de terrain ou d'éboulement" }
+          ]
+        },
+        {
+          site: 'OUANSIMI',
+          secteurs: ['RECETTE I', 'RECETTE II'],
+          checklist: [
+            { id: 'ouan-1', category: 'Soutènement', label: 'Soutènement mécanique', conformeDefault: 'Soutènement en règle', ecartDefault: 'Soutènement à réviser' },
+            { id: 'ouan-2', category: 'Atmosphère', label: 'Gaz toxiques', conformeDefault: 'Sain', ecartDefault: 'Taux élevé de gaz' }
+          ]
+        },
+        {
+          site: 'BOU-AZZER',
+          secteurs: ['COBALT NORD', 'FILON 7', 'FILON 12'],
+          checklist: [
+            { id: 'bou-1', category: 'Aérage & Environnement', label: 'Mesure du Radon', conformeDefault: 'Inférieur aux seuils', ecartDefault: 'Taux critique de radon détecté' },
+            { id: 'bou-2', category: 'Matériels & Équipements de Sécurité', label: 'Chariot élévateur de mine', conformeDefault: 'VGP à jour', ecartDefault: 'VGP dépassée' }
+          ]
+        }
+      ];
+      this.save('site_configs', initialConfigs);
     }
   }
 
@@ -399,6 +486,94 @@ class DB {
     this.save('audits', [...data, a]);
     await this.pushToFirebase('audits', a);
   }
+  async updateAudit(id: string, updates: Partial<Audit>) {
+    const data = this.getAudits();
+    const idx = data.findIndex(i => i.id === id);
+    if (idx > -1) {
+      data[idx] = { ...data[idx], ...updates };
+      this.save('audits', data);
+      try {
+        await updateDoc(doc(firestore, 'audits', id), updates);
+      } catch (e) {
+        handleFirestoreError(e, OperationType.UPDATE, `audits/${id}`);
+      }
+    }
+  }
+  async deleteAudit(id: string, deletedBy: string = 'Yahya Ouzrirou') {
+    const data = this.getAudits();
+    const idx = data.findIndex(a => a.id === id);
+    if (idx > -1) {
+      const updates = {
+        deleted: true,
+        deletedBy,
+        deletedAt: new Date().toISOString(),
+        deleteRequested: false
+      };
+      data[idx] = { ...data[idx], ...updates };
+      this.save('audits', data);
+      try {
+        await updateDoc(doc(firestore, 'audits', id), updates);
+      } catch (e) {
+        handleFirestoreError(e, OperationType.UPDATE, `audits/${id}`);
+      }
+    }
+  }
+
+  async restoreAudit(id: string) {
+    const data = this.getAudits();
+    const idx = data.findIndex(a => a.id === id);
+    if (idx > -1) {
+      const audit = { ...data[idx] };
+      delete audit.deleted;
+      delete audit.deletedBy;
+      delete audit.deletedAt;
+      delete audit.deleteRequested;
+      delete audit.deleteRequestedBy;
+      delete audit.deleteRequestedAt;
+      data[idx] = audit;
+      this.save('audits', data);
+      try {
+        await updateDoc(doc(firestore, 'audits', id), {
+          deleted: false,
+          deletedBy: null,
+          deletedAt: null,
+          deleteRequested: false,
+          deleteRequestedBy: null,
+          deleteRequestedAt: null
+        });
+      } catch (e) {
+        handleFirestoreError(e, OperationType.UPDATE, `audits/${id}`);
+      }
+    }
+  }
+
+  // Site Configs (Secteurs & Checklists)
+  getSiteConfigs(): SiteConfig[] {
+    return this.get<SiteConfig>('site_configs');
+  }
+
+  getSiteConfig(site: Site): SiteConfig {
+    const configs = this.getSiteConfigs();
+    const found = configs.find(c => c.site === site);
+    if (found) return found;
+    return {
+      site,
+      secteurs: [],
+      checklist: []
+    };
+  }
+
+  async saveSiteConfig(config: SiteConfig) {
+    const configs = this.getSiteConfigs();
+    const idx = configs.findIndex(c => c.site === config.site);
+    if (idx > -1) {
+      configs[idx] = config;
+    } else {
+      configs.push(config);
+    }
+    this.save('site_configs', configs);
+    await this.pushToFirebase('site_configs', config);
+  }
 
   // Centralized Plan Action
   getPlanActions() {
@@ -463,7 +638,7 @@ class DB {
   // Safety Score Calculation
   getSafetyScore(site: Site | 'TOUS'): number {
     const events = this.getEvenements().filter(e => site === 'TOUS' || e.site === site);
-    const audits = this.getAudits().filter(a => site === 'TOUS' || a.site === site);
+    const audits = this.getAudits().filter(a => !a.deleted && (site === 'TOUS' || a.site === site));
     const bt = this.getSensibilisations().filter(s => site === 'TOUS' || s.site === site);
     const anos = this.getAnomalies().filter(a => site === 'TOUS' || a.site === site);
     

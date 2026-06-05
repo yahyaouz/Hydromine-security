@@ -92,7 +92,7 @@ import {
   generateMonthlyHSEReport,
   generateLegalAuditPDF
 } from './lib/pdf';
-import { Site, AuditSection, Sensibilisation, Evenement, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, UserProfile, Anomaly, EmergencyAlert, Take5, VehicleCheck, EnvMonitoring, LockedMonth, LegalReference, LawCategory, SafetyFlash, SafetyToolTemplate, EnrichedSafetyTheme, SafetyQuizQuestion, Witness, VLEP } from './types';
+import { Site, AuditSection, Sensibilisation, Evenement, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, UserProfile, Anomaly, EmergencyAlert, Take5, VehicleCheck, EnvMonitoring, LockedMonth, LegalReference, LawCategory, SafetyFlash, SafetyToolTemplate, EnrichedSafetyTheme, SafetyQuizQuestion, Witness, VLEP, SiteConfig, ChecklistItemConfig } from './types';
 import { LAWS_DATA } from './constants/laws';
 import { VLEP_DATA } from './constants/vlep';
 import { SAFETY_FLASHES, SAFETY_TOOLS, ENRICHED_THEMES } from './constants/safetyCulture';
@@ -173,6 +173,8 @@ export default function App() {
   const [user, setUser] = useState<UserProfile>(db.getCurrentUser());
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [isActionMenuOpen, setIsActionMenuOpen] = useState(false);
+  const [auditsParent, setAuditsParent] = useState(db.getAudits());
+  const [showNotifications, setShowNotifications] = useState(false);
 
   const notifiedIds = useRef<Set<string>>(new Set());
 
@@ -188,6 +190,7 @@ export default function App() {
     // Real-time synchronization callback with notification system
     db.onChange(() => {
       checkSync();
+      setAuditsParent(db.getAudits());
       
       // Check for new urgent items
       const anomalies = db.getAnomalies();
@@ -232,6 +235,9 @@ export default function App() {
     setShowSuccess(true);
     setTimeout(() => setShowSuccess(false), 3000);
   };
+
+  const pendingDeletions = auditsParent.filter(a => a.deleteRequested);
+  const pendingDeletionsCount = pendingDeletions.length;
 
   return (
     <div 
@@ -278,7 +284,7 @@ export default function App() {
         <nav className="flex-1 overflow-y-auto py-4 custom-scrollbar group">
           <p className="sidebar-category">PILOTAGE & STRATÉGIE</p>
           <SidebarNavItem active={activeTab === 'home'} icon={<Home />} label="Espace HSE" onClick={() => setActiveTab('home')} iconColor="text-blue-500" teslaMode={teslaMode} />
-          <SidebarNavItem active={activeTab === 'audit'} icon={<ShieldCheck />} label="Audits de Conformité" onClick={() => setActiveTab('audit')} iconColor="text-blue-500" teslaMode={teslaMode} />
+          <SidebarNavItem active={activeTab === 'audit'} icon={<ShieldCheck />} label="Visite de terrains" onClick={() => setActiveTab('audit')} iconColor="text-blue-500" teslaMode={teslaMode} />
 
           <p className="sidebar-category">OPÉRATIONS TERRAIN</p>
           <SidebarNavItem active={activeTab === 'field-hub' || ['anomaly', 'event', 'capa', 'vgp', 'warnings'].includes(activeTab)} icon={<Activity />} label="Registre Terrain" onClick={() => setActiveTab('field-hub')} iconColor="text-red-500" teslaMode={teslaMode} />
@@ -390,15 +396,20 @@ export default function App() {
                )}
              </button>
 
-             <button className={`relative p-3 transition-all border rounded-2xl ${
-               teslaMode 
-                 ? 'bg-zinc-900/60 text-zinc-400 hover:text-white border-zinc-800' 
-                 : 'bg-slate-50 text-slate-400 hover:text-slate-900 border-slate-100'
-             }`}>
+             <button 
+               onClick={() => setShowNotifications(true)}
+               className={`relative p-3 transition-all border rounded-2xl cursor-pointer ${
+                 teslaMode 
+                   ? 'bg-zinc-900/60 text-zinc-400 hover:text-white border-zinc-800' 
+                   : 'bg-slate-50 text-slate-400 hover:text-slate-900 border-slate-100'
+               }`}
+             >
                <Bell className="w-5 h-5" />
-               <span className={`absolute top-3 right-3 w-2.5 h-2.5 rounded-full border-2 shadow-sm ${
-                 teslaMode ? 'bg-red-500 border-zinc-900 animate-pulse' : 'bg-mines border-white'
-               }`}></span>
+               {pendingDeletionsCount > 0 && (
+                 <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-600 text-white rounded-full text-[9px] font-black flex items-center justify-center animate-pulse border-2 border-white">
+                   {pendingDeletionsCount}
+                 </span>
+               )}
              </button>
 
              <button 
@@ -512,7 +523,7 @@ export default function App() {
               />
             )}
             {activeTab === 'meeting' && <SensibilisationModule />}
-            {activeTab === 'audit' && <AuditModule />}
+            {activeTab === 'audit' && <AuditModule user={user} />}
             {activeTab === 'workforce' && <WorkforceModule />}
             {activeTab === 'settings' && <SettingsModule 
                 user={user} 
@@ -526,6 +537,140 @@ export default function App() {
           </AnimatePresence>
         </section>
       </main>
+
+      {/* Centre de Notifications HSE Modal */}
+      <AnimatePresence>
+        {showNotifications && (
+          <motion.div 
+            initial={{ opacity: 0 }} 
+            animate={{ opacity: 1 }} 
+            exit={{ opacity: 0 }} 
+            className="fixed inset-0 z-[120] bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4"
+          >
+            <motion.div 
+              initial={{ scale: 0.95, y: 20 }} 
+              animate={{ scale: 1, y: 0 }} 
+              exit={{ scale: 0.95, y: 20 }} 
+              className={`w-full max-w-2xl rounded-[2.5rem] shadow-2xl border overflow-hidden ${
+                teslaMode ? 'bg-zinc-950 border-zinc-800 text-zinc-100' : 'bg-white border-slate-100 text-slate-800'
+              }`}
+            >
+              {/* Header */}
+              <div className={`p-6 border-b flex items-center justify-between ${
+                teslaMode ? 'bg-zinc-900/50 border-zinc-900' : 'bg-slate-50 border-slate-100'
+              }`}>
+                <div className="flex items-center gap-3">
+                  <div className="p-3 bg-red-500 text-white rounded-2xl shadow-lg animate-pulse">
+                    <Bell className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-black uppercase tracking-tight font-sans">Notifications HSE</h3>
+                    <p className={`text-[10px] font-bold uppercase tracking-wider ${teslaMode ? 'text-zinc-400' : 'text-slate-400'}`}>
+                      {user.role === 'ADMIN_HSE' ? 'Yahya Ouzrirou - Directeur HSE (Admin)' : `${user.name} - ${user.role}`}
+                    </p>
+                  </div>
+                </div>
+                <button 
+                  onClick={() => setShowNotifications(false)}
+                  className={`w-10 h-10 rounded-full flex items-center justify-center font-black text-sm transition-all cursor-pointer ${
+                    teslaMode ? 'bg-zinc-900 hover:bg-zinc-800 text-zinc-400' : 'bg-slate-100 hover:bg-slate-200 text-slate-400'
+                  }`}
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* Body Content */}
+              <div className="p-6 md:p-8 space-y-4 max-h-[60vh] overflow-y-auto">
+                {user.role !== 'ADMIN_HSE' ? (
+                  <div className="text-center py-10 space-y-4 border border-dashed rounded-[2rem] p-6 border-slate-200">
+                    <ShieldCheck className="w-16 h-16 text-emerald-500 mx-auto" />
+                    <div>
+                      <h4 className="text-base font-black uppercase text-slate-800">Validation Requise</h4>
+                      <p className="text-[12px] text-slate-500 mt-2 max-w-md mx-auto">
+                        Seul le Directeur HSE (**Yahya Ouzrirou**) a les accès requis pour exécuter la suppression définitive des fiches de visite de terrain.
+                      </p>
+                      {pendingDeletions.length > 0 ? (
+                        <div className="mt-4 p-3 bg-amber-50 text-amber-800 rounded-2xl text-[10px] inline-block font-semibold">
+                          Actuellement {pendingDeletions.length} demande(s) de suppression de visite de terrain transmise(s) pour validation.
+                        </div>
+                      ) : (
+                        <p className="text-[10px] text-slate-400 uppercase tracking-wider font-bold mt-2">Aucune demande en cours de votre part</p>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-400">Demandes de suppression de Visites de Terrain ({pendingDeletions.length})</h4>
+                    
+                    {pendingDeletions.length === 0 ? (
+                      <div className="text-center py-12 space-y-4">
+                        <CheckCircle className="w-16 h-16 text-emerald-500 mx-auto" />
+                        <div>
+                          <h5 className="text-[13px] font-black uppercase">Prêt pour audit !</h5>
+                          <p className={`text-xs ${teslaMode ? 'text-zinc-500' : 'text-slate-400'} mt-1`}>Aucune demande de suppression en attente de validation.</p>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {pendingDeletions.map(audit => (
+                          <div 
+                            key={audit.id} 
+                            className={`p-4 rounded-3xl border flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all ${
+                              teslaMode ? 'bg-zinc-900 border-zinc-800' : 'bg-slate-50 border-slate-100'
+                            }`}
+                          >
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2">
+                                <span className="text-[8px] font-black bg-red-100 text-red-600 px-2 py-0.5 rounded-md uppercase">{audit.site}</span>
+                                {audit.secteur && <span className="text-[8px] font-black bg-slate-200 text-slate-700 px-2 py-0.5 rounded-md uppercase">{audit.secteur}</span>}
+                              </div>
+                              <h5 className="text-[11px] font-black text-slate-900">SMI Visite - Chantier {audit.chantier || 'N/A'}</h5>
+                              <p className="text-[10px] text-slate-500">
+                                Créé par: **{audit.auditeur}** ({new Date(audit.date).toLocaleDateString()})
+                              </p>
+                              <p className="text-[10px] text-amber-700 font-bold bg-amber-50 px-2 py-1 rounded-xl inline-block mt-1">
+                                Demandeur suppression: **{audit.deleteRequestedBy || 'Animateur'}**
+                              </p>
+                            </div>
+                            
+                            <div className="flex gap-2 shrink-0 self-end md:self-center">
+                              <button
+                                onClick={async () => {
+                                  if (confirm("Voulez-vous rejeter et conserver cette visite de terrain ?")) {
+                                    await db.updateAudit(audit.id, { deleteRequested: false });
+                                    triggerSuccess("Demande de suppression rejetée.");
+                                  }
+                                }}
+                                className={`px-4 py-2 text-[9px] font-black uppercase tracking-wider rounded-xl border transition-all cursor-pointer ${
+                                  teslaMode ? 'bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-300' : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-600'
+                                }`}
+                              >
+                                Conserver (Refuser)
+                              </button>
+                              <button
+                                onClick={async () => {
+                                  if (confirm("Voulez-vous valider la suppression ? Cette visite sera envoyée vers la Corbeille HSE.")) {
+                                    await db.deleteAudit(audit.id, user.name);
+                                    triggerSuccess("Visite déplacée vers la Corbeille HSE.");
+                                  }
+                                }}
+                                className="px-4 py-2 text-[9px] font-black uppercase tracking-wider rounded-xl bg-red-650 hover:bg-red-700 text-white transition-all cursor-pointer animate-pulse"
+                              >
+                                Valider
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -670,12 +815,14 @@ function CAPAModule() {
   );
 }
 
-function AuditModule() {
+function AuditModule({ user }: { user: UserProfile }) {
   const [showForm, setShowForm] = useState(false);
   const [selectedAudit, setSelectedAudit] = useState<Audit | null>(null);
+  const [auditToEdit, setAuditToEdit] = useState<Audit | null>(null);
   const [audits, setAudits] = useState(db.getAudits());
   const [filterSite, setFilterSite] = useState<string>('TOUS');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [subTab, setSubTab] = useState<'active' | 'trash'>('active');
 
   const refresh = () => setAudits(db.getAudits());
 
@@ -683,7 +830,33 @@ function AuditModule() {
     db.onChange(refresh);
   }, []);
 
-  const filteredAudits = audits
+  const handleDeleteClick = async (a: Audit) => {
+    const userRole = user.role;
+    const userName = user.name;
+    
+    if (userRole === 'ADMIN_HSE') {
+      if (confirm(`Voulez-vous déplacer ce rapport d'audit pour le chantier "${a.chantier || ''}" vers la Corbeille HSE ? Vous pourrez le restaurer à tout moment.`)) {
+        await db.deleteAudit(a.id, userName);
+        refresh();
+      }
+    } else {
+      if (confirm(`Une demande de suppression va être transmise à Yahya Ouzrirou (Directeur HSE) pour validation. Voulez-vous continuer ?`)) {
+        await db.updateAudit(a.id, { 
+          deleteRequested: true, 
+          deleteRequestedBy: userName,
+          deleteRequestedAt: new Date().toISOString() 
+        });
+        refresh();
+      }
+    }
+  };
+
+  const activeAudits = audits.filter(a => !a.deleted);
+  const deletedAudits = audits.filter(a => a.deleted);
+
+  const auditsToFilter = subTab === 'active' ? activeAudits : deletedAudits;
+
+  const filteredAudits = auditsToFilter
     .filter(a => filterSite === 'TOUS' || a.site === filterSite)
     .filter(a => {
       const query = searchQuery.toLowerCase();
@@ -699,8 +872,8 @@ function AuditModule() {
     <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase">Rapports d'Audit</h2>
-          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Visites de chantiers & sécurité de fond</p>
+          <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase">Visite de terrains</h2>
+          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Rapports des inspections de chantier et sécurité fond</p>
         </div>
         <button 
           onClick={() => setShowForm(true)}
@@ -713,15 +886,42 @@ function AuditModule() {
       <div className="grid grid-cols-2 gap-4">
         <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 flex flex-col items-center justify-center text-center gap-2 shadow-sm">
            <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Visites Réalisées</span>
-           <span className="text-3xl font-black text-slate-900 tracking-tighter font-tech">{audits.length}</span>
+           <span className="text-3xl font-black text-slate-900 tracking-tighter font-tech">{activeAudits.length}</span>
         </div>
         <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 flex flex-col items-center justify-center text-center gap-2 shadow-sm">
            <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Taux de Conformité</span>
            <span className="text-3xl font-black text-emerald-600 tracking-tighter font-tech">
-             {audits.length > 0 ? Math.round(audits.reduce((a,b) => a + b.score, 0) / audits.length) : 0}%
+             {activeAudits.length > 0 ? Math.round(activeAudits.reduce((acc,curr) => acc + curr.score, 0) / activeAudits.length) : 0}%
            </span>
         </div>
       </div>
+
+      {user.role === 'ADMIN_HSE' && (
+        <div className="flex bg-white p-1.5 rounded-[2rem] border border-slate-100 shadow-sm gap-1.5">
+          <button
+            onClick={() => setSubTab('active')}
+            className={`flex-1 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2 transition-all cursor-pointer ${
+              subTab === 'active' 
+                ? 'bg-slate-900 text-white shadow-md' 
+                : 'text-slate-400 hover:text-slate-800 hover:bg-slate-100'
+            }`}
+          >
+            <ShieldCheck className="w-4 h-4 text-emerald-500" />
+            <span>Rapports Actifs ({activeAudits.length})</span>
+          </button>
+          <button
+            onClick={() => setSubTab('trash')}
+            className={`flex-1 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2 transition-all cursor-pointer ${
+              subTab === 'trash' 
+                ? 'bg-rose-600 text-white shadow-md' 
+                : 'text-slate-400 hover:text-slate-800 hover:bg-slate-100'
+            }`}
+          >
+            <Trash2 className="w-4 h-4" />
+            <span>Corbeille HSE ({deletedAudits.length})</span>
+          </button>
+        </div>
+      )}
 
       {/* Filter and Search Bar */}
       <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm space-y-3">
@@ -762,12 +962,40 @@ function AuditModule() {
       <div className="space-y-4">
         {filteredAudits.length === 0 ? (
           <div className="text-center py-20 bg-white rounded-[2.5rem] border border-gray-100 border-dashed">
-            <ShieldCheck className="w-12 h-12 text-gray-200 mx-auto mb-4" />
-            <p className="text-[10px] font-black text-gray-300 uppercase tracking-widest">Aucun rapport d'audit correspondant</p>
+            {subTab === 'trash' ? (
+              <>
+                <Trash2 className="w-12 h-12 text-rose-200 mx-auto mb-4" />
+                <p className="text-[10px] font-black text-rose-300 uppercase tracking-widest">La corbeille HSE est vide</p>
+              </>
+            ) : (
+              <>
+                <ShieldCheck className="w-12 h-12 text-gray-200 mx-auto mb-4" />
+                <p className="text-[10px] font-black text-gray-300 uppercase tracking-widest">Aucun rapport d'audit correspondant</p>
+              </>
+            )}
           </div>
         ) : (
-          filteredAudits.sort((a,b) => b.date.localeCompare(a.date)).map(a => (
-            <motion.div key={a.id} layout className="p-6 bg-white border border-gray-100 rounded-[2.5rem] shadow-sm relative overflow-hidden group hover:border-slate-200 transition-all">
+          filteredAudits.sort((a,b) => (subTab === 'trash' ? (b.deletedAt || '').localeCompare(a.deletedAt || '') : b.date.localeCompare(a.date))).map(a => (
+            <motion.div key={a.id} layout className={`p-6 bg-white border ${subTab === 'trash' ? 'border-rose-200 bg-rose-50/5' : a.deleteRequested ? 'border-amber-300 bg-amber-50/10' : 'border-gray-100'} rounded-[2.5rem] shadow-sm relative overflow-hidden group hover:border-slate-200 transition-all`}>
+                {subTab === 'trash' && (
+                  <div className="mb-6 bg-rose-50 border border-rose-100 text-rose-800 rounded-3xl px-5 py-3 text-[10px] font-bold flex flex-col gap-1">
+                    <div className="flex items-center gap-1.5">
+                      <Trash2 className="w-4 h-4 text-rose-600 shrink-0" />
+                      <span className="uppercase font-black text-rose-800">RAPPORT D'AUDIT SUPPRIMÉ (Archivé)</span>
+                    </div>
+                    <div className="text-[9px] text-rose-600 font-semibold uppercase tracking-wider">
+                      Supprimé par : <strong className="font-extrabold">{a.deletedBy || 'Yahya Ouzrirou'}</strong> • Le {a.deletedAt ? new Date(a.deletedAt).toLocaleDateString('fr-FR') + ' à ' + new Date(a.deletedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'Date Inconnue'}
+                    </div>
+                  </div>
+                )}
+
+                {!a.deleted && a.deleteRequested && (
+                  <div className="mb-4 bg-amber-100 border border-amber-200 text-amber-800 rounded-2xl px-4 py-2.5 text-[10px] font-bold flex items-center gap-1.5 animate-pulse">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <span>DEMANDE DE SUPPRESSION EN ATTENTE (Par: {a.deleteRequestedBy || 'Animateur'})</span>
+                  </div>
+                )}
+
                 <div className="flex justify-between items-start mb-6">
                   <div className="space-y-1">
                      <span className="text-[8px] font-black bg-hydro/10 text-hydro px-3 py-1 rounded-full uppercase tracking-widest">{a.site}</span>
@@ -784,7 +1012,7 @@ function AuditModule() {
                   <div className={`w-14 h-14 rounded-2xl flex flex-col items-center justify-center font-black text-xs shadow-inner ${a.score >= 80 ? 'text-emerald-500 bg-emerald-50 border border-emerald-100' : a.score >= 50 ? 'text-orange-500 bg-orange-50 border border-orange-100' : 'text-red-500 bg-red-50 border border-red-100'}`}>
                      <span className="text-[7px] font-black text-gray-400 uppercase">SCORE</span>
                      <span className="text-xs font-black">{a.score}%</span>
-                  </div>
+                   </div>
                 </div>
 
                 <div className="space-y-4">
@@ -810,7 +1038,31 @@ function AuditModule() {
                      ))}
                    </div>
 
-                   <div className="grid grid-cols-2 gap-2 pt-2">
+                   {subTab === 'trash' ? (
+                      <div className="pt-2 font-sans flex flex-col gap-2">
+                        <button
+                          onClick={() => setSelectedAudit(a)}
+                          className="py-3 bg-slate-900 hover:bg-slate-800 text-white rounded-2xl text-[9px] font-black uppercase tracking-widest flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-xs"
+                        >
+                          <FileText className="w-4 h-4" /> Visualiser les détails
+                        </button>
+                        <button
+                          onClick={async () => {
+                            if (confirm(`Voulez-vous restaurer le rapport d'audit pour le chantier "${a.chantier || ''}" ? Il réintégrera immédiatement les rapports hse actifs.`)) {
+                              await db.restoreAudit(a.id);
+                              refresh();
+                              alert("Le rapport d'audit a été restauré avec succès.");
+                            }
+                          }}
+                          className="w-full py-3.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-100 text-emerald-700 rounded-2xl text-[9.5px] font-black uppercase tracking-widest flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-sm"
+                        >
+                          <RotateCcw className="w-4 h-4" /> Restaurer le rapport d'audit
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        {/* Action Buttons */}
+                   <div className="grid grid-cols-2 gap-2 pt-2 border-b border-gray-100 pb-3">
                      <button
                        onClick={() => setSelectedAudit(a)}
                        className="py-3 bg-slate-900 hover:bg-slate-800 text-white rounded-2xl text-[9px] font-black uppercase tracking-widest flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-xs"
@@ -824,6 +1076,30 @@ function AuditModule() {
                        <FileDown className="w-4 h-4" /> Télécharger PDF
                      </button>
                    </div>
+
+                   {/* Modification / Deletion buttons row */}
+                   <div className="grid grid-cols-2 gap-2 pt-1 font-sans">
+                     <button
+                       onClick={() => { setAuditToEdit(a); setShowForm(true); }}
+                       className="py-2.5 bg-sky-50 hover:bg-sky-100 border border-sky-100 text-sky-700 rounded-2xl text-[9px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95"
+                     >
+                       <Edit className="w-3.5 h-3.5" /> Modifier la Visite
+                     </button>
+                     <button
+                       onClick={() => handleDeleteClick(a)}
+                       className={`py-2.5 ${
+                         a.deleteRequested 
+                           ? 'bg-amber-100 border border-amber-300 text-amber-800 cursor-not-allowed animate-pulse'
+                           : 'bg-red-50 hover:bg-red-100 border border-red-100 text-red-700 cursor-pointer active:scale-95'
+                       } rounded-2xl text-[9px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all`}
+                       disabled={!!a.deleteRequested}
+                     >
+                       <Trash2 className="w-3.5 h-3.5" /> 
+                       {a.deleteRequested ? 'En attente' : 'Supprimer'}
+                     </button>
+                   </div>
+                      </>
+                    )}
                 </div>
             </motion.div>
           ))
@@ -842,9 +1118,9 @@ function AuditModule() {
           <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} className="fixed inset-0 z-50 bg-black/60 pt-10 overflow-y-auto">
              <div className="min-h-full pb-10">
                <div className="sticky top-0 p-4 flex justify-end z-10">
-                  <button onClick={() => setShowForm(false)} className="w-12 h-12 bg-white/20 hover:bg-white/30 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black cursor-pointer transition-all">✕</button>
+                  <button onClick={() => { setShowForm(false); setAuditToEdit(null); }} className="w-12 h-12 bg-white/20 hover:bg-white/30 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black cursor-pointer transition-all">✕</button>
                </div>
-               <AuditForm onSuccess={() => { refresh(); setShowForm(false); }} />
+               <AuditForm auditToEdit={auditToEdit} onSuccess={() => { refresh(); setShowForm(false); setAuditToEdit(null); }} />
              </div>
           </motion.div>
         )}
@@ -858,7 +1134,13 @@ function AuditDetailModal({ audit, onClose }: { audit: Audit; onClose: () => voi
   const [loading, setLoading] = useState<boolean>(false);
   const [validationStatus, setValidationStatus] = useState<string>('');
 
-  const nonConformities = audit.sections.flatMap(s => s.items).filter(i => !i.conforme);
+  const nonConformities = audit.sections.flatMap(s => s.items).filter(i => {
+    const listCh = audit.chantier ? audit.chantier.split(',').map(s => s.trim()).filter(Boolean) : [];
+    if (listCh.length > 1 && i.chantiersStatuses) {
+      return listCh.some(ch => !i.chantiersStatuses?.[ch]?.conforme);
+    }
+    return !i.conforme;
+  });
 
   const formatAIReport = (rawText: string) => {
     return rawText
@@ -872,20 +1154,18 @@ function AuditDetailModal({ audit, onClose }: { audit: Audit; onClose: () => voi
         
         content = content.replace(/^#+\s*/, '').replace(/^\*+\s*/, '').replace(/^-\s*/, '');
         
-        const hasDar = content.includes('هيدرومين') || content.includes('تساقط الأحجار');
-        
         if (isHeading) {
-          return <h5 key={idx} className={`text-xs font-black text-rose-500 tracking-tight mt-4 mb-2 uppercase ${hasDar ? 'text-right' : ''}`} style={{ direction: hasDar ? 'rtl' : 'ltr' }}>{content}</h5>;
+          return <h5 key={idx} className="text-xs font-black text-rose-500 tracking-tight mt-4 mb-2 uppercase">{content}</h5>;
         }
         if (isListItem) {
           return (
-            <div key={idx} className="flex gap-2 text-[11px] text-gray-300 py-1" style={{ direction: hasDar ? 'rtl' : 'ltr' }}>
+            <div key={idx} className="flex gap-2 text-[11px] text-gray-300 py-1">
               <span className="text-hydro font-bold shrink-0">•</span>
               <span className="leading-snug">{content}</span>
             </div>
           );
         }
-        return <p key={idx} className={`text-[11px] leading-relaxed text-gray-400 mb-2 ${hasDar ? 'text-right font-medium text-emerald-400' : ''}`} style={{ direction: hasDar ? 'rtl' : 'ltr' }}>{content}</p>;
+        return <p key={idx} className="text-[11px] leading-relaxed text-gray-400 mb-2">{content}</p>;
       });
   };
 
@@ -919,39 +1199,39 @@ function AuditDetailModal({ audit, onClose }: { audit: Audit; onClose: () => voi
       }
     } catch (e) {
       const mockResult = `### RAPPORT DES SUGGESTIONS DE MODIFICATIONS
-**EXPERT HSE SENIOR - HYDROMINES (هيدرومين)**
+**EXPERT HSE SENIOR - HYDROMINES**
 
-Suite à l'audit du chantier **${audit.chantier || '1328 AC'}** (Secteur **${audit.secteur || 'IMITER 1'}**), des écarts techniques ont été observés. En vue de garantir la culture "Zéro Accident" d'Hydromine, voici le plan d'action immédiat décliné selon les 4 étapes réglementaires :
+Suite à l'audit du chantier **${audit.chantier || '1328 AC'}** (Secteur **${audit.secteur || 'IMITER 1'}**), des écarts techniques ont été observés. En vue de garantir la culture "Zéro Accident" d'Hydromine, voici le plan d'action d'urgence immédiat décliné selon les 4 étapes réglementaires :
 
-#### 1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ)
-- **Rappel de Vigilance Minier** : Sensibilisation immédiate des équipes rencontrées (${audit.personnesRencontrees}) sur l'importance vitale du signalement proactif des terrains instables. 
-- **Sécurité هيدرومين** : Rappeler à l'aide et au mineur que "Chaque homme est son propre gardien".
+#### 1. Esprit de sécurité
+- **Rappel de Vigilance Minier** : Sensibilisation immédiate des équipes rencontrées (${audit.personnesRencontrees}) sur l'importance vitale du contrôle préventif des toits et des parements par la pince à purger. 
+- **Sécurité Hydromine** : Rappeler à l'aide et au mineur que toute exposition au danger est interdite et que la sécurité prime sur la production.
 
-#### 2. Les Risques (L-KHATAR / الخطار)
+#### 2. Identification des Risques
 ${nonConformities.map((item, idx) => {
   if (item.label.includes('Carré four')) {
-    return `- **Risque majeur d'éboulement localisé (تساقط الأحجار)** : La non-conformité de boulonnage du Carré four présente une menace directe d'effondrement des blocs suspendus sous l'effet des vibrations futures du forage.`;
+    return `- **Risque majeur d'éboulement localisé (Chute de blocs)** : La non-conformité de boulonnage du Carré four présente une menace directe d'effondrement des blocs suspendus sous les vibrations futures du forage.`;
   }
   if (item.label.includes('Accès principal') || item.label.includes('inondation')) {
-    return `- **Risque lié à l'inondation & décompression d'air** : Les 5 fuites d'eau comprimée détectées affaissement l'énergie mécanique requise pour les perforateurs et risquent d'inonder la rampe de roulage (glissage de chargeuses) et noyer le bas-recette.`;
+    return `- **Risque lié à l'inondation & décompression d'air** : Les fuites d'eau comprimée détectées réduisent l'énergie mécanique requise pour les perforateurs et risquent d'inonder la rampe de roulage et noyer le bas-recette.`;
   }
-  return `- **Risque opérationnel sur ${item.label}** : ${item.commentaire || 'Écart empêchant un travail sûr.'}`;
+  return `- **Risque opérationnel sur ${item.label}** : ${item.commentaire || 'Écart de conformité réduisant la sécurité de la zone.'}`;
 }).join('\n')}
 
-#### 3. Prévention (L-WI7TAYA / الوقاية)
+#### 3. Mesures de Prévention
 ${nonConformities.map((item, idx) => {
   if (item.label.includes('Carré four')) {
-    return `- **Priorité technique Boulonnage** : Arrêter tout forage à proximité immédiate. Planifier en urgence une équipe de boulonnage (Boulons à ancrage mécanique de 1.8m minimum) plus grillage de protection sur le Carré four avant le prochain tir de boutefeu.`;
+    return `- **Priorité technique Boulonnage** : Suspendre le forage à proximité immédiate. Planifier en urgence une équipe de boulonnage (Boulons d'ancrage filet d'araignée de 1.8m minimum) plus grillage de protection sur le Carré four avant le prochain tir de boutefeu.`;
   }
   if (item.label.includes('Accès principal') || item.label.includes('inondation')) {
-    return `- **Plan d'intervention Fluides** : Isolation temporaire de la conduite d'alimentation, remplacement complet des manchons à écrous défectueux sur la recette Puit I, et pose de colliers de sécurité anti-fouettage sur chaque piquage.`;
+    return `- **Plan d'intervention Fluides** : Isolation temporaire de la conduite d'alimentation, remplacement complet des manchons à écrous défectueux sur la recette Puit I, et fixation de colliers de sécurité anti-fouettage sur chaque raccord d'air.`;
   }
-  return `- **Action préconisée** : Réhabiliter ${item.label} conformément aux consignes HSE Hydromine.`;
+  return `- **Action préconisée** : Réhabiliter ${item.label} conformément aux règles de l'art d'Hydromine.`;
 }).join('\n')}
 
-#### 4. Cas d'exposition/Urgence (ILA KAN L-KHATAR / ila kan l-khatar)
-- **En cas d'instabilité brutale ou chute de pierres (تساقط الأحجار)** : Évacuation immédiate de l'hale vers la zone de repli sécurisée près du Puit I.
-- Couper l'alimentation générale du ventilateur d'aérage en cas d'accumulation anormale du GAZ de tir (CO/NO2).`;
+#### 4. Conduite en cas d'exposition ou d'Urgence
+- **En cas d'instabilité brute ou chute de pierres** : Évacuation immédiate de l'hale vers la zone de repli sécurisée près de la recette stabilisée du Puit I.
+- **Ventilation** : Couper les travaux et replier l'équipe vers la rampe ventilée en cas d'accumulation anormale ou suspecte de gaz de tir (CO/NO2).`;
       setReport(mockResult);
     } finally {
       setLoading(false);
@@ -1013,14 +1293,14 @@ ${nonConformities.map((item, idx) => {
                 <p className="text-[8px] text-gray-400 font-bold uppercase tracking-wider">Mines - eau - environnement</p>
               </div>
               <div className="text-right flex flex-col items-end">
-                <span className="text-[20px] font-black text-slate-800 tracking-tighter block font-sans">هيدرومين</span>
+                <span className="text-[20px] font-black text-slate-800 tracking-tighter block font-sans">HYDROMINES</span>
                 <span className="text-[7px] text-gray-400 font-bold tracking-widest uppercase">Sécurité et Environnement</span>
               </div>
             </div>
 
             {/* Document Title Row */}
             <div className="text-center bg-slate-50 py-4 px-2 rounded-xl border border-slate-100">
-              <span className="text-xs font-black text-slate-800 uppercase tracking-wider block">REPORT DE VISITE DE TERRAIN MINIÈRE</span>
+              <span className="text-xs font-black text-slate-800 uppercase tracking-wider block">RAPPORT DE VISITE DE TERRAIN MINIÈRE</span>
               <span className="text-[10px] text-gray-400 font-black tracking-widest uppercase">SMI - HSE SERVICE - {audit.site}</span>
             </div>
 
@@ -1035,7 +1315,7 @@ ${nonConformities.map((item, idx) => {
                   <span className="text-gray-400 font-bold">Secteur Mine :</span>
                   <span className="text-slate-800 font-black">{audit.secteur || 'SMI - FOND'}</span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-gray-50">
+                <div className="flex justify-between py-1 border-b border-gray-50 flex-wrap">
                   <span className="text-gray-400 font-bold">Chantiers Visités :</span>
                   <span className="text-red-700 font-black">{audit.chantier || 'N/A'}</span>
                 </div>
@@ -1044,6 +1324,10 @@ ${nonConformities.map((item, idx) => {
                 <div className="flex justify-between py-1 border-b border-gray-50">
                   <span className="text-gray-400 font-bold">Date de Visite :</span>
                   <span className="text-slate-800 font-black">{new Date(audit.date).toLocaleDateString()}</span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-gray-50">
+                  <span className="text-gray-400 font-bold">Poste de Travail :</span>
+                  <span className="text-sky-700 font-black uppercase">{audit.poste || 'Premier Poste'}</span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-gray-50">
                   <span className="text-gray-400 font-bold">Personnes rencontrées :</span>
@@ -1059,53 +1343,84 @@ ${nonConformities.map((item, idx) => {
             {/* Main Inspection Grid Table */}
             <div className="space-y-4">
               <div className="flex justify-between items-center">
-                <h4 className="text-xs font-black text-slate-800 uppercase tracking-widest border-l-4 border-slate-900 pl-2">Etat des chantiers (Checklist)</h4>
-                <span className="text-[10px] bg-slate-900 text-white font-black py-1 px-3 rounded-full">Score: {audit.score}%</span>
+                <h4 className="text-xs font-black text-slate-800 uppercase tracking-widest border-l-4 border-slate-900 pl-2">État des chantiers (Tableau d'évaluation)</h4>
+                <span className="text-[10px] bg-slate-900 text-white font-black py-1 px-3 rounded-full">Score Global: {audit.score}%</span>
               </div>
 
-              <div className="border border-slate-200 rounded-2xl overflow-hidden overflow-x-auto">
-                <table className="w-full text-[11px] text-left border-collapse min-w-[500px]">
-                  <thead>
-                    <tr className="bg-slate-900 text-white text-[9px] font-black uppercase tracking-wider">
-                      <th className="p-3 w-1/4">Chantier</th>
-                      <th className="p-3 w-1/3">Contrôle de Sécurité</th>
-                      <th className="p-3 w-1/4">OUI (Conforme)</th>
-                      <th className="p-3 w-1/4">NON (Écart)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {audit.sections.map((sec, sIdx) => (
-                      <React.Fragment key={sIdx}>
-                        <tr className="bg-slate-50 border-b border-slate-200">
-                          <td colSpan={4} className="p-2 font-black text-[9px] uppercase tracking-wider text-hydro">{sec.title}</td>
+              {(() => {
+                const listChantiers = audit.chantier
+                  ? audit.chantier.split(',').map(s => s.trim()).filter(Boolean)
+                  : ['Chantier principal'];
+                return (
+                  <div className="border border-slate-200 rounded-3xl overflow-hidden overflow-x-auto shadow-sm">
+                    <table className="w-full text-[11px] text-left border-collapse min-w-[650px]">
+                      <thead>
+                        <tr className="bg-slate-900 text-white text-[9px] font-black uppercase tracking-wider">
+                          <th className="p-4 w-[280px] border-r border-slate-800">Point de Contrôle / Sécurité</th>
+                          {listChantiers.map((ch, idx) => (
+                            <th key={idx} className="p-4 text-center border-r border-slate-800 last:border-r-0 bg-slate-950">
+                              <span className="block text-slate-400 text-[7px] font-medium uppercase tracking-widest">Chantier</span>
+                              <span className="text-white text-[10px] font-black tracking-tight">{ch}</span>
+                            </th>
+                          ))}
                         </tr>
-                        {sec.items.map((item, iIdx) => (
-                          <tr key={iIdx} className="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
-                            <td className="p-3 font-bold text-gray-500">{audit.chantier || '1328 AC'}</td>
-                            <td className="p-3 font-bold text-slate-800">{item.label}</td>
-                            <td className="p-3">
-                              {item.conforme ? (
-                                <div className="space-y-0.5">
-                                  <span className="inline-flex items-center gap-1 text-[9px] font-black bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md">Conforme</span>
-                                  {item.commentaire && <p className="text-[9px] text-emerald-600 line-clamp-2 italic">{item.commentaire}</p>}
-                                </div>
-                              ) : '-'}
-                            </td>
-                            <td className="p-3">
-                              {!item.conforme ? (
-                                <div className="space-y-0.5">
-                                  <span className="inline-flex items-center gap-1 text-[9px] font-black bg-rose-50 text-rose-700 px-2 py-0.5 rounded-md">Écart Terrain</span>
-                                  {item.commentaire && <p className="text-[9px] text-rose-600 font-bold" style={{ wordBreak: 'break-word' }}>{item.commentaire}</p>}
-                                </div>
-                              ) : '-'}
-                            </td>
-                          </tr>
+                      </thead>
+                      <tbody>
+                        {audit.sections.map((sec, sIdx) => (
+                          <React.Fragment key={sIdx}>
+                            <tr className="bg-slate-100 border-b border-slate-200">
+                              <td colSpan={1 + listChantiers.length} className="p-3 font-black text-[9px] uppercase tracking-widest text-[#0ea5e9] bg-slate-50 font-tech">
+                                {sec.title}
+                              </td>
+                            </tr>
+                            {sec.items.map((item, iIdx) => (
+                              <tr key={iIdx} className="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
+                                <td className="p-4 font-bold text-slate-800 border-r border-slate-100 bg-white">
+                                  {item.label}
+                                </td>
+                                {listChantiers.map((ch, cIdx) => {
+                                  const chStatus = item.chantiersStatuses?.[ch] || { conforme: item.conforme, commentaire: item.commentaire };
+                                  return (
+                                    <td key={cIdx} className="p-4 text-center border-r border-slate-100 last:border-r-0 bg-white min-w-[150px]">
+                                      {chStatus.conforme ? (
+                                        <div className="space-y-1 flex flex-col items-center">
+                                          <span className="inline-flex items-center gap-1 text-[8px] font-black bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md uppercase tracking-wider">
+                                            ✓ Conforme
+                                          </span>
+                                          {chStatus.commentaire && !chStatus.commentaire.startsWith('[') && (
+                                            <p className="text-[9px] text-emerald-600 line-clamp-2 italic font-medium">
+                                              {chStatus.commentaire}
+                                            </p>
+                                          )}
+                                        </div>
+                                      ) : (
+                                        <div className="space-y-1 flex flex-col items-center">
+                                          <span className="inline-flex items-center gap-1 text-[8px] font-black bg-rose-50 text-rose-700 px-2 py-0.5 rounded-md uppercase tracking-wider font-tag font-bold">
+                                            ✗ Écart
+                                          </span>
+                                          {chStatus.commentaire ? (
+                                            <p className="text-[9px] text-rose-600 font-bold max-w-[150px]" style={{ wordBreak: 'break-word' }}>
+                                              {chStatus.commentaire.includes(`[${ch}]:`) 
+                                                ? chStatus.commentaire.replace(`[${ch}]:`, '').trim() 
+                                                : chStatus.commentaire}
+                                            </p>
+                                          ) : (
+                                            <span className="text-[8px] text-rose-350 italic font-bold uppercase tracking-wider">Sans observation</span>
+                                          )}
+                                        </div>
+                                      )}
+                                    </td>
+                                  );
+                                })}
+                              </tr>
+                            ))}
+                          </React.Fragment>
                         ))}
-                      </React.Fragment>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Signature section */}
@@ -1130,7 +1445,7 @@ ${nonConformities.map((item, idx) => {
                   <BrainCircuit className="w-6 h-6 animate-pulse" />
                 </div>
                 <div>
-                  <h4 className="text-sm font-black text-white uppercase tracking-wider">EXPERT HSE SENIOR IA • هيدرومين</h4>
+                  <h4 className="text-sm font-black text-white uppercase tracking-wider">EXPERT HSE SENIOR IA • HYDROMINES</h4>
                   <p className="text-[10px] text-gray-400 font-medium font-tech">Suggestions Techniques & de Remédiation Instantanées</p>
                 </div>
               </div>
@@ -1196,7 +1511,7 @@ ${nonConformities.map((item, idx) => {
           <button 
             type="button"
             onClick={onClose} 
-            className="px-5 py-3.5 bg-gray-650 hover:bg-gray-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest cursor-pointer transition-all"
+            className="px-5 py-3.5 bg-gray-600 hover:bg-gray-550 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest cursor-pointer transition-all"
           >
             Fermer
           </button>
@@ -1206,59 +1521,138 @@ ${nonConformities.map((item, idx) => {
   );
 }
 
-function AuditForm({ onSuccess }: { onSuccess: () => void }) {
-  const [site, setSite] = useState<Site>('SMI');
-  const [secteur, setSeur] = useState<string>('IMITER 1');
-  const [chantier, setChantier] = useState<string>('1328 AC');
-  const [personnes, setPersonnes] = useState<string>('Un mineur et son aide (Mr.Imaghri et Mr.Ouhdi)');
-  const [objet, setObjet] = useState<string>('Contrôle des terrains et sensibilisations');
-  const [travaux, setTravaux] = useState<string>('Forage (relevage des bosses)');
-  const [date, setDate] = useState<string>(new Date().toISOString().slice(0, 16));
-  const [auditeur, setAuditeur] = useState<string>(db.getCurrentUser().name);
-
-  const [sections, setSections] = useState<AuditSection[]>([
-    {
-      title: 'Aérage & Environnement',
-      items: [
-        { label: 'Accès principal Imiter 1 (puit I)', conforme: false, commentaire: "5 Fuites d'eau comprimée de la recette Puit I vers 1328 AC" },
-        { label: 'Ventilateur (Chantier aéré)', conforme: true, commentaire: 'Chantier aéré' },
-        { label: 'Vent-tube (Chantier aéré)', conforme: true, commentaire: 'Chantier aéré' },
-        { label: 'Lutte contre la poussière (arrosage)', conforme: true, commentaire: "Galerie arrosée et bonne connaissance de mineur et son aide sur l'importance d'arrosage" }
-      ]
-    },
-    {
-      title: 'Génie Minier & Soutènement',
-      items: [
-        { label: 'Chute de blocs (Purge)', conforme: true, commentaire: 'Purge suffisante' },
-        { label: 'Carré four (Boulonné)', conforme: false, commentaire: 'Boulonnage à planifier' }
-      ]
-    },
-    {
-      title: 'Matériels & Équipements de Sécurité',
-      items: [
-        { label: 'Équipements de protection individuelle (Lampes, Bottes, Masques, Gants, Casques)', conforme: true, commentaire: 'Nouvelles lampes frontales ok, nouvelles bottes, masques, gants, casques ok sans fissures' },
-        { label: 'Bec à purger', conforme: true, commentaire: 'En bon état' },
-        { label: 'Pince à purger', conforme: true, commentaire: 'Bonne hauteur' },
-        { label: 'État des flexibles', conforme: true, commentaire: 'Flexibles en bon état' },
-        { label: 'Conduites en P.E.H.D', conforme: true, commentaire: 'En bon état' },
-        { label: 'Manchons des conduites d\'air comprimés', conforme: true, commentaire: 'Tous les piquages et manchons protégés par des colliers métalliques' },
-        { label: 'État du perforateur', conforme: true, commentaire: 'Bon fonctionnement' },
-        { label: 'Porteanole et flexible antistatique', conforme: true, commentaire: 'En bon état, F-A : 4M' }
-      ]
-    },
-    {
-      title: 'Risques Généraux',
-      items: [
-        { label: 'Risques liés au glissement', conforme: true, commentaire: 'NON' },
-        { label: 'Risques liés à l\'inondation', conforme: false, commentaire: "5 Fuites d'eau comprimée de la recette Puit I vers 1328 AC" },
-        { label: 'Risques liés à l\'électrisation', conforme: true, commentaire: 'NON' }
-      ]
+// Helper to compile site configuration checklist points into sections
+const compileChecklistToSections = (checklist: ChecklistItemConfig[], testChantiers: string[], sectorName?: string): AuditSection[] => {
+  const categoriesMap: Record<string, ChecklistItemConfig[]> = {};
+  checklist.forEach(item => {
+    if (!categoriesMap[item.category]) {
+      categoriesMap[item.category] = [];
     }
-  ]);
+    categoriesMap[item.category].push(item);
+  });
+
+  return Object.entries(categoriesMap).map(([category, items]) => {
+    return {
+      title: category,
+      items: items.map(item => {
+        const chantiersStatuses: Record<string, { conforme: boolean; commentaire: string }> = {};
+        testChantiers.forEach(ch => {
+          chantiersStatuses[ch] = {
+            conforme: true,
+            commentaire: item.conformeDefault
+          };
+        });
+
+        let labelText = item.label;
+        if (labelText.includes('Accès principal') || labelText.includes('Imiter 1 (puit I)')) {
+          labelText = sectorName ? `Accès principal et cage : ${sectorName}` : 'Accès principal et cage';
+        }
+
+        return {
+          label: labelText,
+          conforme: true,
+          commentaire: item.conformeDefault,
+          chantiersStatuses,
+          conformeDefault: item.conformeDefault,
+          ecartDefault: item.ecartDefault
+        } as any;
+      })
+    };
+  });
+};
+
+function AuditForm({ onSuccess, auditToEdit }: { onSuccess: () => void; auditToEdit?: Audit | null }) {
+  const [site, setSite] = useState<Site>(auditToEdit ? auditToEdit.site : 'SMI');
+  const [secteur, setSecteur] = useState<string>(auditToEdit ? (auditToEdit.secteur || '') : 'IMITER 1');
+  const [chantier, setChantier] = useState<string>(auditToEdit ? (auditToEdit.chantier || '') : '1328 AC, 1203 AC');
+  const [personnes, setPersonnes] = useState<string>(auditToEdit ? (auditToEdit.personnesRencontrees || '') : 'Un mineur et son aide (Mr.Imaghri et Mr.Ouhdi)');
+  const [objet, setObjet] = useState<string>(auditToEdit ? (auditToEdit.objetVisite || '') : 'Contrôle des terrains et sensibilisations');
+  const [travaux, setTravaux] = useState<string>(auditToEdit ? (auditToEdit.typeTravaux || '') : 'Forage (relevage des bosses)');
+  const [date, setDate] = useState<string>(auditToEdit ? auditToEdit.date : new Date().toISOString().slice(0, 16));
+  const [auditeur, setAuditeur] = useState<string>(auditToEdit ? auditToEdit.auditeur : db.getCurrentUser().name);
+  const [poste, setPoste] = useState<string>(auditToEdit ? (auditToEdit.poste || '') : 'Premier Poste');
+
+  const chsSeparated = (chVal: string = chantier) => {
+    return chVal ? chVal.split(',').map(s => s.trim()).filter(Boolean) : ['Chantier principal'];
+  };
+
+  const [sections, setSections] = useState<AuditSection[]>(auditToEdit ? auditToEdit.sections : []);
+
+  const isEdit = !!auditToEdit;
+  const firstMount = useRef(true);
+
+  // 1. Set site defaults
+  useEffect(() => {
+    if (isEdit && firstMount.current) {
+      return;
+    }
+    const config = db.getSiteConfig(site);
+    if (site === 'SMI') {
+      setSecteur('IMITER 1');
+      setChantier('1328 AC, 1203 AC');
+      setPersonnes('Un mineur et son aide (Mr.Imaghri et Mr.Ouhdi)');
+      setObjet('Contrôle des terrains et sensibilisations');
+      setTravaux('Forage (relevage des bosses)');
+    } else {
+      setSecteur(config.secteurs[0] || '');
+      setChantier('Chantier Principal');
+      setPersonnes('');
+      setObjet('Visite de sécurité terrain');
+      setTravaux('Forage / Abattage');
+    }
+  }, [site]);
+
+  // 2. Compute dynamic checklist compilation and keep chantiers in sync
+  useEffect(() => {
+    if (isEdit && firstMount.current) {
+      firstMount.current = false;
+      return;
+    }
+    const config = db.getSiteConfig(site);
+    const activeChs = chsSeparated();
+    const compiled = compileChecklistToSections(config.checklist, activeChs, secteur);
+
+    setSections(prev => {
+      if (!prev || prev.length === 0) return compiled;
+      return compiled.map(newSec => {
+        const matchingPrevSec = prev.find(p => p.title === newSec.title);
+        return {
+          ...newSec,
+          items: newSec.items.map(newItem => {
+            const matchingPrevItem = matchingPrevSec?.items.find(
+              pi => pi.conformeDefault === newItem.conformeDefault && pi.ecartDefault === newItem.ecartDefault
+            );
+
+            const nextStatuses: Record<string, { conforme: boolean; commentaire: string }> = {};
+            activeChs.forEach(ch => {
+              if (matchingPrevItem?.chantiersStatuses?.[ch]) {
+                nextStatuses[ch] = matchingPrevItem.chantiersStatuses[ch];
+              } else {
+                nextStatuses[ch] = {
+                  conforme: true,
+                  commentaire: newItem.conformeDefault || 'Sain et fonctionnel'
+                };
+              }
+            });
+
+            return {
+              ...newItem,
+              chantiersStatuses: nextStatuses
+            };
+          })
+        };
+      });
+    });
+  }, [site, secteur, chantier]);
 
   const toggleItem = (sIdx: number, iIdx: number) => {
     const nextArr = [...sections];
-    nextArr[sIdx].items[iIdx].conforme = !nextArr[sIdx].items[iIdx].conforme;
+    const item = nextArr[sIdx].items[iIdx] as any;
+    const newConforme = !item.conforme;
+    item.conforme = newConforme;
+    item.commentaire = newConforme 
+      ? (item.conformeDefault || 'Conforme') 
+      : (item.ecartDefault || 'Écart');
     setSections(nextArr);
   };
 
@@ -1268,93 +1662,77 @@ function AuditForm({ onSuccess }: { onSuccess: () => void }) {
     setSections(nextArr);
   };
 
-  const loadPreset = (presetType: 'SMI-REAL' | 'GENERIC') => {
-    if (presetType === 'SMI-REAL') {
-      setSite('SMI');
-      setSeur('IMITER 1');
-      setChantier('1328 AC');
+  const loadPreset = () => {
+    const config = db.getSiteConfig(site);
+    const activeChs = chsSeparated();
+    const compiled = compileChecklistToSections(config.checklist, activeChs, secteur);
+    setSections(compiled);
+
+    if (site === 'SMI') {
+      setSecteur('IMITER 1');
+      setChantier('1328 AC, 1203 AC');
       setPersonnes('Un mineur et son aide (Mr.Imaghri et Mr.Ouhdi)');
       setObjet('Contrôle des terrains et sensibilisations');
       setTravaux('Forage (relevage des bosses)');
-      setSections([
-        {
-          title: 'Aérage & Environnement',
-          items: [
-            { label: 'Accès principal Imiter 1 (puit I)', conforme: false, commentaire: "5 Fuites d'eau comprimée de la recette Puit I vers 1328 AC" },
-            { label: 'Ventilateur (Chantier aéré)', conforme: true, commentaire: 'Chantier aéré' },
-            { label: 'Vent-tube (Chantier aéré)', conforme: true, commentaire: 'Chantier aéré' },
-            { label: 'Lutte contre la poussière (arrosage)', conforme: true, commentaire: "Galerie arrosée et bonne connaissance de mineur et son aide sur l'importance d'arrosage" }
-          ]
-        },
-        {
-          title: 'Génie Minier & Soutènement',
-          items: [
-            { label: 'Chute de blocs (Purge)', conforme: true, commentaire: 'Purge suffisante' },
-            { label: 'Carré four (Boulonné)', conforme: false, commentaire: 'Boulonnage à planifier' }
-          ]
-        },
-        {
-          title: 'Matériels & Équipements de Sécurité',
-          items: [
-            { label: 'Équipements de protection individuelle (Lampes, Bottes, Masques, Gants, Casques)', conforme: true, commentaire: 'Nouvelles lampes frontales ok, nouvelles bottes, masques, gants, casques ok sans fissures' },
-            { label: 'Bec à purger', conforme: true, commentaire: 'En bon état' },
-            { label: 'Pince à purger', conforme: true, commentaire: 'Bonne hauteur' },
-            { label: 'État des flexibles', conforme: true, commentaire: 'Flexibles en bon état' },
-            { label: 'Conduites en P.E.H.D', conforme: true, commentaire: 'En bon état' },
-            { label: 'Manchons des conduites d\'air comprimés', conforme: true, commentaire: 'Tous les piquages et manchons protégés par des colliers métalliques' },
-            { label: 'État du perforateur', conforme: true, commentaire: 'Bon fonctionnement' },
-            { label: 'Porteanole et flexible antistatique', conforme: true, commentaire: 'En bon état, F-A : 4M' }
-          ]
-        },
-        {
-          title: 'Risques Généraux',
-          items: [
-            { label: 'Risques liés au glissement', conforme: true, commentaire: 'NON' },
-            { label: 'Risques liés à l\'inondation', conforme: false, commentaire: "5 Fuites d'eau comprimée de la recette Puit I vers 1328 AC" },
-            { label: 'Risques liés à l\'électrisation', conforme: true, commentaire: 'NON' }
-          ]
-        }
-      ]);
     } else {
-      setSections([
-        {
-          title: 'Génie Minier & Soutènement',
-          items: [
-            { label: 'Purge des parois effectuée', conforme: true, commentaire: '' },
-            { label: 'Boulonnage et grillage conformes', conforme: true, commentaire: '' },
-            { label: 'Stabilité générale', conforme: true, commentaire: '' }
-          ]
-        },
-        {
-          title: 'Atmosphère & Ventilation',
-          items: [
-            { label: 'Débit d\'air convenable', conforme: true, commentaire: '' },
-            { label: 'Absence de poches de gaz toxique', conforme: true, commentaire: '' }
-          ]
-        }
-      ]);
+      setSecteur(config.secteurs[0] || '');
+      setChantier('Chantier Principal');
+      setPersonnes('');
+      setObjet('Visite de sécurité terrain');
+      setTravaux('Forage / Abattage');
     }
   };
 
   const handleSave = () => {
-    const totalItems = sections.reduce((acc, s) => acc + s.items.length, 0);
-    const conformeItems = sections.reduce((acc, s) => acc + s.items.filter(i => i.conforme).length, 0);
-    const score = totalItems > 0 ? Math.round((conformeItems / totalItems) * 100) : 100;
+    const activeChantiers = chsSeparated();
+    let totalEvaluated = 0;
+    let totalConforme = 0;
     
-    db.addAudit({
-      id: crypto.randomUUID(),
-      site,
-      secteur: secteur,
-      chantier,
-      personnesRencontrees: personnes,
-      objetVisite: objet,
-      typeTravaux: travaux,
-      date,
-      auditeur,
-      score,
-      sections,
-      synced: false
+    sections.forEach(sec => {
+      sec.items.forEach(item => {
+        activeChantiers.forEach(ch => {
+          totalEvaluated++;
+          const chStatus = item.chantiersStatuses?.[ch] || { conforme: item.conforme };
+          if (chStatus.conforme) {
+            totalConforme++;
+          }
+        });
+      });
     });
+    
+    const score = totalEvaluated > 0 ? Math.round((totalConforme / totalEvaluated) * 100) : 100;
+    
+    if (isEdit && auditToEdit) {
+      db.updateAudit(auditToEdit.id, {
+        site,
+        secteur: secteur,
+        chantier,
+        personnesRencontrees: personnes,
+        objetVisite: objet,
+        typeTravaux: travaux,
+        date,
+        auditeur,
+        score,
+        sections,
+        poste
+      });
+    } else {
+      db.addAudit({
+        id: crypto.randomUUID(),
+        site,
+        secteur: secteur,
+        chantier,
+        personnesRencontrees: personnes,
+        objetVisite: objet,
+        typeTravaux: travaux,
+        date,
+        auditeur,
+        score,
+        sections,
+        synced: false,
+        poste
+      });
+    }
     onSuccess();
   };
 
@@ -1366,8 +1744,12 @@ function AuditForm({ onSuccess }: { onSuccess: () => void }) {
         <div className="flex items-center gap-3">
           <div className="p-4 bg-hydro text-white rounded-2xl shadow-lg"><ShieldCheck className="w-6 h-6" /></div>
           <div>
-            <h3 className="text-xl font-black text-gray-900 tracking-tighter uppercase">Nouvel Audit de Terrain</h3>
-            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Rédaction de rapport de visite de conformité</p>
+            <h3 className="text-xl font-black text-gray-900 tracking-tighter uppercase">
+              {isEdit ? "Modification de l'Audit" : "Nouvel Audit de Terrain"}
+            </h3>
+            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">
+              {isEdit ? `Modification du rapport SMI - Chantier ${auditToEdit?.chantier}` : "Rédaction de rapport de visite de conformité"}
+            </p>
           </div>
         </div>
 
@@ -1375,17 +1757,10 @@ function AuditForm({ onSuccess }: { onSuccess: () => void }) {
         <div className="flex gap-2">
           <button
             type="button"
-            onClick={() => loadPreset('SMI-REAL')}
+            onClick={() => loadPreset()}
             className="px-4 py-2 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer hover:bg-slate-800 transition shadow-sm"
           >
-            <Sparkles className="w-3.5 h-3.5 text-hydro" /> charger Modèle SMI original
-          </button>
-          <button
-            type="button"
-            onClick={() => loadPreset('GENERIC')}
-            className="px-4 py-2 bg-gray-100 text-gray-600 hover:bg-gray-200 rounded-xl text-[10px] font-black uppercase tracking-wider transition cursor-pointer"
-          >
-            Modèle Standard
+            <Sparkles className="w-3.5 h-3.5 text-hydro" /> Recharger le Modèle original
           </button>
         </div>
       </div>
@@ -1405,13 +1780,19 @@ function AuditForm({ onSuccess }: { onSuccess: () => void }) {
         </div>
 
         <div className="space-y-1">
-          <label className="text-[9px] font-black text-gray-400 uppercase ml-1">Secteur Mine (Ex: IMITER 1)</label>
-          <input 
-            type="text" 
-            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-bold text-slate-800" 
+          <label className="text-[9px] font-black text-gray-400 uppercase ml-1">Secteur Mine (Liste des Zones)</label>
+          <select 
+            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-black text-slate-800 uppercase" 
             value={secteur} 
-            onChange={e => setSeur(e.target.value)}
-          />
+            onChange={e => setSecteur(e.target.value)}
+          >
+            {db.getSiteConfig(site).secteurs.map(sec => (
+              <option key={sec} value={sec}>{sec}</option>
+            ))}
+            {db.getSiteConfig(site).secteurs.length === 0 && (
+              <option value="">Aucun secteur configuré</option>
+            )}
+          </select>
         </div>
 
         <div className="space-y-1">
@@ -1422,6 +1803,19 @@ function AuditForm({ onSuccess }: { onSuccess: () => void }) {
             value={chantier} 
             onChange={e => setChantier(e.target.value)}
           />
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-[9px] font-black text-gray-400 uppercase ml-1">Poste de Travail (Équipe)</label>
+          <select 
+            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-black text-slate-800 uppercase" 
+            value={poste} 
+            onChange={e => setPoste(e.target.value)}
+          >
+            <option value="Premier Poste">Premier Poste (Poste 1)</option>
+            <option value="Deuxième Poste">Deuxième Poste (Poste 2)</option>
+            <option value="Troisième Poste">Troisième Poste (Poste 3)</option>
+          </select>
         </div>
 
         <div className="space-y-1">
@@ -1470,44 +1864,156 @@ function AuditForm({ onSuccess }: { onSuccess: () => void }) {
         <h4 className="text-xs font-black text-gray-800 uppercase tracking-widest pl-1 border-l-4 border-hydro ml-1">Grille d'Évaluation Opérationnelle</h4>
         
         <div className="space-y-8">
-           {sections.map((section, sIdx) => (
-             <div key={sIdx} className="space-y-4 bg-slate-50 p-5 rounded-3xl border border-slate-100">
-                <p className="text-[10px] font-black text-hydro uppercase tracking-widest px-1 ml-1">{section.title}</p>
-                <div className="space-y-3">
-                  {section.items.map((item, iIdx) => (
-                    <div 
-                      key={iIdx}
-                      className="bg-white p-4 rounded-2xl border border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-xs"
-                    >
-                      <div className="flex-1 space-y-2">
-                        <span className="text-xs font-bold text-gray-800">{item.label}</span>
-                        <input
-                          type="text"
-                          placeholder="Note/Commentaire (ex: OK, Fuite, Purge suffisante...)"
-                          value={item.commentaire || ''}
-                          onChange={e => updateItemComment(sIdx, iIdx, e.target.value)}
-                          className="w-full bg-gray-50 border border-gray-100 px-3 py-2 rounded-xl text-[10px] font-bold focus:outline-none focus:ring-1 focus:ring-hydro text-slate-800"
-                        />
-                      </div>
-                      
-                      {/* Conforme Toggle Button */}
-                      <button 
-                        type="button"
-                        onClick={() => toggleItem(sIdx, iIdx)}
-                        className={`px-4 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                          item.conforme 
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' 
-                            : 'bg-rose-50 text-rose-700 border border-rose-100'
-                        }`}
-                      >
-                        {item.conforme ? <CheckCircle className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
-                        {item.conforme ? 'Conforme' : 'Écart'}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-             </div>
-           ))}
+           {sections.map((section, sIdx) => {
+             const activeChs = chsSeparated();
+             return (
+              <div key={sIdx} className="space-y-4 bg-slate-50 p-5 rounded-3xl border border-slate-100">
+                 <div className="flex justify-between items-center px-1 ml-1">
+                   <p className="text-[10px] font-black text-hydro uppercase tracking-widest">{section.title}</p>
+                 </div>
+                 
+                 {activeChs.length <= 1 ? (
+                   // Traditional list when only 1 chantier is configured
+                   <div className="space-y-3">
+                     {section.items.map((item, iIdx) => (
+                       <div key={iIdx} className="bg-white p-5 rounded-3xl border border-gray-150/80 flex flex-col sm:flex-row sm:items-center gap-4 shadow-sm pb-5">
+                         <div className="flex-1">
+                           <span className="text-xs font-black text-slate-800 uppercase tracking-tight block mb-2">{item.label}</span>
+                           <input
+                             type="text"
+                             placeholder="Note/Commentaire de visite (OK, Écart, etc.)"
+                             value={item.commentaire || ''}
+                             onChange={e => updateItemComment(sIdx, iIdx, e.target.value)}
+                             className="w-full bg-slate-50 border border-gray-150 rounded-xl px-4 py-3 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-hydro text-slate-800"
+                           />
+                         </div>
+                         <button 
+                           type="button"
+                           onClick={() => toggleItem(sIdx, iIdx)}
+                           className={`px-4 py-3 rounded-xl text-[9px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                             item.conforme 
+                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-100 hover:bg-emerald-100/55' 
+                               : 'bg-rose-50 text-rose-700 border border-rose-100 hover:bg-rose-100/55'
+                           }`}
+                         >
+                           {item.conforme ? <CheckCircle className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
+                           {item.conforme ? 'Conforme' : 'Écart'}
+                         </button>
+                       </div>
+                     ))}
+                   </div>
+                 ) : (
+                   // Responsive HTML Table for Multi-Chantier Column-wise adding layout
+                   <div className="overflow-x-auto border border-gray-150 rounded-3xl bg-white shadow-sm">
+                     <table className="w-full text-left border-collapse">
+                       <thead>
+                         <tr className="bg-slate-100/80 border-b border-gray-200">
+                           <th className="p-4 text-[10px] font-black text-slate-700 uppercase tracking-wider min-w-[260px]">Point de Contrôle</th>
+                           {activeChs.map((ch, idx) => (
+                             <th key={idx} className="p-4 text-[10px] font-black text-rose-700 uppercase tracking-wider text-center min-w-[160px] border-l border-gray-150 bg-rose-50/20">
+                               Chantier : {ch}
+                             </th>
+                           ))}
+                         </tr>
+                       </thead>
+                       <tbody className="divide-y divide-gray-150">
+                         {section.items.map((item, iIdx) => {
+                           return (
+                             <tr key={iIdx} className="hover:bg-slate-50/50 transition">
+                               <td className="p-4 align-middle">
+                                 <div className="text-xs font-black text-slate-800 uppercase tracking-tight">{item.label}</div>
+                               </td>
+                               {activeChs.map((ch, idx) => {
+                                 const chStatus = item.chantiersStatuses?.[ch] || { conforme: true, commentaire: item.conformeDefault || '' };
+                                 const isConforme = chStatus.conforme;
+                                 return (
+                                   <td key={idx} className="p-4 text-center space-y-2 align-middle border-l border-gray-150 bg-slate-50/20">
+                                     <div className="flex justify-center">
+                                       <button
+                                         type="button"
+                                         onClick={() => {
+                                           const nextArr = [...sections];
+                                           const it = nextArr[sIdx].items[iIdx];
+                                           if (!it.chantiersStatuses) it.chantiersStatuses = {};
+                                           if (!it.chantiersStatuses[ch]) {
+                                             it.chantiersStatuses[ch] = { 
+                                               conforme: !isConforme, 
+                                               commentaire: isConforme ? (it.ecartDefault || 'Écart') : (it.conformeDefault || 'Sain et fonctionnel') 
+                                             };
+                                           } else {
+                                             const curMode = it.chantiersStatuses[ch].conforme;
+                                             it.chantiersStatuses[ch].conforme = !curMode;
+                                             it.chantiersStatuses[ch].commentaire = !curMode 
+                                               ? (it.conformeDefault || 'Sain et fonctionnel') 
+                                               : (it.ecartDefault || 'Écart');
+                                           }
+                                           
+                                           // Combined state fallback calculations
+                                           const chList = chsSeparated();
+                                           it.conforme = chList.every(c => it.chantiersStatuses?.[c]?.conforme ?? it.conforme);
+                                           it.commentaire = chList
+                                             .map(c => {
+                                               const cCom = it.chantiersStatuses?.[c]?.commentaire;
+                                               return cCom ? `[${c}]: ${cCom}` : '';
+                                             })
+                                             .filter(Boolean)
+                                             .join(' | ');
+                                           
+                                           setSections(nextArr);
+                                         }}
+                                         className={`px-3 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-wider flex items-center justify-center gap-1 cursor-pointer transition ${
+                                           isConforme
+                                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-100 hover:bg-emerald-100/50'
+                                             : 'bg-rose-50 text-rose-700 border border-rose-100 hover:bg-rose-100/50'
+                                         }`}
+                                       >
+                                         {isConforme ? <CheckCircle className="w-3.5 h-3.5 text-emerald-600" /> : <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />}
+                                         {isConforme ? 'Conforme' : 'Écart'}
+                                       </button>
+                                     </div>
+                                     <div>
+                                       <input
+                                         type="text"
+                                         placeholder="Observations..."
+                                         value={chStatus.commentaire || ''}
+                                         onChange={e => {
+                                           const nextArr = [...sections];
+                                           const it = nextArr[sIdx].items[iIdx];
+                                           if (!it.chantiersStatuses) it.chantiersStatuses = {};
+                                           if (!it.chantiersStatuses[ch]) {
+                                             it.chantiersStatuses[ch] = { conforme: isConforme, commentaire: e.target.value };
+                                           } else {
+                                             it.chantiersStatuses[ch].commentaire = e.target.value;
+                                           }
+                                           
+                                           // Combine comments
+                                           const chList = chsSeparated();
+                                           it.commentaire = chList
+                                             .map(c => {
+                                               const cCom = it.chantiersStatuses?.[c]?.commentaire;
+                                               return cCom ? `[${c}]: ${cCom}` : '';
+                                             })
+                                             .filter(Boolean)
+                                             .join(' | ');
+                                           
+                                           setSections(nextArr);
+                                         }}
+                                         className="w-full max-w-[150px] mx-auto text-center bg-white border border-gray-200 px-2 py-1.5 rounded-xl text-[9.5px] font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-hydro"
+                                       />
+                                     </div>
+                                   </td>
+                                 );
+                               })}
+                             </tr>
+                           );
+                         })}
+                       </tbody>
+                     </table>
+                   </div>
+                 )}
+              </div>
+             );
+           })}
         </div>
       </div>
 
@@ -1516,7 +2022,7 @@ function AuditForm({ onSuccess }: { onSuccess: () => void }) {
         onClick={handleSave} 
         className="w-full py-5 bg-hydro text-white font-black rounded-3xl shadow-xl uppercase tracking-[0.2em] hover:bg-hydro-dark active:scale-95 cursor-pointer transition-all text-xs"
       >
-        Valider et Enregistrer le Rapport de Visite
+        {isEdit ? "Enregistrer les modifications" : "Valider et Enregistrer le Rapport de Visite"}
       </button>
     </div>
   );
@@ -1532,6 +2038,98 @@ function SettingsModule({ user, setUser, onSuccess }: { user: UserProfile, setUs
   
   const [monthToLock, setMonthToLock] = useState(new Date().toISOString().slice(0, 7));
   const [siteHours, setSiteHours] = useState<Record<Site, number>>({ SMI: 0, OUMEJRANE: 0, KOUDIA: 0, OUANSIMI: 0, 'BOU-AZZER': 0 });
+
+  // Site Config variables
+  const [configSite, setConfigSite] = useState<Site>('SMI');
+  const [currentConfig, setCurrentConfig] = useState<SiteConfig>(db.getSiteConfig('SMI'));
+
+  // Sync current config when selected site changes
+  useEffect(() => {
+    setCurrentConfig(db.getSiteConfig(configSite));
+  }, [configSite]);
+
+  // States to add new items
+  const [newSector, setNewSector] = useState('');
+  const [newItemCategory, setNewItemCategory] = useState('Génie Minier & Soutènement');
+  const [newItemLabel, setNewItemLabel] = useState('');
+  const [newItemConforme, setNewItemConforme] = useState('');
+  const [newItemEcart, setNewItemEcart] = useState('');
+
+  // Handlers
+  const handleAddSector = () => {
+    const trimmed = newSector.trim();
+    if (!trimmed) return;
+    if (currentConfig.secteurs.map(s => s.toUpperCase()).includes(trimmed.toUpperCase())) {
+      alert('Ce secteur existe déjà !');
+      return;
+    }
+    const updated: SiteConfig = {
+      ...currentConfig,
+      secteurs: [...currentConfig.secteurs, trimmed]
+    };
+    setCurrentConfig(updated);
+    db.saveSiteConfig(updated);
+    setNewSector('');
+    if (onSuccess) onSuccess(`Secteur "${trimmed}" ajouté avec succès pour ${configSite}`);
+  };
+
+  const handleDeleteSector = (secToDelete: string) => {
+    if (!confirm(`Voulez-vous supprimer le secteur "${secToDelete}" ?`)) return;
+    const updated: SiteConfig = {
+      ...currentConfig,
+      secteurs: currentConfig.secteurs.filter(s => s !== secToDelete)
+    };
+    setCurrentConfig(updated);
+    db.saveSiteConfig(updated);
+    if (onSuccess) onSuccess('Secteur supprimé et sauvegardé');
+  };
+
+  const handleAddChecklistItem = () => {
+    const trimmedLabel = newItemLabel.trim();
+    if (!trimmedLabel) return;
+    const newItem: ChecklistItemConfig = {
+      id: crypto.randomUUID(),
+      category: newItemCategory,
+      label: trimmedLabel,
+      conformeDefault: newItemConforme.trim() || 'Conforme',
+      ecartDefault: newItemEcart.trim() || 'boulonnage à planifier'
+    };
+    const updated: SiteConfig = {
+      ...currentConfig,
+      checklist: [...currentConfig.checklist, newItem]
+    };
+    setCurrentConfig(updated);
+    db.saveSiteConfig(updated);
+    setNewItemLabel('');
+    setNewItemConforme('');
+    setNewItemEcart('');
+    if (onSuccess) onSuccess('Point de contrôle ajouté et sauvegardé');
+  };
+
+  const handleUpdateChecklistItem = (id: string, field: 'label' | 'conformeDefault' | 'ecartDefault' | 'category', value: string) => {
+    const updated: SiteConfig = {
+      ...currentConfig,
+      checklist: currentConfig.checklist.map(item => {
+        if (item.id === id) {
+          return { ...item, [field]: value };
+        }
+        return item;
+      })
+    };
+    setCurrentConfig(updated);
+    db.saveSiteConfig(updated);
+  };
+
+  const handleDeleteChecklistItem = (idToDelete: string) => {
+    if (!confirm('Voulez-vous supprimer ce point de contrôle ?')) return;
+    const updated: SiteConfig = {
+      ...currentConfig,
+      checklist: currentConfig.checklist.filter(item => item.id !== idToDelete)
+    };
+    setCurrentConfig(updated);
+    db.saveSiteConfig(updated);
+    if (onSuccess) onSuccess('Point de contrôle supprimé');
+  };
 
   const refresh = () => {
     setStats(db.getStatsHeures());
@@ -1618,12 +2216,34 @@ function SettingsModule({ user, setUser, onSuccess }: { user: UserProfile, setUs
                {name.split(' ').map(n => n[0]).join('')}
             </div>
             <div className="flex-1 space-y-4">
-               <input value={name} onChange={e => setName(e.target.value)} className="w-full bg-slate-50 border-transparent rounded-xl px-4 py-3 text-xs font-black" placeholder="NOM COMPLET" />
-               <select value={site} onChange={e => setSite(e.target.value as any)} className="w-full bg-slate-50 border-transparent rounded-xl px-4 py-3 text-[10px] font-black uppercase">
-                 <option value="TOUS">TOUS LES SITES</option>
-                 {SITES.map(s => <option key={s} value={s}>{s}</option>)}
-               </select>
-               <button onClick={() => setUser({ ...user, name, site: site as any })} className="w-full py-2.5 bg-hydro text-white text-[9px] font-black uppercase tracking-widest rounded-xl">Mettre à jour profil</button>
+               <div className="space-y-1">
+                 <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Nom complet</label>
+                 <input value={name} onChange={e => setName(e.target.value)} className="w-full bg-slate-50 border-transparent rounded-xl px-4 py-3 text-xs font-black" placeholder="NOM COMPLET" />
+               </div>
+               <div className="space-y-1">
+                 <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Rôle HSE</label>
+                 <select value={role} onChange={e => setRole(e.target.value as any)} className="w-full bg-slate-50 border-transparent rounded-xl px-4 py-3 text-[10px] font-black uppercase">
+                   <option value="ADMIN_HSE">ADMINISTRATEUR HSE (YAHYA OUZRIROU)</option>
+                   <option value="CHEF_SITE">CHEF DE SITE</option>
+                   <option value="INSPECTEUR">ANIMATEUR HSE / INSPECTEUR</option>
+                 </select>
+               </div>
+               <div className="space-y-1">
+                 <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Affectation Site</label>
+                 <select value={site} onChange={e => setSite(e.target.value as any)} className="w-full bg-slate-50 border-transparent rounded-xl px-4 py-3 text-[10px] font-black uppercase">
+                   <option value="TOUS">TOUS LES SITES</option>
+                   {SITES.map(s => <option key={s} value={s}>{s}</option>)}
+                 </select>
+               </div>
+               <button 
+                 onClick={() => {
+                   setUser({ ...user, name, role, site: site as any });
+                   if (onSuccess) onSuccess("Profil mis à jour : " + name + " (" + role + ")");
+                 }} 
+                 className="w-full py-2.5 bg-hydro hover:bg-slate-800 text-white text-[9px] font-black uppercase tracking-widest rounded-xl transition-all cursor-pointer"
+               >
+                 Mettre à jour le profil
+               </button>
             </div>
          </div>
       </div>
@@ -1665,6 +2285,213 @@ function SettingsModule({ user, setUser, onSuccess }: { user: UserProfile, setUs
               <ShieldCheck className="w-4 h-4" /> {db.isMonthLocked(monthToLock + '-01') ? 'MOIS CLÔTURÉ' : 'CLÔTURER MOIS'}
             </button>
          </div>
+      </div>
+
+      {/* Dynamic Sectors and Checklists Config Panel */}
+      <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-8">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-50 pb-5">
+          <div className="space-y-1">
+            <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+              <Settings className="w-3.5 h-3.5 text-mines" /> Paramétrage des Visites de Terrains
+            </h3>
+            <p className="text-xs font-black text-slate-800 uppercase tracking-tight">Zones de travail & Points de contrôle critiques</p>
+          </div>
+          
+          {/* Site tabs selector */}
+          <div className="flex flex-wrap gap-1 bg-slate-50 p-1.5 rounded-2xl border border-slate-100">
+            {SITES.map(s => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setConfigSite(s)}
+                className={`px-4 py-2 text-[9px] font-black uppercase tracking-wider rounded-xl transition ${
+                  configSite === s
+                    ? 'bg-slate-900 text-white shadow-sm'
+                    : 'text-slate-500 hover:text-slate-900 hover:bg-slate-200/50'
+                }`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Secteurs (Zones) Area */}
+        <div className="space-y-4">
+          <h4 className="text-[10px] font-black text-mines uppercase tracking-wider flex items-center gap-2 px-1">
+            <MapPin className="w-3 h-3" /> Secteurs de la Mine ({configSite})
+          </h4>
+          
+          <div className="flex flex-wrap gap-2">
+            {currentConfig.secteurs.map((sec, idx) => (
+              <span
+                key={idx}
+                className="inline-flex items-center gap-2 px-3 py-1.5 bg-slate-100 text-slate-700 rounded-xl text-[10px] font-bold uppercase transition hover:bg-rose-50 hover:text-rose-600 cursor-pointer group"
+                onClick={() => handleDeleteSector(sec)}
+                title="Cliquer pour supprimer"
+              >
+                {sec}
+                <Trash2 className="w-3.5 h-3.5 text-slate-400 group-hover:text-rose-500" />
+              </span>
+            ))}
+            {currentConfig.secteurs.length === 0 && (
+              <p className="text-[10px] text-slate-400 font-bold uppercase italic p-1">Aucun secteur configuré pour ce chantier</p>
+            )}
+          </div>
+
+          <div className="flex gap-2 max-w-md pt-1">
+            <input
+              type="text"
+              placeholder="Ex: IMITER 2, IMITER EST..."
+              value={newSector}
+              onChange={e => setNewSector(e.target.value)}
+              className="flex-1 bg-slate-50 border border-slate-150 rounded-xl px-4 py-2.5 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-mines text-slate-800"
+            />
+            <button
+              onClick={handleAddSector}
+              className="px-4 py-2.5 bg-slate-800 text-white text-[9px] font-black uppercase tracking-wider rounded-xl flex items-center gap-1.5 hover:bg-slate-900 active:scale-95 transition"
+            >
+              <Plus className="w-3.5 h-3.5" /> Ajouter
+            </button>
+          </div>
+        </div>
+
+        {/* Checklists Area */}
+        <div className="space-y-6 pt-4 border-t border-slate-50">
+          <h4 className="text-[10px] font-black text-mines uppercase tracking-wider flex items-center gap-2 px-1">
+            <CheckCircle className="w-3 h-3" /> Grille de Contrôle ({configSite})
+          </h4>
+
+          {/* Checklist Items list inline-editable */}
+          <div className="space-y-4">
+            {/* Group checklist by categories */}
+            {['Aérage & Environnement', 'Génie Minier & Soutènement', 'Matériels & Équipements de Sécurité', 'Risques Généraux'].map(cat => {
+              const catItems = currentConfig.checklist.filter(item => item.category === cat);
+              return (
+                <div key={cat} className="space-y-2 bg-slate-50/70 p-4 rounded-3xl border border-slate-100">
+                  <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest pl-1">{cat}</p>
+                  
+                  <div className="space-y-2">
+                    {catItems.map(item => (
+                      <div
+                        key={item.id}
+                        className="bg-white p-3 rounded-2xl border border-slate-150 flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
+                      >
+                        {/* Point Label */}
+                        <div className="flex-1 min-w-[200px]">
+                          <input
+                            type="text"
+                            value={item.label}
+                            onChange={e => handleUpdateChecklistItem(item.id, 'label', e.target.value)}
+                            className="w-full bg-transparent border-b border-transparent hover:border-slate-200 focus:border-slate-400 focus:outline-none text-xs font-black text-slate-800 uppercase"
+                          />
+                        </div>
+
+                        {/* Default comments */}
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <div className="flex items-center gap-1 bg-emerald-50 px-2.5 py-1 rounded-xl">
+                            <span className="text-[8px] font-black text-emerald-600 uppercase">OUI:</span>
+                            <input
+                              type="text"
+                              value={item.conformeDefault}
+                              onChange={e => handleUpdateChecklistItem(item.id, 'conformeDefault', e.target.value)}
+                              className="bg-transparent border-0 focus:ring-0 p-0 text-[10px] font-bold text-emerald-800 w-28 placeholder-emerald-400/60"
+                              placeholder="Conforme"
+                            />
+                          </div>
+
+                          <div className="flex items-center gap-1 bg-red-50 px-2.5 py-1 rounded-xl">
+                            <span className="text-[8px] font-black text-red-600 uppercase">NON:</span>
+                            <input
+                              type="text"
+                              value={item.ecartDefault}
+                              onChange={e => handleUpdateChecklistItem(item.id, 'ecartDefault', e.target.value)}
+                              className="bg-transparent border-0 focus:ring-0 p-0 text-[10px] font-bold text-red-800 w-28 placeholder-red-400/60"
+                              placeholder="Écart"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Actions */}
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteChecklistItem(item.id)}
+                          className="p-2 text-slate-400 hover:text-red-600 transition self-center"
+                          title="Supprimer ce point"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                    {catItems.length === 0 && (
+                      <p className="text-[9px] text-slate-400 italic pl-1">Aucun point de contrôle pour cette catégorie</p>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Form to add point */}
+          <div className="bg-slate-50/70 p-5 rounded-[2rem] border border-slate-100 space-y-4">
+            <p className="text-[9px] font-black text-slate-500 uppercase tracking-wider">Ajouter un nouveau point de contrôle</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-[8px] font-black text-slate-400 uppercase pl-1">Libellé / Point de contrôle</label>
+                <input
+                  type="text"
+                  placeholder="Ex: Carré four boulonné"
+                  value={newItemLabel}
+                  onChange={e => setNewItemLabel(e.target.value)}
+                  className="w-full bg-white border border-slate-150 rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[8px] font-black text-slate-400 uppercase pl-1">Catégorie</label>
+                <select
+                  value={newItemCategory}
+                  onChange={e => setNewItemCategory(e.target.value)}
+                  className="w-full bg-white border border-slate-150 rounded-xl px-3.5 py-2 text-xs font-black uppercase"
+                >
+                  <option value="Aérage & Environnement">Aérage & Environnement</option>
+                  <option value="Génie Minier & Soutènement">Génie Minier & Soutènement</option>
+                  <option value="Matériels & Équipements de Sécurité">Matériels & Équipements de Sécurité</option>
+                  <option value="Risques Généraux">Risques Généraux</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[8px] font-black text-emerald-600 uppercase pl-1">Texte automatique si OUI (Conforme)</label>
+                <input
+                  type="text"
+                  placeholder="Ex: Boulonné"
+                  value={newItemConforme}
+                  onChange={e => setNewItemConforme(e.target.value)}
+                  className="w-full bg-white border border-slate-150 rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[8px] font-black text-red-600 uppercase pl-1">Texte automatique si NON (Écart)</label>
+                <input
+                  type="text"
+                  placeholder="Ex: Boulonnage à planifier"
+                  value={newItemEcart}
+                  onChange={e => setNewItemEcart(e.target.value)}
+                  className="w-full bg-white border border-slate-150 rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <button
+              onClick={handleAddChecklistItem}
+              className="px-4 py-2 bg-slate-800 text-white text-[9px] font-black uppercase tracking-wider rounded-xl hover:bg-slate-900 transition flex items-center gap-1"
+            >
+              <Plus className="w-3.5 h-3.5" /> Enregistrer ce point de contrôle
+            </button>
+          </div>
+        </div>
       </div>
 
       <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">

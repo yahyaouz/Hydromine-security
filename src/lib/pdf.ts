@@ -2,61 +2,267 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Sensibilisation, Evenement, Site, Avertissement, Audit, Anomaly, StatsHeures, PlanAction, LegalReference } from '../types';
 
+const getSidebarLogoBase64 = (): string => {
+  if (typeof document !== 'undefined') {
+    const img = document.querySelector('img[src="/logo.png"]') as HTMLImageElement;
+    if (img && img.complete) {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || img.width || 128;
+        canvas.height = img.naturalHeight || img.height || 128;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0);
+          return canvas.toDataURL('image/png');
+        }
+      } catch (e) {
+        console.warn("Failed to extract logo.png canvas", e);
+      }
+    }
+  }
+  return '';
+};
+
 const addHeader = (doc: jsPDF, title: string, isFirstPage: boolean = true) => {
-  // Professional Brand Header (White Background as requested)
+  // Professional Brand Header (White Background as requested by user - No Arabic text)
+  const headerHeight = isFirstPage ? 55 : 30;
   doc.setFillColor(255, 255, 255);
-  doc.rect(0, 0, 210, 45, 'F');
+  doc.rect(0, 0, 210, headerHeight, 'F');
   
   if (isFirstPage) {
-    // HydroMine Branding - Only on first page
+    // 1. Sidebar Logo.png Integration with perfect quality (taller vertical aspect ratio)
+    const logoBase64 = getSidebarLogoBase64();
+    if (logoBase64) {
+      doc.addImage(logoBase64, 'PNG', 14, 6, 12.5, 18);
+    } else {
+      // Fallback elegant vector identifier
+      doc.setDrawColor(14, 165, 233);
+      doc.setFillColor(14, 165, 233);
+      doc.circle(20.25, 15, 6, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(255, 255, 255);
+      doc.text('H', 20.25, 15, { align: 'center', baseline: 'middle' });
+    }
+    
+    // 2. High Resolution branding typography next to sidebar logo
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(28);
+    doc.setFontSize(18);
     doc.setTextColor(14, 165, 233); // Sky Blue (Hydro)
-    doc.text('HYDRO', 14, 25);
+    doc.text('HYDRO', 30, 16);
+    const hydroW = doc.getTextWidth('HYDRO');
     doc.setTextColor(153, 27, 27); // Dark Red (Mines)
-    doc.text('MINE', 55, 25);
+    doc.text('MINES', 30 + hydroW + 0.8, 16);
     
-    // Arabic Branding (Rule 4)
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(22);
-    doc.setTextColor(30, 41, 59);
-    doc.text('هيدرومين', 170, 25, { align: 'right' });
+    doc.setFontSize(7.5);
+    doc.setTextColor(71, 85, 105); // Slate 600
+    doc.text('SÉCURITÉ & EXCELLENCE OPÉRATIONNELLE', 30, 21);
     
-    doc.setFontSize(9);
-    doc.setTextColor(100, 116, 139); // Slate 500
-    doc.text('Mines - eau - environnement', 14, 34);
-    
+    // 3. Double Slogan block with engagement paragraph reflecting client needs
     doc.setFont('helvetica', 'italic');
-    doc.setFontSize(8);
+    doc.setFontSize(7.5);
     doc.setTextColor(71, 85, 105);
     const slogan = "L'intégrité de nos collaborateurs et la préservation de l'environnement constituent le socle de notre performance opérationnelle.";
-    doc.text(doc.splitTextToSize(slogan, 100), 105, 22);
+    doc.text(doc.splitTextToSize(slogan, 182), 14, 28);
+    
+    doc.setFont('helvetica', 'bolditalic');
+    doc.setFontSize(7.5);
+    doc.setTextColor(14, 165, 233); // Hydro Blue
+    const commitment = "La sécurité est le respect de soi et des autres, et la responsabilité de tous. L'engagement d'HydroMines envers le \"Zéro Accident\" guide chacune de nos actions de prévention au quotidien.";
+    doc.text(doc.splitTextToSize(commitment, 182), 14, 34);
+    
+    // Line underneath the slogans
+    doc.setDrawColor(226, 232, 240); // Slate 200
+    doc.setLineWidth(0.5);
+    doc.line(14, 41, 196, 41);
   } else {
-    // Mini Logo / Reference for other pages
+    // Mini Logo / Reference for downstream pages (taller ratio)
+    const logoBase64 = getSidebarLogoBase64();
+    if (logoBase64) {
+      doc.addImage(logoBase64, 'PNG', 14, 4.5, 7.5, 11);
+    }
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10);
+    doc.setFontSize(9);
     doc.setTextColor(14, 165, 233);
-    doc.text('HYDRO', 14, 20);
+    doc.text('HYDRO', 25.5, 11.5);
+    const hydroW = doc.getTextWidth('HYDRO');
     doc.setTextColor(153, 27, 27);
-    doc.text('MINE', 29, 20);
+    doc.text('MINES', 25.5 + hydroW + 0.8, 11.5);
+    
+    doc.setFontSize(6.5);
+    doc.setTextColor(148, 163, 184);
+    doc.text('Performance HSE & Terrain', 25.5, 15);
+  }
+  
+  // Placement of Document Title
+  const titleY = isFirstPage ? 47 : 22;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(30, 41, 59);
+  doc.text(title.toUpperCase(), 14, titleY);
+  
+  // Decorative line below Document Title
+  const lineY = isFirstPage ? 50 : 25;
+  doc.setDrawColor(14, 165, 233);
+  doc.setLineWidth(1.5);
+  doc.line(14, lineY, 60, lineY);
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.5);
+  doc.line(60, lineY, 196, lineY);
+};
+
+const addAuditHeader = (doc: jsPDF, title: string, isFirstPage: boolean, isLandscape: boolean) => {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const headerHeight = isFirstPage ? 42 : 24;
+  doc.setFillColor(255, 255, 255);
+  doc.rect(0, 0, pageWidth, headerHeight, 'F');
+  
+  if (isFirstPage) {
+    // 1. Sidebar Logo.png Integration with perfect quality and prominent size (perfectly proportioned taller ratio)
+    const logoBase64 = getSidebarLogoBase64();
+    if (logoBase64) {
+      doc.addImage(logoBase64, 'PNG', 14, 4, 15.5, 22.5); // Elegant taller proportioned logo
+    } else {
+      // Fallback elegant vector identifier
+      doc.setDrawColor(14, 165, 233);
+      doc.setFillColor(14, 165, 233);
+      doc.circle(21.75, 15, 8, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.setTextColor(255, 255, 255);
+      doc.text('H', 21.75, 15, { align: 'center', baseline: 'middle' });
+    }
+    
+    // 2. High Resolution branding typography next to sidebar logo
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(22);
+    doc.setTextColor(14, 165, 233); // Sky Blue (Hydro)
+    doc.text('HYDRO', 33.5, 14);
+    const hydroW = doc.getTextWidth('HYDRO');
+    doc.setTextColor(153, 27, 27); // Dark Red (Mines)
+    doc.text('MINES', 33.5 + hydroW + 0.8, 14);
+    
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(71, 85, 105); // Slate 600
+    doc.text('SÉCURITÉ INFRASTRUCTURES & MINES EN PROFONDEUR', 33.5, 19);
+    
+    // 3. Dual Slogan block & Executive commitment block (No Arabic text)
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(7.5);
+    doc.setTextColor(71, 85, 105);
+    const slogan = "L'intégrité de nos collaborateurs et la préservation de l'environnement constituent le socle de notre performance opérationnelle.";
+    doc.text(doc.splitTextToSize(slogan, pageWidth - 28), 14, 27);
+    
+    doc.setFont('helvetica', 'bolditalic');
+    doc.setFontSize(7.5);
+    doc.setTextColor(14, 165, 233); // Hydro Blue
+    const commitment = "La sécurité est le respect de soi et des autres, et la responsabilité de tous. L'engagement d'HydroMines envers le \"Zéro Accident\" guide chacune de nos actions de prévention au quotidien.";
+    doc.text(doc.splitTextToSize(commitment, pageWidth - 28), 14, 32);
+    
+    // Line underneath the slogans
+    doc.setDrawColor(226, 232, 240); // Slate 200
+    doc.setLineWidth(0.5);
+    doc.line(14, 37, pageWidth - 14, 37);
+  } else {
+    // Mini Logo / Reference for downstream pages
+    const logoBase64 = getSidebarLogoBase64();
+    if (logoBase64) {
+      doc.addImage(logoBase64, 'PNG', 14, 4, 8, 11.5);
+    }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(14, 165, 233);
+    doc.text('HYDRO', 25.5, 9);
+    const hydroW = doc.getTextWidth('HYDRO');
+    doc.setTextColor(153, 27, 27);
+    doc.text('MINES', 25.5 + hydroW + 0.8, 9);
     
     doc.setFontSize(7);
     doc.setTextColor(148, 163, 184);
-    doc.text('Mines - eau - environnement', 14, 25);
+    doc.text('Rapport de Visite Terrain', 25.5, 13);
   }
   
+  // Placement of Document Title
+  const titleY = isFirstPage ? 43 : 19;
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(16);
+  doc.setFontSize(11);
   doc.setTextColor(30, 41, 59);
-  doc.text(title.toUpperCase(), 14, 55);
+  doc.text(title.toUpperCase(), 14, titleY);
   
-  // Decorative line
+  // Optional subtitle
+  if (isFirstPage) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text("Document de contrôle officiel d'inspection HSE - HydroMines Group", 14, 46);
+  }
+  
+  // Decorative line below Document Title
+  const lineY = isFirstPage ? 48 : 21;
   doc.setDrawColor(14, 165, 233);
   doc.setLineWidth(1.5);
-  doc.line(14, 60, 60, 60);
+  doc.line(14, lineY, 60, lineY);
   doc.setDrawColor(226, 232, 240);
   doc.setLineWidth(0.5);
-  doc.line(60, 60, 196, 60);
+  doc.line(60, lineY, pageWidth - 14, lineY);
+};
+
+const addAuditWatermark = (doc: jsPDF, isLandscape: boolean) => {
+  const pageCount = (doc as any).getNumberOfPages();
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    
+    doc.saveGraphicsState();
+    try {
+      // @ts-ignore
+      const gState = new doc.GState({ opacity: 0.035 });
+      doc.setGState(gState);
+    } catch (e) {
+      // Fallback if GState not supported in environment
+    }
+    
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(isLandscape ? 95 : 75);
+    doc.setTextColor(148, 163, 184); // Perfect silver gray
+    
+    doc.text('HYDROMINES', pageWidth / 2, pageHeight / 2, {
+      align: 'center',
+      angle: isLandscape ? 30 : 45
+    });
+    
+    doc.restoreGraphicsState();
+  }
+};
+
+const addAuditFooterAndPagination = (doc: jsPDF, rapportNo: string) => {
+  const pageCount = (doc as any).getNumberOfPages();
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    
+    // Thin stroke above footer
+    doc.setDrawColor(241, 245, 249);
+    doc.setLineWidth(0.5);
+    doc.line(14, pageHeight - 12, pageWidth - 14, pageHeight - 12);
+    
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(148, 163, 184); // Slate 400
+    
+    // Left
+    doc.text('HydroMines | Rapport de Visite Terrain', 14, pageHeight - 7);
+    
+    // Center
+    doc.text(rapportNo, pageWidth / 2, pageHeight - 7, { align: 'center' });
+    
+    // Right
+    doc.text(`Page ${i}/${pageCount}`, pageWidth - 14, pageHeight - 7, { align: 'right' });
+  }
 };
 
 export const generateMonthlyHSEReport = (
@@ -331,76 +537,302 @@ export const generateMonthlyHSEReport = (
 };
 
 export const generateAuditPDF = (data: Audit) => {
-  const doc = new jsPDF();
-  addHeader(doc, `Visite effectué par l’animateur de sécurité`, true);
+  const listChantiers = data.chantier
+    ? data.chantier.split(',').map(s => s.trim()).filter(Boolean)
+    : ['Chantier principal'];
   
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  
-  const metadata = [
-    ['Animateur :', data.auditeur],
-    ['Secteur :', data.secteur || 'SMI - Fond de Mine'],
-    ['Chantiers :', data.chantier || 'Tout Site'],
-    ['Personnes rencontrées :', data.personnesRencontrees || 'Équipe de poste'],
-    ['Objet de visite :', data.objetVisite || 'Audit de Conformité et Sensibilisation'],
-    ['Type de travaux :', data.typeTravaux || 'Opérations minières']
-  ];
-  
-  autoTable(doc, {
-    startY: 65,
-    body: metadata,
-    theme: 'plain',
-    styles: { fontSize: 8.5, cellPadding: 1.5, textColor: [30, 41, 59] },
-    columnStyles: {
-      0: { fontStyle: 'bold', cellWidth: 45 },
-      1: { fontStyle: 'normal' }
-    }
+  const isLandscape = listChantiers.length >= 4;
+  const doc = new jsPDF({
+    orientation: isLandscape ? 'landscape' : 'portrait',
+    unit: 'mm',
+    format: 'a4'
   });
-
-  let currentY = (doc as any).lastAutoTable.finalY + 8;
   
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.text('Etat des chantiers :', 14, currentY);
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
   
-  currentY += 4;
+  // 1. Calculate ratios for Executive Summary
+  let totalPointsControlled = 0;
+  let conformeCount = 0;
+  let nonConformeCount = 0;
   
-  const tableRows: any[] = [];
-  data.sections.forEach(section => {
-    tableRows.push([
-      { content: section.title, colSpan: 4, styles: { fillColor: [248, 250, 252], fontStyle: 'bold', textColor: [15, 23, 42], fontSize: 8.5 } }
-    ]);
-    
-    section.items.forEach(item => {
-      const ouiValue = item.conforme ? (item.commentaire || 'OUI') : '';
-      const nonValue = !item.conforme ? (item.commentaire || 'NON') : '';
-      tableRows.push([
-        data.chantier || 'Chantier',
-        item.label,
-        ouiValue,
-        nonValue
-      ]);
+  data.sections.forEach(sec => {
+    sec.items.forEach(item => {
+      listChantiers.forEach(ch => {
+        totalPointsControlled++;
+        const chStatus = item.chantiersStatuses?.[ch] || { conforme: item.conforme };
+        if (chStatus.conforme) {
+          conformeCount++;
+        } else {
+          nonConformeCount++;
+        }
+      });
     });
   });
   
+  const globalComplianceRate = totalPointsControlled > 0
+    ? Math.round((conformeCount / totalPointsControlled) * 100)
+    : 100;
+  
+  // 2. Draw Fiche d'Inspection Background Card (y = 52 to y = 92)
+  doc.setFillColor(248, 250, 252); // soft slate 50
+  doc.setDrawColor(226, 232, 240); // slate 200
+  doc.rect(14, 52, pageWidth - 28, 40, 'FD');
+  
+  // Metadata text
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(30, 41, 59);
+  
+  // Left Column (x = 18)
+  doc.text('INFORMATIONS HSE DE TERRAIN', 18, 57);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Animateur : ${data.auditeur}`, 18, 62);
+  doc.text(`Secteur : ${data.secteur || 'SMI - Fond de Mine'}`, 18, 66);
+  doc.text(`Chantiers : ${data.chantier || 'Tout site'}`, 18, 70);
+  doc.text(`Travaux : ${data.typeTravaux || 'Opérations de production/soutènement'}`, 18, 74);
+  
+  // Right Column (x = pageWidth / 2 + 10)
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(30, 41, 59);
+  let midX = pageWidth / 2 + 10;
+  doc.text('DÉTAILS OPÉRATIONNELS', midX, 57);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  const dateObj = data.date ? new Date(data.date) : null;
+  const formattedDate = dateObj && !isNaN(dateObj.getTime())
+    ? `${dateObj.toLocaleDateString('fr-FR')} à ${dateObj.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+    : (data.date || 'Non renseignée');
+  doc.text(`Date de Visite : ${formattedDate}`, midX, 62);
+  doc.text(`Poste de Travail : ${data.poste || 'Premier Poste'}`, midX, 66);
+  doc.text(`Objet : ${data.objetVisite || 'Visite de terrain d\'inspection'}`, midX, 70);
+  doc.text(`Personnes : ${data.personnesRencontrees || 'Équipe de poste'}`, midX, 74);
+  
+  // 3. Draw Summary cards on page 1 (under y=96)
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(14, 165, 233);
+  doc.text('I. RAPPORT EXÉCUTIF & SÉCURITÉ GLOBALE', 14, 98);
+  
+  const cardW = (pageWidth - 28 - 10) / 2;
+  const card1X = 14;
+  const card2X = 14 + cardW + 10;
+  const cardY = 104;
+  const cardH = 34;
+  
+  // Draw card backgrounds
+  doc.setFillColor(252, 253, 254);
+  doc.setDrawColor(241, 245, 249);
+  doc.rect(card1X, cardY, cardW, cardH, 'FD');
+  doc.rect(card2X, cardY, cardW, cardH, 'FD');
+  
+  // Fill Card 1 with text
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(30, 41, 59);
+  doc.text('RATIOS DE CONFORMITÉ TERRAIN', card1X + 4, cardY + 5);
+  
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text(`- Chantiers inspectés : ${listChantiers.length}`, card1X + 4, cardY + 12);
+  doc.text(`- Points contrôlés : ${totalPointsControlled}`, card1X + 4, cardY + 17);
+  doc.text(`- Points conformes (OUI) : ${conformeCount}`, card1X + 4, cardY + 22);
+  doc.text(`- Points non-conformes (NON) : ${nonConformeCount}`, card1X + 4, cardY + 27);
+  doc.text(`- Taux de conformité global : ${globalComplianceRate}%`, card1X + 4, cardY + 31);
+  
+  // Compute risk indicators
+  let riskText = 'Risque Faible';
+  let riskDesc = 'Situation maîtrisée & sécurisée';
+  let riskColor = [22, 163, 74]; // Emerald 600
+  
+  if (globalComplianceRate < 70) {
+    riskText = 'Risque Élevé';
+    riskDesc = 'Actions correctives obligatoires immédiates';
+    riskColor = [220, 38, 38]; // Red 600
+  } else if (globalComplianceRate < 90) {
+    riskText = 'Risque Moyen';
+    riskDesc = 'Vigilance terrain et corrections planifiées';
+    riskColor = [217, 119, 6]; // Amber 600
+  }
+  
+  let complianceText = '100% Conforme';
+  let complianceDesc = 'Aucun écart relevé sur cette visite';
+  let complianceColor = [22, 163, 74];
+  
+  if (globalComplianceRate < 100) {
+    if (nonConformeCount > 3) {
+      complianceText = 'Non-conformités critiques';
+      complianceDesc = 'Écarts pénalisants nécessitant un plan CAPA';
+      complianceColor = [220, 38, 38];
+    } else {
+      complianceText = 'Quelques écarts relevés';
+      complianceDesc = 'Points avec déviations mineures à corriger';
+      complianceColor = [217, 119, 6];
+    }
+  }
+  
+  // Fill Card 2 with text
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(30, 41, 59);
+  doc.text('ÉVALUATION SYNTHÉTIQUE DES RISQUES', card2X + 4, cardY + 5);
+  
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text('Indicateur de Risque Global :', card2X + 4, cardY + 11);
+  
+  // High-precision vector state circles replacing broken emojis
+  doc.setFillColor(riskColor[0], riskColor[1], riskColor[2]);
+  doc.circle(card2X + 6, cardY + 14.5, 1.4, 'F');
+  
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(riskColor[0], riskColor[1], riskColor[2]);
+  doc.text(riskText.toUpperCase(), card2X + 9, cardY + 15.5);
+  
+  doc.setFont('helvetica', 'italic');
+  doc.setFontSize(7);
+  doc.setTextColor(148, 163, 184);
+  doc.text(riskDesc, card2X + 4, cardY + 19.5);
+  
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text('Statut de Conformité :', card2X + 4, cardY + 24);
+  
+  // High-precision vector state circles replacing broken emojis
+  doc.setFillColor(complianceColor[0], complianceColor[1], complianceColor[2]);
+  doc.circle(card2X + 6, cardY + 27, 1.4, 'F');
+  
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(complianceColor[0], complianceColor[1], complianceColor[2]);
+  doc.text(complianceText.toUpperCase(), card2X + 9, cardY + 28);
+  
+  doc.setFont('helvetica', 'italic');
+  doc.setFontSize(7);
+  doc.setTextColor(148, 163, 184);
+  doc.text(complianceDesc, card2X + 4, cardY + 31.5);
+  
+  // 4. Modernised Checkpoints Table
+  const tableStartY = 144;
+  
+  const headCols = ['Point de Contrôle / Sécurité', ...listChantiers.map(ch => ch.toUpperCase())];
+  const tableRows: any[] = [];
+  
+  data.sections.forEach(section => {
+    tableRows.push([
+      { 
+        content: section.title.toUpperCase(), 
+        colSpan: headCols.length, 
+        styles: { 
+          fillColor: [30, 41, 59], // Slate 800
+          textColor: [255, 255, 255], 
+          fontStyle: 'bold',
+          fontSize: 8.5,
+          halign: 'left',
+          cellPadding: 3
+        } 
+      }
+    ]);
+    
+    section.items.forEach(item => {
+      let displayLabel = item.label;
+      if (displayLabel.includes('Accès principal') || displayLabel.includes('Imiter 1 (puit I)')) {
+        displayLabel = data.secteur ? `Accès principal et cage : ${data.secteur}` : 'Accès principal et cage';
+      }
+      const rowData = [displayLabel];
+      listChantiers.forEach(ch => {
+        const chStatus = item.chantiersStatuses?.[ch] || { conforme: item.conforme, commentaire: item.commentaire };
+        if (chStatus.conforme) {
+          const isObservation = chStatus.commentaire && chStatus.commentaire.toLowerCase().includes('surveiller');
+          if (isObservation) {
+            rowData.push('À surveiller');
+          } else {
+            rowData.push('Conforme');
+          }
+        } else {
+          const comment = chStatus.commentaire || 'Écart';
+          rowData.push(`Écart\n(${comment})`);
+        }
+      });
+      tableRows.push(rowData);
+    });
+  });
+  
+  const colStyles: { [key: number]: { cellWidth: number; halign?: string } } = {
+    0: { cellWidth: isLandscape ? 120 : 75, halign: 'left' }
+  };
+  const remainingWidth = isLandscape ? (297 - 28 - 120) : (210 - 28 - 75);
+  const chColWidth = listChantiers.length > 0 ? (remainingWidth / listChantiers.length) : remainingWidth;
+  listChantiers.forEach((_, idx) => {
+    colStyles[idx + 1] = { cellWidth: chColWidth, halign: 'center' };
+  });
+  
   autoTable(doc, {
-    startY: currentY,
-    head: [['Chantier', 'Contrôle', 'OUI', 'NON']],
+    startY: tableStartY,
+    head: [headCols],
     body: tableRows,
     headStyles: { fillColor: [14, 165, 233], textColor: [255, 255, 255], fontStyle: 'bold' },
-    styles: { fontSize: 8, cellPadding: 2, textColor: [15, 23, 42] },
-    columnStyles: {
-      0: { cellWidth: 25 },
-      1: { cellWidth: 55 },
-      2: { cellWidth: 55 },
-      3: { cellWidth: 55 }
-    },
-    didDrawPage: (data) => {
-      // Avoid table overlapping if multi-page
+    styles: { fontSize: 8, cellPadding: 3.5, textColor: [30, 41, 59], valign: 'middle', overflow: 'linebreak' },
+    columnStyles: colStyles as any,
+    margin: { top: 32, bottom: 20, left: 14, right: 14 },
+    didParseCell: (cellData) => {
+      // Color-coding badge styles inside columns nicely
+      if (cellData.row.index === 0) return;
+      const isStatusCell = cellData.column.index > 0;
+      if (isStatusCell && typeof cellData.cell.raw === 'string') {
+        const text = cellData.cell.raw;
+        cellData.cell.styles.halign = 'center';
+        cellData.cell.styles.fontStyle = 'bold';
+        cellData.cell.styles.fontSize = 7;
+        
+        if (text.includes('Conforme')) {
+          cellData.cell.styles.fillColor = [240, 253, 250]; // Light emerald/teal
+          cellData.cell.styles.textColor = [15, 118, 110]; // Dark emerald/teal 700
+        } else if (text.includes('surveiller')) {
+          cellData.cell.styles.fillColor = [254, 243, 199]; // Light amber
+          cellData.cell.styles.textColor = [146, 64, 14]; // Dark amber 800
+        } else if (text.includes('Écart')) {
+          cellData.cell.styles.fillColor = [255, 241, 242]; // Light rose
+          cellData.cell.styles.textColor = [190, 24, 74]; // Dark rose 700
+        }
+      }
     }
   });
   
-  doc.save(`Audit_${data.site}_${data.secteur || 'Fond'}_${data.chantier || 'Site'}.pdf`);
+  // 5. Post-Generation Pass: Draw Headers, Watermarks and Footers across ALL pages
+  const pageCount = (doc as any).getNumberOfPages();
+  const dateStr = data.date ? data.date.replace(/-/g, '') : new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const shortId = data.id ? data.id.substring(0, 5).toUpperCase() : 'TEMP';
+  const rapportNo = `VT-${data.site}-${dateStr}-${shortId}`;
+  
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    
+    // Draw Header on each page (Full on page 1, Mini on subsequent pages)
+    addAuditHeader(doc, 'RAPPORT DE VISITE TERRAIN', i === 1, isLandscape);
+  }
+  
+  // Draw unobtrusive Watermark to background of every page
+  addAuditWatermark(doc, isLandscape);
+  
+  // Draw page count and custom industrial footers
+  addAuditFooterAndPagination(doc, rapportNo);
+  
+  // 6. Intelligent file name generation
+  const cleanSecteur = (data.secteur || 'Fond').trim().replace(/[^a-zA-Z0-9]/g, '_');
+  const cleanChantier = listChantiers.map(s => s.replace(/[^a-zA-Z0-9]/g, '')).filter(Boolean).join('_');
+  const dateNameStr = data.date ? data.date : new Date().toISOString().slice(0, 10);
+  const pdfName = `VT_${data.site}_${cleanSecteur}_${cleanChantier}_${dateNameStr}.pdf`;
+  
+  doc.save(pdfName);
 };
 
 export const generateAnomalyPDF = (data: Anomaly) => {
@@ -468,7 +900,10 @@ export const generateSensibilisationPDF = (data: Sensibilisation) => {
 export const generateEvenementPDF = (data: Evenement) => {
   const doc = new jsPDF();
   addHeader(doc, `NOTIFICATION D'ÉVÉNEMENT - ${data.type}`);
-  doc.text(`GRAVITÉ : ${data.gravite}/5`, 160, 55);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(153, 27, 27); // Accent Red
+  doc.text(`GRAVITÉ : ${data.gravite}/5`, 196, 47, { align: 'right' });
   autoTable(doc, {
     startY: 70,
     head: [['Champ', 'Détails']],
