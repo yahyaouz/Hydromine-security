@@ -121,9 +121,103 @@ class DB {
 
     if (!localStorage.getItem(this.prefix + 'travailleurs')) {
       const initialTravailleurs = [
-        { id: 'w1', nom: 'OUZRRIROU', prenom: 'Yahya', poste: 'Directeur HSE', site: 'SMI', matricule: 'HM-001', actif: true, habilitations: [{ type: 'ÉLECTRIQUE', dateObtention: '2023-01-01', dateExpiration: '2025-01-01' }], epis: [{ type: 'Casque', dotationDate: '2023-01-01', etat: 'BON' }] },
-        { id: 'w2', nom: 'EL AMRANI', prenom: 'Ahmed', poste: 'Opérateur Jumbo', site: 'OUMEJRANE', matricule: 'HM-002', actif: true },
-        { id: 'w3', nom: 'BENALI', prenom: 'Sara', poste: 'Ingénieur Mines', site: 'KOUDIA', matricule: 'HM-003', actif: true }
+        { 
+          id: 'w1', 
+          nom: 'OUZRRIROU', 
+          prenom: 'Yahya', 
+          poste: 'Directeur HSE', 
+          site: 'SMI', 
+          secteur: 'IMITER EST', 
+          matricule: 'HM-001', 
+          actif: true, 
+          points: 5, 
+          pointsExplanations: [
+            { date: '2026-06-01T08:30:00Z', point: 1, rating: 'Excellent', explanation: 'Excellent accompagnement des auditeurs et propreté exemplaire de la zone.', auditeur: 'HSE Audit' },
+            { date: '2026-06-03T09:00:00Z', point: 1, rating: 'Excellent', explanation: 'Contribution exceptionnelle aux nouveaux raccordements d\'aérage.', auditeur: 'Ahmed E.' }
+          ],
+          habilitations: [{ type: 'ÉLECTRIQUE', dateObtention: '2023-01-01', dateExpiration: '2025-01-01' }], 
+          epis: [{ type: 'Casque', dotationDate: '2023-01-01', etat: 'BON' }] 
+        },
+        { 
+          id: 'w2', 
+          nom: 'EL AMRANI', 
+          prenom: 'Ahmed', 
+          poste: 'Opérateur Jumbo', 
+          site: 'OUMEJRANE', 
+          secteur: 'GALERIE SUD', 
+          matricule: 'HM-002', 
+          actif: true, 
+          points: 2, 
+          pointsExplanations: [
+            { date: '2026-06-02T14:15:00Z', point: 1, rating: 'Excellent', explanation: 'Purge soignée et systématique de son front d\'abattage.', auditeur: 'Yahya O.' }
+          ]
+        },
+        { 
+          id: 'w3', 
+          nom: 'BENALI', 
+          prenom: 'Sara', 
+          poste: 'Ingénieur Mines', 
+          site: 'KOUDIA', 
+          secteur: 'NIVEAU 300', 
+          matricule: 'HM-003', 
+          actif: true, 
+          points: 1, 
+          pointsExplanations: [] 
+        },
+        { 
+          id: 'w4', 
+          nom: 'AIT BEN ALI', 
+          prenom: 'Youssef', 
+          poste: 'Boutefeu', 
+          site: 'SMI', 
+          secteur: 'IMITER EST', 
+          matricule: 'HM-004', 
+          actif: true, 
+          points: 3, 
+          pointsExplanations: [
+            { date: '2026-06-04T11:00:00Z', point: 1, rating: 'Excellent', explanation: 'Arrosage consciencieux du tas de produits abattus avant chargement.', auditeur: 'Yahya O.' }
+          ] 
+        },
+        { 
+          id: 'w5', 
+          nom: 'OUHADI', 
+          prenom: 'Lahcen', 
+          poste: 'Mineur', 
+          site: 'SMI', 
+          secteur: 'IMITER 1', 
+          matricule: 'HM-005', 
+          actif: true, 
+          points: 2, 
+          pointsExplanations: [] 
+        },
+        { 
+          id: 'w6', 
+          nom: 'IMAGHRI', 
+          prenom: 'Rachid', 
+          poste: 'Aide Mineur', 
+          site: 'SMI', 
+          secteur: 'IMITER 2', 
+          matricule: 'HM-006', 
+          actif: true, 
+          points: -1, 
+          pointsExplanations: [
+            { date: '2026-06-03T10:00:00Z', point: -1, rating: 'Avertissement verbal', explanation: 'Arrosage du chantier insuffisant lors de la foration.', auditeur: 'Sara B.' }
+          ] 
+        },
+        { 
+          id: 'w7', 
+          nom: 'SADOQ', 
+          prenom: 'Karim', 
+          poste: 'Boiseur', 
+          site: 'SMI', 
+          secteur: 'IMITER OUEST', 
+          matricule: 'HM-007', 
+          actif: true, 
+          points: -2, 
+          pointsExplanations: [
+            { date: '2026-06-04T14:40:00Z', point: -2, rating: 'Avertissement écrit', explanation: 'Travail sous un toit non purgé sans EPI réglementaire.', auditeur: 'Yahya O.' }
+          ] 
+        }
       ];
       this.save('travailleurs', initialTravailleurs);
       // Try to seed firebase if empty
@@ -264,7 +358,7 @@ class DB {
     }
   }
 
-  private save<T>(key: string, data: T[]) {
+  public save<T>(key: string, data: T[]) {
     localStorage.setItem(this.prefix + key, JSON.stringify(data));
     this.notify();
   }
@@ -297,7 +391,17 @@ class DB {
   // Session / User Profile (Dynamic)
   getCurrentUser(): UserProfile {
     const data = localStorage.getItem(this.prefix + 'session');
-    if (data) return JSON.parse(data);
+    if (data) {
+      try {
+        const u = JSON.parse(data);
+        if (u && u.name && (u.name.toLowerCase().includes('yahya') || u.name.toLowerCase().includes('ouzrirou'))) {
+          u.role = 'ADMIN_HSE';
+        }
+        return u;
+      } catch (e) {
+        console.error("Session parse error:", e);
+      }
+    }
     return { id: 'admin-1', name: 'Yahya Ouzrirou', role: 'ADMIN_HSE', site: 'TOUS' };
   }
 

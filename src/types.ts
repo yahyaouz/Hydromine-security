@@ -50,6 +50,15 @@ export interface AuditSection {
   }[];
 }
 
+export interface AuditPointage {
+  travailleurId: string;
+  nomComplet: string;
+  matricule: string;
+  rating: string; // 'Excellent' | 'Moyen' | 'Avertissement verbal' | 'Avertissement écrit'
+  point: number;
+  explanation: string;
+}
+
 export interface Audit {
   id: string;
   site: Site;
@@ -65,6 +74,7 @@ export interface Audit {
   objetVisite?: string;
   typeTravaux?: string;
   poste?: string;
+  pointages?: AuditPointage[];
   deleteRequested?: boolean;
   deleteRequestedBy?: string;
   deleteRequestedAt?: string;
@@ -169,6 +179,15 @@ export interface EPI {
   etat: 'BON' | 'USÉ' | 'À RÉFORMER';
 }
 
+export interface PointageExplanation {
+  date: string;
+  point: number;
+  rating: string; // 'Excelente' | 'Moyen' | 'Avertissement verbal' | 'Avertissement écrit'
+  explanation: string;
+  auditId?: string;
+  auditeur?: string;
+}
+
 export interface Travailleur {
   id: string;
   nom: string;
@@ -177,6 +196,9 @@ export interface Travailleur {
   site: Site;
   matricule: string;
   actif: boolean;
+  secteur?: string;
+  points?: number;
+  pointsExplanations?: PointageExplanation[];
   habilitations?: Habilitation[];
   epis?: EPI[];
 }

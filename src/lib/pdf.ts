@@ -1,6 +1,7 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Sensibilisation, Evenement, Site, Avertissement, Audit, Anomaly, StatsHeures, PlanAction, LegalReference } from '../types';
+import { db } from './db';
 
 const getSidebarLogoBase64 = (): string => {
   if (typeof document !== 'undefined') {
@@ -30,34 +31,34 @@ const addHeader = (doc: jsPDF, title: string, isFirstPage: boolean = true) => {
   doc.rect(0, 0, 210, headerHeight, 'F');
   
   if (isFirstPage) {
-    // 1. Sidebar Logo.png Integration with perfect quality (taller vertical aspect ratio)
+    // 1. Sidebar Logo.png Integration with perfect quality (widen to square size to match original aspect ratio)
     const logoBase64 = getSidebarLogoBase64();
     if (logoBase64) {
-      doc.addImage(logoBase64, 'PNG', 14, 6, 12.5, 18);
+      doc.addImage(logoBase64, 'PNG', 14, 6, 18, 18);
     } else {
       // Fallback elegant vector identifier
       doc.setDrawColor(14, 165, 233);
       doc.setFillColor(14, 165, 233);
-      doc.circle(20.25, 15, 6, 'FD');
+      doc.circle(23, 15, 6, 'FD');
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8);
       doc.setTextColor(255, 255, 255);
-      doc.text('H', 20.25, 15, { align: 'center', baseline: 'middle' });
+      doc.text('H', 23, 15, { align: 'center', baseline: 'middle' });
     }
     
     // 2. High Resolution branding typography next to sidebar logo
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(18);
     doc.setTextColor(14, 165, 233); // Sky Blue (Hydro)
-    doc.text('HYDRO', 30, 16);
+    doc.text('HYDRO', 35, 16);
     const hydroW = doc.getTextWidth('HYDRO');
     doc.setTextColor(153, 27, 27); // Dark Red (Mines)
-    doc.text('MINES', 30 + hydroW + 0.8, 16);
+    doc.text('MINES', 35 + hydroW + 0.8, 16);
     
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(71, 85, 105); // Slate 600
-    doc.text('SÉCURITÉ & EXCELLENCE OPÉRATIONNELLE', 30, 21);
+    doc.text('SÉCURITÉ & EXCELLENCE OPÉRATIONNELLE', 35, 21);
     
     // 3. Double Slogan block with engagement paragraph reflecting client needs
     doc.setFont('helvetica', 'italic');
@@ -77,22 +78,22 @@ const addHeader = (doc: jsPDF, title: string, isFirstPage: boolean = true) => {
     doc.setLineWidth(0.5);
     doc.line(14, 41, 196, 41);
   } else {
-    // Mini Logo / Reference for downstream pages (taller ratio)
+    // Mini Logo / Reference for downstream pages (widen to square size to match original aspect ratio)
     const logoBase64 = getSidebarLogoBase64();
     if (logoBase64) {
-      doc.addImage(logoBase64, 'PNG', 14, 4.5, 7.5, 11);
+      doc.addImage(logoBase64, 'PNG', 14, 4.5, 11, 11);
     }
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
     doc.setTextColor(14, 165, 233);
-    doc.text('HYDRO', 25.5, 11.5);
+    doc.text('HYDRO', 28.5, 11.5);
     const hydroW = doc.getTextWidth('HYDRO');
     doc.setTextColor(153, 27, 27);
-    doc.text('MINES', 25.5 + hydroW + 0.8, 11.5);
+    doc.text('MINES', 28.5 + hydroW + 0.8, 11.5);
     
     doc.setFontSize(6.5);
     doc.setTextColor(148, 163, 184);
-    doc.text('Performance HSE & Terrain', 25.5, 15);
+    doc.text('Performance HSE & Terrain', 28.5, 15);
   }
   
   // Placement of Document Title
@@ -119,34 +120,34 @@ const addAuditHeader = (doc: jsPDF, title: string, isFirstPage: boolean, isLands
   doc.rect(0, 0, pageWidth, headerHeight, 'F');
   
   if (isFirstPage) {
-    // 1. Sidebar Logo.png Integration with perfect quality and prominent size (perfectly proportioned taller ratio)
+    // 1. Sidebar Logo.png Integration with perfect quality and prominent size (widen to square size to match original aspect ratio)
     const logoBase64 = getSidebarLogoBase64();
     if (logoBase64) {
-      doc.addImage(logoBase64, 'PNG', 14, 4, 15.5, 22.5); // Elegant taller proportioned logo
+      doc.addImage(logoBase64, 'PNG', 14, 4, 22.5, 22.5); // Elegant square logo
     } else {
       // Fallback elegant vector identifier
       doc.setDrawColor(14, 165, 233);
       doc.setFillColor(14, 165, 233);
-      doc.circle(21.75, 15, 8, 'FD');
+      doc.circle(25.25, 15, 8, 'FD');
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(11);
       doc.setTextColor(255, 255, 255);
-      doc.text('H', 21.75, 15, { align: 'center', baseline: 'middle' });
+      doc.text('H', 25.25, 15, { align: 'center', baseline: 'middle' });
     }
     
     // 2. High Resolution branding typography next to sidebar logo
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(22);
     doc.setTextColor(14, 165, 233); // Sky Blue (Hydro)
-    doc.text('HYDRO', 33.5, 14);
+    doc.text('HYDRO', 40.5, 14);
     const hydroW = doc.getTextWidth('HYDRO');
     doc.setTextColor(153, 27, 27); // Dark Red (Mines)
-    doc.text('MINES', 33.5 + hydroW + 0.8, 14);
+    doc.text('MINES', 40.5 + hydroW + 0.8, 14);
     
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8);
     doc.setTextColor(71, 85, 105); // Slate 600
-    doc.text('SÉCURITÉ INFRASTRUCTURES & MINES EN PROFONDEUR', 33.5, 19);
+    doc.text('SÉCURITÉ INFRASTRUCTURES & MINES EN PROFONDEUR', 40.5, 19);
     
     // 3. Dual Slogan block & Executive commitment block (No Arabic text)
     doc.setFont('helvetica', 'italic');
@@ -166,22 +167,22 @@ const addAuditHeader = (doc: jsPDF, title: string, isFirstPage: boolean, isLands
     doc.setLineWidth(0.5);
     doc.line(14, 37, pageWidth - 14, 37);
   } else {
-    // Mini Logo / Reference for downstream pages
+    // Mini Logo / Reference for downstream pages (widen to square size to match original aspect ratio)
     const logoBase64 = getSidebarLogoBase64();
     if (logoBase64) {
-      doc.addImage(logoBase64, 'PNG', 14, 4, 8, 11.5);
+      doc.addImage(logoBase64, 'PNG', 14, 4, 11.5, 11.5);
     }
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11);
     doc.setTextColor(14, 165, 233);
-    doc.text('HYDRO', 25.5, 9);
+    doc.text('HYDRO', 29, 9);
     const hydroW = doc.getTextWidth('HYDRO');
     doc.setTextColor(153, 27, 27);
-    doc.text('MINES', 25.5 + hydroW + 0.8, 9);
+    doc.text('MINES', 29 + hydroW + 0.8, 9);
     
     doc.setFontSize(7);
     doc.setTextColor(148, 163, 184);
-    doc.text('Rapport de Visite Terrain', 25.5, 13);
+    doc.text('Rapport de Visite Terrain', 29, 13);
   }
   
   // Placement of Document Title
@@ -759,7 +760,7 @@ export const generateAuditPDF = (data: Audit) => {
           }
         } else {
           const comment = chStatus.commentaire || 'Écart';
-          rowData.push(`Écart\n(${comment})`);
+          rowData.push(`🚨 Écart\n(${comment})`);
         }
       });
       tableRows.push(rowData);
@@ -784,10 +785,14 @@ export const generateAuditPDF = (data: Audit) => {
     columnStyles: colStyles as any,
     margin: { top: 32, bottom: 20, left: 14, right: 14 },
     didParseCell: (cellData) => {
+      // 1. Center the table column headers (chantiers) on the head row
+      if (cellData.section === 'head' && cellData.column.index > 0) {
+        cellData.cell.styles.halign = 'center';
+      }
+
       // Color-coding badge styles inside columns nicely
-      if (cellData.row.index === 0) return;
       const isStatusCell = cellData.column.index > 0;
-      if (isStatusCell && typeof cellData.cell.raw === 'string') {
+      if (isStatusCell && cellData.section === 'body' && typeof cellData.cell.raw === 'string') {
         const text = cellData.cell.raw;
         cellData.cell.styles.halign = 'center';
         cellData.cell.styles.fontStyle = 'bold';
@@ -800,12 +805,68 @@ export const generateAuditPDF = (data: Audit) => {
           cellData.cell.styles.fillColor = [254, 243, 199]; // Light amber
           cellData.cell.styles.textColor = [146, 64, 14]; // Dark amber 800
         } else if (text.includes('Écart')) {
-          cellData.cell.styles.fillColor = [255, 241, 242]; // Light rose
-          cellData.cell.styles.textColor = [190, 24, 74]; // Dark rose 700
+          // Vivid Red Emergency Marking (Marquage d'urgence des non-conformités)
+          cellData.cell.styles.fillColor = [254, 226, 226]; // Vivid red background
+          cellData.cell.styles.textColor = [153, 27, 27]; // Dark red 800
         }
       }
     }
   });
+
+  // Append Safety Spirit Scores (Challenge points evaluation)
+  if (data.pointages && data.pointages.length > 0) {
+    const lastY = (doc as any).lastAutoTable?.finalY || tableStartY + 50;
+    let nextY = lastY + 12;
+
+    if (nextY > pageHeight - 40) {
+      doc.addPage();
+      nextY = 40;
+    }
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.setTextColor(14, 165, 233);
+    doc.text("II. POINTAGES DE SÉCURITÉ - CHALLENGE HOMME SÉCURITÉ (هيدرومين)", 14, nextY);
+
+    const pointageHeaders = ['Collaborateur rencontré', 'Matricule', 'Secteur', 'Évaluation de l\'esprit de sécurité'];
+    const pointageRows = data.pointages.map(pt => {
+      const isWarn = pt.rating.toLowerCase().includes('avertissement') ||
+                     pt.rating.toLowerCase().includes('verbal') ||
+                     pt.rating.toLowerCase().includes('écrit');
+      const pointStr = pt.point > 0 ? `+${pt.point}` : `${pt.point}`;
+      const ratingWithPoints = `${pt.rating} (${pointStr} pt)`;
+
+      // If it's a warning, we strictly do NOT print the text explanation in the PDF
+      const displayEvaluation = isWarn
+        ? ratingWithPoints
+        : (pt.explanation ? `${ratingWithPoints}\n"${pt.explanation}"` : ratingWithPoints);
+
+      const worker = db.getTravailleurs().find(w => w.id === pt.travailleurId);
+      const decSecteur = worker?.secteur || "Souterrain";
+
+      return [
+        pt.nomComplet || "Collaborateur",
+        pt.matricule || "N/A",
+        decSecteur,
+        displayEvaluation
+      ];
+    });
+
+    autoTable(doc, {
+      startY: nextY + 4,
+      head: [pointageHeaders],
+      body: pointageRows,
+      headStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255], fontStyle: 'bold' },
+      styles: { fontSize: 8, cellPadding: 3, textColor: [30, 41, 59], valign: 'middle', overflow: 'linebreak' },
+      columnStyles: {
+        0: { cellWidth: 45, fontStyle: 'bold' },
+        1: { cellWidth: 25, halign: 'center' },
+        2: { cellWidth: 30, halign: 'center' },
+        3: { cellWidth: isLandscape ? 130 : 75 }
+      },
+      margin: { top: 32, bottom: 20, left: 14, right: 14 },
+    });
+  }
   
   // 5. Post-Generation Pass: Draw Headers, Watermarks and Footers across ALL pages
   const pageCount = (doc as any).getNumberOfPages();
