@@ -40,6 +40,7 @@ import {
   Timer,
   History,
   Edit,
+  Lock,
   Globe,
   Calendar,
   Zap,
@@ -90,6 +91,7 @@ import {
   generateSafetyHighlightsPDF,
   generateAuditPDF,
   generateAnomalyPDF,
+  generateDailyAnomalyPDF,
   generateMonthlyHSEReport,
   generateLegalAuditPDF,
 } from "./lib/pdf";
@@ -134,7 +136,9 @@ import {
 import { HSEExpertHub } from "./components/HSEExpertHub";
 import { FieldRecordsHub } from "./components/FieldRecordsHub";
 import { PilotageDashboard } from "./components/PilotageDashboard";
+import { EvenementReportModal, compressAudioToWavBase64 } from "./components/EvenementReportModal";
 import { VisionIAView } from "./components/VisionIAView";
+import { MonthlyReportsModule } from "./components/MonthlyReportsModule";
 import arrierePlan from "./assets/images/arriere_plan.png";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
@@ -375,6 +379,14 @@ export default function App() {
             iconColor="text-blue-500"
             teslaMode={teslaMode}
           />
+          <SidebarNavItem
+            active={activeTab === "monthly-reports"}
+            icon={<FileText />}
+            label="Présentations"
+            onClick={() => setActiveTab("monthly-reports")}
+            iconColor="text-blue-500"
+            teslaMode={teslaMode}
+          />
 
           <p className="sidebar-category">OPÉRATIONS TERRAIN</p>
           <SidebarNavItem
@@ -535,6 +547,7 @@ export default function App() {
               }`}
             >
               {activeTab === "home" && "ESPACE HSE - PILOTAGE DE DIRECTION"}
+              {activeTab === "monthly-reports" && "Présentations"}
               {activeTab === "vision-ia" && "Vision IA Sentinel"}
               {activeTab === "audit" && "HSE Audits"}
               {(activeTab === "field-hub" ||
@@ -732,6 +745,9 @@ export default function App() {
             {activeTab === "meeting" && <SensibilisationModule />}
             {activeTab === "audit" && (
               <AuditModule user={user} setUser={setUser} />
+            )}
+            {activeTab === "monthly-reports" && (
+              <MonthlyReportsModule />
             )}
             {activeTab === "workforce" && <WorkforceModule />}
             {activeTab === "score-securite" && <ScoreSecuriteModule />}
@@ -1012,15 +1028,12 @@ function SidebarNavItem({
 
 function CAPAModule() {
   const [actions, setActions] = useState(db.getPlanActions());
-  const [filter, setFilter] = useState<
-    "TOUS" | "A FAIRE" | "EN COURS" | "TERMINE"
-  >("TOUS");
+  const [filter, setFilter] = useState<"TOUS" | "A FAIRE" | "EN COURS" | "TERMINE">("TOUS");
+  const [siteFilter, setSiteFilter] = useState<string>("TOUS");
+  const [sourceFilter, setSourceFilter] = useState<string>("TOUS");
+  const [searchQuery, setSearchQuery] = useState("");
 
   const refresh = () => setActions(db.getPlanActions());
-
-  const filtered = actions.filter(
-    (a) => filter === "TOUS" || a.statut === filter,
-  );
 
   const rotateStatus = (id: string, current: string) => {
     let next: "A FAIRE" | "EN COURS" | "TERMINE" = "A FAIRE";
@@ -1032,115 +1045,319 @@ function CAPAModule() {
     refresh();
   };
 
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  // Stats on total actions database
+  const total = actions.length;
+  const termine = actions.filter((a) => a.statut === "TERMINE").length;
+  const enCours = actions.filter((a) => a.statut === "EN COURS").length;
+  const aFaire = actions.filter((a) => a.statut === "A FAIRE").length;
+  const overdue = actions.filter(
+    (a) => a.statut !== "TERMINE" && a.delai && a.delai < todayStr
+  ).length;
+  const rate = total > 0 ? Math.round((termine / total) * 100) : 100;
+
+  // Filter actions safely
+  const filtered = actions.filter((a) => {
+    const matchStatus = filter === "TOUS" || a.statut === filter;
+    const matchSite = siteFilter === "TOUS" || a.site === siteFilter;
+    const matchSource =
+      sourceFilter === "TOUS" ||
+      (sourceFilter === "INCIDENT" && a.originType === "INCIDENT") ||
+      (sourceFilter === "ANOMALIE" && a.originType === "ANOMALIE") ||
+      (sourceFilter === "AVERTISSEMENT" && a.originType === "AVERTISSEMENT");
+
+    const matchSearch =
+      searchQuery === "" ||
+      a.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      a.responsable.toLowerCase().includes(searchQuery.toLowerCase());
+
+    return matchStatus && matchSite && matchSource && matchSearch;
+  });
+
   return (
     <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
+      {/* En-tête */}
       <div className="flex items-center justify-between">
-        <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase">
-          Plan Action CAPA
-        </h2>
-        <div className="w-12 h-12 bg-hydro text-white rounded-2xl flex items-center justify-center font-black shadow-lg">
-          {actions.length}
+        <div className="space-y-1">
+          <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase leading-none">
+            Plan d'Actions CAPA
+          </h2>
+          <p className="text-xs text-gray-500 font-bold uppercase tracking-wider">
+            Corrective and Preventive Actions Portal
+          </p>
+        </div>
+        <div className="w-14 h-14 bg-slate-900 border border-slate-800 text-white rounded-3xl flex items-center justify-center font-black shadow-xl">
+          {filtered.length}
         </div>
       </div>
 
-      <div className="bg-white p-2 rounded-2xl shadow-sm border border-slate-100 flex gap-1 overflow-x-auto scrollbar-hide">
-        {["TOUS", "A FAIRE", "EN COURS", "TERMINE"].map((f) => (
-          <button
-            key={f}
-            onClick={() => setFilter(f as any)}
-            className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shrink-0 ${filter === f ? "bg-slate-900 text-white shadow-xl" : "text-slate-400"}`}
-          >
-            {f}
-          </button>
-        ))}
+      {/* Guide de Traçabilité des actions */}
+      <div className="bg-white p-6 rounded-[2.5rem] border border-gray-100 shadow-sm space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-hydro/10 rounded-xl">
+            <BookOpen className="text-hydro w-5 h-5" />
+          </div>
+          <h3 className="text-sm font-black text-slate-800 uppercase tracking-tight">
+            Traçabilité & Origine des Actions
+          </h3>
+        </div>
+        <p className="text-xs text-gray-600 leading-relaxed">
+          Le plan d'actions centralisé (CAPA) d'HydroMines extrait automatiquement ses données en temps réel depuis les différents modules HSE du Registre Terrain :
+        </p>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
+          <div className="p-4 bg-red-50/50 rounded-2xl border border-red-100/50">
+            <span className="text-[8px] font-black uppercase text-red-600 tracking-widest block mb-1">🚨 Flash Accidents</span>
+            <p className="text-[10px] text-gray-600 leading-normal">Actions consignées immédiatement après un dysfonctionnement matériel ou incident humain.</p>
+          </div>
+          <div className="p-4 bg-blue-50/50 rounded-2xl border border-blue-100/50">
+            <span className="text-[8px] font-black uppercase text-blue-600 tracking-widest block mb-1">🔍 Anomalies Mine</span>
+            <p className="text-[10px] text-gray-600 leading-normal">Chasses aux anomalies et observations directes à éliminer avant répercussion sécuritaire.</p>
+          </div>
+          <div className="p-4 bg-orange-50/50 rounded-2xl border border-orange-100/50">
+            <span className="text-[8px] font-black uppercase text-orange-600 tracking-widest block mb-1">⚠️ Rappels à l'ordre</span>
+            <p className="text-[10px] text-gray-600 leading-normal">Suivi disciplinaire et avertissements suite à des comportements à risques constatés.</p>
+          </div>
+        </div>
       </div>
 
+      {/* Tableau de bord - Indicateurs Clés de Performance (Statistiques) */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="bg-white p-5 rounded-[2rem] border border-gray-100 shadow-sm flex flex-col justify-between">
+          <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest">Total Actions</span>
+          <div className="flex items-baseline gap-2 pt-2">
+            <span className="text-2xl font-black text-slate-900 leading-none">{total}</span>
+          </div>
+        </div>
+
+        <div className="bg-white p-5 rounded-[2rem] border border-gray-100 shadow-sm flex flex-col justify-between">
+          <span className="text-[9px] font-black text-orange-600 uppercase tracking-widest">A Faire</span>
+          <div className="flex items-baseline gap-2 pt-2">
+            <span className="text-2xl font-black text-orange-600 leading-none">{aFaire}</span>
+            <span className="text-[10px] font-semibold text-gray-400">({total > 0 ? Math.round((aFaire / total) * 100) : 0}%)</span>
+          </div>
+        </div>
+
+        <div className="bg-white p-5 rounded-[2rem] border border-gray-100 shadow-sm flex flex-col justify-between">
+          <span className="text-[9px] font-black text-amber-600 uppercase tracking-widest">En cours</span>
+          <div className="flex items-baseline gap-2 pt-2">
+            <span className="text-2xl font-black text-amber-600 leading-none">{enCours}</span>
+            <span className="text-[10px] font-semibold text-gray-400">({total > 0 ? Math.round((enCours / total) * 100) : 0}%)</span>
+          </div>
+        </div>
+
+        <div className="bg-white p-5 rounded-[2rem] border border-gray-100 shadow-sm flex flex-col justify-between">
+          <span className="text-[9px] font-black text-emerald-600 uppercase tracking-widest">Résolues</span>
+          <div className="flex items-baseline gap-2 pt-2">
+            <span className="text-2xl font-black text-emerald-600 leading-none">{termine}</span>
+            <span className="text-[10px] font-semibold text-gray-400">({rate}%)</span>
+          </div>
+        </div>
+
+        <div className="col-span-2 lg:col-span-1 bg-white p-5 rounded-[2rem] border border-gray-100 shadow-sm flex flex-col justify-between relative overflow-hidden">
+          <span className="text-[9px] font-black text-rose-600 uppercase tracking-widest">En Retard</span>
+          <div className="flex items-baseline gap-1 pt-2">
+            <span className="text-2xl font-black text-rose-600 leading-none">{overdue}</span>
+            {overdue > 0 && (
+              <span className="w-2.5 h-2.5 bg-rose-500 rounded-full animate-ping inline-block" />
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Barre de Progression de Résolution Globale */}
+      <div className="bg-white p-6 rounded-[2rem] border border-gray-100 shadow-sm space-y-2">
+        <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-wider">
+          <span className="text-slate-500 flex items-center gap-1.5">Taux de Résolution CAPA</span>
+          <span className="text-emerald-500 font-black">{rate}%</span>
+        </div>
+        <div className="w-full bg-slate-100 h-3.5 rounded-full overflow-hidden">
+          <motion.div
+            initial={{ width: 0 }}
+            animate={{ width: `${rate}%` }}
+            transition={{ duration: 1 }}
+            className="h-full bg-emerald-500 rounded-full"
+          />
+        </div>
+      </div>
+
+      {/* Section des Filtres Multi-critères */}
+      <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-4">
+        {/* Barre de Recherche */}
+        <div className="relative">
+          <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
+          <input
+            type="text"
+            placeholder="RECHERCHER UNE ACTION OU RESPONSABLE..."
+            className="w-full bg-slate-50 border-transparent rounded-2xl pl-14 pr-5 py-4 text-[10px] font-black uppercase tracking-widest text-slate-900 placeholder:text-slate-300"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        </div>
+
+        {/* Filtres par Onglet Statut */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide">
+          <span className="text-[8px] font-black uppercase tracking-wider text-gray-400 shrink-0">Statut:</span>
+          {["TOUS", "A FAIRE", "EN COURS", "TERMINE"].map((f) => (
+            <button
+              key={f}
+              onClick={() => setFilter(f as any)}
+              className={`px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all shrink-0 ${filter === f ? "bg-slate-900 text-white shadow" : "bg-slate-50 text-slate-400 hover:bg-slate-100"}`}
+            >
+              {f === "TERMINE" ? "TERMINE / RESOLU" : f}
+            </button>
+          ))}
+        </div>
+
+        {/* Filtres de Niveau Site & Source */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+          {/* Site */}
+          <div className="space-y-1">
+            <label className="text-[8px] font-black uppercase text-gray-400 block ml-1">Filtrer par Site</label>
+            <select
+              value={siteFilter}
+              onChange={(e) => setSiteFilter(e.target.value)}
+              className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-[10px] font-bold text-gray-700"
+            >
+              <option value="TOUS">-- TOUS LES SITES --</option>
+              {SITES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Source */}
+          <div className="space-y-1">
+            <label className="text-[8px] font-black uppercase text-gray-400 block ml-1">Filtrer par Origine / Source</label>
+            <select
+              value={sourceFilter}
+              onChange={(e) => setSourceFilter(e.target.value)}
+              className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-[10px] font-bold text-gray-700"
+            >
+              <option value="TOUS">-- TOUTES LES SOURCES --</option>
+              <option value="INCIDENT">INCIDENTS & FLASH ACCIDENTS</option>
+              <option value="ANOMALIE">ANOMALIES CONSTATÉES</option>
+              <option value="AVERTISSEMENT">RAPPELS À L'ORDRE</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* Liste des Actions */}
       <div className="space-y-4">
         {filtered.length === 0 ? (
           <div className="text-center py-20 bg-white rounded-[2.5rem] border border-gray-100 border-dashed">
-            <ClipboardCheck className="w-12 h-12 text-gray-100 mx-auto mb-4" />
-            <p className="text-[10px] font-black text-gray-300 uppercase tracking-widest">
-              Aucune action en attente
+            <ClipboardCheck className="w-12 h-12 text-gray-200 mx-auto mb-4" />
+            <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">
+              Aucune action ne correspond à ces critères
             </p>
           </div>
         ) : (
-          filtered.map((a) => (
-            <motion.div
-              key={a.id}
-              layout
-              className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-gray-100 relative overflow-hidden group"
-            >
-              <div className="flex justify-between items-start mb-4">
-                <div className="space-y-1">
-                  <span
-                    className={`text-[8px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest ${
-                      a.originType === "INCIDENT"
-                        ? "bg-red-50 text-red-600"
-                        : a.originType === "ANOMALIE"
-                          ? "bg-blue-50 text-blue-600"
-                          : "bg-orange-50 text-orange-600"
-                    }`}
-                  >
-                    {a.originType} • {a.site}
-                  </span>
-                  <h4 className="text-sm font-black text-gray-800 leading-tight pt-2">
-                    {a.description}
-                  </h4>
-                </div>
-                <button
-                  onClick={() => rotateStatus(a.id, a.statut)}
-                  className={`p-3 rounded-xl transition-all shadow-sm ${
-                    a.statut === "TERMINE"
-                      ? "bg-emerald-500 text-white"
-                      : a.statut === "EN COURS"
-                        ? "bg-orange-500 text-white animate-pulse"
-                        : "bg-gray-100 text-gray-400"
-                  }`}
-                >
-                  {a.statut === "TERMINE" ? (
-                    <CheckCircle className="w-5 h-5" />
-                  ) : a.statut === "EN COURS" ? (
-                    <Activity className="w-5 h-5" />
-                  ) : (
-                    <Clock className="w-5 h-5" />
-                  )}
-                </button>
-              </div>
-              <div className="flex items-center justify-between pt-4 border-t border-gray-50">
-                <div className="flex gap-4">
-                  <div className="flex flex-col">
-                    <span className="text-[8px] font-black text-gray-300 uppercase tracking-widest">
-                      Responsable
-                    </span>
-                    <span className="text-[10px] font-bold text-gray-700">
-                      {a.responsable}
-                    </span>
+          filtered.map((a) => {
+            const isExceeded = a.statut !== "TERMINE" && a.delai && a.delai < todayStr;
+            return (
+              <motion.div
+                key={a.id}
+                layout
+                className={`bg-white p-6 rounded-[2.5rem] shadow-sm border relative overflow-hidden group transition-all duration-300 ${isExceeded ? "border-rose-200 bg-rose-50/10 shadow-rose-100/50" : "border-gray-100"}`}
+              >
+                {/* Filigrane d'Avertissement si En Retard */}
+                {isExceeded && (
+                  <div className="absolute top-0 right-0 p-8 opacity-[0.03] pointer-events-none">
+                    <AlertTriangle className="w-24 h-24 text-rose-600" />
                   </div>
-                  <div className="flex flex-col">
-                    <span className="text-[8px] font-black text-gray-300 uppercase tracking-widest">
-                      Échéance
-                    </span>
-                    <span className="text-[10px] font-bold text-mines">
-                      {a.delai}
-                    </span>
+                )}
+
+                <div className="flex justify-between items-start mb-4">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`text-[8px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest ${
+                          a.originType === "INCIDENT"
+                            ? "bg-red-50 text-red-600 border border-red-100"
+                            : a.originType === "ANOMALIE"
+                              ? "bg-blue-50 text-blue-600 border border-blue-100"
+                              : "bg-orange-50 text-orange-600 border border-orange-100"
+                        }`}
+                      >
+                        {a.originType === "INCIDENT" ? "FLASH ACCIDENT" : a.originType} • {a.site}
+                      </span>
+
+                      {isExceeded && (
+                        <span className="text-[8px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest bg-rose-500 text-white animate-pulse">
+                          ⚠️ EN retard / Échéance dépassée
+                        </span>
+                      )}
+                    </div>
+
+                    <h4 className="text-sm font-black text-gray-800 leading-tight pt-1">
+                      {a.description}
+                    </h4>
                   </div>
-                </div>
-                <div className="text-right">
-                  <span
-                    className={`text-[8px] font-black uppercase px-2 py-1 rounded-lg ${
+
+                  {/* Bouton de Changement Rapide d'État */}
+                  <button
+                    onClick={() => rotateStatus(a.id, a.statut)}
+                    className={`p-3 rounded-xl transition-all shadow-sm ${
                       a.statut === "TERMINE"
-                        ? "text-emerald-500 bg-emerald-50"
+                        ? "bg-emerald-500 text-white hover:bg-emerald-600"
                         : a.statut === "EN COURS"
-                          ? "text-orange-500 bg-orange-50"
-                          : "text-gray-400 bg-gray-50"
+                          ? "bg-amber-500 text-white animate-pulse hover:bg-amber-600"
+                          : "bg-slate-100 text-slate-400 hover:bg-slate-200"
                     }`}
+                    title="Cliquer pour faire pivoter le statut de l'action"
                   >
-                    {a.statut}
-                  </span>
+                    {a.statut === "TERMINE" ? (
+                      <CheckCircle className="w-5 h-5" />
+                    ) : a.statut === "EN COURS" ? (
+                      <Activity className="w-5 h-5" />
+                    ) : (
+                      <Clock className="w-5 h-5" />
+                    )}
+                  </button>
                 </div>
-              </div>
-            </motion.div>
-          ))
+
+                {/* Détails complémentaires */}
+                <div className="flex items-center justify-between pt-4 border-t border-gray-50 flex-wrap gap-3">
+                  <div className="flex gap-6">
+                    <div className="flex flex-col">
+                      <span className="text-[8px] font-black text-gray-400 uppercase tracking-widest">
+                        Responsable
+                      </span>
+                      <span className="text-[10px] font-bold text-gray-700">
+                        {a.responsable}
+                      </span>
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="text-[8px] font-black text-gray-400 uppercase tracking-widest">
+                        Échéance fixée
+                      </span>
+                      <span className={`text-[10px] font-black ${isExceeded ? "text-rose-600 font-black" : "text-slate-700"}`}>
+                        {a.delai || "Non planifiée"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="text-right flex items-center gap-2">
+                    <span className="text-[8px] font-black text-gray-400 uppercase tracking-widest">Source:</span>
+                    <span
+                      className={`text-[8px] font-black uppercase px-2.5 py-1 rounded-lg ${
+                        a.statut === "TERMINE"
+                          ? "text-emerald-500 bg-emerald-50/50 border border-emerald-100"
+                          : a.statut === "EN COURS"
+                            ? "text-amber-500 bg-amber-50/50 border border-amber-100"
+                            : "text-gray-400 bg-gray-50 border border-gray-100"
+                      }`}
+                    >
+                      {a.statut === "TERMINE" ? "Résolu / Terminé" : a.statut}
+                    </span>
+                  </div>
+                </div>
+              </motion.div>
+            );
+          })
         )}
       </div>
     </div>
@@ -6204,15 +6421,29 @@ function HistoryView({
 }
 
 function EvenementModule() {
-  const [user] = useState<UserProfile>(db.getCurrentUser());
+  const user = db.getCurrentUser();
   const [showForm, setShowForm] = useState(false);
   const [editingItem, setEditingItem] = useState<Evenement | null>(null);
   const [viewHistory, setViewHistory] = useState<Evenement | null>(null);
+  const [viewingReport, setViewingReport] = useState<Evenement | null>(null);
   const [items, setItems] = useState<Evenement[]>(db.getEvenements());
   const [filterSite, setFilterSite] = useState<string>("TOUS");
   const [search, setSearch] = useState("");
 
   const refresh = () => setItems(db.getEvenements());
+
+  const getElapsedHours = (item: Evenement) => {
+    let dateObj: Date;
+    if (item.createdAt) {
+      dateObj = new Date(item.createdAt);
+    } else {
+      const [year, month, day] = item.date.split("-").map(Number);
+      const [hours, minutes] = (item.heure || "12:00").split(":").map(Number);
+      dateObj = new Date(year, month - 1, day, hours, minutes);
+    }
+    const now = new Date().getTime();
+    return (now - dateObj.getTime()) / (1000 * 60 * 60);
+  };
 
   useEffect(() => {
     db.onChange(refresh);
@@ -6247,7 +6478,10 @@ function EvenementModule() {
           Flash Alertes Accidents
         </h2>
         <button
-          onClick={() => setShowForm(true)}
+          onClick={() => {
+            setEditingItem(null);
+            setShowForm(true);
+          }}
           className="w-14 h-14 bg-mines text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all"
         >
           <Plus className="w-8 h-8 font-black" />
@@ -6268,7 +6502,7 @@ function EvenementModule() {
         <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
           {["TOUS", ...SITES].map((s) => (
             <button
-              key={s}
+               key={s}
               onClick={() => setFilterSite(s)}
               className={`px-6 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-widest border transition-all shrink-0 ${filterSite === s ? "bg-mines border-mines text-white shadow-md" : "bg-white border-slate-100 text-slate-400"}`}
             >
@@ -6342,22 +6576,53 @@ function EvenementModule() {
                           <History className="w-3.5 h-3.5" />
                         </button>
                       )}
-                    <button
-                      onClick={() => {
-                        setEditingItem(item);
-                        setShowForm(true);
-                      }}
-                      className="p-2 bg-slate-100 text-slate-600 rounded-lg hover:bg-slate-200 transition-all shadow-sm"
-                      title="Modifier"
-                    >
-                      <Edit className="w-3.5 h-3.5" />
-                    </button>
+                    {(() => {
+                      const elapsed = getElapsedHours(item);
+                      const isEditable = user.role === "ADMIN_HSE" || elapsed <= 48;
+                      if (!isEditable) {
+                        return (
+                          <button
+                            onClick={() => alert("Désolé mon ami, la modification de cet accident après 48h est verrouillée. Seul l'administrateur HSE a le droit de modifier ce rapport.")}
+                            className="p-2 bg-slate-100/50 text-slate-300 rounded-lg cursor-not-allowed"
+                            title="Verrouillé après 48h (Droit d'accès réservé à l'Admin)"
+                          >
+                            <Lock className="w-3.5 h-3.5" />
+                          </button>
+                        );
+                      }
+                      return (
+                        <button
+                          onClick={() => {
+                            setEditingItem(item);
+                            setShowForm(true);
+                          }}
+                          className="p-2 bg-slate-100 text-slate-600 rounded-lg hover:bg-slate-200 transition-all shadow-sm"
+                          title="Modifier"
+                        >
+                          <Edit className="w-3.5 h-3.5" />
+                        </button>
+                      );
+                    })()}
                     <button
                       onClick={() => generateEvenementPDF(item)}
                       className="p-2 bg-gray-50 text-gray-900 rounded-lg hover:bg-red-600 hover:text-white transition-all shadow-sm"
                     >
                       <FileDown className="w-3.5 h-3.5" />
                     </button>
+                    {user.role === "ADMIN_HSE" && (
+                      <button
+                        onClick={async () => {
+                          if (window.confirm("Êtes-vous sûr de vouloir supprimer définitivement ce rapport d'accident ? Cette action est irréversible et supprimera le rapport de la base de données.")) {
+                            await db.deleteEvenement(item.id);
+                            refresh();
+                          }
+                        }}
+                        className="p-2 bg-red-50 text-red-500 rounded-lg hover:bg-red-600 hover:text-white transition-all shadow-sm"
+                        title="Supprimer définitivement"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                   <span
                     className={`text-[8px] font-black px-3 py-1.5 rounded-full ${item.statut === "CLOTURE" ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-600"}`}
@@ -6406,6 +6671,18 @@ function EvenementModule() {
                 )}
               </div>
 
+              <div className="pt-3 border-t border-gray-100/80 flex items-center justify-between">
+                <button
+                  onClick={() => setViewingReport(item)}
+                  className="flex items-center gap-1.5 px-4 py-2 bg-slate-900 text-white rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-mines hover:text-white transition-all shadow-sm active:scale-95"
+                >
+                  <BookOpen className="w-3.5 h-3.5" /> Consulter l'Étude d'Accident
+                </button>
+                <span className="text-[8px] font-bold text-gray-400 font-mono tracking-wide">
+                  Enregistré : {item.date} • {item.heure}
+                </span>
+              </div>
+
               <div className="absolute top-0 right-0 p-8 opacity-[0.02] group-hover:opacity-[0.05] transition-opacity">
                 <AlertTriangle className="w-24 h-24" />
               </div>
@@ -6425,7 +6702,10 @@ function EvenementModule() {
             <div className="min-h-full">
               <div className="sticky top-0 p-4 flex justify-end">
                 <button
-                  onClick={() => setShowForm(false)}
+                  onClick={() => {
+                    setShowForm(false);
+                    setEditingItem(null);
+                  }}
                   className="w-12 h-12 bg-white/20 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black"
                 >
                   ✕
@@ -6457,6 +6737,22 @@ function EvenementModule() {
               onClose={() => setViewHistory(null)}
             />
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {viewingReport && (
+          <EvenementReportModal
+            item={viewingReport}
+            onClose={() => setViewingReport(null)}
+            onEdit={() => {
+              setEditingItem(viewingReport);
+              setViewingReport(null);
+              setShowForm(true);
+            }}
+            isEditable={user.role === "ADMIN_HSE" || getElapsedHours(viewingReport) <= 48}
+            generatePDF={generateEvenementPDF}
+          />
         )}
       </AnimatePresence>
     </div>
@@ -6495,16 +6791,22 @@ function VoiceRecorder({
         if (e.data.size > 0) chunksRef.current.push(e.data);
       };
 
-      mediaRecorder.onstop = () => {
+      mediaRecorder.onstop = async () => {
         const audioBlob = new Blob(chunksRef.current, { type: "audio/webm" });
         const url = URL.createObjectURL(audioBlob);
         setAudioUrl(url);
 
-        const reader = new FileReader();
-        reader.readAsDataURL(audioBlob);
-        reader.onloadend = () => {
-          onRecordingComplete(reader.result as string);
-        };
+        try {
+          const compressed = await compressAudioToWavBase64(audioBlob);
+          onRecordingComplete(compressed);
+        } catch (e) {
+          console.error("Failed to compress voice, falling back to raw reader:", e);
+          const reader = new FileReader();
+          reader.readAsDataURL(audioBlob);
+          reader.onloadend = () => {
+            onRecordingComplete(reader.result as string);
+          };
+        }
       };
 
       mediaRecorder.start();
@@ -6623,8 +6925,36 @@ function EvenementForm({
   initialData?: Evenement;
 }) {
   const [workers] = useState<Travailleur[]>(db.getTravailleurs());
-  const [data, setData] = useState<Partial<Evenement>>(
-    initialData || {
+  const [isSaving, setIsSaving] = useState(false);
+  const [manualWorkerMode, setManualWorkerMode] = useState(() => {
+    if (!initialData) return false;
+    const initialNom = (initialData.nom || "").trim().toLowerCase();
+    const initialPrenom = (initialData.prenom || "").trim().toLowerCase();
+    if (!initialNom && !initialPrenom) return true;
+    return !workers.some(w => {
+      const wNom = (w.nom || "").trim().toLowerCase();
+      const wPrenom = (w.prenom || "").trim().toLowerCase();
+      return wNom === initialNom && wPrenom === initialPrenom;
+    });
+  });
+  
+  const [data, setData] = useState<Partial<Evenement>>(() => {
+    if (initialData) {
+      return {
+        ...initialData,
+        nom: initialData.nom || "",
+        prenom: initialData.prenom || "",
+        localisation: initialData.localisation || "",
+        date: initialData.date || new Date().toISOString().slice(0, 10),
+        heure: initialData.heure || "12:00",
+        causeDirecte: initialData.causeDirecte || "",
+        causeRacine: initialData.causeRacine || "",
+        equipement: initialData.equipement || "",
+        photo: initialData.photo || "",
+        temoins: initialData.temoins || [],
+      };
+    }
+    return {
       type: "ACCIDENT",
       site: "SMI",
       gravite: 1,
@@ -6639,8 +6969,8 @@ function EvenementForm({
       equipement: "",
       photo: "",
       temoins: [],
-    },
-  );
+    };
+  });
 
   const [newWitness, setNewWitness] = useState<Partial<Witness>>({
     nomComplet: "",
@@ -6696,58 +7026,67 @@ function EvenementForm({
     setData({ ...data, prenom, nom });
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!data.nom) {
       alert("ERREUR : Le nom de la personne concernée est obligatoire.");
       return;
     }
 
-    const newItem: Evenement = {
-      id: initialData?.id || crypto.randomUUID(),
-      type: data.type as any,
-      site: data.site as Site,
-      nom: data.nom!,
-      prenom: data.prenom!,
-      localisation: data.localisation || "Secteur non spécifié",
-      date: data.date!,
-      heure: data.heure!,
-      causeDirecte: data.causeDirecte!,
-      causeRacine: data.causeRacine!,
-      gravite: data.gravite!,
-      estLTA: data.type === "ACCIDENT" ? !!data.estLTA : false,
-      joursPerdus:
-        data.type === "ACCIDENT" && data.estLTA
-          ? Number(data.joursPerdus) || 0
-          : 0,
-      equipement: data.equipement!,
-      photo: data.photo || null,
-      descriptionAudio: data.descriptionAudio,
-      temoins: data.temoins || [],
-      statut: (initialData?.statut as any) || "OUVERT",
-      planAction: data.planAction?.description
-        ? ({
-            id: initialData?.planAction?.id || crypto.randomUUID(),
-            originId: initialData?.id || "",
-            originType: "INCIDENT",
-            site: data.site as Site,
-            description: data.planAction.description,
-            responsable: data.planAction.responsable || "A désigner",
-            delai: data.planAction.delai || data.date!,
-            statut: initialData?.planAction?.statut || "A FAIRE",
-          } as any)
-        : null,
-      synced: false,
-      history: initialData?.history || [],
-    };
+    setIsSaving(true);
+    try {
+      const newItem: Evenement = {
+        id: initialData?.id || crypto.randomUUID(),
+        type: data.type as any,
+        site: data.site as Site,
+        nom: data.nom!,
+        prenom: data.prenom!,
+        localisation: data.localisation || "Secteur non spécifié",
+        date: data.date!,
+        heure: data.heure!,
+        causeDirecte: data.causeDirecte!,
+        causeRacine: data.causeRacine!,
+        gravite: data.gravite!,
+        estLTA: data.type === "ACCIDENT" ? !!data.estLTA : false,
+        joursPerdus:
+          data.type === "ACCIDENT" && data.estLTA
+            ? Number(data.joursPerdus) || 0
+            : 0,
+        equipement: data.equipement!,
+        photo: data.photo || undefined,
+        descriptionAudio: data.descriptionAudio,
+        temoins: data.temoins || [],
+        statut: (initialData?.statut as any) || "OUVERT",
+        planAction: data.planAction?.description
+          ? ({
+              id: initialData?.planAction?.id || crypto.randomUUID(),
+              originId: initialData?.id || "",
+              originType: "INCIDENT",
+              site: data.site as Site,
+              description: data.planAction.description,
+              responsable: data.planAction.responsable || "A désigner",
+              delai: data.planAction.delai || data.date!,
+              statut: initialData?.planAction?.statut || "A FAIRE",
+            } as any)
+          : null,
+        synced: false,
+        history: initialData?.history || [],
+        createdAt: initialData?.createdAt || new Date().toISOString(),
+      };
 
-    if (initialData) {
-      db.updateEvenement(initialData.id, newItem);
-    } else {
-      db.addEvenement(newItem);
+      if (initialData) {
+        await db.updateEvenement(initialData.id, newItem);
+      } else {
+        await db.addEvenement(newItem);
+      }
+
+      generateEvenementPDF(newItem);
+      onSuccess();
+    } catch (e: any) {
+      console.error("Error saving accident report:", e);
+      alert(`Erreur lors de l'enregistrement de l'accident: ${e.message || e}`);
+    } finally {
+      setIsSaving(false);
     }
-
-    generateEvenementPDF(newItem);
-    onSuccess();
   };
 
   return (
@@ -6816,21 +7155,53 @@ function EvenementForm({
           </div>
 
           <div className="space-y-1">
-            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
-              Salarié impliqué
-            </label>
-            <select
-              className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-gray-700 shadow-sm"
-              value={data.nom ? `${data.prenom} ${data.nom}` : ""}
-              onChange={(e) => handleWorkerSelect(e.target.value)}
-            >
-              <option value="">-- Sélectionner --</option>
-              {siteWorkers.map((w) => (
-                <option key={w.id} value={`${w.prenom} ${w.nom}`}>
-                  {w.prenom} {w.nom} ({w.poste})
-                </option>
-              ))}
-            </select>
+            <div className="flex items-center justify-between pb-1">
+              <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
+                Salarié impliqué
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setData({ ...data, nom: "", prenom: "" });
+                  setManualWorkerMode(!manualWorkerMode);
+                }}
+                className="text-[9px] font-black text-mines uppercase tracking-wider underline"
+              >
+                {manualWorkerMode ? "Sélectionner par liste" : "Saisir manuellement"}
+              </button>
+            </div>
+            
+            {!manualWorkerMode ? (
+              <select
+                className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-gray-700 shadow-sm"
+                value={data.nom ? `${data.prenom} ${data.nom}` : ""}
+                onChange={(e) => handleWorkerSelect(e.target.value)}
+              >
+                <option value="">-- Sélectionner dans les effectifs --</option>
+                {siteWorkers.map((w) => (
+                  <option key={w.id} value={`${w.prenom} ${w.nom}`}>
+                    {w.prenom} {w.nom} ({w.poste})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 mt-2">
+                <input
+                  type="text"
+                  placeholder="Prénom"
+                  className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-xs"
+                  value={data.prenom || ""}
+                  onChange={(e) => setData({ ...data, prenom: e.target.value })}
+                />
+                <input
+                  type="text"
+                  placeholder="Nom"
+                  className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-xs"
+                  value={data.nom || ""}
+                  onChange={(e) => setData({ ...data, nom: e.target.value })}
+                />
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-4">
@@ -7235,9 +7606,18 @@ function EvenementForm({
 
         <button
           onClick={handleSave}
-          className="w-full py-6 bg-mines text-white font-black rounded-3xl shadow-2xl shadow-mines/30 active:scale-95 transition-all mt-4 uppercase tracking-[0.25em] text-xs flex items-center justify-center gap-3"
+          disabled={isSaving}
+          className={`w-full py-6 text-white font-black rounded-3xl shadow-2xl active:scale-95 transition-all mt-4 uppercase tracking-[0.25em] text-xs flex items-center justify-center gap-3 ${isSaving ? "bg-slate-400 cursor-wait shadow-none" : "bg-mines shadow-mines/30"}`}
         >
-          <FileText className="w-5 h-5" /> Diffuser le Rapport
+          {isSaving ? (
+            <>
+              <Clock className="w-5 h-5 animate-spin" /> Enregistrement dans la base Firebase...
+            </>
+          ) : (
+            <>
+              <FileText className="w-5 h-5" /> {initialData ? "Enregistrer les modifications" : "Diffuser le Rapport de Flash"}
+            </>
+          )}
         </button>
       </div>
     </div>
@@ -7248,6 +7628,7 @@ function EvenementForm({
 // --- MODULE: ANOMALIE (CHASSE AUX ANOMALIES) ---
 function AnomalyModule() {
   const [showForm, setShowForm] = useState(false);
+  const [mode, setMode] = useState<"individual" | "journalier">("individual");
   const [items, setItems] = useState<Anomaly[]>(db.getAnomalies());
   const [filter, setFilter] = useState<
     "TOUS" | "A FAIRE" | "EN COURS" | "RESOLU"
@@ -7261,6 +7642,22 @@ function AnomalyModule() {
 
   const filtered = items.filter(
     (i) => filter === "TOUS" || i.statut === filter,
+  );
+
+  // Group by Site & Date for daily consolidated reports
+  const groupedReportsMap: Record<string, { site: Site; date: string; anomalies: Anomaly[] }> = {};
+  items.forEach((ano) => {
+    const site = ano.site || "SMI";
+    const dateStr = ano.date || new Date().toISOString().slice(0, 10);
+    const key = `${site}_${dateStr}`;
+    if (!groupedReportsMap[key]) {
+      groupedReportsMap[key] = { site, date: dateStr, anomalies: [] };
+    }
+    groupedReportsMap[key].anomalies.push(ano);
+  });
+
+  const groupedReportsList = Object.values(groupedReportsMap).sort(
+    (a, b) => b.date.localeCompare(a.date)
   );
 
   return (
@@ -7277,102 +7674,167 @@ function AnomalyModule() {
         </button>
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-4 scrollbar-hide">
-        {["TOUS", "A FAIRE", "EN COURS", "RESOLU"].map((f) => (
-          <button
-            key={f}
-            onClick={() => setFilter(f as any)}
-            className={`px-8 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest border transition-all shrink-0 ${filter === f ? "bg-slate-900 border-slate-900 text-white shadow-xl" : "bg-white border-slate-100 text-slate-400"}`}
-          >
-            {f}
-          </button>
-        ))}
+      {/* Mode selectors */}
+      <div className="flex bg-white p-1 rounded-2xl border border-slate-200/80 max-w-md shadow-sm">
+        <button
+          onClick={() => setMode("individual")}
+          className={`flex-1 py-3 text-[10px] font-black uppercase tracking-wider rounded-xl transition-all ${mode === "individual" ? "bg-slate-900 text-white shadow-md font-black" : "text-slate-400"}`}
+        >
+          Saisies Individuelles
+        </button>
+        <button
+          onClick={() => setMode("journalier")}
+          className={`flex-1 py-3 text-[10px] font-black uppercase tracking-wider rounded-xl transition-all ${mode === "journalier" ? "bg-slate-900 text-white shadow-md font-black" : "text-slate-400"}`}
+        >
+          Rapports Journaliers
+        </button>
       </div>
 
-      <div className="space-y-4">
-        <Pagination
-          items={filtered}
-          itemsPerPage={5}
-          renderItem={(a) => (
-            <motion.div
-              key={a.id}
-              layout
-              className="p-6 bg-white border border-gray-100 rounded-[2.5rem] shadow-sm relative overflow-hidden"
-            >
-              <div className="flex justify-between items-start mb-4">
-                <div className="space-y-1">
-                  <span className="text-[8px] font-black bg-gray-900 text-white px-3 py-1 rounded-full uppercase tracking-widest">
-                    {a.ref}
-                  </span>
-                  <p className="text-[10px] text-gray-400 font-bold uppercase pt-2">
-                    {a.zone} • {a.site}
-                  </p>
-                  <h4 className="text-sm font-black text-gray-800 leading-tight">
-                    {a.description}
+      {mode === "individual" ? (
+        <>
+          <div className="flex gap-2 overflow-x-auto pb-4 scrollbar-hide">
+            {["TOUS", "A FAIRE", "EN COURS", "RESOLU"].map((f) => (
+              <button
+                key={f}
+                onClick={() => setFilter(f as any)}
+                className={`px-8 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest border transition-all shrink-0 ${filter === f ? "bg-slate-900 border-slate-900 text-white shadow-xl" : "bg-white border-slate-100 text-slate-400"}`}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
+
+          <div className="space-y-4">
+            <Pagination
+              items={filtered}
+              itemsPerPage={5}
+              renderItem={(a) => (
+                <motion.div
+                  key={a.id}
+                  layout
+                  className="p-6 bg-white border border-gray-100 rounded-[2.5rem] shadow-sm relative overflow-hidden"
+                >
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="space-y-1">
+                      <span className="text-[8px] font-black bg-gray-900 text-white px-3 py-1 rounded-full uppercase tracking-widest">
+                        {a.ref}
+                      </span>
+                      <p className="text-[10px] text-gray-400 font-bold uppercase pt-2">
+                        {a.zone} • {a.site}
+                      </p>
+                      <h4 className="text-sm font-black text-gray-800 leading-tight">
+                        {a.description}
+                      </h4>
+                    </div>
+                    <div
+                      className={`px-3 py-1.5 rounded-xl font-black text-[9px] uppercase ${
+                        a.criticite === "CRITIQUE"
+                          ? "bg-red-600 text-white shadow-lg"
+                          : a.criticite === "Haute"
+                            ? "bg-orange-500 text-white"
+                            : a.criticite === "Moyenne"
+                              ? "bg-yellow-400 text-gray-900"
+                              : "bg-green-500 text-white"
+                      }`}
+                    >
+                      {a.criticite}
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex flex-col justify-between py-1">
+                    <div className="space-y-1">
+                      <p className="text-[9px] font-black text-gray-400 uppercase">
+                        Responsable
+                      </p>
+                      <p className="text-[11px] font-bold text-gray-800">
+                        {a.responsable}
+                      </p>
+                    </div>
+                    <div className="space-y-1 mt-4">
+                      <p className="text-[9px] font-black text-gray-400 uppercase">
+                        Statut
+                      </p>
+                      <select
+                        value={a.statut}
+                        onChange={(e) => {
+                          db.updateAnomaly(a.id, { statut: e.target.value as any });
+                          setItems(db.getAnomalies());
+                        }}
+                        className={`w-full py-4 text-[10px] font-black uppercase rounded-2xl border-transparent ${
+                          a.statut === "RESOLU"
+                            ? "bg-emerald-500 text-white"
+                            : "bg-gray-100 text-gray-400"
+                        }`}
+                      >
+                        <option value="A FAIRE">À FAIRE</option>
+                        <option value="EN COURS">EN COURS</option>
+                        <option value="RESOLU">RÉSOLU</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="mt-6 pt-4 border-t border-gray-50 flex justify-between items-center">
+                    <span className="text-[9px] font-black text-gray-300 uppercase">
+                      Délai: <span className="text-mines">{a.delai}</span>
+                    </span>
+                    <button
+                      onClick={() => generateAnomalyPDF(a)}
+                      className="flex items-center gap-2 text-[9px] font-black text-hydro uppercase tracking-widest"
+                    >
+                      <FileDown className="w-3 h-3" /> Fiche PDF
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            />
+          </div>
+        </>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {groupedReportsList.length === 0 ? (
+            <div className="p-8 text-center text-slate-400 font-bold bg-white rounded-3xl border border-slate-100 col-span-full">
+              Aucun rapport journalier disponible
+            </div>
+          ) : (
+            groupedReportsList.map((r, idx) => (
+              <motion.div
+                key={`${r.site}_${r.date}`}
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: idx * 0.05 }}
+                className="p-6 bg-white border border-slate-100 rounded-[2.5rem] shadow-sm flex flex-col justify-between min-h-[160px] relative overflow-hidden"
+              >
+                <div>
+                  <div className="flex justify-between items-start mb-3">
+                    <span className="text-[9px] font-black bg-hydro/15 text-hydro px-3 py-1 rounded-full uppercase tracking-widest">
+                      {r.site}
+                    </span>
+                    <span className="text-[10px] text-slate-500 font-bold flex items-center gap-1 font-mono">
+                      <Calendar className="w-3.5 h-3.5" />
+                      {r.date}
+                    </span>
+                  </div>
+                  <h4 className="text-sm font-black text-slate-800 tracking-tight pt-1">
+                    RAPPORT JOURNALIER CAA
                   </h4>
-                </div>
-                <div
-                  className={`px-3 py-1.5 rounded-xl font-black text-[9px] uppercase ${
-                    a.criticite === "CRITIQUE"
-                      ? "bg-red-600 text-white shadow-lg"
-                      : a.criticite === "Haute"
-                        ? "bg-orange-500 text-white"
-                        : a.criticite === "Moyenne"
-                          ? "bg-yellow-400 text-gray-900"
-                          : "bg-green-500 text-white"
-                  }`}
-                >
-                  {a.criticite}
-                </div>
-              </div>
-
-              <div className="mt-4 flex flex-col justify-between py-1">
-                <div className="space-y-1">
-                  <p className="text-[9px] font-black text-gray-400 uppercase">
-                    Responsable
-                  </p>
-                  <p className="text-[11px] font-bold text-gray-800">
-                    {a.responsable}
+                  <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wide mt-1">
+                    {r.anomalies.length} CHASSE(S) AUX ANOMALIES ENREGISTRÉE(S)
                   </p>
                 </div>
-                <div className="space-y-1 mt-4">
-                  <p className="text-[9px] font-black text-gray-400 uppercase">
-                    Statut
-                  </p>
-                  <select
-                    value={a.statut}
-                    onChange={(e) => {
-                      db.updateAnomaly(a.id, { statut: e.target.value as any });
-                      setItems(db.getAnomalies());
-                    }}
-                    className={`w-full py-4 text-[10px] font-black uppercase rounded-2xl border-transparent ${
-                      a.statut === "RESOLU"
-                        ? "bg-emerald-500 text-white"
-                        : "bg-gray-100 text-gray-400"
-                    }`}
+                
+                <div className="mt-6 pt-4 border-t border-slate-50 flex justify-end">
+                  <button
+                    onClick={() => generateDailyAnomalyPDF(r.site, r.date, r.anomalies)}
+                    className="flex items-center gap-2 text-[10px] font-black text-emerald-600 uppercase tracking-widest bg-emerald-50 hover:bg-emerald-100/80 px-4 py-2.5 rounded-xl transition-all shadow-sm"
                   >
-                    <option value="A FAIRE">À FAIRE</option>
-                    <option value="EN COURS">EN COURS</option>
-                    <option value="RESOLU">RÉSOLU</option>
-                  </select>
+                    <FileDown className="w-3.5 h-3.5" /> Rapport Journalier (PDF)
+                  </button>
                 </div>
-              </div>
-
-              <div className="mt-6 pt-4 border-t border-gray-50 flex justify-between items-center">
-                <span className="text-[9px] font-black text-gray-300 uppercase">
-                  Délai: <span className="text-mines">{a.delai}</span>
-                </span>
-                <button
-                  onClick={() => generateAnomalyPDF(a)}
-                  className="flex items-center gap-2 text-[9px] font-black text-hydro uppercase tracking-widest"
-                >
-                  <FileDown className="w-3 h-3" /> Rapport PDF
-                </button>
-              </div>
-            </motion.div>
+              </motion.div>
+            ))
           )}
-        />
-      </div>
+        </div>
+      )}
 
       <AnimatePresence>
         {showForm && (
@@ -7406,79 +7868,167 @@ function AnomalyModule() {
 }
 
 function AnomalyForm({ onSuccess }: { onSuccess: () => void }) {
+  const [workers] = useState<Travailleur[]>(db.getTravailleurs());
+  const [manualResponsable, setManualResponsable] = useState(false);
+  const [sessionAnomalies, setSessionAnomalies] = useState<Partial<Anomaly>[]>([]);
+
+  const currentUser = db.getCurrentUser();
+  const isHseAdmin = currentUser.role === "ADMIN_HSE" || currentUser.site === "TOUS";
+  const userSite = isHseAdmin ? "SMI" : (currentUser.site as string);
+  const availableSites = isHseAdmin ? SITES : [userSite as Site];
+
+  const getZonesForSite = (siteName: string) => {
+    if (siteName === "SMI") {
+      return ["Imiter 1", "Imiter 2", "Imiter Est"];
+    }
+    return [
+      "Galerie Nord",
+      "Galerie Sud",
+      "Niveau 300",
+      "Niveau 450",
+      "Laverie",
+      "Atelier Fond",
+      "Zone Dynamitage",
+      "Puits Principal"
+    ];
+  };
+
+  const initialSite = isHseAdmin ? "SMI" : (userSite as Site);
+  const initialZones = getZonesForSite(initialSite);
+
   const [data, setData] = useState<Partial<Anomaly>>({
-    site: "SMI",
+    site: initialSite as any,
     date: new Date().toISOString().slice(0, 10),
     heure: new Date().toTimeString().slice(0, 5),
     description: "",
-    zone: ZONES[0],
+    zone: initialZones[0],
     categorie: "Chute de blocs",
     criticite: "Faible",
     responsable: "",
     actionCorrective: "",
     delai: new Date(Date.now() + 86400000 * 7).toISOString().slice(0, 10),
     statut: "A FAIRE",
+    photo: "",
   });
 
-  const handleSave = () => {
+  const handleCapture = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () =>
+        setData((prev) => ({ ...prev, photo: reader.result as string }));
+      reader.readAsDataURL(file);
+    }
+  };
+
+  // Filter workers based on the selected site
+  const filteredWorkers = workers.filter(w => w.site === data.site);
+  const displayWorkers = filteredWorkers.length > 0 ? filteredWorkers : workers;
+
+  const handleAddAnomalyToSession = () => {
     if (!data.description) {
-      alert("ERREUR : La description est obligatoire.");
+      alert("ERREUR : La description de l'anomalie est obligatoire.");
       return;
     }
 
     const ref = `ANO-${data.site}-${new Date().getFullYear()}-${Math.floor(Math.random() * 900) + 100}`;
-
-    db.addAnomaly({
+    const newAnomaly: Partial<Anomaly> = {
       ...(data as any),
-      responsable: data.responsable || "A désigner",
       id: crypto.randomUUID(),
       ref,
+      responsable: data.responsable || "SMI - À désigner",
       synced: false,
+    };
+
+    setSessionAnomalies((prev) => [...prev, newAnomaly]);
+
+    // Keep fields like site, zone, date, workers, delay etc. but RESET description, actionCorrective and photo so they can quickly type the next one!
+    setData((prev) => ({
+      ...prev,
+      description: "",
+      actionCorrective: "",
+      photo: "",
+    }));
+  };
+
+  const handleRemoveFromSession = (index: number) => {
+    setSessionAnomalies((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleFinalSave = () => {
+    const finalSession = [...sessionAnomalies];
+    // If user filled out description on screen, treat it as the last anomaly of the session
+    if (data.description) {
+      const ref = `ANO-${data.site}-${new Date().getFullYear()}-${Math.floor(Math.random() * 900) + 100}`;
+      finalSession.push({
+        ...(data as any),
+        id: crypto.randomUUID(),
+        ref,
+        responsable: data.responsable || "SMI - À désigner",
+        synced: false,
+      });
+    }
+
+    if (finalSession.length === 0) {
+      alert("ERREUR : Veuillez d'abord consigner au moins une anomalie avec une description.");
+      return;
+    }
+
+    // Save all of them to the local DB / firebase!
+    finalSession.forEach((ano) => {
+      db.addAnomaly(ano as Anomaly);
     });
+
     onSuccess();
   };
+
+  const activeZones = getZonesForSite(data.site || "SMI");
 
   return (
     <div className="p-6 bg-white rounded-t-[2.5rem] shadow-2xl space-y-6 pb-12">
       <div className="flex items-center gap-3">
         <div className="p-4 bg-hydro text-white rounded-2xl shadow-lg">
-          <Search />
+          <Search className="w-6 h-6" />
         </div>
-        <h3 className="text-xl font-black text-gray-900 tracking-tighter uppercase">
+        <h3 className="text-xl font-black text-slate-900 tracking-tighter uppercase">
           Chasse aux Anomalies (CAA)
         </h3>
       </div>
 
       <div className="space-y-4">
+        {/* Site & Zone */}
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
-            <label className="text-[10px] font-black text-gray-400 uppercase ml-1">
-              Site
+            <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+              Site d'intervention
             </label>
             <select
-              className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black"
+              className="w-full bg-slate-900 text-white font-black rounded-2xl px-5 py-4 text-xs focus:outline-none focus:ring-2 focus:ring-hydro border-transparent shadow animate-pulse"
+              style={{ color: '#ffffff' }}
               value={data.site}
-              onChange={(e) =>
-                setData({ ...data, site: e.target.value as any })
-              }
+              onChange={(e) => {
+                const s = e.target.value;
+                const nextZones = getZonesForSite(s);
+                setData({ ...data, site: s as any, zone: nextZones[0] });
+              }}
             >
-              {SITES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
+              {availableSites.map((s) => (
+                <option key={s} value={s} className="bg-slate-900 text-white font-bold">
+                  {s} {s === "SMI" ? "(SAISIE AUTO)" : ""}
                 </option>
               ))}
             </select>
           </div>
           <div className="space-y-1">
-            <label className="text-[10px] font-black text-gray-400 uppercase ml-1">
-              Zone
+            <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+              Zone / Quartier
             </label>
             <select
-              className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black"
+              className="w-full bg-white border border-slate-200 text-slate-900 rounded-2xl px-5 py-4 font-black focus:outline-none focus:ring-2 focus:ring-hydro text-xs shadow-sm"
               value={data.zone}
               onChange={(e) => setData({ ...data, zone: e.target.value })}
             >
-              {ZONES.map((z) => (
+              {activeZones.map((z) => (
                 <option key={z} value={z}>
                   {z}
                 </option>
@@ -7487,25 +8037,32 @@ function AnomalyForm({ onSuccess }: { onSuccess: () => void }) {
           </div>
         </div>
 
-        <div className="space-y-1">
-          <label className="text-[10px] font-black text-gray-400 uppercase ml-1">
-            Description Technique
-          </label>
-          <textarea
-            className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black text-xs h-24"
-            placeholder="Décrivez l'anomalie constatée..."
-            value={data.description}
-            onChange={(e) => setData({ ...data, description: e.target.value })}
-          />
-        </div>
-
+        {/* Categorie & Criticite */}
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
-            <label className="text-[10px] font-black text-gray-400 uppercase ml-1">
+            <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+              Catégorie HSE
+            </label>
+            <select
+              className="w-full bg-white border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro focus:border-hydro"
+              value={data.categorie}
+              onChange={(e) => setData({ ...data, categorie: e.target.value as any })}
+            >
+              <option value="Chute de blocs">Chute de blocs</option>
+              <option value="Soutènement">Soutènement</option>
+              <option value="Électricité">Électricité</option>
+              <option value="Incendie">Incendie</option>
+              <option value="Engins">Engins</option>
+              <option value="Explosifs">Explosifs</option>
+              <option value="Ventilation">Ventilation</option>
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
               Criticité
             </label>
             <select
-              className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black"
+              className="w-full bg-white border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro focus:border-hydro"
               value={data.criticite}
               onChange={(e) =>
                 setData({ ...data, criticite: e.target.value as any })
@@ -7517,28 +8074,115 @@ function AnomalyForm({ onSuccess }: { onSuccess: () => void }) {
               <option value="CRITIQUE">CRITIQUE</option>
             </select>
           </div>
+        </div>
+
+        {/* Description */}
+        <div className="space-y-1">
+          <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+            Description Technique constatée
+          </label>
+          <textarea
+            className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-4 font-medium text-slate-800 text-xs h-20 focus:outline-none focus:ring-2 focus:ring-hydro"
+            placeholder="Décrivez précisément l'anomalie... (ex: Absence de grillage, purges à effectuer, défaut électrique)"
+            value={data.description}
+            onChange={(e) => setData({ ...data, description: e.target.value })}
+          />
+        </div>
+
+        {/* Responsable & Photo Option */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="space-y-1">
-            <label className="text-[10px] font-black text-gray-400 uppercase ml-1">
-              Responsable Action
+            <div className="flex items-center justify-between">
+              <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+                Responsable de l'action
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setData({ ...data, responsable: "" });
+                  setManualResponsable(!manualResponsable);
+                }}
+                className="text-[9px] font-black text-hydro uppercase tracking-wider underline hover:text-sky-600 transition-colors"
+              >
+                {manualResponsable ? "Sélection" : "Saisie Manuel"}
+              </button>
+            </div>
+            
+            {!manualResponsable ? (
+              <select
+                className="w-full bg-white border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro focus:border-hydro"
+                value={data.responsable || ""}
+                onChange={(e) => setData({ ...data, responsable: e.target.value })}
+              >
+                <option value="">-- Choisir un responsable --</option>
+                {displayWorkers.map((w) => (
+                  <option key={w.id} value={`${w.prenom} ${w.nom}`}>
+                    {w.prenom} {w.nom} ({w.poste})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
+                placeholder="Prénom & Nom du responsable"
+                value={data.responsable || ""}
+                onChange={(e) =>
+                  setData({ ...data, responsable: e.target.value })
+                }
+              />
+            )}
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+              Preuve Visuelle (Optionnelle)
             </label>
-            <input
-              className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black"
-              placeholder="NOM"
-              value={data.responsable}
-              onChange={(e) =>
-                setData({ ...data, responsable: e.target.value })
-              }
-            />
+            <label
+              className="w-full h-[52px] border-2 border-dashed rounded-2xl flex items-center justify-center gap-3 transition-all cursor-pointer overflow-hidden bg-slate-50 border-slate-200 hover:border-hydro"
+            >
+              {data.photo ? (
+                <div className="flex items-center gap-2 px-3 w-full h-full bg-slate-100">
+                  <img
+                    src={data.photo}
+                    className="w-10 h-10 object-cover rounded-lg border border-slate-350"
+                    alt="Preuve"
+                  />
+                  <span className="text-[10px] text-emerald-600 font-bold block truncate max-w-[120px]">✓ Photo ajoutée</span>
+                  <button 
+                    type="button" 
+                    onClick={(e) => { e.preventDefault(); setData({...data, photo: ""}); }} 
+                    className="ml-auto text-[9px] font-black text-red-500 bg-red-150 px-2 py-1 rounded"
+                  >
+                    Effacer
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-3">
+                  <Camera className="w-5 h-5 text-slate-400" />
+                  <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wide">
+                    Associer une photo
+                  </span>
+                </div>
+              )}
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={handleCapture}
+              />
+            </label>
           </div>
         </div>
 
+        {/* Action corrective & Délai */}
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
-            <label className="text-[10px] font-black text-gray-400 uppercase ml-1">
+            <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
               Action Corrective Immédiate
             </label>
             <input
-              className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black"
+              className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
               placeholder="Ce qui doit être fait..."
               value={data.actionCorrective}
               onChange={(e) =>
@@ -7547,24 +8191,75 @@ function AnomalyForm({ onSuccess }: { onSuccess: () => void }) {
             />
           </div>
           <div className="space-y-1">
-            <label className="text-[10px] font-black text-gray-400 uppercase ml-1">
+            <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
               Délai de Résolution
             </label>
             <input
               type="date"
-              className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black"
+              className="w-full bg-white border border-slate-200 text-slate-850 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
               value={data.delai}
               onChange={(e) => setData({ ...data, delai: e.target.value })}
             />
           </div>
         </div>
 
-        <button
-          onClick={handleSave}
-          className="w-full py-6 bg-hydro text-white font-black rounded-3xl shadow-xl uppercase tracking-widest text-xs transition-transform active:scale-95"
-        >
-          Enregistrer l'Anomalie
-        </button>
+        {/* Session anomalies list */}
+        {sessionAnomalies.length > 0 && (
+          <div className="p-4 bg-slate-50 border border-slate-200/60 rounded-[2.2rem] space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[9px] font-black text-slate-700 uppercase tracking-wider block">
+                📋 Séance : {sessionAnomalies.length} Anomalie(s) en attente
+              </span>
+              <button
+                type="button"
+                onClick={() => setSessionAnomalies([])}
+                className="text-[9px] font-black text-red-600 uppercase underline"
+              >
+                Tout vider
+              </button>
+            </div>
+            <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+              {sessionAnomalies.map((ano, idx) => (
+                <div key={ano.id || idx} className="bg-white p-3 rounded-xl border border-slate-100 flex items-center justify-between gap-3 shadow-xs">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[10px] font-black text-slate-800 line-clamp-1 truncate">
+                      <span className="text-hydro mr-1 font-mono">[{ano.zone}]</span> {ano.description}
+                    </p>
+                    <p className="text-[8px] text-slate-400 font-bold font-mono">
+                      Catégorie : {ano.categorie} · Resp : {ano.responsable}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveFromSession(idx)}
+                    className="text-[9px] font-black text-red-500 hover:text-red-700 px-2 py-1 bg-red-50 rounded-lg shrink-0"
+                  >
+                    Effacer
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Action Buttons */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4">
+          <button
+            type="button"
+            onClick={handleAddAnomalyToSession}
+            className="py-5 bg-slate-900 text-white font-black rounded-3xl shadow-md uppercase tracking-wider text-[11px] hover:bg-slate-800 active:scale-95 transition-all flex items-center justify-center gap-2"
+          >
+            <Plus className="w-4 h-4 font-black" /> Consigner & ajouter une autre
+          </button>
+          
+          <button
+            type="button"
+            onClick={handleFinalSave}
+            className="py-5 bg-hydro text-white font-black rounded-3xl shadow-xl uppercase tracking-wider text-[11px] hover:bg-sky-600 active:scale-95 transition-all flex items-center justify-center gap-2"
+          >
+            <CheckCircle className="w-4 h-4" /> Enregistrer & Quitter ({sessionAnomalies.length + (data.description ? 1 : 0)})
+          </button>
+        </div>
       </div>
     </div>
   );

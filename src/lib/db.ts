@@ -575,6 +575,16 @@ class DB {
     }
   }
 
+  async deleteEvenement(id: string) {
+    const data = this.getEvenements().filter(e => e.id !== id);
+    this.save('evenements', data);
+    try {
+      await deleteDoc(doc(firestore, 'evenements', id));
+    } catch (e) {
+      handleFirestoreError(e, OperationType.DELETE, `evenements/${id}`);
+    }
+  }
+
   // Avertissements
   getAvertissements() { return this.get<Avertissement>('avertissements'); }
   async addAvertissement(a: Avertissement) {

@@ -136,6 +136,7 @@ export interface Evenement {
   planAction?: PlanAction;
   synced: boolean;
   history?: EvenementLog[];
+  createdAt?: string;
 }
 
 export interface Sensibilisation {

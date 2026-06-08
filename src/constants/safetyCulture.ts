@@ -24,8 +24,46 @@ export const ENRICHED_THEMES: EnrichedSafetyTheme[] = [
         { label: 'Zones grillagées', value: '+45%' },
         { label: 'Accidents blocs', value: '0' }
       ],
-      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - LA STABILITÉ DES TERRAINS. \n\n1. ESPRIT DE SÉCURITÉ : Chez HYDROMINES, la sécurité n\'est pas une contrainte, c\'est notre fierté. Un mineur professionnel, c\'est celui qui rentre chez lui en bonne santé chaque soir. \n\n2. LES RISQUES : En galerie de 9m² ou 12m², l\'éboulement est notre ennemi n°1. Les blocs instables peuvent chuter à tout moment, provoquant des accidents graves ou mortels. \n\n3. PRÉVENTION : La règle d\'or est simple : Pas de travail sous terrain non soutenu. Le boulonnage en Split 1.7m est obligatoire. Toujours purger avec vos pinces type 2 depuis une zone sécurisée vers la zone vierge. \n\n4. EN CAS D\'EXPOSITION : Si vous voyez une fissure ou entendez la roche "chanter", évacuez immédiatement la zone, barrez l\'accès et prévenez votre chef de poste. Ne jouez pas avec votre vie.',
-      speechDarija: 'وقت السلامة هيدرومين - تساقط الأحجار. \n\n1. روح السلامة: فـ هيدرومين، السلامة ماشي بزز، هي الفخر ديالنا. الماينور لـ برو هو لي كيولي لدارهم سالم كل ليلة. \n\n2. الخطر: فـ لولايات ديالنا، تساقط الأحجار هو العدو اللول. البلوكات يقدر يطيحو فـ أي وقت ويديرو مشكل كبير. \n\n3. الوقاية: القاعدة د الذهب باينة: مانخدموش تحت شي بلاصة مامسوتنياش. البولوناج سبليت 1.7 متر ضروري. ديما بيرجي بـ لبانس ديالك من البلاصة لآمنة. \n\n4. إلى كان الخطر: إلى شفتي شي شقة ولا سمعتي الحجر كيقرقب، خرج دغيا من الزون، سد الباب وعيط لـ شاف دو بوست. ماتلاعبش بحياتك.'
+      speech: `SÉCURITÉ D'AVANT-GARDE HYDROMINES - PURGE ET SOUTÈNEMENT (BOLTING/SCALING)
+
+1. ESPRIT DE SÉCURITÉ & DÉFINITION (R-ROU7 D S-SEKURITÉ)
+La purge (ou écaillage) est l'action d'abattre manuellement ou mécaniquement les blocs de roche instables du toit ou des parements d'une galerie souterraine. Le soutènement consistant à ancrer ces structures (par exemple, à l'aide de boulons Split Set de 1.7m ou de grillage d'acier) forme le socle physique de la sécurité de nos galeries. Chez HYDROMINES, la culture "Zéro Accident" n'est pas une statistique sur un papier, c'est l'essence même de notre fierté professionnelle. Chaque mineur qui descend au fond doit avoir la certitude absolue de remonter sain et sauf auprès de sa famille. Notre leitmotiv, "R-ROU7 D S-SEKURITÉ", exige une discipline de fer et un respect total des règles de l'art du soutènement géotechnique.
+
+2. LE DANGER & RISQUES DE GLISSEMENT (L-KHATAR)
+Le danger majeur en mine souterraine est l'effondrement ou la chute spontanée de blocs rocheux lourds ("تساقط الأحجار") ou de plaques instables ("dalles") suspendues au toit. Cela peut écraser un homme en quelques fractions de seconde ou détruire les cabines de nos engins de chargement ST2D/ST2G. Le bruit sourd d'une fissure ou la déformation lente du terrain frais annonce des transferts de contraintes massifs qui, s'ils ne sont pas sécurisés, provoquent des drames mortels au fond.
+
+3. LES CAUSES PRINCIPALES
+Ces chutes dramatiques proviennent principalement :
+- De la décompression naturelle de la roche suite aux tirs de mine à l'explosif qui ébranlent les massifs adjacents.
+- De l'absence ou du retard d'arrosage et de purge immédiate après le tir.
+- De l'altération par l'eau souterraine d'infiltration qui lubrifie les joints de faille ou les discontinuités lithologiques.
+- Du non-respect de la densité ou de la longueur obligatoire des boulons d'ancrage (comme le non-respect du diamètre de forage pour les Splits de 1.7m).
+
+4. PRÉVENTION & COMMENT PRÉVENIR (L-WI7TAYA)
+Pour contrer cette fatalité, la règle d'or est stricte : AUCUNE CIRCULATION NI TRAVAIL SOUS TERRAIN FRAIS NON SOUTENU. Avant de débuter, réalisez un examen visuel complet du toit et des parements. Utilisez obligatoirement la pince à purger (bec type 2) d'une longueur adaptée pour vous tenir en retrait, toujours sous une zone déjà boulonnée ou grillagée sécurisée. Purgez impérativement de l'arrière (zone sûre) vers l'avant (zone vierge neutre). Réalisez un boulonnage de qualité supérieure et systématique.
+
+5. EN CAS D'EXPOSITION (ILA KAN L-KHATAR) & CONCLUSION
+Si un bruit d'éboulement ou de craquement rocheux retentit, ou si vous observez des cailloux fraîchement tombés au sol, EVACUEZ IMMÉDIATEMENT la zone. Barrez l'accès en installant la rubalise rouge "DANGER", alertez le chef de poste et l'équipe HSE. Ne retournez jamais sur le site sans une contre-expertise technique détaillée. Ne mettez jamais votre vie en jeu pour la productivité. La vie humaine prime sur les tonnes de minerai.`,
+      speechDarija: `مدرسة السلامة هيدرومين - التطهير والتثبيت (البيرج والبولوناج)
+
+1. روح السلامة وتعريف (R-ROU7 D S-SEKURITÉ)
+التطهير (البيرج) هو عملية إسقاط الأحجار والكتل الصخرية غير المستقرة من سقف وجدران الغاليري، سواء باليد أو بالماكينات. والتثبيت (السوتونامو) باستعمال مسامير الجر (بولوناج سبليت 1.7 متر) والشبك الحديدي هو الأساس المتين لحماية الأنفاق. فـ هيدرومين، ثقافة "زيرو أكسيدون" ماشي مجرد هضرة، بل هي الفخر والالتزام ديالنا كاملين. كل عامل منجمي هابط للغاليري خاصو يرجع لدارو سالم غانم لولادو وعائلتو. شعارنا "روح السلامة" كيفرض نظام قاصح واحترام كامل لقواعد الجيوتقنية المعول عليها عالمياً.
+
+2. الخطر والمخاطر الكبرى (L-KHATAR)
+الخطر الأكبر تحت الأرض هو تساقط الأحجار والكتل الصخرية الثقيلة فجأة من السقف. هاد البلوكات يقدروا يسحقوا إنسان فـ جزء من الثانية ولا يهرسوا قاعات التحكم ديال آليات الشحن ST2D و ST2G. أي تشقق ولا تخساف فـ الصخرة كيعني كاين ضغط هائل، وإيلا ما تجرّاش السوتونامو فـ الوقت، الكارثة كتكون محققة ومميتة.
+
+3. الأسباب الرئيسية لتساقط الأحجار
+هاد الحوادث كتجي بالخصوص من:
+- هزة أرضية ناتجة عن بارود وتفجير التير لي كيزعزع الصخرة المحيطة.
+- تهاون أو تأخر فـ الرش بالماء والبيرج مباشرة بعد التير.
+- تسرب مياه العيون الجوفية لي كترطب الفوالق وكاتزلق الطبقات الصخرية.
+- عدم احترام العبار المنصوص عليه فـ كثافة البولونات أو طولها (بحال الزيادة فـ قطر التقب بالنسبة لسبليت 1.7 متر).
+
+4. الوقاية وطريقة المحاربة (L-WI7TAYA)
+باش نحميو ريوسنا، كاين قانون ذهبي واحد: ممنوع دوز ولا تخدم تحت بلاصة مافيهاش السوتونامو. قبل ما تبدا خدمتك، تشيكي بالعين سقف وجوانب الغاليري كاملين. ضروري تخدم بـ پانس البيرج الطويلة (نوع 2) باش تبقى بعيد فـ بلاصة آمنة ومبولونيا. ديما بيرجي من البلاصة الآمنة (اللور) لعند البلاصة الجديدة (القدام).
+
+5. في حالة الخطر والخاتمة (ILA KAN L-KHATAR)
+إيلا سمعتي الصخرة كتتكلم (صوت تشقق) ولا شفتي أحجار صغيرة طايحة فـ الأرض، خوي البلاصة فـ ثانية! سد الكروازمو بـ السلك الأحمر د الخطر، وعيط دغيا لـ شاف دو بوست والمسؤول HSE. ما ترجعش تما حتى يجي خبير الجيوتقنية ويصادق على سلامة المكان. الروح ديالك أغلى من أي طون د النحاس ولا الرصاص. هيدرومين تجمعنا وسلامتكم هي كنزنا.`
     },
     summary: 'La maîtrise de la stabilité des terrains est la priorité absolue. Aucun travailleur ne doit se trouver sous un terrain non soutenu.',
     technology: [
@@ -86,8 +124,54 @@ export const ENRICHED_THEMES: EnrichedSafetyTheme[] = [
         { label: 'Temps de purge respecté', value: '100%' },
         { label: 'Ratés signalés', value: '<1%' }
       ],
-      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - TIR DE MINE ET EXPLOSIFS. \n\n1. ESPRIT DE SÉCURITÉ : La puissance des explosifs nous impose une humilité totale. Chez HYDROMINES, l\'excellence, c\'est la précision chirurgicale de chaque détonation pour protéger les hommes. \n\n2. LES RISQUES : Un tir mal bouclé ou un raté de tir (misfire) peut tuer instantanément. Les gaz post-tir sont des poisons silencieux qui asphyxient. \n\n3. PRÉVENTION : Respectez le schéma de tir à la lettre. Le bouclage doit être physique et hermétique. Jamais de reprise avant 30 minutes de ventilation. \n\n4. EN CAS D\'EXPOSITION : Si vous trouvez un trou non explosé, ne le touchez JAMAIS. Marquez la zone et appelez le boutefeu expert immédiatement. La curiosité tue, le respect des procédures sauve.',
-      speechDarija: 'وقت السلامة هيدرومين - البارود والمتفجرات. \n\n1. روح السلامة: القوة د لـ كسبلوزيف كتفرض علينا نحترمها بزاف. فـ هيدرومين، الإتقان هو نكونو دقيقين فـ التير باش نحميو صحابنا. \n\n2. الخطر: تير ماشي مسدود ولا شي "غاطي" (misfire) يقدر يقتل فـ البلاصة. و لـ كاز د التير راه سموم مخبية. \n\n3. الوقاية: تبع الشما د التير بلحرف. البوكلاج ضروري يكون مزيان. ماتوليش لـ لفرون قبل 30 دقيقة د التهوية. \n\n4. إلى كان الخطر: إلى لقيتي حفرة فيها البارود ماتيراش، ماتقييسهاش أبداً. ماركي البلاصة وعيط لـ بوتفو دغيا. صـ نع لـ برو خليك سالم.'
+      speech: `SÉCURITÉ D'AVANT-GARDE HYDROMINES - MANIPULATION ET TIR DE MINE
+
+1. ESPRIT DE SÉCURITÉ & DÉFINITION (R-ROU7 D S-SEKURITÉ)
+Le tir de mine est l'opération d'abattage à l'explosif consistant à forer un schéma de trous spécifiques, à y charger des substances explosives (comme l'ANFO ou les émulsions) accompagnées de détonateurs, puis à provoquer leur détonation contrôlée. Chez HYDROMINES, la puissance phénoménale des explosifs nous impose une humilité absolue et une discipline chirurgicale. Le boutefeu professionnel est un expert d'élite : chaque geste est minuté, chaque raccordement est vérifié. La culture "Zéro Accident" exige une conformité absolue aux protocoles ministériels pour garantir que le dynamitage ne blesse jamais personne au fond ni en surface.
+
+2. LE DANGER & RISQUES DE GLISSEMENT (L-KHATAR)
+Le danger des explosifs est fulgurant : mort instantanée par onde de choc, projection de roches à grande vitesse (fly-rocks) à travers les galeries adjacentes, raté de tir ou charge non explosée ("misfire") masquée dans le front de taille qui risque d'exploser au contact du godet d'un ST7, ou encore l'empoisonnement mortel par les gaz post-tir toxiques (Monoxyde de Carbone CO et vapeurs nitreuses rousses NO2) qui envahissent l'atmosphère non ventilée.
+
+3. LES CAUSES PRINCIPALES
+Les accidents d'explosifs découlent principalement :
+- De l'absence ou de l'insuffisance du bouclage physique et de la garde du périmètre de tir par des sentinelles formées.
+- De l'utilisation de téléphones cellulaires ou d'appareils radio émettant des ondes électromagnétiques à proximité immédiate des détonateurs électriques.
+- Du non-respect de le temps d'attente minimal de 30 minutes après le tir avant de revenir inspecter le front.
+- De la manipulation imprudente des ratés de tir sans protocole de neutralisation spécialisé.
+
+4. PRÉVENTION & COMMENT PRÉVENIR (L-WI7TAYA)
+Pour assurer un tir parfait et sécurisé, suivez impérativement ces étapes :
+- Établissez un schéma de tir strict adapté au type de roche.
+- Éloignez tout équipement électronique ou source de flamme à plus de 10 mètres du chargement.
+- Réalisez un bouclage physique de toutes les galeries d'accès avec des chaînes de signalisation et des sentinelles physiques réparties stratégiquement.
+- Déclenchez toujours le tir depuis la station d'allumage centrale de surface ou d'un abri de tir certifié et blindé.
+
+5. EN CAS D'EXPOSITION (ILA KAN L-KHATAR) & CONCLUSION
+Si un raté de tir (trou non explosé) est détecté lors du marinage, ARRÊTEZ IMMÉDIATEMENT les travaux de l'engin ST7. Évacuez tout le personnel du front, matérialisez l'interdiction d'accès et informez immédiatement le boutefeu en chef ou le superviseur HSE. Ne tentez jamais d'extraire vous-même un explosif d'un trou de mine. Le droit d'alerte et de retrait est un devoir sacré chez HYDROMINES. Protégez votre vie, respectez le protocole.`,
+      speechDarija: `مدرسة السلامة هيدرومين - البارود وعمليات التفجير (التير د لـ مينة)
+
+1. روح السلامة وتعريف (R-ROU7 D S-SEKURITÉ)
+التير هو عملية تكسير الصخور باستعمال المتفجرات بحال لانفو (ANFO) والديتوناتورات فـ حفر مفرغة بنظام هندسي دقيق. فـ هيدرومين، القوة الكبيرة ديال البارود كتفرض علينا الاحترام التام والدقة التامة فـ العمل. البوتفو (البومبير) هو النخبة فـ المنجم العروق ديالو كتحسب بالثواني وكولا برونشمو تدار بعناية. ثقافة "زيرو أكسيدون" كتفرض التطبيق الصارم لقرارات السلامة والصناعة لـ برو، باش التير يدوز بلا خطر على حتى شي حد لا تحت الأرض ولا فـ السورفاس.
+
+2. الخطر والمخاطر الكبرى (L-KHATAR)
+الخطر ديال البارود صعيب بزاف: الموت فـ البلاصة بسبب قوة الإنفجار، تطاير شظايا الحجر بسرعة رصاصة فـ لغاليري، ومخاطر بقاء ثقب عامر بالبارود ما تفرقعش (Misfire / الغاطي) لي يقدر يتفرقع بـ اللمسة د لـ كودي ديال ST7، بل إضافتاً لـ كاز السامين لي كيبقاو فـ الجو بحال أحادي الكربون CO وثاني أكسيد النيتروجين NO2 لي كيرجعو النفس مستحيلة فـ الغاليري.
+
+3. الأسباب الرئيسية لحوادث البارود
+هاد الكوارث كتجي بالخصوص من:
+- غياب أو ضعف البوكلاج ديال لغاليري المؤدية للتير، وتهاون السنتينيل (الحراس د التير) فـ حراسة M مداخل.
+- استعمال التيليفونات ولا راديوات د لـ كوند كيديرو موجات كتقدر تدمر الديتوناتورات وتفرقع البارود فجأة.
+- تسرع الخدامة ورجوعهم لـ لفرون قبل مرور 30 دقيقة د التهوية الإجبارية.
+- محاولة تحييد الحفر الميتة اللي بشتى الطرق بلا بروتوكول سلامة رسمي.
+
+4. الوقاية وطريقة المحاربة (L-WI7TAYA)
+باش نديرو تير مثالي وآمن، اتبع هاد الميزورات:
+- وجد شما د التير مضبوط ومطابق لطبيعة الصخر الجيولوجي.
+- حيد كولا تلفون ولا راديو على الأقل 10 متر من بلاصة شحن البارود.
+- دير بوكلاج فيزيك لجميع الطرق المؤدية بـ سلاسل حمراء وحرّاس تير واقفين فـ نقاط آمنة.
+- تفركيع البارود كيدار ديما من غرفة التحكم الفوق فـ السورفاس ولا من آبري تير مبلاندي ومصادق عليه.
+
+5. في حالة الخطر والخاتمة (ILA KAN L-KHATAR)
+إيلا بن ليكم شي ثقب عامر بالبارود ما تفرقعش فـ لفرون د الخدمة، حبس الـ ST7 فـ البلاصة! خرج كاع الخدامة من زون، سد البلاصة بـ بانو د الخطر وصدي دغيا البوتفو والشاف د الخذمة. ما تحاولش تحيد البارود بـ يديك ولا بـ لبانس. قانون هيدرومين واضح وكيحميك بحق الرفض فـ البلاصة المشكوك فيها. السلامة هي كولشي.`
     },
     summary: 'Le tir de mine est l\'âme de l\'abattage, mais il exige une discipline de fer. La vie de tous dépend du respect des procédures de tir.',
     technology: [
@@ -108,7 +192,7 @@ export const ENRICHED_THEMES: EnrichedSafetyTheme[] = [
     goldenRules: [
       'Une personne = Une zone de sécurité vidée.',
       'Éloigner toute flamme ou GSM près des explosifs.',
-      'Ne jamais reprendre un travail sur un raté sans procédure spécifique.'
+      'Ne jamais reprendre un travail on un raté sans procédure spécifique.'
     ],
     didYouKnow: 'Le boutefeu est le seul responsable légal du périmètre de tir lors du dynamitage.',
     legalBaseIds: ['L1', 'L3'],
@@ -148,8 +232,54 @@ export const ENRICHED_THEMES: EnrichedSafetyTheme[] = [
         { label: 'Qualité d\'air au front', value: 'Optimum' },
         { label: 'Pannes signalées', value: '0' }
       ],
-      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - AÉRAGE ET VENTILATION. \n\n1. ESPRIT DE SÉCURITÉ : Respirer est un droit, assurer l\'air frais est un devoir. f HYDROMINES, nous ne transigeons jamais sur la qualité de notre environnement souterrain. \n\n2. LES RISQUES : L\'accumulation de CO et NO2 transforme une galerie en piège mortel. La chaleur excessive sans aérage provoque des malaises graves. \n\n3. PRÉVENTION : Vérifiez les ventilateurs et maintenez les gaines à moins de 15m du front. Signalez toute déchirure immédiatement. \n\n4. EN CAS D\'EXPOSITION : Si l\'air devient lourd ou si la vision se trouble, ne restez pas. Évacuez vers la galerie principale ventilée et alertez la maintenance. L\'air pur est notre moteur.',
-      speechDarija: 'وقت السلامة هيدرومين - التهوية والأيراح. \n\n1. روح السلامة: التنفس هو الحياة. فـ هيدرومين، ماكنسمحوش أبداً فـ الهوا الصافي ديالنا تحت الأرض. \n\n2. الخطر: التراكم د لـ كاز CO و NO2 كيقدر يدير المـ وت فـ لغاليري. السخونية بلا هوا صعيبة بزاف. \n\n3. الوقاية: تشيكي الفونتيلوات ودير لـ كين (gaines) قراب لـ لفرون بـ قل من 15 متر. ركلامي إلى تقطعات شي كينة. \n\n4. إلى كان الخطر: إلى سمعتي الهوا قليل ولا الراس بدا كيدور، خرج دغيا. مشي لـ لغاليري الكبيرة وعلم سيرفيس المانطينونس. الهوا هو الروح.'
+      speech: `SÉCURITÉ D'AVANT-GARDE HYDROMINES - AÉRAGE ET VENTILATION PRODUITE
+
+1. ESPRIT DE SÉCURITÉ & DÉFINITION (R-ROU7 D S-SEKURITÉ)
+La ventilation minière est l'ensemble des systèmes d'aérage primaires (grands ventilateurs de surface de type d'aspiration ou d'insufflation) et secondaires (ventilateurs locaux et gaines de ventilation souples) destinés à insuffler de l'air frais respirable dans chaque recoin souterrain et à évacuer ou diluer les polluants : poussières de silice, fumées de tir et gaz diesel d'échappement. Chez HYDROMINES, l'adage est clair : "Pas d'air, pas d'entrée". Nous considérons la qualité de l'air comme la condition absolue de la santé physique de nos mineurs face aux risques d'intoxication aigus et chroniques.
+
+2. LE DANGER & RISQUES DE GLISSEMENT (L-KHATAR)
+Le danger d'un arrêt de ventilation ou d'un court-circuit d'air est immédiat et insidieux : asphyxie par anoxie (manque d'oxygène déplacé par d'autres gaz), accumulation mortelle de Monoxyde de Carbone (CO), stress thermique extrême par coup de chaleur dans les mines profondes d'Oumejrane, et empoussièrement massif obstruant la vision et endommageant les bronches pulmonaires des foreurs et conducteurs de nos machines souterraines.
+
+3. LES CAUSES PRINCIPALES
+Le manque d'aérage découle généralement de :
+- L'éloignement trop important des gaines de ventilation secondaire par rapport au front de taille, dépassant la distance maximale de sécurité de 15 mètres.
+- La déchirure, le pincement ou l'affaissement des bandes de gainage (gaines souples en plastique thermo-soudé).
+- La panne de courant ou la défaillance mécanique des ventilateurs auxiliaires sans système de secours instantané.
+- La mauvaise orientation des flux d'air ou des barrages de ventilation restés ouverts de manière accidentelle ou négligente.
+
+4. PRÉVENTION & COMMENT PRÉVENIR (L-WI7TAYA)
+Pour assurer une atmosphère fraîche et respirable :
+- Inspectez quotidiennement l'alignement et le positionnement correct des gaines de ventilation secondaire, maintenues à moins de 15m du front de développement.
+- Mesurez régulièrement le débit d'air et la vitesse d'écoulement avec un anémomètre étalonné par le service HSE.
+- Interdisez rigoureusement l'entrée dans toute galerie marquée par un croisement de rubalise de sécurité ou de panneaux d'arrêt sans ventilation active.
+- Nettoyez régulièrement les filtres et les grilles de protection des ventilateurs de chantier.
+
+5. EN CAS D'EXPOSITION (ILA KAN L-KHATAR) & CONCLUSION
+Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou un essoufflement anormal, ARRETEZ immédiatement votre activité. N'attendez pas de perdre connaissance ! Évacuez calmement mais sans délai la galerie en direction du flux d'air frais principal et informez la supervision. La santé n'attend pas. Chez HYDROMINES, nous respirons l'excellence et protégeons la via à chaque instant de production.`,
+      speechDarija: `مدرسة السلامة هيدرومين - التهوية والأيراح (الفونتيلّاصيون بوبليك وسيكوندير)
+
+1. روح السلامة وتعريف (R-ROU7 D S-SEKURITÉ)
+التهوية فـ لـ مينة هي كاع الأنظمة لي كتجيب الهوا النقي والصافي من السورفاس (الفونتيلات الكبار) وكتدفعو فـ لغاليري الصغار عبر لـ كين (gaines) باش الخدامة يتنفسوا مزيان، وتمسح الغازات السامة د البارود والشكمانات ديال التركسات والغبرة السيليسية المسببة للمرض. فـ هيدرومين، القاعدة واضحة وبلا نقاش: "ماكاينش الهوا، ماكايناش الدخلة". جودة الهوا لي كتنفسوه هي الأولوية رقم واحد فـ الصحة والأمان ضد التسمم والموت البطيء.
+
+2. الخطر والمخاطر الكبرى (L-KHATAR)
+الخطر ديال نقص الهوا سريع ومخفي: الاختناق ونقص الأكسجين، التراكم د كاز CO المميت بلا ريحة، ضربات الشمس القاصحة بسبب السخونية فـ بير الأعمق د أومجران، والزيادة د الغبرة لي كتعمي وتدمر الرية د الفورورات والشوفورات د لـ ماشين فـ لفرون.
+
+3. الأسباب الرئيسية لمشاكل التهوية
+الضعف د الروايح والهوا كيكون سبابو:
+- بعد لـ كين (gaines) على لفرون د الخدمة بمسافة فايتة 15 متر المقررة قانوناً.
+- تقطاع، عوجاج، ولا خنق الكين الطويلة بسب دوزان التركسات ولا الأهمال فـ التعليق.
+- قطيع الضو د الفونتيلات ولا خسارة المانطينونس بلا ما يكون سوكور فـ البلاصة.
+- بيسي د الأبواب والباراجات د الفونتيلاسيون لي كيبقاو مسدودين ولا محلولين بخلل تكنسيان.
+
+4. الوقاية وطريقة المحاربة (L-WI7TAYA)
+باش تضمن الهوا النقي تحت الأرض:
+- تشيكي كولا نهار التعليق د لـ كين وبقاء المسافة أقل من 15 متر من لفرون د الخدمة.
+- عبر دبي د الهوا بـ لـ آنيموميتر étalonné من طرف تكنسيان د HSE فـ النقاط الساخنة.
+- ممنوع كليا الدخول لأي غاليري مسدودة بـ خيط الخطر د السيكوريتي إيلا ما كانتش الفونتيل تخدم ديريكت.
+- نظف ديما الشباك والفلاتر د الماكينات د التهوية باش تخدم الموطورات بكونفور.
+
+5. في حالة الخطر والخاتمة (ILA KAN L-KHATAR)
+إيلا حسيتي بالهوا ثقيل، لدوخة ولا وجع الراس بدا كيدور، حبس الخدمة فـ البلاصة! ما تسناش حتى تطيح ودور بيك الغيبوبة! اخرج دغيا لـ لغاليري الكبيرة لي فيها الهوا غادي جاري، وععلم الشاف د بوست دغيا. الصحة هي الربح د لـ مينة. فـ هيدرومين، كولا نفس كدوز هي الالتزام ديالنا بالسلامة والحياة.`
     },
     summary: 'Pas de ventilation = Pas d\'entrée. L\'air frais doit atteindre chaque visage de travail.',
     technology: [
