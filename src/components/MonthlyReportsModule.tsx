@@ -319,7 +319,7 @@ export function MonthlyReportsModule() {
           </div>
 
           {/* Presenter Name Input Selector */}
-          <div className="flex items-center gap-1.5 bg-slate-100 border border-slate-200 p-1 px-2.5 rounded-xl">
+          <div className="flex items-center gap-1.5 bg-white border border-slate-300 p-1 px-2.5 rounded-xl shadow-sm">
             <Users className="w-3.5 h-3.5 text-slate-500 shrink-0" />
             <input
               type="text"
@@ -327,7 +327,7 @@ export function MonthlyReportsModule() {
               onChange={(e) => setPresenterName(e.target.value)}
               placeholder="PRÉSENTATEUR HSE"
               title="Saisissez ou modifiez le nom du présentateur HSE"
-              className="bg-white text-slate-900 border border-slate-250 rounded-lg text-[11px] font-black uppercase tracking-wide outline-none px-2 py-1 w-44 placeholder:text-slate-400 font-sans focus:border-mines/60 focus:ring-1 focus:ring-mines/30 transition-all"
+              className="bg-white text-slate-900 border-none rounded-lg text-[11px] font-black uppercase tracking-wide outline-none px-2 py-1 w-44 placeholder:text-slate-400 font-sans focus:ring-0 transition-all"
             />
           </div>
 
@@ -511,7 +511,7 @@ export function MonthlyReportsModule() {
                           <div className="space-y-3.5 text-center mx-auto relative z-10">
                             <span className="inline-flex items-center gap-2 text-[9px] bg-mines/5 text-mines border border-mines/10 px-4 py-1.5 rounded-full uppercase font-black tracking-[0.2em] shadow-sm">
                               <span className="w-2 h-2 rounded-full bg-mines animate-ping" />
-                              🛡️ Comité de Sécurité & Performance S.A.
+                              🛡️ Comité de Sécurité & Performance
                             </span>
                             <h1 className="text-3xl md:text-5xl font-black uppercase tracking-tight leading-tight max-w-4xl text-slate-900 mx-auto">
                               BILAN DE SÉCURITÉ DU MOIS DE <span className="text-mines font-extrabold">{monthLabel ? monthLabel.toUpperCase() : ''}</span>
@@ -523,15 +523,15 @@ export function MonthlyReportsModule() {
                           
                           {/* Elegant Symmetrical Bottom Information Blocks */}
                           <div className="pt-6 border-t border-dashed border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-bold uppercase w-full max-w-3xl mx-auto relative z-10">
-                            <div className="p-3.5 rounded-2xl bg-slate-50/50 border border-slate-150 text-center transition-all hover:bg-slate-50">
+                            <div className="p-3.5 rounded-2xl bg-white border border-slate-200 text-center shadow-sm transition-all hover:bg-slate-50/50">
                               <p className="text-[8px] text-slate-400 tracking-widest font-black">ENTREPRISE OPERATRICE</p>
-                              <p className="text-slate-800 mt-1 font-black text-[11px]">SOCIÉTÉ <span className="text-hydro">HYDRO</span><span className="text-mines">MINES</span> HSE</p>
+                              <p className="text-slate-800 mt-1 font-black text-[11px]">SOCIÉTÉ <span className="text-hydro">HYDRO</span><span className="text-mines">MINES</span></p>
                             </div>
-                            <div className="p-3.5 rounded-2xl bg-slate-50/50 border border-slate-150 text-center transition-all hover:bg-slate-50">
+                            <div className="p-3.5 rounded-2xl bg-white border border-slate-200 text-center shadow-sm transition-all hover:bg-slate-50/50">
                               <p className="text-[8px] text-slate-400 tracking-widest font-black">PRÉSENTATEUR HSE</p>
                               <p className="text-slate-900 mt-1 font-black text-[11px] tracking-wide">{presenterName}</p>
                             </div>
-                            <div className="p-3.5 rounded-2xl bg-slate-50/50 border border-slate-150 text-center transition-all hover:bg-slate-50">
+                            <div className="p-3.5 rounded-2xl bg-white border border-slate-200 text-center shadow-sm transition-all hover:bg-slate-50/50">
                               <p className="text-[8px] text-slate-400 tracking-widest font-black">ENGAGEMENT QUALITÉ</p>
                               <p className="text-emerald-600 mt-1 font-black text-[11px] flex items-center justify-center gap-1.5">
                                 <span>ESPRIT DE SÉCURITÉ SAA</span>

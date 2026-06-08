@@ -489,8 +489,8 @@ export const generateMonthlyHSEReport = (
   doc.setTextColor(148, 163, 184); // slate-400
   doc.text('EXPERT CONSEIL & SOLUTIONS DE GOUVERNANCE', 148.5, 83, { align: 'center' });
 
-  // 4. Symmetrical Badge "🛡️ Comité de Sécurité & Performance S.A."
-  const badgeVal = 'Comité de Sécurité & Performance S.A.';
+  // 4. Symmetrical Badge "Comité de Sécurité & Performance"
+  const badgeVal = 'Comité de Sécurité & Performance';
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
   const badgeTextW = doc.getTextWidth(badgeVal) + 12;
@@ -532,8 +532,21 @@ export const generateMonthlyHSEReport = (
   doc.setTextColor(148, 163, 184); // slate-400
   doc.text('ENTREPRISE OPÉRATRICE', 67, 162, { align: 'center' });
   doc.setFontSize(8);
+  const tSociete = 'SOCIÉTÉ ';
+  const tHydro = 'HYDRO';
+  const tMines = 'MINES';
+  const wSociete = doc.getTextWidth(tSociete);
+  const wHydro = doc.getTextWidth(tHydro);
+  const wMines = doc.getTextWidth(tMines);
+  const totalW = wSociete + wHydro + wMines;
+  const startX = 67 - totalW / 2;
+
   doc.setTextColor(15, 23, 42); // slate-900
-  doc.text('SOCIÉTÉ HYDROMINES HSE', 67, 169, { align: 'center' });
+  doc.text(tSociete, startX, 169);
+  doc.setTextColor(14, 165, 233); // sky-blue
+  doc.text(tHydro, startX + wSociete, 169);
+  doc.setTextColor(153, 27, 27); // dark red
+  doc.text(tMines, startX + wSociete + wHydro, 169);
 
   // Column 2: Presenter
   doc.roundedRect(111.5, 156, 74, 18, 3, 3, 'FD');
@@ -662,7 +675,7 @@ export const generateMonthlyHSEReport = (
   doc.setFontSize(9);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(textSecondary[0], textSecondary[1], textSecondary[2]);
-  doc.text("📖 REGISTRE D'ACCIDENTOLOGIE DIRECTE DU MOIS (DÉBLAYS & FOND DE MINE) :", 20, 91);
+  doc.text("REGISTRE D'ACCIDENTOLOGIE DIRECTE DU MOIS (DÉBLAYS & FOND DE MINE) :", 20, 91);
 
   doc.setFillColor(cardFill[0], cardFill[1], cardFill[2]);
   doc.setDrawColor(borderColor[0], borderColor[1], borderColor[2]);
@@ -1122,7 +1135,7 @@ export const generateMonthlyHSEReport = (
   doc.setFontSize(9);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(textSecondary[0], textSecondary[1], textSecondary[2]);
-  doc.text("📖 ENREGISTREMENT DES AUDITS ET REPORTINGS DE CHANTIERS SÉCURISÉS :", 20, 114);
+  doc.text("ENREGISTREMENT DES AUDITS ET REPORTINGS DE CHANTIERS SÉCURISÉS :", 20, 114);
 
   doc.setFillColor(cardFill[0], cardFill[1], cardFill[2]);
   doc.setDrawColor(borderColor[0], borderColor[1], borderColor[2]);
