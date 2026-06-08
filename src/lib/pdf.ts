@@ -275,7 +275,8 @@ export const generateMonthlyHSEReport = (
     anomalies: Anomaly[],
     events: Evenement[],
     averts: Avertissement[],
-    plans: PlanAction[]
+    plans: PlanAction[],
+    presenterName?: string
   },
   themeMode: 'dark' | 'light' = 'dark'
 ) => {
@@ -542,7 +543,8 @@ export const generateMonthlyHSEReport = (
   doc.text('PRÉSENTATEUR HSE', 148.5, 162, { align: 'center' });
   doc.setFontSize(8);
   doc.setTextColor(15, 23, 42); // slate-900
-  doc.text('YAHYA OUZRIROU', 148.5, 169, { align: 'center' });
+  const monthlyCoverPresenterName = data.presenterName || 'YAHYA OUZRIROU';
+  doc.text(monthlyCoverPresenterName.toUpperCase(), 148.5, 169, { align: 'center' });
 
   // Column 3: Quality Commitment
   doc.roundedRect(193, 156, 74, 18, 3, 3, 'FD');

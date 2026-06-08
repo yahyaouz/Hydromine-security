@@ -77,6 +77,7 @@ export function MonthlyReportsModule() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [tabView, setTabView] = useState<'ppt' | 'written'>('ppt');
+  const [presenterName, setPresenterName] = useState('YAHYA OUZRIROU');
   
   const monthObj = SAFETY_MONTHS.find(m => m.value === selectedMonth);
   const monthLabel = monthObj ? monthObj.label : selectedMonth;
@@ -211,7 +212,8 @@ export function MonthlyReportsModule() {
         anomalies: selectedSite === 'TOUS' ? db.getAnomalies() : db.getAnomalies().filter(a => a.site === selectedSite),
         events: selectedSite === 'TOUS' ? db.getEvenements() : db.getEvenements().filter(e => e.site === selectedSite),
         averts: selectedSite === 'TOUS' ? db.getAvertissements() : db.getAvertissements().filter(a => a.site === selectedSite),
-        plans: selectedSite === 'TOUS' ? db.getPlanActions() : db.getPlanActions().filter(p => p.site === selectedSite)
+        plans: selectedSite === 'TOUS' ? db.getPlanActions() : db.getPlanActions().filter(p => p.site === selectedSite),
+        presenterName: presenterName
       };
 
       const titleSuffix = selectedSite === 'TOUS' ? "GROUPE CONSOLIDÉ" : `SITE ${selectedSite}`;
@@ -314,6 +316,19 @@ export function MonthlyReportsModule() {
               <option value="OUANSIMI">Ouansimi</option>
               <option value="BOU-AZZER">Bou-Azzer</option>
             </select>
+          </div>
+
+          {/* Presenter Name Input Selector */}
+          <div className="flex items-center gap-1.5 bg-slate-100 border border-slate-200 p-1 px-2.5 rounded-xl">
+            <Users className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            <input
+              type="text"
+              value={presenterName}
+              onChange={(e) => setPresenterName(e.target.value)}
+              placeholder="PRÉSENTATEUR HSE"
+              title="Saisissez ou modifiez le nom du présentateur HSE"
+              className="bg-white text-slate-900 border border-slate-250 rounded-lg text-[11px] font-black uppercase tracking-wide outline-none px-2 py-1 w-44 placeholder:text-slate-400 font-sans focus:border-mines/60 focus:ring-1 focus:ring-mines/30 transition-all"
+            />
           </div>
 
           <div className="flex bg-slate-100 p-1 rounded-xl">
@@ -514,7 +529,7 @@ export function MonthlyReportsModule() {
                             </div>
                             <div className="p-3.5 rounded-2xl bg-slate-50/50 border border-slate-150 text-center transition-all hover:bg-slate-50">
                               <p className="text-[8px] text-slate-400 tracking-widest font-black">PRÉSENTATEUR HSE</p>
-                              <p className="text-slate-900 mt-1 font-black text-[11px] tracking-wide">YAHYA OUZRIROU</p>
+                              <p className="text-slate-900 mt-1 font-black text-[11px] tracking-wide">{presenterName}</p>
                             </div>
                             <div className="p-3.5 rounded-2xl bg-slate-50/50 border border-slate-150 text-center transition-all hover:bg-slate-50">
                               <p className="text-[8px] text-slate-400 tracking-widest font-black">ENGAGEMENT QUALITÉ</p>
@@ -957,7 +972,7 @@ export function MonthlyReportsModule() {
                               
                               <div className="flex items-center justify-between border-t border-slate-200 pt-3 mt-3 text-[9px] font-black text-slate-500 uppercase">
                                 <div>
-                                  <p className="text-[7px] text-slate-400">YAHYA OUZRIROU</p>
+                                  <p className="text-[7px] text-slate-400">{presenterName}</p>
                                   <p className="text-slate-800">DIRECTEUR GÉNÉRAL D'{renderTextWithHydroMines("HYDROMINES")}</p>
                                 </div>
                                 <span className="text-[8px] bg-slate-900 text-white px-2 py-0.5 rounded-md font-mono">APP-HSE V3</span>
