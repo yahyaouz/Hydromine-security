@@ -82,8 +82,6 @@ import {
   Cell,
 } from "recharts";
 
-import { AIAnalysis } from "./components/AIAnalysis";
-import { AIAssistantChat } from "./components/AIAssistantChat";
 import { PDFDownloadLink } from "./components/PDFDownloadLink";
 import { db } from "./lib/db";
 import {
@@ -134,7 +132,6 @@ import {
   ENRICHED_THEMES,
 } from "./constants/safetyCulture";
 
-import { HSEExpertHub } from "./components/HSEExpertHub";
 import { FieldRecordsHub } from "./components/FieldRecordsHub";
 import { PilotageDashboard } from "./components/PilotageDashboard";
 import { EvenementReportModal, compressAudioToWavBase64 } from "./components/EvenementReportModal";
@@ -439,14 +436,6 @@ export default function App() {
 
           <p className="sidebar-category">INTELLIGENCE EXPERTE</p>
           <SidebarNavItem
-            active={activeTab === "ai-hub"}
-            icon={<BrainCircuit />}
-            label="Hub Expert IA HSE"
-            onClick={() => setActiveTab("ai-hub")}
-            iconColor="text-amber-500"
-            teslaMode={teslaMode}
-          />
-          <SidebarNavItem
             active={activeTab === "laws"}
             icon={<BookOpen />}
             label="Référentiel Légal"
@@ -557,7 +546,6 @@ export default function App() {
                 "Registre Terrain"}
               {activeTab === "workforce" && "Effectifs"}
               {activeTab === "settings" && "Paramètres"}
-              {activeTab === "ai-hub" && "HSE Expert IA"}
               {activeTab === "laws" && "Référentiel Légal"}
               {activeTab === "safety-culture" && "Safety Academy"}
             </h2>
@@ -761,7 +749,6 @@ export default function App() {
                 onSuccess={triggerSuccess}
               />
             )}
-            {activeTab === "ai-hub" && <HSEExpertHub teslaMode={teslaMode} />}
             {activeTab === "laws" && <LawModule />}
             {activeTab === "safety-culture" && <SafetyCultureModule />}
 
