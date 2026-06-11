@@ -25,13 +25,14 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { Evenement, Witness, EvenementLog } from "../types";
+import { PDFDownloadLink } from "./PDFDownloadLink";
 
 interface EvenementReportModalProps {
   item: Evenement;
   onClose: () => void;
   onEdit: () => void;
   isEditable: boolean;
-  generatePDF: (item: Evenement) => void;
+  generatePDF: (item: Evenement) => any;
 }
 
 // Custom compact Audio Player for perfect reliability and speed
@@ -514,7 +515,7 @@ export function EvenementReportModal({
                       {/* Step 1 */}
                       <div className="space-y-1">
                         <p className="text-[10px] font-black text-slate-500 uppercase tracking-wider">
-                          1. Esprit de sécurité (Safety mind)
+                          1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ)
                         </p>
                         <p className="text-[10px] text-slate-600 leading-relaxed">
                           La culture "Zéro Accident" d'Hydromine impose une rigueur opérationnelle intégrale. Aucun compromis n'est toléré sur la sécurité d'un agent.
@@ -524,7 +525,7 @@ export function EvenementReportModal({
                       {/* Step 2 */}
                       <div className="space-y-1">
                         <p className="text-[10px] font-black text-slate-500 uppercase tracking-wider">
-                          2. Identification des Risques
+                          2. Les Risques (L-KHATAR)
                         </p>
                         <p className="text-[10px] text-slate-600 leading-relaxed font-medium">
                           Risques d'éboulement par <strong className="text-red-600 font-bold">Chutes de Pierres (تساقط الأحجار)</strong>, fuites de gaz nocifs, surtensions électriques et outillages défectueux.
@@ -534,7 +535,7 @@ export function EvenementReportModal({
                       {/* Step 3 */}
                       <div className="space-y-1">
                         <p className="text-[10px] font-black text-slate-500 uppercase tracking-wider">
-                          3. Mesures de Prévention Actives
+                          3. Prévention (L-WI7TAYA)
                         </p>
                         <p className="text-[10px] text-slate-600 leading-relaxed">
                           Purge régulière des roches instables, pose stricte de soutènement mécanique fiable et contrôle des atmosphères minières aux détecteurs calibrés.
@@ -544,7 +545,7 @@ export function EvenementReportModal({
                       {/* Step 4 */}
                       <div className="space-y-1">
                         <p className="text-[10px] font-black text-slate-500 uppercase tracking-wider">
-                          4. Protocoles d'exposition / Urgences
+                          4. Cas d'exposition/Urgence (ILA KAN L-KHATAR)
                         </p>
                         <p className="text-[10px] text-slate-600 leading-relaxed">
                           Évacuation immédiate de la taille minière vers les points de refuge, coupure des réseaux et déclenchement du plan de sauvetage d'urgence HydroMines.
@@ -631,13 +632,14 @@ export function EvenementReportModal({
 
         {/* Modal Footer Controls */}
         <div className="p-6 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between">
-          <button
-            onClick={() => generatePDF(item)}
+          <PDFDownloadLink
+            generateFn={() => generatePDF(item)}
+            filename={`Event_${item.type}_${(item.id || 'err').slice(0,5)}.pdf`}
             className="flex items-center gap-1.5 px-6 py-4 bg-slate-900 hover:bg-slate-850 text-white rounded-2xl text-[10px] font-black uppercase tracking-wider outline-none active:scale-95 transition-all shadow-md"
             title="Générer un rapport PDF imprimable"
           >
             <Download className="w-4 h-4" /> Imprimer Rapport (.PDF)
-          </button>
+          </PDFDownloadLink>
 
           <div className="flex items-center gap-3">
             {isEditable && (

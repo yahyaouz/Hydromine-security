@@ -42,24 +42,47 @@ export function PilotageDashboard({ teslaMode = false }: PilotageDashboardProps)
   const user = db.getCurrentUser();
   const siteFilter = user.site;
   
+  // Period Filtering States
+  const [periodType, setPeriodType] = useState<'ALL' | 'YEAR' | 'MONTH'>('ALL');
+  const [selectedYear, setSelectedYear] = useState<string>('2026');
+  const [selectedMonth, setSelectedMonth] = useState<string>(new Date().toISOString().slice(0, 7)); // e.g. "2026-06"
+
+  const activePeriode = periodType === 'ALL'
+    ? 'TOUS'
+    : (periodType === 'YEAR' ? selectedYear : selectedMonth);
+
   const safetyTrend = db.getSafetyTrend(siteFilter as any);
   
   const stats = {
-    scoreGlobal: db.getSafetyScore(siteFilter as any),
-    incidentsTotal: db.getEvenements().filter(e => siteFilter === 'TOUS' || e.site === siteFilter).length,
-    anomaliesOuvertes: db.getAnomalies().filter(a => (siteFilter === 'TOUS' || a.site === siteFilter) && a.statut !== 'RESOLU').length,
-    tf1: db.getTF1(siteFilter as any),
-    tf2: db.getTF2(siteFilter as any),
-    tg: db.getTG(siteFilter as any),
-    joursSansAccident: db.getDaysSinceLastAccident(siteFilter as any)
+    scoreGlobal: db.getSafetyScore(siteFilter as any, activePeriode),
+    incidentsTotal: db.getEvenements()
+      .filter(e => siteFilter === 'TOUS' || e.site === siteFilter)
+      .filter(e => activePeriode === 'TOUS' || e.date.startsWith(activePeriode))
+      .length,
+    anomaliesOuvertes: db.getAnomalies()
+      .filter(a => (siteFilter === 'TOUS' || a.site === siteFilter) && a.statut !== 'RESOLU')
+      .filter(a => activePeriode === 'TOUS' || a.date.startsWith(activePeriode))
+      .length,
+    tf1: db.getTF1(siteFilter as any, activePeriode),
+    tf2: db.getTF2(siteFilter as any, activePeriode),
+    tg: db.getTG(siteFilter as any, activePeriode),
+    joursSansAccident: db.getDaysSinceLastAccident(siteFilter as any, activePeriode)
   };
 
+  const selectedYearValue = periodType === 'YEAR' ? selectedYear : '2026';
   const incidentsData = [
-    { month: 'Jan', count: db.getEvenements().filter(e => e.date.includes('-01-')).length },
-    { month: 'Fev', count: db.getEvenements().filter(e => e.date.includes('-02-')).length },
-    { month: 'Mar', count: db.getEvenements().filter(e => e.date.includes('-03-')).length },
-    { month: 'Avr', count: db.getEvenements().filter(e => e.date.includes('-04-')).length },
-    { month: 'Mai', count: db.getEvenements().filter(e => e.date.includes('-05-')).length },
+    { month: 'Jan', count: db.getEvenements().filter(e => (siteFilter === 'TOUS' || e.site === siteFilter) && e.date.startsWith(`${selectedYearValue}-01`)).length },
+    { month: 'Fev', count: db.getEvenements().filter(e => (siteFilter === 'TOUS' || e.site === siteFilter) && e.date.startsWith(`${selectedYearValue}-02`)).length },
+    { month: 'Mar', count: db.getEvenements().filter(e => (siteFilter === 'TOUS' || e.site === siteFilter) && e.date.startsWith(`${selectedYearValue}-03`)).length },
+    { month: 'Avr', count: db.getEvenements().filter(e => (siteFilter === 'TOUS' || e.site === siteFilter) && e.date.startsWith(`${selectedYearValue}-04`)).length },
+    { month: 'Mai', count: db.getEvenements().filter(e => (siteFilter === 'TOUS' || e.site === siteFilter) && e.date.startsWith(`${selectedYearValue}-05`)).length },
+    { month: 'Jui', count: db.getEvenements().filter(e => (siteFilter === 'TOUS' || e.site === siteFilter) && e.date.startsWith(`${selectedYearValue}-06`)).length },
+    { month: 'Jul', count: db.getEvenements().filter(e => (siteFilter === 'TOUS' || e.site === siteFilter) && e.date.startsWith(`${selectedYearValue}-07`)).length },
+    { month: 'Aou', count: db.getEvenements().filter(e => (siteFilter === 'TOUS' || e.site === siteFilter) && e.date.startsWith(`${selectedYearValue}-08`)).length },
+    { month: 'Sep', count: db.getEvenements().filter(e => (siteFilter === 'TOUS' || e.site === siteFilter) && e.date.startsWith(`${selectedYearValue}-09`)).length },
+    { month: 'Oct', count: db.getEvenements().filter(e => (siteFilter === 'TOUS' || e.site === siteFilter) && e.date.startsWith(`${selectedYearValue}-10`)).length },
+    { month: 'Nov', count: db.getEvenements().filter(e => (siteFilter === 'TOUS' || e.site === siteFilter) && e.date.startsWith(`${selectedYearValue}-11`)).length },
+    { month: 'Dec', count: db.getEvenements().filter(e => (siteFilter === 'TOUS' || e.site === siteFilter) && e.date.startsWith(`${selectedYearValue}-12`)).length },
   ];
 
   const distributionRisques = [
@@ -71,6 +94,75 @@ export function PilotageDashboard({ teslaMode = false }: PilotageDashboardProps)
 
   return (
     <div className="space-y-8 pb-20">
+      {/* Dynamic Period Filter Bar */}
+      <div className={`p-5 rounded-[2rem] border backdrop-blur-md flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300 ${
+        teslaMode 
+          ? 'bg-zinc-950/40 border-zinc-850/45 text-white shadow-[0_8px_32px_rgba(0,0,0,0.37)]' 
+          : 'bg-white/70 border-slate-200/50 shadow-sm'
+      }`}>
+        <div className="flex items-center gap-3">
+          <div className={`p-2.5 rounded-xl transition-colors duration-500 ${teslaMode ? 'bg-[#e82127]/20 text-[#e82127]' : 'bg-slate-100 text-slate-800'}`}>
+            <Calendar className="w-4 h-4 font-bold" />
+          </div>
+          <div>
+            <h4 className={`text-[12px] font-black uppercase tracking-widest ${teslaMode ? 'text-white' : 'text-slate-900'}`}>Filtrage des Indicateurs HSE</h4>
+            <p className={`text-[10px] font-bold uppercase tracking-wider ${teslaMode ? 'text-zinc-400' : 'text-slate-500'}`}>Performance de la Mine sur le mois ou l'année isolée</p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Period type selector */}
+          <div className="flex bg-slate-100/80 p-1 rounded-xl border border-slate-200/50">
+            {[
+              { id: 'ALL', label: 'Tout-Temps' },
+              { id: 'YEAR', label: 'Par Année' },
+              { id: 'MONTH', label: 'Par Mois' }
+            ].map((p) => (
+              <button
+                key={p.id}
+                onClick={() => setPeriodType(p.id as any)}
+                className={`px-4 py-1.5 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all ${
+                  periodType === p.id 
+                    ? 'bg-slate-900 text-white shadow-sm' 
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Contextual Selector details */}
+          {periodType === 'YEAR' && (
+            <select
+              value={selectedYear}
+              onChange={(e) => setSelectedYear(e.target.value)}
+              className="bg-slate-50 border border-slate-200 text-slate-900 rounded-lg px-3 py-1.5 text-[10px] font-black uppercase outline-none"
+            >
+              <option value="2026">Année 2026</option>
+              <option value="2025">Année 2025</option>
+              <option value="2024">Année 2024</option>
+            </select>
+          )}
+
+          {periodType === 'MONTH' && (
+            <input
+              type="month"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="bg-slate-50 border border-slate-200 text-slate-800 rounded-lg px-3 py-1 text-[10px] font-black outline-none"
+            />
+          )}
+
+          {/* Active Period Badge */}
+          <span className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest ${
+            teslaMode ? 'bg-[#e82127]/10 text-[#e82127]' : 'bg-slate-900/10 text-slate-800'
+          }`}>
+            Actif: {activePeriode === 'TOUS' ? 'Ensemble de l\'Historique' : activePeriode}
+          </span>
+        </div>
+      </div>
+
       {/* Header Infotainment - Clé Statistique */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         {[

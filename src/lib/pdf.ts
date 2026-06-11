@@ -1,20 +1,162 @@
-import jsPDF from 'jspdf';
+import jsPDFDefault, { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Sensibilisation, Evenement, Site, Avertissement, Audit, Anomaly, StatsHeures, PlanAction, LegalReference } from '../types';
 import { db } from './db';
 
+const getSafejsPDFConstructor = (): any => {
+  if (typeof jsPDFDefault === 'function') return jsPDFDefault;
+  if (typeof jsPDF === 'function') return jsPDF;
+  if (jsPDFDefault && typeof (jsPDFDefault as any).jsPDF === 'function') {
+    return (jsPDFDefault as any).jsPDF;
+  }
+  return jsPDFDefault || jsPDF;
+};
+
+const ResolvedjsPDF = getSafejsPDFConstructor();
+
+const savePDFResiliently = (doc: any, filename: string) => {
+  try {
+    // Highly compatible single-trigger Blob URL download
+    const blob = doc.output('blob');
+    const blobUrl = URL.createObjectURL(blob);
+    
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = filename;
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    
+    // Defer cleanup slight delay to guarantee trigger execution
+    setTimeout(() => {
+      if (link.parentNode) {
+        document.body.removeChild(link);
+      }
+      URL.revokeObjectURL(blobUrl);
+    }, 150);
+  } catch (error) {
+    console.warn("Primary Blob URL download failed, executing doc.save fallback", error);
+    try {
+      doc.save(filename);
+    } catch (fallbackErr) {
+      console.error("Critical error: fallback doc.save also failed", fallbackErr);
+    }
+  }
+};
+
+const isValidImageForPDF = (photo: any): boolean => {
+  if (!photo || typeof photo !== 'string') return false;
+  const lower = photo.toLowerCase();
+  if (lower.startsWith('data:image/jpeg') || lower.startsWith('data:image/jpg') || lower.startsWith('data:image/png')) {
+    return photo.length > 50;
+  }
+  if (lower.startsWith('data:image/webp')) {
+    console.warn("WEBP format is not supported directly in jsPDF without dynamic conversion; bypassing to avoid crash.");
+    return false;
+  }
+  if (lower.startsWith('http://') || lower.startsWith('https://')) {
+    console.warn("Remote URLs are not supported synchronously in jsPDF; omitting to prevent crash");
+    return false;
+  }
+  return false;
+};
+
+export const sanitizePhotoForPDF = (photo: string | null | undefined): Promise<string> => {
+  return new Promise((resolve) => {
+    if (!photo || typeof photo !== 'string' || photo.length < 50) {
+      resolve('');
+      return;
+    }
+    
+    // Safety timeout of 1.2 seconds to guarantee the promise resolves under any network/engine lag
+    const timeout = setTimeout(() => {
+      resolve('');
+    }, 1200);
+
+    // If it is already a safe, small JPEG or PNG, we can use it directly
+    if ((photo.startsWith('data:image/jpeg') || photo.startsWith('data:image/jpg')) && photo.length < 150000) {
+      clearTimeout(timeout);
+      resolve(photo);
+      return;
+    }
+    if (photo.startsWith('data:image/png') && photo.length < 100000) {
+      clearTimeout(timeout);
+      resolve(photo);
+      return;
+    }
+    
+    if (typeof document === 'undefined') {
+      clearTimeout(timeout);
+      resolve('');
+      return;
+    }
+    
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.src = photo;
+    img.onload = () => {
+      clearTimeout(timeout);
+      try {
+        let width = img.width;
+        let height = img.height;
+        
+        // Compact but high-resolution boundary for PDF reports
+        const maxWidth = 500;
+        const maxHeight = 375;
+        if (width > height) {
+          if (width > maxWidth) {
+            height = Math.round((height * maxWidth) / width);
+            width = maxWidth;
+          }
+        } else {
+          if (height > maxHeight) {
+            width = Math.round((width * maxHeight) / height);
+            height = maxHeight;
+          }
+        }
+        
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, width, height);
+          // Standard low-quality JPEGs are tiny (~20-40KB) and highly compatible with jsPDF!
+          const compressed = canvas.toDataURL("image/jpeg", 0.50);
+          resolve(compressed);
+          return;
+        }
+      } catch (err) {
+        console.warn("Failed to sanitize/compress photo for PDF", err);
+      }
+      resolve(photo);
+    };
+    img.onerror = () => {
+      clearTimeout(timeout);
+      resolve('');
+    };
+  });
+};
+
+let cachedLogoBase64: string | null = null;
 const getSidebarLogoBase64 = (): string => {
+  if (cachedLogoBase64) return cachedLogoBase64;
   if (typeof document !== 'undefined') {
     const img = document.querySelector('img[src="/logo.png"]') as HTMLImageElement;
     if (img && img.complete) {
       try {
+        let w = img.naturalWidth || img.width || 128;
+        let h = img.naturalHeight || img.height || 128;
+        if (w <= 0) w = 128;
+        if (h <= 0) h = 128;
         const canvas = document.createElement('canvas');
-        canvas.width = img.naturalWidth || img.width || 128;
-        canvas.height = img.naturalHeight || img.height || 128;
+        canvas.width = Math.round(w);
+        canvas.height = Math.round(h);
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.drawImage(img, 0, 0);
-          return canvas.toDataURL('image/png');
+          cachedLogoBase64 = canvas.toDataURL('image/png');
+          return cachedLogoBase64;
         }
       } catch (e) {
         console.warn("Failed to extract logo.png canvas", e);
@@ -33,8 +175,20 @@ const addHeader = (doc: jsPDF, title: string, isFirstPage: boolean = true) => {
   if (isFirstPage) {
     // 1. Sidebar Logo.png Integration with perfect quality (widen to original rectangular/wider aspect ratio)
     const logoBase64 = getSidebarLogoBase64();
-    if (logoBase64) {
-      doc.addImage(logoBase64, 'PNG', 11, 6, 26, 18);
+    if (logoBase64 && logoBase64.startsWith('data:image/')) {
+      try {
+        doc.addImage(logoBase64, 'PNG', 11, 6, 26, 18);
+      } catch (err) {
+        console.warn("Failed to render header logo, falling back", err);
+        // Fallback elegant vector identifier
+        doc.setDrawColor(14, 165, 233);
+        doc.setFillColor(14, 165, 233);
+        doc.circle(23, 15, 6, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.setTextColor(255, 255, 255);
+        doc.text('H', 23, 15, { align: 'center', baseline: 'middle' });
+      }
     } else {
       // Fallback elegant vector identifier
       doc.setDrawColor(14, 165, 233);
@@ -80,8 +234,12 @@ const addHeader = (doc: jsPDF, title: string, isFirstPage: boolean = true) => {
   } else {
     // Mini Logo / Reference for downstream pages (widen to original rectangular/wider aspect ratio)
     const logoBase64 = getSidebarLogoBase64();
-    if (logoBase64) {
-      doc.addImage(logoBase64, 'PNG', 12, 4.5, 16, 11);
+    if (logoBase64 && logoBase64.startsWith('data:image/')) {
+      try {
+        doc.addImage(logoBase64, 'PNG', 12, 4.5, 16, 11);
+      } catch (err) {
+        console.warn("Failed to render mini header logo", err);
+      }
     }
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
@@ -122,8 +280,20 @@ const addAuditHeader = (doc: jsPDF, title: string, isFirstPage: boolean, isLands
   if (isFirstPage) {
     // 1. Sidebar Logo.png Integration with perfect quality and prominent size (widen to original rectangular/wider aspect ratio)
     const logoBase64 = getSidebarLogoBase64();
-    if (logoBase64) {
-      doc.addImage(logoBase64, 'PNG', 11, 4, 32.5, 22.5); // Elegant rectangular logo
+    if (logoBase64 && logoBase64.startsWith('data:image/')) {
+      try {
+        doc.addImage(logoBase64, 'PNG', 11, 4, 32.5, 22.5); // Elegant rectangular logo
+      } catch (err) {
+        console.warn("Failed to render audit header logo, falling back", err);
+        // Fallback elegant vector identifier
+        doc.setDrawColor(14, 165, 233);
+        doc.setFillColor(14, 165, 233);
+        doc.circle(25.25, 15, 8, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.setTextColor(255, 255, 255);
+        doc.text('H', 25.25, 15, { align: 'center', baseline: 'middle' });
+      }
     } else {
       // Fallback elegant vector identifier
       doc.setDrawColor(14, 165, 233);
@@ -169,8 +339,12 @@ const addAuditHeader = (doc: jsPDF, title: string, isFirstPage: boolean, isLands
   } else {
     // Mini Logo / Reference for downstream pages (widen to original rectangular/wider aspect ratio)
     const logoBase64 = getSidebarLogoBase64();
-    if (logoBase64) {
-      doc.addImage(logoBase64, 'PNG', 12, 4, 16.5, 11.5);
+    if (logoBase64 && logoBase64.startsWith('data:image/')) {
+      try {
+        doc.addImage(logoBase64, 'PNG', 12, 4, 16.5, 11.5);
+      } catch (err) {
+        console.warn("Failed to render downstream audit logo", err);
+      }
     }
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11);
@@ -278,13 +452,14 @@ export const generateMonthlyHSEReport = (
     plans: PlanAction[],
     presenterName?: string
   },
-  themeMode: 'dark' | 'light' = 'dark'
-) => {
+  themeMode: 'dark' | 'light' = 'dark',
+  returnDocOnly?: boolean
+): any => {
   const parts = month.split(' - ');
   const monthName = parts[0] || month;
   const siteSuffix = parts[1] || 'SÉCURITÉ CONSOLIDÉE';
 
-  const doc = new jsPDF({
+  const doc = new ResolvedjsPDF({
     orientation: 'landscape',
     unit: 'mm',
     format: 'a4'
@@ -326,8 +501,14 @@ export const generateMonthlyHSEReport = (
 
     // Circular/rectangular logo representing our badge
     const logoBase64 = getSidebarLogoBase64();
-    if (logoBase64) {
-      doc.addImage(logoBase64, 'PNG', 12, 4.5, 17, 12);
+    if (logoBase64 && logoBase64.startsWith('data:image/')) {
+      try {
+        doc.addImage(logoBase64, 'PNG', 12, 4.5, 17, 12);
+      } catch (err) {
+        console.warn("Failed to render slide header logo, falling back", err);
+        doc.setFillColor(14, 165, 233);
+        doc.circle(20, 10.5, 4.5, 'F');
+      }
     } else {
       doc.setFillColor(14, 165, 233);
       doc.circle(20, 10.5, 4.5, 'F');
@@ -459,7 +640,11 @@ export const generateMonthlyHSEReport = (
 
   const logoB64 = getSidebarLogoBase64();
   if (logoB64) {
-    doc.addImage(logoB64, 'PNG', 125.5, 34, 46, 26);
+    try {
+      doc.addImage(logoB64, 'PNG', 125.5, 34, 46, 26);
+    } catch (err) {
+      console.warn("Failed to render cover page logo, falling back", err);
+    }
   }
 
   // Centered Company title text below logo
@@ -739,27 +924,78 @@ export const generateMonthlyHSEReport = (
       theme: "Purge active et sécurisation des galeries souterraines",
       date: "02 Juin 2026",
       presents: 14,
-      desc: "Purge systématique rigoureuse à la canne de foration avant toute pénétration de front de taille. Détection active des dalles décollées ou instables et mise sous surveillance de chantier immédiate."
+      desc: "1. ESPRIT SÉCURITÉ : Rappel du rituel d'observation et vigilance vis-à-vis du toit et des parements (R-ROU7 D S-SEKURITÉ).\n2. LES RISQUES : Éboulement, effondrement de terrain localisé ou chute de dalles décollées (L-KHATAR).\n3. PRÉVENTION : Purge systématique rigoureuse et obligatoire à la canne de purge avant toute affectation de galerie souterraine. Port conforme des EPI requis de mine et balisage de zone (L-WI7TAYA).\n4. CAS D'URGENCE : Retrait immédiat, repli en zone bunkérisée si bruits de roche, alerte radio immédiate et interdiction absolue d'accès (ILA KAN L-KHATAR)."
     },
     {
       theme: "Vérification des tirs de mines et boutefeux",
       date: "09 Juin 2026",
       presents: 16,
-      desc: "Respect strict de la zone d'exclusion physique renforcée des tirs, du minutage de tir et de la ventilation active pour éliminer la totalité des fumées toxiques et résidus d'explosifs."
+      desc: "1. ESPRIT SÉCURITÉ : Sanctuarisation absolue de la procédure de minage et de la fonction de boutefeu habilité (R-ROU7 D S-SEKURITÉ).\n2. LES RISQUES : Émanations de vapeurs nitreuses, tirs ratés résiduels, chocs de projections directes de débris de tir (L-KHATAR).\n3. PRÉVENTION : Zone d'exclusion stricte, signal sonore répétitif d'alerte, contrôle de l'absence de personnels et respect du temps de purge des gaz par la ventilation (L-WI7TAYA).\n4. CAS D'URGENCE : En cas d'anomalie de tir ou ratés, repli protégé absolu, respect du délai réglementaire d'attente minimale, et neutralisation (ILA KAN L-KHATAR)."
     },
     {
       theme: "Atmosphères souterraines et contrôle des gaz",
       date: "16 Juin 2026",
       presents: 15,
-      desc: "Mesures régulières obligatoires au capteur portatif multispécifique des teneurs en monoxyde de carbone (CO) et dioxyde de carbone/azote (NO2) avant toute reprise d'activité."
+      desc: "1. ESPRIT SÉCURITÉ : Préservation constante de la qualité de l'air respirable de nos mineurs sous terre (R-ROU7 D S-SEKURITÉ).\n2. LES RISQUES : Intoxication sévère au monoxyde de carbone CO, asphyxie par manque d'oxygène, ou inhalation de gaz toxiques de tirs (L-KHATAR).\n3. PRÉVENTION : Mesures permanentes par détecteurs multigaz portatifs étalonnés. Fonctionnement ininterrompu du ventilateur secondaire et rapports écrits systématiques (L-WI7TAYA).\n4. CAS D'URGENCE : En cas de seuils d'alerte dépassés CO/NO2, pose instantanée des masques auto-sauveteurs individuels et évacuation vers la surface (ILA KAN L-KHATAR)."
     },
     {
       theme: "Soutènement permanent par cadres et boulonnage",
       date: "23 Juin 2026",
       presents: 18,
-      desc: "Technique de boulonnage d'ancrage actif des parements rocheux et pose de treillage métallique. Contrôle rigoureux de la résistance mécanique sous les directives HSE."
+      desc: "1. ESPRIT SÉCURITÉ : Maintien continu de l'intégrité géologique structurelle des chantiers (R-ROU7 D S-SEKURITÉ).\n2. LES RISQUES : Glissements ou ruptures de strates de roche, chutes de blocs lourds au front de taille (L-KHATAR).\n3. PRÉVENTION : Pose coordonnée de boulonnage d'ancrage actif des plaques de serrage, treillage de sécurité robuste et mise en place des cadres d'acier normés de mine (L-WI7TAYA).\n4. CAS D'URGENCE : En cas de déformation visible d'un cadre ou de crépitements rocheux, arrêt de production immédiat, repli immédiat et information du chef de poste (ILA KAN L-KHATAR)."
     }
   ];
+
+  // Helper to generate a concise summary for the monthly slides presentation
+  const makeSensibilisationSummary = (sensib: Sensibilisation): string => {
+    if (!sensib.details) return "";
+    
+    const esprit = (sensib.details.esprit || "").trim();
+    const risques = (sensib.details.risques || "").trim();
+    const prevention = (sensib.details.prevention || "").trim();
+    const urgence = (sensib.details.urgence || "").trim();
+
+    const sections: string[] = [];
+
+    if (esprit) {
+      const cleanEsprit = esprit.replace(/[\*\-•⚠️🔍🚨]/g, "").replace(/\s+/g, " ").trim();
+      if (cleanEsprit.length > 5) {
+        sections.push(`1. ESPRIT SÉCURITÉ : ${cleanEsprit}`);
+      }
+    }
+
+    if (risques) {
+      const cleanRisques = risques.replace(/[\*\-•⚠️🔍🚨]/g, "").replace(/\s+/g, " ").trim();
+      if (cleanRisques.length > 5) {
+        sections.push(`2. LES RISQUES : ${cleanRisques}`);
+      }
+    }
+
+    if (prevention) {
+      const cleanPrev = prevention.replace(/[\*\-•⚠️🔍🚨]/g, "").replace(/\s+/g, " ").trim();
+      if (cleanPrev.length > 5) {
+        sections.push(`3. PRÉVENTION : ${cleanPrev}`);
+      }
+    }
+
+    if (urgence) {
+      const cleanUrgence = urgence.replace(/[\*\-•⚠️🔍🚨]/g, "").replace(/\s+/g, " ").trim();
+      if (cleanUrgence.length > 5) {
+        sections.push(`4. CAS D'URGENCE : ${cleanUrgence}`);
+      }
+    }
+
+    if (sections.length > 0) {
+      let fullText = sections.join("\n");
+      if (fullText.length > 620) {
+        return fullText.substring(0, 615) + "...";
+      }
+      return fullText;
+    }
+
+    const fallback = `${esprit} ${risques} ${prevention} ${urgence}`.replace(/\s+/g, ' ').trim();
+    return fallback.substring(0, 550) + "...";
+  };
 
   const liveSensibs = [...data.sensibs];
   const sensibItems = Array.from({ length: 4 }).map((_, i) => {
@@ -769,7 +1005,8 @@ export const generateMonthlyHSEReport = (
       theme: live?.theme || base.theme,
       date: live?.date || base.date,
       presents: live?.presents || base.presents,
-      desc: live?.details ? `${live.details.esprit}. ${live.details.risques}. ${live.details.prevention}` : base.desc,
+      duree: live?.duree || 15,
+      desc: live?.details ? makeSensibilisationSummary(live) : base.desc,
       photo: live?.photo || null
     };
   });
@@ -796,7 +1033,7 @@ export const generateMonthlyHSEReport = (
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(14, 165, 233);
-    doc.text(`DATE : ${item.date}   |   PRÉSENTS : ${item.presents} AGENTS`, x + 6, y + 10);
+    doc.text(`DATE : ${item.date}   |   DURÉE : ${item.duree} MIN   |   PRÉSENTS : ${item.presents} AGENTS`, x + 6, y + 10);
 
     // Theme title
     doc.setFont('helvetica', 'bold');
@@ -819,7 +1056,7 @@ export const generateMonthlyHSEReport = (
 
     if (item.photo) {
       try {
-        doc.addImage(item.photo, 'JPEG', x + 6, imgY, imgW, imgH);
+        doc.addImage(item.photo, 'JPEG', x + 6, imgY, imgW, imgH, undefined, 'FAST');
       } catch (e) {
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(8);
@@ -892,7 +1129,7 @@ export const generateMonthlyHSEReport = (
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(153, 27, 27);
-    doc.text(`DATE : ${item.date}   |   PRÉSENTS : ${item.presents} AGENTS`, x + 6, y + 10);
+    doc.text(`DATE : ${item.date}   |   DURÉE : ${item.duree} MIN   |   PRÉSENTS : ${item.presents} AGENTS`, x + 6, y + 10);
 
     // Theme title
     doc.setFont('helvetica', 'bold');
@@ -915,7 +1152,7 @@ export const generateMonthlyHSEReport = (
 
     if (item.photo) {
       try {
-        doc.addImage(item.photo, 'JPEG', x + 6, imgY, imgW, imgH);
+        doc.addImage(item.photo, 'JPEG', x + 6, imgY, imgW, imgH, undefined, 'FAST');
       } catch (e) {
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(8);
@@ -1287,16 +1524,20 @@ export const generateMonthlyHSEReport = (
   // ==========================================
   // SAVE PDF
   // ==========================================
-  doc.save(`Presentation_Mensuelle_HSE_${monthName.replace(/\s+/g, '_')}.pdf`);
+  if (returnDocOnly) {
+    return doc;
+  }
+  savePDFResiliently(doc, `Presentation_Mensuelle_HSE_${monthName.replace(/\s+/g, '_')}.pdf`);
+  return doc;
 };
 
-export const generateAuditPDF = (data: Audit) => {
+export const generateAuditPDF = (data: Audit, returnDocOnly?: boolean): any => {
   const listChantiers = data.chantier
     ? data.chantier.split(',').map(s => s.trim()).filter(Boolean)
     : ['Chantier principal'];
   
   const isLandscape = listChantiers.length >= 4;
-  const doc = new jsPDF({
+  const doc = new ResolvedjsPDF({
     orientation: isLandscape ? 'landscape' : 'portrait',
     unit: 'mm',
     format: 'a4'
@@ -1646,371 +1887,778 @@ export const generateAuditPDF = (data: Audit) => {
   const dateNameStr = data.date ? data.date : new Date().toISOString().slice(0, 10);
   const pdfName = `VT_${data.site}_${cleanSecteur}_${cleanChantier}_${dateNameStr}.pdf`;
   
-  doc.save(pdfName);
+  if (returnDocOnly) {
+    return doc;
+  }
+  savePDFResiliently(doc, pdfName);
+  return doc;
 };
 
-export const generateAnomalyPDF = (data: Anomaly) => {
-  const doc = new jsPDF({
-    orientation: 'portrait',
-    unit: 'mm',
-    format: 'a4'
-  });
-  
-  const pageWidth = doc.internal.pageSize.getWidth();
-  
-  addHeader(doc, `RAPPORT D'ANOMALIE - ${data.ref}`);
-  
-  // 1. Draw Metadata Card / Executive Box
-  doc.setFillColor(248, 250, 252); // Soft slate 50
-  doc.setDrawColor(226, 232, 240); // Slate 200
-  doc.rect(14, 52, pageWidth - 28, 38, 'FD');
-  
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.setTextColor(30, 41, 59); // Slate 800
-  doc.text("DONNÉES DU SIGNALEMENT", 18, 58);
-  
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(100, 116, 139); // Slate 500
-  doc.text(`Référence unique : ${data.ref}`, 18, 64);
-  doc.text(`Site d'intervention : ${data.site}`, 18, 68);
-  doc.text(`Zone / Emplacement : ${data.zone}`, 18, 72);
-  doc.text(`Catégorie d'anomalie : ${data.categorie}`, 18, 76);
-  
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.setTextColor(30, 41, 59);
-  doc.text("DÉTAILS LOGISTIQUES", pageWidth / 2 + 10, 58);
-  
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(100, 116, 139);
-  doc.text(`Date de constat : ${data.date || 'Non spécifiée'}`, pageWidth / 2 + 10, 64);
-  doc.text(`Heure : ${data.heure || 'Non spécifiée'}`, pageWidth / 2 + 10, 68);
-  
-  // Criticité Accent Color Box
-  const isCritical = data.criticite === "CRITIQUE";
-  const isHigh = data.criticite === "Haute";
-  const textX = pageWidth / 2 + 10;
-  
-  doc.setFont('helvetica', 'bold');
-  doc.text(`Niveau d'Urgence : `, textX, 74);
-  const textW = doc.getTextWidth(`Niveau d'Urgence : `);
-  
-  if (isCritical) {
-    doc.setTextColor(220, 38, 38); // Red
-  } else if (isHigh) {
-    doc.setTextColor(217, 119, 6); // Orange
-  } else {
-    doc.setTextColor(71, 85, 105); // Slate
-  }
-  doc.text(`${data.criticite.toUpperCase()}`, textX + textW, 74);
-  
-  // 2. Section Description
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.setTextColor(14, 165, 233); // Hydro Sky Blue
-  doc.text('I. DESCRIPTION TECHNIQUE CONSTATÉE', 14, 100);
-  
-  autoTable(doc, {
-    startY: 104,
-    head: [['Champ / Aspect', 'Description de l\'Observation Terrain']],
-    body: [
-      ['Catégorie HSE', data.categorie],
-      ['Localisation exacte', data.zone],
-      ['Observation / Anomalie', data.description || "Aucune description fournie."]
-    ],
-    headStyles: { fillColor: [15, 23, 42] }, // Slate 900
-    styles: { fontSize: 8.5, cellPadding: 4 },
-    columnStyles: {
-      0: { cellWidth: 40, fontStyle: 'bold', textColor: [100, 116, 139] },
-      1: { fontStyle: 'normal', textColor: [30, 41, 59] }
+export const generateAnomalyPDF = async (dataInput: Anomaly, returnDocOnly?: boolean): Promise<any> => {
+  try {
+    let safePhoto = "";
+    if (dataInput.photo) {
+      safePhoto = await sanitizePhotoForPDF(dataInput.photo);
     }
-  });
-  
-  // 3. Section Plan d'Action Corrective
-  const startY2 = (doc as any).lastAutoTable.finalY + 10;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.setTextColor(153, 27, 27); // Mines Red
-  doc.text('II. PLAN D\'ACTION & CORRECTIFS PLANIFIÉS', 14, startY2);
-  
-  autoTable(doc, {
-    startY: startY2 + 4,
-    head: [['Action Corrective Immédiate', 'Responsable Nommé', 'Échéance fixée', 'Statut ACTUEL']],
-    body: [
-      [
-        data.actionCorrective || "À définir d'urgence",
-        data.responsable || "SMI - À attribuer",
-        data.delai || "Immédiat",
-        data.statut || "A FAIRE"
-      ]
-    ],
-    headStyles: { fillColor: [153, 27, 27] }, // Mines Red
-    styles: { fontSize: 8.5, cellPadding: 5 },
-    columnStyles: {
-      0: { cellWidth: 70, fontStyle: 'bold', textColor: [30, 41, 59] },
-      1: { cellWidth: 40, fontStyle: 'normal', textColor: [71, 85, 105] },
-      2: { cellWidth: 35, fontStyle: 'bold', textColor: [153, 27, 27] },
-      3: { cellWidth: 35, fontStyle: 'bold', textColor: data.statut === "RESOLU" ? [16, 185, 129] : [217, 119, 6] }
-    }
-  });
-
-  // Footer visual indicator
-  const endY = (doc as any).lastAutoTable.finalY + 12;
-  doc.setDrawColor(226, 232, 240);
-  doc.line(14, endY, pageWidth - 14, endY);
-  
-  doc.setFont('helvetica', 'italic');
-  doc.setFontSize(7.5);
-  doc.setTextColor(148, 163, 184); // Slate 400
-  doc.text('Généré de manière sécurisée par l\'application HydroMines HSE - Zéro Accident 2026', 14, endY + 5);
-  
-  // Optional photo attachment
-  if (data.photo) {
-    doc.addPage();
-    addHeader(doc, `PREUVE VISUELLE - ${data.ref}`, false);
+    const data = { ...dataInput, photo: safePhoto };
     
-    doc.setFillColor(248, 250, 252);
-    doc.setDrawColor(226, 232, 240);
-    doc.rect(14, 52, pageWidth - 28, 140, 'FD');
+    const doc = new ResolvedjsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4'
+    });
+    
+    const pageWidth = doc.internal.pageSize.getWidth();
+    
+    addHeader(doc, `RAPPORT D'ANOMALIE - ${data.ref}`);
+    
+    // 1. Draw Metadata Card / Executive Box
+    doc.setFillColor(248, 250, 252); // Soft slate 50
+    doc.setDrawColor(226, 232, 240); // Slate 200
+    doc.rect(14, 52, pageWidth - 28, 38, 'FD');
     
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
-    doc.setTextColor(30, 41, 59);
-    doc.text('CLICHÉ PHOTOGRAPHIQUE CAPTURÉ SUR SÉLECTEUR TERRAIN', 20, 60);
+    doc.setFontSize(8.5);
+    doc.setTextColor(30, 41, 59); // Slate 800
+    doc.text("DONNÉES DU SIGNALEMENT", 18, 58);
     
-    try {
-      doc.addImage(data.photo, 'JPEG', 20, 66, pageWidth - 40, 115);
-    } catch (e) {
-      console.warn("Could not insert photography", e);
-      doc.text("L'élément photographique n'a pas pu être converti dans le document PDF.", 20, 75);
-    }
-  }
-  
-  doc.save(`Rapport_Anomalie_${data.ref}_${data.site}.pdf`);
-};
-
-export const generateDailyAnomalyPDF = (site: Site, dateExact: string, anomalies: Anomaly[]) => {
-  const doc = new jsPDF({
-    orientation: 'portrait',
-    unit: 'mm',
-    format: 'a4'
-  });
-  
-  const pageWidth = doc.internal.pageSize.getWidth();
-  
-  // Custom header with exact title
-  addHeader(doc, `RAPPORT DE CHASSE AUX ANOMALIES - ${site}`);
-  
-  // 1. Executive Summary / Bilan Block
-  doc.setFillColor(248, 250, 252); // Soft slate 50
-  doc.setDrawColor(226, 232, 240); // Slate 200
-  doc.rect(14, 52, pageWidth - 28, 30, 'FD');
-  
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.setTextColor(14, 165, 233); // Sky Blue Accent
-  doc.text("BILAN DE LA CHASSE AUX ANOMALIES (CAA)", 18, 59);
-  
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(71, 85, 105);
-  doc.text(`Chantier de rapport : ${site}`, 18, 65);
-  doc.text(`Date exact : ${dateExact}`, 18, 70);
-  doc.text(`Nombre d'anomalies recensées : ${anomalies.length}`, 18, 75);
-  
-  // 2. Tabulated data using autoTable
-  const tableRows = anomalies.map((ano, index) => {
-    return [
-      `${index + 1}`,
-      ano.zone || 'N/A',
-      ano.categorie || 'N/A',
-      ano.description || 'N/A',
-      ano.criticite || 'N/A',
-      ano.responsable || 'N/A',
-      ano.actionCorrective || 'N/A',
-      ano.delai || 'N/A'
-    ];
-  });
-  
-  autoTable(doc, {
-    startY: 88,
-    head: [['N°', 'Zone', 'Catégorie', 'Description Constatée', 'Urgence', 'Responsable', 'Action Corrective Immediate', 'Délai']],
-    body: tableRows,
-    theme: 'striped',
-    headStyles: { fillColor: [14, 165, 233], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8 },
-    bodyStyles: { fontSize: 7.5, textColor: [30, 41, 59] },
-    columnStyles: {
-      0: { cellWidth: 7 },
-      1: { cellWidth: 16 },
-      2: { cellWidth: 20 },
-      3: { cellWidth: 44 },
-      4: { cellWidth: 15 },
-      5: { cellWidth: 24 },
-      6: { cellWidth: 38 },
-      7: { cellWidth: 18 }
-    },
-    didParseCell: function(cellData) {
-      if (cellData.column.index === 4 && cellData.cell.section === 'body') {
-        const val = cellData.cell.raw as string;
-        if (val === 'CRITIQUE') {
-          cellData.cell.styles.textColor = [220, 38, 38];
-          cellData.cell.styles.fontStyle = 'bold';
-        } else if (val === 'Haute') {
-          cellData.cell.styles.textColor = [249, 115, 22]; 
-          cellData.cell.styles.fontStyle = 'bold';
-        }
-      }
-    }
-  });
-  
-  // 3. Photographic Attachments & Individual details
-  let currentY = (doc as any).lastAutoTable.finalY + 12;
-  
-  anomalies.forEach((ano, index) => {
-    // Check space remaining
-    const needed = ano.photo ? 52 : 34;
-    if (currentY + needed > 275) {
-      doc.addPage();
-      addHeader(doc, `RAPPORT DE CHASSE AUX ANOMALIES - ${site}`, false);
-      currentY = 40;
-    }
-    
-    // Draw background panel
-    doc.setFillColor(255, 255, 255);
-    doc.setDrawColor(241, 245, 249);
-    doc.rect(14, currentY, pageWidth - 28, needed - 4, 'FD');
-    
-    // Safety left indicator bar
-    doc.setFillColor(14, 165, 233);
-    doc.rect(14, currentY, 2.5, needed - 4, 'F');
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(100, 116, 139); // Slate 500
+    doc.text(`Référence unique : ${data.ref}`, 18, 64);
+    doc.text(`Site d'intervention : ${data.site}`, 18, 68);
+    doc.text(`Zone / Emplacement : ${data.zone}`, 18, 72);
+    doc.text(`Catégorie d'anomalie : ${data.categorie}`, 18, 76);
     
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
     doc.setTextColor(30, 41, 59);
-    doc.text(`Anomalie N°${index + 1} - Réf : ${ano.ref || 'N/A'}`, 20, currentY + 5.5);
+    doc.text("DÉTAILS LOGISTIQUES", pageWidth / 2 + 10, 58);
     
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
+    doc.setFontSize(8);
     doc.setTextColor(100, 116, 139);
-    doc.text(`Zone/Quartier : ${ano.zone}  |  Catégorie : ${ano.categorie}  |  Niveau : ${ano.criticite}`, 20, currentY + 11);
+    doc.text(`Date de constat : ${data.date || 'Non spécifiée'}`, pageWidth / 2 + 10, 64);
+    doc.text(`Heure : ${data.heure || 'Non spécifiée'}`, pageWidth / 2 + 10, 68);
+    
+    // Criticité Accent Color Box
+    const isCritical = data.criticite === "CRITIQUE";
+    const isHigh = data.criticite === "Haute";
+    const textX = pageWidth / 2 + 10;
     
     doc.setFont('helvetica', 'bold');
-    doc.setTextColor(30, 41, 59);
-    doc.text(`Description : `, 20, currentY + 16.5);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(71, 85, 105);
-    doc.text(doc.splitTextToSize(ano.description, pageWidth - 90), 38, currentY + 16.5);
+    doc.text(`Niveau d'Urgence : `, textX, 74);
+    const textW = doc.getTextWidth(`Niveau d'Urgence : `);
     
+    if (isCritical) {
+      doc.setTextColor(220, 38, 38); // Red
+    } else if (isHigh) {
+      doc.setTextColor(217, 119, 6); // Orange
+    } else {
+      doc.setTextColor(71, 85, 105); // Slate
+    }
+    doc.text(`${data.criticite.toUpperCase()}`, textX + textW, 74);
+    
+    // 2. Section Description
     doc.setFont('helvetica', 'bold');
-    doc.setTextColor(30, 41, 59);
-    doc.text(`Correctif : `, 20, currentY + 22);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(71, 85, 105);
-    doc.text(doc.splitTextToSize(ano.actionCorrective || 'À spécifier / À réaliser', pageWidth - 90), 38, currentY + 22);
+    doc.setFontSize(10);
+    doc.setTextColor(14, 165, 233); // Hydro Sky Blue
+    doc.text('I. DESCRIPTION TECHNIQUE CONSTATÉE', 14, 100);
     
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7);
-    doc.setTextColor(148, 163, 184);
-    doc.text(`Dédié à : ${ano.responsable}  |  Délai maximum : ${ano.delai}`, 20, currentY + 27.5);
+    autoTable(doc, {
+      startY: 104,
+      head: [['Champ / Aspect', 'Description de l\'Observation Terrain']],
+      body: [
+        ['Catégorie HSE', data.categorie],
+        ['Localisation exacte', data.zone],
+        ['Observation / Anomalie', data.description || "Aucune description fournie."]
+      ],
+      headStyles: { fillColor: [15, 23, 42] }, // Slate 900
+      styles: { fontSize: 8.5, cellPadding: 4 },
+      columnStyles: {
+        0: { cellWidth: 40, fontStyle: 'bold', textColor: [100, 116, 139] },
+        1: { fontStyle: 'normal', textColor: [30, 41, 59] }
+      }
+    });
     
-    // Draw photo on right of panel
-    if (ano.photo) {
+    // 3. Section Plan d'Action Corrective
+    const startY2 = (doc as any).lastAutoTable.finalY + 10;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.setTextColor(153, 27, 27); // Mines Red
+    doc.text('II. PLAN D\'ACTION & CORRECTIFS PLANIFIÉS', 14, startY2);
+    
+    autoTable(doc, {
+      startY: startY2 + 4,
+      head: [['Action Corrective Immédiate', 'Responsable Nommé', 'Échéance fixée', 'Statut ACTUEL']],
+      body: [
+        [
+          data.actionCorrective || "À définir d'urgence",
+          data.responsable || "SMI - À attribuer",
+          data.delai || "Immédiat",
+          data.statut || "A FAIRE"
+        ]
+      ],
+      headStyles: { fillColor: [153, 27, 27] }, // Mines Red
+      styles: { fontSize: 8.5, cellPadding: 5 },
+      columnStyles: {
+        0: { cellWidth: 70, fontStyle: 'bold', textColor: [30, 41, 59] },
+        1: { cellWidth: 40, fontStyle: 'normal', textColor: [71, 85, 105] },
+        2: { cellWidth: 35, fontStyle: 'bold', textColor: [153, 27, 27] },
+        3: { cellWidth: 35, fontStyle: 'bold', textColor: data.statut === "RESOLU" ? [16, 185, 129] : [217, 119, 6] }
+      }
+    });
+
+    // Footer visual indicator
+    const endY = (doc as any).lastAutoTable.finalY + 12;
+    doc.setDrawColor(226, 232, 240);
+    doc.line(14, endY, pageWidth - 14, endY);
+    
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(7.5);
+    doc.setTextColor(148, 163, 184); // Slate 400
+    doc.text('Généré de manière sécurisée par l\'application HydroMines HSE - Zéro Accident 2026', 14, endY + 5);
+    
+    // Optional photo attachment
+    if (data.photo) {
+      doc.addPage();
+      addHeader(doc, `PREUVE VISUELLE - ${data.ref}`, false);
+      
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(226, 232, 240);
+      doc.rect(14, 52, pageWidth - 28, 140, 'FD');
+      
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9);
+      doc.setTextColor(30, 41, 59);
+      doc.text('CLICHÉ PHOTOGRAPHIQUE CAPTURÉ SUR SÉLECTEUR TERRAIN', 20, 60);
+      
       try {
-        doc.addImage(ano.photo, 'JPEG', pageWidth - 55, currentY + 4, 38, 40);
+        doc.addImage(data.photo, 'JPEG', 20, 66, pageWidth - 40, 115, undefined, 'FAST');
       } catch (e) {
-        doc.setDrawColor(226, 232, 240);
-        doc.rect(pageWidth - 55, currentY + 4, 38, 40);
-        doc.setFontSize(6);
-        doc.text("[Image preuve]", pageWidth - 53, currentY + 24);
+        console.warn("Could not insert photography", e);
+        doc.text("L'élément photographique n'a pas pu être converti dans le document PDF.", 20, 75);
       }
     }
     
-    currentY += needed;
-  });
-  
-  // Footer page scoring & naming
-  const pageCount = (doc as any).internal.getNumberOfPages();
-  for (let i = 1; i <= pageCount; i++) {
-    doc.setPage(i);
+    if (returnDocOnly) {
+      return doc;
+    }
+    savePDFResiliently(doc, `Rapport_Anomalie_${data.ref}_${data.site}.pdf`);
+    return doc;
+  } catch (pdfError: any) {
+    console.error("Critical error while generating anomaly PDF, retrying without photo...", pdfError);
+    if (dataInput.photo) {
+      const fallbackData = { ...dataInput, photo: "" };
+      return await generateAnomalyPDF(fallbackData, returnDocOnly);
+    }
+    throw pdfError;
+  }
+};
+
+export const generateDailyAnomalyPDF = async (site: Site, dateExact: string, anomaliesInput: Anomaly[], returnDocOnly?: boolean): Promise<any> => {
+  try {
+    const anomalies = await Promise.all(anomaliesInput.map(async (ano) => {
+      let safePhoto = "";
+      if (ano.photo) {
+        safePhoto = await sanitizePhotoForPDF(ano.photo);
+      }
+      return { ...ano, photo: safePhoto };
+    }));
+
+    const doc = new ResolvedjsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4'
+    });
+    
+    const pageWidth = doc.internal.pageSize.getWidth();
+    
+    // Custom header with exact title
+    addHeader(doc, `RAPPORT DE CHASSE AUX ANOMALIES - ${site}`);
+    
+    // 1. Executive Summary / Bilan Block
+    doc.setFillColor(248, 250, 252); // Soft slate 50
+    doc.setDrawColor(226, 232, 240); // Slate 200
+    doc.rect(14, 52, pageWidth - 28, 30, 'FD');
+    
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.setTextColor(14, 165, 233); // Sky Blue Accent
+    doc.text("BILAN DE LA CHASSE AUX ANOMALIES (CAA)", 18, 59);
+    
     doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text(`Chantier de rapport : ${site}`, 18, 65);
+    doc.text(`Date exact : ${dateExact}`, 18, 70);
+    doc.text(`Nombre d'anomalies recensées : ${anomalies.length}`, 18, 75);
+    
+    // 2. Tabulated data using autoTable
+    const tableRows = anomalies.map((ano, index) => {
+      return [
+        `${index + 1}`,
+        ano.zone || 'N/A',
+        ano.categorie || 'N/A',
+        ano.description || 'N/A',
+        ano.criticite || 'N/A',
+        ano.responsable || 'N/A',
+        ano.actionCorrective || 'N/A',
+        ano.delai || 'N/A'
+      ];
+    });
+    
+    autoTable(doc, {
+      startY: 88,
+      head: [['N°', 'Zone', 'Catégorie', 'Description Constatée', 'Urgence', 'Responsable', 'Action Corrective Immediate', 'Délai']],
+      body: tableRows,
+      theme: 'striped',
+      headStyles: { fillColor: [14, 165, 233], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8 },
+      bodyStyles: { fontSize: 7.5, textColor: [30, 41, 59] },
+      columnStyles: {
+        0: { cellWidth: 7 },
+        1: { cellWidth: 16 },
+        2: { cellWidth: 20 },
+        3: { cellWidth: 44 },
+        4: { cellWidth: 15 },
+        5: { cellWidth: 24 },
+        6: { cellWidth: 38 },
+        7: { cellWidth: 18 }
+      },
+      didParseCell: function(cellData) {
+        if (cellData.column.index === 4 && cellData.cell.section === 'body') {
+          const val = cellData.cell.raw as string;
+          if (val === 'CRITIQUE') {
+            cellData.cell.styles.textColor = [220, 38, 38];
+            cellData.cell.styles.fontStyle = 'bold';
+          } else if (val === 'Haute') {
+            cellData.cell.styles.textColor = [249, 115, 22]; 
+            cellData.cell.styles.fontStyle = 'bold';
+          }
+        }
+      }
+    });
+    
+    // 3. Photographic Attachments & Individual details
+    let currentY = (doc as any).lastAutoTable.finalY + 12;
+    
+    anomalies.forEach((ano, index) => {
+      // Check space remaining
+      const needed = ano.photo ? 52 : 34;
+      if (currentY + needed > 275) {
+        doc.addPage();
+        addHeader(doc, `RAPPORT DE CHASSE AUX ANOMALIES - ${site}`, false);
+        currentY = 40;
+      }
+      
+      // Draw background panel
+      doc.setFillColor(255, 255, 255);
+      doc.setDrawColor(241, 245, 249);
+      doc.rect(14, currentY, pageWidth - 28, needed - 4, 'FD');
+      
+      // Safety left indicator bar
+      doc.setFillColor(14, 165, 233);
+      doc.rect(14, currentY, 2.5, needed - 4, 'F');
+      
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setTextColor(30, 41, 59);
+      doc.text(`Anomalie N°${index + 1} - Réf : ${ano.ref || 'N/A'}`, 20, currentY + 5.5);
+      
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(`Zone/Quartier : ${ano.zone}  |  Catégorie : ${ano.categorie}  |  Niveau : ${ano.criticite}`, 20, currentY + 11);
+      
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(30, 41, 59);
+      doc.text(`Description : `, 20, currentY + 16.5);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(71, 85, 105);
+      doc.text(doc.splitTextToSize(ano.description, pageWidth - 90), 38, currentY + 16.5);
+      
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(30, 41, 59);
+      doc.text(`Correctif : `, 20, currentY + 22);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(71, 85, 105);
+      doc.text(doc.splitTextToSize(ano.actionCorrective || 'À spécifier / À réaliser', pageWidth - 90), 38, currentY + 22);
+      
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7);
+      doc.setTextColor(148, 163, 184);
+      doc.text(`Dédié à : ${ano.responsable}  |  Délai maximum : ${ano.delai}`, 20, currentY + 27.5);
+      
+      // Draw photo on right of panel
+      if (ano.photo) {
+        try {
+          doc.addImage(ano.photo, 'JPEG', pageWidth - 55, currentY + 4, 38, 40, undefined, 'FAST');
+        } catch (e) {
+          doc.setDrawColor(226, 232, 240);
+          doc.rect(pageWidth - 55, currentY + 4, 38, 40);
+          doc.setFontSize(6);
+          doc.text("[Image preuve]", pageWidth - 53, currentY + 24);
+        }
+      }
+      
+      currentY += needed;
+    });
+    
+    // Footer page scoring & naming
+    const pageCount = (doc as any).internal.getNumberOfPages();
+    for (let i = 1; i <= pageCount; i++) {
+      doc.setPage(i);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(148, 163, 184);
+      doc.text(`Page ${i} sur ${pageCount}`, pageWidth - 25, doc.internal.pageSize.getHeight() - 8);
+      // Explicit branding requested by user
+      doc.text(`HydroMines Sécurité - Document CAA généré le ${new Date().toLocaleDateString()}`, 14, doc.internal.pageSize.getHeight() - 8);
+    }
+    
+    // EXACT file name format requested by user: Hydromines-CAA-date exact.-SMI ou chantier de rapport.pdf
+    const safeDateStr = dateExact.replace(/[\/\\?%*:|"<>]/g, '-');
+    if (returnDocOnly) {
+      return doc;
+    }
+    savePDFResiliently(doc, `Hydromines-CAA-${safeDateStr}-${site}.pdf`);
+    return doc;
+  } catch (pdfError: any) {
+    console.error("Critical error while generating daily CAA PDF, retrying without photos...", pdfError);
+    const fallbackAnomalies = anomaliesInput.map(ano => ({ ...ano, photo: "" }));
+    const docWithNoPhotos = new ResolvedjsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4'
+    });
+    // Build fallback report synchronously without photos
+    addHeader(docWithNoPhotos, `RAPPORT DE CHASSE AUX ANOMALIES - ${site}`);
+    docWithNoPhotos.setFillColor(248, 250, 252);
+    docWithNoPhotos.setDrawColor(226, 232, 240);
+    docWithNoPhotos.rect(14, 52, docWithNoPhotos.internal.pageSize.getWidth() - 28, 30, 'FD');
+    docWithNoPhotos.setFont('helvetica', 'bold');
+    docWithNoPhotos.setFontSize(10);
+    docWithNoPhotos.setTextColor(14, 165, 233);
+    docWithNoPhotos.text("BILAN DE LA CHASSE AUX ANOMALIES (FALLBACK)", 18, 59);
+    docWithNoPhotos.setFont('helvetica', 'normal');
+    docWithNoPhotos.setFontSize(8.5);
+    docWithNoPhotos.setTextColor(71, 85, 105);
+    docWithNoPhotos.text(`Chantier de rapport : ${site}`, 18, 65);
+    docWithNoPhotos.text(`Date exact : ${dateExact}`, 18, 70);
+    docWithNoPhotos.text(`Nombre d'anomalies recensées : ${fallbackAnomalies.length}`, 18, 75);
+    
+    const tableRows = fallbackAnomalies.map((ano, index) => {
+      return [
+        `${index + 1}`,
+        ano.zone || 'N/A',
+        ano.categorie || 'N/A',
+        ano.description || 'N/A',
+        ano.criticite || 'N/A',
+        ano.responsable || 'N/A',
+        ano.actionCorrective || 'N/A',
+        ano.delai || 'N/A'
+      ];
+    });
+    
+    autoTable(docWithNoPhotos, {
+      startY: 88,
+      head: [['N°', 'Zone', 'Catégorie', 'Description Constatée', 'Urgence', 'Responsable', 'Action Corrective Immediate', 'Délai']],
+      body: tableRows,
+      theme: 'striped',
+      headStyles: { fillColor: [14, 165, 233], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8 },
+      bodyStyles: { fontSize: 7.5, textColor: [30, 41, 59] }
+    });
+    
+    const safeDateStr = dateExact.replace(/[\/\\?%*:|"<>]/g, '-');
+    if (returnDocOnly) {
+      return docWithNoPhotos;
+    }
+    savePDFResiliently(docWithNoPhotos, `Hydromines-CAA-${safeDateStr}-${site}.pdf`);
+    return docWithNoPhotos;
+  }
+};
+
+export const generateSensibilisationPDF = async (dataInput: Sensibilisation, returnDocOnly?: boolean): Promise<any> => {
+  try {
+    let safePhoto = "";
+    if (dataInput.photo) {
+      safePhoto = await sanitizePhotoForPDF(dataInput.photo);
+    }
+    const data = { ...dataInput, photo: safePhoto };
+    const doc = new ResolvedjsPDF();
+    const siteStr = typeof data.site === 'string' ? data.site : String(data.site || 'Site non spécifié');
+    const themeStr = typeof data.theme === 'string' ? data.theme : String(data.theme || 'Thématique indisponible');
+    
+    addHeader(doc, `DIALOGUE DE SÉCURITÉ - ${siteStr}`);
+    
+    // 1. Elegant Table of Metadata
+    autoTable(doc, {
+      startY: 58,
+      head: [['MÉTRIQUES & DONNÉES DU DIALOGUE', 'VALEURS DE TERRAIN']],
+      body: [
+        ['Date de la séance', data.date || 'Non renseignée'], 
+        ['Thématique abordée', themeStr], 
+        ['Nombre de participants (Agents)', `${data.presents ?? 0} personnes`], 
+        ['Durée du briefing de sécurité', `${data.duree ?? 0} minutes`],
+        ['Statut opérationnel', data.statut || 'FAIT']
+      ],
+      headStyles: { 
+        fillColor: [15, 23, 42], 
+        fontSize: 9, 
+        fontStyle: 'bold', 
+        textColor: [255, 255, 255] 
+      },
+      bodyStyles: { 
+        fontSize: 8.5, 
+        textColor: [30, 41, 59] 
+      },
+      columnStyles: {
+        0: { fontStyle: 'bold', cellWidth: 65, fillColor: [248, 250, 252] },
+        1: { cellWidth: 117 }
+      },
+      theme: 'grid',
+      styles: { cellPadding: 3.5, lineColor: [226, 232, 240] }
+    });
+
+    // 2. Headings for the 4 Steps
+    const finalY = (doc as any).lastAutoTable?.finalY;
+    const nextY = (typeof finalY === 'number' && !isNaN(finalY) ? finalY : 85) + 3;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(14, 165, 233); // Hydro sky blue
+    doc.text("STANDARD DE SENSIBILISATION (4 ÉTAPES HSE)", 14, nextY + 7);
+    
+    doc.setDrawColor(14, 165, 233);
+    doc.setLineWidth(1);
+    doc.line(14, nextY + 9, 85, nextY + 9);
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.5);
+    doc.line(85, nextY + 9, 196, nextY + 9);
+
+    let cardStartY = nextY + 14;
+
+    // 3. Dynamic content helper representing rich expert HSE vocabulary
+    const getDynamicDetails = () => {
+      const dateObj = new Date(data.date || "");
+      const formattedDate = isNaN(dateObj.getTime())
+        ? new Date().toLocaleDateString("fr-FR")
+        : dateObj.toLocaleDateString("fr-FR");
+      const formattedTime = !isNaN(dateObj.getTime())
+        ? dateObj.toLocaleTimeString("fr-FR", { hour: '2-digit', minute: '2-digit' }).replace(':', 'H')
+        : "14H00";
+
+      const tLower = themeStr.toLowerCase();
+      
+      let lastTheme = "Utilisation réglementaire des EPI";
+      try {
+        const all = db.getSensibilisations();
+        if (Array.isArray(all) && all.length > 0) {
+          const sorted = [...all]
+            .filter(x => x && x.id !== data.id && x.date)
+            .sort((a, b) => {
+              const dateA = typeof a.date === 'string' ? a.date : '';
+              const dateB = typeof b.date === 'string' ? b.date : '';
+              return dateB.localeCompare(dateA);
+            });
+          if (sorted.length > 0 && sorted[0] && sorted[0].theme) {
+            lastTheme = sorted[0].theme;
+          }
+        }
+      } catch (e) {
+        console.warn("Could not load last theme", e);
+      }
+
+      // Safe initialization supporting string details (legacy) and incomplete objects
+      let esprit = `Nous étions réunis le ${formattedDate} à ${formattedTime} en présence de ${data.presents ?? 0} agents de poste. La thématique principale abordée était : "${themeStr}". Lors de cette séance d'animation HSE terrain, nous avons également opéré un rappel constructif sur la thématique de la séance de sensibilisation précédente, à savoir : "${lastTheme}".`;
+      let risques = "";
+      let prevention = "";
+      let urgence = `Nous réaffirmons l'importance cruciale de cultiver un esprit de sécurité permanent et actif au quotidien. Ce dialogue de sécurité s'inscrit au cœur de notre crédo opérationnel chez HydroMines : éliminer méthodiquement tous les risques de blessures graves pour assurer le retour de chacun sain et sauf. Zéro Accident reste notre unique but commun !`;
+
+      if (data.details) {
+        if (typeof data.details === 'string') {
+          esprit = data.details;
+        } else if (typeof data.details === 'object' && data.details !== null) {
+          if (data.details.esprit) esprit = String(data.details.esprit);
+          if (data.details.risques) risques = String(data.details.risques);
+          if (data.details.prevention) prevention = String(data.details.prevention);
+          if (data.details.urgence) urgence = String(data.details.urgence);
+        }
+      }
+
+      if (!risques || !prevention) {
+        if (tLower.includes('purge') || tLower.includes('chute') || tLower.includes('pierre') || tLower.includes('morts') || tLower.includes('roc')) {
+          if (!risques) {
+            risques = `Les enjeux et risques critiques identifiés lors des opérations de purge des terrains incluent :
+- [Éboulements spontanés] : Risques de chutes majeures de dalles de toit décollées ou mal consolidées lors du dépilage ou foration.
+- [Impacts physiques directs] : Projection d'éclats durs ou décollement de gros blocs pouvant atteindre le mineur ou l'aide-mineur à la base.
+- [Dégagements de poussières] : Nuage de poussières de silice limitant drastiquement la visibilité et altérant l'inhalation d'un air sain.`;
+          }
+          if (!prevention) {
+            prevention = `Les mesures préventives fondamentales à appliquer rigoureusement sur le chantier :
+- [Ordre méthodique de purge] : Purger systématiquement du haut vers le bas, en partant d'une zone parfaitement boulonnée vers le front non purgé.
+- [Arrosage initial copieux] : Arroser abondamment le front et le tas de produits d'abattage pour tasser les fines particules avant de sonder.
+- [Choix du bec de purge] : Utiliser exclusivement une pince ou un bec à purger de longueur normalisée et étalonnée selon la section de la galerie.`;
+          }
+        } else if (tLower.includes('soutènement') || tLower.includes('galerie') || tLower.includes('boulon') || tLower.includes('ancrage')) {
+          if (!risques) {
+            risques = `Les anomalies de structure et risques de rupture inhérents au soutènement des galeries souterraines :
+- [Ruptures d'ancrage] : Risque de glissement de boulons sous l'effet de fortes contraintes tectoniques si la résine est mal polymérisée.
+- [Plastification des roches] : Déformations lentes de la voûte et du toit menant au flambement ou à l'écrasement des cintres d'acier ou cadres de bois.
+- [Absence de grillage] : Chutes de petits cailloux intermédiaires blessant les passants entre les lignes de boulons.`;
+          }
+          if (!prevention) {
+            prevention = `Actions techniques et de contrôle de conformité à suivre sans compromis :
+- [Vérification du maillage] : Respecter scrupuleusement la fiche technique de boulonnage (angles d'ancrage, couple de rotation, et densité de boulons/m²).
+- [Inspection visuelle permanente] : Contrôler visuellement l'état des platines, l'absence de suintements d'eau sous pression ou de boursouflures suspectes.
+- [Alerte et marquage] : Interdire immédiatement l'accès à toute section présentant des signes d'écaillage actif et installer une chaîne rouge.`;
+          }
+        } else if (tLower.includes('epi') || tLower.includes('équipement') || tLower.includes('protection') || tLower.includes('casque') || tLower.includes('botte')) {
+          if (!risques) {
+            risques = `Les risques encourus par le personnel face à un manquement aux règles de port des EPI obligatoires :
+- [Chocs au crâne] : Écorchures graves ou traumatismes crâniens majeurs dus à des obstacles bas ou à des éclats d'abattage.
+- [Glissements et écrasements] : Fractures ou lésions sévères aux pieds lors de manutentions manuelles sans port de chaussures/bottes coquées.
+- [Silicose active] : Inhalation chronique de micro-poussières rocheuses menant à des maladies pulmonaires irréversibles faute de masque FFP3.`;
+          }
+          if (!prevention) {
+            prevention = `Exigences requises de la politique EPI d'HydroMines :
+- [Inspection d'embauche de poste] : Chaque agent doit vérifier l'intégrité intégrale de ses équipements personnels (casque exempt de fissure, lampe chargée).
+- [Maintien rigoureux] : Ne jamais enlever ses lunettes, ses bouchons antibruit ou son masque de protection en chantier actif.
+- [Remplacement immédiat] : Tout équipement détérioré ou en fin de cycle de vie doit être rapporté immédiatement pour un échange sans délai au magasin.`;
+          }
+        } else if (tLower.includes('gaz') || tLower.includes('aérage') || tLower.includes('asphyxie') || tLower.includes('air') || tLower.includes('ventilat')) {
+          if (!risques) {
+            risques = `Les risques léthaux liés à une mauvaise ventilation ou à la propagation de gaz après les tirs (CO, NO2) :
+- [Intoxication foudroyante] : Monoxyde de Carbone (CO) - gaz inodore et incolore provoquant l'asphyxie et l'évanouissement en quelques secondes.
+- [Brûlures chimiques internes] : Vapeurs d'azote (NO2) - gaz roux très acide irritant sévèrement les voies respiratoires et provoquant l'OAP.
+- [Carence d'Oxygène] : Diminution critique du taux d'oxygène dans les galeries isolées ou culs-de-sac de mine.`;
+          }
+          if (!prevention) {
+            prevention = `Dispositions incontournables d'aérage et de réouverture de chantier :
+- [Détecteurs étalonnés] : Effectuer obligatoirement un contrôle de l'air en front de taille avec le détecteur multigaz de l'équipe avant réentrée.
+- [Délai post-tir strict] : Attendre l'évacuation complète des fumées d'explosifs via le ventilateur d'aérage secondaire (durée réglementaire de sécurité).
+- [Alignement de gaine] : Vérifier quotidiennement la géométrie et la tension de la gaine d'alimentation pour éliminer toute fuite ou coude prononcé.`;
+          }
+        } else {
+          if (!risques) {
+            risques = `⚠️ DIAGNOSTIC DES RISQUES MAJEURS & CONTEXTE :
+• Danger ou menace principale identifiée : Routines dangereuses, omissions des règles de prévention collectives ou gestes à haute criticité.
+• Facteur d'exposition ou action risquée au chantier : Manque de coordination lors de coactivité ou défaut de marquage d'exclusion en chantier sous-étayé.
+• Impact redouté sur la santé et l'intégrité de l'agent : Altération accidentelle de la sécurité physique par failles d'utilisation du matériel de protection.`;
+          }
+          if (!prevention) {
+            prevention = `🔍 BARRIÈRES DE DÉFENSE & DISPOSITIFS DE MAÎTRISE :
+• Élimination collective (Sécurisation de la zone) : Identification active des dangers par une Analyse de Risque Minute (ARM) dynamique lancée au début de chaque rotation.
+• Consigne opérationnelle systématique : Utilisation inconditionnelle du droit de retrait par tout agent si les dispositifs de défense collective ou d'aérage sont inférieurs aux standards légaux.
+• Protection individuelle et auto-contrôle de l'agent : Pratique continue de la vigilance partagée et du feedforward constructif inter-équipes.`;
+          }
+        }
+      }
+
+      return { esprit, risques, prevention, urgence };
+    };
+
+    const details = getDynamicDetails();
+
+    // 4. Custom Bento Card Rendering Helper for the 4 Steps
+    const drawCard = (
+      title: string,
+      text: string,
+      borderColor: number[],
+      bgColor: number[]
+    ) => {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      const maxWidth = 170; // width (182) - safety padding
+      const textLines: string[] = doc.splitTextToSize(text, maxWidth);
+      const textHeight = textLines.length * 4.2;
+      const padding = 5;
+      const headerHeight = 7.5;
+      const cardHeight = headerHeight + textHeight + padding;
+
+      // Safe page split boundary check (~272 to stay clear of footers)
+      if (cardStartY + cardHeight > 272) {
+        doc.addPage();
+        addHeader(doc, `DIALOGUE DE SÉCURITÉ - ${siteStr}`, false);
+        cardStartY = 33; // Margin after mini-header on consecutive page
+      }
+
+      // Draw background container
+      doc.setFillColor(bgColor[0], bgColor[1], bgColor[2]);
+      doc.roundedRect(14, cardStartY, 182, cardHeight, 2, 2, 'F');
+
+      // Draw thick left color bar
+      doc.setFillColor(borderColor[0], borderColor[1], borderColor[2]);
+      doc.rect(14, cardStartY, 3.5, cardHeight, 'F');
+
+      // Card header title
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setTextColor(borderColor[0], borderColor[1], borderColor[2]);
+      doc.text(title.toUpperCase(), 21, cardStartY + 5.5);
+
+      // Subtle light horizontal border inside card
+      doc.setDrawColor(Math.min(bgColor[0] + 12, 245), Math.min(bgColor[1] + 12, 245), Math.min(bgColor[2] + 12, 245));
+      doc.setLineWidth(0.3);
+      doc.line(21, cardStartY + 7.5, 190, cardStartY + 7.5);
+
+      // Print wrapped texts line by line
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(30, 41, 59);
+      let textY = cardStartY + 11.5;
+      textLines.forEach((line) => {
+        doc.text(line, 21, textY);
+        textY += 4.2;
+      });
+
+      cardStartY += cardHeight + 4.5; // Update next starting point
+    };
+
+    // Render Steps
+    drawCard("1. Esprit de sécurité", details.esprit, [71, 85, 105], [248, 250, 252]);
+    drawCard("2. Analyse des Risques du Sujet", details.risques, [185, 28, 28], [254, 242, 242]);
+    drawCard("3. Actions de Prévention & Consignes", details.prevention, [4, 120, 87], [236, 253, 245]);
+    drawCard("4. Conduite à Tenir en Cas d'Urgence", details.urgence, [180, 83, 9], [255, 251, 235]);
+
+    // 5. Signatures and bottom line section
+    if (cardStartY + 35 > 275) {
+      doc.addPage();
+      addHeader(doc, `DIALOGUE DE SÉCURITÉ - ${siteStr}`, false);
+      cardStartY = 33;
+    }
+
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.5);
+    doc.line(14, cardStartY + 2, 196, cardStartY + 2);
+
+    doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(148, 163, 184);
-    doc.text(`Page ${i} sur ${pageCount}`, pageWidth - 25, doc.internal.pageSize.getHeight() - 8);
-    // Explicit branding requested by user
-    doc.text(`HydroMines Sécurité - Document CAA généré le ${new Date().toLocaleDateString()}`, 14, doc.internal.pageSize.getHeight() - 8);
+    doc.text(`HydroMines Sécurité - Document de Dialogue HSE Terrain généré le ${new Date().toLocaleDateString('fr-FR')}`, 14, cardStartY + 7);
+
+    // Signature boxes
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(30, 41, 59);
+    doc.text("L'Animateur du Dialogue", 20, cardStartY + 14);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text("(Signature de poste)", 20, cardStartY + 18);
+    
+    doc.setDrawColor(203, 213, 225);
+    doc.setLineWidth(0.3);
+    doc.line(20, cardStartY + 30, 80, cardStartY + 30);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(30, 41, 59);
+    doc.text("Directeur ou Chef HSE", 130, cardStartY + 14);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text("(Visa pour validation)", 130, cardStartY + 18);
+    
+    doc.line(130, cardStartY + 30, 190, cardStartY + 30);
+
+    // 6. Visual Evidence attachment
+    if (isValidImageForPDF(data.photo)) {
+      try {
+        doc.addPage();
+        addHeader(doc, `DIALOGUE DE SÉCURITÉ - ${siteStr}`, false);
+        
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10.5);
+        doc.setTextColor(30, 41, 59);
+        doc.text('PREUVE VISUELLE DE SENSIBILISATION SUR LE TERRAIN', 14, 38);
+        
+        doc.setDrawColor(14, 165, 233);
+        doc.setLineWidth(1);
+        doc.line(14, 40, 85, 40);
+        
+        doc.setDrawColor(226, 232, 240);
+        doc.setLineWidth(0.5);
+        doc.line(85, 40, 196, 40);
+        
+        let format = 'JPEG';
+        if (data.photo.startsWith('data:image/png') || data.photo.includes('image/png')) {
+          format = 'PNG';
+        } else if (data.photo.startsWith('data:image/webp')) {
+          format = 'WEBP';
+        }
+        
+        // Image box styling
+        doc.setDrawColor(203, 213, 225);
+        doc.setFillColor(248, 250, 252);
+        doc.roundedRect(13, 44, 184, 126, 2, 2, 'FD');
+        
+        doc.addImage(data.photo, format, 15, 46, 180, 122, undefined, 'FAST');
+        
+        doc.setFont('helvetica', 'italic');
+        doc.setFontSize(8);
+        doc.setTextColor(100, 116, 139);
+        doc.text(`Preuve photographique attestant de la tenue effective du dialogue HSE. Site : ${siteStr}`, 14, 178);
+      } catch (imgError) {
+        console.warn("Failed to add image to PDF", imgError);
+      }
+    }
+    
+    const safeTheme = themeStr.replace(/[\/\\?%*:|"<>]/g, '_');
+    if (returnDocOnly) {
+      return doc;
+    }
+    savePDFResiliently(doc, `TBT_${safeTheme}_${siteStr}.pdf`);
+    return doc;
+  } catch (pdfError: any) {
+    console.error("Critical error while generating sensibilisation PDF", pdfError);
   }
-  
-  // EXACT file name format requested by user: Hydromines-CAA-date exact.-SMI ou chantier de rapport.pdf
-  const safeDateStr = dateExact.replace(/[\/\\?%*:|"<>]/g, '-');
-  doc.save(`Hydromines-CAA-${safeDateStr}-${site}.pdf`);
 };
 
-export const generateSensibilisationPDF = (data: Sensibilisation) => {
-  const doc = new jsPDF();
-  addHeader(doc, `DIALOGUE DE SÉCURITÉ - ${data.site}`);
-  
-  autoTable(doc, {
-    startY: 70,
-    head: [['Détails du Dialogue', 'Valeur']],
-    body: [
-      ['Date', data.date], 
-      ['Thématique', data.theme], 
-      ['Participants', data.presents], 
-      ['Durée', `${data.duree} min`],
-      ['Statut', data.statut]
-    ],
-    headStyles: { fillColor: [15, 23, 42] }
-  });
-
-  if (data.details) {
+export const generateEvenementPDF = async (dataInput: Evenement, returnDocOnly?: boolean): Promise<any> => {
+  try {
+    let safePhoto = "";
+    if (dataInput.photo) {
+      safePhoto = await sanitizePhotoForPDF(dataInput.photo);
+    }
+    const data = { ...dataInput, photo: safePhoto };
+    const doc = new ResolvedjsPDF();
+    addHeader(doc, `NOTIFICATION D'ÉVÉNEMENT - ${data.type}`);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(153, 27, 27); // Accent Red
+    doc.text(`GRAVITÉ : ${data.gravite}/5`, 196, 47, { align: 'right' });
     autoTable(doc, {
-      startY: (doc as any).lastAutoTable.finalY + 10,
-      head: [['ÉTAPE DU STANDARD HYDROMINE', 'CONTENU / DÉTAILS']],
+      startY: 70,
+      head: [['Champ', 'Détails']],
       body: [
-        ['1. ESPRIT DE SÉCURITÉ', data.details.esprit],
-        ['2. ENJEUX ET RISQUES CONSTATÉS', data.details.risques],
-        ['3. MESURES DE PRÉVENTION', data.details.prevention],
-        ['4. CONDUITE EN CAS D\'URGENCE', data.details.urgence]
+        ['Site', data.site], ['Nature', data.type], ['Date/Heure', `${data.date} ${data.heure}`],
+        ['Agent', `${data.prenom} ${data.nom}`], ['Lieu', data.localisation],
+        ['Accident avec Arrêt ?', data.estLTA ? 'OUI' : 'NON'],
+        ['Faits', data.causeDirecte], ['RCA', data.causeRacine]
       ],
-      headStyles: { fillColor: [14, 165, 233] },
-      styles: { fontSize: 9 }
+      headStyles: { fillColor: [17, 24, 39] }
     });
+    if (isValidImageForPDF(data.photo)) {
+      try {
+        doc.addPage();
+        doc.addImage(data.photo, 'JPEG', 14, 30, 180, 135, undefined, 'FAST');
+      } catch (e) {
+        console.warn("Failed to add evenement photo to PDF", e);
+      }
+    }
+    if (returnDocOnly) {
+      return doc;
+    }
+    savePDFResiliently(doc, `Event_${data.type}_${(data.id || 'err').slice(0,5)}.pdf`);
+    return doc;
+  } catch (pdfError: any) {
+    console.error("Critical error while generating event PDF, retrying without photo...", pdfError);
+    if (dataInput.photo) {
+      const fallbackData = { ...dataInput, photo: "" };
+      return await generateEvenementPDF(fallbackData, returnDocOnly);
+    }
+    throw pdfError;
   }
-
-  if (data.photo) {
-    doc.addPage();
-    doc.text('PREUVE VISUELLE DU DIALOGUE TERRAIN', 14, 20);
-    doc.addImage(data.photo, 'JPEG', 14, 30, 180, 120);
-  }
-  doc.save(`TBT_${data.theme}_${data.site}.pdf`);
-};
-
-export const generateEvenementPDF = (data: Evenement) => {
-  const doc = new jsPDF();
-  addHeader(doc, `NOTIFICATION D'ÉVÉNEMENT - ${data.type}`);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
-  doc.setTextColor(153, 27, 27); // Accent Red
-  doc.text(`GRAVITÉ : ${data.gravite}/5`, 196, 47, { align: 'right' });
-  autoTable(doc, {
-    startY: 70,
-    head: [['Champ', 'Détails']],
-    body: [
-      ['Site', data.site], ['Nature', data.type], ['Date/Heure', `${data.date} ${data.heure}`],
-      ['Agent', `${data.prenom} ${data.nom}`], ['Lieu', data.localisation],
-      ['Accident avec Arrêt ?', data.estLTA ? 'OUI' : 'NON'],
-      ['Faits', data.causeDirecte], ['RCA', data.causeRacine]
-    ],
-    headStyles: { fillColor: [17, 24, 39] }
-  });
-  if (data.photo) {
-    doc.addPage();
-    doc.addImage(data.photo, 'JPEG', 14, 30, 180, 135);
-  }
-  doc.save(`Event_${data.type}_${(data.id || 'err').slice(0,5)}.pdf`);
 };
 
 export const generateSafetyHighlightsPDF = (
@@ -2019,9 +2667,10 @@ export const generateSafetyHighlightsPDF = (
   stats: StatsHeures[],
   events: Evenement[],
   averts: Avertissement[],
-  sensib: Sensibilisation[]
-) => {
-  const doc = new jsPDF();
+  sensib: Sensibilisation[],
+  returnDocOnly?: boolean
+): any => {
+  const doc = new ResolvedjsPDF();
   addHeader(doc, `SAFETY HIGHLIGHTS - ${site} - ${periode}`);
   
   autoTable(doc, {
@@ -2037,11 +2686,15 @@ export const generateSafetyHighlightsPDF = (
     headStyles: { fillColor: [16, 91, 216] }
   });
 
-  doc.save(`Safety_Highlights_${site}_${periode}.pdf`);
+  if (returnDocOnly) {
+    return doc;
+  }
+  savePDFResiliently(doc, `Safety_Highlights_${site}_${periode}.pdf`);
+  return doc;
 };
 
-export const generateLegalAuditPDF = (laws: LegalReference[], complianceStates: Record<string, boolean>, score: number) => {
-  const doc = new jsPDF();
+export const generateLegalAuditPDF = (laws: LegalReference[], complianceStates: Record<string, boolean>, score: number, returnDocOnly?: boolean): any => {
+  const doc = new ResolvedjsPDF();
   addHeader(doc, `RAPPORT D'AUDIT DE CONFORMITÉ RÉGLEMENTAIRE - HYDRO&MINES`);
   
   // Compliance summary table
@@ -2114,5 +2767,9 @@ export const generateLegalAuditPDF = (laws: LegalReference[], complianceStates: 
     }
   });
 
-  doc.save(`Audit_Conformite_Legale_Hydromines_${new Date().toISOString().slice(0,10)}.pdf`);
+  if (returnDocOnly) {
+    return doc;
+  }
+  savePDFResiliently(doc, `Audit_Conformite_Legale_Hydromines_${new Date().toISOString().slice(0,10)}.pdf`);
+  return doc;
 };

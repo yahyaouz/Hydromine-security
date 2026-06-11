@@ -68,11 +68,25 @@ class DB {
         // Skip notify if this snapshot is just confirming our own local write
         if (snapshot.metadata.hasPendingWrites) return;
 
-        const data = snapshot.docs.map(doc => {
+        const serverData = snapshot.docs.map(doc => {
           const d = doc.data();
-          return { id: doc.id, ...d };
+          return { id: doc.id, ...d, synced: true };
         });
-        this.save(col, data);
+
+        // Robust Offline-First Strategy: Retrieve current local storage items
+        const localData = this.get<any>(col);
+        
+        // Find local-only items that have not successfully synchronized to Firebase yet
+        const unsyncedLocal = localData.filter(item => item && item.synced === false);
+
+        // Filter out any unsynced item that has already completed upload and resides in serverData
+        const serverIds = new Set(serverData.map(item => item.id));
+        const merged = [
+          ...serverData,
+          ...unsyncedLocal.filter(item => !serverIds.has(item.id))
+        ];
+
+        this.save(col, merged);
       }, (error) => {
         // Only log serious errors
         if (error.code !== 'permission-denied') {
@@ -224,14 +238,16 @@ class DB {
       initialTravailleurs.forEach(t => this.pushToFirebase('travailleurs', t));
     }
 
-    if (!localStorage.getItem(this.prefix + 'stats_heures')) {
+    const oldStats = localStorage.getItem(this.prefix + 'stats_heures');
+    const hasOldInvalidValues = oldStats && (oldStats.includes('450000') || oldStats.includes('320000'));
+    if (!oldStats || hasOldInvalidValues) {
       const currentMonth = new Date().toISOString().slice(0, 7);
       const initialStats: StatsHeures[] = [
-        { id: 'SMI_Init', site: 'SMI', periode: currentMonth, heures: 450000, joursPerdus: 0 },
-        { id: 'OUMEJRANE_Init', site: 'OUMEJRANE', periode: currentMonth, heures: 320000, joursPerdus: 0 },
-        { id: 'OUANSIMI_Init', site: 'OUANSIMI', periode: currentMonth, heures: 210000, joursPerdus: 0 },
-        { id: 'KOUDIA_Init', site: 'KOUDIA', periode: currentMonth, heures: 180000, joursPerdus: 0 },
-        { id: 'BOU-AZZER_Init', site: 'BOU-AZZER', periode: currentMonth, heures: 250000, joursPerdus: 0 },
+        { id: 'SMI_Init', site: 'SMI', periode: currentMonth, heures: 21500, joursPerdus: 0 },
+        { id: 'OUMEJRANE_Init', site: 'OUMEJRANE', periode: currentMonth, heures: 18000, joursPerdus: 0 },
+        { id: 'OUANSIMI_Init', site: 'OUANSIMI', periode: currentMonth, heures: 12000, joursPerdus: 0 },
+        { id: 'KOUDIA_Init', site: 'KOUDIA', periode: currentMonth, heures: 11000, joursPerdus: 0 },
+        { id: 'BOU-AZZER_Init', site: 'BOU-AZZER', periode: currentMonth, heures: 15500, joursPerdus: 0 },
       ];
       this.save('stats_heures', initialStats);
     }
@@ -378,13 +394,15 @@ class DB {
     );
   }
 
-  private async pushToFirebase(col: string, data: any) {
+  private async pushToFirebase(col: string, data: any): Promise<boolean> {
     const id = data.id || data.matricule || `${data.site}_${data.periode}`;
-    const cleanData = this.clean(data);
+    const cleanData = this.clean({ ...data, synced: true });
     try {
       await setDoc(doc(firestore, col, id), cleanData);
+      return true;
     } catch (e) {
       handleFirestoreError(e, OperationType.WRITE, col);
+      return false;
     }
   }
 
@@ -415,7 +433,11 @@ class DB {
   async addAnomaly(a: Anomaly) {
     const data = this.getAnomalies();
     this.save('anomalies', [a, ...data]);
-    await this.pushToFirebase('anomalies', a);
+    const success = await this.pushToFirebase('anomalies', a);
+    if (success) {
+      const updated = this.getAnomalies().map(item => item.id === a.id ? { ...item, synced: true } : item);
+      this.save('anomalies', updated);
+    }
   }
   async updateAnomaly(id: string, updates: Partial<Anomaly>) {
     const data = this.getAnomalies();
@@ -513,7 +535,11 @@ class DB {
   async addSensibilisation(s: Sensibilisation) {
     const data = this.getSensibilisations();
     this.save('sensibilisations', [...data, s]);
-    await this.pushToFirebase('sensibilisations', s);
+    const success = await this.pushToFirebase('sensibilisations', s);
+    if (success) {
+      const updated = this.getSensibilisations().map(item => item.id === s.id ? { ...item, synced: true } : item);
+      this.save('sensibilisations', updated);
+    }
   }
   async updateSensibilisation(id: string, updates: Partial<Sensibilisation>) {
     const data = this.getSensibilisations();
@@ -534,7 +560,11 @@ class DB {
   async addEvenement(e: Evenement) {
     const data = this.getEvenements();
     this.save('evenements', [e, ...data]);
-    await this.pushToFirebase('evenements', e);
+    const success = await this.pushToFirebase('evenements', e);
+    if (success) {
+      const updated = this.getEvenements().map(item => item.id === e.id ? { ...item, synced: true } : item);
+      this.save('evenements', updated);
+    }
   }
   async updateEvenement(id: string, updates: Partial<Evenement>) {
     const data = this.getEvenements();
@@ -750,11 +780,42 @@ class DB {
   }
 
   // Safety Score Calculation
-  getSafetyScore(site: Site | 'TOUS'): number {
-    const events = this.getEvenements().filter(e => site === 'TOUS' || e.site === site);
-    const audits = this.getAudits().filter(a => !a.deleted && (site === 'TOUS' || a.site === site));
-    const bt = this.getSensibilisations().filter(s => site === 'TOUS' || s.site === site);
-    const anos = this.getAnomalies().filter(a => site === 'TOUS' || a.site === site);
+  getSafetyScore(site: Site | 'TOUS', periode: string = 'TOUS'): number {
+    const events = this.getEvenements().filter(e => {
+      const matchSite = site === 'TOUS' || e.site === site;
+      let matchPeriod = true;
+      if (periode !== 'TOUS') {
+        matchPeriod = e.date.startsWith(periode);
+      }
+      return matchSite && matchPeriod;
+    });
+
+    const audits = this.getAudits().filter(a => {
+      const matchSite = !a.deleted && (site === 'TOUS' || a.site === site);
+      let matchPeriod = true;
+      if (periode !== 'TOUS') {
+        matchPeriod = a.date.startsWith(periode);
+      }
+      return matchSite && matchPeriod;
+    });
+
+    const bt = this.getSensibilisations().filter(s => {
+      const matchSite = site === 'TOUS' || s.site === site;
+      let matchPeriod = true;
+      if (periode !== 'TOUS') {
+        matchPeriod = s.date.startsWith(periode);
+      }
+      return matchSite && matchPeriod;
+    });
+
+    const anos = this.getAnomalies().filter(a => {
+      const matchSite = site === 'TOUS' || a.site === site;
+      let matchPeriod = true;
+      if (periode !== 'TOUS') {
+        matchPeriod = a.date.startsWith(periode);
+      }
+      return matchSite && matchPeriod;
+    });
     
     let score = 90; 
     score -= events.filter(e => e.type === 'ACCIDENT').length * 20;
@@ -780,6 +841,15 @@ class DB {
     this.save('stats_heures', data);
     await this.pushToFirebase('stats_heures', s);
   }
+  async deleteStatsHeure(id: string) {
+    const data = this.getStatsHeures().filter(s => s.id !== id);
+    this.save('stats_heures', data);
+    try {
+      await deleteDoc(doc(firestore, 'stats_heures', id));
+    } catch (e) {
+      handleFirestoreError(e, OperationType.DELETE, `stats_heures/${id}`);
+    }
+  }
 
   // Locked Months
   getLockedMonths() { return this.get<LockedMonth>('locked_months'); }
@@ -798,52 +868,114 @@ class DB {
   }
 
   // Last Accident Logic
-  getDaysSinceLastAccident(site: Site | 'TOUS'): number {
-    const accidents = this.getEvenements()
+  getDaysSinceLastAccident(site: Site | 'TOUS', periode: string = 'TOUS'): number {
+    const allAccidents = this.getEvenements()
       .filter(e => e.type === 'ACCIDENT')
-      .filter(e => site === 'TOUS' || e.site === site)
-      .sort((a,b) => b.date.localeCompare(a.date));
+      .filter(e => site === 'TOUS' || e.site === site);
     
-    if (accidents.length === 0) return 365; 
-    const last = new Date(accidents[0].date);
+    allAccidents.sort((a,b) => b.date.localeCompare(a.date));
+    if (allAccidents.length === 0) return 365;
+
+    // Filter by period if requested and accidents exist
+    if (periode !== 'TOUS') {
+      const filtered = allAccidents.filter(e => e.date.startsWith(periode));
+      if (filtered.length > 0) {
+        const last = new Date(filtered[0].date);
+        const diff = new Date().getTime() - last.getTime();
+        return Math.floor(diff / (1000 * 60 * 60 * 24));
+      }
+    }
+    
+    // Default to overall last accident
+    const last = new Date(allAccidents[0].date);
     const diff = new Date().getTime() - last.getTime();
     return Math.floor(diff / (1000 * 60 * 60 * 24));
   }
 
-  getTF1(site: Site | 'TOUS'): number {
-    const stats = this.getStatsHeures().filter(s => site === 'TOUS' || s.site === site);
+  getTF1(site: Site | 'TOUS', periode: string = 'TOUS'): number {
+    const stats = this.getStatsHeures().filter(s => {
+      const matchSite = site === 'TOUS' || s.site === site;
+      let matchPeriod = true;
+      if (periode !== 'TOUS') {
+        matchPeriod = s.periode === periode || s.periode.startsWith(periode);
+      }
+      return matchSite && matchPeriod;
+    });
     const totalHours = stats.reduce((acc, s) => acc + s.heures, 0);
     
     // Un TF1 strict (Lost Time Injury Frequency Rate)
     // Formule : (Nombre d'accidents avec arrêt * 1 000 000) / Heures travaillées
     const accidentsWithLostTime = this.getEvenements()
       .filter(e => e.type === 'ACCIDENT' && e.estLTA)
-      .filter(e => site === 'TOUS' || e.site === site)
+      .filter(e => {
+        const matchSite = site === 'TOUS' || e.site === site;
+        let matchPeriod = true;
+        if (periode !== 'TOUS') {
+          matchPeriod = e.date.startsWith(periode);
+        }
+        return matchSite && matchPeriod;
+      })
       .length; 
     
     if (totalHours === 0) return 0;
     return Number(((accidentsWithLostTime * 1000000) / totalHours).toFixed(2));
   }
 
-  getTF2(site: Site | 'TOUS'): number {
-    const stats = this.getStatsHeures().filter(s => site === 'TOUS' || s.site === site);
+  getTF2(site: Site | 'TOUS', periode: string = 'TOUS'): number {
+    const stats = this.getStatsHeures().filter(s => {
+      const matchSite = site === 'TOUS' || s.site === site;
+      let matchPeriod = true;
+      if (periode !== 'TOUS') {
+        matchPeriod = s.periode === periode || s.periode.startsWith(periode);
+      }
+      return matchSite && matchPeriod;
+    });
     const totalHours = stats.reduce((acc, s) => acc + s.heures, 0);
     
     // TF2 / TRIR (Total Recordable Injury Rate)
     // Inclut tous les accidents (avec ou sans arrêt)
     const allAccidents = this.getEvenements()
       .filter(e => e.type === 'ACCIDENT')
-      .filter(e => site === 'TOUS' || e.site === site)
+      .filter(e => {
+        const matchSite = site === 'TOUS' || e.site === site;
+        let matchPeriod = true;
+        if (periode !== 'TOUS') {
+          matchPeriod = e.date.startsWith(periode);
+        }
+        return matchSite && matchPeriod;
+      })
       .length; 
     
     if (totalHours === 0) return 0;
     return Number(((allAccidents * 1000000) / totalHours).toFixed(2));
   }
 
-  getTG(site: Site | 'TOUS'): number {
-    const stats = this.getStatsHeures().filter(s => site === 'TOUS' || s.site === site);
+  getTG(site: Site | 'TOUS', periode: string = 'TOUS'): number {
+    const stats = this.getStatsHeures().filter(s => {
+      const matchSite = site === 'TOUS' || s.site === site;
+      let matchPeriod = true;
+      if (periode !== 'TOUS') {
+        matchPeriod = s.periode === periode || s.periode.startsWith(periode);
+      }
+      return matchSite && matchPeriod;
+    });
     const totalHours = stats.reduce((acc, s) => acc + s.heures, 0);
-    const totalJoursPerdus = stats.reduce((acc, s) => acc + s.joursPerdus, 0);
+    
+    // Sum of joursPerdus from stats record and from actual evenements (accidents) in that timeframe
+    const statsJours = stats.reduce((acc, s) => acc + s.joursPerdus, 0);
+    const eventJours = this.getEvenements()
+      .filter(e => e.type === 'ACCIDENT')
+      .filter(e => {
+        const matchSite = site === 'TOUS' || e.site === site;
+        let matchPeriod = true;
+        if (periode !== 'TOUS') {
+          matchPeriod = e.date.startsWith(periode);
+        }
+        return matchSite && matchPeriod;
+      })
+      .reduce((acc, e) => acc + (e.joursPerdus || 0), 0);
+
+    const totalJoursPerdus = statsJours + eventJours;
     
     if (totalHours === 0) return 0;
     // Formule Taux de Gravité : (Nombre de jours perdus * 1000) / Heures travaillées

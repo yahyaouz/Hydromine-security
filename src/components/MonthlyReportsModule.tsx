@@ -78,6 +78,7 @@ export function MonthlyReportsModule() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [tabView, setTabView] = useState<'ppt' | 'written'>('ppt');
   const [presenterName, setPresenterName] = useState('YAHYA OUZRIROU');
+  const [sensibMode, setSensibMode] = useState<'standard' | 'terrain'>('standard');
   
   const monthObj = SAFETY_MONTHS.find(m => m.value === selectedMonth);
   const monthLabel = monthObj ? monthObj.label : selectedMonth;
@@ -657,116 +658,220 @@ export function MonthlyReportsModule() {
                       {activeSlide === 3 && (
                         /* SLIDE 4 : SENSIBILISATIONS HSE (PARTIE I) */
                         <div className="space-y-4">
-                          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
-                            <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-mines">
-                              04. Sensibilisations HSE (Partie I : Toit & Atmosphère)
-                            </h3>
+                          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                            <div>
+                              <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-mines">
+                                04. Sensibilisations HSE (Partie I : Toit & Atmosphère)
+                              </h3>
+                              <div className="flex gap-2 mt-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setSensibMode('standard')}
+                                  className={`px-3 py-1 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all ${sensibMode === 'standard' ? 'bg-mines text-white shadow-sm' : 'bg-slate-105 text-slate-500 hover:bg-slate-205'}`}
+                                >
+                                  📋 Thématiques Standards
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setSensibMode('terrain')}
+                                  className={`px-3 py-1 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${sensibMode === 'terrain' ? 'bg-mines text-white shadow-sm' : 'bg-slate-105 text-slate-500 hover:bg-slate-205'}`}
+                                >
+                                  📸 Réalité Terrain ({filteredSensibilisations.length} Sessions)
+                                </button>
+                              </div>
+                            </div>
                             <span className="text-[10px] font-black uppercase tracking-widest bg-slate-100 border border-slate-200 text-slate-700 px-3 py-1 rounded-full shrink-0">
                               {stats.totalSensibilisations} Séances • {stats.sensibilisesEmployees} Mineurs Formés
                             </span>
                           </div>
                           
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-                            {/* SESSION 1 */}
-                            <div className="p-4 rounded-3xl bg-slate-50 border border-slate-205 flex flex-col justify-between h-[230px] overflow-y-auto custom-scrollbar">
-                              <div className="space-y-2">
-                                <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
-                                  <div className="w-8 h-8 rounded-lg bg-indigo-50 flex items-center justify-center">
-                                    <ShieldCheck className="w-4 h-4 text-indigo-600" />
-                                  </div>
-                                  <h4 className="text-xs font-black text-slate-900 uppercase">
-                                    Session 1 : Consolidation du Toit Souterrain
-                                  </h4>
+                          {sensibMode === 'terrain' ? (
+                            <div className="h-[215px] overflow-y-auto custom-scrollbar space-y-2 pr-1">
+                              {filteredSensibilisations.length === 0 ? (
+                                <div className="p-8 text-center bg-slate-50 border border-dashed border-slate-200 rounded-3xl h-full flex flex-col justify-center items-center">
+                                  <p className="text-[11px] font-bold uppercase text-slate-400">Aucune causerie de sécurité enregistrée ce mois-ci sur le terrain.</p>
+                                  <p className="text-[9px] text-slate-400 mt-1 uppercase">Veuillez en enregistrer dans l'onglet dédié pour les voir défiler ici !</p>
                                 </div>
-                                <div className="text-[9px] space-y-1.5 text-slate-705 leading-relaxed font-semibold">
-                                  <p><strong>Définition :</strong> Stabilisation mécanique active de la couronne et des parements de la galerie au moyen de boulons d'ancrage cimentés ou de cintres d'acier.</p>
-                                  <p className="text-red-600"><strong>Le Danger :</strong> Effondrement fatal de masse rocheuse (éboulement direct ou "chute de pierres" à {renderTextWithHydroMines("HydroMines")}) écrasant la taille.</p>
-                                  <p><strong>Les Causes :</strong> Présence de diaclases cachées, altération par l'humidité, manque de boulonnage, ou vibrations issues de tirs mal calculés.</p>
-                                  <p className="text-emerald-700"><strong>Comment Prévenir :</strong> Lavage soigné du front, inspection visuelle continue avec purge immédiate, et pose systématique du plan de soutènement théorique avant toute circulation.</p>
-                                  <p className="text-amber-700"><strong>Conclusion/Urgence :</strong> En cas de grondement ou sifflement des cadres métalliques, retrait immédiat de tout le personnel vers les issues sécurisées au jour.</p>
+                              ) : (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                  {filteredSensibilisations.map((se, idx) => (
+                                    <div key={idx} className="p-3 bg-slate-50/50 border border-slate-200 rounded-2xl flex flex-col justify-between text-xs hover:bg-slate-100/50 transition-colors">
+                                      <div>
+                                        <div className="flex items-center justify-between text-[8px] font-black uppercase tracking-widest text-slate-400">
+                                          <span>📅 {new Date(se.date).toLocaleDateString()}</span>
+                                          <span className="bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full border border-emerald-150 font-mono text-[8px]">{se.site}</span>
+                                        </div>
+                                        <h4 className="font-black text-slate-900 mt-1 text-xs uppercase leading-tight line-clamp-1">{se.themeName || se.theme || "Dialogue d'échange de sécurité"}</h4>
+                                        <div className="flex items-center gap-3 text-[9px] font-bold text-slate-500 mt-1.5">
+                                          <span>👥 {se.presents || se.participantsCount || 10} Mineurs</span>
+                                          <span>⏳ {se.duree || 15} min</span>
+                                        </div>
+                                      </div>
+                                      {se.photo && (
+                                        <div className="mt-2 rounded-xl overflow-hidden aspect-[16/7] border border-slate-200 h-20 max-h-20 shrink-0">
+                                          <img src={se.photo} className="w-full h-full object-cover" alt="Preuve terrain photoraphique de la session" referrerPolicy="no-referrer" />
+                                        </div>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                              {/* SESSION 1 */}
+                              <div className="p-4 rounded-3xl bg-slate-50 border border-slate-205 flex flex-col justify-between h-[215px] overflow-y-auto custom-scrollbar">
+                                <div className="space-y-2">
+                                  <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+                                    <div className="w-8 h-8 rounded-lg bg-indigo-50 flex items-center justify-center">
+                                      <ShieldCheck className="w-4 h-4 text-indigo-600" />
+                                    </div>
+                                    <h4 className="text-xs font-black text-slate-900 uppercase">
+                                      Session 1 : Consolidation du Toit Souterrain
+                                    </h4>
+                                  </div>
+                                  <div className="text-[9px] space-y-1.5 text-slate-705 leading-relaxed font-semibold">
+                                    <p><strong>Définition :</strong> Stabilisation mécanique active de la couronne et des parements de la galerie au moyen de boulons d'ancrage cimentés ou de cintres d'acier.</p>
+                                    <p className="text-red-650"><strong>Le Danger :</strong> Effondrement fatal de masse rocheuse (éboulement direct ou "chute de pierres" à {renderTextWithHydroMines("HydroMines")}) écrasant la taille.</p>
+                                    <p><strong>Les Causes :</strong> Présence de diaclases cachées, altération par l'humidité, manque de boulonnage, ou vibrations issues de tirs mal calculés.</p>
+                                    <p className="text-emerald-700"><strong>Comment Prévenir :</strong> Lavage soigné du front, inspection visuelle continue avec purge immédiate, et pose systématique du plan de soutènement théorique avant toute circulation.</p>
+                                    <p className="text-amber-700"><strong>Conclusion/Urgence :</strong> En cas de grondement ou sifflement des cadres métalliques, retrait immédiat de tout le personnel vers les issues sécurisées au jour.</p>
+                                  </div>
                                 </div>
                               </div>
-                            </div>
 
-                            {/* SESSION 2 */}
-                            <div className="p-4 rounded-3xl bg-slate-50 border border-slate-205 flex flex-col justify-between h-[230px] overflow-y-auto custom-scrollbar">
-                              <div className="space-y-2">
-                                <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
-                                  <div className="w-8 h-8 rounded-lg bg-rose-50 flex items-center justify-center">
-                                    <Activity className="w-4 h-4 text-rose-600" />
+                              {/* SESSION 2 */}
+                              <div className="p-4 rounded-3xl bg-slate-50 border border-slate-205 flex flex-col justify-between h-[215px] overflow-y-auto custom-scrollbar">
+                                <div className="space-y-2">
+                                  <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+                                    <div className="w-8 h-8 rounded-lg bg-rose-50 flex items-center justify-center">
+                                      <Activity className="w-4 h-4 text-rose-600" />
+                                    </div>
+                                    <h4 className="text-xs font-black text-slate-900 uppercase">
+                                      Session 2 : Risques d'Atmosphère Gazeuse (CO & NO2)
+                                    </h4>
                                   </div>
-                                  <h4 className="text-xs font-black text-slate-900 uppercase">
-                                    Session 2 : Risques d'Atmosphère Gazeuse (CO & NO2)
-                                  </h4>
-                                </div>
-                                <div className="text-[9px] space-y-1.5 text-slate-705 leading-relaxed font-semibold">
-                                  <p><strong>Définition :</strong> Contrôle continu et détection rigoureuse des gaz d'asphyxie (monoxyde de carbone - CO) et de toxicité pulmonaire (dioxyde d'azote - NO2).</p>
-                                  <p className="text-red-600"><strong>Le Danger :</strong> Intoxication mortelle rapide et sournoise par inhalation suite à l'absence totale de signes physiques avertisseurs.</p>
-                                  <p><strong>Les Causes :</strong> Ventilation primaire défectueuse sous terre, stagnation de gaz d'un tir, ou pollution de moteurs diesel de chantier.</p>
-                                  <p className="text-emerald-700"><strong>Comment Prévenir :</strong> Port obligatoire du détecteur Multi-Gaz individuel par le chef de chantier, et ventilation forcée active d'une heure minimum après chaque tir.</p>
-                                  <p className="text-amber-700"><strong>Conclusion/Urgence :</strong> Déclenchement d'un signal d'alarme de gaz supérieure aux VLEP exige l'évacuation collective immédiate avec auto-sauveteurs.</p>
+                                  <div className="text-[9px] space-y-1.5 text-slate-705 leading-relaxed font-semibold">
+                                    <p><strong>Définition :</strong> Contrôle continu et détection rigoureuse des gaz d'asphyxie (monoxyde de carbone - CO) et de toxicité pulmonaire (dioxyde d'azote - NO2).</p>
+                                    <p className="text-red-600"><strong>Le Danger :</strong> Intoxication mortelle rapide et sournoise par inhalation suite à l'absence totale de signes physiques avertisseurs.</p>
+                                    <p><strong>Les Causes :</strong> Ventilation primaire défectueuse sous terre, stagnation de gaz d'un tir, ou pollution de moteurs diesel de chantier.</p>
+                                    <p className="text-emerald-700"><strong>Comment Prévenir :</strong> Port obligatoire du détecteur Multi-Gaz individuel par le chef de chantier, et ventilation forcée active d'une heure minimum après chaque tir.</p>
+                                    <p className="text-amber-700"><strong>Conclusion/Urgence :</strong> Déclenchement d'un signal d'alarme de gaz supérieure aux VLEP exige l'évacuation collective immédiate avec auto-sauveteurs.</p>
+                                  </div>
                                 </div>
                               </div>
                             </div>
-                          </div>
+                          )}
                         </div>
                       )}
 
                       {activeSlide === 4 && (
                         /* SLIDE 5 : SENSIBILISATIONS HSE (PARTIE II) */
                         <div className="space-y-4">
-                          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
-                            <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-mines">
-                              05. Sensibilisations HSE (Partie II : Purge & Explosifs)
-                            </h3>
+                          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                            <div>
+                              <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-mines">
+                                05. Sensibilisations HSE (Partie II : Purge & Explosifs)
+                              </h3>
+                              <div className="flex gap-2 mt-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setSensibMode('standard')}
+                                  className={`px-3 py-1 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all ${sensibMode === 'standard' ? 'bg-mines text-white shadow-sm' : 'bg-slate-105 text-slate-500 hover:bg-slate-205'}`}
+                                >
+                                  📋 Thématiques Standards
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setSensibMode('terrain')}
+                                  className={`px-3 py-1 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${sensibMode === 'terrain' ? 'bg-mines text-white shadow-sm' : 'bg-slate-105 text-slate-500 hover:bg-slate-205'}`}
+                                >
+                                  📸 Réalité Terrain ({filteredSensibilisations.length} Sessions)
+                                </button>
+                              </div>
+                            </div>
                             <span className="text-[10px] font-black uppercase tracking-widest bg-slate-100 border border-slate-200 text-slate-700 px-3 py-1 rounded-full shrink-0">
                               Formations Pratiques • {renderTextWithHydroMines("HydroMines")} HSE
                             </span>
                           </div>
                           
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-                            {/* SESSION 3 */}
-                            <div className="p-4 rounded-3xl bg-slate-50 border border-slate-205 flex flex-col justify-between h-[230px] overflow-y-auto custom-scrollbar">
-                              <div className="space-y-2">
-                                <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
-                                  <div className="w-8 h-8 rounded-lg bg-cyan-50 flex items-center justify-center">
-                                    <Sliders className="w-4 h-4 text-cyan-600" />
-                                  </div>
-                                  <h4 className="text-xs font-black text-slate-900 uppercase">
-                                    Session 3 : Plan de Purge Manuelle au Front de Taille
-                                  </h4>
+                          {sensibMode === 'terrain' ? (
+                            <div className="h-[215px] overflow-y-auto custom-scrollbar space-y-2 pr-1">
+                              {filteredSensibilisations.length === 0 ? (
+                                <div className="p-8 text-center bg-slate-50 border border-dashed border-slate-200 rounded-3xl h-full flex flex-col justify-center items-center">
+                                  <p className="text-[11px] font-bold uppercase text-slate-400">Aucune causerie de sécurité enregistrée ce mois-ci sur le terrain.</p>
+                                  <p className="text-[9px] text-slate-400 mt-1 uppercase">Veuillez en enregistrer dans l'onglet dédié pour les voir défiler ici !</p>
                                 </div>
-                                <div className="text-[9px] space-y-1.5 text-slate-705 leading-relaxed font-semibold">
-                                  <p><strong>Définition :</strong> Élimination manuelle contrôlée et sécurisée de tous les blocs rocheux instables ou de failles situées au toit ou au parement avant d'accéder au front.</p>
-                                  <p className="text-red-650"><strong>Le Danger :</strong> Évacuation brutale ou rupture d'écailles de roches sur les mineurs au marteau-piqueur, générant des traumatismes graves.</p>
-                                  <p><strong>Les Causes :</strong> Non-respect de l'ordre de purge standard, absence de canne de purge adéquate, ou travail direct sous un dallage non inspecté.</p>
-                                  <p className="text-emerald-700"><strong>Comment Prévenir :</strong> Purger d'arrière en avant depuis une zone solide. Utiliser une canne de purge de longueur réglementaire en tenant un angle de 45°.</p>
-                                  <p className="text-amber-700"><strong>Conclusion/Urgence :</strong> Tout bloc instable irrécupérable à la canne doit immédiatement faire l'objet d'un tir de rabattage ou d'un balisage matériel d'interdiction.</p>
+                              ) : (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                  {filteredSensibilisations.map((se, idx) => (
+                                    <div key={idx} className="p-3 bg-slate-50/50 border border-slate-200 rounded-2xl flex flex-col justify-between text-xs hover:bg-slate-100/50 transition-colors">
+                                      <div>
+                                        <div className="flex items-center justify-between text-[8px] font-black uppercase tracking-widest text-slate-400">
+                                          <span>📅 {new Date(se.date).toLocaleDateString()}</span>
+                                          <span className="bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full border border-emerald-150 font-mono text-[8px]">{se.site}</span>
+                                        </div>
+                                        <h4 className="font-black text-slate-900 mt-1 text-xs uppercase leading-tight line-clamp-1">{se.themeName || se.theme || "Dialogue d'échange de sécurité"}</h4>
+                                        <div className="flex items-center gap-3 text-[9px] font-bold text-slate-500 mt-1.5">
+                                          <span>👥 {se.presents || se.participantsCount || 10} Mineurs</span>
+                                          <span>⏳ {se.duree || 15} min</span>
+                                        </div>
+                                      </div>
+                                      {se.photo && (
+                                        <div className="mt-2 rounded-xl overflow-hidden aspect-[16/7] border border-slate-200 h-20 max-h-20 shrink-0">
+                                          <img src={se.photo} className="w-full h-full object-cover" alt="Preuve terrain photoraphique de la session" referrerPolicy="no-referrer" />
+                                        </div>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                              {/* SESSION 3 */}
+                              <div className="p-4 rounded-3xl bg-slate-50 border border-slate-205 flex flex-col justify-between h-[215px] overflow-y-auto custom-scrollbar">
+                                <div className="space-y-2">
+                                  <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+                                    <div className="w-8 h-8 rounded-lg bg-cyan-50 flex items-center justify-center">
+                                      <Sliders className="w-4 h-4 text-cyan-600" />
+                                    </div>
+                                    <h4 className="text-xs font-black text-slate-900 uppercase">
+                                      Session 3 : Plan de Purge Manuelle au Front de Taille
+                                    </h4>
+                                  </div>
+                                  <div className="text-[9px] space-y-1.5 text-slate-705 leading-relaxed font-semibold">
+                                    <p><strong>Définition :</strong> Élimination manuelle contrôlée et sécurisée de tous les blocs rocheux instables ou de failles situées au toit ou au parement avant d'accéder au front.</p>
+                                    <p className="text-red-650"><strong>Le Danger :</strong> Évacuation brutale ou rupture d'écailles de roches sur les mineurs au marteau-piqueur, générant des traumatismes graves.</p>
+                                    <p><strong>Les Causes :</strong> Non-respect de l'ordre de purge standard, absence de canne de purge adéquate, ou travail direct sous un dallage non inspecté.</p>
+                                    <p className="text-emerald-700"><strong>Comment Prévenir :</strong> Purger d'arrière en avant depuis une zone solide. Utiliser une canne de purge de longueur réglementaire en tenant un angle de 45°.</p>
+                                    <p className="text-amber-700"><strong>Conclusion/Urgence :</strong> Tout bloc instable irrécupérable à la canne doit immédiatement faire l'objet d'un tir de rabattage ou d'un balisage matériel d'interdiction.</p>
+                                  </div>
                                 </div>
                               </div>
-                            </div>
 
-                            {/* SESSION 4 */}
-                            <div className="p-4 rounded-3xl bg-slate-50 border border-slate-205 flex flex-col justify-between h-[230px] overflow-y-auto custom-scrollbar">
-                              <div className="space-y-2">
-                                <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
-                                  <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center">
-                                    <AlertTriangle className="w-4 h-4 text-amber-655" />
+                              {/* SESSION 4 */}
+                              <div className="p-4 rounded-3xl bg-slate-50 border border-slate-200 flex flex-col justify-between h-[215px] overflow-y-auto custom-scrollbar">
+                                <div className="space-y-2">
+                                  <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+                                    <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center">
+                                      <AlertTriangle className="w-4 h-4 text-amber-655" />
+                                    </div>
+                                    <h4 className="text-xs font-black text-slate-900 uppercase">
+                                      Session 4 : Opération de Tir & Rigueur du Boutefeu
+                                    </h4>
                                   </div>
-                                  <h4 className="text-xs font-black text-slate-900 uppercase">
-                                    Session 4 : Opération de Tir & Rigueur du Boutefeu
-                                  </h4>
-                                </div>
-                                <div className="text-[9px] space-y-1.5 text-slate-705 leading-relaxed font-semibold">
-                                  <p><strong>Définition :</strong> Pose, connexion électrique et mise à feu autorisée d'explosifs civils de mine pour fragmenter la veine rocheuse.</p>
-                                  <p className="text-red-650"><strong>Le Danger :</strong> Projection de blocs dévastatrice, retours de tirs prématurés, ratés d'explosifs non explosés mortels lors du cycle suivant.</p>
-                                  <p><strong>Les Causes :</strong> Défaut dans le schéma de raccordement électrique, signalisation de tir défaillante, évacuation insuffisante ou non respectée des galeries reliées.</p>
-                                  <p className="text-emerald-700"><strong>Comment Prévenir :</strong> Déplacement obligatoire à l'abri au central de tir. Consignes de sifflet d'alerte, fermeture absolue de tout accès et comptage exact des explosions.</p>
-                                  <p className="text-amber-700"><strong>Conclusion/Urgence :</strong> En cas de raté suspecté, interdiction réglementaire absolue de retourner au front pendant un délai d'attente d'au moins 30 minutes.</p>
+                                  <div className="text-[9px] space-y-1.5 text-slate-705 leading-relaxed font-semibold">
+                                    <p><strong>Définition :</strong> Pose, connexion électrique et mise à feu autorisée d'explosifs civils de mine pour fragmenter la veine rocheuse.</p>
+                                    <p className="text-red-650"><strong>Le Danger :</strong> Projection de blocs dévastatrice, retours de tirs prématurés, ratés d'explosifs non explosés mortels lors du cycle suivant.</p>
+                                    <p><strong>Les Causes :</strong> Défaut dans le schéma de raccordement électrique, signalisation de tir défaillante, évacuation insuffisante ou non respectée des galeries reliées.</p>
+                                    <p className="text-emerald-700"><strong>Comment Prévenir :</strong> Déplacement obligatoire à l'abri au central de tir. Consignes de sifflet d'alerte, fermeture absolue de tout accès et comptage exact des explosions.</p>
+                                    <p className="text-amber-700"><strong>Conclusion/Urgence :</strong> En cas de raté suspecté, interdiction réglementaire absolue de retourner au front pendant un délai d'attente d'au moins 30 minutes.</p>
+                                  </div>
                                 </div>
                               </div>
                             </div>
-                          </div>
+                          )}
                         </div>
                       )}
 
