@@ -77,7 +77,7 @@ export function VisionIAView({ teslaMode = false }: VisionIAViewProps) {
     { id: 15, title: "Vision Spectrale Gaz", icon: <Eye />, color: "bg-orange-600", desc: "Visualisation thermique et spectrale des fuites de gaz CO/NO2.", val: "03 Alertes" }
   ];
 
-  const handleDownloadSiteReport = (site: string) => {
+  const handleDownloadSiteReport = async (site: string) => {
     // Generate a real report targeting this site
     const month = 'MAI 2024';
     const data = {
@@ -88,16 +88,17 @@ export function VisionIAView({ teslaMode = false }: VisionIAViewProps) {
         tf2: 0,
         daysSinceLast: db.getDaysSinceLastAccident(s)
       }),
-      sensibs: db.getSensibilisations().filter(s => s.site === site),
-      anomalies: db.getAnomalies().filter(a => a.site === site),
-      events: db.getEvenements().filter(e => e.site === site),
-      averts: db.getAvertissements().filter(a => a.site === site),
-      plans: db.getPlanActions().filter(p => p.site === site)
+      sensibs: db.getSensibilisations().filter(s => s.site === site && s.date.startsWith('2024-05')),
+      anomalies: db.getAnomalies().filter(a => a.site === site && a.date.startsWith('2024-05')),
+      events: db.getEvenements().filter(e => e.site === site && e.date.startsWith('2024-05')),
+      averts: db.getAvertissements().filter(a => a.site === site && a.date.startsWith('2024-05')),
+      plans: db.getPlanActions().filter(p => p.site === site),
+      audits: db.getAudits().filter(au => au.site === site && au.date.startsWith('2024-05'))
     };
-    generateMonthlyHSEReport(month + " - " + site, data);
+    await generateMonthlyHSEReport(month + " - " + site, data);
   };
 
-  const handleGenerateGlobalReport = () => {
+  const handleGenerateGlobalReport = async () => {
     const month = 'MAI 2024';
     const data = {
       sites: ['SMI', 'OUMEJRANE', 'OUANSIMI', 'KOUDIA', 'BOU-AZZER'] as any[],
@@ -107,13 +108,14 @@ export function VisionIAView({ teslaMode = false }: VisionIAViewProps) {
         tf2: 0,
         daysSinceLast: db.getDaysSinceLastAccident(s)
       }),
-      sensibs: db.getSensibilisations(),
-      anomalies: db.getAnomalies(),
-      events: db.getEvenements(),
-      averts: db.getAvertissements(),
-      plans: db.getPlanActions()
+      sensibs: db.getSensibilisations().filter(s => s.date.startsWith('2024-05')),
+      anomalies: db.getAnomalies().filter(a => a.date.startsWith('2024-05')),
+      events: db.getEvenements().filter(e => e.date.startsWith('2024-05')),
+      averts: db.getAvertissements().filter(a => a.date.startsWith('2024-05')),
+      plans: db.getPlanActions(),
+      audits: db.getAudits().filter(au => au.date.startsWith('2024-05'))
     };
-    generateMonthlyHSEReport(month + " - GROUPE CONSOLIDÉ", data);
+    await generateMonthlyHSEReport(month + " - GROUPE CONSOLIDÉ", data);
   };
 
   const handleConsulter = (modId: number) => {

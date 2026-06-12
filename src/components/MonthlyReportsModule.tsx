@@ -231,6 +231,9 @@ export function MonthlyReportsModule() {
     tg: Math.round(db.getTG(selectedSite) * 100) / 100,
   };
 
+  // Filter only those registered sessions of the month that have photos to showcase as illustration of the month!
+  const realPhotos = filteredSensibilisations.map(s => s.photo).filter(Boolean) as string[];
+
   // Autoplay handler for Presentation Mode
   useEffect(() => {
     let interval: NodeJS.Timeout | null = null;
@@ -250,7 +253,7 @@ export function MonthlyReportsModule() {
   const prevSlide = () => setActiveSlide(prev => (prev === 0 ? 8 : prev - 1));
 
   // Print monthly summary triggers browser print window and downloads PDF report
-  const triggerPrintReport = () => {
+  const triggerPrintReport = async () => {
     try {
       const monthObj = SAFETY_MONTHS.find(m => m.value === selectedMonth);
       const monthLabel = monthObj ? monthObj.label : selectedMonth;
@@ -268,16 +271,21 @@ export function MonthlyReportsModule() {
           tg: db.getTG(s),
           daysSinceLast: db.getDaysSinceLastAccident(s)
         }),
-        sensibs: selectedSite === 'TOUS' ? db.getSensibilisations() : db.getSensibilisations().filter(s => s.site === selectedSite),
-        anomalies: selectedSite === 'TOUS' ? db.getAnomalies() : db.getAnomalies().filter(a => a.site === selectedSite),
-        events: selectedSite === 'TOUS' ? db.getEvenements() : db.getEvenements().filter(e => e.site === selectedSite),
-        averts: selectedSite === 'TOUS' ? db.getAvertissements() : db.getAvertissements().filter(a => a.site === selectedSite),
-        plans: selectedSite === 'TOUS' ? db.getPlanActions() : db.getPlanActions().filter(p => p.site === selectedSite),
+        sensibs: filteredSensibilisations,
+        anomalies: filteredAnomalies,
+        events: filteredEvents,
+        averts: selectedSite === 'TOUS' 
+          ? db.getAvertissements().filter(a => a.date && a.date.startsWith(selectedMonth)) 
+          : db.getAvertissements().filter(a => a.site === selectedSite && a.date && a.date.startsWith(selectedMonth)),
+        plans: selectedSite === 'TOUS' 
+          ? db.getPlanActions() 
+          : db.getPlanActions().filter(p => p.site === selectedSite),
+        audits: filteredAudits,
         presenterName: presenterName
       };
 
       const titleSuffix = selectedSite === 'TOUS' ? "GROUPE CONSOLIDÉ" : `SITE ${selectedSite}`;
-      generateMonthlyHSEReport(`${monthLabel.toUpperCase()} - ${titleSuffix}`, data, themeMode);
+      await generateMonthlyHSEReport(`${monthLabel.toUpperCase()} - ${titleSuffix}`, data, themeMode);
     } catch (err) {
       console.error("Erreur lors de la génération du rapport PDF :", err);
     }
@@ -483,14 +491,14 @@ export function MonthlyReportsModule() {
                 <div className="border-t border-slate-100 pt-3 flex flex-col gap-2">
                   <button
                     onClick={triggerPrintReport}
-                    className="w-full p-2.5 bg-slate-900 hover:bg-slate-850 text-white rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all"
+                    className="w-full p-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all"
                     title="Imprimer un rapport complet ou sauvegarder au format PDF"
                   >
                     <Download className="w-3.5 h-3.5" /> PDF / Imprimer Revue
                   </button>
                   <button
                     onClick={triggerExportPPTX}
-                    className="w-full p-2.5 bg-mines hover:bg-rose-750 text-white rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all"
+                    className="w-full p-2.5 bg-mines hover:bg-red-800 text-white rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all"
                     title="Télécharger la présentation complète au format PowerPoint (.pptx)"
                   >
                     <FileSpreadsheet className="w-3.5 h-3.5" /> PPTX / Télécharger Diapos
@@ -838,6 +846,11 @@ export function MonthlyReportsModule() {
                                       Session 1 : Consolidation du Toit Souterrain
                                     </h4>
                                   </div>
+                                  {realPhotos[0] && (
+                                    <div className="my-2 rounded-2xl overflow-hidden border border-slate-20 w-full aspect-[16/6] h-16 max-h-16 shrink-0">
+                                      <img src={realPhotos[0]} className="w-full h-full object-cover animate-fade-in" alt="Illustration terrain Section 1" referrerPolicy="no-referrer" />
+                                    </div>
+                                  )}
                                   <div className="text-[9px] space-y-1.5 text-slate-705 leading-relaxed font-semibold">
                                     <p><strong>Définition :</strong> Stabilisation mécanique active de la couronne et des parements de la galerie au moyen de boulons d'ancrage cimentés ou de cintres d'acier.</p>
                                     <p className="text-red-650"><strong>Le Danger :</strong> Effondrement fatal de masse rocheuse (éboulement direct ou "chute de pierres" à {renderTextWithHydroMines("HydroMines")}) écrasant la taille.</p>
@@ -859,9 +872,14 @@ export function MonthlyReportsModule() {
                                       Session 2 : Risques d'Atmosphère Gazeuse (CO & NO2)
                                     </h4>
                                   </div>
-                                  <div className="text-[9px] space-y-1.5 text-slate-700 leading-relaxed font-semibold">
+                                  {realPhotos[1] && (
+                                    <div className="my-2 rounded-2xl overflow-hidden border border-slate-20 w-full aspect-[16/6] h-16 max-h-16 shrink-0">
+                                      <img src={realPhotos[1]} className="w-full h-full object-cover animate-fade-in" alt="Illustration terrain Section 2" referrerPolicy="no-referrer" />
+                                    </div>
+                                  )}
+                                  <div className="text-[9px] space-y-1.5 text-slate-705 leading-relaxed font-semibold">
                                     <p><strong>Définition :</strong> Contrôle continu et détection rigoureuse des gaz d'asphyxie (monoxyde de carbone - CO) et de toxicité pulmonaire (dioxyde d'azote - NO2).</p>
-                                    <p className="text-red-600"><strong>Le Danger :</strong> Intoxication mortelle rapide et sournoise par inhalation suite à l'absence totale de signes physiques avertisseurs.</p>
+                                    <p className="text-red-650"><strong>Le Danger :</strong> Intoxication mortelle rapide et sournoise par inhalation suite à l'absence totale de signes physiques avertisseurs.</p>
                                     <p><strong>Les Causes :</strong> Ventilation primaire défectueuse sous terre, stagnation de gaz d'un tir, ou pollution de moteurs diesel de chantier.</p>
                                     <p className="text-emerald-700"><strong>Comment Prévenir :</strong> Port obligatoire du détecteur Multi-Gaz individuel par le chef de chantier, et ventilation forcée active d'une heure minimum après chaque tir.</p>
                                     <p className="text-amber-700"><strong>Conclusion/Urgence :</strong> Déclenchement d'un signal d'alarme de gaz supérieure aux VLEP exige l'évacuation collective immédiate avec auto-sauveteurs.</p>
@@ -948,7 +966,12 @@ export function MonthlyReportsModule() {
                                       Session 3 : Plan de Purge Manuelle au Front de Taille
                                     </h4>
                                   </div>
-                                  <div className="text-[9px] space-y-1.5 text-slate-705 leading-relaxed font-semibold">
+                                  {realPhotos[2] && (
+                                    <div className="my-2 rounded-2xl overflow-hidden border border-slate-20 w-full aspect-[16/6] h-16 max-h-16 shrink-0">
+                                      <img src={realPhotos[2]} className="w-full h-full object-cover animate-fade-in" alt="Illustration terrain Section 3" referrerPolicy="no-referrer" />
+                                    </div>
+                                  )}
+                                  <div className="text-[9px] space-y-1.5 text-slate-750 leading-relaxed font-semibold">
                                     <p><strong>Définition :</strong> Élimination manuelle contrôlée et sécurisée de tous les blocs rocheux instables ou de failles situées au toit ou au parement avant d'accéder au front.</p>
                                     <p className="text-red-650"><strong>Le Danger :</strong> Évacuation brutale ou rupture d'écailles de roches sur les mineurs au marteau-piqueur, générant des traumatismes graves.</p>
                                     <p><strong>Les Causes :</strong> Non-respect de l'ordre de purge standard, absence de canne de purge adéquate, ou travail direct sous un dallage non inspecté.</p>
@@ -969,6 +992,11 @@ export function MonthlyReportsModule() {
                                       Session 4 : Opération de Tir & Rigueur du Boutefeu
                                     </h4>
                                   </div>
+                                  {realPhotos[3] && (
+                                    <div className="my-2 rounded-2xl overflow-hidden border border-slate-20 w-full aspect-[16/6] h-16 max-h-16 shrink-0">
+                                      <img src={realPhotos[3]} className="w-full h-full object-cover animate-fade-in" alt="Illustration terrain Section 4" referrerPolicy="no-referrer" />
+                                    </div>
+                                  )}
                                   <div className="text-[9px] space-y-1.5 text-slate-705 leading-relaxed font-semibold">
                                     <p><strong>Définition :</strong> Pose, connexion électrique et mise à feu autorisée d'explosifs civils de mine pour fragmenter la veine rocheuse.</p>
                                     <p className="text-red-650"><strong>Le Danger :</strong> Projection de blocs dévastatrice, retours de tirs prématurés, ratés d'explosifs non explosés mortels lors du cycle suivant.</p>
@@ -1286,7 +1314,7 @@ export function MonthlyReportsModule() {
                   <div className="flex items-center gap-2">
                     <button
                       onClick={prevSlide}
-                      className="w-10 h-10 bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-200 rounded-xl flex items-center justify-center hover:bg-slate-850 active:scale-95 transition-all"
+                      className="w-10 h-10 bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-200 rounded-xl flex items-center justify-center hover:bg-slate-800 active:scale-95 transition-all"
                     >
                       <ChevronLeft className="w-5 h-5" />
                     </button>
@@ -1308,7 +1336,7 @@ export function MonthlyReportsModule() {
 
                     <button
                       onClick={nextSlide}
-                      className="w-10 h-10 bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-200 rounded-xl flex items-center justify-center hover:bg-slate-850 active:scale-95 transition-all"
+                      className="w-10 h-10 bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-200 rounded-xl flex items-center justify-center hover:bg-slate-800 active:scale-95 transition-all"
                     >
                       <ChevronRight className="w-5 h-5" />
                     </button>
@@ -1331,7 +1359,7 @@ export function MonthlyReportsModule() {
                     <span className="text-[10px] text-slate-500 font-black font-mono mr-2">Slide {activeSlide + 1} / 9</span>
                     <button
                       onClick={() => setIsFullscreen(prev => !prev)}
-                      className="w-8 h-8 bg-slate-900 hover:bg-slate-850 border border-slate-800 rounded-lg flex items-center justify-center text-slate-400 hover:text-white"
+                      className="w-8 h-8 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-lg flex items-center justify-center text-slate-400 hover:text-white"
                       title="Basculer vers le plein écran de réunion"
                     >
                       <Maximize2 className="w-4 h-4" />
@@ -1614,7 +1642,7 @@ export function MonthlyReportsModule() {
               </button>
               <button
                 onClick={triggerExportPPTX}
-                className="flex items-center gap-1.5 px-6 py-4 bg-mines text-white rounded-2xl text-[10px] font-black uppercase tracking-wider outline-none active:scale-95 transition-all shadow-md hover:bg-rose-650"
+                className="flex items-center gap-1.5 px-6 py-4 bg-mines text-white rounded-2xl text-[10px] font-black uppercase tracking-wider outline-none active:scale-95 transition-all shadow-md hover:bg-red-700"
               >
                 <FileSpreadsheet className="w-4 h-4" /> Télécharger Diaporama (.PPTX)
               </button>

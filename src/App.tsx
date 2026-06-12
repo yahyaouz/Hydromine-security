@@ -4979,7 +4979,7 @@ function SettingsModule({
     }
   };
 
-  const handleGenerateMonthly = () => {
+  const handleGenerateMonthly = async () => {
     const data = {
       sites: SITES,
       getSiteStats: (s: Site | "TOUS") => ({
@@ -4990,17 +4990,22 @@ function SettingsModule({
       }),
       sensibs: db
         .getSensibilisations()
-        .filter((s) => s.date.startsWith(monthToLock)),
+        .filter((s) => s.date && s.date.startsWith(monthToLock)),
       anomalies: db
         .getAnomalies()
-        .filter((a) => a.date.startsWith(monthToLock)),
-      events: db.getEvenements().filter((e) => e.date.startsWith(monthToLock)),
+        .filter((a) => a.date && a.date.startsWith(monthToLock)),
+      events: db
+        .getEvenements()
+        .filter((e) => e.date && e.date.startsWith(monthToLock)),
       averts: db
         .getAvertissements()
-        .filter((a) => a.date.startsWith(monthToLock)),
+        .filter((a) => a.date && a.date.startsWith(monthToLock)),
       plans: db.getPlanActions(),
+      audits: db
+        .getAudits()
+        .filter((au) => au.date && au.date.startsWith(monthToLock)),
     };
-    generateMonthlyHSEReport(monthToLock, data);
+    await generateMonthlyHSEReport(monthToLock, data);
   };
 
   return (
@@ -6287,6 +6292,11 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
   const handleSave = async () => {
     if (!data.site || !data.theme) {
       alert("ERREUR : Le site et le thème sont obligatoires.");
+      return;
+    }
+
+    if (!data.photo) {
+      alert("ERREUR CRITIQUE : Une photo preuve terrain est obligatoire (OBLIGATOIRE) pour enregistrer la causerie de sécurité.");
       return;
     }
 

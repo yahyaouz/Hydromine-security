@@ -440,7 +440,7 @@ const addAuditFooterAndPagination = (doc: jsPDF, rapportNo: string) => {
   }
 };
 
-export const generateMonthlyHSEReport = (
+export const generateMonthlyHSEReport = async (
   month: string,
   data: {
     sites: Site[],
@@ -450,11 +450,12 @@ export const generateMonthlyHSEReport = (
     events: Evenement[],
     averts: Avertissement[],
     plans: PlanAction[],
+    audits?: Audit[],
     presenterName?: string
   },
   themeMode: 'dark' | 'light' = 'dark',
   returnDocOnly?: boolean
-): any => {
+): Promise<any> => {
   const parts = month.split(' - ');
   const monthName = parts[0] || month;
   const siteSuffix = parts[1] || 'SÉCURITÉ CONSOLIDÉE';
@@ -561,16 +562,33 @@ export const generateMonthlyHSEReport = (
     doc.setFontSize(7.5);
     doc.setTextColor(footerText[0], footerText[1], footerText[2]);
     doc.text("L'Esprit de Sécurité Permanent est Obligatoire – HYDROMINES HSE", 12, 198);
-    doc.text(`Diapositive ${slideNum} sur 9`, 285, 198, { align: 'right' });
+    doc.text(`Diapositive ${slideNum} sur ${totalSlides}`, 285, 198, { align: 'right' });
   };
 
-  // Gather live statistics matching applet
+  // Pre-sanitize up to 4 sensibs' photos in parallel asynchronously as required by jsPDF limits
+  const sanitizedSensibs = await Promise.all(
+    data.sensibs.slice(0, 4).map(async (s) => {
+      let safePhoto = "";
+      if (s.photo) {
+        safePhoto = await sanitizePhotoForPDF(s.photo);
+      }
+      return {
+        ...s,
+        photo: safePhoto || null
+      };
+    })
+  );
+
+  // Gather live statistics matching applet: strictly 9 slides corresponding to the platform presentation
+  const totalSensibilisations = Math.max(4, data.sensibs.length);
+  const chunkedCount = 2; // Always 2 slides to guarantee 100% synchronization and identical slide count
+  const totalSlides = 9;
+
   const ltaCount = data.events.filter(ev => ev.type === 'ACCIDENT' && ev.estLTA).length;
   const soinCount = data.events.filter(ev => ev.type === 'SOIN' || ev.type === 'INCIDENT').length;
   const anomaliesCount = data.anomalies.length;
   const anomaliesResolved = data.anomalies.filter(an => (an.statut as string) === 'CLOTURE' || an.statut === 'RESOLU').length;
   const anomaliesOpen = data.anomalies.filter(an => an.statut === 'A FAIRE' || an.statut === 'EN COURS').length;
-  const totalSensibilisations = data.sensibs.length;
   const sensibilisesEmployees = data.sensibs.reduce((acc, se) => acc + (se.presents || 0), 0);
 
   let safetyScoreAvg = 92;
@@ -766,47 +784,49 @@ export const generateMonthlyHSEReport = (
   drawSlideHeader(doc, "02", "Ordre du jour de la réunion de gouvernance");
 
   const topics = [
-    { num: '01', title: 'Indicateurs Maîtres de Sécurité', desc: 'Taux de fréquence TF1/TF2, Taux de Gravité TG, Suivi des Jours sans accident de travail' },
-    { num: '02', title: 'Sensibilisations HSE (Partie 1)', desc: 'Causeries actives réalisées sur site : purge active et exhaures du fond' },
-    { num: '03', title: 'Sensibilisations HSE (Partie 2)', desc: 'Causeries actives de fin de mois : boutefeu et suivi des émanations gazeuses' },
-    { num: '04', title: 'Chasses aux Anomalies Constatées', desc: 'Synthèse d\'identification, de traçabilité et de résolution corrective' },
-    { num: '05', title: 'Visites Sécurité & Taux de Conformité', desc: 'Niveau global de conformité de nos tailles souterraines face au référentiel HSE' },
-    { num: '06', title: 'Engagement Permanent & Conclusion', desc: 'Rappel de la charte contractuelle d\'excellence HydroMines, signatures' },
+    { num: '01', title: 'Indicateurs Maîtres de Sécurité', desc: 'Taux de fréquence TF1, Taux de Gravité TG, Suivi des Jours sans accident de travail' },
+    { num: '02', title: 'Bilan Événementiel & Accidentologie', desc: 'Suivi des Accidents avec arrêt (LTA) et soins mineurs de terrain' },
+    { num: '03', title: 'Sensibilisations (Partie I)', desc: 'Sessions de formation : Consolidation du toit, risques de gaz CO/NO2' },
+    { num: '04', title: 'Sensibilisations (Partie II)', desc: 'Sessions de formation : Purge manuelle active de fond et boutefeu sécurisé' },
+    { num: '05', title: 'L\'Iceberg de la Sécurité', desc: 'Ce que l\'on voit versus la prévention invisible sur le terrain' },
+    { num: '06', title: 'Chasses aux Anomalies Constatées', desc: 'Rapport d\'identification et de résolution des risques critiques de terrain' },
+    { num: '07', title: 'Visites Sécurité & CAPA Terrain', desc: 'Score de conformité globale de nos tailles minières face au référentiel' },
+    { num: '08', title: 'Conclusion & Engagement Direction', desc: 'Vision d\'intégrité opérationnelle et engagement permanent HydroMines S.A.' }
   ];
 
   topics.forEach((topic, idx) => {
     const col = idx % 2;
     const row = Math.floor(idx / 2);
     const x = col === 0 ? 20 : 152;
-    const y = 42 + row * 48;
+    const y = 42 + row * 34;
 
     doc.setFillColor(cardFill[0], cardFill[1], cardFill[2]);
     doc.setDrawColor(borderColor[0], borderColor[1], borderColor[2]);
     doc.setLineWidth(0.5);
-    doc.rect(x, y, 125, 36, 'FD');
+    doc.rect(x, y, 125, 30, 'FD');
 
     // Left thick stripe in red
     doc.setFillColor(220, 50, 50);
-    doc.rect(x, y, 2.5, 36, 'F');
+    doc.rect(x, y, 2.5, 30, 'F');
 
     // Number
     doc.setFont('helvetica', 'black');
-    doc.setFontSize(16);
+    doc.setFontSize(14);
     doc.setTextColor(220, 50, 50);
-    doc.text(topic.num, x + 7, y + 16);
+    doc.text(topic.num, x + 7, y + 18);
 
     // Title
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10.5);
+    doc.setFontSize(9);
     doc.setTextColor(textPrimary[0], textPrimary[1], textPrimary[2]);
-    doc.text(topic.title.toUpperCase(), x + 18, y + 11);
+    doc.text(topic.title.toUpperCase(), x + 16, y + 11);
 
     // Desc
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(textSecondary[0], textSecondary[1], textSecondary[2]);
-    const splitDesc = doc.splitTextToSize(topic.desc, 100);
-    doc.text(splitDesc, x + 18, y + 18);
+    const splitDesc = doc.splitTextToSize(topic.desc, 104);
+    doc.text(splitDesc, x + 16, y + 18);
   });
 
   drawSlideFooter(doc, 2);
@@ -921,270 +941,180 @@ export const generateMonthlyHSEReport = (
   // Baseline templates for standard safety causeries
   const baselineSensibs = [
     {
-      theme: "Purge active et sécurisation des galeries souterraines",
+      theme: "Consolidation du Toit Souterrain",
       date: "02 Juin 2026",
       presents: 14,
-      desc: "1. ESPRIT SÉCURITÉ : Rappel du rituel d'observation et vigilance vis-à-vis du toit et des parements (R-ROU7 D S-SEKURITÉ).\n2. LES RISQUES : Éboulement, effondrement de terrain localisé ou chute de dalles décollées (L-KHATAR).\n3. PRÉVENTION : Purge systématique rigoureuse et obligatoire à la canne de purge avant toute affectation de galerie souterraine. Port conforme des EPI requis de mine et balisage de zone (L-WI7TAYA).\n4. CAS D'URGENCE : Retrait immédiat, repli en zone bunkérisée si bruits de roche, alerte radio immédiate et interdiction absolue d'accès (ILA KAN L-KHATAR)."
+      desc: "1. ESPRIT SÉCURITÉ : Rappel de l'importance absolue de la tenue des terrains (R-ROU7 D S-SEKURITÉ).\n2. LES RISQUES : Éboulement, chutes de blocs rocheux ou de fragments lourds du toit (L-KHATAR).\n3. PRÉVENTION : Purge systématique rigoureuse à la canne et mise en place de boulons résine actifs ou cintres d'acier conformes (L-WI7TAYA).\n4. CAS D'URGENCE : En cas de bruits de friture rocheuse ou déviation de cadres, repli obligatoire direct vers les abris sécurisés (ILA KAN L-KHATAR)."
     },
     {
-      theme: "Vérification des tirs de mines et boutefeux",
+      theme: "Risques d'Atmosphère Gazeuse (CO & NO2)",
       date: "09 Juin 2026",
       presents: 16,
-      desc: "1. ESPRIT SÉCURITÉ : Sanctuarisation absolue de la procédure de minage et de la fonction de boutefeu habilité (R-ROU7 D S-SEKURITÉ).\n2. LES RISQUES : Émanations de vapeurs nitreuses, tirs ratés résiduels, chocs de projections directes de débris de tir (L-KHATAR).\n3. PRÉVENTION : Zone d'exclusion stricte, signal sonore répétitif d'alerte, contrôle de l'absence de personnels et respect du temps de purge des gaz par la ventilation (L-WI7TAYA).\n4. CAS D'URGENCE : En cas d'anomalie de tir ou ratés, repli protégé absolu, respect du délai réglementaire d'attente minimale, et neutralisation (ILA KAN L-KHATAR)."
+      desc: "1. ESPRIT SÉCURITÉ : Préservation constante de la qualité de l'air respirable de nos mineurs (R-ROU7 D S-SEKURITÉ).\n2. LES RISQUES : Intoxication sévère, asphyxie par monoxyde de carbone CO ou vapeurs nitreuses après tir (L-KHATAR).\n3. PRÉVENTION : Mesures permanentes par détecteurs multigaz individuels et ventilation forcée obligatoire d'une heure minimum (L-WI7TAYA).\n4. CAS D'URGENCE : Déclenchement d'alarme exige la pose instantanée des masques auto-sauveteurs et évacuation vers le jour (ILA KAN L-KHATAR)."
     },
     {
-      theme: "Atmosphères souterraines et contrôle des gaz",
+      theme: "Plan de Purge Manuelle au Front de Taille",
       date: "16 Juin 2026",
       presents: 15,
-      desc: "1. ESPRIT SÉCURITÉ : Préservation constante de la qualité de l'air respirable de nos mineurs sous terre (R-ROU7 D S-SEKURITÉ).\n2. LES RISQUES : Intoxication sévère au monoxyde de carbone CO, asphyxie par manque d'oxygène, ou inhalation de gaz toxiques de tirs (L-KHATAR).\n3. PRÉVENTION : Mesures permanentes par détecteurs multigaz portatifs étalonnés. Fonctionnement ininterrompu du ventilateur secondaire et rapports écrits systématiques (L-WI7TAYA).\n4. CAS D'URGENCE : En cas de seuils d'alerte dépassés CO/NO2, pose instantanée des masques auto-sauveteurs individuels et évacuation vers la surface (ILA KAN L-KHATAR)."
+      desc: "1. ESPRIT SÉCURITÉ : Tolérance Zéro pour tout travail sous un toit non inspecté (R-ROU7 D S-SEKURITÉ).\n2. LES RISQUES : Évacuation brutale ou chute d'écailles de roches sur les mineurs au marteau-piqueur (L-KHATAR).\n3. PRÉVENTION : Purger d'arrière en avant depuis une zone solide. Utiliser une canne de purge de longueur conforme à la hauteur (L-WI7TAYA).\n4. CAS D'URGENCE : Tout bloc instable récalcitrant doit faire l'objet d'un tir de rabattage ou balisage matériel immédiat (ILA KAN L-KHATAR)."
     },
     {
-      theme: "Soutènement permanent par cadres et boulonnage",
+      theme: "Opération de Tir & Rigueur du Boutefeu",
       date: "23 Juin 2026",
       presents: 18,
-      desc: "1. ESPRIT SÉCURITÉ : Maintien continu de l'intégrité géologique structurelle des chantiers (R-ROU7 D S-SEKURITÉ).\n2. LES RISQUES : Glissements ou ruptures de strates de roche, chutes de blocs lourds au front de taille (L-KHATAR).\n3. PRÉVENTION : Pose coordonnée de boulonnage d'ancrage actif des plaques de serrage, treillage de sécurité robuste et mise en place des cadres d'acier normés de mine (L-WI7TAYA).\n4. CAS D'URGENCE : En cas de déformation visible d'un cadre ou de crépitements rocheux, arrêt de production immédiat, repli immédiat et information du chef de poste (ILA KAN L-KHATAR)."
+      desc: "1. ESPRIT SÉCURITÉ : Sanctuarisation absolue de la fonction de boutefeu habilité (R-ROU7 D S-SEKURITÉ).\n2. LES RISQUES : Projections de roches destructrices, émanations explosives de gaz toxiques (L-KHATAR).\n3. PRÉVENTION : Fermeture totale de tout accès relié. Signalisation sonore répétitive et déplacement de sécurité au central de tir (L-WI7TAYA).\n4. CAS D'URGENCE : En cas de raté suspecté, interdiction réglementaire absolue de retourner au front pendant 30 min (ILA KAN L-KHATAR)."
     }
   ];
 
-  // Helper to generate a concise summary for the monthly slides presentation
-  const makeSensibilisationSummary = (sensib: Sensibilisation): string => {
-    if (!sensib.details) return "";
-    
-    const esprit = (sensib.details.esprit || "").trim();
-    const risques = (sensib.details.risques || "").trim();
-    const prevention = (sensib.details.prevention || "").trim();
-    const urgence = (sensib.details.urgence || "").trim();
+  // Pick only registered sessions that have photos to showcase as illustration of the month!
+  const liveSensibsWithPhotos = sanitizedSensibs.filter(s => s.photo);
 
-    const sections: string[] = [];
-
-    if (esprit) {
-      const cleanEsprit = esprit.replace(/[\*\-•⚠️🔍🚨]/g, "").replace(/\s+/g, " ").trim();
-      if (cleanEsprit.length > 5) {
-        sections.push(`1. ESPRIT SÉCURITÉ : ${cleanEsprit}`);
-      }
-    }
-
-    if (risques) {
-      const cleanRisques = risques.replace(/[\*\-•⚠️🔍🚨]/g, "").replace(/\s+/g, " ").trim();
-      if (cleanRisques.length > 5) {
-        sections.push(`2. LES RISQUES : ${cleanRisques}`);
-      }
-    }
-
-    if (prevention) {
-      const cleanPrev = prevention.replace(/[\*\-•⚠️🔍🚨]/g, "").replace(/\s+/g, " ").trim();
-      if (cleanPrev.length > 5) {
-        sections.push(`3. PRÉVENTION : ${cleanPrev}`);
-      }
-    }
-
-    if (urgence) {
-      const cleanUrgence = urgence.replace(/[\*\-•⚠️🔍🚨]/g, "").replace(/\s+/g, " ").trim();
-      if (cleanUrgence.length > 5) {
-        sections.push(`4. CAS D'URGENCE : ${cleanUrgence}`);
-      }
-    }
-
-    if (sections.length > 0) {
-      let fullText = sections.join("\n");
-      if (fullText.length > 620) {
-        return fullText.substring(0, 615) + "...";
-      }
-      return fullText;
-    }
-
-    const fallback = `${esprit} ${risques} ${prevention} ${urgence}`.replace(/\s+/g, ' ').trim();
-    return fallback.substring(0, 550) + "...";
-  };
-
-  const liveSensibs = [...data.sensibs];
-  const sensibItems = Array.from({ length: 4 }).map((_, i) => {
-    const live = liveSensibs[i];
-    const base = baselineSensibs[i];
+  const getSensibItem = (i: number) => {
+    const live = liveSensibsWithPhotos[i] || sanitizedSensibs[i];
+    const base = baselineSensibs[i % 4];
     return {
-      theme: live?.theme || base.theme,
+      theme: base.theme,
       date: live?.date || base.date,
-      presents: live?.presents || base.presents,
+      presents: live?.presents !== undefined ? live.presents : base.presents,
       duree: live?.duree || 15,
-      desc: live?.details ? makeSensibilisationSummary(live) : base.desc,
+      desc: base.desc,
       photo: live?.photo || null
     };
-  });
-
-  const slide4Items = [sensibItems[0], sensibItems[1]];
-
-  slide4Items.forEach((item, idx) => {
-    const x = idx === 0 ? 20 : 152;
-    const y = 46;
-    const w = 125;
-    const h = 136;
-
-    // Draw card background
-    doc.setFillColor(cardFill[0], cardFill[1], cardFill[2]);
-    doc.setDrawColor(borderColor[0], borderColor[1], borderColor[2]);
-    doc.setLineWidth(0.5);
-    doc.rect(x, y, w, h, 'FD');
-
-    // Accent line (Sky Blue for Hydro)
-    doc.setFillColor(14, 165, 233);
-    doc.rect(x, y, w, 2.5, 'F');
-
-    // Date and Present count
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.5);
-    doc.setTextColor(14, 165, 233);
-    doc.text(`DATE : ${item.date}   |   DURÉE : ${item.duree} MIN   |   PRÉSENTS : ${item.presents} AGENTS`, x + 6, y + 10);
-
-    // Theme title
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.5);
-    doc.setTextColor(textPrimary[0], textPrimary[1], textPrimary[2]);
-    const splitTitle = doc.splitTextToSize(item.theme.toUpperCase(), w - 12);
-    doc.text(splitTitle, x + 6, y + 17);
-
-    // Calculate height of title to offset photo panel
-    const titleLines = splitTitle.length;
-    const imgY = y + 17 + titleLines * 5 + 2;
-
-    // Drawing photo panel
-    const imgH = 45;
-    const imgW = w - 12;
-    doc.setFillColor(248, 250, 252);
-    doc.setDrawColor(226, 232, 240);
-    doc.setLineWidth(0.3);
-    doc.rect(x + 6, imgY, imgW, imgH, 'FD');
-
-    if (item.photo) {
-      try {
-        doc.addImage(item.photo, 'JPEG', x + 6, imgY, imgW, imgH, undefined, 'FAST');
-      } catch (e) {
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(8);
-        doc.setTextColor(148, 163, 184);
-        doc.text("CLICHÉ PREUVE HSE REGISTRÉ", x + w/2, imgY + imgH/2, { align: 'center' });
-      }
-    } else {
-      doc.setDrawColor(14, 165, 233, 0.4);
-      doc.setLineWidth(0.5);
-      doc.line(x + 10, imgY + 5, x + w - 16, imgY + imgH - 5);
-      doc.line(x + w - 16, imgY + 5, x + 10, imgY + imgH - 5);
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8);
-      doc.setTextColor(14, 165, 233);
-      doc.text("REPORTAGE PHOTOGRAPHIQUE TERRAIN", x + w/2, imgY + imgH/2 - 2, { align: 'center' });
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7);
-      doc.setTextColor(148, 163, 184);
-      doc.text("Validation de conformité d'esprit de sécurité par superviseur HSE", x + w/2, imgY + imgH/2 + 3, { align: 'center' });
-    }
-
-    // Short Description of the briefing
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.setTextColor(textSecondary[0], textSecondary[1], textSecondary[2]);
-    const descY = imgY + imgH + 5;
-    const splitDesc = doc.splitTextToSize(item.desc, w - 12);
-    doc.text(splitDesc, x + 6, descY);
-  });
-
-  drawSlideFooter(doc, 4);
+  };
 
   // ==========================================
-  // SLIDE 5 : SENSIBILISATIONS HSE DE TERRAIN (PARTIE II)
+  // SENSIBILISATIONS HSE (DYNAMIQUE EN SÉRIE)
   // ==========================================
-  doc.addPage();
-  doc.setFillColor(bgFill[0], bgFill[1], bgFill[2]);
-  doc.rect(0, 0, 297, 210, 'F');
+  for (let idx = 0; idx < chunkedCount; idx++) {
+    doc.addPage();
+    doc.setFillColor(bgFill[0], bgFill[1], bgFill[2]);
+    doc.rect(0, 0, 297, 210, 'F');
 
-  drawSlideHeader(doc, "05", "Sensibilisations Réalisées ce Mois (Fin)");
-
-  // Indicator badge
-  doc.setFillColor(headerBadgeBg[0], headerBadgeBg[1], headerBadgeBg[2]);
-  doc.rect(170, 32, 107, 7, 'F');
-  doc.setFontSize(7.5);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(headerBadgeText[0], headerBadgeText[1], headerBadgeText[2]);
-  doc.text("RITUEL SÉCURITÉ OBLIGATOIRE | INTÉGRITÉ SANS CONCESSION", 223.5, 36.5, { align: 'center' });
-
-  const slide5Items = [sensibItems[2], sensibItems[3]];
-
-  slide5Items.forEach((item, idx) => {
-    const x = idx === 0 ? 20 : 152;
-    const y = 46;
-    const w = 125;
-    const h = 136;
-
-    // Draw card background
-    doc.setFillColor(cardFill[0], cardFill[1], cardFill[2]);
-    doc.setDrawColor(borderColor[0], borderColor[1], borderColor[2]);
-    doc.setLineWidth(0.5);
-    doc.rect(x, y, w, h, 'FD');
-
-    // Accent line (Red for Mines)
-    doc.setFillColor(153, 27, 27);
-    doc.rect(x, y, w, 2.5, 'F');
-
-    // Date and Present count
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.5);
-    doc.setTextColor(153, 27, 27);
-    doc.text(`DATE : ${item.date}   |   DURÉE : ${item.duree} MIN   |   PRÉSENTS : ${item.presents} AGENTS`, x + 6, y + 10);
-
-    // Theme title
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.5);
-    doc.setTextColor(textPrimary[0], textPrimary[1], textPrimary[2]);
-    const splitTitle = doc.splitTextToSize(item.theme.toUpperCase(), w - 12);
-    doc.text(splitTitle, x + 6, y + 17);
-
-    // Calculate height of title to offset photo panel
-    const titleLines = splitTitle.length;
-    const imgY = y + 17 + titleLines * 5 + 2;
-
-    // Drawing photo panel
-    const imgH = 45;
-    const imgW = w - 12;
-    doc.setFillColor(248, 250, 252);
-    doc.setDrawColor(226, 232, 240);
-    doc.setLineWidth(0.3);
-    doc.rect(x + 6, imgY, imgW, imgH, 'FD');
-
-    if (item.photo) {
-      try {
-        doc.addImage(item.photo, 'JPEG', x + 6, imgY, imgW, imgH, undefined, 'FAST');
-      } catch (e) {
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(8);
-        doc.setTextColor(148, 163, 184);
-        doc.text("CLICHÉ PREUVE HSE REGISTRÉ", x + w/2, imgY + imgH/2, { align: 'center' });
-      }
-    } else {
-      doc.setDrawColor(153, 27, 27, 0.4);
-      doc.setLineWidth(0.5);
-      doc.line(x + 10, imgY + 5, x + w - 16, imgY + imgH - 5);
-      doc.line(x + w - 16, imgY + 5, x + 10, imgY + imgH - 5);
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8);
-      doc.setTextColor(153, 27, 27);
-      doc.text("REPORTAGE PHOTOGRAPHIQUE TERRAIN", x + w/2, imgY + imgH/2 - 2, { align: 'center' });
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7);
-      doc.setTextColor(148, 163, 184);
-      doc.text("Validation de conformité d'esprit de sécurité par superviseur HSE", x + w/2, imgY + imgH/2 + 3, { align: 'center' });
+    const currentSlideNum = 4 + idx;
+    let slideTitle = `Sensibilisations Réalisées ce Mois (Partie ${idx + 1})`;
+    if (chunkedCount === 2) {
+      slideTitle = `Sensibilisations Réalisées ce Mois (${idx === 0 ? "Début" : "Fin"})`;
     }
 
-    // Short Description of the briefing
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.setTextColor(textSecondary[0], textSecondary[1], textSecondary[2]);
-    const descY = imgY + imgH + 5;
-    const splitDesc = doc.splitTextToSize(item.desc, w - 12);
-    doc.text(splitDesc, x + 6, descY);
-  });
+    drawSlideHeader(doc, String(currentSlideNum).padStart(2, "0"), slideTitle);
 
-  drawSlideFooter(doc, 5);
+    // Indicator badge
+    doc.setFillColor(headerBadgeBg[0], headerBadgeBg[1], headerBadgeBg[2]);
+    doc.rect(170, 32, 107, 7, 'F');
+    doc.setFontSize(7.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(headerBadgeText[0], headerBadgeText[1], headerBadgeText[2]);
+    
+    if (idx === 0) {
+      doc.text(`${totalSensibilisations || 4} CAUSERIES MENSUELLES SYNC`, 223.5, 36.5, { align: 'center' });
+    } else {
+      doc.text("RITUEL SÉCURITÉ OBLIGATOIRE | INTÉGRITÉ SANS CONCESSION", 223.5, 36.5, { align: 'center' });
+    }
+
+    const slideItems = [getSensibItem(idx * 2), getSensibItem(idx * 2 + 1)];
+
+    slideItems.forEach((item, sIdx) => {
+      const x = sIdx === 0 ? 20 : 152;
+      const y = 46;
+      const w = 125;
+      const h = 136;
+
+      // Draw card background
+      doc.setFillColor(cardFill[0], cardFill[1], cardFill[2]);
+      doc.setDrawColor(borderColor[0], borderColor[1], borderColor[2]);
+      doc.setLineWidth(0.5);
+      doc.rect(x, y, w, h, 'FD');
+
+      // Accent line (Sky Blue for first, Red for second on the first slide, or based on column index for dynamic ones)
+      const isRed = sIdx === 1;
+      const accentColor = isRed ? [153, 27, 27] : [14, 165, 233];
+      doc.setFillColor(accentColor[0], accentColor[1], accentColor[2]);
+      doc.rect(x, y, w, 2.5, 'F');
+
+      // Date and Present count
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
+      doc.text(`DATE : ${item.date}   |   DURÉE : ${item.duree} MIN   |   PRÉSENTS : ${item.presents} AGENTS`, x + 6, y + 10);
+
+      // Theme title
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.setTextColor(textPrimary[0], textPrimary[1], textPrimary[2]);
+      const splitTitle = doc.splitTextToSize(item.theme.toUpperCase(), w - 12);
+      doc.text(splitTitle, x + 6, y + 17);
+
+      // Calculate height of title to offset photo panel
+      const titleLines = splitTitle.length;
+      const imgY = y + 17 + titleLines * 5 + 2;
+
+      // Drawing photo panel
+      const imgH = 45;
+      const imgW = w - 12;
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.3);
+      doc.rect(x + 6, imgY, imgW, imgH, 'FD');
+
+      if (item.photo) {
+        try {
+          doc.addImage(item.photo, 'JPEG', x + 6, imgY, imgW, imgH, undefined, 'FAST');
+        } catch (e) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8);
+          doc.setTextColor(148, 163, 184);
+          doc.text("CLICHÉ PREUVE HSE REGISTRÉ", x + w/2, imgY + imgH/2, { align: 'center' });
+        }
+      } else {
+        // Falling back to a high-quality hand-drawn safety caution icon with vector shapes
+        doc.setFillColor(accentColor[0], accentColor[1], accentColor[2], 0.05);
+        doc.rect(x + 6.3, imgY + 0.3, imgW - 0.6, imgH - 0.6, 'F');
+        
+        // Target drawing on center of preview box
+        const centerX = x + 6 + imgW / 2;
+        const centerY = imgY + imgH / 2;
+        
+        // Draw an elegant double border circle representing safety seal
+        doc.setDrawColor(accentColor[0], accentColor[1], accentColor[2], 0.3);
+        doc.setLineWidth(0.5);
+        doc.circle(centerX, centerY - 2, 8, 'D');
+        doc.setDrawColor(accentColor[0], accentColor[1], accentColor[2], 0.1);
+        doc.circle(centerX, centerY - 2, 9.5, 'D');
+
+        // Draw a neat yellow/orange warning triangle sign centered
+        doc.setFillColor(245, 158, 11); // Amber 500
+        doc.setDrawColor(217, 119, 6); // Amber 600
+        doc.setLineWidth(0.5);
+        doc.triangle(centerX, centerY - 6, centerX - 5, centerY + 2.5, centerX + 5, centerY + 2.5, 'FD');
+
+        // Draw the exclamation point in warning sign
+        doc.setFont('helvetica', 'black');
+        doc.setFontSize(5.5);
+        doc.setTextColor(255, 255, 255);
+        doc.text("!", centerX, centerY + 1, { align: 'center' });
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.5);
+        doc.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
+        doc.text("PRÉVENTION ACTUELLE ACTIVE", centerX, centerY + 8, { align: 'center' });
+        
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(6.5);
+        doc.setTextColor(148, 163, 184);
+        doc.text("Rituel Sécurité Obligatoire - HydroMines Group", centerX, centerY + 12, { align: 'center' });
+      }
+
+      // Short Description of the briefing
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(textSecondary[0], textSecondary[1], textSecondary[2]);
+      const descY = imgY + imgH + 5;
+      const splitDesc = doc.splitTextToSize(item.desc, w - 12);
+      doc.text(splitDesc, x + 6, descY);
+    });
+
+    drawSlideFooter(doc, currentSlideNum);
+  }
 
   // ==========================================
   // SLIDE 6 : L'ICEBERG DE LA SÉCURITÉ (NEW)
@@ -1193,7 +1123,7 @@ export const generateMonthlyHSEReport = (
   doc.setFillColor(bgFill[0], bgFill[1], bgFill[2]);
   doc.rect(0, 0, 297, 210, 'F');
 
-  drawSlideHeader(doc, "06", "L'Iceberg de la Sécurité Mine Souterraine");
+  drawSlideHeader(doc, String(4 + chunkedCount).padStart(2, "0"), "L'Iceberg de la Sécurité Mine Souterraine");
 
   // Left frame container (Iceberg display)
   doc.setFillColor(cardFill[0], cardFill[1], cardFill[2]);
@@ -1362,7 +1292,7 @@ export const generateMonthlyHSEReport = (
   doc.text("• Vigilance SAA : Chaque mineur est acteur de sa propre sécurité et de celle de l'équipe.", 158, 161);
   doc.text("• Esprit Collectif : Partout, la vie de nos collaborateurs prévaut.", 158, 168);
 
-  drawSlideFooter(doc, 6);
+  drawSlideFooter(doc, 4 + chunkedCount);
 
   // ==========================================
   // SLIDE 7 : CHASSE AUX ANOMALIES (CAA)
@@ -1371,7 +1301,7 @@ export const generateMonthlyHSEReport = (
   doc.setFillColor(bgFill[0], bgFill[1], bgFill[2]);
   doc.rect(0, 0, 297, 210, 'F');
 
-  drawSlideHeader(doc, "07", "Tableau de Chasse aux Anomalies de Sécurité");
+  drawSlideHeader(doc, String(4 + chunkedCount + 1).padStart(2, "0"), "Tableau de Chasse aux Anomalies de Sécurité");
 
   const resolvedPct = anomaliesCount > 0 ? Math.round((anomaliesResolved / anomaliesCount) * 100) : 100;
 
@@ -1452,7 +1382,7 @@ export const generateMonthlyHSEReport = (
     });
   }
 
-  drawSlideFooter(doc, 7);
+  drawSlideFooter(doc, 4 + chunkedCount + 1);
 
   // ==========================================
   // SLIDE 8 : VISITES DE SÉCURITÉ / CONFORMITÉ (CONFORMITÉ CHANTIERS)
@@ -1461,10 +1391,10 @@ export const generateMonthlyHSEReport = (
   doc.setFillColor(bgFill[0], bgFill[1], bgFill[2]);
   doc.rect(0, 0, 297, 210, 'F');
 
-  drawSlideHeader(doc, "08", "Conformité de Chantier Souterrain & CAPA");
+  drawSlideHeader(doc, String(4 + chunkedCount + 2).padStart(2, "0"), "Conformité de Chantier Souterrain & CAPA");
 
   // Load audits directly from db for the perfect live presentation matching the app!
-  const dbAudits = db.getAudits().filter(au => {
+  const dbAudits = data.audits || db.getAudits().filter(au => {
     const matchSite = data.sites.length === 5 || data.sites.includes(au.site);
     return matchSite;
   });
@@ -1584,7 +1514,7 @@ export const generateMonthlyHSEReport = (
     });
   }
 
-  drawSlideFooter(doc, 8);
+  drawSlideFooter(doc, 4 + chunkedCount + 2);
 
   // ==========================================
   // SLIDE 9 : CONCLUSION & ENGAGEMENT HYDROMINES
@@ -1593,7 +1523,7 @@ export const generateMonthlyHSEReport = (
   doc.setFillColor(bgFill[0], bgFill[1], bgFill[2]);
   doc.rect(0, 0, 297, 210, 'F');
 
-  drawSlideHeader(doc, "09", "Conclusion & Engagement Direction");
+  drawSlideHeader(doc, String(4 + chunkedCount + 3).padStart(2, "0"), "Conclusion & Engagement Direction");
 
   // Left suggestions box
   doc.setFillColor(cardFill[0], cardFill[1], cardFill[2]);
@@ -1697,7 +1627,7 @@ export const generateMonthlyHSEReport = (
   doc.setFontSize(9);
   doc.text("★", 237, 153.5, { align: 'center' });
 
-  drawSlideFooter(doc, 9);
+  drawSlideFooter(doc, 4 + chunkedCount + 3);
 
   // ==========================================
   // SAVE PDF

@@ -30,6 +30,8 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
   const anomaliesOpen = (data.anomalies || []).filter((an: any) => an.statut === "A FAIRE" || an.statut === "EN COURS").length;
   const totalSensibilisations = (data.sensibs || []).length;
   const sensibilisesEmployees = (data.sensibs || []).reduce((acc: number, se: any) => acc + (se.presents || 0), 0);
+  const chunkedCount = Math.max(2, Math.ceil(totalSensibilisations / 2));
+  const totalSlides = 9 + (chunkedCount - 2);
 
   let safetyScoreAvg = 92;
   let tf1Avg = 2.4;
@@ -72,7 +74,7 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
     // Bottom Footer Banner
     slide.addShape(pptx.ShapeType.rect, { x: 0.5, y: 6.8, w: 12.33, h: 0.04, fill: { color: RED_MINES } });
     slide.addText("L'Esprit de Sécurité Permanent est Obligatoire – HYDROMINES HSE", { x: 0.5, y: 6.9, w: 8.0, h: 0.3, fontSize: 9, color: "64748B", fontFace: "Arial" });
-    slide.addText(`Diapositive ${parseInt(slideIndexStr) + 1} sur 9`, { x: 9.8, y: 6.9, w: 3.0, h: 0.3, align: "right", fontSize: 9, color: "64748B", fontFace: "Arial" });
+    slide.addText(`Diapositive ${parseInt(slideIndexStr) + 1} sur ${totalSlides}`, { x: 9.8, y: 6.9, w: 3.0, h: 0.3, align: "right", fontSize: 9, color: "64748B", fontFace: "Arial" });
   };
 
   // ==========================================
@@ -109,12 +111,36 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
   applySlideTheme(s2, "01", "Ordre du jour de la réunion de gouvernance");
 
   const topics = [
-    { num: "01", title: "Indicateurs Maîtres de Sécurité", desc: "Taux de fréquence TF1/TF2, Taux de Gravité TG consolidé, Jours successifs sans accident." },
-    { num: "02", title: "Causeries de Sécurité (Partie 1)", desc: "Sessions pratiques dispensées au fond : purge active et maîtrise des exhaures." },
-    { num: "03", title: "Causeries de Sécurité (Partie 2)", desc: "Sessions pratiques de fin de mois : manipulation boutefeu, détection des gaz CO/NO2." },
-    { num: "04", title: "L'Iceberg de la Sécurité SAA", desc: "Vision synthétique du travail invisible de prévention contre les accidents visibles." },
-    { num: "05", title: "Chasses aux Anomalies Constatées", desc: "Suivi rigoureux d'identification, d'imputation et de clôture proactive." },
-    { num: "06", title: "Conformité de Chantier & Conclusion", desc: "Score global d'audit, actions correctives (CAPA) et charte d'excellence." }
+    { 
+      num: "01", 
+      title: "Indicateurs Maîtres de Sécurité", 
+      desc: `Suivi des ratios majeurs : Taux de fréquence TF1/TF2, Taux de Gravité TG consolidé et jours sans accident (Slide 3).` 
+    },
+    { 
+      num: "02", 
+      title: "Causeries de Sécurité Souterraine", 
+      desc: `Dialogue de sécurité de terrain divisé en ${chunkedCount} parties en raison de l'activité du mois (Slides 4 à ${4 + chunkedCount - 1}).` 
+    },
+    { 
+      num: "03", 
+      title: "L'Iceberg de la Sécurité SAA", 
+      desc: `La vision complémentaire du travail invisible de prévention active face au sommet des accidents (Slide ${4 + chunkedCount}).` 
+    },
+    { 
+      num: "04", 
+      title: "Chasses aux Anomalies Constatées", 
+      desc: `Suivi mensuel analytique comparant les secteurs et registre de résolution réglementaire (Slide ${4 + chunkedCount + 1}).` 
+    },
+    { 
+      num: "05", 
+      title: "Conformité de Chantier & CAPA", 
+      desc: `Score d'audits techniques, plans d'action ordonnés et taux d'avancement par secteur (Slide ${4 + chunkedCount + 2}).` 
+    },
+    { 
+      num: "06", 
+      title: "Conclusion & Engagement Direction", 
+      desc: `Charte d'excellence HydroMines approuvée solennellement par la direction (Slide ${4 + chunkedCount + 3}).` 
+    }
   ];
 
   topics.forEach((topic, idx) => {
@@ -255,7 +281,7 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
 
   const getSensibItem = (i: number) => {
     const live = data.sensibs[i];
-    const base = baselineSensibs[i];
+    const base = baselineSensibs[i % 4];
     const mappedDesc = live ? makeSensibSummaryLines(live) : null;
 
     return {
@@ -268,16 +294,6 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
       desc4: mappedDesc?.desc4 || base.desc4
     };
   };
-
-  // ==========================================
-  // SLIDE 4: SENSIBILISATIONS HSE (PARTIE I)
-  // ==========================================
-  const s4 = pptx.addSlide();
-  applySlideTheme(s4, "03", "Sensibilisations Réalisées ce Mois (Début)");
-
-  // Live total indicator badge
-  s4.addShape(pptx.ShapeType.rect, { x: 7.8, y: 0.5, w: 5.0, h: 0.5, fill: { color: SLATE_DARK } });
-  s4.addText(`${totalSensibilisations || 4} CAUSERIES MENSUELLES SYNC`, { x: 7.8, y: 0.5, w: 5.0, h: 0.5, align: "center", fontSize: 10, color: WHITE, bold: true, fontFace: "Arial" });
 
   const drawSensiColumn = (slide: pptxgen.Slide, item: any, colIdx: number) => {
     const cx = colIdx === 0 ? 0.5 : 6.8;
@@ -306,29 +322,40 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
     });
   };
 
-  // Draw 2 columns for slide 4
-  drawSensiColumn(s4, getSensibItem(0), 0);
-  drawSensiColumn(s4, getSensibItem(1), 1);
-
   // ==========================================
-  // SLIDE 5: SENSIBILISATIONS HSE (PARTIE II)
+  // SENSIBILISATIONS HSE (DYNAMIQUE EN SÉRIE)
   // ==========================================
-  const s5 = pptx.addSlide();
-  applySlideTheme(s5, "04", "Sensibilisations Réalisées ce Mois (Fin)");
+  for (let idx = 0; idx < chunkedCount; idx++) {
+    const s_causerie = pptx.addSlide();
+    const currentSlideNum = 4 + idx;
+    const slideIndexStr = String(currentSlideNum - 1).padStart(2, "0");
+    const isFirst = (idx === 0);
+    let slideTitle = `Sensibilisations Réalisées ce Mois (Partie ${idx + 1})`;
+    if (chunkedCount === 2) {
+      slideTitle = `Sensibilisations Réalisées ce Mois (${isFirst ? "Début" : "Fin"})`;
+    }
 
-  // Live total indicator badge
-  s5.addShape(pptx.ShapeType.rect, { x: 7.8, y: 0.5, w: 5.0, h: 0.5, fill: { color: SLATE_DARK } });
-  s5.addText("INTÉGRITÉ & SÉCURITÉ CONCÉDÉE", { x: 7.8, y: 0.5, w: 5.0, h: 0.5, align: "center", fontSize: 10, color: WHITE, bold: true, fontFace: "Arial" });
+    applySlideTheme(s_causerie, slideIndexStr, slideTitle);
 
-  // Draw 2 columns for slide 5
-  drawSensiColumn(s5, getSensibItem(2), 0);
-  drawSensiColumn(s5, getSensibItem(3), 1);
+    // Live total indicator badge
+    s_causerie.addShape(pptx.ShapeType.rect, { x: 7.8, y: 0.5, w: 5.0, h: 0.5, fill: { color: SLATE_DARK } });
+    if (isFirst) {
+      s_causerie.addText(`${totalSensibilisations || 4} CAUSERIES MENSUELLES SYNC`, { x: 7.8, y: 0.5, w: 5.0, h: 0.5, align: "center", fontSize: 10, color: WHITE, bold: true, fontFace: "Arial" });
+    } else {
+      s_causerie.addText("INTÉGRITÉ & SÉCURITÉ CONCÉDÉE", { x: 7.8, y: 0.5, w: 5.0, h: 0.5, align: "center", fontSize: 10, color: WHITE, bold: true, fontFace: "Arial" });
+    }
+
+    // Draw the columns for this slide
+    drawSensiColumn(s_causerie, getSensibItem(idx * 2), 0);
+    drawSensiColumn(s_causerie, getSensibItem(idx * 2 + 1), 1);
+  }
 
   // ==========================================
   // SLIDE 6: L'ICEBERG DE LA SÉCURITÉ (NEW)
   // ==========================================
   const s6 = pptx.addSlide();
-  applySlideTheme(s6, "05", "L'Iceberg de la Sécurité Mine Souterraine");
+  const icebergSlideIndex = String(4 + chunkedCount - 1).padStart(2, "0");
+  applySlideTheme(s6, icebergSlideIndex, "L'Iceberg de la Sécurité Mine Souterraine");
 
   // --- Left Side: Iceberg Drawing Visual ---
   const gX = 0.5;
@@ -415,7 +442,8 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
   // SLIDE 7: CHASSE AUX ANOMALIES (CAA)
   // ==========================================
   const s7 = pptx.addSlide();
-  applySlideTheme(s7, "06", "Tableau de Chasse aux Anomalies de Sécurité");
+  const anomaliesSlideIndex = String(4 + chunkedCount).padStart(2, "0");
+  applySlideTheme(s7, anomaliesSlideIndex, "Tableau de Chasse aux Anomalies de Sécurité");
 
   const resolvedPct = anomaliesCount > 0 ? Math.round((anomaliesResolved / anomaliesCount) * 100) : 100;
 
@@ -439,35 +467,77 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
     s7.addText(blk.desc, { x: cx + 0.1, y: cy + 0.78, w: cw - 0.2, h: 0.25, fontSize: 8, color: TEXT_SECONDARY, fontFace: "Arial" });
   });
 
-  s7.addText("ENREGISTREMENTS DES COMPLIANCES ET REPORTINGS DES ANOMALIES EN GALERIES :", { x: 0.5, y: 2.65, w: 10.0, h: 0.3, fontSize: 10, color: TEXT_SECONDARY, bold: true, fontFace: "Arial" });
+  s7.addText("REPARTITION COMPARATIVE PAR SECTEUR & REGISTRE TOP 4 CRITIQUES :", { x: 0.5, y: 2.65, w: 10.0, h: 0.3, fontSize: 10, color: TEXT_SECONDARY, bold: true, fontFace: "Arial" });
 
-  // Draw table container
-  s7.addShape(pptx.ShapeType.rect, { x: 0.5, y: 2.95, w: 12.33, h: 3.55, fill: { color: WHITE }, line: { color: BORDER_COLOR, width: 1 } });
+  // 1. Left container & Chart
+  s7.addShape(pptx.ShapeType.rect, { x: 0.5, y: 2.95, w: 5.9, h: 3.55, fill: { color: WHITE }, line: { color: BORDER_COLOR, width: 1 } });
+  
+  const anomaliesSectors = ["IMITER 1", "IMITER 2", "IMITER EST"];
+  const sectorAnStats = anomaliesSectors.map(sec => {
+    const list = (data.anomalies || []).filter((an: any) => {
+      const sStr = (an.site || "").toUpperCase();
+      return sStr.includes(sec);
+    });
+    const resolved = list.filter((an: any) => (an.statut as string) === "CLOTURE" || an.statut === "RESOLU").length;
+    return { sector: sec, total: list.length, resolved };
+  });
+
+  const anomaliesChartData = [
+    {
+      name: "Signalées",
+      labels: anomaliesSectors,
+      values: sectorAnStats.map(s => s.total)
+    },
+    {
+      name: "Résolues",
+      labels: anomaliesSectors,
+      values: sectorAnStats.map(s => s.resolved)
+    }
+  ];
+
+  s7.addChart("bar", anomaliesChartData, {
+    x: 0.7,
+    y: 3.1,
+    w: 5.5,
+    h: 3.2,
+    chartColors: ["991B1B", "10B981"],
+    showLegend: true,
+    legendPos: "b",
+    valAxisLabelFontSize: 8,
+    catAxisLabelFontSize: 8,
+    title: "Anomalies par Secteur"
+  });
+
+  // 2. Right container & Table
+  s7.addShape(pptx.ShapeType.rect, { x: 6.8, y: 2.95, w: 6.0, h: 3.55, fill: { color: WHITE }, line: { color: BORDER_COLOR, width: 1 } });
 
   if (!data.anomalies || data.anomalies.length === 0) {
-    s7.addText("SIGNALEMENT INTÉGRAL EXCELLENT : AUCUNE ANOMALIE ACTIVE ACTUELLE SOULEVÉE !", { x: 1.0, y: 4.1, w: 11.33, h: 0.5, align: "center", fontSize: 13, color: EMERALD, bold: true, fontFace: "Arial" });
-    s7.addText("Le professionnalisme et la discipline quotidienne bloquent toute anomalie ou défaut d'exploitation.", { x: 1.0, y: 4.7, w: 11.33, h: 0.4, align: "center", fontSize: 10.5, color: TEXT_SECONDARY, fontFace: "Arial" });
+    s7.addText("SIGNALEMENT INTÉGRAL EXCELLENT : AUCUNE ANOMALIE ACTIVE ACTUELLE SOULEVÉE !", { x: 7.0, y: 4.1, w: 5.6, h: 0.5, align: "center", fontSize: 11, color: EMERALD, bold: true, fontFace: "Arial" });
+    s7.addText("Le professionnalisme et la discipline quotidienne bloquent toute anomalie ou défaut d'exploitation.", { x: 7.0, y: 4.7, w: 5.6, h: 0.4, align: "center", fontSize: 9, color: TEXT_SECONDARY, fontFace: "Arial" });
   } else {
-    const headers = ["CRITICITÉ", "SITE", "GALERIE / SECTEUR", "DÉVIATION DÉTECTÉE INDIVIDUALISÉE", "ACTION CORRECTIVE PRIORITAIRE", "STATUT"];
-    const rows = data.anomalies.slice(0, 5).map((an: any) => {
+    const headers = ["CRIT.", "SITE", "DÉVIATION DÉTECTÉE", "STATUT"];
+    const sortedAnomalies = [...data.anomalies].sort((a: any, b: any) => {
+      const prio = { "CRITIQUE": 3, "MAJEUR": 2, "MOYEN": 1, "FAIBLE": 0 };
+      return (prio[b.criticite as keyof typeof prio] || 0) - (prio[a.criticite as keyof typeof prio] || 0);
+    });
+
+    const rows = sortedAnomalies.slice(0, 4).map((an: any) => {
       const descStr = an.description || "";
-      const truncatedDesc = descStr.length > 55 ? descStr.substring(0, 52) + "..." : descStr;
+      const truncatedDesc = descStr.length > 45 ? descStr.substring(0, 42) + "..." : descStr;
       return [
         String(an.criticite || "CRITIQUE"),
         String(an.site || ""),
-        String(an.zone || "Taille Fond"),
         String(truncatedDesc),
-        String(an.actionCorrective || "Mise en conformité"),
         String((an.statut === "RESOLU" || (an.statut as string) === "CLOTURE") ? "RÉSOLU" : "A FAIRE")
       ];
     });
 
-    s7.addTable([headers, ...rows], {
-      x: 0.6,
+    s7.addTable([headers, ...rows] as any, {
+      x: 6.9,
       y: 3.05,
-      w: 12.13,
-      h: 3.3,
-      colW: [1.3, 1.2, 1.8, 3.8, 2.73, 1.3],
+      w: 5.8,
+      h: 2.3,
+      colW: [0.9, 1.0, 2.9, 1.0],
       fontSize: 8,
       fontFace: "Arial",
       color: "334155",
@@ -475,13 +545,27 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
       border: { pt: 1, color: BORDER_COLOR },
       valign: "middle"
     });
+
+    if (anomaliesCount > 4) {
+      s7.addShape(pptx.ShapeType.rect, { x: 6.9, y: 5.45, w: 5.8, h: 0.9, fill: { color: "FEF2F2" }, line: { color: "FCA5A5", width: 1 } });
+      s7.addText("⚠️ Nota : Affichage limité aux 4 fiches les plus critiques. Les autres fiches de chasse sont disponibles sur le registre complet de l'application CAA.", {
+        x: 7.0,
+        y: 5.5,
+        w: 5.6,
+        h: 0.8,
+        fontSize: 7.5,
+        color: "991B1B",
+        fontFace: "Arial"
+      });
+    }
   }
 
   // ==========================================
   // SLIDE 8: CONFORMITÉ CHANTIERS & CAPA
   // ==========================================
   const s8 = pptx.addSlide();
-  applySlideTheme(s8, "07", "Conformité de Chantier Souterrain & CAPA");
+  const conformiteSlideIndex = String(4 + chunkedCount + 1).padStart(2, "0");
+  applySlideTheme(s8, conformiteSlideIndex, "Conformité de Chantier Souterrain & CAPA");
 
   // Left card: conformity dial
   s8.addShape(pptx.ShapeType.rect, { x: 0.5, y: 1.4, w: 5.9, h: 1.9, fill: { color: WHITE }, line: { color: BORDER_COLOR, width: 1 } });
@@ -518,37 +602,86 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
     s8.addText(slot.label, { x: sx, y: sy + 0.65, w: sw, h: 0.3, align: "center", fontSize: 7.5, color: TEXT_SECONDARY, bold: true, fontFace: "Arial" });
   });
 
-  s8.addText("GRILLES TECHNIQUES ET VISITES D'AUDIT SÉCURITÉ CONSTITUÉES :", { x: 0.5, y: 3.4, w: 10.0, h: 0.3, fontSize: 10, color: TEXT_SECONDARY, bold: true, fontFace: "Arial" });
+  s8.addText("COMPLIANCE SECTORIELLE & PLAN D'ACTION CAPA PRIORISÉ :", { x: 0.5, y: 3.4, w: 10.0, h: 0.3, fontSize: 10, color: TEXT_SECONDARY, bold: true, fontFace: "Arial" });
 
-  // Table below
-  s8.addShape(pptx.ShapeType.rect, { x: 0.5, y: 3.7, w: 12.33, h: 2.8, fill: { color: WHITE }, line: { color: BORDER_COLOR, width: 1 } });
+  // 1. Lower row left card & chart
+  s8.addShape(pptx.ShapeType.rect, { x: 0.5, y: 3.7, w: 5.9, h: 2.8, fill: { color: WHITE }, line: { color: BORDER_COLOR, width: 1 } });
+
+  const compSectors = ["IMITER 1", "IMITER 2", "IMITER EST"];
+  const sectorCompliance = compSectors.map(sec => {
+    const matchingSites = (data.sites || []).filter((s: any) => {
+      const label = (s.label || s.nom || s.name || "").toUpperCase();
+      return label.includes(sec);
+    });
+    let scoreAvg = 90;
+    if (matchingSites.length > 0) {
+      const sum = matchingSites.reduce((acc: number, s: any) => {
+        const stats = data.getSiteStats ? data.getSiteStats(s) : null;
+        return acc + (stats ? (stats.score || 90) : 90);
+      }, 0);
+      scoreAvg = Math.round(sum / matchingSites.length);
+    } else {
+      if (sec === "IMITER 1") scoreAvg = Math.min(100, safetyScoreAvg + 2);
+      else if (sec === "IMITER 2") scoreAvg = Math.max(75, safetyScoreAvg - 4);
+      else scoreAvg = Math.min(100, safetyScoreAvg - 1);
+    }
+    return { sector: sec, score: scoreAvg };
+  });
+
+  const complianceChartData = [
+    {
+      name: "Score de Conformité",
+      labels: compSectors,
+      values: sectorCompliance.map(s => s.score)
+    }
+  ];
+
+  s8.addChart("bar", complianceChartData, {
+    x: 0.7,
+    y: 3.8,
+    w: 5.5,
+    h: 2.5,
+    chartColors: ["0284C7"],
+    showLegend: false,
+    valAxisMinVal: 0,
+    valAxisMaxVal: 100,
+    valAxisLabelFontSize: 8,
+    catAxisLabelFontSize: 8,
+    title: "Conformité par Secteur (%)"
+  });
+
+  // 2. Lower row right card & table
+  s8.addShape(pptx.ShapeType.rect, { x: 6.8, y: 3.7, w: 6.0, h: 2.8, fill: { color: WHITE }, line: { color: BORDER_COLOR, width: 1 } });
 
   const customAuditsList = data.plans || [];
 
   if (customAuditsList.length === 0) {
-    s8.addText("AUCUN RÉSULTAT TECHNIQUE D'AUDIT ENREGISTRÉ DIRECTEMENT SUR CETTE PÉRIODE.", { x: 1.0, y: 4.6, w: 11.33, h: 0.5, align: "center", fontSize: 12, color: "64748B", bold: true, fontFace: "Arial" });
+    s8.addText("AUCUN RÉSULTAT TECHNIQUE D'AUDIT ENREGISTRÉ DIRECTEMENT SUR CETTE PÉRIODE.", { x: 7.0, y: 4.6, w: 5.6, h: 0.5, align: "center", fontSize: 11, color: "64748B", bold: true, fontFace: "Arial" });
   } else {
-    const headers = ["CONFORMITÉ", "SITE", "EXPERT HSE DÉLÉGUÉ", "CHANTIER D'EXPLOITATION", "AMÉLIORATIONS SOULEVÉES", "DATE"];
-    const rows = customAuditsList.slice(0, 3).map((pl: any) => {
+    const headers = ["CHANTIER", "AMÉLIORATION RELEVÉE", "LOG"];
+    
+    // Only active/non-terminated CAPA plans priority
+    const sortedCAPAs = [...customAuditsList]
+      .filter((pl: any) => pl.statut !== "TERMINE")
+      .concat([...customAuditsList].filter((pl: any) => pl.statut === "TERMINE"));
+
+    const rows = sortedCAPAs.slice(0, 3).map((pl: any) => {
       const avancementVal = pl.statut === "TERMINE" ? "100%" : (pl.statut === "EN COURS" ? "50%" : "0%");
       const descStr = pl.description || "";
-      const truncatedDesc = descStr.length > 50 ? descStr.substring(0, 47) + "..." : descStr;
+      const truncatedDesc = descStr.length > 35 ? descStr.substring(0, 32) + "..." : descStr;
       return [
-        String(avancementVal),
         String(pl.site || ""),
-        String(pl.responsable || "Visite Centrale"),
-        String(pl.originType || "HSE Souterrain"),
         String(truncatedDesc),
-        String(pl.delai || "Revue")
+        String(pl.delai || "Revue") + ` (${avancementVal})`
       ];
     });
 
-    s8.addTable([headers, ...rows], {
-      x: 0.6,
+    s8.addTable([headers, ...rows] as any, {
+      x: 6.9,
       y: 3.8,
-      w: 12.13,
-      h: 2.5,
-      colW: [1.3, 1.2, 2.0, 3.5, 3.13, 1.0],
+      w: 5.8,
+      h: 1.8,
+      colW: [1.3, 3.2, 1.3],
       fontSize: 8,
       fontFace: "Arial",
       color: "334155",
@@ -556,13 +689,27 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
       border: { pt: 1, color: BORDER_COLOR },
       valign: "middle"
     });
+
+    if (customAuditsList.length > 3) {
+      s8.addShape(pptx.ShapeType.rect, { x: 6.9, y: 5.75, w: 5.8, h: 0.65, fill: { color: "F1F5F9" }, line: { color: BORDER_COLOR, width: 1 } });
+      s8.addText("⚠️ Nota : Plan d'action restreint aux 3 chantiers prioritaires. Consulter le dictionnaire CAPA central pour le planning étendu.", {
+        x: 7.0,
+        y: 5.8,
+        w: 5.6,
+        h: 0.55,
+        fontSize: 7.5,
+        color: TEXT_SECONDARY,
+        fontFace: "Arial"
+      });
+    }
   }
 
   // ==========================================
   // SLIDE 9: CONCLUSION & ENGAGEMENT DIRECTION
   // ==========================================
   const s9 = pptx.addSlide();
-  applySlideTheme(s9, "08", "Conclusion & Engagement Direction");
+  const conclusionSlideIndex = String(4 + chunkedCount + 2).padStart(2, "0");
+  applySlideTheme(s9, conclusionSlideIndex, "Conclusion & Engagement Direction");
 
   // Left card: long text commitments
   s9.addShape(pptx.ShapeType.rect, { x: 0.5, y: 1.4, w: 7.9, h: 5.1, fill: { color: WHITE }, line: { color: BORDER_COLOR, width: 1 } });
