@@ -1,4 +1,4 @@
-import { Site, Sensibilisation, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig } from '../types';
+import { Site, Sensibilisation, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay } from '../types';
 import { db as firestore, auth } from './firebase';
 import { collection, doc, setDoc, getDocs, onSnapshot, updateDoc, deleteDoc, getDoc } from 'firebase/firestore';
 import { signInWithPopup, GoogleAuthProvider, onAuthStateChanged } from 'firebase/auth';
@@ -60,7 +60,8 @@ class DB {
     const collections = [
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
-      'vehicle_checks', 'locked_months', 'emergency_alerts', 'env_monitoring'
+      'vehicle_checks', 'locked_months', 'emergency_alerts', 'env_monitoring',
+      'audit_schedules'
     ];
 
     collections.forEach(col => {
@@ -691,6 +692,34 @@ class DB {
     }
   }
 
+  // Action Plan Corrective d'Audits (Schedules / Calendrier)
+  getPlannedDays(): PlannedDay[] {
+    const days = this.get<PlannedDay>('audit_schedules');
+    if (days.length === 0) {
+      const initialDays: PlannedDay[] = [
+        { id: 'Lundi', dayName: 'Lundi', site: 'PAS_DE_VISITE', note: 'Reporting hebdomadaire / Bureau' },
+        { id: 'Mardi', dayName: 'Mardi', site: 'PAS_DE_VISITE', note: 'Saisie et planification' },
+        { id: 'Mercredi', dayName: 'Mercredi', site: 'PAS_DE_VISITE', note: 'Réunion de sécurité' },
+        { id: 'Jeudi', dayName: 'Jeudi', site: 'PAS_DE_VISITE', note: 'Contrôles archivage' },
+        { id: 'Vendredi', dayName: 'Vendredi', site: 'PAS_DE_VISITE', note: 'Bureau / debriefing' },
+        { id: 'Samedi', dayName: 'Samedi', site: 'PAS_DE_VISITE', note: 'Repos' },
+        { id: 'Dimanche', dayName: 'Dimanche', site: 'PAS_DE_VISITE', note: 'Repos' }
+      ];
+      this.save('audit_schedules', initialDays);
+      return initialDays;
+    }
+    // ensure order from Monday to Sunday
+    const order = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+    return [...days].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  }
+
+  async savePlannedDays(days: PlannedDay[]) {
+    this.save('audit_schedules', days);
+    for (const d of days) {
+      await this.pushToFirebase('audit_schedules', d);
+    }
+  }
+
   // Site Configs (Secteurs & Checklists)
   getSiteConfigs(): SiteConfig[] {
     return this.get<SiteConfig>('site_configs');
@@ -743,7 +772,21 @@ class DB {
       originType: 'ANOMALIE' as const,
       site: a.site
     }));
-    return [...ev, ...av, ...an] as PlanAction[];
+    const manual = this.get<PlanAction>('plan_actions').map(m => ({
+      ...m,
+      originType: m.originType || ('MANUEL' as const)
+    }));
+    return [...ev, ...av, ...an, ...manual] as PlanAction[];
+  }
+
+  async addPlanAction(pa: PlanAction) {
+    const data = this.get<PlanAction>('plan_actions');
+    this.save('plan_actions', [pa, ...data]);
+    const success = await this.pushToFirebase('plan_actions', pa);
+    if (success) {
+      const updated = this.get<PlanAction>('plan_actions').map(item => item.id === pa.id ? { ...item, synced: true } : item);
+      this.save('plan_actions', updated);
+    }
   }
 
   async updatePlanAction(id: string, updates: Partial<PlanAction>) {
@@ -773,9 +816,23 @@ class DB {
       const statusMap: Record<string, any> = { 'A FAIRE': 'A FAIRE', 'EN COURS': 'EN COURS', 'TERMINE': 'RESOLU' };
       if (updates.statut) {
         anos[anIdx].statut = statusMap[updates.statut] || anos[anIdx].statut;
+        // save closure comment if provided
+        if (updates.statut === 'TERMINE' && updates.commentaireCloture) {
+          anos[anIdx].actionCorrective = `${anos[anIdx].actionCorrective} (Clôturé: ${updates.commentaireCloture})`;
+        }
         this.save('anomalies', anos);
         await this.pushToFirebase('anomalies', anos[anIdx]);
       }
+      return;
+    }
+
+    const manualActions = this.get<PlanAction>('plan_actions');
+    const mIdx = manualActions.findIndex(p => p.id === id);
+    if (mIdx > -1) {
+      manualActions[mIdx] = { ...manualActions[mIdx], ...updates };
+      this.save('plan_actions', manualActions);
+      await this.pushToFirebase('plan_actions', manualActions[mIdx]);
+      return;
     }
   }
 

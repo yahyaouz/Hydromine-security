@@ -35,6 +35,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { db } from '../lib/db';
 import { Evenement, Anomaly, Audit, Sensibilisation, Site, PlanAction } from '../types';
 import { generateMonthlyHSEReport } from '../lib/pdf';
+import { generateMonthlyHSEPTTX } from '../lib/pptx';
 
 // Available safety months for selector
 const SAFETY_MONTHS = [
@@ -69,6 +70,63 @@ const renderTextWithHydroMines = (text: string) => {
   );
 };
 
+interface AnimatedCounterProps {
+  value: number;
+  duration?: number;
+  isActive: boolean;
+  decimals?: number;
+}
+
+export function AnimatedCounter({ value, duration = 1200, isActive, decimals = 0 }: AnimatedCounterProps) {
+  const [displayValue, setDisplayValue] = useState(value);
+
+  useEffect(() => {
+    if (!isActive) {
+      setDisplayValue(0);
+      return;
+    }
+
+    let start = 0;
+    const end = value;
+    if (start === end) {
+      setDisplayValue(end);
+      return;
+    }
+
+    const startTime = performance.now();
+    let animationFrameId: number;
+
+    const animate = (currentTime: number) => {
+      const elapsed = currentTime - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      
+      // Smooth cubic ease-out easing
+      const easeProgress = 1 - Math.pow(1 - progress, 3);
+      
+      const currentVal = start + (end - start) * easeProgress;
+      setDisplayValue(currentVal);
+
+      if (progress < 1) {
+        animationFrameId = requestAnimationFrame(animate);
+      } else {
+        setDisplayValue(end);
+      }
+    };
+
+    animationFrameId = requestAnimationFrame(animate);
+
+    return () => {
+      cancelAnimationFrame(animationFrameId);
+    };
+  }, [value, duration, isActive]);
+
+  const formatted = decimals > 0 
+    ? displayValue.toFixed(decimals) 
+    : Math.round(displayValue).toString();
+
+  return <>{formatted}</>;
+}
+
 export function MonthlyReportsModule() {
   const [selectedMonth, setSelectedMonth] = useState('2026-06');
   const [selectedSite, setSelectedSite] = useState<Site | 'TOUS'>('TOUS');
@@ -90,9 +148,10 @@ export function MonthlyReportsModule() {
     2: "Directives DG : Insister sur la chute drastique du taux de fréquence TF1. Souligner les jours consécutifs sans accident avec arrêt.",
     3: "Directives DG : Expliquer notre plan de sensibilisation ciblé - Partie I (Matériel & Évacuation sous terre).",
     4: "Directives DG : Poursuivre les sessions de formations de terrain - Partie II (Purge Manuelle & Maniement d'explosifs).",
-    5: "Directives DG : Démontrer notre réactivité terrain administrative et technique ! Plus de 80% des anomalies ont été réglées.",
-    6: "Directives DG : Montrer notre niveau de conformité moyen de chantier souterrain. Valoriser l'implication des chefs de taille.",
-    7: "Directives DG : Clôturer par la réitération de notre engagement inconditionnel pour la protection des vies humaines à HydroMines."
+    5: "Directives DG : Présenter l'Iceberg de la Sécurité pour faire comprendre aux clients la valeur de notre travail de prévention invisible sur le terrain.",
+    6: "Directives DG : Démontrer notre réactivité terrain administrative et technique ! Plus de 80% des anomalies ont été réglées.",
+    7: "Directives DG : Montrer notre niveau de conformité moyen de chantier souterrain. Valoriser l'implication des chefs de taille.",
+    8: "Directives DG : Clôturer par la réitération de notre engagement inconditionnel pour la protection des vies humaines à HydroMines."
   });
 
   const [currentNoteText, setCurrentNoteText] = useState(presentationNotes[0]);
@@ -161,7 +220,7 @@ export function MonthlyReportsModule() {
     anomaliesResolved: filteredAnomalies.filter(an => an.statut === 'CLOTURE' || an.statut === 'RESOLU').length,
     anomaliesOpen: filteredAnomalies.filter(an => an.statut === 'OUVERT' || an.statut === 'A_FAIRE').length,
     totalSensibilisations: filteredSensibilisations.length,
-    sensibilisesEmployees: filteredSensibilisations.reduce((acc, se) => acc + (se.participantsCount || se.quiz?.length || 12), 0),
+    sensibilisesEmployees: filteredSensibilisations.reduce((acc, se) => acc + (se.presents || se.participantsCount || se.quiz?.length || 0), 0),
     auditsCount: filteredAudits.length,
     avgConformity: filteredAudits.length > 0 
       ? Math.round(filteredAudits.reduce((acc, au) => acc + (au.scoreConformite || 80), 0) / filteredAudits.length) 
@@ -177,7 +236,7 @@ export function MonthlyReportsModule() {
     let interval: NodeJS.Timeout | null = null;
     if (isPlaying) {
       interval = setInterval(() => {
-        setActiveSlide(prev => (prev === 7 ? 0 : prev + 1));
+        setActiveSlide(prev => (prev === 8 ? 0 : prev + 1));
       }, 6000); // Transitions slide every 6s with elegant progress tracking
     } else if (interval) {
       clearInterval(interval);
@@ -187,8 +246,8 @@ export function MonthlyReportsModule() {
     };
   }, [isPlaying]);
 
-  const nextSlide = () => setActiveSlide(prev => (prev === 7 ? 0 : prev + 1));
-  const prevSlide = () => setActiveSlide(prev => (prev === 0 ? 7 : prev - 1));
+  const nextSlide = () => setActiveSlide(prev => (prev === 8 ? 0 : prev + 1));
+  const prevSlide = () => setActiveSlide(prev => (prev === 0 ? 8 : prev - 1));
 
   // Print monthly summary triggers browser print window and downloads PDF report
   const triggerPrintReport = () => {
@@ -227,6 +286,40 @@ export function MonthlyReportsModule() {
       window.print();
     } catch (e) {
       console.warn("window.print failed or was blocked by browser context:", e);
+    }
+  };
+
+  // Export PPTX triggers slides PowerPoint download
+  const triggerExportPPTX = () => {
+    try {
+      const monthObj = SAFETY_MONTHS.find(m => m.value === selectedMonth);
+      const monthLabel = monthObj ? monthObj.label : selectedMonth;
+      
+      const sitesToPass: Site[] = selectedSite === 'TOUS' 
+        ? ['SMI', 'OUMEJRANE', 'OUANSIMI', 'KOUDIA', 'BOU-AZZER'] as Site[] 
+        : [selectedSite as Site];
+
+      const data = {
+        sites: sitesToPass,
+        getSiteStats: (s: any) => ({
+          score: db.getSafetyScore(s),
+          tf1: db.getTF1(s),
+          tf2: db.getTF2(s),
+          tg: db.getTG(s),
+          daysSinceLast: db.getDaysSinceLastAccident(s)
+        }),
+        sensibs: selectedSite === 'TOUS' ? db.getSensibilisations() : db.getSensibilisations().filter(s => s.site === selectedSite),
+        anomalies: selectedSite === 'TOUS' ? db.getAnomalies() : db.getAnomalies().filter(a => a.site === selectedSite),
+        events: selectedSite === 'TOUS' ? db.getEvenements() : db.getEvenements().filter(e => e.site === selectedSite),
+        averts: selectedSite === 'TOUS' ? db.getAvertissements() : db.getAvertissements().filter(a => a.site === selectedSite),
+        plans: selectedSite === 'TOUS' ? db.getPlanActions() : db.getPlanActions().filter(p => p.site === selectedSite),
+        presenterName: presenterName
+      };
+
+      const titleSuffix = selectedSite === 'TOUS' ? "GROUPE CONSOLIDÉ" : `SITE ${selectedSite}`;
+      generateMonthlyHSEPTTX(`${monthLabel.toUpperCase()} - ${titleSuffix}`, data);
+    } catch (err) {
+      console.error("Erreur lors de la génération du PPTX :", err);
     }
   };
 
@@ -371,9 +464,10 @@ export function MonthlyReportsModule() {
                     "03. Indicateurs & Stats HSE",
                     "04. Sensibilisations (Partie I)",
                     "05. Sensibilisations (Partie II)",
-                    "06. Chasse aux Anomalies",
-                    "07. Audits de Conformité & CAPA",
-                    "08. Engagement & Conclusion"
+                    "06. L'Iceberg de la Sécurité",
+                    "07. Chasse aux Anomalies",
+                    "08. Audits de Conformité & CAPA",
+                    "09. Engagement & Conclusion"
                   ].map((slideTitle, idx) => (
                     <button
                       key={idx}
@@ -389,10 +483,17 @@ export function MonthlyReportsModule() {
                 <div className="border-t border-slate-100 pt-3 flex flex-col gap-2">
                   <button
                     onClick={triggerPrintReport}
-                    className="w-full p-2.5 bg-slate-900 hover:bg-slate-850 text-white rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all w-full"
+                    className="w-full p-2.5 bg-slate-900 hover:bg-slate-850 text-white rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all"
                     title="Imprimer un rapport complet ou sauvegarder au format PDF"
                   >
                     <Download className="w-3.5 h-3.5" /> PDF / Imprimer Revue
+                  </button>
+                  <button
+                    onClick={triggerExportPPTX}
+                    className="w-full p-2.5 bg-mines hover:bg-rose-750 text-white rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all"
+                    title="Télécharger la présentation complète au format PowerPoint (.pptx)"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" /> PPTX / Télécharger Diapos
                   </button>
                 </div>
               </div>
@@ -444,7 +545,7 @@ export function MonthlyReportsModule() {
                     <span className="text-[9px] font-black uppercase tracking-wider border border-slate-200 bg-slate-50 text-slate-700 px-3 py-1 rounded-full">
                       Période : {SAFETY_MONTHS.find(m => m.value === selectedMonth)?.label}
                     </span>
-                    <span className="text-[9px] font-black bg-cyan-50 border border-cyan-150 text-cyan-700 px-3 py-1 rounded-full uppercase">
+                    <span className="text-[9px] font-black bg-cyan-50 border border-cyan-200 text-cyan-700 px-3 py-1 rounded-full uppercase">
                       Site : {selectedSite === 'TOUS' ? 'Tous les Secteurs' : `MINE ${selectedSite}`}
                     </span>
                   </div>
@@ -554,15 +655,16 @@ export function MonthlyReportsModule() {
                               { num: "02", title: "Bilan Événementiel & Accidentologie", desc: "Suivi des Accidents avec arrêt (LTA) et soins mineurs de terrain" },
                               { num: "03", title: "Sensibilisations (Partie I)", desc: "Sessions de formation : Consolidation du toit, risques de gaz CO/NO2" },
                               { num: "04", title: "Sensibilisations (Partie II)", desc: "Sessions de formation : Purge manuelle active de fond et boutefeu sécurisé" },
-                              { num: "05", title: "Chasses aux Anomalies Constatées", desc: "Rapport d'identification et de résolution des risques critiques de terrain" },
-                              { num: "06", title: "Visites Sécurité & CAPA Terrain", desc: "Score de conformité globale de nos tailles minières face au référentiel" },
-                              { num: "07", title: "Conclusion & Engagement Direction", desc: "Vision d'intégrité opérationnelle et engagement permanent HydroMines S.A." }
+                              { num: "05", title: "L'Iceberg de la Sécurité", desc: "Ce que l'on voit versus la prévention invisible sur le terrain" },
+                              { num: "06", title: "Chasses aux Anomalies Constatées", desc: "Rapport d'identification et de résolution des risques critiques de terrain" },
+                              { num: "07", title: "Visites Sécurité & CAPA Terrain", desc: "Score de conformité globale de nos tailles minières face au référentiel" },
+                              { num: "08", title: "Conclusion & Engagement Direction", desc: "Vision d'intégrité opérationnelle et engagement permanent HydroMines S.A." }
                             ].map((topic, i) => (
                               <div key={i} className="flex gap-4 p-3.5 rounded-2xl bg-slate-50 border border-slate-100 hover:bg-slate-100 transition-all">
                                 <span className="text-xl font-black text-mines/80 font-mono tracking-tighter shrink-0">{topic.num}</span>
                                 <div className="space-y-0.5">
                                   <p className="text-xs font-black text-slate-900 uppercase leading-snug">{topic.title}</p>
-                                  <p className="text-[10px] text-slate-550 font-bold leading-normal">{renderTextWithHydroMines(topic.desc)}</p>
+                                  <p className="text-[10px] text-slate-500 font-bold leading-normal">{renderTextWithHydroMines(topic.desc)}</p>
                                 </div>
                               </div>
                             ))}
@@ -583,7 +685,7 @@ export function MonthlyReportsModule() {
                             <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-3xl text-center flex flex-col justify-center items-center shadow-sm">
                               <span className="text-[10px] font-black tracking-widest uppercase">Période Sans Accident</span>
                               <span className="text-3xl md:text-4xl font-black font-mono tracking-tight text-emerald-600 my-1">
-                                {stats.daysSinceLastAccident}
+                                <AnimatedCounter value={Number(stats.daysSinceLastAccident) || 0} isActive={activeSlide === 2} decimals={0} />
                               </span>
                               <span className="text-[9px] font-bold text-slate-500 uppercase">Jours consécutifs de sécurité</span>
                             </div>
@@ -592,7 +694,7 @@ export function MonthlyReportsModule() {
                             <div className="p-4 bg-slate-50 border border-slate-200 rounded-3xl text-center flex flex-col justify-center items-center shadow-sm">
                               <span className="text-[10px] font-black tracking-widest uppercase text-slate-500">Taux TF1 (Moyenne)</span>
                               <span className="text-3xl md:text-4xl font-black font-mono tracking-tight text-slate-900 my-1">
-                                {stats.tf1}
+                                <AnimatedCounter value={Number(stats.tf1) || 0} isActive={activeSlide === 2} decimals={2} />
                               </span>
                               <span className="text-[9px] font-bold text-slate-500 uppercase">Taux de Fréquence des LTA</span>
                             </div>
@@ -601,7 +703,7 @@ export function MonthlyReportsModule() {
                             <div className="p-4 bg-slate-50 border border-slate-200 rounded-3xl text-center flex flex-col justify-center items-center shadow-sm">
                               <span className="text-[10px] font-black tracking-widest uppercase text-slate-500">Taux de Gravité TG</span>
                               <span className="text-3xl md:text-4xl font-black font-mono tracking-tight text-slate-900 my-1">
-                                {stats.tg}
+                                <AnimatedCounter value={Number(stats.tg) || 0} isActive={activeSlide === 2} decimals={2} />
                               </span>
                               <span className="text-[9px] font-bold text-slate-500 uppercase">Rapport de gravité global</span>
                             </div>
@@ -609,10 +711,16 @@ export function MonthlyReportsModule() {
                             {/* Accidents alert card */}
                             <div className={`p-4 rounded-3xl text-center flex flex-col justify-center items-center border shadow-sm ${stats.ltaCount > 0 ? 'bg-red-50 border-red-200 text-red-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800'}`}>
                               <span className="text-[10px] font-black tracking-widest uppercase">Événements du mois</span>
-                              <div className="flex gap-2 items-center my-1">
-                                <span className="text-3xl font-black font-mono">{stats.ltaCount} LTA</span>
-                                <span className="text-xl font-bold font-mono">/</span>
-                                <span className="text-xl font-bold font-mono">{stats.soinCount} Soins</span>
+                              <div className="flex gap-2 items-center my-1 text-3xl font-black font-mono">
+                                <span className="flex items-center gap-1">
+                                  <AnimatedCounter value={Number(stats.ltaCount) || 0} isActive={activeSlide === 2} decimals={0} />
+                                  <span className="text-sm font-bold text-slate-500">LTA</span>
+                                </span>
+                                <span className="font-bold text-slate-300">/</span>
+                                <span className="flex items-center gap-1">
+                                  <AnimatedCounter value={Number(stats.soinCount) || 0} isActive={activeSlide === 2} decimals={0} />
+                                  <span className="text-sm font-bold text-slate-500">Soins</span>
+                                </span>
                               </div>
                               <span className="text-[8px] font-black uppercase tracking-wider">Statut : {stats.ltaCount > 0 ? 'Surveillance Active' : 'Impeccable'}</span>
                             </div>
@@ -633,7 +741,7 @@ export function MonthlyReportsModule() {
                             ) : (
                               <div className="max-h-[140px] overflow-y-auto space-y-1.5 pr-2 custom-scrollbar">
                                 {filteredEvents.map((ev, idx) => (
-                                  <div key={idx} className="flex items-center justify-between p-3 bg-slate-50 border border-slate-150 rounded-xl text-xs gap-4 shadow-sm">
+                                  <div key={idx} className="flex items-center justify-between p-3 bg-slate-50 border border-slate-100 rounded-xl text-xs gap-4 shadow-sm">
                                     <div className="flex items-center gap-3">
                                       <span className={`w-3.5 h-3.5 rounded-full flex items-center justify-center text-[8px] font-black text-white ${ev.type === 'ACCIDENT' ? 'bg-red-600' : 'bg-orange-500'}`}>
                                         {ev.type === 'ACCIDENT' ? 'X' : '!'}
@@ -740,8 +848,8 @@ export function MonthlyReportsModule() {
                                 </div>
                               </div>
 
-                              {/* SESSION 2 */}
-                              <div className="p-4 rounded-3xl bg-slate-50 border border-slate-205 flex flex-col justify-between h-[215px] overflow-y-auto custom-scrollbar">
+                              {/* PAGE 2 */}
+                              <div className="p-4 rounded-3xl bg-slate-50 border border-slate-200 flex flex-col justify-between h-[215px] overflow-y-auto custom-scrollbar">
                                 <div className="space-y-2">
                                   <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
                                     <div className="w-8 h-8 rounded-lg bg-rose-50 flex items-center justify-center">
@@ -751,7 +859,7 @@ export function MonthlyReportsModule() {
                                       Session 2 : Risques d'Atmosphère Gazeuse (CO & NO2)
                                     </h4>
                                   </div>
-                                  <div className="text-[9px] space-y-1.5 text-slate-705 leading-relaxed font-semibold">
+                                  <div className="text-[9px] space-y-1.5 text-slate-700 leading-relaxed font-semibold">
                                     <p><strong>Définition :</strong> Contrôle continu et détection rigoureuse des gaz d'asphyxie (monoxyde de carbone - CO) et de toxicité pulmonaire (dioxyde d'azote - NO2).</p>
                                     <p className="text-red-600"><strong>Le Danger :</strong> Intoxication mortelle rapide et sournoise par inhalation suite à l'absence totale de signes physiques avertisseurs.</p>
                                     <p><strong>Les Causes :</strong> Ventilation primaire défectueuse sous terre, stagnation de gaz d'un tir, ou pollution de moteurs diesel de chantier.</p>
@@ -876,16 +984,99 @@ export function MonthlyReportsModule() {
                       )}
 
                       {activeSlide === 5 && (
-                        /* SLIDE 6 : CHASSE AUX ANOMALIES & MAÎTRISE DES RISQUES CRITIQUES */
+                        /* SLIDE 6 : ICEBERG DE LA SÉCURITÉ */
                         <div className="space-y-4">
                           <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-mines">
-                            06. Tableau de Chasse aux Anomalies de Sécurité
+                            06. L'Iceberg de la Sécurité — Ce que l'on voit et ce que l'on prévient
+                          </h3>
+
+                          <div className="bg-slate-50 rounded-3xl p-6 border border-slate-200 flex flex-col md:flex-row gap-6 items-center shadow-sm relative overflow-hidden">
+                            {/* The Visual Iceberg */}
+                            <div className="w-full md:w-1/2 flex justify-center items-center relative aspect-video md:aspect-[4/3] bg-sky-50/40 rounded-2xl border border-sky-100 p-4 min-h-[220px]">
+                              {/* Water line dividing emerged and submerged */}
+                              <div className="absolute inset-x-0 bottom-0 top-[38%] bg-sky-100/50 rounded-b-2xl border-t-2 border-dashed border-sky-400 z-0" />
+                              
+                              <svg className="w-full h-full max-w-[200px] relative z-10" viewBox="0 0 200 200" fill="none">
+                                {/* Emerged tip of the iceberg */}
+                                <polygon points="100,15 130,75 70,75" fill="#ffffff" stroke="#bae6fd" strokeWidth="2.5" strokeLinejoin="round" />
+                                <polygon points="100,15 112,75 70,75" fill="#f1f5f9" strokeLinejoin="round" />
+                                
+                                {/* Water Line Label Text */}
+                                <text x="10" y="71" fill="#0284c7" className="text-[7.5px] font-black tracking-widest uppercase font-mono">NIVEAU DE L'EAU (VISIBLE)</text>
+                                
+                                {/* Submerged huge part of the iceberg */}
+                                <polygon points="70,77 130,77 145,150 100,185 55,150" fill="#38bdf8" fillOpacity="0.8" stroke="#0ea5e9" strokeWidth="2.5" strokeLinejoin="round" />
+                                <polygon points="100,77 130,77 145,150 100,185" fill="#0ea5e9" fillOpacity="0.3" strokeLinejoin="round" />
+                                
+                                {/* Points representing actions / incidents */}
+                                <circle cx="102" cy="48" r="4" fill="#ef4444" />
+                                <circle cx="75" cy="115" r="4.5" fill="#10b981" />
+                                <circle cx="118" cy="142" r="4.5" fill="#3b82f6" />
+                              </svg>
+
+                              {/* Emerging tags */}
+                              <div className="absolute top-[10%] right-[4%] bg-white/95 border border-red-200 backdrop-blur-sm p-2 rounded-xl text-center shadow-md z-20 max-w-[120px]">
+                                <p className="text-[7.5px] font-black text-red-600 uppercase tracking-wider">Pointe Émergée</p>
+                                <div className="text-[10px] font-bold text-slate-800 leading-snug mt-0.5">
+                                  <span className="font-extrabold text-red-600 font-mono">{stats.ltaCount} LTA</span> • <span className="font-extrabold text-amber-500 font-mono">{stats.soinCount} Soins</span>
+                                </div>
+                              </div>
+
+                              {/* Submerged tags */}
+                              <div className="absolute bottom-[8%] left-[4%] bg-white/95 border border-sky-200 backdrop-blur-sm p-2 rounded-xl shadow-md z-20 max-w-[150px]">
+                                <p className="text-[7.5px] font-black text-sky-700 uppercase tracking-wider">Base Immergée (Prévention)</p>
+                                <div className="text-[9px] font-bold text-slate-700 leading-snug space-y-0.5 mt-1 text-left">
+                                  <p>🛑 <span className="font-mono">{stats.anomaliesCount}</span> Anomalies</p>
+                                  <p>🗣️ <span className="font-mono">{stats.totalSensibilisations}</span> Sensibilisations</p>
+                                  <p>🛡️ <span className="font-mono">{(stats.nearMissCount || stats.anomaliesResolved)}</span> Risques Maîtrisés</p>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Legend & Theoretical Background and Human Explanation */}
+                            <div className="w-full md:w-1/2 space-y-3">
+                              <div className="space-y-1">
+                                <span className="inline-block text-[8px] bg-sky-100 text-sky-800 border border-sky-200 px-2 py-0.5 rounded-full font-black uppercase tracking-wider">Culture de Vigilance SAA</span>
+                                <h4 className="text-xs font-black text-slate-900 uppercase">La prévention invisible évite l'accident corporel</h4>
+                              </div>
+
+                              <p className="text-[11px] text-slate-600 leading-relaxed font-semibold">
+                                La pointe de l'iceberg représente les événements visibles (Accidents & Soins). Mais à {renderTextWithHydroMines("HydroMines")}, l'essentiel de notre sécurité repose sous l'eau.
+                              </p>
+                              <p className="text-[11px] text-slate-600 leading-relaxed font-semibold">
+                                La base de l'iceberg est constituée de notre travail permanent de détection d'anomalies de fond, de causeries de sécurité actif, et d'audits systématiques. C'est ce travail de prévention invisible qui empêche que la pointe visible ne se développe.
+                              </p>
+
+                              <div className="space-y-1.5 border-t border-slate-200 pt-3">
+                                <div className="flex justify-between items-center text-[10px] font-bold text-slate-700">
+                                  <span>Taux de résolution des anomalies :</span>
+                                  <span className="font-black text-emerald-600 font-mono">{stats.anomaliesCount > 0 ? Math.round((stats.anomaliesResolved / stats.anomaliesCount) * 100) : 100}%</span>
+                                </div>
+                                <div className="flex justify-between items-center text-[10px] font-bold text-slate-700">
+                                  <span>Opérateurs formés ce mois :</span>
+                                  <span className="font-black text-sky-600 font-mono">{stats.sensibilisesEmployees} Mineurs</span>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          <p className="text-center text-[10px] text-slate-500 font-bold uppercase italic mt-1 leading-relaxed">
+                            Chaque anomalie résolue et chaque causerie menée est une vie humaine protégée de la chute d'un bloc ou de l'inhalation de gaz toxique.
+                          </p>
+                        </div>
+                      )}
+
+                      {activeSlide === 6 && (
+                        /* SLIDE 7 : CHASSE AUX ANOMALIES & MAÎTRISE DES RISQUES CRITIQUES */
+                        <div className="space-y-4">
+                          <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-mines">
+                            07. Tableau de Chasse aux Anomalies de Sécurité
                           </h3>
 
                           {/* Quick summaries circles */}
                           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-1">
-                            <div className="bg-slate-50 rounded-2xl p-4 border border-slate-150 flex items-center gap-4 shadow-sm">
-                              <div className="w-12 h-12 rounded-full border-2 border-red-500/30 flex items-center justify-center text-red-605 text-lg font-black font-mono">
+                            <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 flex items-center gap-4 shadow-sm">
+                              <div className="w-12 h-12 rounded-full border-2 border-red-500/30 flex items-center justify-center text-red-600 text-lg font-black font-mono">
                                 {stats.anomaliesCount}
                               </div>
                               <div className="space-y-0.5">
@@ -894,7 +1085,7 @@ export function MonthlyReportsModule() {
                               </div>
                             </div>
 
-                            <div className="bg-slate-50 rounded-2xl p-4 border border-slate-150 flex items-center gap-4 shadow-sm">
+                            <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 flex items-center gap-4 shadow-sm">
                               <div className="w-12 h-12 rounded-full border-2 border-emerald-500/30 flex items-center justify-center text-emerald-600 text-lg font-black font-mono">
                                 {stats.anomaliesResolved}
                               </div>
@@ -906,7 +1097,7 @@ export function MonthlyReportsModule() {
                               </div>
                             </div>
 
-                            <div className="bg-slate-50 rounded-2xl p-4 border border-slate-150 flex items-center gap-4 shadow-sm">
+                            <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 flex items-center gap-4 shadow-sm">
                               <div className="w-12 h-12 rounded-full border-2 border-amber-500/30 flex items-center justify-center text-amber-600 text-lg font-black font-mono">
                                 {stats.anomaliesOpen}
                               </div>
@@ -919,24 +1110,24 @@ export function MonthlyReportsModule() {
 
                           {/* List of critical anomalies in PPT */}
                           <div className="space-y-1.5 pt-1">
-                            <p className="text-[10px] font-black uppercase text-slate-550 tracking-widest ml-1">📋 Tableau Synoptique des fiches d'anomalies critiques :</p>
+                            <p className="text-[10px] font-black uppercase text-slate-500 tracking-widest ml-1">📋 Tableau Synoptique des fiches d'anomalies critiques :</p>
                             
                             {filteredAnomalies.length === 0 ? (
-                              <div className="p-4 bg-emerald-50 border border-emerald-250 text-emerald-800 rounded-xl text-center text-xs font-black uppercase shadow-sm">
+                              <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-center text-xs font-black uppercase shadow-sm">
                                 Aucune anomalie active reportée ce mois. Un au-delà proactif d'excellence !
                               </div>
                             ) : (
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[140px] overflow-y-auto pr-2 custom-scrollbar">
                                 {filteredAnomalies.map((an, idx) => (
-                                  <div key={idx} className="p-3 bg-slate-50 border border-slate-150 rounded-xl flex items-start justify-between text-xs gap-3 shadow-sm">
+                                  <div key={idx} className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-start justify-between text-xs gap-3 shadow-sm">
                                     <div className="space-y-0.5">
-                                      <p className="font-bold text-slate-905 uppercase flex items-center gap-1.5">
+                                      <p className="font-bold text-slate-900 uppercase flex items-center gap-1.5">
                                         <AlertTriangle className="w-3.5 h-3.5 text-mines shrink-0" /> {an.typeRisque || "Anomalie Technique"}
                                       </p>
                                       <p className="text-[9px] text-slate-600 italic font-medium leading-relaxed">"{an.description}"</p>
                                       <p className="text-[8px] font-bold text-slate-500 uppercase">Site : {an.site} • Lieu : {an.localisation} • Action : {an.actionImm || "Sécurisation immédiate"}</p>
                                     </div>
-                                    <span className={`text-[8px] font-black px-2 py-0.5 rounded-full uppercase shrink-0 ${an.statut === 'CLOTURE' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-red-50 text-red-8D0 border border-red-200'}`}>
+                                    <span className={`text-[8px] font-black px-2 py-0.5 rounded-full uppercase shrink-0 ${an.statut === 'CLOTURE' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-red-50 text-red-800 border border-red-200'}`}>
                                       {an.statut === 'CLOTURE' ? 'RÉSOLU' : 'A FAIRE'}
                                     </span>
                                   </div>
@@ -947,11 +1138,11 @@ export function MonthlyReportsModule() {
                         </div>
                       )}
 
-                      {activeSlide === 6 && (
-                        /* SLIDE 7 : VISITES TERRAIN & CONFORMITÉ DES CHANTIERS */
+                      {activeSlide === 7 && (
+                        /* SLIDE 8 : VISITES TERRAIN & CONFORMITÉ DES CHANTIERS */
                         <div className="space-y-4">
                           <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-mines">
-                            07. Audits de Conformité, Visites Sécurité & CAPA
+                            08. Audits de Conformité, Visites Sécurité & CAPA
                           </h3>
 
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
@@ -968,7 +1159,7 @@ export function MonthlyReportsModule() {
                                 <p className="text-[10px] text-slate-600 font-bold leading-relaxed">
                                   Moyenne de nos audits de conformité face au référentiel sécurité {renderTextWithHydroMines("HydroMines")}.
                                 </p>
-                                <div className="flex gap-4 text-[9px] font-black uppercase text-slate-505">
+                                <div className="flex gap-4 text-[9px] font-black uppercase text-slate-500">
                                   <span className="flex items-center gap-1"><CheckCircle className="w-3.5 h-3.5 text-emerald-600" /> Standard cible : 80%</span>
                                 </div>
                               </div>
@@ -1012,17 +1203,17 @@ export function MonthlyReportsModule() {
                             ) : (
                               <div className="max-h-[140px] overflow-y-auto space-y-1.5 pr-2 custom-scrollbar">
                                 {filteredAudits.map((au, idx) => (
-                                  <div key={idx} className="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-155 rounded-xl text-xs gap-4 shadow-sm">
+                                  <div key={idx} className="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs gap-4 shadow-sm">
                                     <div className="flex items-center gap-3">
                                       <span className="p-1 px-2.5 bg-slate-200 text-[9px] font-black tracking-tight text-slate-800 rounded-lg shrink-0">
                                         {au.scoreConformite}% Score
                                       </span>
                                       <div>
-                                        <p className="font-bold text-slate-905 uppercase leading-none">{au.auditeur || "Visite Direction"}</p>
+                                        <p className="font-bold text-slate-900 uppercase leading-none">{au.auditeur || "Visite Direction"}</p>
                                         <p className="text-[9px] text-slate-500 uppercase font-bold mt-1">Site : {au.site} • Secteur : {au.zone} • {au.ecartsConstates || "Zéro écart"}</p>
                                       </div>
                                     </div>
-                                    <span className="text-[8px] font-black bg-emerald-50 text-emerald-800 border border-emerald-150 px-2 py-0.5 rounded-full uppercase font-mono">{au.date}</span>
+                                    <span className="text-[8px] font-black bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full uppercase font-mono">{au.date}</span>
                                   </div>
                                 ))}
                               </div>
@@ -1031,11 +1222,11 @@ export function MonthlyReportsModule() {
                         </div>
                       )}
 
-                      {activeSlide === 7 && (
-                        /* SLIDE 8 : CONCLUSION AND ENGAGEMENT HYDROMINES */
+                      {activeSlide === 8 && (
+                        /* SLIDE 9 : CONCLUSION AND ENGAGEMENT HYDROMINES */
                         <div className="space-y-4">
                           <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-mines">
-                            08. Conclusion & Engagement de la Direction Générale
+                            09. Conclusion & Engagement de la Direction Générale
                           </h3>
                           
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
@@ -1137,7 +1328,7 @@ export function MonthlyReportsModule() {
 
                   {/* Indicators dots for screen positioning */}
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] text-slate-500 font-black font-mono mr-2">Slide {activeSlide + 1} / 7</span>
+                    <span className="text-[10px] text-slate-500 font-black font-mono mr-2">Slide {activeSlide + 1} / 9</span>
                     <button
                       onClick={() => setIsFullscreen(prev => !prev)}
                       className="w-8 h-8 bg-slate-900 hover:bg-slate-850 border border-slate-800 rounded-lg flex items-center justify-center text-slate-400 hover:text-white"
@@ -1179,7 +1370,7 @@ export function MonthlyReportsModule() {
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -15 }}
-            className="bg-white border border-slate-155 p-8 rounded-[2.5rem] shadow-sm space-y-8 print:border-none print:shadow-none print:p-0"
+            className="bg-white border border-slate-200 p-8 rounded-[2.5rem] shadow-sm space-y-8 print:border-none print:shadow-none print:p-0"
           >
             {/* Report Header for print */}
             <div className="flex flex-col md:flex-row justify-between items-start border-b border-slate-200 pb-6 gap-6">
@@ -1197,7 +1388,7 @@ export function MonthlyReportsModule() {
                 </p>
               </div>
 
-              <div className="p-4 bg-slate-50 border border-slate-150 rounded-2xl flex flex-col gap-1 min-w-[180px] print:bg-white print:border-none">
+              <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col gap-1 min-w-[180px] print:bg-white print:border-none">
                 <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none">Code Rapport</span>
                 <span className="text-xs font-black text-slate-800 font-mono tracking-tight leading-none">HM-RevHSE-{selectedMonth}</span>
                 <span className="text-[9px] font-bold text-slate-400 uppercase leading-none mt-2">Période d'Analyse</span>
@@ -1209,20 +1400,20 @@ export function MonthlyReportsModule() {
 
             {/* Quick overview metric widgets block */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center print:grid-cols-4">
-              <div className="p-4 border border-slate-150 bg-slate-50/50 rounded-2xl">
-                <p className="text-[9px] font-black text-slate-450 uppercase tracking-wider leading-none">Taux TF1 (Fréquence)</p>
-                <p className="text-2xl font-black text-slate-850 font-mono tracking-tight my-1">{stats.tf1}</p>
+              <div className="p-4 border border-slate-200 bg-slate-50/50 rounded-2xl">
+                <p className="text-[9px] font-black text-slate-500 uppercase tracking-wider leading-none">Taux TF1 (Fréquence)</p>
+                <p className="text-2xl font-black text-slate-800 font-mono tracking-tight my-1">{stats.tf1}</p>
                 <p className="text-[8px] font-bold text-slate-400 uppercase">Cible : ≤ 2.00</p>
               </div>
 
-              <div className="p-4 border border-slate-150 bg-slate-50/50 rounded-2xl">
-                <p className="text-[9px] font-black text-slate-450 uppercase tracking-wider leading-none">Taux TG (Gravité)</p>
-                <p className="text-2xl font-black text-slate-850 font-mono tracking-tight my-1">{stats.tg}</p>
+              <div className="p-4 border border-slate-200 bg-slate-50/50 rounded-2xl">
+                <p className="text-[9px] font-black text-slate-500 uppercase tracking-wider leading-none">Taux TG (Gravité)</p>
+                <p className="text-2xl font-black text-slate-800 font-mono tracking-tight my-1">{stats.tg}</p>
                 <p className="text-[8px] font-bold text-slate-400 uppercase">Cible : ≤ 0.15</p>
               </div>
 
-              <div className="p-4 border border-slate-150 bg-slate-50/50 rounded-2xl">
-                <p className="text-[9px] font-black text-slate-450 uppercase tracking-wider leading-none">Anomalies Clôturées</p>
+              <div className="p-4 border border-slate-200 bg-slate-50/50 rounded-2xl">
+                <p className="text-[9px] font-black text-slate-500 uppercase tracking-wider leading-none">Anomalies Clôturées</p>
                 <p className="text-2xl font-black text-emerald-600 font-mono tracking-tight my-1">
                   {stats.anomaliesResolved} / {stats.anomaliesCount}
                 </p>
@@ -1231,9 +1422,9 @@ export function MonthlyReportsModule() {
                 </p>
               </div>
 
-              <div className="p-4 border border-slate-150 bg-slate-50/50 rounded-2xl">
-                <p className="text-[9px] font-black text-slate-450 uppercase tracking-wider leading-none">Conformité Moyenne</p>
-                <p className="text-2xl font-black text-slate-850 font-mono tracking-tight my-1">{stats.avgConformity}%</p>
+              <div className="p-4 border border-slate-200 bg-slate-50/50 rounded-2xl">
+                <p className="text-[9px] font-black text-slate-500 uppercase tracking-wider leading-none">Conformité Moyenne</p>
+                <p className="text-2xl font-black text-slate-800 font-mono tracking-tight my-1">{stats.avgConformity}%</p>
                 <p className="text-[8px] font-bold text-emerald-600 uppercase">Respect conforme HSE</p>
               </div>
             </div>
@@ -1314,7 +1505,7 @@ export function MonthlyReportsModule() {
                         <td className="p-3 text-slate-700">{an.actionImm || "Mise en sécurité immédiate"}</td>
                         <td className="p-3">
                           <span className={`px-2 py-0.5 rounded text-[8px] font-black uppercase ${an.statut === 'CLOTURE' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
-                            {an.statut || "OUVERT"}
+                            {an.statut}
                           </span>
                         </td>
                       </tr>
@@ -1325,10 +1516,10 @@ export function MonthlyReportsModule() {
             </div>
 
             {/* Print Section 3 : Audits & Toolbox Meetings */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 print:grid-cols-2 pt-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 print:grid-cols-2">
               {/* Box 1 : Causeries et Sensibilisations */}
               <div className="space-y-3">
-                <h4 className="text-[10px] font-black uppercase text-slate-800 tracking-wider border-b border-slate-250 pb-1 flex items-center gap-1.5">
+                <h4 className="text-[10px] font-black uppercase text-slate-800 tracking-wider border-b border-slate-200 pb-1 flex items-center gap-1.5">
                   🛡️ Sensibilisations et Toolbox Meetings
                 </h4>
                 {filteredSensibilisations.length === 0 ? (
@@ -1336,13 +1527,13 @@ export function MonthlyReportsModule() {
                 ) : (
                   <div className="space-y-2">
                     {filteredSensibilisations.map((se, i) => (
-                      <div key={i} className="p-3 border border-slate-150 rounded-xl bg-slate-50/30 text-[11px] font-bold">
+                      <div key={i} className="p-3 border border-slate-200 rounded-xl bg-slate-50/30 text-[11px] font-bold">
                         <div className="flex justify-between items-center text-[10px] text-slate-500 uppercase font-black">
                           <span>{se.animateur || "Superviseur HSE"} ({se.site})</span>
                           <span>{se.date}</span>
                         </div>
                         <p className="text-slate-800 mt-1 uppercase">Thème : {se.themeName || "Dialogue d'échange sécurité"}</p>
-                        <p className="text-[10px] text-slate-505 font-bold leading-normal mt-0.5">Participants enregistrés : {se.participantsCount || se.quiz?.length || 10} opérateurs miniers.</p>
+                        <p className="text-[10px] text-slate-500 font-bold leading-normal mt-0.5">Participants enregistrés : {se.participantsCount || se.quiz?.length || 10} opérateurs miniers.</p>
                       </div>
                     ))}
                   </div>
@@ -1351,7 +1542,7 @@ export function MonthlyReportsModule() {
 
               {/* Box 2 : Visites et Plan d'Action */}
               <div className="space-y-3">
-                <h4 className="text-[10px] font-black uppercase text-slate-800 tracking-wider border-b border-slate-250 pb-1 flex items-center gap-1.5">
+                <h4 className="text-[10px] font-black uppercase text-slate-800 tracking-wider border-b border-slate-200 pb-1 flex items-center gap-1.5">
                   📝 Score de Conformité et Visite Terrain
                 </h4>
                 {filteredAudits.length === 0 ? (
@@ -1359,13 +1550,13 @@ export function MonthlyReportsModule() {
                 ) : (
                   <div className="space-y-2">
                     {filteredAudits.map((au, i) => (
-                      <div key={i} className="p-3 border border-slate-150 rounded-xl bg-slate-50/30 text-[11px] font-bold">
-                        <div className="flex justify-between items-center text-[10px] text-slate-505 uppercase font-black">
+                      <div key={i} className="p-3 border border-slate-200 rounded-xl bg-slate-50/30 text-[11px] font-bold">
+                        <div className="flex justify-between items-center text-[10px] text-slate-500 uppercase font-black">
                           <span>Auditeur : {au.auditeur}</span>
                           <span className="text-slate-700 bg-slate-200 px-1.5 py-0.5 rounded">{au.scoreConformite}% Conformité</span>
                         </div>
                         <p className="text-slate-800 mt-1 uppercase">Chantier : MINE DE {au.site} ({au.zone})</p>
-                        <p className="text-[10px] text-slate-505 font-bold mt-0.5">Observations : {au.ecartsConstates || "Zéro écart constaté."}</p>
+                        <p className="text-[10px] text-slate-500 font-bold mt-0.5">Observations : {au.ecartsConstates || "Zéro écart constaté."}</p>
                       </div>
                     ))}
                   </div>
@@ -1374,11 +1565,11 @@ export function MonthlyReportsModule() {
             </div>
 
             {/* Print Section 4 : Expert Senior IA Audit Proposal Report */}
-            <div className="p-6 bg-slate-50 rounded-3xl border border-slate-150 space-y-3 print:bg-white">
+            <div className="p-6 bg-slate-50 rounded-3xl border border-slate-200 space-y-3 print:bg-white">
               <h3 className="text-xs font-black uppercase text-slate-800 tracking-wider flex items-center gap-1 pb-1">
                 <Sparkles className="w-4 h-4 text-amber-500 shrink-0" /> RAPPORT DES SUGGESTIONS DE MODIFICATIONS DE L'EXPERT HSE SENIOR
               </h3>
-              <p className="text-[10px] text-slate-550 leading-relaxed font-bold">
+              <p className="text-[10px] text-slate-500 leading-relaxed font-bold">
                 Ci-dessous, les corrections systémiques validées par notre Direction HSE et l'Expert Senior d'{renderTextWithHydroMines("HydroMines")} pour éliminer les causes profondes d'incidents :
               </p>
               
@@ -1414,12 +1605,18 @@ export function MonthlyReportsModule() {
             </div>
 
             {/* Print trigger CTA */}
-            <div className="flex justify-end print:hidden">
+            <div className="flex justify-end gap-3 print:hidden">
               <button
                 onClick={triggerPrintReport}
-                className="flex items-center gap-1.5 px-6 py-4 bg-mines text-white rounded-2xl text-[10px] font-black uppercase tracking-wider outline-none active:scale-95 transition-all shadow-md hover:bg-rose-600"
+                className="flex items-center gap-1.5 px-6 py-4 bg-slate-900 text-white rounded-2xl text-[10px] font-black uppercase tracking-wider outline-none active:scale-95 transition-all shadow-md hover:bg-slate-800"
               >
                 <Download className="w-4 h-4" /> Lancer l'Impression Physique (.PDF / Papier)
+              </button>
+              <button
+                onClick={triggerExportPPTX}
+                className="flex items-center gap-1.5 px-6 py-4 bg-mines text-white rounded-2xl text-[10px] font-black uppercase tracking-wider outline-none active:scale-95 transition-all shadow-md hover:bg-rose-650"
+              >
+                <FileSpreadsheet className="w-4 h-4" /> Télécharger Diaporama (.PPTX)
               </button>
             </div>
           </motion.div>

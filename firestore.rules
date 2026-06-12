@@ -104,5 +104,9 @@ service cloud.firestore {
       allow create, update: if isSignedIn() && canAccessSite(incoming().site);
       allow delete: if isAdmin();
     }
+
+    match /audit_schedules/{id} {
+      allow read, write: if isSignedIn();
+    }
   }
 }

@@ -29,8 +29,12 @@ export interface PlanAction {
   delai: string;
   statut: 'A FAIRE' | 'EN COURS' | 'TERMINE';
   originId: string;
-  originType: 'INCIDENT' | 'AVERTISSEMENT' | 'AUDIT' | 'ANOMALIE';
+  originType: 'INCIDENT' | 'AVERTISSEMENT' | 'AUDIT' | 'ANOMALIE' | 'MANUEL' | 'VGP';
   site: Site;
+  commentaireCloture?: string;
+  cloturePar?: string;
+  clotureDate?: string;
+  createdAt?: string;
 }
 
 export interface AuditSection {
@@ -134,6 +138,12 @@ export interface Evenement {
   estLTA: boolean;
   joursPerdus?: number;
   planAction?: PlanAction;
+  typeLesion?: string;
+  partieCorps?: string;
+  ishikawaMatiere?: string;
+  ishikawaMateriel?: string;
+  ishikawaMilieu?: string;
+  ishikawaMethode?: string;
   synced: boolean;
   history?: EvenementLog[];
   createdAt?: string;
@@ -343,4 +353,14 @@ export interface VLEP {
   vlep_mgm3: number;
   effetsSante: string;
   referenceReglementaire: string;
+}
+
+export interface PlannedDay {
+  id: string; // e.g., 'monday', 'tuesday' or 'Lundi', 'Mardi'
+  dayName: string; // "Lundi", "Mardi", ...
+  site: Site | 'PARC_HYDROMINES' | 'PAS_DE_VISITE';
+  secteur?: string;
+  customZone?: string;
+  note?: string;
+  synced?: boolean;
 }

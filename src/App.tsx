@@ -69,6 +69,7 @@ import {
   Moon,
   Sun,
   Trophy,
+  Sliders,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -123,6 +124,7 @@ import {
   ChecklistItemConfig,
   AuditPointage,
   PointageExplanation,
+  PlannedDay,
 } from "./types";
 import { LAWS_DATA } from "./constants/laws";
 import { VLEP_DATA } from "./constants/vlep";
@@ -232,6 +234,7 @@ const ZONES = [
 
 export default function App() {
   const [activeTab, setActiveTab] = useState("home");
+  const [workforceSearch, setWorkforceSearch] = useState("");
   const [teslaMode, setTeslaMode] = useState(
     () => localStorage.getItem("teslaMode") === "true",
   );
@@ -704,11 +707,18 @@ export default function App() {
                 currentTab={activeTab === "field-hub" ? "anomaly" : activeTab}
                 onTabChange={setActiveTab}
                 renderModule={(tab) => {
-                  if (tab === "anomaly") return <AnomalyModule />;
+                  if (tab === "anomaly") return <AnomalyModule onTabChange={setActiveTab} />;
                   if (tab === "event") return <EvenementModule />;
                   if (tab === "capa") return <CAPAModule />;
                   if (tab === "vgp") return <VGPModule />;
-                  if (tab === "warnings") return <AvertissementModule />;
+                  if (tab === "warnings") return (
+                    <AvertissementModule
+                      onViewWorkforce={(name) => {
+                        setWorkforceSearch(name);
+                        setActiveTab("workforce");
+                      }}
+                    />
+                  );
                   return null;
                 }}
               />
@@ -721,11 +731,18 @@ export default function App() {
                 currentTab={activeTab}
                 onTabChange={setActiveTab}
                 renderModule={(tab) => {
-                  if (tab === "anomaly") return <AnomalyModule />;
+                  if (tab === "anomaly") return <AnomalyModule onTabChange={setActiveTab} />;
                   if (tab === "event") return <EvenementModule />;
                   if (tab === "capa") return <CAPAModule />;
                   if (tab === "vgp") return <VGPModule />;
-                  if (tab === "warnings") return <AvertissementModule />;
+                  if (tab === "warnings") return (
+                    <AvertissementModule
+                      onViewWorkforce={(name) => {
+                        setWorkforceSearch(name);
+                        setActiveTab("workforce");
+                      }}
+                    />
+                  );
                   return null;
                 }}
               />
@@ -737,7 +754,12 @@ export default function App() {
             {activeTab === "monthly-reports" && (
               <MonthlyReportsModule />
             )}
-            {activeTab === "workforce" && <WorkforceModule />}
+            {activeTab === "workforce" && (
+              <WorkforceModule
+                initialSearch={workforceSearch}
+                onClearSearch={() => setWorkforceSearch("")}
+              />
+            )}
             {activeTab === "score-securite" && <ScoreSecuriteModule />}
             {activeTab === "settings" && (
               <SettingsModule
@@ -1009,8 +1031,6 @@ function SidebarNavItem({
   );
 }
 
-// --- NEW MODULES ---
-
 function CAPAModule() {
   const [actions, setActions] = useState(db.getPlanActions());
   const [filter, setFilter] = useState<"TOUS" | "A FAIRE" | "EN COURS" | "TERMINE">("TOUS");
@@ -1018,19 +1038,207 @@ function CAPAModule() {
   const [sourceFilter, setSourceFilter] = useState<string>("TOUS");
   const [searchQuery, setSearchQuery] = useState("");
 
+  // States for requested improvements
+  // 1. Manual Creation State
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [newDesc, setNewDesc] = useState("");
+  const [newResp, setNewResp] = useState("");
+  const [newDelai, setNewDelai] = useState("");
+  const [newSite, setNewSite] = useState<Site>("SMI");
+
+  // 2. Proof of Closure State
+  const [showClosureModal, setShowClosureModal] = useState(false);
+  const [closingActionId, setClosingActionId] = useState<string | null>(null);
+  const [closureComment, setClosureComment] = useState("");
+  const [closureError, setClosureError] = useState("");
+
+  // General Notification System
+  const [notification, setNotification] = useState<{
+    show: boolean;
+    message: string;
+    type: "success" | "warning" | "error";
+  }>({ show: false, message: "", type: "success" });
+
+  const user = db.getCurrentUser();
   const refresh = () => setActions(db.getPlanActions());
 
-  const rotateStatus = (id: string, current: string) => {
-    let next: "A FAIRE" | "EN COURS" | "TERMINE" = "A FAIRE";
-    if (current === "A FAIRE") next = "EN COURS";
-    else if (current === "EN COURS") next = "TERMINE";
-    else next = "A FAIRE";
+  // Auto close notification after 6s
+  useEffect(() => {
+    if (notification.show) {
+      const timer = setTimeout(() => {
+        setNotification(prev => ({ ...prev, show: false }));
+      }, 6000);
+      return () => clearTimeout(timer);
+    }
+  }, [notification.show]);
 
-    db.updatePlanAction(id, { statut: next });
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  const getDaysDifference = (today: string, delai: string) => {
+    if (!delai) return 0;
+    const t = new Date(today);
+    const d = new Date(delai);
+    t.setHours(0, 0, 0, 0);
+    d.setHours(0, 0, 0, 0);
+    const diffTime = t.getTime() - d.getTime();
+    return Math.floor(diffTime / (1000 * 60 * 60 * 24));
+  };
+
+  // 3. Status rotation click wrapper with backward blocking
+  const handleStatusChangeClick = (a: PlanAction) => {
+    if (a.statut === "TERMINE") {
+      // Trying to move backward from Closed -> Admin check
+      if (user.role !== "ADMIN_HSE") {
+        setNotification({
+          show: true,
+          message: "🔒 Action Clôturée : Seul un Administrateur HSE (ADMIN) possède les permissions requises pour annuler la clôture d'une action.",
+          type: "error"
+        });
+        return;
+      }
+      // ADMIN is allowed to reopen
+      db.updatePlanAction(a.id, {
+        statut: "A FAIRE",
+        commentaireCloture: "",
+        cloturePar: "",
+        clotureDate: ""
+      });
+      setNotification({
+        show: true,
+        message: "L'administrateur a réouvert l'action avec succès.",
+        type: "success"
+      });
+      refresh();
+    } else if (a.statut === "A FAIRE") {
+      db.updatePlanAction(a.id, { statut: "EN COURS" });
+      refresh();
+    } else if (a.statut === "EN COURS") {
+      // Must prompt for closure proof written comment
+      setClosingActionId(a.id);
+      setClosureComment("");
+      setClosureError("");
+      setShowClosureModal(true);
+    }
+  };
+
+  // 1. Manual Creation Handler
+  const handleCreateCAPA = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newDesc.trim()) {
+      setNotification({ show: true, message: "La description de l'action est obligatoire.", type: "error" });
+      return;
+    }
+    if (!newResp.trim()) {
+      setNotification({ show: true, message: "Le responsable désigné est obligatoire.", type: "error" });
+      return;
+    }
+    if (!newDelai) {
+      setNotification({ show: true, message: "L'échéance de délai est obligatoire.", type: "error" });
+      return;
+    }
+
+    const newAction: PlanAction = {
+      id: crypto.randomUUID(),
+      description: newDesc.trim(),
+      responsable: newResp.trim(),
+      delai: newDelai,
+      statut: "A FAIRE",
+      originId: crypto.randomUUID(),
+      originType: "MANUEL",
+      site: newSite,
+      commentaireCloture: "",
+      cloturePar: "",
+      clotureDate: "",
+      createdAt: todayStr
+    };
+
+    await db.addPlanAction(newAction);
+    setNewDesc("");
+    setNewResp("");
+    setNewDelai("");
+    setShowCreateModal(false);
+    setNotification({
+      show: true,
+      message: "Action corrective (CAPA) manuelle créée avec succès dans le registre centralisé !",
+      type: "success"
+    });
     refresh();
   };
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  // 2. Closure Written Comment Submit Handler
+  const handleClosureSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!closureComment.trim() || closureComment.trim().length < 5) {
+      setClosureError("Une preuve de clôture avec un commentaire écrit d'au moins 5 caractères est obligatoire pour fermer l'action.");
+      return;
+    }
+
+    if (closingActionId) {
+      await db.updatePlanAction(closingActionId, {
+        statut: "TERMINE",
+        commentaireCloture: closureComment.trim(),
+        cloturePar: user.name,
+        clotureDate: todayStr
+      });
+
+      setNotification({
+        show: true,
+        message: "Action validée et clôturée avec succès avec preuve écrite !",
+        type: "success"
+      });
+
+      setShowClosureModal(false);
+      setClosingActionId(null);
+      setClosureComment("");
+      refresh();
+    }
+  };
+
+  // 5. CSV Export Utility
+  const handleExportCSV = () => {
+    const headers = [
+      "ID",
+      "Source d'Origine",
+      "Site",
+      "Qualité / Description Action",
+      "Responsable Désigné",
+      "Echéance Fixée",
+      "Statut Actuel",
+      "Preuve écrite Clôture",
+      "Clôturé Par (Validateur)",
+      "Date Clôture"
+    ];
+
+    const rows = filtered.map(a => [
+      a.id,
+      a.originType === "MANUEL" ? "CONSIGNATION DIRECTE" : a.originType,
+      a.site,
+      `"${a.description.replace(/"/g, '""')}"`,
+      `"${a.responsable.replace(/"/g, '""')}"`,
+      a.delai || "N/C",
+      a.statut,
+      a.commentaireCloture ? `"${a.commentaireCloture.replace(/"/g, '""')}"` : "N/A",
+      a.cloturePar || "N/A",
+      a.clotureDate || "N/A"
+    ]);
+
+    const csvContent = "data:text/csv;charset=utf-8,\uFEFF"
+      + [headers.join(","), ...rows.map(e => e.join(","))].join("\n");
+
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", `EXPORT_PLAN_ACTIONS_CAPA_HYDROMINES_${todayStr}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    setNotification({
+      show: true,
+      message: "Exportation du registre CAPA au format Excel/CSV complétée.",
+      type: "success"
+    });
+  };
 
   // Stats on total actions database
   const total = actions.length;
@@ -1040,6 +1248,13 @@ function CAPAModule() {
   const overdue = actions.filter(
     (a) => a.statut !== "TERMINE" && a.delai && a.delai < todayStr
   ).length;
+  
+  // 4. Escalated delays > 7 days
+  const escalatedActions = actions.filter(
+    (a) => a.statut !== "TERMINE" && a.delai && getDaysDifference(todayStr, a.delai) > 7
+  );
+  const escalatedCount = escalatedActions.length;
+
   const rate = total > 0 ? Math.round((termine / total) * 100) : 100;
 
   // Filter actions safely
@@ -1050,7 +1265,8 @@ function CAPAModule() {
       sourceFilter === "TOUS" ||
       (sourceFilter === "INCIDENT" && a.originType === "INCIDENT") ||
       (sourceFilter === "ANOMALIE" && a.originType === "ANOMALIE") ||
-      (sourceFilter === "AVERTISSEMENT" && a.originType === "AVERTISSEMENT");
+      (sourceFilter === "AVERTISSEMENT" && a.originType === "AVERTISSEMENT") ||
+      (sourceFilter === "MANUEL" && a.originType === "MANUEL");
 
     const matchSearch =
       searchQuery === "" ||
@@ -1062,20 +1278,94 @@ function CAPAModule() {
 
   return (
     <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
+      {/* Dynamic Popups/Notifications Banner */}
+      <AnimatePresence>
+        {notification.show && (
+          <motion.div
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className={`fixed top-4 right-4 z-50 p-4 rounded-2xl shadow-xl border flex items-center gap-3 max-w-sm md:max-w-md ${
+              notification.type === "error"
+                ? "bg-rose-50 border-rose-200 text-rose-800"
+                : notification.type === "warning"
+                  ? "bg-amber-50 border-amber-200 text-amber-800"
+                  : "bg-emerald-50 border-emerald-200 text-emerald-800"
+            }`}
+          >
+            {notification.type === "error" ? (
+              <ShieldAlert className="w-5 h-5 shrink-0" />
+            ) : notification.type === "warning" ? (
+              <AlertTriangle className="w-5 h-5 shrink-0" />
+            ) : (
+              <CheckCircle className="w-5 h-5 shrink-0" />
+            )}
+            <p className="text-xs font-black uppercase tracking-tight leading-relaxed">
+              {notification.message}
+            </p>
+            <button
+              onClick={() => setNotification(p => ({ ...p, show: false }))}
+              className="text-[10px] font-black uppercase hover:opacity-75 shrink-0 ml-auto pl-2"
+            >
+              Fermer
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* En-tête */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
           <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase leading-none">
             Plan d'Actions CAPA
           </h2>
           <p className="text-xs text-gray-500 font-bold uppercase tracking-wider">
-            Corrective and Preventive Actions Portal
+            Corrective and Preventive Actions Portal • Niveau d'accès : {user.role} ({user.name})
           </p>
         </div>
-        <div className="w-14 h-14 bg-slate-900 border border-slate-800 text-white rounded-3xl flex items-center justify-center font-black shadow-xl">
-          {filtered.length}
+
+        {/* Action Buttons: Manual Creation & CSV Export */}
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            onClick={() => {
+              setNewDesc("");
+              setNewResp("");
+              setNewDelai("");
+              setShowCreateModal(true);
+            }}
+            className="bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[10px] uppercase tracking-widest px-4 py-3 rounded-2xl shadow-md transition-all flex items-center gap-1.5"
+          >
+            <Plus className="w-4 h-4" /> Consigner action CAPA
+          </button>
+
+          <button
+            onClick={handleExportCSV}
+            className="bg-slate-900 hover:bg-slate-800 text-white font-black text-[10px] uppercase tracking-widest px-4 py-3 rounded-2xl shadow-md transition-all flex items-center gap-1.5 border border-slate-800"
+          >
+            <FileDown className="w-4 h-4" /> Exporter CSV
+          </button>
         </div>
       </div>
+
+      {/* 4. Escalade Retard +7J (Notification visible à l'ADMIN) */}
+      {user.role === "ADMIN_HSE" && escalatedCount > 0 && (
+        <div className="bg-gradient-to-r from-red-650 to-rose-700 text-white p-5 rounded-[2rem] border border-red-500/30 shadow-lg relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-4 animate-pulse">
+          <div className="space-y-1 relative z-10">
+            <span className="text-[8px] font-black uppercase tracking-[0.2em] bg-white/20 text-white px-2.5 py-1 rounded-full border border-white/10">
+              🚨 Escalade Retard Critique (+7 Jours) des Actions Terrain
+            </span>
+            <h3 className="text-sm font-black uppercase tracking-tight pt-1">
+              Rapport d'infraction : {escalatedCount} action(s) CAPA en surcharge de délai dépassée depuis plus d'une semaine !
+            </h3>
+            <p className="text-[10px] text-red-100 font-bold max-w-2xl leading-normal">
+              Les actions ci-dessous requièrent une intervention managériale immédiate avec les chefs de chantier concernés pour rétablir la conformité et supprimer tout risque résiduel.
+            </p>
+          </div>
+          <div className="font-extrabold font-mono text-3xl md:text-5xl tracking-tighter shrink-0 bg-black/20 px-5 py-2.5 rounded-2xl">
+            +{escalatedCount} Action(s)
+          </div>
+        </div>
+      )}
 
       {/* Guide de Traçabilité des actions */}
       <div className="bg-white p-6 rounded-[2.5rem] border border-gray-100 shadow-sm space-y-4">
@@ -1090,7 +1380,7 @@ function CAPAModule() {
         <p className="text-xs text-gray-600 leading-relaxed">
           Le plan d'actions centralisé (CAPA) d'HydroMines extrait automatiquement ses données en temps réel depuis les différents modules HSE du Registre Terrain :
         </p>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
+         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-2">
           <div className="p-4 bg-red-50/50 rounded-2xl border border-red-100/50">
             <span className="text-[8px] font-black uppercase text-red-600 tracking-widest block mb-1">🚨 Flash Accidents</span>
             <p className="text-[10px] text-gray-600 leading-normal">Actions consignées immédiatement après un dysfonctionnement matériel ou incident humain.</p>
@@ -1103,10 +1393,14 @@ function CAPAModule() {
             <span className="text-[8px] font-black uppercase text-orange-600 tracking-widest block mb-1">⚠️ Rappels à l'ordre</span>
             <p className="text-[10px] text-gray-600 leading-normal">Suivi disciplinaire et avertissements suite à des comportements à risques constatés.</p>
           </div>
+          <div className="p-4 bg-emerald-50/50 rounded-2xl border border-emerald-100/50">
+            <span className="text-[8px] font-black uppercase text-emerald-600 tracking-widest block mb-1">🛠️ Consignations Directes</span>
+            <p className="text-[10px] text-gray-600 leading-normal">Améliorations directes et CAPA manuelles prescrites par l'encadrement supérieur.</p>
+          </div>
         </div>
       </div>
 
-      {/* Tableau de bord - Indicateurs Clés de Performance (Statistiques) */}
+      {/* Tableau de bord - Indicateurs Clés de Performance */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <div className="bg-white p-5 rounded-[2rem] border border-gray-100 shadow-sm flex flex-col justify-between">
           <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest">Total Actions</span>
@@ -1225,6 +1519,7 @@ function CAPAModule() {
               <option value="INCIDENT">INCIDENTS & FLASH ACCIDENTS</option>
               <option value="ANOMALIE">ANOMALIES CONSTATÉES</option>
               <option value="AVERTISSEMENT">RAPPELS À L'ORDRE</option>
+              <option value="MANUEL">CONSIGNATIONS MANUELLES DIRECTES</option>
             </select>
           </div>
         </div>
@@ -1242,16 +1537,25 @@ function CAPAModule() {
         ) : (
           filtered.map((a) => {
             const isExceeded = a.statut !== "TERMINE" && a.delai && a.delai < todayStr;
+            const delayDays = a.delai ? getDaysDifference(todayStr, a.delai) : 0;
+            const isEscalated = a.statut !== "TERMINE" && delayDays > 7;
+
             return (
               <motion.div
                 key={a.id}
                 layout
-                className={`bg-white p-6 rounded-[2.5rem] shadow-sm border relative overflow-hidden group transition-all duration-300 ${isExceeded ? "border-rose-200 bg-rose-50/10 shadow-rose-100/50" : "border-gray-100"}`}
+                className={`bg-white p-6 rounded-[2.5rem] shadow-sm border relative overflow-hidden group transition-all duration-300 ${
+                  isEscalated 
+                    ? "border-red-400 bg-red-50/10 shadow-red-200/50 ring-2 ring-red-500/20" 
+                    : isExceeded 
+                      ? "border-rose-200 bg-rose-50/10 shadow-rose-100/50" 
+                      : "border-gray-100"
+                }`}
               >
-                {/* Filigrane d'Avertissement si En Retard */}
-                {isExceeded && (
+                {/* Filigrane d'Avertissement si En Retard / Escaladé */}
+                {(isExceeded || isEscalated) && (
                   <div className="absolute top-0 right-0 p-8 opacity-[0.03] pointer-events-none">
-                    <AlertTriangle className="w-24 h-24 text-rose-600" />
+                    <AlertTriangle className="w-24 h-24 text-rose-600 animate-pulse" />
                   </div>
                 )}
 
@@ -1264,17 +1568,24 @@ function CAPAModule() {
                             ? "bg-red-50 text-red-600 border border-red-100"
                             : a.originType === "ANOMALIE"
                               ? "bg-blue-50 text-blue-600 border border-blue-100"
-                              : "bg-orange-50 text-orange-600 border border-orange-100"
+                              : a.originType === "AVERTISSEMENT"
+                                ? "bg-orange-50 text-orange-600 border border-orange-100"
+                                : "bg-emerald-50 text-emerald-600 border border-emerald-100"
                         }`}
                       >
-                        {a.originType === "INCIDENT" ? "FLASH ACCIDENT" : a.originType} • {a.site}
+                        {a.originType === "INCIDENT" ? "FLASH ACCIDENT" : a.originType === "MANUEL" ? "CONSIGNATION DIRECTE" : a.originType} • {a.site}
                       </span>
 
-                      {isExceeded && (
-                        <span className="text-[8px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest bg-rose-500 text-white animate-pulse">
-                          ⚠️ EN retard / Échéance dépassée
+                      {/* Overdue/Escalation Badges */}
+                      {isEscalated ? (
+                        <span className="text-[8px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest bg-red-650 text-white animate-pulse flex items-center gap-1 shrink-0">
+                          ⚙️ ESCALADE RETARD CRITIQUE (+{delayDays} jours)
                         </span>
-                      )}
+                      ) : isExceeded ? (
+                        <span className="text-[8px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest bg-amber-500 text-white animate-pulse flex items-center gap-1 shrink-0">
+                          ⚠️ EN Retard ({delayDays} jours)
+                        </span>
+                      ) : null}
                     </div>
 
                     <h4 className="text-sm font-black text-gray-800 leading-tight pt-1">
@@ -1282,27 +1593,49 @@ function CAPAModule() {
                     </h4>
                   </div>
 
-                  {/* Bouton de Changement Rapide d'État */}
+                  {/* 3. Bouton de Changement Rapide d'État with protection */}
                   <button
-                    onClick={() => rotateStatus(a.id, a.statut)}
-                    className={`p-3 rounded-xl transition-all shadow-sm ${
+                    onClick={() => handleStatusChangeClick(a)}
+                    className={`p-3 rounded-xl transition-all shadow-sm flex items-center justify-center ${
                       a.statut === "TERMINE"
                         ? "bg-emerald-500 text-white hover:bg-emerald-600"
                         : a.statut === "EN COURS"
                           ? "bg-amber-500 text-white animate-pulse hover:bg-amber-600"
                           : "bg-slate-100 text-slate-400 hover:bg-slate-200"
                     }`}
-                    title="Cliquer pour faire pivoter le statut de l'action"
+                    title={
+                      a.statut === "TERMINE"
+                        ? "Action Clôturée (Verrouillée. Double-clic par Admin requis pour réouvrir)"
+                        : "Cliquer pour incrémenter l'état"
+                    }
                   >
                     {a.statut === "TERMINE" ? (
-                      <CheckCircle className="w-5 h-5" />
+                      <div className="flex items-center gap-1">
+                        {user.role !== "ADMIN_HSE" && <Lock className="w-3 h-3 text-emerald-100 shrink-0" />}
+                        <CheckCircle className="w-5 h-5 shrink-0" />
+                      </div>
                     ) : a.statut === "EN COURS" ? (
-                      <Activity className="w-5 h-5" />
+                      <Activity className="w-5 h-5 shrink-0" />
                     ) : (
-                      <Clock className="w-5 h-5" />
+                      <Clock className="w-5 h-5 shrink-0" />
                     )}
                   </button>
                 </div>
+
+                {/* Show Proof of closure details if terminee */}
+                {a.statut === "TERMINE" && a.commentaireCloture && (
+                  <div className="bg-emerald-50/50 border border-emerald-100 p-4 rounded-2xl my-3 text-emerald-800 space-y-1">
+                    <p className="text-[9px] font-black uppercase tracking-wider flex items-center gap-1.5 leading-none">
+                      ✅ PREUVE DE CLÔTURE SÉCURISÉE (COMMENTAIRE OBLIGATOIRE ENREGISTRÉ)
+                    </p>
+                    <p className="text-xs italic font-medium">
+                      "{a.commentaireCloture}"
+                    </p>
+                    <div className="text-[8px] font-black uppercase text-emerald-600/80 pt-1 leading-none">
+                      Validateur : {a.cloturePar || "HSE Expert"} • Date de clôture : {a.clotureDate || a.delai}
+                    </div>
+                  </div>
+                )}
 
                 {/* Détails complémentaires */}
                 <div className="flex items-center justify-between pt-4 border-t border-gray-50 flex-wrap gap-3">
@@ -1345,6 +1678,194 @@ function CAPAModule() {
           })
         )}
       </div>
+
+      {/* Modal 1: Mandatory Proof of Closure Written Comment */}
+      {showClosureModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <motion.div
+            initial={{ scale: 0.95, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="bg-white rounded-[2.5rem] border border-slate-100 max-w-lg w-full overflow-hidden shadow-2xl p-6 space-y-6"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
+                  <CheckCircle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-slate-850 uppercase tracking-tight">
+                    Preuve de Clôture Obligatoire
+                  </h3>
+                  <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">
+                    Commentaire écrit exigé conforme aux normes HSE
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowClosureModal(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <XCircle className="w-6 h-6" />
+              </button>
+            </div>
+
+            <form onSubmit={handleClosureSubmit} className="space-y-4">
+              <div className="space-y-1">
+                <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
+                  Saisir la preuve écrite des mesures correctives appliquées (Min. 5 caract.)
+                </label>
+                <textarea
+                  required
+                  placeholder="ex: Les roches instables ont été purgées et un ancrage d'appoint de 3m a été installé par l'équipe de soutènement..."
+                  className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs font-semibold h-28 text-slate-800 placeholder:text-slate-350 focus:ring-1 focus:ring-emerald-500"
+                  value={closureComment}
+                  onChange={(e) => {
+                    setClosureComment(e.target.value);
+                    if (closureError) setClosureError("");
+                  }}
+                />
+                {closureError && (
+                  <p className="text-[9px] font-extrabold text-rose-650 ml-1 uppercase">
+                    ❌ {closureError}
+                  </p>
+                )}
+              </div>
+
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 text-[10px] text-slate-550 space-y-1">
+                <span className="font-extrabold text-slate-700 block uppercase tracking-wide">🔍 Signature numérique de l'action</span>
+                En validant, l'action sera datée au <span className="font-bold text-slate-800 font-mono">{todayStr}</span> au nom de l'agent <span className="font-bold text-slate-800">{user.name}</span>.
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowClosureModal(false)}
+                  className="px-5 py-3 rounded-xl border border-slate-200 text-xs font-black text-slate-500 hover:bg-slate-50 uppercase tracking-wider"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-3 rounded-xl bg-emerald-600 text-white text-xs font-black hover:bg-emerald-500 hover:shadow-lg transition-all uppercase tracking-wider"
+                >
+                  Confirmer la Clôture ✅
+                </button>
+              </div>
+            </form>
+          </motion.div>
+        </div>
+      )}
+
+      {/* Modal 2: Manual Direct CAPA Creation Modal */}
+      {showCreateModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <motion.div
+            initial={{ scale: 0.95, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="bg-white rounded-[2.5rem] border border-slate-100 max-w-lg w-full overflow-hidden shadow-2xl p-6 space-y-6"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
+                  <Plus className="w-5 h-5 animate-pulse" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-slate-850 uppercase tracking-tight">
+                    Consignation d'action CAPA Directe
+                  </h3>
+                  <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">
+                    Création manuelle hors anomalies/incident
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowCreateModal(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <XCircle className="w-6 h-6" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateCAPA} className="space-y-4">
+              {/* Site Selection */}
+              <div className="space-y-1">
+                <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
+                  Site hydroMines concerné
+                </label>
+                <select
+                  value={newSite}
+                  onChange={(e) => setNewSite(e.target.value as Site)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-700"
+                >
+                  {SITES.map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Description */}
+              <div className="space-y-1">
+                <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
+                  Description de l'action corrective / préventive prescrite
+                </label>
+                <textarea
+                  required
+                  placeholder="ex: Installer des grilles de protection latérales sur la section perforatrice..."
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold h-20 text-slate-850 placeholder:text-slate-350 focus:ring-1 focus:ring-emerald-500"
+                  value={newDesc}
+                  onChange={(e) => setNewDesc(e.target.value)}
+                />
+              </div>
+
+              {/* Responsable & Echéance Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
+                    Responsable désigné
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="ex: Chef Électricien / Ouzri"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 placeholder:text-slate-350"
+                    value={newResp}
+                    onChange={(e) => setNewResp(e.target.value)}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
+                    Date d'échéance (Délai de résolution)
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-800"
+                    value={newDelai}
+                    onChange={(e) => setNewDelai(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateModal(false)}
+                  className="px-5 py-3 rounded-xl border border-slate-200 text-xs font-black text-slate-500 hover:bg-slate-50 uppercase tracking-wider"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-3 rounded-xl bg-slate-900 text-white text-xs font-black hover:bg-slate-800 hover:shadow-lg transition-all uppercase tracking-wider"
+                >
+                  Ajouter au Registre 🛠️
+                </button>
+              </div>
+            </form>
+          </motion.div>
+        </div>
+      )}
     </div>
   );
 }
@@ -1376,7 +1897,15 @@ function AuditModule({
     type: "success" | "info" | "error";
   }>({ show: false, message: "", type: "success" });
 
-  const refresh = () => setAudits(db.getAudits());
+  const [plannedDays, setPlannedDays] = useState<PlannedDay[]>(db.getPlannedDays());
+  const [showCalendar, setShowCalendar] = useState<boolean>(true);
+  const [isEditingSchedule, setIsEditingSchedule] = useState<boolean>(false);
+  const [tempPlannedDays, setTempPlannedDays] = useState<PlannedDay[] | null>(null);
+
+  const refresh = () => {
+    setAudits(db.getAudits());
+    setPlannedDays(db.getPlannedDays());
+  };
 
   useEffect(() => {
     db.onChange(refresh);
@@ -1612,6 +2141,100 @@ function AuditModule({
             %
           </span>
         </div>
+      </div>
+
+      {/* 5. CALENDRIER DE PLANIFICATION DES VISITES (OPTIONNEL & INTERACTIF) (Requirement 5) */}
+      <div className="bg-white rounded-[2.5rem] p-6 border border-slate-100 shadow-sm space-y-4">
+        <div className="flex justify-between items-center border-b border-gray-100 pb-3 flex-wrap gap-2">
+          <div className="flex items-center gap-2">
+            <div className="p-2 bg-hydro/10 text-hydro rounded-xl">
+              <Calendar className="w-5 h-5 animate-pulse" />
+            </div>
+            <div>
+              <h4 className="text-xs font-black text-slate-800 uppercase tracking-widest leading-none">
+                Calendrier Hebdomadaire des Audits SMI & Filiales
+              </h4>
+              <p className="text-[9px] text-gray-400 font-bold uppercase tracking-widest mt-1">
+                Planification optionnelle hebdomadaire de l'Animateur de Sécurité
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                setTempPlannedDays(JSON.parse(JSON.stringify(plannedDays)));
+                setIsEditingSchedule(true);
+              }}
+              className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-[9px] font-black uppercase tracking-widest rounded-xl transition duration-200 cursor-pointer flex items-center gap-1.5"
+            >
+              ✏️ Saisir planification
+            </button>
+            <button
+              onClick={() => setShowCalendar(!showCalendar)}
+              className="p-1.5 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded-xl text-[9px] font-black uppercase tracking-widest transition cursor-pointer border border-slate-100"
+            >
+              {showCalendar ? "Masquer ✕" : "Afficher ➔"}
+            </button>
+          </div>
+        </div>
+
+        {showCalendar && (
+          <div className="grid grid-cols-1 md:grid-cols-7 gap-3 pt-1">
+            {plannedDays.map((pDay) => {
+              const isWorkDay = pDay.site && pDay.site !== "PAS_DE_VISITE";
+              
+              // Color setup
+              let siteBg = "bg-slate-50 text-slate-600 border-slate-200";
+              let siteLabel = pDay.site || "Pas de visite";
+              if (pDay.site === "SMI") siteBg = "bg-blue-50 text-blue-700 border-blue-200";
+              else if (pDay.site === "OUMEJRANE") siteBg = "bg-purple-50 text-purple-700 border-purple-200";
+              else if (pDay.site === "BOU-AZZER") siteBg = "bg-emerald-50 text-emerald-700 border-emerald-200";
+              else if (pDay.site === "KOUDIA") siteBg = "bg-indigo-50 text-indigo-700 border-indigo-200";
+              else if (pDay.site === "OUANSIMI") siteBg = "bg-sky-50 text-sky-700 border-sky-200";
+              else if (pDay.site === "PARC_HYDROMINES") {
+                siteBg = "bg-amber-50 text-amber-700 border-amber-200 font-extrabold";
+                siteLabel = "🚜 Parc HydroMines";
+              } else {
+                siteLabel = "🏠 Bureau / Repos";
+              }
+
+              return (
+                <div key={pDay.id} className="bg-slate-50/40 p-3.5 rounded-2xl border border-slate-100 flex flex-col justify-between space-y-2 hover:bg-slate-50/85 transition duration-150">
+                  <div className="space-y-1">
+                    <span className="text-[8px] bg-slate-900 text-white font-black px-1.5 py-0.5 rounded uppercase tracking-wider inline-block">
+                      {pDay.dayName}
+                    </span>
+                    <div className={`mt-1 border text-[8px] font-black uppercase text-center py-1 px-1 rounded-md ${siteBg}`}>
+                      {siteLabel}
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-1 text-[9px] text-left pt-1 border-t border-slate-100/50">
+                    {isWorkDay && (
+                      <div>
+                        <span className="text-gray-400 font-bold uppercase block text-[6px] tracking-widest leading-none">Chantier / Zone :</span>
+                        <span className="text-slate-800 font-black block tracking-tight truncate leading-tight mt-0.5" title={pDay.secteur || pDay.customZone || "Zone hydromines"}>
+                          {pDay.secteur || pDay.customZone || "Zone hydromines"}
+                        </span>
+                      </div>
+                    )}
+                    {pDay.note && (
+                      <div>
+                        <span className="text-gray-400 font-bold uppercase block text-[6px] tracking-widest leading-none">Indication :</span>
+                        <p className="text-slate-600 font-bold italic line-clamp-2 leading-tight mt-0.5" title={pDay.note}>
+                          {pDay.note}
+                        </p>
+                      </div>
+                    )}
+                    {!isWorkDay && !pDay.note && (
+                      <span className="text-gray-400 italic block text-center text-[7px] py-1">Repos ou Bureau</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="flex bg-white p-1.5 rounded-[2rem] border border-slate-100 shadow-sm gap-1.5 matches-tab flex-wrap md:flex-nowrap">
@@ -2111,6 +2734,223 @@ function AuditModule({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* 5. EDITING SCHEDULE MODAL OVERLAY (Requirement 5) */}
+      <AnimatePresence>
+        {isEditingSchedule && tempPlannedDays && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-slate-900/70"
+          >
+            <motion.div
+              initial={{ scale: 0.95 }}
+              animate={{ scale: 1 }}
+              exit={{ scale: 0.95 }}
+              className="bg-white rounded-[2.5rem] border border-slate-100 max-w-4xl w-full p-6 md:p-8 shadow-2xl relative max-h-[90vh] overflow-y-auto animate-fadeIn"
+            >
+              <div className="absolute top-0 left-0 right-0 h-2 bg-slate-900" />
+              
+              <div className="flex justify-between items-center border-b border-gray-100 pb-3 mb-6">
+                <div>
+                  <h3 className="text-base font-black text-slate-900 uppercase tracking-wider">
+                    Saisir et Éditer la planification hebdomadaire
+                  </h3>
+                  <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-0.5">
+                    Planification de la semaine pour l'animateur HSE (Optionnel)
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsEditingSchedule(false)}
+                  className="text-gray-400 hover:text-slate-800 font-black text-xs p-1.5 bg-slate-50 hover:bg-slate-100 rounded-full cursor-pointer transition text-center"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                {tempPlannedDays.map((dayPlan, idx) => {
+                  let siteSectors: string[] = [];
+                  if (dayPlan.site === "SMI") {
+                    siteSectors = ["IMITER 1", "IMITER 2", "IMITER EST", "PARC HYDRO"];
+                  } else if (dayPlan.site && dayPlan.site !== "PAS_DE_VISITE") {
+                    const dbSecteurs = db.getSiteConfig(dayPlan.site as any)?.secteurs || [];
+                    siteSectors = dbSecteurs.filter(
+                      (s) =>
+                        !s.toUpperCase().includes("IMITER") &&
+                        !s.toUpperCase().includes("SMI") &&
+                        !s.toUpperCase().includes("PARC")
+                    );
+                  }
+                  
+                  const isPredefinedSite = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"].includes(dayPlan.site);
+                  
+                  return (
+                    <div key={dayPlan.id} className="bg-slate-50 p-4 rounded-2xl border border-slate-150 grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
+                      <div className="flex items-center gap-2">
+                        <span className="w-5 h-5 flex items-center justify-center bg-slate-900 text-white font-black text-[9px] rounded-md shrink-0">
+                          {idx + 1}
+                        </span>
+                        <span className="text-xs font-black text-slate-800 uppercase tracking-wider">
+                          {dayPlan.dayName}
+                        </span>
+                      </div>
+
+                      <div>
+                        <label className="block text-[7px] text-gray-400 font-black uppercase tracking-widest mb-1">
+                          Site d'audit
+                        </label>
+                        <select
+                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-[10px] font-bold text-slate-800 focus:outline-none focus:border-slate-400 cursor-pointer"
+                          value={dayPlan.site}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            const copy = [...tempPlannedDays];
+                            copy[idx].site = val;
+                            if (val === "SMI") {
+                              copy[idx].secteur = "IMITER 1";
+                            } else {
+                              const dbSecteurs = db.getSiteConfig(val as any)?.secteurs || [];
+                              const filtered = dbSecteurs.filter(
+                                (s) =>
+                                  !s.toUpperCase().includes("IMITER") &&
+                                  !s.toUpperCase().includes("SMI") &&
+                                  !s.toUpperCase().includes("PARC")
+                              );
+                              copy[idx].secteur = filtered[0] || "";
+                            }
+                            copy[idx].customZone = "";
+                            setTempPlannedDays(copy);
+                          }}
+                        >
+                          {SITES.map((s) => (
+                            <option key={s} value={s}>{s}</option>
+                          ))}
+                          <option value="PARC_HYDROMINES">🚜 PARC HYDROMINES</option>
+                          <option value="PAS_DE_VISITE">🏠 BUREAU / REPOS (PAS DE VISITE)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        {isPredefinedSite ? (
+                          <div className="space-y-2">
+                            <label className="block text-[7px] text-gray-400 font-black uppercase tracking-widest mb-1">
+                              Secteur prédéfini ou Zone libre
+                            </label>
+                            <select
+                              className="w-full bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-[10px] font-bold text-slate-800 focus:outline-none focus:border-slate-400 cursor-pointer"
+                              value={dayPlan.secteur || "AUTRE"}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                const copy = [...tempPlannedDays];
+                                if (val === "AUTRE") {
+                                  copy[idx].secteur = "";
+                                } else {
+                                  copy[idx].secteur = val;
+                                  copy[idx].customZone = "";
+                                }
+                                setTempPlannedDays(copy);
+                              }}
+                            >
+                              {siteSectors.map((sect) => (
+                                <option key={sect} value={sect}>{sect}</option>
+                              ))}
+                              <option value="AUTRE">✍️ ZONE AUDITÉE CRÉATIVEMENT</option>
+                            </select>
+
+                            {(!dayPlan.secteur) && (
+                              <input
+                                type="text"
+                                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-[10px] font-bold text-slate-700 placeholder-slate-350 focus:outline-none"
+                                placeholder="Saisir zone (ex: Imiter East, Imiter 2...)"
+                                value={dayPlan.customZone || ""}
+                                onChange={(e) => {
+                                  const copy = [...tempPlannedDays];
+                                  copy[idx].customZone = e.target.value;
+                                  copy[idx].secteur = "";
+                                  setTempPlannedDays(copy);
+                                }}
+                              />
+                            )}
+                          </div>
+                        ) : dayPlan.site === "PARC_HYDROMINES" ? (
+                          <div>
+                            <label className="block text-[7px] text-gray-400 font-black uppercase tracking-widest mb-1">
+                              Secteur du Parc
+                            </label>
+                            <input
+                              type="text"
+                              className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-[10px] font-bold text-slate-800 focus:outline-none"
+                              placeholder="ex: Atelier mécanique, Station, Parc..."
+                              value={dayPlan.customZone || ""}
+                              onChange={(e) => {
+                                const copy = [...tempPlannedDays];
+                                copy[idx].customZone = e.target.value;
+                                copy[idx].secteur = "";
+                                setTempPlannedDays(copy);
+                              }}
+                            />
+                          </div>
+                        ) : (
+                          <div className="text-gray-400 opacity-60 text-[9px] italic text-center py-2">
+                            Aucun secteur à configurer
+                          </div>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="block text-[7px] text-gray-400 font-black uppercase tracking-widest mb-1">
+                          Indication HSE / Note libre
+                        </label>
+                        <input
+                          type="text"
+                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-[10px] font-bold text-slate-800 placeholder-slate-350 focus:outline-none"
+                          placeholder="Indication pour la journée (ex: repos, rédaction...)"
+                          value={dayPlan.note || ""}
+                          onChange={(e) => {
+                            const copy = [...tempPlannedDays];
+                            copy[idx].note = e.target.value;
+                            setTempPlannedDays(copy);
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex gap-3 justify-end pt-6 mt-6 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setIsEditingSchedule(false)}
+                  className="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[9px] font-black uppercase tracking-widest rounded-xl transition cursor-pointer"
+                >
+                  Annuler l'édition
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    db.savePlannedDays(tempPlannedDays);
+                    setPlannedDays(tempPlannedDays);
+                    setIsEditingSchedule(false);
+                    setNotification({
+                      show: true,
+                      message: "PLANIFICATION ENREGISTRÉE AVEC SUCCÈS ! 📅",
+                      description: "Le calendrier de l'Animateur HSE a été synchronisé.",
+                      type: "success"
+                    });
+                  }}
+                  className="px-5 py-3 bg-slate-900 hover:bg-slate-800 text-white text-[9px] font-black uppercase tracking-widest rounded-xl transition cursor-pointer shadow-md"
+                >
+                  Sauvegarder le planning
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -2125,6 +2965,103 @@ function AuditDetailModal({
   const [report, setReport] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(false);
   const [validationStatus, setValidationStatus] = useState<string>("");
+
+  // 1 & 6. HISTORICAL AUDITS FOR THE SAME CHANTIER / SITE
+  const allAudits = db.getAudits();
+  const sameChantierAudits = allAudits
+    .filter((a) => a.site === audit.site && a.chantier === audit.chantier && !a.deleted)
+    .sort((a, b) => a.date.localeCompare(b.date)); // chronological order
+
+  const currentAuditIndex = sameChantierAudits.findIndex((a) => a.id === audit.id);
+
+  // previous 5 audits before the current one
+  const previousAudits = currentAuditIndex !== -1
+    ? sameChantierAudits.slice(Math.max(0, currentAuditIndex - 5), currentAuditIndex)
+    : sameChantierAudits.filter((a) => a.id !== audit.id).slice(-5);
+
+  const prevScoresCount = previousAudits.length;
+  const avgPrevScore = prevScoresCount > 0
+    ? Math.round(previousAudits.reduce((acc, curr) => acc + curr.score, 0) / prevScoresCount)
+    : null;
+
+  // Evolution vs the previous audit
+  const lastAudit = previousAudits[previousAudits.length - 1];
+  const scoreDiff = lastAudit ? audit.score - lastAudit.score : null;
+
+  // Chart data for evolution over time (same chantier audits, maximum 6 audits including actual one)
+  const evolutionHistory = currentAuditIndex !== -1
+    ? sameChantierAudits.slice(Math.max(0, currentAuditIndex - 5), currentAuditIndex + 1)
+    : [...previousAudits, audit];
+
+  const chartData = evolutionHistory.map((a) => ({
+    date: new Date(a.date).toLocaleDateString("fr-FR", { month: "short", day: "numeric" }),
+    score: a.score,
+    label: `${a.score}%`,
+  }));
+
+  // 2. RECURRENCY ANALYSIS FUNCTION
+  const checkRecurrency = (itemLabel: string): { isRecurring: boolean; count: number } => {
+    if (currentAuditIndex === -1) return { isRecurring: false, count: 0 };
+    const auditsToInspect = sameChantierAudits.slice(0, currentAuditIndex + 1).reverse(); // newest first
+    let failCount = 0;
+    for (const aud of auditsToInspect) {
+      let itemConforme = true;
+      for (const s of aud.sections) {
+        const matchingItem = s.items.find((i) => i.label === itemLabel);
+        if (matchingItem) {
+          const listChForAud = aud.chantier
+            ? aud.chantier.split(",").map((s) => s.trim()).filter(Boolean)
+            : [];
+          if (listChForAud.length > 1 && matchingItem.chantiersStatuses) {
+            const activeCh = audit.chantier || "";
+            if (matchingItem.chantiersStatuses[activeCh]) {
+              itemConforme = matchingItem.chantiersStatuses[activeCh].conforme;
+            } else {
+              itemConforme = matchingItem.conforme;
+            }
+          } else {
+            itemConforme = matchingItem.conforme;
+          }
+          break;
+        }
+      }
+      if (!itemConforme) {
+        failCount++;
+      } else {
+        break;
+      }
+    }
+    return {
+      isRecurring: failCount >= 3,
+      count: failCount,
+    };
+  };
+
+  // 3. SECTION SCORE BREAKDOWN
+  const listChantiersForScore = audit.chantier
+    ? audit.chantier.split(",").map((s) => s.trim()).filter(Boolean)
+    : ["Chantier principal"];
+
+  const sectionScores = audit.sections.map((sec) => {
+    let totalEval = 0;
+    let totalConf = 0;
+    sec.items.forEach((item) => {
+      listChantiersForScore.forEach((ch) => {
+        totalEval++;
+        const chStatus = item.chantiersStatuses?.[ch] || { conforme: item.conforme };
+        if (chStatus.conforme) {
+          totalConf++;
+        }
+      });
+    });
+    const pct = totalEval > 0 ? Math.round((totalConf / totalEval) * 100) : 100;
+    return {
+      title: sec.title,
+      conforme: totalConf,
+      total: totalEval,
+      pct,
+    };
+  });
 
   const nonConformities = audit.sections
     .flatMap((s) => s.items)
@@ -2444,6 +3381,104 @@ ${nonConformities
               </div>
             </div>
 
+            {/* I - Performance & Évolution Historique du Chantier (Benchmark) */}
+            <div className="bg-slate-50 p-6 rounded-[2rem] border border-slate-100 space-y-4">
+              <div className="flex items-center gap-2 border-b border-gray-200 pb-3">
+                <ShieldCheck className="w-4 h-4 text-hydro" />
+                <h4 className="text-[10px] font-black text-slate-800 uppercase tracking-widest leading-none">
+                  Performance & Évolution Historique du Chantier (6 Mois)
+                </h4>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                <div className="space-y-4 text-left">
+                  <div className="flex justify-between items-baseline">
+                    <span className="text-[11px] font-bold text-gray-500 uppercase tracking-tight">Score de cette visite :</span>
+                    <span className="text-2xl font-black text-slate-900 tracking-tighter">{audit.score}%</span>
+                  </div>
+                  {avgPrevScore !== null ? (
+                    <div className="space-y-2">
+                      <div className="flex justify-between text-[11px] font-bold">
+                        <span className="text-gray-500 uppercase">Moyenne des {prevScoresCount} audits précédents :</span>
+                        <span className="text-slate-800">{avgPrevScore}%</span>
+                      </div>
+                      <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                        <div className="bg-slate-700 h-full" style={{ width: `${avgPrevScore}%` }} />
+                      </div>
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-[9px] text-gray-400 font-bold uppercase">Situation :</span>
+                        {scoreDiff !== null && (
+                          <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md ${scoreDiff > 0 ? "bg-emerald-50 text-emerald-700" : scoreDiff < 0 ? "bg-rose-50 text-rose-700" : "bg-gray-100 text-gray-700"}`}>
+                            {scoreDiff > 0 ? `+${scoreDiff}% d'amélioration 📈` : scoreDiff < 0 ? `${scoreDiff}% en baisse 📉` : "Constant"}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="p-4 bg-white rounded-xl border border-dashed border-gray-200 text-center text-gray-400">
+                      <span className="text-[10px] font-black uppercase tracking-wider">Aucune visite historique trouvée pour ce chantier</span>
+                    </div>
+                  )}
+                </div>
+                
+                {/* Score Evolution Chart */}
+                <div className="space-y-1">
+                  <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest text-center block mb-2">Historique des Scores (%)</span>
+                  <div className="h-[120px] w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={chartData} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                        <XAxis dataKey="date" tick={{ fontSize: 8, fontWeight: 700, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                        <YAxis domain={[0, 100]} tick={{ fontSize: 8, fontWeight: 700, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                        <Tooltip contentStyle={{ fontSize: '9px', borderRadius: '8px', zIndex: 100 }} />
+                        <Bar dataKey="score" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={30}>
+                          {chartData.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={entry.score >= 85 ? '#10b981' : entry.score >= 70 ? '#f59e0b' : '#ef4444'} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* II - Score Section par Section */}
+            <div className="bg-slate-50 p-6 rounded-[2rem] border border-slate-100 space-y-3">
+              <div className="flex items-center gap-2 border-b border-gray-200 pb-3">
+                <Sliders className="w-4 h-4 text-hydro" />
+                <h4 className="text-[10px] font-black text-slate-800 uppercase tracking-widest leading-none">
+                  Scores Thématiques Détaillés (Section par Section)
+                </h4>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {sectionScores.map((secScore, sIdx) => {
+                  const color = secScore.pct >= 85 ? 'bg-emerald-500' : secScore.pct >= 70 ? 'bg-amber-500' : 'bg-rose-500';
+                  const textColor = secScore.pct >= 85 ? 'text-emerald-700' : secScore.pct >= 70 ? 'text-amber-700' : 'text-rose-700';
+                  const bgColor = secScore.pct >= 85 ? 'bg-emerald-50/70' : secScore.pct >= 70 ? 'bg-amber-50/70' : 'bg-rose-50/70';
+                  return (
+                    <div key={sIdx} className="bg-white p-3 border border-gray-150 rounded-2xl flex flex-col justify-between space-y-2 shadow-xs">
+                      <div className="flex justify-between items-start gap-1">
+                        <span className="font-extrabold text-[10px] text-slate-800 uppercase tracking-tight leading-tight line-clamp-2" title={secScore.title}>
+                          {secScore.title}
+                        </span>
+                        <span className={`font-black text-[10px] px-1.5 py-0.5 rounded ${textColor} ${bgColor} shrink-0`}>
+                          {secScore.pct}%
+                        </span>
+                      </div>
+                      <div className="space-y-1">
+                        <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                          <div className={`h-full ${color}`} style={{ width: `${secScore.pct}%` }} />
+                        </div>
+                        <div className="text-[8px] text-slate-400 font-bold uppercase tracking-tight">
+                          {secScore.conforme} / {secScore.total} conformes
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Main Inspection Grid Table */}
             <div className="space-y-4">
               <div className="flex justify-between items-center">
@@ -2535,6 +3570,17 @@ ${nonConformities
                                           <span className="inline-flex items-center gap-1 text-[8px] font-black bg-rose-50 text-rose-700 px-2 py-0.5 rounded-md uppercase tracking-wider font-tag font-bold">
                                             ✗ Écart
                                           </span>
+                                          {(() => {
+                                            const rec = checkRecurrency(item.label);
+                                            if (rec.isRecurring) {
+                                              return (
+                                                <span className="inline-flex items-center gap-1 text-[8px] font-black bg-[#fef2f2] text-red-650 border border-red-200 px-2 py-0.5 rounded-md uppercase tracking-wider animate-pulse">
+                                                  🚨 NC Récurrente ({rec.count}x)
+                                                </span>
+                                              );
+                                            }
+                                            return null;
+                                          })()}
                                           {chStatus.commentaire ? (
                                             <p
                                               className="text-[9px] text-rose-600 font-bold max-w-[150px]"
@@ -3037,6 +4083,49 @@ function AuditForm({
       });
       updateTravailleurPoints(pointagesList, [], auditId, date, auditeur);
     }
+
+    // Auto-generate CAPAs for high-criticality non-conformities (Requirement 4)
+    sections.forEach((sec) => {
+      sec.items.forEach((item) => {
+        activeChantiers.forEach((ch) => {
+          const chStatus = item.chantiersStatuses?.[ch] || {
+            conforme: item.conforme,
+            commentaire: item.commentaire,
+          };
+          if (!chStatus.conforme) {
+            const labelLower = item.label.toLowerCase();
+            const catLower = sec.title.toLowerCase();
+            const isHighCriticality =
+              catLower.includes("soutènement") ||
+              catLower.includes("génie minier") ||
+              labelLower.includes("purge") ||
+              labelLower.includes("bloc") ||
+              labelLower.includes("boulon") ||
+              labelLower.includes("gaz") ||
+              labelLower.includes("électr") ||
+              labelLower.includes("ventil") ||
+              labelLower.includes("radon");
+
+            if (isHighCriticality) {
+              const labelSanitized = item.label.substring(0, 15).replace(/[^a-zA-Z0-9]/g, "-");
+              const capaId = `capa-${auditId}-${labelSanitized}-${ch}`;
+              db.addPlanAction({
+                id: capaId,
+                description: `CAPA Auto (Audit ${site} - ${secteur} - Chantier ${ch}) : ${item.label}. Écart constaté : ${chStatus.commentaire || item.ecartDefault || "Non conforme"}`,
+                responsable: "Superviseur de Secteur / Chef de Chantier",
+                delai: new Date(Date.now() + 86400000 * 3).toISOString().split("T")[0], // 3 jours de délai
+                statut: "A FAIRE",
+                originId: auditId,
+                originType: "AUDIT",
+                site: site,
+                createdAt: new Date().toISOString()
+              } as any);
+            }
+          }
+        });
+      });
+    });
+
     onSuccess();
   };
 
@@ -6970,6 +8059,138 @@ function HistoryView({
   );
 }
 
+function BirdPyramidWidget({ site }: { site: string }) {
+  const [isOpen, setIsOpen] = useState(true);
+  const events = db.getEvenements().filter(e => site === "TOUS" || e.site === site);
+  const anomalies = db.getAnomalies().filter(a => site === "TOUS" || a.site === site);
+
+  const majorAccidents = events.filter(e => e.type === "ACCIDENT" && e.gravite >= 4).length;
+  const minorAccidents = events.filter(e => (e.type === "ACCIDENT" && e.gravite < 4) || e.type === "SOIN").length;
+  const nearMisses = events.filter(e => e.type === "INCIDENT" || e.type === "QUASI ACCIDENT").length;
+  const unsafeActs = anomalies.length;
+
+  return (
+    <div className="bg-slate-900 border border-slate-950 text-white rounded-[2rem] overflow-hidden shadow-xl shadow-slate-950/20">
+      <button 
+        onClick={() => setIsOpen(!isOpen)}
+        className="w-full flex items-center justify-between p-6 hover:bg-slate-800/40 transition-all focus:outline-none"
+      >
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 bg-rose-500/10 text-rose-400 rounded-xl border border-rose-500/20">
+            <Triangle className="w-5 h-5 fill-rose-500/20" />
+          </div>
+          <div className="text-left">
+            <p className="text-[9px] font-black uppercase tracking-[0.2em] text-rose-400">Statistiques Prévoyance</p>
+            <h3 className="text-sm font-black uppercase tracking-tight">Pyramide d'Accidents de Bird (Temps réel)</h3>
+          </div>
+        </div>
+        <span className="text-[9px] font-black uppercase tracking-widest bg-slate-850 border border-slate-700 px-3 py-1.5 rounded-full text-slate-300">
+          {isOpen ? "Masquer ▲" : "Afficher ▼"}
+        </span>
+      </button>
+
+      {isOpen && (
+        <div className="p-6 pt-0 border-t border-slate-800/40 space-y-6">
+          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest leading-relaxed max-w-xl">
+             En vertu de la Loi de Heinrich et Bird, réduire drastiquement la base rouge des anomalies et situations dangereuses prévient et élimine l'apparition des accidents mortels ou graves au sommet.
+          </p>
+
+          <div className="flex flex-col lg:flex-row items-center justify-center gap-8 py-4">
+            
+            {/* Pyramid Graphic */}
+            <div className="w-full max-w-md flex flex-col items-center gap-1.5 pt-4">
+              
+              {/* Layer 1: Major Accidents */}
+              <div 
+                className="w-[30%] bg-red-650 hover:bg-red-600 transition-all duration-300 py-3 rounded-t-xl text-center shadow-lg relative group cursor-pointer border border-red-500/40"
+              >
+                <div className="absolute inset-0 bg-red-500/10 rounded-t-xl animate-pulse pointer-events-none" />
+                <span className="block text-sm font-black">{majorAccidents}</span>
+                <span className="text-[7px] font-black uppercase tracking-wider block opacity-80">Grave / LTA</span>
+                {/* Tooltip */}
+                <div className="absolute bottom-full mb-2 left-1/3 -translate-x-1/2 bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-[8px] w-48 leading-tight font-bold hidden group-hover:block z-50 shadow-2xlBox">
+                  <span className="text-red-400 block mb-1">ACCIDENTS GRAVES (GRAVITÉ ≥4)</span>
+                  Événements critiques entraînant d'importantes séquelles ou arrêts prolongés. Objectif commun : ZÉRO.
+                </div>
+              </div>
+
+              {/* Layer 2: Minor Accidents */}
+              <div 
+                className="w-[50%] bg-orange-500 hover:bg-orange-450 transition-all duration-300 py-3 text-center shadow-lg relative group cursor-pointer border border-orange-400/40"
+              >
+                <span className="block text-sm font-black">{minorAccidents}</span>
+                <span className="text-[7px] font-black uppercase tracking-wider block opacity-80">Soins / Légers</span>
+                {/* Tooltip */}
+                <div className="absolute bottom-full mb-2 left-1/3 -translate-x-1/2 bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-[8px] w-48 leading-tight font-bold hidden group-hover:block z-50 shadow-2xl">
+                  <span className="text-orange-400 block mb-1">SOINS / PREMIERS SECOURS</span>
+                  Lésions mineures soignées à l'infirmerie ou incidents sans gravité physique majeure.
+                </div>
+              </div>
+
+              {/* Layer 3: Near Misses */}
+              <div 
+                className="w-[70%] bg-amber-550 hover:bg-amber-450 transition-all duration-300 py-3 text-center shadow-lg relative group cursor-pointer border border-amber-300/40"
+              >
+                <span className="block text-sm font-black">{nearMisses}</span>
+                <span className="text-[7px] font-black uppercase tracking-wider block opacity-80">Presqu'accidents</span>
+                {/* Tooltip */}
+                <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-[8px] w-48 leading-tight font-bold hidden group-hover:block z-50 shadow-2xl">
+                  <span className="text-amber-400 block mb-1">PRESQU'ACCIDENTS & INCIDENTS</span>
+                  Événement matériel ou presque-collision n'ayant pas fait de victime mais révélant un défaut grave.
+                </div>
+              </div>
+
+              {/* Layer 4: Unsafe acts/conditions (Anomalies) */}
+              <div 
+                className="w-[90%] bg-slate-800 hover:bg-slate-700 transition-all duration-300 py-3.5 rounded-b-xl text-center shadow-lg relative group cursor-pointer border border-slate-700"
+              >
+                <span className="block text-sm font-black">{unsafeActs}</span>
+                <span className="text-[7px] font-black uppercase tracking-wider block opacity-80">Anomalies de Terrain</span>
+                {/* Tooltip */}
+                <div className="absolute top-full mt-2 left-1/2 -translate-x-1/2 bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-[8px] w-52 leading-tight font-bold hidden group-hover:block z-50 shadow-2xl">
+                  <span className="text-slate-400 block mb-1">ANOMALIES & ACTES DANGEREUX</span>
+                  Brique de base de la prévention (soutènement défectueux, absence de purge, non port d'EPI).
+                </div>
+              </div>
+
+            </div>
+
+            {/* Explanation & Site details list */}
+            <div className="flex-1 space-y-4 w-full">
+              <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Périmètre d'Analyse : {site}</span>
+                <span className="text-[8px] font-black bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full uppercase tracking-widest animate-pulse">
+                  Mise à jour en temps réel
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3.5">
+                <div className="p-3.5 bg-slate-950/40 rounded-2xl border border-slate-800/60">
+                  <p className="text-[8px] text-red-400 font-black uppercase tracking-[0.1em]">Grave / Arret LTA</p>
+                  <p className="text-lg font-black font-mono">{majorAccidents}</p>
+                </div>
+                <div className="p-3.5 bg-slate-950/40 rounded-2xl border border-slate-800/60">
+                  <p className="text-[8px] text-orange-400 font-black uppercase tracking-[0.1em]">Soins Légers</p>
+                  <p className="text-lg font-black font-mono">{minorAccidents}</p>
+                </div>
+                <div className="p-3.5 bg-slate-950/40 rounded-2xl border border-slate-800/60">
+                  <p className="text-[8px] text-amber-400 font-black uppercase tracking-[0.1em]">Presqu'accidents</p>
+                  <p className="text-lg font-black font-mono">{nearMisses}</p>
+                </div>
+                <div className="p-3.5 bg-slate-950/40 rounded-2xl border border-slate-800/60">
+                  <p className="text-[8px] text-slate-400 font-black uppercase tracking-[0.1em]">Anomalies Terrain</p>
+                  <p className="text-lg font-black font-mono">{unsafeActs}</p>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function EvenementModule() {
   const user = db.getCurrentUser();
   const [showForm, setShowForm] = useState(false);
@@ -7061,6 +8282,8 @@ function EvenementModule() {
           ))}
         </div>
       </div>
+
+      <BirdPyramidWidget site={filterSite} />
 
       <div className="space-y-4">
         <Pagination
@@ -7503,6 +8726,12 @@ function EvenementForm({
         equipement: initialData.equipement || "",
         photo: initialData.photo || "",
         temoins: initialData.temoins || [],
+        typeLesion: initialData.typeLesion || "",
+        partieCorps: initialData.partieCorps || "",
+        ishikawaMatiere: initialData.ishikawaMatiere || "",
+        ishikawaMateriel: initialData.ishikawaMateriel || "",
+        ishikawaMilieu: initialData.ishikawaMilieu || "",
+        ishikawaMethode: initialData.ishikawaMethode || "",
       };
     }
     return {
@@ -7520,6 +8749,12 @@ function EvenementForm({
       equipement: "",
       photo: "",
       temoins: [],
+      typeLesion: "",
+      partieCorps: "",
+      ishikawaMatiere: "",
+      ishikawaMateriel: "",
+      ishikawaMilieu: "",
+      ishikawaMethode: "",
     };
   });
 
@@ -7606,6 +8841,12 @@ function EvenementForm({
           data.type === "ACCIDENT" && data.estLTA
             ? Number(data.joursPerdus) || 0
             : 0,
+        typeLesion: data.typeLesion || "",
+        partieCorps: data.partieCorps || "",
+        ishikawaMatiere: data.ishikawaMatiere || "",
+        ishikawaMateriel: data.ishikawaMateriel || "",
+        ishikawaMilieu: data.ishikawaMilieu || "",
+        ishikawaMethode: data.ishikawaMethode || "",
         equipement: data.equipement!,
         photo: data.photo || undefined,
         descriptionAudio: data.descriptionAudio,
@@ -7632,6 +8873,25 @@ function EvenementForm({
         await db.updateEvenement(initialData.id, newItem);
       } else {
         await db.addEvenement(newItem);
+      }
+
+      // Alerte automatique gravité >= 4 → tous les sites
+      if (newItem.gravite >= 4) {
+        const existingAlerts = db.getEmergencyAlerts();
+        const alreadyAlerted = existingAlerts.some(
+          (al) => al.message.includes(`Accident de niveau ${newItem.gravite}`) && al.message.includes(newItem.nom)
+        );
+        if (!alreadyAlerted) {
+          const alertId = crypto.randomUUID();
+          await db.addEmergencyAlert({
+            id: alertId,
+            site: 'TOUS',
+            message: `⚠️ ALERTE DE SÉCURITÉ GOBALE INTER-SITES (${newItem.site}) : Accident grave de niveau ${newItem.gravite}/5 signalé à ${newItem.localisation}. Agent impacté : ${newItem.prenom} ${newItem.nom}. Type lésion : ${newItem.typeLesion || 'Non défini'}. Redoublez d'efforts sur la purge (Boutrefeu / Purgeurs) !`,
+            date: newItem.date,
+            emetteur: "Expert HSE Senior / Alerte Automatique",
+            niveau: newItem.gravite >= 5 ? 'CRITIQUE' : 'URGENT'
+          });
+        }
       }
 
       generateEvenementPDF(newItem);
@@ -7848,6 +9108,59 @@ function EvenementForm({
                 setData({ ...data, joursPerdus: parseInt(e.target.value) || 0 })
               }
             />
+          </div>
+        )}
+
+        {(data.type === "ACCIDENT" || data.type === "SOIN") && (
+          <div className="bg-slate-50 p-6 rounded-[2rem] border border-slate-100 space-y-4">
+            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none flex items-center gap-2">
+              🚑 Diagnostic Physique & Blessures
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <label className="block text-[9px] font-black text-slate-500 uppercase ml-1">
+                  Type de lésion constatée
+                </label>
+                <select
+                  className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 text-xs font-bold shadow-sm text-slate-700"
+                  value={data.typeLesion || ""}
+                  onChange={(e) => setData({ ...data, typeLesion: e.target.value })}
+                >
+                  <option value="">-- Choisir type de lésion --</option>
+                  <option value="Brûlure">Brûlure</option>
+                  <option value="Fracture / Fêlure">Fracture / Fêlure</option>
+                  <option value="Coup / Contusion / Hématome">Coup / Contusion / Hématome</option>
+                  <option value="Coupure / Écorchure">Coupure / Écorchure</option>
+                  <option value="Intoxication de gaz (CO, NO2, etc.)">Intoxication de gaz (CO, NO2, etc.)</option>
+                  <option value="Entorse / Foulure">Entorse / Foulure</option>
+                  <option value="Électrisation">Électrisation</option>
+                  <option value="Corps étranger (Yeux / Peau)">Corps étranger (Yeux / Peau)</option>
+                  <option value="Asphyxie">Asphyxie</option>
+                  <option value="Autre">Autre</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-[9px] font-black text-slate-500 uppercase ml-1">
+                  Partie du corps touchée
+                </label>
+                <select
+                  className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 text-xs font-bold shadow-sm text-slate-700"
+                  value={data.partieCorps || ""}
+                  onChange={(e) => setData({ ...data, partieCorps: e.target.value })}
+                >
+                  <option value="">-- Choisir partie du corps --</option>
+                  <option value="Tête / Yeux / Visage">Tête / Yeux / Visage</option>
+                  <option value="Mains / Doigts">Mains / Doigts</option>
+                  <option value="Bras / Épaules / Coudes">Bras / Épaules / Coudes</option>
+                  <option value="Pieds / Jambes / Genoux">Pieds / Jambes / Genoux</option>
+                  <option value="Tronc / Dos / Poitrine">Tronc / Dos / Poitrine</option>
+                  <option value="Voies respiratoires">Voies respiratoires</option>
+                  <option value="Corps entier (Multiples)">Corps entier (Multiples)</option>
+                  <option value="Autre">Autre</option>
+                </select>
+              </div>
+            </div>
           </div>
         )}
 
@@ -8090,6 +9403,62 @@ function EvenementForm({
               />
             </div>
 
+            <div className="bg-white p-5 rounded-3xl border border-mines/15 space-y-4 shadow-sm">
+              <p className="text-[10px] font-black text-mines uppercase tracking-[0.1em] flex items-center gap-1.5 border-b border-rose-50 pb-2">
+                🌳 Arbre des Causes Ishikawa (4M)
+              </p>
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="block text-[8px] font-black text-rose-500 uppercase tracking-wider ml-1">
+                    🌳 MATIÈRE (Blocs, roches instables, explosifs, gaz...)
+                  </label>
+                  <textarea
+                    placeholder="ex: Blocs de roches instables non purgés..."
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold h-16 text-slate-800"
+                    value={data.ishikawaMatiere || ""}
+                    onChange={(e) => setData({ ...data, ishikawaMatiere: e.target.value })}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[8px] font-black text-amber-600 uppercase tracking-wider ml-1">
+                    🚜 MATÉRIEL (Outils, chargeuses, perforateurs, rase-mottes...)
+                  </label>
+                  <textarea
+                    placeholder="ex: Pistolet d'ancrage défaillant ou câblage dénudé..."
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold h-16 text-slate-800"
+                    value={data.ishikawaMateriel || ""}
+                    onChange={(e) => setData({ ...data, ishikawaMateriel: e.target.value })}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[8px] font-black text-emerald-600 uppercase tracking-wider ml-1">
+                    🌌 MILIEU (Température, ventilation, éclairage, obscurité...)
+                  </label>
+                  <textarea
+                    placeholder="ex: Galerie peu éclairée et présence de fumées CO/NO2..."
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold h-16 text-slate-800"
+                    value={data.ishikawaMilieu || ""}
+                    onChange={(e) => setData({ ...data, ishikawaMilieu: e.target.value })}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[8px] font-black text-sky-600 uppercase tracking-wider ml-1">
+                    🛡️ MÉTHODE (Purge, règles de sécurité, consignation...)
+                  </label>
+                  <textarea
+                    placeholder="ex: Absence d'ancrage de sécurité complémentaire pour la purge..."
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold h-16 text-slate-800"
+                    value={data.ishikawaMethode || ""}
+                    onChange={(e) => setData({ ...data, ishikawaMethode: e.target.value })}
+                  />
+                </div>
+              </div>
+            </div>
+
             <div className="bg-white p-5 rounded-2xl border border-mines/10 space-y-4 shadow-sm">
               <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest">
                 Plan d'Action Corrective (CAPA)
@@ -8181,7 +9550,7 @@ function EvenementForm({
 
 // --- MODULE 3: AVERTISSEMENTS ---
 // --- MODULE: ANOMALIE (CHASSE AUX ANOMALIES) ---
-function AnomalyModule() {
+function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => void }) {
   const [showForm, setShowForm] = useState(false);
   const [mode, setMode] = useState<"individual" | "journalier">("individual");
   const [items, setItems] = useState<Anomaly[]>(db.getAnomalies());
@@ -8189,15 +9558,119 @@ function AnomalyModule() {
     "TOUS" | "A FAIRE" | "EN COURS" | "RESOLU"
   >("TOUS");
 
+  // Advanced Filters
+  const [selectedSite, setSelectedSite] = useState<string>("TOUS");
+  const [selectedCategory, setSelectedCategory] = useState<string>("TOUS");
+  const [selectedCriticite, setSelectedCriticite] = useState<string>("TOUS");
+  const [timeFilter, setTimeFilter] = useState<"TOUS" | "SEMAINE" | "MOIS" | "ANNEE">("TOUS");
+
+  // Editing state
+  const [editingAnomaly, setEditingAnomaly] = useState<Anomaly | null>(null);
+
   const refresh = () => setItems(db.getAnomalies());
 
   useEffect(() => {
     db.onChange(refresh);
   }, []);
 
-  const filtered = items.filter(
-    (i) => filter === "TOUS" || i.statut === filter,
-  );
+  const currentUser = db.getCurrentUser();
+  const isHseAdmin = currentUser.role === "ADMIN_HSE" || currentUser.site === "TOUS";
+  const userSite = isHseAdmin ? "SMI" : (currentUser.site as string);
+  const availableSites = isHseAdmin ? SITES : [userSite as Site];
+
+  // Helper function to resolve zones dynamically from settings config
+  const getZonesForSite = (siteName: string) => {
+    try {
+      const cfg = db.getSiteConfig(siteName as Site);
+      if (cfg && cfg.secteurs && cfg.secteurs.length > 0) {
+        return cfg.secteurs;
+      }
+    } catch (e) {
+      console.error("Erreur récupération zones configs:", e);
+    }
+    if (siteName === "SMI") {
+      return ["Imiter 1", "Imiter 2", "Imiter Est"];
+    }
+    return [
+      "Galerie Nord",
+      "Galerie Sud",
+      "Niveau 300",
+      "Niveau 450",
+      "Laverie",
+      "Atelier Fond",
+      "Zone Dynamitage",
+      "Puits Principal"
+    ];
+  };
+
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const today = new Date();
+
+  // Multi-criteria filter execution
+  const filtered = items.filter((i) => {
+    const matchStatus = filter === "TOUS" || i.statut === filter;
+    
+    // Admin site filter or User locked site
+    const currentItemSite = i.site || "SMI";
+    const matchSite = selectedSite === "TOUS" 
+      ? (isHseAdmin ? true : currentItemSite === userSite)
+      : currentItemSite === selectedSite;
+
+    const matchCategory = selectedCategory === "TOUS" || i.categorie === selectedCategory;
+    const matchCriticite = selectedCriticite === "TOUS" || i.criticite === selectedCriticite;
+
+    let matchTime = true;
+    if (timeFilter !== "TOUS" && i.date) {
+      const itemDate = new Date(i.date);
+      const diffTime = today.getTime() - itemDate.getTime();
+      const diffDays = diffTime / (1000 * 60 * 60 * 24);
+
+      if (timeFilter === "SEMAINE") {
+         matchTime = diffDays <= 7 && diffDays >= 0;
+      } else if (timeFilter === "MOIS") {
+         matchTime = itemDate.getFullYear() === today.getFullYear() && itemDate.getMonth() === today.getMonth();
+      } else if (timeFilter === "ANNEE") {
+         matchTime = itemDate.getFullYear() === today.getFullYear();
+      }
+    }
+
+    return matchStatus && matchSite && matchCategory && matchCriticite && matchTime;
+  });
+
+  // Category counts for current month and selected site
+  const getCategoryCount = (cat: string) => {
+    return items.filter((i) => {
+      const currentItemSite = i.site || "SMI";
+      const matchSite = selectedSite === "TOUS"
+        ? (isHseAdmin ? true : currentItemSite === userSite)
+        : currentItemSite === selectedSite;
+      
+      let matchTime = true;
+      if (i.date) {
+        const itemDate = new Date(i.date);
+        matchTime = itemDate.getFullYear() === today.getFullYear() && itemDate.getMonth() === today.getMonth();
+      }
+      return i.categorie === cat && matchSite && matchTime;
+    }).length;
+  };
+
+  // Recurrence rule logic (site, zone, category in last 30 days)
+  const getRecurrenceCount = (ano: Anomaly) => {
+    const anoDate = new Date(ano.date);
+    return items.filter((prev) => {
+      if (prev.id === ano.id) return false;
+      const sameSite = (prev.site || "SMI") === (ano.site || "SMI");
+      const sameZone = (prev.zone || "").toLowerCase().trim() === (ano.zone || "").toLowerCase().trim();
+      const sameCat = prev.categorie === ano.categorie;
+      
+      if (!sameSite || !sameZone || !sameCat) return false;
+
+      const prevDate = new Date(prev.date);
+      const diffTime = anoDate.getTime() - prevDate.getTime();
+      const diffDays = diffTime / (1000 * 60 * 60 * 24);
+      return diffDays >= 0 && diffDays <= 30;
+    });
+  };
 
   // Group by Site & Date for daily consolidated reports
   const groupedReportsMap: Record<string, { site: Site; date: string; anomalies: Anomaly[] }> = {};
@@ -8217,10 +9690,16 @@ function AnomalyModule() {
 
   return (
     <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
+      {/* Title block */}
       <div className="flex items-center justify-between">
-        <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase">
-          Anomalies Mine
-        </h2>
+        <div className="space-y-1">
+          <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase">
+            REGISTRE DES ANOMALIES TERRAIN
+          </h2>
+          <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
+            Suivi continu de la maîtrise des écarts et risques critiques
+          </p>
+        </div>
         <button
           onClick={() => setShowForm(true)}
           className="w-14 h-14 bg-hydro text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all"
@@ -8245,107 +9724,279 @@ function AnomalyModule() {
         </button>
       </div>
 
-      {mode === "individual" ? (
+      {mode === "individual" && (
         <>
-          <div className="flex gap-2 overflow-x-auto pb-4 scrollbar-hide">
-            {["TOUS", "A FAIRE", "EN COURS", "RESOLU"].map((f) => (
-              <button
-                key={f}
-                onClick={() => setFilter(f as any)}
-                className={`px-8 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest border transition-all shrink-0 ${filter === f ? "bg-slate-900 border-slate-900 text-white shadow-xl" : "bg-white border-slate-100 text-slate-400"}`}
-              >
-                {f}
-              </button>
-            ))}
+          {/* Category counts slider */}
+          <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+            <h3 className="text-xs font-black text-slate-900 uppercase tracking-widest flex items-center gap-2">
+              <Activity className="w-4 h-4 text-hydro" /> Compteurs Anomalies ce Mois
+            </h3>
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+              {["Soutènement", "Chute de blocs", "Électricité", "Incendie", "Engins", "Explosifs", "Ventilation"].map((cat) => {
+                const count = getCategoryCount(cat);
+                return (
+                  <div
+                    key={cat}
+                    className={`p-4 rounded-3xl border transition-all flex flex-col justify-between h-24 ${
+                      count > 0 
+                        ? "bg-red-50 border-red-200 text-red-950 shadow-sm" 
+                        : "bg-slate-50/50 border-slate-100 text-slate-400"
+                    }`}
+                  >
+                    <span className="text-[9px] font-black uppercase tracking-wider truncate block" title={cat}>
+                      {cat}
+                    </span>
+                    <div className="flex items-baseline justify-between mt-2">
+                      <span className={`text-2xl font-black ${count > 0 ? "text-red-650" : "text-slate-400"}`}>
+                        {count}
+                      </span>
+                      {count > 0 && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping" />
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Filters Area */}
+          <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100/90 shadow-sm space-y-4">
+            <div className="flex items-center gap-2.5 text-slate-800">
+              <Filter className="w-4 h-4 text-hydro" />
+              <h3 className="text-xs font-black uppercase tracking-widest leading-none">Filtres Multicritères Avan_cés</h3>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* Site */}
+              <div className="space-y-1.5">
+                <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider ml-1">Site</label>
+                <select
+                  className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-[10px] font-black uppercase text-slate-800 focus:outline-none focus:ring-1 focus:ring-hydro"
+                  value={selectedSite}
+                  onChange={(e) => setSelectedSite(e.target.value)}
+                  disabled={!isHseAdmin}
+                >
+                  <option value="TOUS">-- SMI + TOUS LES SITES --</option>
+                  {SITES.map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Category */}
+              <div className="space-y-1.5">
+                <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider ml-1">Catégorie HSE</label>
+                <select
+                  className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-[10px] font-black uppercase text-slate-800 focus:outline-none focus:ring-1 focus:ring-hydro"
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
+                >
+                  <option value="TOUS">-- TOUTES LES CATÉGORIES --</option>
+                  <option value="Chute de blocs">Chute de blocs</option>
+                  <option value="Soutènement">Soutènement</option>
+                  <option value="Électricité">Électricité</option>
+                  <option value="Incendie">Incendie</option>
+                  <option value="Engins">Engins</option>
+                  <option value="Explosifs">Explosifs</option>
+                  <option value="Ventilation">Ventilation</option>
+                </select>
+              </div>
+
+              {/* Criticite */}
+              <div className="space-y-1.5">
+                <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider ml-1">Criticité</label>
+                <select
+                  className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-[10px] font-black uppercase text-slate-800 focus:outline-none focus:ring-1 focus:ring-hydro"
+                  value={selectedCriticite}
+                  onChange={(e) => setSelectedCriticite(e.target.value)}
+                >
+                  <option value="TOUS">-- TOUTES LES CRITICITÉS --</option>
+                  <option value="Faible">Faible</option>
+                  <option value="Moyenne">Moyenne</option>
+                  <option value="Haute">Haute</option>
+                  <option value="CRITIQUE">CRITIQUE</option>
+                </select>
+              </div>
+
+              {/* Date/Temporal */}
+              <div className="space-y-1.5">
+                <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider ml-1">Période</label>
+                <select
+                  className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-[10px] font-black uppercase text-slate-800 focus:outline-none focus:ring-1 focus:ring-hydro"
+                  value={timeFilter}
+                  onChange={(e) => setTimeFilter(e.target.value as any)}
+                >
+                  <option value="TOUS">-- TOUT SANS LIMITE --</option>
+                  <option value="SEMAINE">CETTE SEMAINE</option>
+                  <option value="MOIS">CE MOIS-CI</option>
+                  <option value="ANNEE">CETTE ANNÉE</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Status filtering tabs */}
+            <div className="flex gap-2 overflow-x-auto pt-2 border-t border-slate-100 scrollbar-hide">
+              {["TOUS", "A FAIRE", "EN COURS", "RESOLU"].map((f) => (
+                <button
+                  key={f}
+                  onClick={() => setFilter(f as any)}
+                  className={`px-6 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-wider border transition-all shrink-0 ${filter === f ? "bg-slate-900 border-slate-900 text-white shadow-md" : "bg-slate-50 border-slate-100 text-slate-400 hover:bg-slate-100"}`}
+                >
+                  {f === "TOUS" ? "TOUS STATUTS" : f}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="space-y-4">
             <Pagination
               items={filtered}
               itemsPerPage={5}
-              renderItem={(a) => (
-                <motion.div
-                  key={a.id}
-                  layout
-                  className="p-6 bg-white border border-gray-100 rounded-[2.5rem] shadow-sm relative overflow-hidden"
-                >
-                  <div className="flex justify-between items-start mb-4">
-                    <div className="space-y-1">
-                      <span className="text-[8px] font-black bg-gray-900 text-white px-3 py-1 rounded-full uppercase tracking-widest">
-                        {a.ref}
+              renderItem={(a) => {
+                const isOverdue = a.statut !== "RESOLU" && a.delai && a.delai < todayStr;
+                const recurrences = getRecurrenceCount(a);
+                const hasRecurrence = recurrences.length > 0;
+
+                return (
+                  <motion.div
+                    key={a.id}
+                    layout
+                    className={`p-6 bg-white border rounded-[2.5rem] shadow-sm relative overflow-hidden transition-all duration-300 ${
+                      isOverdue 
+                        ? "border-red-300 bg-red-50/5 shadow-red-100" 
+                        : "border-gray-100 hover:shadow-md"
+                    }`}
+                  >
+                    <div className="flex justify-between items-start mb-4">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[8px] font-black bg-gray-900 text-white px-3 py-1 rounded-full uppercase tracking-widest">
+                            {a.ref}
+                          </span>
+                          <span className="text-[8px] font-black bg-slate-100 text-slate-500 px-2.5 py-1 rounded-full uppercase tracking-widest font-mono">
+                            {a.categorie}
+                          </span>
+                          {isOverdue && (
+                            <span className="text-[8px] font-black bg-red-650 text-white px-2.5 py-1 rounded-full uppercase tracking-widest animate-pulse">
+                              ⚠️ DÉLAI DÉPASSÉ
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[10px] text-gray-400 font-bold uppercase pt-2">
+                          {a.zone} • {a.site}
+                        </p>
+                        <h4 className="text-sm font-black text-gray-800 leading-tight">
+                          {a.description}
+                        </h4>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => setEditingAnomaly(a)}
+                          className="p-3 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-xl transition-all shadow-sm"
+                          title="Modifier les détails de cette anomalie"
+                        >
+                          <Edit className="w-3.5 h-3.5" />
+                        </button>
+                        <div
+                          className={`px-3 py-1.5 rounded-xl font-black text-[9px] uppercase ${
+                            a.criticite === "CRITIQUE"
+                              ? "bg-red-600 text-white shadow-lg"
+                              : a.criticite === "Haute"
+                                ? "bg-orange-500 text-white"
+                                : a.criticite === "Moyenne"
+                                  ? "bg-yellow-400 text-gray-900"
+                                  : "bg-green-500 text-white"
+                          }`}
+                        >
+                          {a.criticite}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Recurrence Warning Banner */}
+                    {hasRecurrence && (
+                      <div className="my-3 p-3.5 bg-amber-50 border border-amber-200/50 rounded-2xl flex items-start gap-2.5">
+                        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5 animate-bounce" />
+                        <div className="space-y-0.5">
+                          <p className="text-[9px] font-black text-amber-800 uppercase tracking-widest">
+                            ALERTE DE RÉCURRENCE D'ÉCART (30 JOURS)
+                          </p>
+                          <p className="text-[11px] text-amber-700 leading-normal">
+                            Une anomalie similaire de type <strong className="font-bold">"{a.categorie}"</strong> a déjà été signalée dans la zone <strong className="font-bold">"{a.zone}"</strong> il y a moins de 30 jours (Réf: {recurrences.map(r => r.ref).join(', ')}).
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="mt-4 flex flex-col justify-between py-1">
+                      <div className="space-y-1">
+                        <p className="text-[9px] font-black text-gray-400 uppercase">
+                          Responsable
+                        </p>
+                        <p className="text-[11px] font-bold text-gray-800">
+                          {a.responsable}
+                        </p>
+                      </div>
+                      <div className="space-y-1 mt-4">
+                        <p className="text-[9px] font-black text-gray-400 uppercase">
+                          Statut
+                        </p>
+                        <select
+                          value={a.statut}
+                          onChange={(e) => {
+                            db.updateAnomaly(a.id, { statut: e.target.value as any });
+                            setItems(db.getAnomalies());
+                          }}
+                          className={`w-full py-4 text-[10px] font-black uppercase rounded-2xl border-transparent ${
+                            a.statut === "RESOLU"
+                              ? "bg-emerald-500 text-white font-black"
+                              : "bg-gray-100 text-gray-400 font-black"
+                          }`}
+                        >
+                          <option value="A FAIRE" className="text-slate-900 font-bold">À FAIRE</option>
+                          <option value="EN COURS" className="text-slate-900 font-bold">EN COURS</option>
+                          <option value="RESOLU" className="text-slate-900 font-bold">RÉSOLU</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="mt-6 pt-4 border-t border-gray-50 flex justify-between items-center">
+                      <span className={`text-[9px] font-black uppercase ${isOverdue ? "text-red-600 font-black" : "text-gray-400"}`}>
+                        Délai: <span className="text-mines font-mono">{a.delai}</span>
                       </span>
-                      <p className="text-[10px] text-gray-400 font-bold uppercase pt-2">
-                        {a.zone} • {a.site}
-                      </p>
-                      <h4 className="text-sm font-black text-gray-800 leading-tight">
-                        {a.description}
-                      </h4>
-                    </div>
-                    <div
-                      className={`px-3 py-1.5 rounded-xl font-black text-[9px] uppercase ${
-                        a.criticite === "CRITIQUE"
-                          ? "bg-red-600 text-white shadow-lg"
-                          : a.criticite === "Haute"
-                            ? "bg-orange-500 text-white"
-                            : a.criticite === "Moyenne"
-                              ? "bg-yellow-400 text-gray-900"
-                              : "bg-green-500 text-white"
-                      }`}
-                    >
-                      {a.criticite}
-                    </div>
-                  </div>
+                      
+                      <div className="flex items-center gap-2">
+                        {onTabChange && (
+                          <button
+                            onClick={() => {
+                              onTabChange("capa");
+                            }}
+                            className="flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-3 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest cursor-pointer transition-all shadow-xs"
+                          >
+                            <ClipboardCheck className="w-3.5 h-3.5 text-emerald-500" />
+                            LIEN CAPA
+                          </button>
+                        )}
 
-                  <div className="mt-4 flex flex-col justify-between py-1">
-                    <div className="space-y-1">
-                      <p className="text-[9px] font-black text-gray-400 uppercase">
-                        Responsable
-                      </p>
-                      <p className="text-[11px] font-bold text-gray-800">
-                        {a.responsable}
-                      </p>
+                        <PDFDownloadLink
+                          generateFn={() => generateAnomalyPDF(a, true)}
+                          filename={`Rapport_Anomalie_${a.ref}_${a.site}.pdf`}
+                          className="flex items-center gap-2 text-[9px] font-black text-hydro uppercase tracking-widest cursor-pointer hover:underline"
+                        >
+                          <FileDown className="w-3 h-3" /> Fiche PDF
+                        </PDFDownloadLink>
+                      </div>
                     </div>
-                    <div className="space-y-1 mt-4">
-                      <p className="text-[9px] font-black text-gray-400 uppercase">
-                        Statut
-                      </p>
-                      <select
-                        value={a.statut}
-                        onChange={(e) => {
-                          db.updateAnomaly(a.id, { statut: e.target.value as any });
-                          setItems(db.getAnomalies());
-                        }}
-                        className={`w-full py-4 text-[10px] font-black uppercase rounded-2xl border-transparent ${
-                          a.statut === "RESOLU"
-                            ? "bg-emerald-500 text-white"
-                            : "bg-gray-100 text-gray-400"
-                        }`}
-                      >
-                        <option value="A FAIRE">À FAIRE</option>
-                        <option value="EN COURS">EN COURS</option>
-                        <option value="RESOLU">RÉSOLU</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="mt-6 pt-4 border-t border-gray-50 flex justify-between items-center">
-                    <span className="text-[9px] font-black text-gray-300 uppercase">
-                      Délai: <span className="text-mines">{a.delai}</span>
-                    </span>
-                    <PDFDownloadLink
-                      generateFn={() => generateAnomalyPDF(a, true)}
-                      filename={`Rapport_Anomalie_${a.ref}_${a.site}.pdf`}
-                      className="flex items-center gap-2 text-[9px] font-black text-hydro uppercase tracking-widest cursor-pointer"
-                    >
-                      <FileDown className="w-3 h-3" /> Fiche PDF
-                    </PDFDownloadLink>
-                  </div>
-                </motion.div>
-              )}
+                  </motion.div>
+                );
+              }}
             />
           </div>
         </>
-      ) : (
+      )}
+
+      {mode === "journalier" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {groupedReportsList.length === 0 ? (
             <div className="p-8 text-center text-slate-400 font-bold bg-white rounded-3xl border border-slate-100 col-span-full">
@@ -8393,6 +10044,7 @@ function AnomalyModule() {
         </div>
       )}
 
+      {/* Creation Modal Form */}
       <AnimatePresence>
         {showForm && (
           <motion.div
@@ -8415,8 +10067,191 @@ function AnomalyModule() {
                   refresh();
                   setShowForm(false);
                 }}
+                getZonesForSite={getZonesForSite}
               />
             </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Editing Modal Form */}
+      <AnimatePresence>
+        {editingAnomaly && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.95, y: 20 }}
+              className="bg-white rounded-[2.5rem] w-full max-w-2xl overflow-hidden shadow-2xl relative"
+            >
+              <div className="bg-slate-900 px-8 py-6 text-white flex justify-between items-center">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 bg-hydro rounded-xl">
+                    <Edit className="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <h3 className="text-md font-black uppercase tracking-tight">Modifier Fiche d'Anomalie</h3>
+                    <p className="text-[10px] text-slate-300 font-bold uppercase tracking-wider">{editingAnomaly.ref}</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setEditingAnomaly(null)}
+                  className="w-10 h-10 bg-white/10 hover:bg-white/20 text-white rounded-full flex items-center justify-center font-black transition-all"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="p-8 space-y-5 max-h-[70vh] overflow-y-auto">
+                {/* Site & Zone */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Site</label>
+                    <select
+                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs"
+                      value={editingAnomaly.site}
+                      onChange={(e) => {
+                        const s = e.target.value as Site;
+                        const nextZones = getZonesForSite(s);
+                        setEditingAnomaly({ 
+                          ...editingAnomaly, 
+                          site: s,
+                          zone: nextZones[0] || ""
+                        });
+                      }}
+                    >
+                      {availableSites.map((s) => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Zone / Secteur</label>
+                    <select
+                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs"
+                      value={editingAnomaly.zone}
+                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, zone: e.target.value })}
+                    >
+                      {getZonesForSite(editingAnomaly.site).map((z) => (
+                        <option key={z} value={z}>{z}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Catégorie & Criticité */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Catégorie HSE</label>
+                    <select
+                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs"
+                      value={editingAnomaly.categorie}
+                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, categorie: e.target.value as any })}
+                    >
+                      <option value="Chute de blocs">Chute de blocs</option>
+                      <option value="Soutènement">Soutènement</option>
+                      <option value="Électricité">Électricité</option>
+                      <option value="Incendie">Incendie</option>
+                      <option value="Engins">Engins</option>
+                      <option value="Explosifs">Explosifs</option>
+                      <option value="Ventilation">Ventilation</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Criticité</label>
+                    <select
+                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs"
+                      value={editingAnomaly.criticite}
+                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, criticite: e.target.value as any })}
+                    >
+                      <option value="Faible">Faible</option>
+                      <option value="Moyenne">Moyenne</option>
+                      <option value="Haute">Haute</option>
+                      <option value="CRITIQUE">CRITIQUE</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Description */}
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Description Technique constatée</label>
+                  <textarea
+                    className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-medium text-xs h-20"
+                    value={editingAnomaly.description}
+                    onChange={(e) => setEditingAnomaly({ ...editingAnomaly, description: e.target.value })}
+                  />
+                </div>
+
+                {/* Action corrective & Délai */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Action Corrective Immédiate</label>
+                    <input
+                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-bold text-xs"
+                      value={editingAnomaly.actionCorrective}
+                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, actionCorrective: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Délai de Résolution</label>
+                    <input
+                      type="date"
+                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-bold text-xs"
+                      value={editingAnomaly.delai}
+                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, delai: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                {/* Responsable & Statut */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Responsable de l'Action</label>
+                    <input
+                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-bold text-xs"
+                      value={editingAnomaly.responsable}
+                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, responsable: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Statut d'Avancement</label>
+                    <select
+                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs"
+                      value={editingAnomaly.statut}
+                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, statut: e.target.value as any })}
+                    >
+                      <option value="A FAIRE">À FAIRE</option>
+                      <option value="EN COURS">EN COURS</option>
+                      <option value="RESOLU">RÉSOLU</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-8 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
+                <button
+                  onClick={() => setEditingAnomaly(null)}
+                  className="px-6 py-4 bg-slate-200 text-slate-700 font-bold rounded-2xl text-[10px] uppercase shadow-sm active:scale-95 transition-all"
+                >
+                  Annuler
+                </button>
+                <button
+                  onClick={async () => {
+                    await db.updateAnomaly(editingAnomaly.id, editingAnomaly);
+                    setEditingAnomaly(null);
+                    refresh();
+                  }}
+                  className="px-6 py-4 bg-hydro text-white font-black rounded-2xl text-[10px] uppercase shadow-md active:scale-95 transition-all"
+                >
+                  Enregistrer les corrections
+                </button>
+              </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -8424,7 +10259,7 @@ function AnomalyModule() {
   );
 }
 
-function AnomalyForm({ onSuccess }: { onSuccess: () => void }) {
+function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => void; getZonesForSite: (site: string) => string[] }) {
   const [workers] = useState<Travailleur[]>(db.getTravailleurs());
   const [manualResponsable, setManualResponsable] = useState(false);
   const [sessionAnomalies, setSessionAnomalies] = useState<Partial<Anomaly>[]>([]);
@@ -8434,22 +10269,6 @@ function AnomalyForm({ onSuccess }: { onSuccess: () => void }) {
   const userSite = isHseAdmin ? "SMI" : (currentUser.site as string);
   const availableSites = isHseAdmin ? SITES : [userSite as Site];
 
-  const getZonesForSite = (siteName: string) => {
-    if (siteName === "SMI") {
-      return ["Imiter 1", "Imiter 2", "Imiter Est"];
-    }
-    return [
-      "Galerie Nord",
-      "Galerie Sud",
-      "Niveau 300",
-      "Niveau 450",
-      "Laverie",
-      "Atelier Fond",
-      "Zone Dynamitage",
-      "Puits Principal"
-    ];
-  };
-
   const initialSite = isHseAdmin ? "SMI" : (userSite as Site);
   const initialZones = getZonesForSite(initialSite);
 
@@ -8458,7 +10277,7 @@ function AnomalyForm({ onSuccess }: { onSuccess: () => void }) {
     date: new Date().toISOString().slice(0, 10),
     heure: new Date().toTimeString().slice(0, 5),
     description: "",
-    zone: initialZones[0],
+    zone: initialZones[0] || "",
     categorie: "Chute de blocs",
     criticite: "Faible",
     responsable: "",
@@ -8570,7 +10389,7 @@ function AnomalyForm({ onSuccess }: { onSuccess: () => void }) {
               onChange={(e) => {
                 const s = e.target.value;
                 const nextZones = getZonesForSite(s);
-                setData({ ...data, site: s as any, zone: nextZones[0] });
+                setData({ ...data, site: s as any, zone: nextZones[0] || "" });
               }}
             >
               {availableSites.map((s) => (
@@ -8605,7 +10424,7 @@ function AnomalyForm({ onSuccess }: { onSuccess: () => void }) {
               Catégorie HSE
             </label>
             <select
-              className="w-full bg-white border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro focus:border-hydro"
+              className="w-full bg-white border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
               value={data.categorie}
               onChange={(e) => setData({ ...data, categorie: e.target.value as any })}
             >
@@ -8623,7 +10442,7 @@ function AnomalyForm({ onSuccess }: { onSuccess: () => void }) {
               Criticité
             </label>
             <select
-              className="w-full bg-white border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro focus:border-hydro"
+              className="w-full bg-white border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
               value={data.criticite}
               onChange={(e) =>
                 setData({ ...data, criticite: e.target.value as any })
@@ -8671,7 +10490,7 @@ function AnomalyForm({ onSuccess }: { onSuccess: () => void }) {
             
             {!manualResponsable ? (
               <select
-                className="w-full bg-white border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro focus:border-hydro"
+                className="w-full bg-white border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
                 value={data.responsable || ""}
                 onChange={(e) => setData({ ...data, responsable: e.target.value })}
               >
@@ -8705,14 +10524,14 @@ function AnomalyForm({ onSuccess }: { onSuccess: () => void }) {
                 <div className="flex items-center gap-2 px-3 w-full h-full bg-slate-100">
                   <img
                     src={data.photo}
-                    className="w-10 h-10 object-cover rounded-lg border border-slate-350"
+                    className="w-10 h-10 object-cover rounded-lg border border-slate-300"
                     alt="Preuve"
                   />
                   <span className="text-[10px] text-emerald-600 font-bold block truncate max-w-[120px]">✓ Photo ajoutée</span>
                   <button 
                     type="button" 
                     onClick={(e) => { e.preventDefault(); setData({...data, photo: ""}); }} 
-                    className="ml-auto text-[9px] font-black text-red-500 bg-red-150 px-2 py-1 rounded"
+                    className="ml-auto text-[9px] font-black text-red-500 bg-red-100 px-2 py-1 rounded"
                   >
                     Effacer
                   </button>
@@ -8757,7 +10576,7 @@ function AnomalyForm({ onSuccess }: { onSuccess: () => void }) {
             </label>
             <input
               type="date"
-              className="w-full bg-white border border-slate-200 text-slate-850 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
+              className="w-full bg-white border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
               value={data.delai}
               onChange={(e) => setData({ ...data, delai: e.target.value })}
             />
@@ -8781,7 +10600,7 @@ function AnomalyForm({ onSuccess }: { onSuccess: () => void }) {
             </div>
             <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
               {sessionAnomalies.map((ano, idx) => (
-                <div key={ano.id || idx} className="bg-white p-3 rounded-xl border border-slate-100 flex items-center justify-between gap-3 shadow-xs">
+                <div key={ano.id || idx} className="bg-white p-3 rounded-xl border border-slate-100 flex items-center justify-between gap-3 shadow-sm">
                   <div className="min-w-0 flex-1">
                     <p className="text-[10px] font-black text-slate-800 line-clamp-1 truncate">
                       <span className="text-hydro mr-1 font-mono">[{ano.zone}]</span> {ano.description}
@@ -8826,7 +10645,7 @@ function AnomalyForm({ onSuccess }: { onSuccess: () => void }) {
   );
 }
 
-function AvertissementModule() {
+function AvertissementModule({ onViewWorkforce }: { onViewWorkforce: (name: string) => void }) {
   const [view, setView] = useState<"form" | "history">("form");
   const [items, setItems] = useState<Avertissement[]>(db.getAvertissements());
   const [search, setSearch] = useState("");
@@ -8875,7 +10694,7 @@ function AvertissementModule() {
               <input
                 type="text"
                 placeholder="Rechercher un salarié..."
-                className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2 text-sm"
+                className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2 text-sm font-bold"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -8898,36 +10717,75 @@ function AvertissementModule() {
               </div>
             </div>
             {filtered.length === 0 ? (
-              <div className="text-center py-20 text-gray-400">
-                Aucun avertissement trouvé.
+              <div className="text-center py-20 text-gray-400 font-bold">
+                Aucun rappel à l'ordre trouvé.
               </div>
             ) : (
               filtered
                 .sort((a, b) => b.date.localeCompare(a.date))
-                .map((item) => (
-                  <div
-                    key={item.id}
-                    className="bg-white border border-orange-100 rounded-xl p-4 shadow-sm"
-                  >
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <span className="text-[10px] bg-orange-100 text-orange-600 px-2 py-0.5 rounded font-bold uppercase">
-                          {item.site}
-                        </span>
-                        <h4 className="font-bold text-sm mt-1">{item.nom}</h4>
-                        <p className="text-xs text-mines mt-1">
-                          {item.manquement}
-                        </p>
+                .map((item) => {
+                  const recidiveCount = items.filter(
+                    (x) => x.nom.toLowerCase() === item.nom.toLowerCase()
+                  ).length;
+                  
+                  return (
+                    <div
+                      key={item.id}
+                      className="bg-white border border-gray-100 rounded-[2rem] p-5 shadow-sm space-y-4 hover:shadow-md transition-all relative overflow-hidden"
+                    >
+                      {recidiveCount > 1 && (
+                        <div className="absolute top-0 left-0 right-0 h-1 bg-rose-600 animate-pulse" />
+                      )}
+                      
+                      <div className="flex justify-between items-start gap-3">
+                        <div className="space-y-1.5">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-[9px] bg-slate-900 text-orange-400 px-2.5 py-1 rounded-full font-black uppercase tracking-widest">
+                              {item.site}
+                            </span>
+                            {recidiveCount > 1 ? (
+                              <span className="text-[9px] bg-red-50 text-red-600 border border-red-100 px-2.5 py-1 rounded-full font-black uppercase tracking-wider flex items-center gap-1">
+                                ⚠️ Récidive ({recidiveCount}ème)
+                              </span>
+                            ) : (
+                              <span className="text-[9px] bg-emerald-50 text-emerald-700 border border-emerald-100 px-2.5 py-1 rounded-full font-black uppercase tracking-wider">
+                                🟢 Premier rappel
+                              </span>
+                            )}
+                          </div>
+                          
+                          <h4 className="font-black text-gray-950 text-base">{item.nom}</h4>
+                          <p className="text-xs font-semibold text-slate-500 bg-slate-50 p-3 rounded-2xl border border-slate-100/50">
+                            Manquement : <span className="font-extrabold text-slate-800">{item.manquement}</span>
+                          </p>
+                        </div>
+                        <p className="text-[10px] text-gray-450 font-bold shrink-0">{item.date}</p>
                       </div>
-                      <p className="text-[10px] text-gray-400">{item.date}</p>
+
+                      <div className="flex flex-wrap items-center justify-between border-t border-slate-100/60 pt-4 gap-3">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Sanction :</span>
+                          <span className={`text-[10px] font-black px-3 py-1.5 rounded-xl uppercase tracking-wider ${
+                            item.sanction.toLowerCase().includes("mise à pied")
+                              ? "bg-rose-600 text-white shadow-sm"
+                              : item.sanction.toLowerCase().includes("écrit")
+                                ? "bg-amber-100 text-amber-900 border border-amber-200"
+                                : "bg-sky-50 text-sky-800 border border-sky-100"
+                          }`}>
+                            {item.sanction}
+                          </span>
+                        </div>
+
+                        <button
+                          onClick={() => onViewWorkforce(item.nom)}
+                          className="px-4 py-2 bg-slate-950 hover:bg-slate-800 text-white font-black text-[9px] uppercase tracking-widest rounded-xl transition-all flex items-center gap-1.5 shadow-sm active:scale-95"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5 text-orange-400" /> Fiche Effectif
+                        </button>
+                      </div>
                     </div>
-                    <div className="mt-2 pt-2 border-t border-orange-50 flex justify-between items-center">
-                      <span className="text-[10px] font-bold text-gray-400 italic">
-                        Sanction: {item.sanction}
-                      </span>
-                    </div>
-                  </div>
-                ))
+                  );
+                })
             )}
           </motion.div>
         )}
@@ -8938,6 +10796,10 @@ function AvertissementModule() {
 
 function AvertissementForm({ onSuccess }: { onSuccess: () => void }) {
   const [workers] = useState<Travailleur[]>(db.getTravailleurs());
+  const [sanctionType, setSanctionType] = useState<"verbal" | "écrit" | "mise à pied" | "autre">("verbal");
+  const [mapDays, setMapDays] = useState(3);
+  const [customSanc, setCustomSanc] = useState("");
+  
   const [data, setData] = useState<Partial<Avertissement>>({
     site: "SMI",
     nom: "",
@@ -8960,10 +10822,22 @@ function AvertissementForm({ onSuccess }: { onSuccess: () => void }) {
     );
 
   const handleSave = () => {
-    if (!data.nom || !data.sanction) {
-      alert("Veuillez remplir les informations.");
+    let finalSanction = "";
+    if (sanctionType === "verbal") {
+      finalSanction = "Rappel à l'ordre verbal";
+    } else if (sanctionType === "écrit") {
+      finalSanction = "Avertissement écrit";
+    } else if (sanctionType === "mise à pied") {
+      finalSanction = `Mise à pied (${mapDays} jours)`;
+    } else {
+      finalSanction = customSanc || "Autre Sanction";
+    }
+
+    if (!data.nom || !finalSanction) {
+      alert("Veuillez sélectionner un salarié et spécifier une sanction.");
       return;
     }
+
     const id = crypto.randomUUID();
     db.addAvertissement({
       id,
@@ -8971,7 +10845,7 @@ function AvertissementForm({ onSuccess }: { onSuccess: () => void }) {
       site: data.site as Site,
       manquement: data.manquement!,
       date: data.date!,
-      sanction: data.sanction!,
+      sanction: finalSanction,
       planAction: data.planAction?.description
         ? {
             ...(data.planAction as any),
@@ -8989,7 +10863,7 @@ function AvertissementForm({ onSuccess }: { onSuccess: () => void }) {
   return (
     <div className="p-4 space-y-6 bg-white rounded-t-[2.5rem] shadow-2xl">
       <div className="bg-orange-50 border border-orange-100 p-6 rounded-[2rem] flex items-center gap-4">
-        <div className="bg-orange-500 p-3 rounded-2xl shadow-lg">
+        <div className="bg-orange-500 p-3 rounded-2xl shadow-lg shrink-0">
           <AlertTriangle className="text-white w-6 h-6" />
         </div>
         <p className="text-[10px] text-orange-900 font-bold leading-tight uppercase tracking-tight">
@@ -9002,7 +10876,7 @@ function AvertissementForm({ onSuccess }: { onSuccess: () => void }) {
         <div className="bg-gray-50/50 p-6 rounded-[2rem] border border-gray-100 space-y-5">
           <div className="space-y-1">
             <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
-              Site
+              Site d'Exploitation
             </label>
             <select
               className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-gray-700 shadow-sm"
@@ -9039,10 +10913,10 @@ function AvertissementForm({ onSuccess }: { onSuccess: () => void }) {
         </div>
 
         {history.length > 0 && (
-          <div className="p-6 bg-red-50 border-2 border-red-100 rounded-[2rem] space-y-3">
+          <div className="p-6 bg-red-50 border border-red-100 rounded-[2rem] space-y-3">
             <p className="text-[10px] font-black text-red-600 uppercase tracking-[0.2em] flex items-center gap-2">
               <Clock className="w-4 h-4" /> Récidive ({history.length}{" "}
-              antécédents)
+              antécédents détectés)
             </p>
             {history.map((h, i) => (
               <div
@@ -9050,7 +10924,7 @@ function AvertissementForm({ onSuccess }: { onSuccess: () => void }) {
                 className="text-[11px] flex justify-between border-b border-red-200/50 py-2 text-red-900 font-medium"
               >
                 <span>{h.date}</span>
-                <span className="font-black uppercase">{h.manquement}</span>
+                <span className="font-black uppercase">{h.manquement} ({h.sanction})</span>
               </div>
             ))}
           </div>
@@ -9059,7 +10933,7 @@ function AvertissementForm({ onSuccess }: { onSuccess: () => void }) {
         <div className="space-y-5">
           <div className="space-y-1">
             <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
-              Nature du Manquement
+              Nature du Manquement constaté
             </label>
             <select
               className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-4 font-bold"
@@ -9075,18 +10949,103 @@ function AvertissementForm({ onSuccess }: { onSuccess: () => void }) {
             </select>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-2">
             <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
-              Sanction émise
+              Structure & Niveau de Sanction
             </label>
-            <input
-              type="text"
-              placeholder="Ex: Mise à pied 3j, Avertissement 1..."
-              className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-4 font-bold text-red-600"
-              value={data.sanction}
-              onChange={(e) => setData({ ...data, sanction: e.target.value })}
-            />
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+              <button
+                type="button"
+                onClick={() => setSanctionType("verbal")}
+                className={`p-4 rounded-2xl border text-left flex flex-col justify-between transition-all ${
+                  sanctionType === "verbal"
+                    ? "bg-amber-50 border-amber-500 text-amber-900 shadow-sm"
+                    : "bg-gray-50/50 border-gray-100 text-gray-600 hover:bg-gray-100"
+                }`}
+              >
+                <span className="text-xs font-black">1. VERBAL</span>
+                <span className="text-[9px] font-semibold text-gray-400 mt-1">Rappel oral immédiat</span>
+              </button>
+              
+              <button
+                type="button"
+                onClick={() => setSanctionType("écrit")}
+                className={`p-4 rounded-2xl border text-left flex flex-col justify-between transition-all ${
+                  sanctionType === "écrit"
+                    ? "bg-amber-50 border-amber-650 text-amber-950 shadow-sm"
+                    : "bg-gray-50/50 border-gray-100 text-gray-600 hover:bg-gray-100"
+                }`}
+              >
+                <span className="text-xs font-black">2. ÉCRIT</span>
+                <span className="text-[9px] font-semibold text-gray-400 mt-1">Lettre d'avertissement</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSanctionType("mise à pied")}
+                className={`p-4 rounded-2xl border text-left flex flex-col justify-between transition-all ${
+                  sanctionType === "mise à pied"
+                    ? "bg-rose-50 border-rose-500 text-rose-950 shadow-sm"
+                    : "bg-gray-50/50 border-gray-100 text-gray-600 hover:bg-gray-100"
+                }`}
+              >
+                <span className="text-xs font-black">3. MISE À PIED</span>
+                <span className="text-[9px] font-semibold text-gray-400 mt-1">Suspension temporaire</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSanctionType("autre")}
+                className={`p-4 rounded-2xl border text-left flex flex-col justify-between transition-all ${
+                  sanctionType === "autre"
+                    ? "bg-slate-100 border-slate-500 text-slate-950 shadow-sm"
+                    : "bg-gray-50/50 border-gray-100 text-gray-600 hover:bg-gray-100"
+                }`}
+              >
+                <span className="text-xs font-black">4. AUTRE</span>
+                <span className="text-[9px] font-semibold text-gray-400 mt-1">Mesure alternative</span>
+              </button>
+            </div>
           </div>
+
+          {sanctionType === "mise à pied" && (
+            <div className="p-5 bg-rose-550/5 border border-rose-100 rounded-2rem space-y-3">
+              <label className="block text-[10px] font-black text-rose-700 uppercase">
+                Durée de la mise à pied disciplinaire (Jours de suspension)
+              </label>
+              <div className="flex items-center gap-4">
+                <input
+                  type="range"
+                  min="1"
+                  max="8"
+                  value={mapDays}
+                  onChange={(e) => setMapDays(parseInt(e.target.value))}
+                  className="w-full accent-rose-600 h-1"
+                />
+                <span className="text-xs font-black text-rose-950 shrink-0 bg-white px-3 py-1.5 rounded-xl border border-rose-200">
+                  {mapDays} {mapDays > 1 ? "jours" : "jour"}
+                </span>
+              </div>
+              <p className="text-[9px] font-bold text-rose-650 italic leading-snug">
+                * Note administrative : Conformément à la législation du secteur minier et d'Hydromine HSE, la suspension ne peut excéder 8 jours.
+              </p>
+            </div>
+          )}
+
+          {sanctionType === "autre" && (
+            <div className="space-y-1">
+              <label className="block text-[10px] font-black text-gray-400 uppercase ml-1 font-bold">
+                Spécifier la sanction alternative / Mesure prise
+              </label>
+              <input
+                type="text"
+                placeholder="Ex: Blâme, avertissement formel, formation renforcée..."
+                className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-4 font-bold text-slate-800"
+                value={customSanc}
+                onChange={(e) => setCustomSanc(e.target.value)}
+              />
+            </div>
+          )}
         </div>
 
         <div className="bg-gray-900 p-6 rounded-[2.5rem] space-y-4 shadow-xl">
@@ -9472,7 +11431,7 @@ function ScoreSecuriteModule() {
                       <p className="text-[9px] font-black text-slate-405 uppercase tracking-widest leading-none mb-1">
                         Explication & Circonstance HSE :
                       </p>
-                      <p className="text-xs text-slate-705 font-bold bg-slate-50 p-3 rounded-xl border border-slate-100 mt-1.5 italic">
+                      <p className="text-xs text-slate-755 font-bold bg-slate-50 p-3 rounded-xl border border-slate-100 mt-1.5 italic">
                         "{feedItem.explanation}"
                       </p>
                     </div>
@@ -9497,11 +11456,22 @@ function ScoreSecuriteModule() {
 }
 
 // --- MODULE 5: EFFECTIF (WORKFORCE) ---
-function WorkforceModule() {
+function WorkforceModule({ initialSearch = "", onClearSearch }: { initialSearch?: string; onClearSearch?: () => void }) {
   const [filterSite, setFilterSite] = useState<Site>("SMI");
   const [showAdd, setShowAdd] = useState(false);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [workers, setWorkers] = useState<Travailleur[]>(db.getTravailleurs());
+  
+  // Modals / Selection states
+  const [editingWorker, setEditingWorker] = useState<Travailleur | null>(null);
+  const [confirmDeleteWorker, setConfirmDeleteWorker] = useState<Travailleur | null>(null);
+  const [selectedWorkerDossier, setSelectedWorkerDossier] = useState<Travailleur | null>(null);
+  const [dossierTab, setDossierTab] = useState<"points" | "disciplinaire" | "habilitations">("points");
+  
+  // Directly award/deduct points inside dossier
+  const [pointsAdjust, setPointsAdjust] = useState<number>(1);
+  const [pointsExplanation, setPointsExplanation] = useState<string>("");
+
   const [newWorker, setNewWorker] = useState<Partial<Travailleur>>({
     nom: "",
     prenom: "",
@@ -9511,7 +11481,26 @@ function WorkforceModule() {
     actif: true,
   });
 
-  const refresh = () => setWorkers(db.getTravailleurs());
+  const refresh = () => {
+    setWorkers(db.getTravailleurs());
+  };
+
+  // Setup real-time listeners & sync
+  useEffect(() => {
+    db.onChange(refresh);
+  }, []);
+
+  useEffect(() => {
+    if (initialSearch) {
+      setSearch(initialSearch);
+      const foundWorker = workers.find(
+        (w) => `${w.prenom} ${w.nom}`.toLowerCase() === initialSearch.toLowerCase()
+      );
+      if (foundWorker) {
+        setFilterSite(foundWorker.site);
+      }
+    }
+  }, [initialSearch, workers]);
 
   const filteredWorkers = workers
     .filter((w) => w.site === filterSite)
@@ -9519,7 +11508,7 @@ function WorkforceModule() {
       (w.prenom + " " + w.nom).toLowerCase().includes(search.toLowerCase()),
     );
 
-  const handleAdd = () => {
+  const handleAdd = async () => {
     if (!newWorker.nom || !newWorker.prenom || !newWorker.poste) {
       alert("Veuillez remplir les informations obligatoires.");
       return;
@@ -9527,19 +11516,35 @@ function WorkforceModule() {
     const defaultSecteur = db.getSiteConfig(filterSite).secteurs[0] || "Souterrain";
     const worker: Travailleur = {
       id: crypto.randomUUID(),
-      nom: (newWorker.nom || "").toUpperCase(),
+      nom: (newWorker.nom || "").toUpperCase().trim(),
       prenom:
-        (newWorker.prenom || "").charAt(0).toUpperCase() +
-        (newWorker.prenom || "").slice(1).toLowerCase(),
-      poste: newWorker.poste || "Non spécifié",
-      matricule: newWorker.matricule || "",
+        (newWorker.prenom || "").trim().charAt(0).toUpperCase() +
+        (newWorker.prenom || "").trim().slice(1).toLowerCase(),
+      poste: newWorker.poste.trim() || "Non spécifié",
+      matricule: newWorker.matricule?.trim() || `HM-${Math.floor(100 + Math.random() * 900)}`,
       site: filterSite,
       secteur: newWorker.secteur || defaultSecteur,
       actif: true,
-      points: 0,
-      pointsExplanations: [],
+      points: 5, // Default start with 5 points
+      pointsExplanations: [
+        {
+          date: new Date().toISOString(),
+          point: 5,
+          rating: "Initial",
+          explanation: "Dotation initiale de points de sécurité d'intégration HydroMines",
+          auditeur: "Yahya Ouzrirou",
+        }
+      ],
+      habilitations: [
+        { type: "ÉLECTRIQUE", dateObtention: new Date().toISOString().slice(0, 10), dateExpiration: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10) }
+      ],
+      epis: [
+        { type: "Casque & Lunettes", dotationDate: new Date().toISOString().slice(0, 10), etat: "BON" },
+        { type: "Chaussures de sécurité", dotationDate: new Date().toISOString().slice(0, 10), etat: "BON" },
+        { type: "Masque auto-sauveteur", dotationDate: new Date().toISOString().slice(0, 10), etat: "BON" },
+      ]
     };
-    db.addTravailleur(worker);
+    await db.addTravailleur(worker);
     refresh();
     setShowAdd(false);
     setNewWorker({
@@ -9550,28 +11555,119 @@ function WorkforceModule() {
       secteur: "",
       actif: true,
     });
+    alert("🟢 Personnel enregistré avec succès dans l'effectif site HydroMines !");
   };
 
-  const deleteWorker = (id: string) => {
-    if (!confirm("Supprimer ce collaborateur ?")) return;
-    db.removeTravailleur(id);
+  const handleUpdate = async () => {
+    if (!editingWorker) return;
+    if (!editingWorker.nom || !editingWorker.prenom || !editingWorker.poste) {
+      alert("Erreur: Les champs Nom, Prénom et Poste sont obligatoires.");
+      return;
+    }
+    
+    // format and save
+    const updatedWorker: Partial<Travailleur> = {
+      nom: editingWorker.nom.toUpperCase().trim(),
+      prenom: editingWorker.prenom.trim().charAt(0).toUpperCase() + editingWorker.prenom.trim().slice(1).toLowerCase(),
+      poste: editingWorker.poste.trim(),
+      matricule: editingWorker.matricule?.trim() || "",
+      secteur: editingWorker.secteur || "Souterrain",
+      actif: editingWorker.actif,
+    };
+
+    await db.updateTravailleur(editingWorker.id, updatedWorker);
     refresh();
+    
+    // Update the selected worker dossier reference if open to reflect modified fields
+    if (selectedWorkerDossier && selectedWorkerDossier.id === editingWorker.id) {
+      setSelectedWorkerDossier({ ...selectedWorkerDossier, ...updatedWorker });
+    }
+    
+    setEditingWorker(null);
+    alert("🟢 Dossier RH mis à jour avec succès !");
+  };
+
+  const executeDeleteWorker = async (w: Travailleur) => {
+    await db.removeTravailleur(w.id);
+    refresh();
+    if (selectedWorkerDossier?.id === w.id) {
+      setSelectedWorkerDossier(null);
+    }
+    setConfirmDeleteWorker(null);
+  };
+
+  const handleAdjustPoints = async () => {
+    if (!selectedWorkerDossier) return;
+    if (!pointsExplanation.trim()) {
+      alert("Erreur: Veuillez spécifier un motif ou explication pour l'ajustement du score.");
+      return;
+    }
+
+    const currentPoints = selectedWorkerDossier.points || 0;
+    const newPoints = currentPoints + pointsAdjust;
+    
+    const newExplanation: PointageExplanation = {
+      date: new Date().toISOString(),
+      point: pointsAdjust,
+      rating: pointsAdjust > 0 ? "Excellent" : pointsAdjust < 0 ? "Non-conforme" : "Neutre",
+      explanation: pointsExplanation.trim(),
+      auditeur: db.getCurrentUser().name || "Yahya Ouzrirou",
+    };
+
+    const exps = selectedWorkerDossier.pointsExplanations || [];
+    const updatedExps = [...exps, newExplanation];
+
+    await db.updateTravailleur(selectedWorkerDossier.id, {
+      points: newPoints,
+      pointsExplanations: updatedExps,
+    });
+
+    // update state references to re-render beautifully
+    const updatedWorker = {
+      ...selectedWorkerDossier,
+      points: newPoints,
+      pointsExplanations: updatedExps
+    };
+    setSelectedWorkerDossier(updatedWorker);
+    
+    // also update workers in local list to show instantly
+    setWorkers(prev => prev.map(w => w.id === selectedWorkerDossier.id ? updatedWorker : w));
+    
+    setPointsExplanation("");
+    alert(`🎯 Score de Sécurité mis à jour ! Nouveau solde: ${newPoints} points.`);
+  };
+
+  // Cross reference warnings registered for this worker name
+  const getDisciplinaryWarningsForWorker = (worker: Travailleur) => {
+    const queryName = `${worker.prenom} ${worker.nom}`.toLowerCase();
+    const queryNomOnly = worker.nom.toLowerCase();
+    return db.getAvertissements().filter(av => {
+      const avName = av.nom.toLowerCase();
+      return avName.includes(queryName) || avName.includes(queryNomOnly) || queryName.includes(avName);
+    });
   };
 
   return (
     <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
+      {/* Upper header */}
       <div className="flex items-center justify-between">
-        <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase leading-none">
-          Effectifs Site
-        </h2>
+        <div>
+          <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase leading-none">
+            Gestion Effectifs
+          </h2>
+          <p className="text-[10px] text-slate-400 font-bold uppercase mt-1.5 tracking-wider">
+            Suivi RH, Score de Sécurité Individuel & Dossier 360° HSE
+          </p>
+        </div>
         <button
           onClick={() => setShowAdd(true)}
-          className="w-14 h-14 bg-mines text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all"
+          className="w-14 h-14 bg-mines text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all shadow-amber-600/25"
         >
           <Plus className="w-8 h-8" />
         </button>
       </div>
 
+      {/* Primary search row */}
       <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-4">
         <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
           {SITES.map((s) => (
@@ -9588,74 +11684,129 @@ function WorkforceModule() {
           <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
           <input
             type="text"
-            placeholder="RECHERCHE SALARIÉ..."
-            className="w-full bg-slate-50 border-transparent rounded-2xl pl-14 pr-5 py-5 text-[10px] font-black uppercase tracking-widest text-slate-900 placeholder:text-slate-300"
+            placeholder="Rechercher par prénom, nom, poste..."
+            className="w-full bg-slate-50 border-transparent rounded-2xl pl-14 pr-24 py-5 text-[10px] font-black uppercase tracking-widest text-slate-900 placeholder:text-slate-300"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              if (e.target.value === "" && onClearSearch) {
+                onClearSearch();
+              }
+            }}
           />
+          {search && onClearSearch && (
+            <button
+              onClick={() => {
+                setSearch("");
+                onClearSearch();
+              }}
+              className="absolute right-5 top-1/2 -translate-y-1/2 font-black text-[9px] bg-rose-50 text-rose-600 px-3.5 py-2 rounded-xl uppercase tracking-wider hover:bg-rose-100 transition-all shadow-sm"
+            >
+              Effacer X
+            </button>
+          )}
         </div>
       </div>
 
+      {/* Workers list container */}
       <div className="space-y-3">
         <h3 className="text-[10px] font-black text-gray-400 uppercase tracking-[0.25em] flex items-center gap-3 px-2">
           <div className="w-2 h-2 rounded-full bg-hydro"></div>
-          Effectif {filterSite} ({filteredWorkers.length})
+          Effectif d'Exploitation {filterSite} ({filteredWorkers.length})
         </h3>
 
         <Pagination
           items={filteredWorkers}
-          itemsPerPage={5}
-          noItemsMessage="Aucun personnel enregistré"
-          renderItem={(w) => (
-            <motion.div
-              key={w.id}
-              layout
-              className="bg-white p-5 rounded-[2rem] border border-gray-100 shadow-sm group hover:shadow-md transition-all space-y-4"
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 bg-gray-900 rounded-2xl flex items-center justify-center text-hydro font-black text-xs shadow-lg">
-                    {w.prenom[0]}
-                    {w.nom[0]}
-                  </div>
-                  <div>
-                    <p className="font-black text-gray-800 text-sm leading-tight uppercase">
-                      {w.prenom} {w.nom}
-                    </p>
-                    <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-0.5">
-                      {w.poste} • <span className="text-hydro font-black">{w.secteur || "Souterrain"}</span>
-                    </p>
-                    <div className="flex gap-2 mt-1.5">
-                       <span className={`text-[9px] font-black px-2 py-0.5 rounded-full ${
-                         (w.points || 0) > 0 ? "bg-emerald-50 text-emerald-700" : (w.points || 0) < 0 ? "bg-rose-50 text-rose-700" : "bg-gray-100 text-slate-600"
-                       }`}>
-                         {(w.points || 0) > 0 ? `+${w.points}` : w.points || 0} pts sécurité
-                       </span>
+          itemsPerPage={6}
+          noItemsMessage="Aucun personnel enregistré sur ce site d'exploitation"
+          renderItem={(w) => {
+            const warningsCount = getDisciplinaryWarningsForWorker(w).length;
+            const score = w.points || 0;
+            let scoreColor = "bg-gray-100 text-slate-650";
+            if (score > 5) scoreColor = "bg-emerald-50 text-emerald-700 border border-emerald-100";
+            else if (score <= 2 && score >= 1) scoreColor = "bg-amber-50 text-amber-700 border border-amber-100";
+            else if (score < 1) scoreColor = "bg-rose-50 text-rose-700 border border-rose-100 font-extrabold animate-pulse";
+
+            return (
+              <motion.div
+                key={w.id}
+                layout
+                className="bg-white p-5 rounded-[2rem] border border-gray-100 shadow-sm group hover:shadow-md transition-all space-y-4"
+              >
+                <div className="flex items-center justify-between flex-wrap gap-4 font-sans">
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 bg-slate-900 rounded-2xl flex items-center justify-center text-hydro font-black text-xs shadow-lg">
+                      {w.prenom[0]}
+                      {w.nom[0]}
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <p className="font-black text-slate-900 text-sm uppercase">
+                          {w.prenom} {w.nom}
+                        </p>
+                        {!w.actif && (
+                          <span className="text-[8px] font-black bg-rose-100 text-rose-700 px-2 py-0.5 rounded uppercase tracking-wider">
+                            Inactif
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-0.5">
+                        {w.poste} • <span className="text-hydro font-black">{w.secteur || "Souterrain"}</span>
+                      </p>
+                      
+                      <div className="flex gap-2 mt-1.5 flex-wrap">
+                        <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${scoreColor}`}>
+                          {score > 0 ? `+${score}` : score} CPS points
+                        </span>
+                        {warningsCount > 0 && (
+                          <span className="text-[9px] font-black bg-red-50 text-red-600 border border-red-100 px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                            ⚠️ {warningsCount} Rappel{warningsCount > 1 ? "s" : ""} à l'ordre
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
-                <div className="flex items-center gap-4">
-                  <div className="hidden sm:block text-right">
-                    <p className="text-[9px] font-black text-gray-300 uppercase leading-none mb-1">
-                      Matricule
-                    </p>
-                    <p className="text-[11px] font-mono font-black text-gray-600">
-                      {w.matricule || "-----"}
-                    </p>
+
+                  <div className="flex items-center gap-2">
+                    {/* Action: View Dossier 360 */}
+                    <button
+                      onClick={() => {
+                        setSelectedWorkerDossier(w);
+                        setDossierTab("points");
+                      }}
+                      className="p-3 bg-slate-50 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all shadow-sm flex items-center gap-1.5 text-[9px] font-black uppercase tracking-wider px-4"
+                      title="Consulter dossier complet"
+                    >
+                      <BookOpen className="w-4 h-4 text-hydro" />
+                      <span>Dossier</span>
+                    </button>
+
+                    {/* Action: Edit Worker details */}
+                    <button
+                      onClick={() => setEditingWorker(w)}
+                      className="p-3 bg-amber-50/50 text-amber-600 hover:text-amber-800 hover:bg-amber-100 rounded-xl transition-all shadow-sm"
+                      title="Modifier les détails RH"
+                    >
+                      <Edit className="w-4 h-4" />
+                    </button>
+
+                    {/* Action: Delete worker */}
+                    <button
+                      onClick={() => setConfirmDeleteWorker(w)}
+                      className="p-3 bg-red-50 text-red-400 hover:text-red-700 hover:bg-red-100 rounded-xl transition-all shadow-sm"
+                      title="Retirer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
-                  <button
-                    onClick={() => deleteWorker(w.id)}
-                    className="p-3 bg-red-50 text-red-100 hover:text-red-500 hover:bg-red-100 rounded-xl transition-all shadow-sm"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
                 </div>
-              </div>
-            </motion.div>
-          )}
+              </motion.div>
+            );
+          }}
         />
       </div>
 
+      {/* MODAL: ADD WORKER */}
       <AnimatePresence>
         {showAdd && (
           <motion.div
@@ -9668,43 +11819,54 @@ function WorkforceModule() {
               <div className="sticky top-0 p-4 flex justify-end">
                 <button
                   onClick={() => setShowAdd(false)}
-                  className="w-12 h-12 bg-white/20 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black"
+                  className="w-12 h-12 bg-white/20 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black shadow-lg"
                 >
                   ✕
                 </button>
               </div>
-              <div className="p-4 space-y-6 bg-white rounded-t-[2.5rem] shadow-2xl">
-                <div className="flex items-center gap-3 px-2">
-                  <div className="p-3 bg-hydro/10 rounded-2xl text-hydro">
+              <div className="p-6 space-y-6 bg-white rounded-t-[2.5rem] shadow-2xl max-w-2xl mx-auto">
+                <div className="flex items-center gap-3 px-2 font-sans">
+                  <div className="p-3 bg-hydro/10 rounded-2xl text-hydro animate-bounce">
                     <Users className="w-6 h-6" />
                   </div>
-                  <h3 className="text-xl font-black text-gray-900 tracking-tighter uppercase">
-                    Nouveau Dossier RH
-                  </h3>
+                  <div>
+                    <h3 className="text-xl font-black text-gray-900 tracking-tighter uppercase leading-none">
+                      Nouveau Dossier RH
+                    </h3>
+                    <p className="text-[9px] text-gray-400 uppercase font-bold tracking-widest mt-1">
+                      Création de fiche d'activité opérationnelle
+                    </p>
+                  </div>
                 </div>
 
-                <div className="space-y-6">
+                <div className="space-y-6 font-sans">
                   <div className="bg-gray-50/50 p-6 rounded-[2rem] border border-gray-100 space-y-5">
                     <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">
                       Identité Individuelle
                     </p>
                     <div className="grid grid-cols-2 gap-4">
-                      <input
-                        placeholder="Prénom"
-                        className="bg-white border border-gray-100 rounded-2xl px-5 py-4 text-sm font-bold shadow-sm"
-                        value={newWorker.prenom}
-                        onChange={(e) =>
-                          setNewWorker({ ...newWorker, prenom: e.target.value })
-                        }
-                      />
-                      <input
-                        placeholder="NOM"
-                        className="bg-white border border-gray-100 rounded-2xl px-5 py-4 text-sm font-bold uppercase shadow-sm"
-                        value={newWorker.nom}
-                        onChange={(e) =>
-                          setNewWorker({ ...newWorker, nom: e.target.value })
-                        }
-                      />
+                      <div className="space-y-1">
+                        <label className="text-[9px] font-black text-slate-400 uppercase ml-1">Prénom</label>
+                        <input
+                          placeholder="Ex: Youssef"
+                          className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 text-sm font-bold shadow-sm"
+                          value={newWorker.prenom}
+                          onChange={(e) =>
+                            setNewWorker({ ...newWorker, prenom: e.target.value })
+                          }
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[9px] font-black text-slate-400 uppercase ml-1">NOM</label>
+                        <input
+                          placeholder="Ex: AIT BEN ALI"
+                          className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 text-sm font-bold uppercase shadow-sm animate-pulse"
+                          value={newWorker.nom}
+                          onChange={(e) =>
+                            setNewWorker({ ...newWorker, nom: e.target.value })
+                          }
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -9714,51 +11876,55 @@ function WorkforceModule() {
                         Poste & Fonction
                       </label>
                       <input
-                        placeholder="Ex: Opérateur Jumbo, Ingénieur HSE..."
-                        className="w-full bg-gray-50 border border-transparent rounded-2xl px-5 py-5 text-sm font-black text-gray-800"
+                        placeholder="Ex: Boutefeu, Foreur Jumbo, Mineur..."
+                        className="w-full bg-gray-50 border border-transparent rounded-2xl px-5 py-5 text-sm font-black text-gray-805"
                         value={newWorker.poste}
                         onChange={(e) =>
                           setNewWorker({ ...newWorker, poste: e.target.value })
                         }
                       />
                     </div>
-                    <div className="space-y-1 font-semibold">
-                      <label className="text-[10px] font-black text-gray-400 uppercase ml-1 block">
-                        Matricule Interne
-                      </label>
-                      <input
-                        placeholder="Ex: SM-2024-001"
-                        className="w-full bg-gray-50 border border-transparent rounded-2xl px-5 py-5 text-sm font-black text-gray-800"
-                        value={newWorker.matricule}
-                        onChange={(e) =>
-                          setNewWorker({
-                            ...newWorker,
-                            matricule: e.target.value,
-                          })
-                        }
-                      />
-                    </div>
-                    <div className="space-y-1 font-semibold">
-                      <label className="text-[10px] font-black text-gray-400 uppercase ml-1 block">
-                        Secteur d'Affectation du Chantier
-                      </label>
-                      <select
-                        className="w-full bg-gray-50 border border-transparent rounded-2xl px-5 py-5 text-sm font-black text-slate-800 uppercase"
-                        value={newWorker.secteur || ""}
-                        onChange={(e) =>
-                          setNewWorker({
-                            ...newWorker,
-                            secteur: e.target.value,
-                          })
-                        }
-                      >
-                        <option value="">-- Sélectionner un secteur --</option>
-                        {db.getSiteConfig(filterSite).secteurs.map((sec) => (
-                          <option key={sec} value={sec}>
-                            {sec}
-                          </option>
-                        ))}
-                      </select>
+                    
+                    <div className="grid grid-cols-2 gap-4 col-span-1 border-0">
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-black text-gray-400 uppercase ml-1 block">
+                          Matricule Interne
+                        </label>
+                        <input
+                          placeholder="Ex: HM-004"
+                          className="w-full bg-gray-50 border border-transparent rounded-2xl px-5 py-5 text-sm font-black text-gray-808"
+                          value={newWorker.matricule}
+                          onChange={(e) =>
+                            setNewWorker({
+                              ...newWorker,
+                              matricule: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-black text-gray-400 uppercase ml-1 block">
+                          Secteur d'Affectation
+                        </label>
+                        <select
+                          className="w-full bg-gray-50 border border-transparent rounded-2xl px-5 py-5 text-sm font-black text-slate-800 uppercase"
+                          value={newWorker.secteur || ""}
+                          onChange={(e) =>
+                            setNewWorker({
+                              ...newWorker,
+                              secteur: e.target.value,
+                            })
+                          }
+                        >
+                          <option value="">-- Secteurs --</option>
+                          {db.getSiteConfig(filterSite).secteurs.map((sec) => (
+                            <option key={sec} value={sec}>
+                              {sec}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
                   </div>
 
@@ -9771,6 +11937,536 @@ function WorkforceModule() {
                 </div>
               </div>
             </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* MODAL: EDIT WORKER */}
+      <AnimatePresence>
+        {editingWorker && (
+          <motion.div
+            initial={{ y: "100%" }}
+            animate={{ y: 0 }}
+            exit={{ y: "100%" }}
+            className="fixed inset-0 z-50 overflow-y-auto bg-black/60 pt-20"
+          >
+            <div className="min-h-full">
+              <div className="sticky top-0 p-4 flex justify-end">
+                <button
+                  onClick={() => setEditingWorker(null)}
+                  className="w-12 h-12 bg-white/20 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black shadow-lg"
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="p-6 space-y-6 bg-white rounded-t-[2.5rem] shadow-2xl max-w-2xl mx-auto font-sans">
+                <div className="flex items-center gap-3 px-2">
+                  <div className="p-3 bg-amber-100 text-amber-700 rounded-2xl">
+                    <Edit className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-black text-gray-900 tracking-tighter uppercase leading-none">
+                      Modifier la Fiche RH
+                    </h3>
+                    <p className="text-[9px] text-amber-600 uppercase font-extrabold mt-1 tracking-wider animate-pulse">
+                      Mise à jour d'identité & d'affectation : {editingWorker.prenom} {editingWorker.nom}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-6">
+                  <div className="bg-gray-50/50 p-6 rounded-[2rem] border border-gray-100 space-y-5">
+                    <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">
+                      Identité Individuelle
+                    </p>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-1">
+                        <label className="text-[9px] font-black text-slate-400 uppercase ml-1">Prénom</label>
+                        <input
+                          placeholder="Prénom"
+                          className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 text-sm font-bold shadow-sm text-slate-909"
+                          value={editingWorker.prenom}
+                          onChange={(e) =>
+                            setEditingWorker({ ...editingWorker, prenom: e.target.value })
+                          }
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[9px] font-black text-slate-400 uppercase ml-1">NOM</label>
+                        <input
+                          placeholder="NOM"
+                          className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 text-sm font-bold uppercase shadow-sm text-slate-909"
+                          value={editingWorker.nom}
+                          onChange={(e) =>
+                            setEditingWorker({ ...editingWorker, nom: e.target.value })
+                          }
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-5">
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-black text-gray-400 uppercase ml-1">
+                        Poste & Fonction
+                      </label>
+                      <input
+                        placeholder="Poste"
+                        className="w-full bg-gray-50 border border-transparent rounded-2xl px-5 py-5 text-sm font-black text-gray-808"
+                        value={editingWorker.poste}
+                        onChange={(e) =>
+                          setEditingWorker({ ...editingWorker, poste: e.target.value })
+                        }
+                      />
+                    </div>
+                    
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-black text-gray-400 uppercase ml-1 block">
+                          Matricule Interne
+                        </label>
+                        <input
+                          placeholder="HM-XXX"
+                          className="w-full bg-gray-50 border border-transparent rounded-2xl px-5 py-5 text-sm font-black text-gray-808"
+                          value={editingWorker.matricule}
+                          onChange={(e) =>
+                            setEditingWorker({
+                              ...editingWorker,
+                              matricule: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-black text-gray-400 uppercase ml-1 block">
+                          Secteur Actuel
+                        </label>
+                        <select
+                          className="w-full bg-gray-50 border border-transparent rounded-2xl px-5 py-5 text-sm font-black text-slate-800 uppercase"
+                          value={editingWorker.secteur || ""}
+                          onChange={(e) =>
+                            setEditingWorker({
+                              ...editingWorker,
+                              secteur: e.target.value,
+                            })
+                          }
+                        >
+                          {db.getSiteConfig(editingWorker.site || filterSite).secteurs.map((sec) => (
+                            <option key={sec} value={sec}>
+                              {sec}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Active or Inactive Toggle */}
+                    <div className="flex items-center justify-between p-4 bg-slate-50 border border-slate-100 rounded-2xl mt-4">
+                      <div>
+                        <p className="text-xs font-black text-slate-900 uppercase">Statut OPÉRA RH</p>
+                        <p className="text-[9px] text-slate-400 font-bold uppercase mt-0.5">Suspendre temporairement l'activité</p>
+                      </div>
+                      <button
+                        onClick={() => setEditingWorker({ ...editingWorker, actif: !editingWorker.actif })}
+                        className={`px-5 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all border ${
+                          editingWorker.actif
+                            ? "bg-emerald-50 border-emerald-200 text-emerald-800 shadow-sm"
+                            : "bg-rose-50 border-rose-200 text-rose-800"
+                        }`}
+                      >
+                        {editingWorker.actif ? "✔ ACTIF / SALARIÉ PRÉSENT" : "❌ INACTIF / RETIRÉ"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={handleUpdate}
+                    className="w-full py-5 bg-amber-600 hover:bg-amber-700 text-white font-black rounded-3xl shadow-2xl shadow-amber-600/35 active:scale-95 transition-all mt-4 uppercase tracking-[0.25em] text-xs"
+                  >
+                    Enregistrer les Modifications
+                  </button>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* MODAL: 360° HSE DOSSIER CARD */}
+      <AnimatePresence>
+        {selectedWorkerDossier && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+          >
+            <div className="bg-white rounded-[2.5rem] shadow-2xl border border-slate-100 w-full max-w-4xl max-h-[90vh] overflow-y-auto relative p-6 md:p-8 space-y-6">
+              
+              {/* Close button */}
+              <button
+                onClick={() => setSelectedWorkerDossier(null)}
+                className="absolute right-6 top-6 w-10 h-10 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-full flex items-center justify-center font-black transition-all shadow-sm z-10"
+              >
+                ✕
+              </button>
+
+              {/* Header profile info */}
+              <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 pb-6 border-b border-slate-100">
+                <div className="flex items-center gap-5 font-sans">
+                  <div className="w-16 h-16 bg-slate-950 text-hydro rounded-3xl flex items-center justify-center text-xl font-black shadow-xl shrink-0">
+                    {selectedWorkerDossier.prenom[0]}
+                    {selectedWorkerDossier.nom[0]}
+                  </div>
+                  <div>
+                    <h3 className="text-2xl font-black text-slate-900 tracking-tight uppercase leading-none">
+                      {selectedWorkerDossier.prenom} {selectedWorkerDossier.nom}
+                    </h3>
+                    
+                    {/* Arabic display for Rule 4 */}
+                    <div dir="rtl" className="text-right mt-1">
+                      <p className="text-xs font-bold text-slate-400 font-mono">
+                        ملف السلامة والصحة المهنية - هيدرومين
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-wrap mt-2">
+                      <span className="text-[10px] font-black bg-slate-150 text-slate-700 px-3 py-1 rounded-full uppercase tracking-wider">
+                        {selectedWorkerDossier.poste}
+                      </span>
+                      <span className="text-[10px] font-black bg-orange-50 text-orange-600 border border-orange-100 px-3 py-1 rounded-full uppercase tracking-wider">
+                        Site: {selectedWorkerDossier.site}
+                      </span>
+                      <span className="text-[10px] font-mono font-black text-slate-400 tracking-wider">
+                        Matricule: {selectedWorkerDossier.matricule || "-----"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Score Big badge */}
+                <div className="text-left md:text-right bg-slate-50/80 p-5 rounded-3xl border border-slate-100 shrink-0 select-none font-sans">
+                  <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Score Sécurité Actuel</p>
+                  <p className="text-4xl font-black text-slate-950 tracking-tighter pt-1.5 flex items-baseline gap-1 md:justify-end">
+                    {(selectedWorkerDossier.points || 0) > 0 ? `+${selectedWorkerDossier.points}` : selectedWorkerDossier.points || 0}
+                    <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Points</span>
+                  </p>
+                </div>
+              </div>
+
+              {/* Tabs layout inside the dossier */}
+              <div className="flex border-b border-slate-150 gap-2 overflow-x-auto pb-1 scrollbar-hide font-sans">
+                <button
+                  onClick={() => setDossierTab("points")}
+                  className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest border transition-all ${dossierTab === "points" ? "bg-slate-950 text-white border-slate-950" : "bg-white text-slate-400 border-transparent hover:bg-slate-50"}`}
+                >
+                  🎯 Solde & Audit Points
+                </button>
+                <button
+                  onClick={() => setDossierTab("disciplinaire")}
+                  className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest border transition-all relative ${dossierTab === "disciplinaire" ? "bg-slate-950 text-white border-slate-950" : "bg-white text-slate-400 border-transparent hover:bg-slate-50"}`}
+                >
+                  ⚠️ Discipline ({getDisciplinaryWarningsForWorker(selectedWorkerDossier).length})
+                </button>
+                <button
+                  onClick={() => setDossierTab("habilitations")}
+                  className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest border transition-all ${dossierTab === "habilitations" ? "bg-slate-950 text-white border-slate-950" : "bg-white text-slate-400 border-transparent hover:bg-slate-50"}`}
+                >
+                  📜 Certificats & EPIs
+                </button>
+              </div>
+
+              {/* TAB 1: POINTS & LOGS + FORM */}
+              {dossierTab === "points" && (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 font-sans">
+                  
+                  {/* Left Column: Exposing interactive point adjustment right here */}
+                  <div className="lg:col-span-5 bg-orange-50/40 p-6 rounded-[2rem] border border-orange-100/50 space-y-4">
+                    <h4 className="text-xs font-black text-orange-950 uppercase tracking-wider pl-2 border-l-2 border-orange-500 mb-2">
+                      Saisie Directe d'Action / Evaluation
+                    </h4>
+                    
+                    <p className="text-[10px] font-semibold text-orange-905">
+                     Attribuer ou déduire de façon durable des points de sécurité sur le profil du collaborateur.
+                    </p>
+
+                    <div className="space-y-3">
+                      <label className="text-[9px] font-black text-slate-400 uppercase block pl-1">Barème R-ROU7 D S-SEKURITÉ</label>
+                      <div className="grid grid-cols-4 gap-2">
+                        <button
+                          onClick={() => setPointsAdjust(1)}
+                          className={`py-3.5 rounded-xl text-center text-xs font-black transition-all border ${pointsAdjust === 1 ? "bg-emerald-600 text-white border-emerald-600 shadow-sm" : "bg-white text-emerald-800 border-slate-200"}`}
+                        >
+                          +1
+                        </button>
+                        <button
+                          onClick={() => setPointsAdjust(2)}
+                          className={`py-3.5 rounded-xl text-center text-xs font-black transition-all border ${pointsAdjust === 2 ? "bg-emerald-800 text-white border-emerald-800 shadow-sm" : "bg-white text-emerald-900 border-slate-200"}`}
+                        >
+                          +2
+                        </button>
+                        <button
+                          onClick={() => setPointsAdjust(-1)}
+                          className={`py-3.5 rounded-xl text-center text-xs font-black transition-all border ${pointsAdjust === -1 ? "bg-rose-500 text-white border-rose-500 shadow-sm" : "bg-white text-rose-800 border-slate-200"}`}
+                        >
+                          -1
+                        </button>
+                        <button
+                          onClick={() => setPointsAdjust(-2)}
+                          className={`py-3.5 rounded-xl text-center text-xs font-black transition-all border ${pointsAdjust === -2 ? "bg-red-700 text-white border-red-700 shadow-sm" : "bg-white text-rose-950 border-slate-200"}`}
+                        >
+                          -2
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[9px] font-black text-slate-400 uppercase block pl-1">Explication & Contexte</label>
+                      <textarea
+                        rows={3}
+                        placeholder="Faits précis..."
+                        className="w-full bg-white border border-slate-200 rounded-2xl p-4 text-[11px] font-semibold text-slate-900 placeholder:text-slate-350 focus:border-slate-300 focus:ring-0"
+                        value={pointsExplanation}
+                        onChange={(e) => setPointsExplanation(e.target.value)}
+                      />
+                    </div>
+
+                    <button
+                      onClick={handleAdjustPoints}
+                      className="w-full py-4 bg-orange-600 hover:bg-orange-700 text-white text-[10px] font-black uppercase tracking-widest rounded-2xl transition-all shadow-md shadow-orange-600/20 active:scale-95"
+                    >
+                      Enregistrer la décision HSE
+                    </button>
+                  </div>
+
+                  {/* Right Column: Logging history */}
+                  <div className="lg:col-span-7 space-y-4">
+                    <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider pl-2 border-l-2 border-slate-900">
+                      Historique des Pointages Sécurité
+                    </h4>
+
+                    {(!selectedWorkerDossier.pointsExplanations || selectedWorkerDossier.pointsExplanations.length === 0) ? (
+                      <p className="text-[11px] font-semibold text-slate-400 bg-slate-50 p-5 rounded-2xl border border-slate-100">
+                        Aucun pointage logged dans l'historique sécurité.
+                      </p>
+                    ) : (
+                      <div className="space-y-2.5 max-h-[350px] overflow-y-auto pr-1">
+                        {selectedWorkerDossier.pointsExplanations.map((exp, idx) => {
+                          const isPos = exp.point > 0;
+                          const isNeg = exp.point < 0;
+                          return (
+                            <div key={idx} className={`p-4 rounded-2xl border flex justify-between gap-4 items-start ${isPos ? "bg-emerald-50/10 border-emerald-100" : isNeg ? "bg-rose-50/35 border-rose-100" : "bg-slate-50 border-slate-100"}`}>
+                              <div className="space-y-1.5">
+                                <p className="text-[11px] font-bold text-slate-800 leading-tight">
+                                  {exp.explanation}
+                                </p>
+                                <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">
+                                  Auditeur: {exp.auditeur || "Contrôle HSE"} • {exp.date ? new Date(exp.date).toLocaleDateString() : ""}
+                                </p>
+                              </div>
+                              <span className={`text-[10px] shrink-0 font-black px-2.5 py-1 rounded-lg border ${isPos ? "bg-emerald-100 border-emerald-200 text-emerald-800" : isNeg ? "bg-rose-100 border-rose-200 text-rose-800" : "bg-slate-100 border-slate-200 text-slate-600"}`}>
+                                {exp.point > 0 ? `+${exp.point}` : exp.point} pts
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 2: DISCIPLINARY / WARNING DETAILS */}
+              {dossierTab === "disciplinaire" && (
+                <div className="space-y-4 font-sans">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider pl-2 border-l-2 border-slate-900">
+                      Rappels à l'Ordre enregistrés pour {selectedWorkerDossier.nom}
+                    </h4>
+                  </div>
+
+                  {getDisciplinaryWarningsForWorker(selectedWorkerDossier).length === 0 ? (
+                    <div className="p-8 text-center bg-emerald-50/40 border border-emerald-100 rounded-[2rem] space-y-2">
+                      <span className="text-3xl">🟢</span>
+                      <p className="text-sm font-black text-emerald-950 uppercase tracking-tight">
+                        Dossier Exemplaire / Zéro Sanction
+                      </p>
+                      <p className="text-[10px] text-emerald-700 font-bold uppercase">
+                        Aucun manquement ou rappel à l'ordre formel signalé dans l'application. Excellent esprit de sécurité !
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {getDisciplinaryWarningsForWorker(selectedWorkerDossier).map((av) => (
+                        <div key={av.id} className="p-5 bg-white border border-gray-150 rounded-2xl shadow-sm hover:border-red-200 transition-all flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                          <div className="space-y-1">
+                            <span className="text-[8px] font-black bg-rose-50 text-rose-600 border border-rose-100 px-3 py-1 rounded-full uppercase tracking-widest">
+                              {av.sanction}
+                            </span>
+                            <h5 className="text-[11px] font-black text-slate-800 pt-1">
+                              Infraction: {av.manquement}
+                            </h5>
+                            <p className="text-[9px] text-slate-400 font-bold uppercase">
+                              Date du manquement : {av.date} • Site : {av.site}
+                            </p>
+                          </div>
+                          {av.planAction && (
+                            <span className="text-[8px] font-black bg-slate-900 text-orange-400 border border-slate-705 px-2.5 py-1 rounded-lg uppercase tracking-wider">
+                              Assujetti à un CAPA d'intervention
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* TAB 3: HABILITATIONS & EPIS */}
+              {dossierTab === "habilitations" && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 font-sans">
+                  {/* Mine Habilitations list */}
+                  <div className="bg-slate-50/50 p-6 rounded-[2rem] border border-slate-100 space-y-4">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2 border-l-2 border-orange-500">
+                      Habilitations Spécifiques d'Exploitation
+                    </p>
+
+                    <div className="space-y-2.5 font-sans">
+                      {/* 1. Électricité */}
+                      <div className="bg-white p-3.5 rounded-xl border border-slate-150 flex justify-between items-center">
+                        <div>
+                          <p className="text-[11px] font-black text-slate-800 uppercase">Habilitation Électrique (B1/B2/H1)</p>
+                          <p className="text-[9px] text-slate-400 font-bold mt-0.5">Délivré: 18/02/2025 • Expire: 18/02/2027</p>
+                        </div>
+                        <span className="text-[8px] font-black bg-emerald-50 text-emerald-700 border border-emerald-100 px-2 py-1 rounded-full uppercase">Valide</span>
+                      </div>
+                      {/* 2. Travail en Hauteur */}
+                      <div className="bg-white p-3.5 rounded-xl border border-slate-150 flex justify-between items-center">
+                        <div>
+                          <p className="text-[11px] font-black text-slate-800 uppercase">Travail en Hauteur & Échafaudage</p>
+                          <p className="text-[9px] text-slate-400 font-bold mt-0.5">Contrôle périodique annuel requis</p>
+                        </div>
+                        <span className="text-[8px] font-black bg-emerald-50 text-emerald-700 border border-emerald-100 px-2 py-1 rounded-full uppercase">Valide</span>
+                      </div>
+                      {/* 3. Conduite d'engins */}
+                      <div className="bg-white p-3.5 rounded-xl border border-slate-150 flex justify-between items-center">
+                        <div>
+                          <p className="text-[11px] font-black text-slate-800 uppercase">Conduite d'Engins de Galeries (CACES)</p>
+                          <p className="text-[9px] text-slate-400 font-bold mt-0.5">Expire sous peu : 01/12/2026</p>
+                        </div>
+                        <span className="text-[8px] font-black bg-amber-50 text-amber-600 border border-amber-100 px-2 py-1 rounded-full uppercase">A renouveler</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* PPE Allocation status */}
+                  <div className="bg-slate-50/50 p-6 rounded-[2rem] border border-slate-100 space-y-4">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2 border-l-2 border-orange-500">
+                      Dotation Équipements de Protection (EPI)
+                    </p>
+
+                    <table className="w-full text-left text-xs bg-white rounded-xl overflow-hidden border border-slate-150">
+                      <thead>
+                        <tr className="bg-slate-50 text-[9px] font-black text-slate-400 uppercase tracking-wider border-b border-slate-150">
+                          <th className="p-3">Type Équipement</th>
+                          <th className="p-3">Dernière dotation</th>
+                          <th className="p-3">Etat d'usure</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr className="border-b border-slate-100 font-semibold text-slate-800">
+                          <td className="p-3">Casque avec Jugulaire</td>
+                          <td className="p-3">01/03/2025</td>
+                          <td className="p-3 text-emerald-700 font-black text-[9px]">BON</td>
+                        </tr>
+                        <tr className="border-b border-slate-100 font-semibold text-slate-800">
+                          <td className="p-3">Bottes GoreTex à embout mine</td>
+                          <td className="p-3">15/01/2026</td>
+                          <td className="p-3 text-emerald-700 font-black text-[9px]">BON</td>
+                        </tr>
+                        <tr className="border-b border-slate-100 font-semibold text-slate-800">
+                          <td className="p-3">Masque raccordable auto-sauveteur</td>
+                          <td className="p-3">10/06/2024</td>
+                          <td className="p-3 text-amber-600 font-black text-[9px]">À VÉRIFIER</td>
+                        </tr>
+                        <tr className="font-semibold text-slate-800">
+                          <td className="p-3">Lunettes fumées anti-projectiles</td>
+                          <td className="p-3">12/03/2026</td>
+                          <td className="p-3 text-emerald-700 font-black text-[9px]">NEUF</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Dialogue de confirmation de suppression de collaborateur custom (Rule 4 Autentic Darija RTL & CSS styling) */}
+      <AnimatePresence>
+        {confirmDeleteWorker && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 15 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.95, y: 15 }}
+              className="bg-white rounded-[2rem] border border-slate-100 max-w-md w-full p-6 shadow-2xl overflow-hidden relative text-center"
+            >
+              <div className="absolute top-0 left-0 right-0 h-2 bg-red-500" />
+              <div className="flex flex-col items-center gap-4">
+                <div className="p-4 bg-red-50 rounded-2xl text-red-600">
+                  <Trash2 className="w-8 h-8 shrink-0" />
+                </div>
+
+                <div className="space-y-2">
+                  <h3 className="text-base font-black text-slate-900 uppercase tracking-tight">
+                    Suppression Définitive
+                  </h3>
+                  <p className="text-xs text-slate-500 font-medium leading-relaxed">
+                    Êtes-vous sûr de vouloir supprimer définitivement le collaborateur <strong className="font-extrabold text-slate-900">{confirmDeleteWorker.prenom} {confirmDeleteWorker.nom}</strong> de l'effectif HydroMines ({confirmDeleteWorker.site}) ?
+                  </p>
+                  <p className="text-[10px] text-red-600 font-extrabold uppercase leading-none bg-red-50 py-2.5 rounded-xl border border-red-100 mt-2">
+                    ⚠️ Cette opération supprimera l'historique associé et est irréversible.
+                  </p>
+                </div>
+
+                {/* Moroccan Darija Section Rule 4 & 5 */}
+                <div
+                  className="w-full bg-slate-50 p-4 rounded-2xl text-right dir-rtl space-y-1 border border-slate-100"
+                  style={{ direction: "rtl" }}
+                >
+                  <span className="text-[9px] font-black uppercase text-slate-400 tracking-wider block">
+                    ترجمة السلامة (الدارجة المغربية للمناجم)
+                  </span>
+                  <p className="text-[12px] font-bold text-slate-800 leading-normal">
+                    هل أنت متأكد من رغبتك في حذف هاد العامل نهائيا من لوائح هيدرومين؟ هاد العملية غاتمسح كاع نقاط السلامة والسجل ديالو بصفة نهائية.
+                  </p>
+                </div>
+
+                <div className="flex gap-3 w-full pt-2">
+                  <button
+                    onClick={() => setConfirmDeleteWorker(null)}
+                    className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-[10px] font-extrabold uppercase tracking-widest cursor-pointer transition-all"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    onClick={() => executeDeleteWorker(confirmDeleteWorker)}
+                    className="flex-1 py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl text-[10px] font-extrabold uppercase tracking-widest cursor-pointer transition-all shadow-md shadow-red-200"
+                  >
+                    Supprimer
+                  </button>
+                </div>
+              </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -10179,13 +12875,26 @@ function EmergencyBanner({ site }: { site: Site | "TOUS" }) {
 function VGPModule() {
   const [showForm, setShowForm] = useState(false);
   const [items, setItems] = useState<VehicleCheck[]>(db.getVehicleChecks());
+  const [search, setSearch] = useState("");
+  const [selectedEngine, setSelectedEngine] = useState<string>("TOUS");
 
   const refresh = () => setItems(db.getVehicleChecks());
+
+  // Get a unique list of all checked engines
+  const uniqueEngines = Array.from(new Set(items.map((it) => it.vehiculeId.toUpperCase().trim()))).sort();
+
+  const filteredItems = items
+    .filter((it) => {
+      const matchesSearch = it.vehiculeId.toLowerCase().includes(search.toLowerCase()) || 
+                            it.inspecteur.toLowerCase().includes(search.toLowerCase());
+      const matchesEngine = selectedEngine === "TOUS" ? true : it.vehiculeId.toUpperCase().trim() === selectedEngine.toUpperCase().trim();
+      return matchesSearch && matchesEngine;
+    });
 
   return (
     <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
       <div className="flex items-center justify-between">
-        <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase">
+        <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase leading-none">
           Contrôles VGP (Matériel)
         </h2>
         <button
@@ -10196,38 +12905,142 @@ function VGPModule() {
         </button>
       </div>
 
+      {/* Engine History Search Panel */}
+      <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-4">
+        <p className="text-[10px] font-black text-orange-600 uppercase tracking-widest pl-2 border-l-2 border-orange-500">
+          Recherche & Fiche Historique par Engin
+        </p>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="relative">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
+            <input
+              type="text"
+              placeholder="Chercher ID Engin ou Inspecteur..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full bg-slate-50 border-transparent rounded-2xl pl-12 pr-5 py-5 text-[10px] font-black uppercase tracking-widest text-slate-900 placeholder:text-slate-300 focus:bg-white focus:border-slate-200 transition-all"
+            />
+          </div>
+
+          <div className="relative">
+            <select
+              value={selectedEngine}
+              onChange={(e) => setSelectedEngine(e.target.value)}
+              className="w-full bg-slate-50 border-transparent rounded-2xl px-5 py-5 text-[10px] font-black uppercase tracking-widest text-slate-900 shadow-sm"
+            >
+              <option value="TOUS">-- TOUT LE VÉHICULAIRE --</option>
+              {uniqueEngines.map((eng) => (
+                <option key={eng} value={eng}>
+                  HISTORIQUE COMPLET : {eng}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {selectedEngine !== "TOUS" && (
+          <div className="flex items-center justify-between p-4 bg-orange-50/50 border border-orange-100 rounded-2xl">
+            <p className="text-xs font-bold text-orange-950">
+              📍 Filtre actif : Historique complet pour l'engin <span className="font-extrabold text-orange-650">{selectedEngine}</span> ({filteredItems.length} inspections)
+            </p>
+            <button
+              onClick={() => setSelectedEngine("TOUS")}
+              className="text-[10px] font-black uppercase bg-white text-orange-600 px-3 py-1.5 rounded-xl border border-orange-200 hover:bg-orange-50 transition-all shadow-sm"
+            >
+              Réinitialiser
+            </button>
+          </div>
+        )}
+      </div>
+
       <div className="space-y-4">
         <Pagination
-          items={items}
+          items={filteredItems}
           itemsPerPage={5}
-          renderItem={(item) => (
-            <div
-              key={item.id}
-              className="p-6 bg-white border border-gray-100 rounded-[2.5rem] shadow-sm space-y-4"
-            >
-              <div className="flex justify-between items-start">
-                <div>
-                  <span className="text-[8px] font-black bg-orange-50 text-orange-600 px-3 py-1 rounded-full uppercase tracking-widest">
-                    {item.site}
-                  </span>
-                  <h4 className="text-sm font-black text-gray-800 pt-2">
-                    {item.vehiculeId}
-                  </h4>
-                  <p className="text-[10px] text-gray-400 font-bold uppercase">
-                    {item.inspecteur} • {item.date}
-                  </p>
+          renderItem={(item) => {
+            const nonCompliantCheckpoints = item.items.filter((it) => !it.conforme);
+            const isNonConforme = nonCompliantCheckpoints.length > 0;
+
+            return (
+              <div
+                key={item.id}
+                className={`p-6 bg-white border rounded-[2.5rem] shadow-sm space-y-4 hover:shadow-md transition-all relative overflow-hidden ${
+                  isNonConforme ? "border-rose-100 bg-white" : "border-slate-100 bg-white"
+                }`}
+              >
+                {isNonConforme && (
+                  <div className="absolute top-0 left-0 right-0 h-1 bg-red-600" />
+                )}
+
+                <div className="flex justify-between items-start gap-4">
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[8px] font-black bg-slate-900 text-orange-400 px-3 py-1 rounded-full uppercase tracking-widest">
+                        {item.site}
+                      </span>
+                      {isNonConforme ? (
+                        <span className="text-[9px] font-black bg-red-50 text-red-600 border border-red-100 px-2.5 py-1 rounded-full uppercase tracking-wider animate-pulse flex items-center gap-1">
+                          🚨 NON CONFORME • CAPA Auto
+                        </span>
+                      ) : (
+                        <span className="text-[9px] font-black bg-emerald-50 text-emerald-700 border border-emerald-100 px-2.5 py-1 rounded-full uppercase tracking-wider flex items-center gap-1">
+                          ✔ CONFORME
+                        </span>
+                      )}
+                    </div>
+                    
+                    <h4 className="text-xl font-black text-slate-900 tracking-tight">
+                      {item.vehiculeId.toUpperCase()}
+                    </h4>
+                    <p className="text-[10px] text-slate-400 font-bold uppercase">
+                      Inspecté par {item.inspecteur} • {item.date}
+                    </p>
+                  </div>
+
+                  <div className="text-right shrink-0">
+                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-wider">
+                      Horamètre / KM
+                    </p>
+                    <p className="text-lg font-black text-slate-900 leading-none pt-1">
+                      {item.kilometrage} <span className="text-[8px] text-slate-400 uppercase">hrs/km</span>
+                    </p>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <p className="text-[10px] font-black text-gray-400 uppercase">
-                    Horamètre
-                  </p>
-                  <p className="text-xs font-black text-gray-900">
-                    {item.kilometrage}
-                  </p>
+
+                {/* Checklist Summary */}
+                <div className="bg-slate-50/60 p-4 rounded-2xl border border-slate-100/50 space-y-2.5">
+                  <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Points de contrôle VGP :</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {item.items.map((it, idx) => (
+                      <span
+                        key={idx}
+                        className={`text-[9px] font-bold px-2.5 py-1 rounded-lg border flex items-center gap-1 ${
+                          it.conforme
+                            ? "bg-white border-emerald-100 text-emerald-800"
+                            : "bg-red-50 border-red-200 text-red-700 font-black"
+                        }`}
+                      >
+                        {it.conforme ? "✔" : "✘"} {it.label}
+                      </span>
+                    ))}
+                  </div>
+
+                  {isNonConforme && (
+                    <div className="pt-3 mt-3 border-t border-rose-100 space-y-1">
+                      <p className="text-[9px] font-black text-red-600 uppercase tracking-wider">
+                        Défaillances à traiter sous 3 jours :
+                      </p>
+                      <ul className="list-disc pl-4 text-xs font-semibold text-rose-950 space-y-0.5">
+                        {nonCompliantCheckpoints.map((nc, ncIdx) => (
+                          <li key={ncIdx}>{nc.label}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
               </div>
-            </div>
-          )}
+            );
+          }}
         />
       </div>
 
@@ -10243,7 +13056,7 @@ function VGPModule() {
               <div className="sticky top-0 p-4 flex justify-end">
                 <button
                   onClick={() => setShowForm(false)}
-                  className="w-12 h-12 bg-white/20 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black"
+                  className="w-12 h-12 bg-white/20 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black shadow-lg"
                 >
                   ✕
                 </button>
@@ -10280,16 +13093,49 @@ function VGPForm({ onSuccess }: { onSuccess: () => void }) {
     ],
   });
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!data.vehiculeId) {
       alert("ERREUR : ID Véhicule obligatoire.");
       return;
     }
-    db.addVehicleCheck({
+
+    const checkId = crypto.randomUUID();
+    const nonCompliantCheckpoints = data.items?.filter((it) => !it.conforme) || [];
+    const isNonConforme = nonCompliantCheckpoints.length > 0;
+
+    // Save VGP Check
+    const check: VehicleCheck = {
       ...(data as any),
-      id: crypto.randomUUID(),
+      id: checkId,
       synced: false,
-    });
+    };
+    db.addVehicleCheck(check);
+
+    // If any item is non-compliant, automatically trigger a critical CAPA action for mechanical workshop
+    if (isNonConforme) {
+      const nonCompliantLabels = nonCompliantCheckpoints.map((it) => it.label);
+      const pa: PlanAction = {
+        id: crypto.randomUUID(),
+        description: `[AUTO-CAPA VGP] Remédier à la non-conformité de l'engin ${data.vehiculeId.toUpperCase().trim()} - Points défaillants : ${nonCompliantLabels.join(', ')}`,
+        site: data.site as Site,
+        responsable: "Superviseur VGP / Atelier Mécanique",
+        delai: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10), // 3 days term
+        statut: "A FAIRE",
+        originId: checkId,
+        originType: "VGP",
+        createdAt: new Date().toISOString().slice(0, 10)
+      };
+      
+      try {
+        await db.addPlanAction(pa);
+        alert(`🚨 INSPECTION NON-CONFORME ENREGISTRÉE !\n\nUne action CAPA d'urgence a été émise automatiquement pour l'Atelier Mécanique afin de résoudre les défaillances suivantes sous 3 jours :\n- ${nonCompliantLabels.join('\n- ')}`);
+      } catch (err) {
+        console.error("Auto CAPA emission failed:", err);
+      }
+    } else {
+      alert(" Inspection VGP Conforme. Merci pour votre rigueur HSE !");
+    }
+
     onSuccess();
   };
 
@@ -10311,7 +13157,7 @@ function VGPForm({ onSuccess }: { onSuccess: () => void }) {
               ID Engin / Matos
             </label>
             <input
-              className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black"
+              className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black text-slate-800"
               placeholder="Ex: LHD-45"
               value={data.vehiculeId}
               onChange={(e) => setData({ ...data, vehiculeId: e.target.value })}
@@ -10323,13 +13169,30 @@ function VGPForm({ onSuccess }: { onSuccess: () => void }) {
             </label>
             <input
               type="number"
-              className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black"
+              className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black text-slate-800"
               value={data.kilometrage}
               onChange={(e) =>
                 setData({ ...data, kilometrage: parseInt(e.target.value) || 0 })
               }
             />
           </div>
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-[10px] font-black text-gray-400 uppercase ml-1">
+            Site d'Exploitation
+          </label>
+          <select
+            className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black text-slate-800"
+            value={data.site}
+            onChange={(e) => setData({ ...data, site: e.target.value as Site })}
+          >
+            {SITES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="space-y-2">
@@ -10344,13 +13207,13 @@ function VGPForm({ onSuccess }: { onSuccess: () => void }) {
                 ni[idx].conforme = !ni[idx].conforme;
                 setData({ ...data, items: ni });
               }}
-              className={`w-full p-4 rounded-2xl flex items-center justify-between border transition-all ${item.conforme ? "bg-emerald-50 border-emerald-100 text-emerald-900" : "bg-red-50 border-red-100 text-red-900"}`}
+              className={`w-full p-4 rounded-2xl flex items-center justify-between border transition-all ${item.conforme ? "bg-emerald-50 border-emerald-100 text-emerald-900" : "bg-red-50 border-red-100 text-red-900 font-extrabold"}`}
             >
               <span className="text-xs font-bold text-left">{item.label}</span>
               {item.conforme ? (
-                <CheckCircle className="w-5 h-5" />
+                <CheckCircle className="w-5 h-5 text-emerald-600" />
               ) : (
-                <AlertTriangle className="w-5 h-5" />
+                <AlertTriangle className="w-5 h-5 text-red-650" />
               )}
             </button>
           ))}
@@ -10358,7 +13221,7 @@ function VGPForm({ onSuccess }: { onSuccess: () => void }) {
 
         <button
           onClick={handleSave}
-          className="w-full py-6 bg-orange-600 text-white font-black rounded-3xl shadow-xl uppercase tracking-widest text-xs"
+          className="w-full py-6 bg-orange-600 text-white font-black rounded-3xl shadow-xl uppercase tracking-widest text-xs active:scale-95 transition-all shadow-orange-600/35"
         >
           Valider le Contrôle VGP
         </button>

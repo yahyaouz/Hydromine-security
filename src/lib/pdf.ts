@@ -561,17 +561,17 @@ export const generateMonthlyHSEReport = (
     doc.setFontSize(7.5);
     doc.setTextColor(footerText[0], footerText[1], footerText[2]);
     doc.text("L'Esprit de Sécurité Permanent est Obligatoire – HYDROMINES HSE", 12, 198);
-    doc.text(`Diapositive ${slideNum} sur 8`, 285, 198, { align: 'right' });
+    doc.text(`Diapositive ${slideNum} sur 9`, 285, 198, { align: 'right' });
   };
 
   // Gather live statistics matching applet
   const ltaCount = data.events.filter(ev => ev.type === 'ACCIDENT' && ev.estLTA).length;
   const soinCount = data.events.filter(ev => ev.type === 'SOIN' || ev.type === 'INCIDENT').length;
   const anomaliesCount = data.anomalies.length;
-  const anomaliesResolved = data.anomalies.filter(an => an.statut === 'RESOLU').length;
+  const anomaliesResolved = data.anomalies.filter(an => (an.statut as string) === 'CLOTURE' || an.statut === 'RESOLU').length;
   const anomaliesOpen = data.anomalies.filter(an => an.statut === 'A FAIRE' || an.statut === 'EN COURS').length;
   const totalSensibilisations = data.sensibs.length;
-  const sensibilisesEmployees = data.sensibs.reduce((acc, se) => acc + (se.presents || 12), 0);
+  const sensibilisesEmployees = data.sensibs.reduce((acc, se) => acc + (se.presents || 0), 0);
 
   let safetyScoreAvg = 92;
   let tf1Avg = 2.4;
@@ -1187,13 +1187,191 @@ export const generateMonthlyHSEReport = (
   drawSlideFooter(doc, 5);
 
   // ==========================================
-  // SLIDE 6 : CHASSE AUX ANOMALIES (CAA)
+  // SLIDE 6 : L'ICEBERG DE LA SÉCURITÉ (NEW)
   // ==========================================
   doc.addPage();
   doc.setFillColor(bgFill[0], bgFill[1], bgFill[2]);
   doc.rect(0, 0, 297, 210, 'F');
 
-  drawSlideHeader(doc, "06", "Tableau de Chasse aux Anomalies de Sécurité");
+  drawSlideHeader(doc, "06", "L'Iceberg de la Sécurité Mine Souterraine");
+
+  // Left frame container (Iceberg display)
+  doc.setFillColor(cardFill[0], cardFill[1], cardFill[2]);
+  doc.setDrawColor(borderColor[0], borderColor[1], borderColor[2]);
+  doc.setLineWidth(0.5);
+  doc.rect(20, 44, 125, 138, 'FD');
+
+  // Submerged water mask (bottom portion of the container)
+  doc.setFillColor(224, 242, 254); // bg-sky-100 tint
+  doc.rect(20.3, 95, 124.4, 86.6, 'F');
+
+  // Water level dashed dividing line
+  doc.setDrawColor(56, 189, 248); // sky-400
+  doc.setLineWidth(0.8);
+  for (let lx = 20.5; lx < 144.5; lx += 4) {
+    doc.line(lx, 95, lx + 2, 95);
+  }
+
+  // Label for water level
+  doc.setFont('helvetica', 'black');
+  doc.setFontSize(6.5);
+  doc.setTextColor(2, 132, 199); // sky-700
+  doc.text("NIVEAU DE L'EAU (VISIBLE DE SURFACE)", 24, 93);
+
+  // Emerged ice peak
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(186, 230, 253); // sky-200 boundary
+  doc.setLineWidth(1);
+  doc.triangle(82, 52, 58, 94.8, 106, 94.8, 'FD');
+
+  // 3D shadow effect on emerged right side
+  doc.setFillColor(241, 245, 249);
+  doc.triangle(82, 52, 82, 94.8, 106, 94.8, 'F');
+
+  // Outline of the emerged peak to stay crisp
+  doc.setDrawColor(186, 230, 253);
+  doc.setLineWidth(0.8);
+  doc.triangle(82, 52, 58, 94.8, 106, 94.8, 'D');
+
+  // Submerged massive ice body
+  doc.setFillColor(56, 189, 248); // sky-400
+  doc.setDrawColor(14, 165, 233); // sky-500 boundary
+  doc.setLineWidth(1);
+  doc.triangle(58, 95.2, 42, 140, 82, 95.2, 'FD');
+  doc.triangle(82, 95.2, 122, 140, 106, 95.2, 'FD');
+  doc.triangle(42, 140, 122, 140, 82, 95.2, 'FD');
+  doc.triangle(42, 140, 122, 140, 82, 172, 'FD');
+
+  // 3D shadow effect on submerged right side
+  doc.setFillColor(14, 165, 233); // sky-500 darker shading
+  doc.triangle(82, 95.2, 122, 140, 82, 140, 'F');
+  doc.triangle(82, 140, 122, 140, 82, 172, 'F');
+
+  // Hotspot / Incident / Action markers
+  // Red point (accidents/LTA) at emerged section
+  doc.setFillColor(239, 68, 68); // red-500
+  doc.circle(87, 72, 2.3, 'F');
+
+  // Green point (anomalies resolution) at submerged section
+  doc.setFillColor(16, 185, 129); // emerald-500
+  doc.circle(64, 118, 2.3, 'F');
+
+  // Blue point (sensibilisations) at submerged section
+  doc.setFillColor(59, 130, 246); // blue-500
+  doc.circle(102, 134, 2.3, 'F');
+
+  // FLOATING CARD 1: Emerged portion information
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(254, 226, 226); // red-100 border
+  doc.setLineWidth(0.4);
+  doc.rect(82, 48, 55, 17, 'FD');
+  doc.setFillColor(239, 68, 68);
+  doc.rect(82, 48, 1.5, 17, 'F');
+  
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.5);
+  doc.setTextColor(220, 38, 38);
+  doc.text("POINTE ÉMERGÉE (VISIBLE)", 86, 53);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(51, 65, 85);
+  doc.text(`${ltaCount} LTA   •   ${soinCount} Soins`, 86, 60);
+
+  // FLOATING CARD 2: Submerged portion information
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(186, 230, 253); // sky-200 border
+  doc.setLineWidth(0.4);
+  doc.rect(24, 132, 58, 22, 'FD');
+  doc.setFillColor(14, 165, 233);
+  doc.rect(24, 132, 1.5, 22, 'F');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6.5);
+  doc.setTextColor(3, 105, 161);
+  doc.text("BASE IMMERGÉE (PRÉVENTION)", 28, 137);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7);
+  doc.setTextColor(51, 65, 85);
+  doc.text(`• ${anomaliesCount} Anomalies détectées`, 28, 142);
+  doc.text(`• ${totalSensibilisations} Sensibilisations HSE`, 28, 146);
+  doc.text(`• ${anomaliesResolved} Actions clôturées`, 28, 150);
+
+  // Right Panel container (Legend & Explanatory text)
+  doc.setFillColor(cardFill[0], cardFill[1], cardFill[2]);
+  doc.setDrawColor(borderColor[0], borderColor[1], borderColor[2]);
+  doc.setLineWidth(0.5);
+  doc.rect(152, 44, 125, 138, 'FD');
+
+  doc.setFillColor(224, 242, 254);
+  doc.rect(158, 51, 56, 5, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(6);
+  doc.setTextColor(3, 105, 161);
+  doc.text("CULTURE HSE VIGILANCE PROACTIVE", 160, 54.5);
+
+  doc.setFontSize(10.5);
+  doc.setFont('helvetica', 'black');
+  doc.setTextColor(15, 23, 42);
+  doc.text("LA PRÉVENTION INVISIBLE PRÉSERVE LES VIES", 158, 62);
+
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(51, 65, 85);
+  const narrativeLine1 = "La pointe de l'iceberg représente les événements visibles (Accidents & Soins). Mais à HydroMines, l'essentiel de notre sécurité repose sous l'eau.";
+  const narrativeLine2 = "La base de l'iceberg est constituée de notre travail permanent de détection d'anomalies de fond, de causeries de sécurité active et de contrôles de conformité. C'est ce travail de prévention invisible qui empêche que la pointe visible ne se développe.";
+  
+  const splitNarrative1 = doc.splitTextToSize(narrativeLine1, 112);
+  const splitNarrative2 = doc.splitTextToSize(narrativeLine2, 112);
+  doc.text(splitNarrative1, 158, 69);
+  doc.text(splitNarrative2, 158, 86);
+
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.5);
+  doc.line(158, 114, 269, 114);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(71, 85, 105);
+  doc.text("Taux de résolution des anomalies :", 158, 122);
+  
+  const resPct = anomaliesCount > 0 ? Math.round((anomaliesResolved / anomaliesCount) * 100) : 100;
+  doc.setFont('helvetica', 'black');
+  doc.setTextColor(16, 185, 129); // emerald-600
+  doc.text(`${resPct}%`, 271, 122, { align: 'right' });
+
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(71, 85, 105);
+  doc.text("Opérateurs sensibilisés ce mois :", 158, 132);
+
+  doc.setFont('helvetica', 'black');
+  doc.setTextColor(14, 165, 233);
+  doc.text(`${sensibilisesEmployees} Mineurs`, 271, 132, { align: 'right' });
+
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(71, 85, 105);
+  doc.text("Jours de sûreté de poste (LTA libre) :", 158, 142);
+
+  doc.setFont('helvetica', 'black');
+  doc.setTextColor(16, 185, 129);
+  doc.text(`${daysSinceLastAcc} Jours`, 271, 142, { align: 'right' });
+
+  doc.setFontSize(7.5);
+  doc.setFont('helvetica', 'italic');
+  doc.setTextColor(100, 116, 139);
+  doc.text("• Tolérance Zéro : 100% des anomalies critiques doivent être isolées instantly.", 158, 154);
+  doc.text("• Vigilance SAA : Chaque mineur est acteur de sa propre sécurité et de celle de l'équipe.", 158, 161);
+  doc.text("• Esprit Collectif : Partout, la vie de nos collaborateurs prévaut.", 158, 168);
+
+  drawSlideFooter(doc, 6);
+
+  // ==========================================
+  // SLIDE 7 : CHASSE AUX ANOMALIES (CAA)
+  // ==========================================
+  doc.addPage();
+  doc.setFillColor(bgFill[0], bgFill[1], bgFill[2]);
+  doc.rect(0, 0, 297, 210, 'F');
+
+  drawSlideHeader(doc, "07", "Tableau de Chasse aux Anomalies de Sécurité");
 
   const resolvedPct = anomaliesCount > 0 ? Math.round((anomaliesResolved / anomaliesCount) * 100) : 100;
 
@@ -1258,7 +1436,7 @@ export const generateMonthlyHSEReport = (
       an.zone || 'Taille Fond',
       an.description.length > 70 ? an.description.substring(0, 70) + '...' : an.description,
       an.actionCorrective || 'Soutènement',
-      an.statut === 'RESOLU' ? 'RÉSOLU' : 'A FAIRE'
+      (an.statut === 'RESOLU' || (an.statut as string) === 'CLOTURE') ? 'RÉSOLU' : (an.statut === 'EN COURS' ? 'EN COURS' : 'A FAIRE')
     ]);
 
     autoTable(doc, {
@@ -1274,16 +1452,16 @@ export const generateMonthlyHSEReport = (
     });
   }
 
-  drawSlideFooter(doc, 6);
+  drawSlideFooter(doc, 7);
 
   // ==========================================
-  // SLIDE 7 : VISITES DE SÉCURITÉ / CONFORMITÉ (CONFORMITÉ CHANTIERS)
+  // SLIDE 8 : VISITES DE SÉCURITÉ / CONFORMITÉ (CONFORMITÉ CHANTIERS)
   // ==========================================
   doc.addPage();
   doc.setFillColor(bgFill[0], bgFill[1], bgFill[2]);
   doc.rect(0, 0, 297, 210, 'F');
 
-  drawSlideHeader(doc, "07", "Conformité de Chantier Souterrain & CAPA");
+  drawSlideHeader(doc, "08", "Conformité de Chantier Souterrain & CAPA");
 
   // Load audits directly from db for the perfect live presentation matching the app!
   const dbAudits = db.getAudits().filter(au => {
@@ -1406,16 +1584,16 @@ export const generateMonthlyHSEReport = (
     });
   }
 
-  drawSlideFooter(doc, 7);
+  drawSlideFooter(doc, 8);
 
   // ==========================================
-  // SLIDE 8 : CONCLUSION & ENGAGEMENT HYDROMINES
+  // SLIDE 9 : CONCLUSION & ENGAGEMENT HYDROMINES
   // ==========================================
   doc.addPage();
   doc.setFillColor(bgFill[0], bgFill[1], bgFill[2]);
   doc.rect(0, 0, 297, 210, 'F');
 
-  drawSlideHeader(doc, "08", "Conclusion & Engagement Direction");
+  drawSlideHeader(doc, "09", "Conclusion & Engagement Direction");
 
   // Left suggestions box
   doc.setFillColor(cardFill[0], cardFill[1], cardFill[2]);
@@ -1519,7 +1697,7 @@ export const generateMonthlyHSEReport = (
   doc.setFontSize(9);
   doc.text("★", 237, 153.5, { align: 'center' });
 
-  drawSlideFooter(doc, 8);
+  drawSlideFooter(doc, 9);
 
   // ==========================================
   // SAVE PDF
@@ -2633,7 +2811,13 @@ export const generateEvenementPDF = async (dataInput: Evenement, returnDocOnly?:
       body: [
         ['Site', data.site], ['Nature', data.type], ['Date/Heure', `${data.date} ${data.heure}`],
         ['Agent', `${data.prenom} ${data.nom}`], ['Lieu', data.localisation],
-        ['Accident avec Arrêt ?', data.estLTA ? 'OUI' : 'NON'],
+        ['Accident avec Arrêt ?', data.estLTA ? `OUI (${data.joursPerdus || 0} Jours Perdus)` : 'NON'],
+        ['Type de Lésion', data.typeLesion || 'Non spécifié'],
+        ['Partie du Corps Touchée', data.partieCorps || 'Non spécifié'],
+        ['Ishikawa - Matière', data.ishikawaMatiere || 'N/A'],
+        ['Ishikawa - Matériel', data.ishikawaMateriel || 'N/A'],
+        ['Ishikawa - Milieu', data.ishikawaMilieu || 'N/A'],
+        ['Ishikawa - Méthode', data.ishikawaMethode || 'N/A'],
         ['Faits', data.causeDirecte], ['RCA', data.causeRacine]
       ],
       headStyles: { fillColor: [17, 24, 39] }

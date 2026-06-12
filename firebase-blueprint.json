@@ -159,6 +159,19 @@
         "valeur": { "type": "number" },
         "unite": { "type": "string" }
       }
+    },
+    "PlannedDay": {
+      "title": "PlannedDay",
+      "description": "HSE Audit calendar planned day",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "dayName": { "type": "string" },
+        "site": { "type": "string" },
+        "secteur": { "type": "string" },
+        "customZone": { "type": "string" },
+        "note": { "type": "string" }
+      }
     }
   },
   "firestore": {
@@ -174,6 +187,7 @@
     "/vehicle_checks/{id}": { "schema": "VehicleCheck", "description": "VGP" },
     "/locked_months/{id}": { "schema": "LockedMonth", "description": "Locked periods" },
     "/emergency_alerts/{id}": { "schema": "EmergencyAlert", "description": "Emergency alerts" },
-    "/env_monitoring/{id}": { "schema": "EnvMonitoring", "description": "Env monitoring" }
+    "/env_monitoring/{id}": { "schema": "EnvMonitoring", "description": "Env monitoring" },
+    "/audit_schedules/{id}": { "schema": "PlannedDay", "description": "Audit planning calendar days" }
   }
 }

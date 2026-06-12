@@ -146,6 +146,100 @@ function CustomAudioPlayer({ src, label }: { src: string; label: string }) {
   );
 }
 
+function IshikawaVisual({ 
+  matiere, 
+  materiel, 
+  milieu, 
+  methode, 
+  effet 
+}: { 
+  matiere?: string; 
+  materiel?: string; 
+  milieu?: string; 
+  methode?: string; 
+  effet: string 
+}) {
+  const has4M = (matiere && matiere.trim()) || (materiel && materiel.trim()) || (milieu && milieu.trim()) || (methode && methode.trim());
+  if (!has4M) {
+    return (
+      <div className="bg-slate-55 border border-slate-200/60 p-6 rounded-[2rem] text-center text-slate-400 text-[10px] font-black uppercase tracking-wider">
+        🌳 Ishikawa 4M : Aucun arbre des causes saisi pour cet événement.
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-slate-900 text-white p-6 rounded-[2.5rem] border border-slate-950 shadow-inner space-y-6">
+      <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-black uppercase tracking-widest bg-rose-500/10 text-rose-400 px-3 py-1 rounded-full border border-rose-500/20">
+            Diagramme d'Ishikawa 4M
+          </span>
+          <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Arbre des Causes</span>
+        </div>
+      </div>
+
+      <div className="relative p-2 md:p-6 bg-slate-950/40 rounded-3xl border border-slate-800/60">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-y-8 gap-x-12 relative">
+          
+          {/* Central spine line - hidden on mobile */}
+          <div className="hidden md:block absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[85%] h-1 bg-rose-500/50 rounded-full">
+            <div className="absolute right-0 top-1/2 -translate-y-1/2 w-4 h-4 bg-rose-500 rotate-45 transform origin-center -mr-1 rounded-sm" />
+          </div>
+
+          {/* Quadrant 1: Matière (Top Left) */}
+          <div className="relative space-y-2 border-l-2 border-t-2 border-dashed border-rose-500/30 pl-4 pt-3 rounded-tl-2xl">
+            <span className="text-[9px] font-black text-rose-400 uppercase tracking-widest flex items-center gap-1.5">
+              🌳 MATIÈRE (Produits, roches, gaz...)
+            </span>
+            <p className="text-xs text-slate-300 font-medium whitespace-pre-line leading-relaxed">
+              {matiere || "Aucun facteur lié à la matière identifié."}
+            </p>
+          </div>
+
+          {/* Quadrant 2: Matériel (Top Right) */}
+          <div className="relative space-y-2 border-r-2 border-t-2 border-dashed border-amber-500/30 pr-4 pt-3 rounded-tr-2xl text-left md:text-right">
+            <span className="text-[9px] font-black text-amber-400 uppercase tracking-widest flex items-center justify-start md:justify-end gap-1.5">
+              🚜 MATÉRIEL (Outils, machines...)
+            </span>
+            <p className="text-xs text-slate-300 font-medium whitespace-pre-line leading-relaxed">
+              {materiel || "Aucun facteur matériel ou technique identifié."}
+            </p>
+          </div>
+
+          {/* Quadrant 3: Milieu (Bottom Left) */}
+          <div className="relative space-y-2 border-l-2 border-b-2 border-dashed border-emerald-500/30 pl-4 pb-3 rounded-bl-2xl">
+            <span className="text-[9px] font-black text-emerald-400 uppercase tracking-widest flex items-center gap-1.5">
+              🌌 MILIEU (Climat, ventilation...)
+            </span>
+            <p className="text-xs text-slate-300 font-medium whitespace-pre-line leading-relaxed">
+              {milieu || "Aucun facteur environnemental identifié."}
+            </p>
+          </div>
+
+          {/* Quadrant 4: Méthode (Bottom Right) */}
+          <div className="relative space-y-2 border-r-2 border-b-2 border-dashed border-sky-500/30 pr-4 pb-3 rounded-br-2xl text-left md:text-right">
+            <span className="text-[9px] font-black text-sky-400 uppercase tracking-widest flex items-center justify-start md:justify-end gap-1.5">
+              🛡️ MÉTHODE (Procédures, purge...)
+            </span>
+            <p className="text-xs text-slate-300 font-medium whitespace-pre-line leading-relaxed">
+              {methode || "Aucun facteur procédural ou méthodologique identifié."}
+            </p>
+          </div>
+
+        </div>
+
+        {/* Effet final */}
+        <div className="mt-8 flex justify-center">
+          <div className="bg-rose-500/10 border-2 border-rose-500 text-rose-300 px-5 py-3 rounded-2xl text-[10px] font-black uppercase text-center tracking-widest shadow-lg shadow-rose-950/25">
+             EFFET : {effet}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function EvenementReportModal({ 
   item, 
   onClose, 
@@ -275,6 +369,38 @@ export function EvenementReportModal({
                   </div>
                 </div>
 
+                {/* Physical Lesion Summary */}
+                {(item.typeLesion || item.partieCorps) && (
+                  <div className="bg-rose-50/50 border border-rose-100 p-5 rounded-3xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm animate-fade-in">
+                    <div className="flex items-center gap-3">
+                      <div className="p-3 bg-red-600 text-white rounded-2xl shadow-md">
+                        <HeartPulse className="w-5 h-5 animate-pulse" />
+                      </div>
+                      <div>
+                        <p className="text-[9px] font-black text-red-500 uppercase tracking-widest leading-none mb-1">
+                          Conséquences Physiologiques
+                        </p>
+                        <h4 className="text-sm font-black text-slate-800 uppercase tracking-tight">
+                          Diagnostic corporel & Localisation
+                        </h4>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      {item.typeLesion && (
+                        <span className="text-[10px] font-black bg-white text-slate-850 border border-slate-200 px-3.5 py-1.5 rounded-full uppercase">
+                           Blessure : {item.typeLesion}
+                        </span>
+                      )}
+                      {item.partieCorps && (
+                        <span className="text-[10px] font-black bg-white text-red-650 border border-red-100 px-3.5 py-1.5 rounded-full uppercase">
+                          📍 Corps : {item.partieCorps}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 {/* Grid for Causes, Photo and Voice Dictation */}
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
                   {/* Left Column (Analyze Description) */}
@@ -344,6 +470,20 @@ export function EvenementReportModal({
                       </div>
                     )}
                   </div>
+                </div>
+
+                {/* Ishikawa 4M Cause Tree visual */}
+                <div className="space-y-3 pt-2">
+                  <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5 ml-1">
+                    🌳 Arbre des Causes Ishikawa 4M (Facteurs d'accident)
+                  </h4>
+                  <IshikawaVisual 
+                    matiere={item.ishikawaMatiere}
+                    materiel={item.ishikawaMateriel}
+                    milieu={item.ishikawaMilieu}
+                    methode={item.ishikawaMethode}
+                    effet={`Accident d'exposition de l'agent ${item.prenom} ${item.nom}`}
+                  />
                 </div>
 
                 {/* Witness testimonies (Témoins) */}
