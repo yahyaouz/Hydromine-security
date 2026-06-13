@@ -70,6 +70,8 @@ import {
   Sun,
   Trophy,
   Sliders,
+  PanelLeftOpen,
+  PanelLeftClose,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -336,7 +338,7 @@ export default function App() {
         }`}
       >
         <div
-          className="p-4 flex items-center gap-1.5 relative overflow-hidden transition-all duration-300"
+          className="p-4 flex items-center gap-1.5 relative overflow-hidden transition-all duration-300 pr-12"
           style={{
             background:
               "linear-gradient(135deg, rgba(255, 255, 255, 1) 0%, rgba(255, 255, 255, 0.98) 60%, rgba(255, 255, 255, 0.4) 85%, rgba(255, 255, 255, 0) 100%)",
@@ -350,7 +352,7 @@ export default function App() {
               style={{ transform: "scale(1.5)" }}
             />
           </div>
-          <div className="flex-1 flex flex-col justify-center min-w-0">
+          <div className="flex-1 flex flex-col justify-center min-w-0 pr-2">
             <h1 className="text-[14px] font-black tracking-tighter uppercase leading-none title-shining-pulse whitespace-nowrap overflow-visible">
               <span className="text-hydro">HYDRO</span>
               <span className="text-mines">MINES</span>
@@ -359,6 +361,18 @@ export default function App() {
               SÉCURITÉ & EXCELLENCE
             </p>
           </div>
+
+          <button
+            onClick={() => setSidebarOpen(false)}
+            title="Masquer le menu"
+            className={`absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-xl transition-all active:scale-95 z-10 cursor-pointer flex items-center justify-center ${
+              teslaMode
+                ? "bg-zinc-800/80 text-zinc-300 hover:bg-zinc-700 hover:text-white"
+                : "bg-slate-100 hover:bg-slate-250 text-slate-700 hover:text-slate-900 shadow-sm"
+            }`}
+          >
+            <PanelLeftClose className="w-4.5 h-4.5" />
+          </button>
         </div>
 
         <nav className="flex-1 overflow-y-auto py-4 custom-scrollbar group">
@@ -494,12 +508,27 @@ export default function App() {
           }`}
         >
           <div className="flex items-center gap-6">
-            <button
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="p-3 bg-slate-900 text-white rounded-2xl lg:hidden shadow-lg shadow-slate-200"
-            >
-              <Activity className="w-5 h-5" />
-            </button>
+            {!sidebarOpen ? (
+              <button
+                onClick={() => setSidebarOpen(true)}
+                title="Afficher le menu"
+                className={`p-3 rounded-2xl flex items-center justify-center transition-all duration-300 shadow-md active:scale-95 border cursor-pointer ${
+                  teslaMode
+                    ? "bg-zinc-900 border-zinc-800 text-white hover:bg-zinc-800"
+                    : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50 shadow-sm"
+                }`}
+              >
+                <PanelLeftOpen className="w-5 h-5" />
+              </button>
+            ) : (
+              <button
+                onClick={() => setSidebarOpen(false)}
+                className="p-3 bg-slate-900 text-white rounded-2xl lg:hidden shadow-lg shadow-slate-200"
+                title="Masquer le menu"
+              >
+                <Activity className="w-5 h-5" />
+              </button>
+            )}
 
             <div
               className={`hidden md:flex items-center gap-2 p-1 rounded-2xl border transition-all duration-500 ${

@@ -687,11 +687,6 @@ export const generateMonthlyHSEReport = async (
   doc.setTextColor(153, 27, 27); // Mines Red
   doc.text('SÉCURITÉ SOUTERRAINE & PROTECTION ACTIVE', 148.5, 78, { align: 'center' });
 
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(6.5);
-  doc.setTextColor(148, 163, 184); // slate-400
-  doc.text('EXPERT CONSEIL & SOLUTIONS DE GOUVERNANCE', 148.5, 83, { align: 'center' });
-
   // 4. Symmetrical Badge "Comité de Sécurité & Performance"
   const badgeVal = 'Comité de Sécurité & Performance';
   doc.setFont('helvetica', 'bold');
@@ -924,20 +919,6 @@ export const generateMonthlyHSEReport = async (
   // ==========================================
   // SLIDE 4 : SENSIBILISATIONS HSE DE TERRAIN (PARTIE I)
   // ==========================================
-  doc.addPage();
-  doc.setFillColor(bgFill[0], bgFill[1], bgFill[2]);
-  doc.rect(0, 0, 297, 210, 'F');
-
-  drawSlideHeader(doc, "04", "Sensibilisations Réalisées ce Mois (Début)");
-
-  // Indicator badge
-  doc.setFillColor(headerBadgeBg[0], headerBadgeBg[1], headerBadgeBg[2]);
-  doc.rect(170, 32, 107, 7, 'F');
-  doc.setFontSize(7.5);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(headerBadgeText[0], headerBadgeText[1], headerBadgeText[2]);
-  doc.text(`${totalSensibilisations || 4} CAUSERIES MENSUELLES | SECTIONS SÉCURISÉES`, 223.5, 36.5, { align: 'center' });
-
   // Baseline templates for standard safety causeries
   const baselineSensibs = [
     {
@@ -966,20 +947,83 @@ export const generateMonthlyHSEReport = async (
     }
   ];
 
+  // Helper to generate a concise summary for the monthly slides presentation
+  const makeSensibilisationSummary = (sensib: Sensibilisation): string => {
+    if (!sensib.details) return "";
+    
+    const esprit = (sensib.details.esprit || "").trim();
+    const risques = (sensib.details.risques || "").trim();
+    const prevention = (sensib.details.prevention || "").trim();
+    const urgence = (sensib.details.urgence || "").trim();
+
+    const sections: string[] = [];
+
+    if (esprit) {
+      const cleanEsprit = esprit.replace(/[\*\-•⚠️🔍🚨]/g, "").replace(/\s+/g, " ").trim();
+      if (cleanEsprit.length > 5) {
+        sections.push(`1. ESPRIT SÉCURITÉ : ${cleanEsprit}`);
+      }
+    }
+
+    if (risques) {
+      const cleanRisques = risques.replace(/[\*\-•⚠️🔍🚨]/g, "").replace(/\s+/g, " ").trim();
+      if (cleanRisques.length > 5) {
+        sections.push(`2. LES RISQUES : ${cleanRisques}`);
+      }
+    }
+
+    if (prevention) {
+      const cleanPrev = prevention.replace(/[\*\-•⚠️🔍🚨]/g, "").replace(/\s+/g, " ").trim();
+      if (cleanPrev.length > 5) {
+        sections.push(`3. PRÉVENTION : ${cleanPrev}`);
+      }
+    }
+
+    if (urgence) {
+      const cleanUrgence = urgence.replace(/[\*\-•⚠️🔍🚨]/g, "").replace(/\s+/g, " ").trim();
+      if (cleanUrgence.length > 5) {
+        sections.push(`4. CAS D'URGENCE : ${cleanUrgence}`);
+      }
+    }
+
+    if (sections.length > 0) {
+      let fullText = sections.join("\n");
+      if (fullText.length > 620) {
+        return fullText.substring(0, 615) + "...";
+      }
+      return fullText;
+    }
+
+    const fallback = `${esprit} ${risques} ${prevention} ${urgence}`.replace(/\s+/g, ' ').trim();
+    return fallback.substring(0, 550) + "...";
+  };
+
   // Pick only registered sessions that have photos to showcase as illustration of the month!
   const liveSensibsWithPhotos = sanitizedSensibs.filter(s => s.photo);
 
   const getSensibItem = (i: number) => {
-    const live = liveSensibsWithPhotos[i] || sanitizedSensibs[i];
-    const base = baselineSensibs[i % 4];
-    return {
-      theme: base.theme,
-      date: live?.date || base.date,
-      presents: live?.presents !== undefined ? live.presents : base.presents,
-      duree: live?.duree || 15,
-      desc: base.desc,
-      photo: live?.photo || null
-    };
+    const live = liveSensibsWithPhotos[i];
+    if (live) {
+      return {
+        theme: live.theme,
+        date: live.date || monthName,
+        presents: live.presents !== undefined ? live.presents : 0,
+        duree: live.duree || 15,
+        desc: makeSensibilisationSummary(live),
+        photo: live.photo || null
+      };
+    } else {
+      const base = baselineSensibs[i % 4];
+      const fallbackLive = sanitizedSensibs[i];
+      return {
+        theme: base.theme,
+        date: fallbackLive?.date || base.date,
+        presents: fallbackLive?.presents !== undefined ? fallbackLive.presents : base.presents,
+        duree: fallbackLive?.duree || 15,
+        desc: base.desc,
+        photo: null
+      };
+    }
   };
 
   // ==========================================

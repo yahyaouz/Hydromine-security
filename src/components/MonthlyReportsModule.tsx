@@ -610,9 +610,6 @@ export function MonthlyReportsModule() {
                                 <p className="text-[10px] text-mines font-black uppercase tracking-[0.2em] leading-none">
                                   Sécurité Souterraine & Protection Active
                                 </p>
-                                <p className="text-[9px] text-slate-405 font-bold uppercase tracking-wider mt-1.5">
-                                  EXPERT CONSEIL & SOLUTIONS DE GOUVERNANCE
-                                </p>
                               </div>
                             </div>
                           </div>
