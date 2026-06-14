@@ -117,11 +117,11 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
       {/* 
         ========================================================================
         COMPACT FLOATING CARD: Centered vertically on the right.
-        Maintains elegant rounded corners, deep shadow, and matches exactly
-        the ordered guidelines.
+        Maintains elegant rounded corners, deep shadow, glassmorphism backdrop blur
+        and compact vertical layout.
         ========================================================================
       */}
-      <div className="relative z-10 w-full max-w-[400px] bg-white rounded-[2rem] shadow-[0_25px_50px_-12px_rgba(0,0,0,0.5)] p-6 md:p-8 flex flex-col items-center text-center space-y-5 transition-all">
+      <div className="relative z-10 w-full max-w-[400px] bg-white rounded-[2rem] shadow-[0_25px_50px_-12px_rgba(0,0,0,0.5)] p-5 md:p-6 flex flex-col items-center text-center space-y-3.5 transition-all">
         
         {/* Injected custom styles for the right-to-left moving white glow animation on Espace Sécurité */}
         <style dangerouslySetInnerHTML={{ __html: `
@@ -138,8 +138,8 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
           }
         `}} />
 
-        {/* 1. Logo HydroMines (taille agrandie pour visibilité maximale) */}
-        <div className="w-[200px] h-[200px] select-none flex items-center justify-center relative">
+        {/* 1. Logo HydroMines (taille optimisée) */}
+        <div className="w-[180px] h-[180px] select-none flex items-center justify-center relative">
           <img 
             src="/logo.png" 
             alt="HydroMines Corporate Logo" 
@@ -148,10 +148,10 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
         </div>
 
         {/* 2 & 3. Titre "ESPACE SÉCURITÉ" & Sous-titre */}
-        <div className="flex flex-col items-center space-y-2 w-full">
+        <div className="flex flex-col items-center space-y-1.5 w-full">
           {/* Subtle elegant halo animation and styling wrapper */}
-          <div className="relative inline-block px-6 py-1.5">
-            <div className="absolute inset-0 bg-white/80 blur-md rounded-full pointer-events-none shadow-[0_0_24px_6px_rgba(255,255,255,1)]" />
+          <div className="relative inline-block px-5 py-1">
+            <div className="absolute inset-0 bg-white/50 blur-md rounded-full pointer-events-none shadow-[0_0_20px_4px_rgba(255,255,255,1)]" />
             <h2 
               className="relative text-slate-700 text-sm md:text-base font-black uppercase tracking-[0.2em] select-none shine-text-rtl"
               style={{
@@ -162,25 +162,25 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
             </h2>
           </div>
 
-          <p className="text-[10px] text-slate-500 font-medium leading-normal max-w-[260px]">
+          <p className="text-[10px] text-slate-600 font-medium leading-normal max-w-[260px]">
             Supervision des risques, audit de terrain, et conformité opérationnelle Hydromines.
           </p>
         </div>
 
         {/* Notifications and Error Banners */}
-        <div className="w-full">
+        <div className="w-full select-none">
           <AnimatePresence mode="wait">
             {deactivatedError && (
               <motion.div 
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="w-full p-3 mb-2 bg-red-50 border border-red-100 text-red-950 text-left rounded-xl flex items-start gap-2"
+                className="w-full p-2.5 mb-1.5 bg-red-50/90 border border-red-100 text-red-950 text-left rounded-xl flex items-start gap-2"
               >
-                <ShieldAlert className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                <ShieldAlert className="w-3.5 h-3.5 text-red-600 shrink-0 mt-0.5" />
                 <div>
-                  <strong className="font-bold text-[9px] uppercase tracking-wider block">Compte désactivé</strong>
-                  <p className="text-[9px] font-semibold">{deactivatedError}</p>
+                  <strong className="font-bold text-[8.5px] uppercase tracking-wider block">Compte désactivé</strong>
+                  <p className="text-[8.5px] font-semibold leading-tight">{deactivatedError}</p>
                 </div>
               </motion.div>
             )}
@@ -190,12 +190,12 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="w-full p-3 mb-2 bg-amber-50 border border-amber-100 text-slate-700 text-left rounded-xl flex items-start gap-2"
+                className="w-full p-2.5 mb-1.5 bg-amber-50/90 border border-amber-100 text-slate-700 text-left rounded-xl flex items-start gap-2"
               >
-                <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
                 <div>
-                  <strong className="font-bold text-[9px] uppercase tracking-wider block">Alerte d'accès</strong>
-                  <p className="text-[9px] font-semibold">{authError || errMessage}</p>
+                  <strong className="font-bold text-[8.5px] uppercase tracking-wider block">Alerte d'accès</strong>
+                  <p className="text-[8.5px] font-semibold leading-tight">{authError || errMessage}</p>
                 </div>
               </motion.div>
             )}
@@ -203,12 +203,12 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
         </div>
 
         {/* 4. bouton "Connexion Google Auth" & 5. Badge */}
-        <div className="w-full flex flex-col items-center space-y-3.5">
+        <div className="w-full flex flex-col items-center space-y-2.5">
           <button
             type="button"
             onClick={handleGoogleLogin}
             disabled={loading}
-            className="group w-full py-3 px-4 bg-white border border-slate-200 hover:border-slate-800 text-slate-900 rounded-xl text-[10px] uppercase font-black tracking-widest flex items-center justify-center gap-3 transition-all cursor-pointer active:scale-95"
+            className="group w-full py-2.5 px-4 bg-white/90 backdrop-blur-sm border border-slate-200/80 hover:border-slate-800 text-slate-900 rounded-xl text-[10px] uppercase font-black tracking-widest flex items-center justify-center gap-3 transition-all cursor-pointer active:scale-95 shadow-sm"
           >
             {loading ? (
               <>
@@ -229,7 +229,7 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
           </button>
 
           <div className="pt-0.5">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-600 text-[8px] font-extrabold uppercase rounded-full select-none">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-emerald-50 text-emerald-600 text-[8px] font-extrabold uppercase rounded-full select-none shadow-sm">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
               Sécurité Cloud Certifiée
             </span>
@@ -237,29 +237,29 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
         </div>
 
         {/* 6 & 7. Mentions de sécurité */}
-        <div className="text-center w-full space-y-2 select-none">
-          <p className="text-[8px] text-slate-400 italic leading-snug max-w-[210px] mx-auto">
-            Chiffrement de bout en bout opéré via le protocole sécurisé Google OAuth 2.0.
+        <div className="text-center w-full space-y-1 select-none">
+          <p className="text-[8px] text-slate-500 italic leading-snug max-w-[210px] mx-auto">
+            Chiffrement de bout en bout via le protocole sécurisé Google OAuth 2.0.
           </p>
           <div className="flex items-center gap-1 justify-center">
-            <span className="w-2 h-px bg-slate-100" />
-            <span className="text-[7.5px] tracking-wider text-slate-400 font-bold uppercase font-mono">
+            <span className="w-1.5 h-0.5 bg-slate-200" />
+            <span className="text-[7.5px] tracking-wider text-slate-500 font-bold uppercase font-mono">
               Norme ISO 27001 &amp; SOC 2 Compliant
             </span>
-            <span className="w-2 h-px bg-slate-100" />
+            <span className="w-1.5 h-0.5 bg-slate-200" />
           </div>
         </div>
 
         {/* 8. Badges des sites sous supervision active */}
-        <div className="w-full pt-1 select-none">
-          <span className="text-[8px] uppercase tracking-wider font-bold text-slate-400 font-mono block mb-2">
+        <div className="w-full select-none">
+          <span className="text-[7.5px] uppercase tracking-wider font-bold text-slate-400 font-mono block mb-1">
             SITES SOUS SUPERVISION ACTIVE
           </span>
           <div className="flex flex-wrap gap-1 justify-center max-w-[280px] mx-auto">
             {["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"].map((site) => (
               <span 
                 key={site} 
-                className="px-2 py-0.5 border border-slate-100 bg-slate-50 text-slate-500 font-mono text-[7px] font-extrabold rounded-md flex items-center gap-1"
+                className="px-1.5 py-0.5 border border-white/40 bg-white/40 text-slate-600 font-mono text-[7px] font-extrabold rounded-md flex items-center gap-1 backdrop-blur-sm shadow-sm"
               >
                 <span className="w-1 h-1 rounded-full bg-emerald-500" />
                 {site}
@@ -269,7 +269,7 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
         </div>
 
         {/* 9. Copyright / Pied de page */}
-        <div className="pt-3 border-t border-slate-100 w-full select-none text-center">
+        <div className="pt-2.5 border-t border-slate-200/40 w-full select-none text-center">
           <span className="text-[7.5px] tracking-wider text-slate-400 font-bold uppercase block">
             © 2026 HYDROMINES. TOUS DROITS RÉSERVÉS.
           </span>
