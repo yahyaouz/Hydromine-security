@@ -1,10 +1,10 @@
 {
-  "projectId": "commanding-rune-v07pf",
-  "appId": "1:1021428611948:web:b7bdf00562f485f73b9149",
-  "apiKey": "AIzaSyBpKbJO11GxPy_A1o5x6dIxzyEBnhbVKXk",
-  "authDomain": "commanding-rune-v07pf.firebaseapp.com",
+  "projectId": "hydromines-hse",
+  "appId": "1:533350170054:web:0d47e24a4b07719c9286c7",
+  "apiKey": "AIzaSyDnzLVWJJx8oiABlEim_nLDHaOfRzb5EOM",
+  "authDomain": "hydromines-hse.firebaseapp.com",
   "firestoreDatabaseId": "ai-studio-67a430f5-1fe1-448b-8b45-3c22b26b04af",
-  "storageBucket": "commanding-rune-v07pf.firebasestorage.app",
-  "messagingSenderId": "1021428611948",
+  "storageBucket": "hydromines-hse.firebasestorage.app",
+  "messagingSenderId": "533350170054",
   "measurementId": ""
 }
