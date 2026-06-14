@@ -225,10 +225,10 @@ export function MonthlyReportsModule() {
     avgConformity: filteredAudits.length > 0 
       ? Math.round(filteredAudits.reduce((acc, au) => acc + (au.scoreConformite || 80), 0) / filteredAudits.length) 
       : 84, // Elegant default conformité if no audits
-    daysSinceLastAccident: db.getDaysSinceLastAccident(selectedSite),
-    tf1: Math.round(db.getTF1(selectedSite) * 10) / 10,
-    tf2: Math.round(db.getTF2(selectedSite) * 10) / 10,
-    tg: Math.round(db.getTG(selectedSite) * 100) / 100,
+    daysSinceLastAccident: db.getDaysSinceLastAccident(selectedSite, selectedMonth),
+    tf1: Math.round(db.getTF1(selectedSite, selectedMonth) * 10) / 10,
+    tf2: Math.round(db.getTF2(selectedSite, selectedMonth) * 10) / 10,
+    tg: Math.round(db.getTG(selectedSite, selectedMonth) * 100) / 100,
   };
 
   // Filter only those registered sessions of the month that have photos to showcase as illustration of the month!
@@ -265,11 +265,11 @@ export function MonthlyReportsModule() {
       const data = {
         sites: sitesToPass,
         getSiteStats: (s: any) => ({
-          score: db.getSafetyScore(s),
-          tf1: db.getTF1(s),
-          tf2: db.getTF2(s),
-          tg: db.getTG(s),
-          daysSinceLast: db.getDaysSinceLastAccident(s)
+          score: db.getSafetyScore(s, selectedMonth),
+          tf1: db.getTF1(s, selectedMonth),
+          tf2: db.getTF2(s, selectedMonth),
+          tg: db.getTG(s, selectedMonth),
+          daysSinceLast: db.getDaysSinceLastAccident(s, selectedMonth)
         }),
         sensibs: filteredSensibilisations,
         anomalies: filteredAnomalies,
@@ -310,11 +310,11 @@ export function MonthlyReportsModule() {
       const data = {
         sites: sitesToPass,
         getSiteStats: (s: any) => ({
-          score: db.getSafetyScore(s),
-          tf1: db.getTF1(s),
-          tf2: db.getTF2(s),
-          tg: db.getTG(s),
-          daysSinceLast: db.getDaysSinceLastAccident(s)
+          score: db.getSafetyScore(s, selectedMonth),
+          tf1: db.getTF1(s, selectedMonth),
+          tf2: db.getTF2(s, selectedMonth),
+          tg: db.getTG(s, selectedMonth),
+          daysSinceLast: db.getDaysSinceLastAccident(s, selectedMonth)
         }),
         sensibs: selectedSite === 'TOUS' ? db.getSensibilisations() : db.getSensibilisations().filter(s => s.site === selectedSite),
         anomalies: selectedSite === 'TOUS' ? db.getAnomalies() : db.getAnomalies().filter(a => a.site === selectedSite),
@@ -480,7 +480,7 @@ export function MonthlyReportsModule() {
                     <button
                       key={idx}
                       onClick={() => setActiveSlide(idx)}
-                      className={`w-full text-left p-3 rounded-2xl text-[11px] font-bold tracking-tight transition-all flex items-center justify-between group ${activeSlide === idx ? 'bg-mines text-white scale-[1.02] shadow-md shadow-mines/20' : 'bg-slate-50 border border-slate-100 text-slate-705 hover:bg-slate-100'}`}
+                      className={`w-full text-left p-3 rounded-2xl text-[11px] font-bold tracking-tight transition-all flex items-center justify-between group ${activeSlide === idx ? 'bg-mines text-white scale-[1.02] shadow-md shadow-mines/20' : 'bg-slate-50 border border-slate-100 text-slate-700 hover:bg-slate-100'}`}
                     >
                       <span className="truncate">{slideTitle}</span>
                       {activeSlide === idx && <ArrowRight className="w-3.5 h-3.5 shrink-0" />}
@@ -623,7 +623,7 @@ export function MonthlyReportsModule() {
                             <h1 className="text-3xl md:text-5xl font-black uppercase tracking-tight leading-tight max-w-4xl text-slate-900 mx-auto">
                               BILAN DE SÉCURITÉ DU MOIS DE <span className="text-mines font-extrabold">{monthLabel ? monthLabel.toUpperCase() : ''}</span>
                             </h1>
-                            <p className="text-xs md:text-sm font-bold text-slate-550 uppercase tracking-widest max-w-3xl leading-relaxed mx-auto">
+                            <p className="text-xs md:text-sm font-bold text-slate-500 uppercase tracking-widest max-w-3xl leading-relaxed mx-auto">
                               Mise en œuvre du standard <strong className="text-mines">"ZÉRO ACCIDENT"</strong> et plan de vigilance continue - <span className="text-hydro">Hydro</span><span className="text-mines">Mines</span>
                             </p>
                           </div>
@@ -780,14 +780,14 @@ export function MonthlyReportsModule() {
                                 <button
                                   type="button"
                                   onClick={() => setSensibMode('standard')}
-                                  className={`px-3 py-1 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all ${sensibMode === 'standard' ? 'bg-mines text-white shadow-sm' : 'bg-slate-105 text-slate-500 hover:bg-slate-205'}`}
+                                  className={`px-3 py-1 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all ${sensibMode === 'standard' ? 'bg-mines text-white shadow-sm' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
                                 >
                                   📋 Thématiques Standards
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setSensibMode('terrain')}
-                                  className={`px-3 py-1 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${sensibMode === 'terrain' ? 'bg-mines text-white shadow-sm' : 'bg-slate-105 text-slate-500 hover:bg-slate-205'}`}
+                                  className={`px-3 py-1 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${sensibMode === 'terrain' ? 'bg-mines text-white shadow-sm' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
                                 >
                                   📸 Réalité Terrain ({filteredSensibilisations.length} Sessions)
                                 </button>
@@ -812,7 +812,7 @@ export function MonthlyReportsModule() {
                                       <div>
                                         <div className="flex items-center justify-between text-[8px] font-black uppercase tracking-widest text-slate-400">
                                           <span>📅 {new Date(se.date).toLocaleDateString()}</span>
-                                          <span className="bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full border border-emerald-150 font-mono text-[8px]">{se.site}</span>
+                                          <span className="bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full border border-emerald-200 font-mono text-[8px]">{se.site}</span>
                                         </div>
                                         <h4 className="font-black text-slate-900 mt-1 text-xs uppercase leading-tight line-clamp-1">{se.themeName || se.theme || "Dialogue d'échange de sécurité"}</h4>
                                         <div className="flex items-center gap-3 text-[9px] font-bold text-slate-500 mt-1.5">
@@ -822,7 +822,7 @@ export function MonthlyReportsModule() {
                                       </div>
                                       {se.photo && (
                                         <div className="mt-2 rounded-xl overflow-hidden aspect-[16/7] border border-slate-200 h-20 max-h-20 shrink-0">
-                                          <img src={se.photo} className="w-full h-full object-cover" alt="Preuve terrain photoraphique de la session" referrerPolicy="no-referrer" />
+                                          <img src={se.photo} className="w-full h-full object-cover" alt="Preuve terrain photographique de la session" referrerPolicy="no-referrer" />
                                         </div>
                                       )}
                                     </div>
@@ -833,7 +833,7 @@ export function MonthlyReportsModule() {
                           ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                               {/* SESSION 1 */}
-                              <div className="p-4 rounded-3xl bg-slate-50 border border-slate-205 flex flex-col justify-between h-[215px] overflow-y-auto custom-scrollbar">
+                              <div className="p-4 rounded-3xl bg-slate-50 border border-slate-200 flex flex-col justify-between h-[215px] overflow-y-auto custom-scrollbar">
                                 <div className="space-y-2">
                                   <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
                                     <div className="w-8 h-8 rounded-lg bg-indigo-50 flex items-center justify-center">
@@ -844,13 +844,13 @@ export function MonthlyReportsModule() {
                                     </h4>
                                   </div>
                                   {realPhotos[0] && (
-                                    <div className="my-2 rounded-2xl overflow-hidden border border-slate-20 w-full aspect-[16/6] h-16 max-h-16 shrink-0">
+                                    <div className="my-2 rounded-2xl overflow-hidden border border-slate-200 w-full aspect-[16/6] h-16 max-h-16 shrink-0">
                                       <img src={realPhotos[0]} className="w-full h-full object-cover animate-fade-in" alt="Illustration terrain Section 1" referrerPolicy="no-referrer" />
                                     </div>
                                   )}
-                                  <div className="text-[9px] space-y-1.5 text-slate-705 leading-relaxed font-semibold">
+                                  <div className="text-[9px] space-y-1.5 text-slate-700 leading-relaxed font-semibold">
                                     <p><strong>Définition :</strong> Stabilisation mécanique active de la couronne et des parements de la galerie au moyen de boulons d'ancrage cimentés ou de cintres d'acier.</p>
-                                    <p className="text-red-650"><strong>Le Danger :</strong> Effondrement fatal de masse rocheuse (éboulement direct ou "chute de pierres" à {renderTextWithHydroMines("HydroMines")}) écrasant la taille.</p>
+                                    <p className="text-red-600"><strong>Le Danger :</strong> Effondrement fatal de masse rocheuse (éboulement direct ou "chute de pierres" à {renderTextWithHydroMines("HydroMines")}) écrasant la taille.</p>
                                     <p><strong>Les Causes :</strong> Présence de diaclases cachées, altération par l'humidité, manque de boulonnage, ou vibrations issues de tirs mal calculés.</p>
                                     <p className="text-emerald-700"><strong>Comment Prévenir :</strong> Lavage soigné du front, inspection visuelle continue avec purge immédiate, et pose systématique du plan de soutènement théorique avant toute circulation.</p>
                                     <p className="text-amber-700"><strong>Conclusion/Urgence :</strong> En cas de grondement ou sifflement des cadres métalliques, retrait immédiat de tout le personnel vers les issues sécurisées au jour.</p>
@@ -870,13 +870,13 @@ export function MonthlyReportsModule() {
                                     </h4>
                                   </div>
                                   {realPhotos[1] && (
-                                    <div className="my-2 rounded-2xl overflow-hidden border border-slate-20 w-full aspect-[16/6] h-16 max-h-16 shrink-0">
+                                    <div className="my-2 rounded-2xl overflow-hidden border border-slate-200 w-full aspect-[16/6] h-16 max-h-16 shrink-0">
                                       <img src={realPhotos[1]} className="w-full h-full object-cover animate-fade-in" alt="Illustration terrain Section 2" referrerPolicy="no-referrer" />
                                     </div>
                                   )}
-                                  <div className="text-[9px] space-y-1.5 text-slate-705 leading-relaxed font-semibold">
+                                  <div className="text-[9px] space-y-1.5 text-slate-700 leading-relaxed font-semibold">
                                     <p><strong>Définition :</strong> Contrôle continu et détection rigoureuse des gaz d'asphyxie (monoxyde de carbone - CO) et de toxicité pulmonaire (dioxyde d'azote - NO2).</p>
-                                    <p className="text-red-650"><strong>Le Danger :</strong> Intoxication mortelle rapide et sournoise par inhalation suite à l'absence totale de signes physiques avertisseurs.</p>
+                                    <p className="text-red-600"><strong>Le Danger :</strong> Intoxication mortelle rapide et sournoise par inhalation suite à l'absence totale de signes physiques avertisseurs.</p>
                                     <p><strong>Les Causes :</strong> Ventilation primaire défectueuse sous terre, stagnation de gaz d'un tir, ou pollution de moteurs diesel de chantier.</p>
                                     <p className="text-emerald-700"><strong>Comment Prévenir :</strong> Port obligatoire du détecteur Multi-Gaz individuel par le chef de chantier, et ventilation forcée active d'une heure minimum après chaque tir.</p>
                                     <p className="text-amber-700"><strong>Conclusion/Urgence :</strong> Déclenchement d'un signal d'alarme de gaz supérieure aux VLEP exige l'évacuation collective immédiate avec auto-sauveteurs.</p>
@@ -900,14 +900,14 @@ export function MonthlyReportsModule() {
                                 <button
                                   type="button"
                                   onClick={() => setSensibMode('standard')}
-                                  className={`px-3 py-1 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all ${sensibMode === 'standard' ? 'bg-mines text-white shadow-sm' : 'bg-slate-105 text-slate-500 hover:bg-slate-205'}`}
+                                  className={`px-3 py-1 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all ${sensibMode === 'standard' ? 'bg-mines text-white shadow-sm' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
                                 >
                                   📋 Thématiques Standards
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setSensibMode('terrain')}
-                                  className={`px-3 py-1 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${sensibMode === 'terrain' ? 'bg-mines text-white shadow-sm' : 'bg-slate-105 text-slate-500 hover:bg-slate-205'}`}
+                                  className={`px-3 py-1 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${sensibMode === 'terrain' ? 'bg-mines text-white shadow-sm' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
                                 >
                                   📸 Réalité Terrain ({filteredSensibilisations.length} Sessions)
                                 </button>
@@ -932,7 +932,7 @@ export function MonthlyReportsModule() {
                                       <div>
                                         <div className="flex items-center justify-between text-[8px] font-black uppercase tracking-widest text-slate-400">
                                           <span>📅 {new Date(se.date).toLocaleDateString()}</span>
-                                          <span className="bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full border border-emerald-150 font-mono text-[8px]">{se.site}</span>
+                                          <span className="bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full border border-emerald-200 font-mono text-[8px]">{se.site}</span>
                                         </div>
                                         <h4 className="font-black text-slate-900 mt-1 text-xs uppercase leading-tight line-clamp-1">{se.themeName || se.theme || "Dialogue d'échange de sécurité"}</h4>
                                         <div className="flex items-center gap-3 text-[9px] font-bold text-slate-500 mt-1.5">
@@ -942,7 +942,7 @@ export function MonthlyReportsModule() {
                                       </div>
                                       {se.photo && (
                                         <div className="mt-2 rounded-xl overflow-hidden aspect-[16/7] border border-slate-200 h-20 max-h-20 shrink-0">
-                                          <img src={se.photo} className="w-full h-full object-cover" alt="Preuve terrain photoraphique de la session" referrerPolicy="no-referrer" />
+                                          <img src={se.photo} className="w-full h-full object-cover" alt="Preuve terrain photographique de la session" referrerPolicy="no-referrer" />
                                         </div>
                                       )}
                                     </div>
@@ -953,7 +953,7 @@ export function MonthlyReportsModule() {
                           ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
                               {/* SESSION 3 */}
-                              <div className="p-4 rounded-3xl bg-slate-50 border border-slate-205 flex flex-col justify-between h-[215px] overflow-y-auto custom-scrollbar">
+                              <div className="p-4 rounded-3xl bg-slate-50 border border-slate-200 flex flex-col justify-between h-[215px] overflow-y-auto custom-scrollbar">
                                 <div className="space-y-2">
                                   <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
                                     <div className="w-8 h-8 rounded-lg bg-cyan-50 flex items-center justify-center">
@@ -964,13 +964,13 @@ export function MonthlyReportsModule() {
                                     </h4>
                                   </div>
                                   {realPhotos[2] && (
-                                    <div className="my-2 rounded-2xl overflow-hidden border border-slate-20 w-full aspect-[16/6] h-16 max-h-16 shrink-0">
+                                    <div className="my-2 rounded-2xl overflow-hidden border border-slate-200 w-full aspect-[16/6] h-16 max-h-16 shrink-0">
                                       <img src={realPhotos[2]} className="w-full h-full object-cover animate-fade-in" alt="Illustration terrain Section 3" referrerPolicy="no-referrer" />
                                     </div>
                                   )}
                                   <div className="text-[9px] space-y-1.5 text-slate-750 leading-relaxed font-semibold">
                                     <p><strong>Définition :</strong> Élimination manuelle contrôlée et sécurisée de tous les blocs rocheux instables ou de failles situées au toit ou au parement avant d'accéder au front.</p>
-                                    <p className="text-red-650"><strong>Le Danger :</strong> Évacuation brutale ou rupture d'écailles de roches sur les mineurs au marteau-piqueur, générant des traumatismes graves.</p>
+                                    <p className="text-red-600"><strong>Le Danger :</strong> Évacuation brutale ou rupture d'écailles de roches sur les mineurs au marteau-piqueur, générant des traumatismes graves.</p>
                                     <p><strong>Les Causes :</strong> Non-respect de l'ordre de purge standard, absence de canne de purge adéquate, ou travail direct sous un dallage non inspecté.</p>
                                     <p className="text-emerald-700"><strong>Comment Prévenir :</strong> Purger d'arrière en avant depuis une zone solide. Utiliser une canne de purge de longueur réglementaire en tenant un angle de 45°.</p>
                                     <p className="text-amber-700"><strong>Conclusion/Urgence :</strong> Tout bloc instable irrécupérable à la canne doit immédiatement faire l'objet d'un tir de rabattage ou d'un balisage matériel d'interdiction.</p>
@@ -990,13 +990,13 @@ export function MonthlyReportsModule() {
                                     </h4>
                                   </div>
                                   {realPhotos[3] && (
-                                    <div className="my-2 rounded-2xl overflow-hidden border border-slate-20 w-full aspect-[16/6] h-16 max-h-16 shrink-0">
+                                    <div className="my-2 rounded-2xl overflow-hidden border border-slate-200 w-full aspect-[16/6] h-16 max-h-16 shrink-0">
                                       <img src={realPhotos[3]} className="w-full h-full object-cover animate-fade-in" alt="Illustration terrain Section 4" referrerPolicy="no-referrer" />
                                     </div>
                                   )}
-                                  <div className="text-[9px] space-y-1.5 text-slate-705 leading-relaxed font-semibold">
+                                  <div className="text-[9px] space-y-1.5 text-slate-700 leading-relaxed font-semibold">
                                     <p><strong>Définition :</strong> Pose, connexion électrique et mise à feu autorisée d'explosifs civils de mine pour fragmenter la veine rocheuse.</p>
-                                    <p className="text-red-650"><strong>Le Danger :</strong> Projection de blocs dévastatrice, retours de tirs prématurés, ratés d'explosifs non explosés mortels lors du cycle suivant.</p>
+                                    <p className="text-red-600"><strong>Le Danger :</strong> Projection de blocs dévastatrice, retours de tirs prématurés, ratés d'explosifs non explosés mortels lors du cycle suivant.</p>
                                     <p><strong>Les Causes :</strong> Défaut dans le schéma de raccordement électrique, signalisation de tir défaillante, évacuation insuffisante ou non respectée des galeries reliées.</p>
                                     <p className="text-emerald-700"><strong>Comment Prévenir :</strong> Déplacement obligatoire à l'abri au central de tir. Consignes de sifflet d'alerte, fermeture absolue de tout accès et comptage exact des explosions.</p>
                                     <p className="text-amber-700"><strong>Conclusion/Urgence :</strong> En cas de raté suspecté, interdiction réglementaire absolue de retourner au front pendant un délai d'attente d'au moins 30 minutes.</p>
@@ -1277,13 +1277,13 @@ export function MonthlyReportsModule() {
                             {/* Right Box */}
                             <div className="p-4 bg-slate-50 border border-slate-200 rounded-3xl flex flex-col justify-between shadow-sm">
                               <div className="space-y-3">
-                                <span className="inline-block text-[8px] bg-emerald-50 text-emerald-800 border border-emerald-150 px-2.5 py-1 rounded-full uppercase font-black">
+                                <span className="inline-block text-[8px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-full uppercase font-black">
                                   Feuille de Route HSE
                                 </span>
                                 <h4 className="text-xs font-black text-slate-900 uppercase border-b border-slate-200 pb-1">
                                   Axes d'Amélioration & CAPA Validés
                                 </h4>
-                                <ul className="text-[9px] text-slate-705 font-bold space-y-1">
+                                <ul className="text-[9px] text-slate-700 font-bold space-y-1">
                                   <li className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> Audit continu des dalles de soutènement au front</li>
                                   <li className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> Renforcement de l'ancrage et du boulonnage d'avancement</li>
                                   <li className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> Étalonnage systématique des balises de gaz multi-zones</li>
@@ -1484,7 +1484,7 @@ export function MonthlyReportsModule() {
                         <td className="p-3">{ev.site} ({ev.localisation})</td>
                         <td className="p-3 uppercase">{ev.prenom} {ev.nom}</td>
                         <td className="p-3">
-                          <span className={`px-2 py-0.5 rounded text-[8px] font-black text-white ${ev.type === 'ACCIDENT' ? 'bg-red-650' : 'bg-orange-500'}`}>
+                          <span className={`px-2 py-0.5 rounded text-[8px] font-black text-white ${ev.type === 'ACCIDENT' ? 'bg-red-600' : 'bg-orange-500'}`}>
                             {ev.type}
                           </span>
                         </td>

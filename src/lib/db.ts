@@ -961,7 +961,7 @@ class DB {
     const events = this.getEvenements().filter(e => {
       const matchSite = site === 'TOUS' || e.site === site;
       let matchPeriod = true;
-      if (periode !== 'TOUS') {
+      if (periode && periode !== 'TOUS') {
         matchPeriod = e.date.startsWith(periode);
       }
       return matchSite && matchPeriod;
@@ -970,7 +970,7 @@ class DB {
     const audits = this.getAudits().filter(a => {
       const matchSite = !a.deleted && (site === 'TOUS' || a.site === site);
       let matchPeriod = true;
-      if (periode !== 'TOUS') {
+      if (periode && periode !== 'TOUS') {
         matchPeriod = a.date.startsWith(periode);
       }
       return matchSite && matchPeriod;
@@ -979,7 +979,7 @@ class DB {
     const bt = this.getSensibilisations().filter(s => {
       const matchSite = site === 'TOUS' || s.site === site;
       let matchPeriod = true;
-      if (periode !== 'TOUS') {
+      if (periode && periode !== 'TOUS') {
         matchPeriod = s.date.startsWith(periode);
       }
       return matchSite && matchPeriod;
@@ -988,7 +988,7 @@ class DB {
     const anos = this.getAnomalies().filter(a => {
       const matchSite = site === 'TOUS' || a.site === site;
       let matchPeriod = true;
-      if (periode !== 'TOUS') {
+      if (periode && periode !== 'TOUS') {
         matchPeriod = a.date.startsWith(periode);
       }
       return matchSite && matchPeriod;
@@ -1054,7 +1054,7 @@ class DB {
     if (allAccidents.length === 0) return 365;
 
     // Filter by period if requested and accidents exist
-    if (periode !== 'TOUS') {
+    if (periode && periode !== 'TOUS') {
       const filtered = allAccidents.filter(e => e.date.startsWith(periode));
       if (filtered.length > 0) {
         const last = new Date(filtered[0].date);
@@ -1073,7 +1073,7 @@ class DB {
     const stats = this.getStatsHeures().filter(s => {
       const matchSite = site === 'TOUS' || s.site === site;
       let matchPeriod = true;
-      if (periode !== 'TOUS') {
+      if (periode && periode !== 'TOUS') {
         matchPeriod = s.periode === periode || s.periode.startsWith(periode);
       }
       return matchSite && matchPeriod;
@@ -1087,7 +1087,7 @@ class DB {
       .filter(e => {
         const matchSite = site === 'TOUS' || e.site === site;
         let matchPeriod = true;
-        if (periode !== 'TOUS') {
+        if (periode && periode !== 'TOUS') {
           matchPeriod = e.date.startsWith(periode);
         }
         return matchSite && matchPeriod;
@@ -1102,7 +1102,7 @@ class DB {
     const stats = this.getStatsHeures().filter(s => {
       const matchSite = site === 'TOUS' || s.site === site;
       let matchPeriod = true;
-      if (periode !== 'TOUS') {
+      if (periode && periode !== 'TOUS') {
         matchPeriod = s.periode === periode || s.periode.startsWith(periode);
       }
       return matchSite && matchPeriod;
@@ -1116,7 +1116,7 @@ class DB {
       .filter(e => {
         const matchSite = site === 'TOUS' || e.site === site;
         let matchPeriod = true;
-        if (periode !== 'TOUS') {
+        if (periode && periode !== 'TOUS') {
           matchPeriod = e.date.startsWith(periode);
         }
         return matchSite && matchPeriod;
@@ -1131,7 +1131,7 @@ class DB {
     const stats = this.getStatsHeures().filter(s => {
       const matchSite = site === 'TOUS' || s.site === site;
       let matchPeriod = true;
-      if (periode !== 'TOUS') {
+      if (periode && periode !== 'TOUS') {
         matchPeriod = s.periode === periode || s.periode.startsWith(periode);
       }
       return matchSite && matchPeriod;
@@ -1145,7 +1145,7 @@ class DB {
       .filter(e => {
         const matchSite = site === 'TOUS' || e.site === site;
         let matchPeriod = true;
-        if (periode !== 'TOUS') {
+        if (periode && periode !== 'TOUS') {
           matchPeriod = e.date.startsWith(periode);
         }
         return matchSite && matchPeriod;

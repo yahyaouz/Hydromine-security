@@ -162,7 +162,7 @@ function IshikawaVisual({
   const has4M = (matiere && matiere.trim()) || (materiel && materiel.trim()) || (milieu && milieu.trim()) || (methode && methode.trim());
   if (!has4M) {
     return (
-      <div className="bg-slate-55 border border-slate-200/60 p-6 rounded-[2rem] text-center text-slate-400 text-[10px] font-black uppercase tracking-wider">
+      <div className="bg-slate-50 border border-slate-200/60 p-6 rounded-[2rem] text-center text-slate-400 text-[10px] font-black uppercase tracking-wider">
         🌳 Ishikawa 4M : Aucun arbre des causes saisi pour cet événement.
       </div>
     );
@@ -393,7 +393,7 @@ export function EvenementReportModal({
                         </span>
                       )}
                       {item.partieCorps && (
-                        <span className="text-[10px] font-black bg-white text-red-650 border border-red-100 px-3.5 py-1.5 rounded-full uppercase">
+                        <span className="text-[10px] font-black bg-white text-red-600 border border-red-100 px-3.5 py-1.5 rounded-full uppercase">
                           📍 Corps : {item.partieCorps}
                         </span>
                       )}
@@ -605,7 +605,7 @@ export function EvenementReportModal({
                     <div className="space-y-4">
                       {/* Step 1 */}
                       <div className="space-y-1">
-                        <p className="text-[11px] font-black text-red-650">
+                        <p className="text-[11px] font-black text-red-600">
                           1️⃣ روح السيكوريتي (R-ROU7 D S-SEKURITÉ)
                         </p>
                         <p className="text-[11px] text-slate-700 leading-relaxed font-bold">
@@ -615,7 +615,7 @@ export function EvenementReportModal({
 
                       {/* Step 2 */}
                       <div className="space-y-1">
-                        <p className="text-[11px] font-black text-red-650">
+                        <p className="text-[11px] font-black text-red-600">
                           2️⃣ المخاطر (L-KHATAR)
                         </p>
                         <p className="text-[11px] text-slate-700 leading-relaxed font-bold">
@@ -625,7 +625,7 @@ export function EvenementReportModal({
 
                       {/* Step 3 */}
                       <div className="space-y-1">
-                        <p className="text-[11px] font-black text-red-650">
+                        <p className="text-[11px] font-black text-red-600">
                           3️⃣ الوقاية للحماية (L-WI7TAYA)
                         </p>
                         <p className="text-[11px] text-slate-700 leading-relaxed font-bold">
@@ -635,7 +635,7 @@ export function EvenementReportModal({
 
                       {/* Step 4 */}
                       <div className="space-y-1">
-                        <p className="text-[11px] font-black text-red-650">
+                        <p className="text-[11px] font-black text-red-600">
                           4️⃣ في حالة الخطر المستعجل (ILA KAN L-KHATAR)
                         </p>
                         <p className="text-[11px] text-slate-700 leading-relaxed font-bold">
@@ -785,7 +785,7 @@ export function EvenementReportModal({
             {isEditable && (
               <button
                 onClick={onEdit}
-                className="flex items-center gap-1.5 px-6 py-4 bg-mines hover:bg-red-650 text-white rounded-2xl text-[10px] font-black uppercase tracking-wider outline-none active:scale-95 transition-all shadow-md"
+                className="flex items-center gap-1.5 px-6 py-4 bg-mines hover:bg-red-700 text-white rounded-2xl text-[10px] font-black uppercase tracking-wider outline-none active:scale-95 transition-all shadow-md"
                 title="Modifier les données de ce rapport"
               >
                 <Settings className="w-4 h-4" /> Modifier l'Étude
@@ -794,7 +794,7 @@ export function EvenementReportModal({
 
             <button
               onClick={onClose}
-              className="px-6 py-4 bg-white border border-slate-200 hover:bg-slate-50 text-slate-705 rounded-2xl text-[10px] font-black uppercase tracking-wider outline-none active:scale-95 transition-all shadow-sm"
+              className="px-6 py-4 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-2xl text-[10px] font-black uppercase tracking-wider outline-none active:scale-95 transition-all shadow-sm"
             >
               Fermer l'Étude
             </button>

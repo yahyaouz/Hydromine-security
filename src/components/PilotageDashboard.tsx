@@ -259,7 +259,7 @@ export function PilotageDashboard({ teslaMode = false }: PilotageDashboardProps)
         </div>
         <div className={`flex flex-col md:flex-row flex-wrap gap-x-8 gap-y-2 text-[10px] font-black uppercase tracking-wider transition-colors duration-500 ${teslaMode ? 'text-zinc-300' : 'text-slate-800'}`}>
           <div><span className={`px-1.5 py-0.5 rounded mr-1 ${teslaMode ? 'text-red-400 bg-red-950/40' : 'text-red-600 bg-red-50'}`}>TF1 (LTI)</span> = (Accidents avec Arrêt × 1 000 000) / Heures Travaillées</div>
-          <div><span className={`px-1.5 py-0.5 rounded mr-1 ${teslaMode ? 'text-amber-400 bg-amber-950/40' : 'text-amber-600 bg-amber-50'}`}>TF2 (TRIR)</span> = (Total des Accidents × 1 000 005) / Heures Travaillées</div>
+          <div><span className={`px-1.5 py-0.5 rounded mr-1 ${teslaMode ? 'text-amber-400 bg-amber-950/40' : 'text-amber-600 bg-amber-50'}`}>TF2 (TRIR)</span> = (Total des Accidents × 1 000 000) / Heures Travaillées</div>
           <div><span className={`px-1.5 py-0.5 rounded mr-1 ${teslaMode ? 'text-rose-400 bg-rose-950/40' : 'text-rose-600 bg-rose-50'}`}>TG (Gravité)</span> = (Jours de Travail Perdus × 1 000) / Heures Travaillées</div>
         </div>
       </div>

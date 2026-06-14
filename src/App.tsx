@@ -544,7 +544,7 @@ export default function App() {
           <SidebarNavItem
             active={activeTab === "audit"}
             icon={<ShieldCheck />}
-            label="Visite de terrains"
+            label="Visites de terrain"
             onClick={() => setActiveTab("audit")}
             iconColor="text-blue-500"
             teslaMode={teslaMode}
@@ -1159,7 +1159,7 @@ export default function App() {
                                     );
                                   }
                                 }}
-                                className="px-4 py-2 text-[9px] font-black uppercase tracking-wider rounded-xl bg-red-650 hover:bg-red-700 text-white transition-all cursor-pointer animate-pulse"
+                                className="px-4 py-2 text-[9px] font-black uppercase tracking-wider rounded-xl bg-red-600 hover:bg-red-700 text-white transition-all cursor-pointer animate-pulse"
                               >
                                 Valider
                               </button>
@@ -1553,7 +1553,7 @@ function CAPAModule() {
 
       {/* 4. Escalade Retard +7J (Notification visible à l'ADMIN) */}
       {user.role === "ADMIN_HSE" && escalatedCount > 0 && (
-        <div className="bg-gradient-to-r from-red-650 to-rose-700 text-white p-5 rounded-[2rem] border border-red-500/30 shadow-lg relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-4 animate-pulse">
+        <div className="bg-gradient-to-r from-red-600 to-rose-700 text-white p-5 rounded-[2rem] border border-red-500/30 shadow-lg relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-4 animate-pulse">
           <div className="space-y-1 relative z-10">
             <span className="text-[8px] font-black uppercase tracking-[0.2em] bg-white/20 text-white px-2.5 py-1 rounded-full border border-white/10">
               🚨 Escalade Retard Critique (+7 Jours) des Actions Terrain
@@ -1782,7 +1782,7 @@ function CAPAModule() {
 
                       {/* Overdue/Escalation Badges */}
                       {isEscalated ? (
-                        <span className="text-[8px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest bg-red-650 text-white animate-pulse flex items-center gap-1 shrink-0">
+                        <span className="text-[8px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest bg-red-600 text-white animate-pulse flex items-center gap-1 shrink-0">
                           ⚙️ ESCALADE RETARD CRITIQUE (+{delayDays} jours)
                         </span>
                       ) : isExceeded ? (
@@ -1935,7 +1935,7 @@ function CAPAModule() {
                 )}
               </div>
 
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 text-[10px] text-slate-550 space-y-1">
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 text-[10px] text-slate-500 space-y-1">
                 <span className="font-extrabold text-slate-700 block uppercase tracking-wide">🔍 Signature numérique de l'action</span>
                 En validant, l'action sera datée au <span className="font-bold text-slate-800 font-mono">{todayStr}</span> au nom de l'agent <span className="font-bold text-slate-800">{user.name}</span>.
               </div>
@@ -2226,39 +2226,12 @@ function AuditModule({
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase">
-            Visite de terrains
+            Visites de terrain
           </h2>
           <div className="flex flex-wrap items-center gap-2 mt-1">
             <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
               Rapports des inspections de chantier et sécurité fond
             </p>
-            {user.role !== "ADMIN_HSE" && (
-              <button
-                onClick={() => {
-                  if (setUser) {
-                    const updated = {
-                      ...user,
-                      name: "Yahya Ouzrirou",
-                      role: "ADMIN_HSE" as const,
-                      site: "TOUS" as const,
-                    };
-                    db.setCurrentUser(updated);
-                    setUser(updated);
-                    setNotification({
-                      show: true,
-                      message: "MODE DIRECTEUR HSE ACTIVÉ !",
-                      description:
-                        "Bienvenue Yahya Ouzrirou. Vous disposez désormais de tous les accès d'Administration HSE, de validation et de la Corbeille.",
-                      type: "success",
-                    });
-                  }
-                }}
-                className="text-[8px] bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 px-2 py-0.5 rounded-md font-black uppercase transition-all cursor-pointer"
-                title="Cliquer pour basculer en mode Directeur HSE (Yahya Ouzrirou)"
-              >
-                🔑 Activer Mode Admin (Yahya)
-              </button>
-            )}
           </div>
         </div>
         <button
@@ -3778,7 +3751,7 @@ ${nonConformities
                                             const rec = checkRecurrency(item.label);
                                             if (rec.isRecurring) {
                                               return (
-                                                <span className="inline-flex items-center gap-1 text-[8px] font-black bg-[#fef2f2] text-red-650 border border-red-200 px-2 py-0.5 rounded-md uppercase tracking-wider animate-pulse">
+                                                <span className="inline-flex items-center gap-1 text-[8px] font-black bg-[#fef2f2] text-red-600 border border-red-200 px-2 py-0.5 rounded-md uppercase tracking-wider animate-pulse">
                                                   🚨 NC Récurrente ({rec.count}x)
                                                 </span>
                                               );
@@ -5212,10 +5185,10 @@ function SettingsModule({
     const data = {
       sites: SITES,
       getSiteStats: (s: Site | "TOUS") => ({
-        score: db.getSafetyScore(s),
-        tf1: db.getTF1(s),
+        score: db.getSafetyScore(s, monthToLock),
+        tf1: db.getTF1(s, monthToLock),
         tf2: 0,
-        daysSinceLast: db.getDaysSinceLastAccident(s),
+        daysSinceLast: db.getDaysSinceLastAccident(s, monthToLock),
       }),
       sensibs: db
         .getSensibilisations()
@@ -5413,7 +5386,7 @@ function SettingsModule({
                       type="button"
                       disabled={acc.email === 'yahyaouzrirou@gmail.com'}
                       onClick={() => handleUpdateAccount(acc.uid, "active", !acc.active)}
-                      className={`px-3 py-1 text-[9px] font-bold rounded-lg uppercase cursor-pointer ${acc.active ? "bg-red-50 text-red-650 hover:bg-red-100" : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100"}`}
+                      className={`px-3 py-1 text-[9px] font-bold rounded-lg uppercase cursor-pointer ${acc.active ? "bg-red-50 text-red-600 hover:bg-red-100" : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100"}`}
                     >
                       {acc.active ? "Désactiver" : "Activer"}
                     </button>
@@ -5907,13 +5880,13 @@ function SettingsModule({
                 <tr key={s} className="border-b border-slate-50 last:border-0">
                   <td className="py-3 font-black text-slate-800">{s}</td>
                   <td className="py-3 text-center font-black text-emerald-600">
-                    {db.getSafetyScore(s)} %
+                    {db.getSafetyScore(s, monthToLock)} %
                   </td>
                   <td className="py-3 text-center font-black text-slate-600">
-                    {db.getTF1(s)}
+                    {db.getTF1(s, monthToLock)}
                   </td>
                   <td className="py-3 text-center font-black text-emerald-500">
-                    {db.getDaysSinceLastAccident(s)} j
+                    {db.getDaysSinceLastAccident(s, monthToLock)} j
                   </td>
                 </tr>
               ))}
@@ -6168,7 +6141,7 @@ function SensibilisationModule() {
                   <img
                     src={item.photo}
                     className="w-full h-full object-cover"
-                    alt="Preuve terrain photoraphique de sensibilisation"
+                    alt="Preuve terrain photographique de sensibilisation"
                     referrerPolicy="no-referrer"
                   />
                 </div>
@@ -8435,7 +8408,7 @@ function BirdPyramidWidget({ site }: { site: string }) {
               
               {/* Layer 1: Major Accidents */}
               <div 
-                className="w-[30%] bg-red-650 hover:bg-red-600 transition-all duration-300 py-3 rounded-t-xl text-center shadow-lg relative group cursor-pointer border border-red-500/40"
+                className="w-[30%] bg-red-600 hover:bg-red-600 transition-all duration-300 py-3 rounded-t-xl text-center shadow-lg relative group cursor-pointer border border-red-500/40"
               >
                 <div className="absolute inset-0 bg-red-500/10 rounded-t-xl animate-pulse pointer-events-none" />
                 <span className="block text-sm font-black">{majorAccidents}</span>
@@ -8579,7 +8552,7 @@ function EvenementModule() {
     <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
       <div className="flex items-center justify-between">
         <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase font-tech leading-none">
-          Flash Alertes Accidents
+          Flash Accidents
         </h2>
         <button
           onClick={() => {
@@ -10080,7 +10053,7 @@ function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => void })
                       {cat}
                     </span>
                     <div className="flex items-baseline justify-between mt-2">
-                      <span className={`text-2xl font-black ${count > 0 ? "text-red-650" : "text-slate-400"}`}>
+                      <span className={`text-2xl font-black ${count > 0 ? "text-red-600" : "text-slate-400"}`}>
                         {count}
                       </span>
                       {count > 0 && (
@@ -10210,11 +10183,11 @@ function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => void })
                           <span className="text-[8px] font-black bg-slate-100 text-slate-500 px-2.5 py-1 rounded-full uppercase tracking-widest font-mono">
                             {a.categorie}
                           </span>
-                          {isOverdue && (
-                            <span className="text-[8px] font-black bg-red-650 text-white px-2.5 py-1 rounded-full uppercase tracking-widest animate-pulse">
-                              ⚠️ DÉLAI DÉPASSÉ
-                            </span>
-                          )}
+                           {isOverdue && (
+                             <span className="text-[8px] font-black bg-red-600 text-white px-2.5 py-1 rounded-full uppercase tracking-widest animate-pulse">
+                               ⚠️ DÉLAI DÉPASSÉ
+                             </span>
+                           )}
                         </div>
                         <p className="text-[10px] text-gray-400 font-bold uppercase pt-2">
                           {a.zone} • {a.site}
@@ -10649,7 +10622,7 @@ function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => void; ge
       ...(data as any),
       id: crypto.randomUUID(),
       ref,
-      responsable: data.responsable || "SMI - À désigner",
+      responsable: data.responsable || `${data.site} - À désigner`,
       synced: false,
     };
 
@@ -10677,7 +10650,7 @@ function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => void; ge
         ...(data as any),
         id: crypto.randomUUID(),
         ref,
-        responsable: data.responsable || "SMI - À désigner",
+        responsable: data.responsable || `${data.site} - À désigner`,
         synced: false,
       });
     }
@@ -12645,7 +12618,7 @@ function WorkforceModule({ initialSearch = "", onClearSearch }: { initialSearch?
                             </p>
                           </div>
                           {av.planAction && (
-                            <span className="text-[8px] font-black bg-slate-900 text-orange-400 border border-slate-705 px-2.5 py-1 rounded-lg uppercase tracking-wider">
+                            <span className="text-[8px] font-black bg-slate-900 text-orange-400 border border-slate-700 px-2.5 py-1 rounded-lg uppercase tracking-wider">
                               Assujetti à un CAPA d'intervention
                             </span>
                           )}
@@ -13274,7 +13247,7 @@ function VGPModule() {
         {selectedEngine !== "TOUS" && (
           <div className="flex items-center justify-between p-4 bg-orange-50/50 border border-orange-100 rounded-2xl">
             <p className="text-xs font-bold text-orange-950">
-              📍 Filtre actif : Historique complet pour l'engin <span className="font-extrabold text-orange-650">{selectedEngine}</span> ({filteredItems.length} inspections)
+              📍 Filtre actif : Historique complet pour l'engin <span className="font-extrabold text-orange-600">{selectedEngine}</span> ({filteredItems.length} inspections)
             </p>
             <button
               onClick={() => setSelectedEngine("TOUS")}
@@ -13546,7 +13519,7 @@ function VGPForm({ onSuccess }: { onSuccess: () => void }) {
               {item.conforme ? (
                 <CheckCircle className="w-5 h-5 text-emerald-600" />
               ) : (
-                <AlertTriangle className="w-5 h-5 text-red-650" />
+                <AlertTriangle className="w-5 h-5 text-red-600" />
               )}
             </button>
           ))}

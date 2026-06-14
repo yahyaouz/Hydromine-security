@@ -68,19 +68,19 @@ export function PendingApprovalPage({ accountDetails, onCancel }: PendingApprova
           </h4>
           <div className="flex justify-between items-center py-0.5">
             <span className="text-slate-400 font-semibold uppercase">Nom & Prénom</span>
-            <span className="font-bold text-slate-805 text-right">{accountName}</span>
+            <span className="font-bold text-slate-800 text-right">{accountName}</span>
           </div>
           <div className="flex justify-between items-center py-0.5">
             <span className="text-slate-400 font-semibold uppercase">Adresse Email</span>
-            <span className="font-mono font-semibold text-slate-650 text-right">{accountEmail}</span>
+            <span className="font-mono font-semibold text-slate-600 text-right">{accountEmail}</span>
           </div>
           <div className="flex justify-between items-center py-0.5">
             <span className="text-slate-400 font-semibold uppercase">Fonction HSE</span>
-            <span className="font-bold text-slate-805 text-right bg-blue-50 text-blue-800 px-2.5 py-0.5 rounded-lg border border-blue-105">{accountFonction}</span>
+            <span className="font-bold text-slate-800 text-right bg-blue-50 text-blue-800 px-2.5 py-0.5 rounded-lg border border-blue-100">{accountFonction}</span>
           </div>
           <div className="flex justify-between items-center py-0.5">
             <span className="text-slate-400 font-semibold uppercase">Site Minier</span>
-            <span className="font-black text-slate-850 text-right font-mono bg-slate-105 text-slate-700 px-2 py-0.5 rounded-lg">{accountSite}</span>
+            <span className="font-black text-slate-800 text-right font-mono bg-slate-100 text-slate-700 px-2 py-0.5 rounded-lg">{accountSite}</span>
           </div>
         </div>
 

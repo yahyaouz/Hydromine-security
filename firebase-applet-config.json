@@ -3,7 +3,7 @@
   "appId": "1:533350170054:web:0d47e24a4b07719c9286c7",
   "apiKey": "AIzaSyDnzLVWJJx8oiABlEim_nLDHaOfRzb5EOM",
   "authDomain": "hydromines-hse.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-67a430f5-1fe1-448b-8b45-3c22b26b04af",
+  "firestoreDatabaseId": "(default)",
   "storageBucket": "hydromines-hse.firebasestorage.app",
   "messagingSenderId": "533350170054",
   "measurementId": ""

@@ -9,11 +9,12 @@ service cloud.firestore {
     
     // Account DB details lookup (to avoid loops, read once)
     function getAccount(uid) { return get(/databases/$(database)/documents/accounts/$(uid)).data; }
+    function accountExists(uid) { return exists(/databases/$(database)/documents/accounts/$(uid)); }
     
     // Role definitions
-    function isSuperAdmin() { return isSignedIn() && getAccount(request.auth.uid).role == 'SUPER_ADMIN' && getAccount(request.auth.uid).active == true; }
-    function isAdmin() { return isSignedIn() && (getAccount(request.auth.uid).role == 'ADMIN' || getAccount(request.auth.uid).role == 'SUPER_ADMIN') && getAccount(request.auth.uid).active == true; }
-    function isHseAgent() { return isSignedIn() && getAccount(request.auth.uid).active == true; }
+    function isSuperAdmin() { return isSignedIn() && accountExists(request.auth.uid) && getAccount(request.auth.uid).role == 'SUPER_ADMIN' && getAccount(request.auth.uid).active == true; }
+    function isAdmin() { return isSignedIn() && accountExists(request.auth.uid) && (getAccount(request.auth.uid).role == 'ADMIN' || getAccount(request.auth.uid).role == 'SUPER_ADMIN') && getAccount(request.auth.uid).active == true; }
+    function isHseAgent() { return isSignedIn() && accountExists(request.auth.uid) && getAccount(request.auth.uid).active == true; }
     
     // Site filter
     function canAccessSite(site) {
