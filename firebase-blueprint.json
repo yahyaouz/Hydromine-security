@@ -172,9 +172,42 @@
         "customZone": { "type": "string" },
         "note": { "type": "string" }
       }
+    },
+    "Account": {
+      "title": "Account",
+      "description": "Dynamic HSE User Account and role configuration",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "type": "string", "enum": ["SUPER_ADMIN", "ADMIN", "HSE_AGENT"] },
+        "active": { "type": "boolean" },
+        "site": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["uid", "email", "name", "role", "active", "site"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "HSE System activity audit trace logs",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string" },
+        "action": { "type": "string" },
+        "timestamp": { "type": "string" },
+        "site": { "type": "string" },
+        "deviceInfo": { "type": "string" }
+      },
+      "required": ["userId", "email", "role", "action", "timestamp", "site"]
     }
   },
   "firestore": {
+    "/accounts/{id}": { "schema": "Account", "description": "Mandatory user account authorizations" },
+    "/auditLogs/{id}": { "schema": "AuditLog", "description": "Mandatory action audit trail" },
     "/anomalies/{id}": { "schema": "Anomaly", "description": "HSE Anomalies" },
     "/sensibilisations/{id}": { "schema": "Sensibilisation", "description": "Safety Dialogues" },
     "/evenements/{id}": { "schema": "Evenement", "description": "Incidents" },

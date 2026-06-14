@@ -7,106 +7,132 @@ service cloud.firestore {
     function incoming() { return request.resource.data; }
     function existing() { return resource.data; }
     
-    // Auth-based helpers (using User profile)
-    function getUser(uid) { return get(/databases/$(database)/documents/users/$(uid)).data; }
-    function currentUser() { return getUser(request.auth.uid); }
-    function isAdmin() { return isSignedIn() && currentUser().role == 'ADMIN_HSE'; }
-    function canAccessSite(site) {
-      return !isSignedIn() || (currentUser().role == 'ADMIN_HSE' || currentUser().site == 'TOUS' || currentUser().site == site);
-    }
-
-    // Default Deny
-    match /{document=**} {
-      allow read, write: if true; // Temporarily allow public access to fix blockage
-    }
-
-    // --- 2. ENTITY RULES ---
+    // Account DB details lookup (to avoid loops, read once)
+    function getAccount(uid) { return get(/databases/$(database)/documents/accounts/$(uid)).data; }
     
-    // User Profiles
+    // Role definitions
+    function isSuperAdmin() { return isSignedIn() && getAccount(request.auth.uid).role == 'SUPER_ADMIN' && getAccount(request.auth.uid).active == true; }
+    function isAdmin() { return isSignedIn() && (getAccount(request.auth.uid).role == 'ADMIN' || getAccount(request.auth.uid).role == 'SUPER_ADMIN') && getAccount(request.auth.uid).active == true; }
+    function isHseAgent() { return isSignedIn() && getAccount(request.auth.uid).active == true; }
+    
+    // Site filter
+    function canAccessSite(site) {
+      return isHseAgent() && (getAccount(request.auth.uid).site == 'TOUS' || getAccount(request.auth.uid).site == site);
+    }
+
+    // Default Deny (Global Safety Net)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- 2. SECURITY SCHEMAS & ENTITY Match Blocks ---
+    
+    // User Accounts Configuration / Roles
+    match /accounts/{userId} {
+      allow read: if isSignedIn();
+      // Allow user to self-onboard or allow admins to manage cards
+      allow create: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      // Prevent self promotion or deactivation unless admin
+      allow update: if isSignedIn() && (
+        isAdmin() || (
+          request.auth.uid == userId 
+          && incoming().role == existing().role 
+          && incoming().active == existing().active
+        )
+      );
+      allow delete: if isSuperAdmin();
+    }
+
+    // Audit logs tracking
+    match /auditLogs/{id} {
+      allow create: if isSignedIn() && isValidId(id);
+      allow read: if isAdmin();
+      allow update, delete: if false; // Append-only immutable ledger
+    }
+
+    // User Profiles (legacy, keep mapped safely)
     match /users/{userId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn() && request.auth.uid == userId 
-                     && incoming().role in ['CHEF_SITE', 'INSPECTEUR']; // Default roles, admin must be set manually or via system
-      allow update: if isSignedIn() && request.auth.uid == userId 
-                     && (!incoming().diff(existing()).affectedKeys().hasAny(['role']) || isAdmin());
+      allow write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
     }
 
-    // HSE Data Collections (Common Pattern)
+    // HSE Data Collections - Protect by active auth AND site filtering
     match /anomalies/{id} {
-      allow read: if isSignedIn() && canAccessSite(existing().site);
-      allow create: if isSignedIn() && isValidId(id) && canAccessSite(incoming().site);
-      allow update: if isSignedIn() && canAccessSite(existing().site);
-      allow delete: if isAdmin();
+      allow read: if canAccessSite(existing().site);
+      allow create: if isValidId(id) && canAccessSite(incoming().site);
+      allow update: if canAccessSite(existing().site) && canAccessSite(incoming().site);
+      allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /sensibilisations/{id} {
-      allow read: if isSignedIn() && canAccessSite(existing().site);
-      allow create: if isSignedIn() && isValidId(id) && canAccessSite(incoming().site);
-      allow update: if isSignedIn() && canAccessSite(existing().site);
-      allow delete: if isAdmin();
+      allow read: if canAccessSite(existing().site);
+      allow create: if isValidId(id) && canAccessSite(incoming().site);
+      allow update: if canAccessSite(existing().site) && canAccessSite(incoming().site);
+      allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /evenements/{id} {
-      allow read: if isSignedIn() && canAccessSite(existing().site);
-      allow create: if isSignedIn() && isValidId(id) && canAccessSite(incoming().site);
-      allow update: if isSignedIn() && canAccessSite(existing().site);
-      allow delete: if isAdmin();
+      allow read: if canAccessSite(existing().site);
+      allow create: if isValidId(id) && canAccessSite(incoming().site);
+      allow update: if canAccessSite(existing().site) && canAccessSite(incoming().site);
+      allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /stats_heures/{id} {
-      allow read: if isSignedIn() && canAccessSite(existing().site);
-      allow create, update: if isAdmin() || (isSignedIn() && canAccessSite(incoming().site) && currentUser().role == 'CHEF_SITE');
+      allow read: if canAccessSite(existing().site);
+      allow create, update: if isAdmin() || (canAccessSite(incoming().site) && getAccount(request.auth.uid).role == 'ADMIN');
+      allow delete: if isAdmin();
     }
 
     match /plan_actions/{id} {
-      allow read: if isSignedIn() && canAccessSite(existing().site);
-      allow create, update: if isSignedIn() && canAccessSite(incoming().site);
-      allow delete: if isAdmin();
+      allow read: if canAccessSite(existing().site);
+      allow create, update: if canAccessSite(incoming().site);
+      allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /audits/{id} {
-      allow read: if isSignedIn() && canAccessSite(existing().site);
-      allow create, update: if isSignedIn() && canAccessSite(incoming().site);
-      allow delete: if isAdmin();
+      allow read: if canAccessSite(existing().site);
+      allow create, update: if canAccessSite(incoming().site);
+      allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /avertissements/{id} {
-      allow read: if isSignedIn() && canAccessSite(existing().site);
-      allow create, update: if isSignedIn() && canAccessSite(incoming().site);
-      allow delete: if isAdmin();
+      allow read: if canAccessSite(existing().site);
+      allow create, update: if canAccessSite(incoming().site);
+      allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /travailleurs/{id} {
-      allow read: if isSignedIn() && canAccessSite(existing().site);
-      allow create, update: if isSignedIn() && canAccessSite(incoming().site);
-      allow delete: if isAdmin();
+      allow read: if canAccessSite(existing().site);
+      allow create, update: if canAccessSite(incoming().site);
+      allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /vehicle_checks/{id} {
-      allow read: if isSignedIn() && canAccessSite(existing().site);
-      allow create, update: if isSignedIn() && canAccessSite(incoming().site);
-      allow delete: if isAdmin();
+      allow read: if canAccessSite(existing().site);
+      allow create, update: if canAccessSite(incoming().site);
+      allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /locked_months/{id} {
-      allow read: if isSignedIn();
+      allow read: if isHseAgent();
       allow write: if isAdmin();
     }
 
     match /emergency_alerts/{id} {
-      allow read: if isSignedIn();
-      allow create, update: if isSignedIn() && canAccessSite(incoming().site);
-      allow delete: if isAdmin();
+      allow read: if isHseAgent();
+      allow create, update: if canAccessSite(incoming().site);
+      allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /env_monitoring/{id} {
-      allow read: if isSignedIn() && canAccessSite(existing().site);
-      allow create, update: if isSignedIn() && canAccessSite(incoming().site);
-      allow delete: if isAdmin();
+      allow read: if canAccessSite(existing().site);
+      allow create, update: if canAccessSite(incoming().site);
+      allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /audit_schedules/{id} {
-      allow read, write: if isSignedIn();
+      allow read, write: if isHseAgent();
     }
   }
 }

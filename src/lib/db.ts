@@ -1,7 +1,14 @@
 import { Site, Sensibilisation, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay } from '../types';
 import { db as firestore, auth } from './firebase';
 import { collection, doc, setDoc, getDocs, onSnapshot, updateDoc, deleteDoc, getDoc } from 'firebase/firestore';
-import { signInWithPopup, GoogleAuthProvider, onAuthStateChanged } from 'firebase/auth';
+import { 
+  signInWithPopup, 
+  GoogleAuthProvider, 
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut
+} from 'firebase/auth';
 
 enum OperationType {
   CREATE = 'create',
@@ -15,11 +22,22 @@ enum OperationType {
 function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null) {
   const errInfo = {
     error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: auth.currentUser?.uid,
+      email: auth.currentUser?.email,
+      emailVerified: auth.currentUser?.emailVerified,
+      isAnonymous: auth.currentUser?.isAnonymous,
+      tenantId: auth.currentUser?.tenantId,
+      providerInfo: auth.currentUser?.providerData?.map(provider => ({
+        providerId: provider.providerId,
+        email: provider.email,
+      })) || []
+    },
     operationType,
     path
   };
   console.error('Firestore Error: ', JSON.stringify(errInfo));
-  // We don't throw here to avoid crashing the app if a single request fails in background
+  throw new Error(JSON.stringify(errInfo));
 }
 
 class DB {
@@ -29,34 +47,146 @@ class DB {
   constructor() {
     this.initMocks();
     this.initAuth();
-    this.setupRealtimeSync(); // Start sync even if not signed in (rules allow it now)
   }
 
   private async initAuth() {
     onAuthStateChanged(auth, async (user) => {
-      if (user) {
-        const currentUser = this.getCurrentUser();
-        currentUser.id = user.uid;
-        this.setCurrentUser(currentUser);
-        await this.pushToFirebase('users', currentUser);
-      }
+      this.notify();
     });
   }
 
   async login() {
     const provider = new GoogleAuthProvider();
     try {
-      await signInWithPopup(auth, provider);
+      const result = await signInWithPopup(auth, provider);
+      if (result.user) {
+        await this.syncAndOnboardUser(result.user, result.user.displayName || 'Agent HydroMines');
+        await this.logAuditEvent('CONNEXION_GOOGLE', result.user.email || 'inconnu');
+      }
     } catch (e) {
       console.error("Login failed:", e);
+      throw e;
+    }
+  }
+
+  async loginWithEmail(email: string, password: string) {
+    try {
+      const result = await signInWithEmailAndPassword(auth, email, password);
+      if (result.user) {
+        await this.syncAndOnboardUser(result.user, email.split('@')[0]);
+        await this.logAuditEvent('CONNEXION_EMAIL', email);
+      }
+    } catch (e) {
+      console.error("Login with email failed:", e);
+      throw e;
+    }
+  }
+
+  async registerWithEmail(email: string, password: string, name: string, site: Site) {
+    try {
+      const result = await createUserWithEmailAndPassword(auth, email, password);
+      if (result.user) {
+        await this.syncAndOnboardUser(result.user, name, site);
+        await this.logAuditEvent('INSCRIPTION_EMAIL', email);
+      }
+    } catch (e) {
+      console.error("Registration failed:", e);
+      throw e;
     }
   }
 
   async logout() {
-    await auth.signOut();
+    const email = auth.currentUser?.email || 'inconnu';
+    await this.logAuditEvent('DÉCONNEXION', email);
+    await signOut(auth);
   }
 
-  private setupRealtimeSync() {
+  // Mandatory Dynamic Account Sync & Onboard
+  async syncAndOnboardUser(firebaseUser: any, name: string, assignedSite: Site = 'SMI') {
+    const uid = firebaseUser.uid;
+    const email = firebaseUser.email || '';
+    
+    try {
+      const accountRef = doc(firestore, 'accounts', uid);
+      const docSnap = await getDoc(accountRef);
+      
+      let accountData;
+      if (!docSnap.exists()) {
+        const isDefaultSuper = email.toLowerCase() === 'yahyaouzrirou@gmail.com';
+        accountData = {
+          uid,
+          email,
+          name: isDefaultSuper ? 'Ouzrirou Yahya' : name,
+          role: isDefaultSuper ? 'SUPER_ADMIN' : 'HSE_AGENT',
+          active: true, // Auto active to guarantee immediate login, can be disabled by Admin
+          site: isDefaultSuper ? 'TOUS' : assignedSite,
+          createdAt: new Date().toISOString()
+        };
+        await setDoc(accountRef, accountData);
+      } else {
+        accountData = docSnap.data();
+      }
+      
+      // Update session locally for offline-safe roles caching
+      const userProfile: UserProfile = {
+        id: uid,
+        name: accountData.name,
+        role: (accountData.role === 'SUPER_ADMIN' || accountData.role === 'ADMIN') ? 'ADMIN_HSE' : 'INSPECTEUR',
+        site: accountData.site,
+        avatar: '',
+      };
+      // Keep actual original roles info attached
+      (userProfile as any).actualRole = accountData.role;
+      (userProfile as any).active = accountData.active;
+      (userProfile as any).email = accountData.email;
+      
+      localStorage.setItem(this.prefix + 'session', JSON.stringify(userProfile));
+      this.notify();
+      return userProfile;
+    } catch (e) {
+      console.error('Error in syncAndOnboardUser:', e);
+      throw e;
+    }
+  }
+
+  // Append-only Activity Logger
+  async logAuditEvent(action: string, email: string) {
+    const user = auth.currentUser;
+    if (!user) return;
+    
+    try {
+      let role = 'VISITEUR';
+      try {
+        const accountSnap = await getDoc(doc(firestore, 'accounts', user.uid));
+        if (accountSnap.exists()) {
+          role = accountSnap.data().role;
+        }
+      } catch (err) {
+        // ignore
+      }
+      
+      const auditLog = {
+        id: crypto.randomUUID(),
+        userId: user.uid,
+        email: email || user.email || '',
+        role: role,
+        action: action,
+        timestamp: new Date().toISOString(),
+        site: 'TOUS',
+        deviceInfo: navigator.userAgent
+      };
+      
+      await setDoc(doc(firestore, 'auditLogs', auditLog.id), auditLog);
+    } catch (e) {
+      console.error('Failed to log audit event:', e);
+    }
+  }
+
+  // Set up realtime sync only when authenticated and authorized
+  setupRealtimeSync() {
+    const user = auth.currentUser;
+    if (!user) return;
+
     const collections = [
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
@@ -66,7 +196,6 @@ class DB {
 
     collections.forEach(col => {
       onSnapshot(collection(firestore, col), (snapshot) => {
-        // Skip notify if this snapshot is just confirming our own local write
         if (snapshot.metadata.hasPendingWrites) return;
 
         const serverData = snapshot.docs.map(doc => {
@@ -74,13 +203,8 @@ class DB {
           return { id: doc.id, ...d, synced: true };
         });
 
-        // Robust Offline-First Strategy: Retrieve current local storage items
         const localData = this.get<any>(col);
-        
-        // Find local-only items that have not successfully synchronized to Firebase yet
         const unsyncedLocal = localData.filter(item => item && item.synced === false);
-
-        // Filter out any unsynced item that has already completed upload and resides in serverData
         const serverIds = new Set(serverData.map(item => item.id));
         const merged = [
           ...serverData,
@@ -89,7 +213,6 @@ class DB {
 
         this.save(col, merged);
       }, (error) => {
-        // Only log serious errors
         if (error.code !== 'permission-denied') {
           console.error(`Sync error for ${col}:`, error);
         }
@@ -413,15 +536,12 @@ class DB {
     if (data) {
       try {
         const u = JSON.parse(data);
-        if (u && u.name && (u.name.toLowerCase().includes('yahya') || u.name.toLowerCase().includes('ouzrirou'))) {
-          u.role = 'ADMIN_HSE';
-        }
         return u;
       } catch (e) {
         console.error("Session parse error:", e);
       }
     }
-    return { id: 'admin-1', name: 'Yahya Ouzrirou', role: 'ADMIN_HSE', site: 'TOUS' };
+    return null as any;
   }
 
   setCurrentUser(user: UserProfile) {
@@ -1087,6 +1207,68 @@ class DB {
 
   async syncAll() {
     return true; // Auto-synced
+  }
+
+  async getAccounts(): Promise<any[]> {
+    try {
+      const snap = await getDocs(collection(firestore, "accounts"));
+      return snap.docs.map(doc => doc.data());
+    } catch (e) {
+      handleFirestoreError(e, OperationType.LIST, "accounts");
+      return [];
+    }
+  }
+
+  async getAccount(uid: string): Promise<any | null> {
+    try {
+      const accountRef = doc(firestore, 'accounts', uid);
+      const docSnap = await getDoc(accountRef);
+      if (docSnap.exists()) {
+        return docSnap.data();
+      }
+      return null;
+    } catch (e) {
+      console.error('Error fetching account:', e);
+      return null;
+    }
+  }
+
+  async registerNewAccount(uid: string, email: string, name: string, fonction: string, site: any): Promise<any> {
+    try {
+      const isDefaultSuper = email.toLowerCase() === 'yahyaouzrirou@gmail.com';
+      const accountRef = doc(firestore, 'accounts', uid);
+      const accountData = {
+        uid,
+        email,
+        name,
+        fonction,
+        role: isDefaultSuper ? 'SUPER_ADMIN' : 'HSE_AGENT',
+        active: isDefaultSuper ? true : false,
+        site: isDefaultSuper ? 'TOUS' : site,
+        createdAt: new Date().toISOString()
+      };
+      await setDoc(accountRef, accountData);
+      return accountData;
+    } catch (e) {
+      console.error('Error in registerNewAccount:', e);
+      throw e;
+    }
+  }
+
+  saveSessionDirectly(user: UserProfile) {
+    localStorage.setItem(this.prefix + 'session', JSON.stringify(user));
+    this.notify();
+  }
+
+  async updateAccount(uid: string, field: string, value: any): Promise<boolean> {
+    try {
+      const docRef = doc(firestore, "accounts", uid);
+      await updateDoc(docRef, { [field]: value });
+      return true;
+    } catch (e) {
+      handleFirestoreError(e, OperationType.UPDATE, `accounts/${uid}`);
+      return false;
+    }
   }
 }
 

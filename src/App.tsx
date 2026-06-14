@@ -72,6 +72,7 @@ import {
   Sliders,
   PanelLeftOpen,
   PanelLeftClose,
+  LogOut,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -87,6 +88,9 @@ import {
 
 import { PDFDownloadLink } from "./components/PDFDownloadLink";
 import { db } from "./lib/db";
+import { auth } from "./lib/firebase";
+import { onAuthStateChanged } from "firebase/auth";
+import { LoginPage } from "./components/LoginPage";
 import {
   generateSensibilisationPDF,
   generateEvenementPDF,
@@ -140,6 +144,8 @@ import { FieldRecordsHub } from "./components/FieldRecordsHub";
 import { PilotageDashboard } from "./components/PilotageDashboard";
 import { EvenementReportModal, compressAudioToWavBase64 } from "./components/EvenementReportModal";
 import { MonthlyReportsModule } from "./components/MonthlyReportsModule";
+import { OnboardingPage } from "./components/OnboardingPage";
+import { PendingApprovalPage } from "./components/PendingApprovalPage";
 import arrierePlan from "./assets/images/arriere_plan.png";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
@@ -244,10 +250,88 @@ export default function App() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [user, setUser] = useState<UserProfile>(db.getCurrentUser());
+  const [fbUser, setFbUser] = useState<any>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [deactivatedError, setDeactivatedError] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [isActionMenuOpen, setIsActionMenuOpen] = useState(false);
   const [auditsParent, setAuditsParent] = useState(db.getAudits());
   const [showNotifications, setShowNotifications] = useState(false);
+
+  // Custom onboarding and pending approval states
+  const [onboardingNeeded, setOnboardingNeeded] = useState(false);
+  const [pendingApproval, setPendingApproval] = useState(false);
+  const [accountDetails, setAccountDetails] = useState<any>(null);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      setAuthLoading(true);
+      setDeactivatedError(null);
+      setAuthError(null);
+      setOnboardingNeeded(false);
+      setPendingApproval(false);
+      setAccountDetails(null);
+
+      if (firebaseUser) {
+        setFbUser(firebaseUser);
+        const email = firebaseUser.email || "";
+        const isSuperAdmin = email.toLowerCase() === "yahyaouzrirou@gmail.com";
+
+        try {
+          if (isSuperAdmin) {
+            // Super admin bypasses onboarding & has automatic active status
+            const profile = await db.syncAndOnboardUser(
+              firebaseUser,
+              "Ouzrirou Yahya",
+              "TOUS" as any
+            );
+            setUser(profile);
+            db.setupRealtimeSync();
+          } else {
+            // Fetch account doc for normal users
+            const account = await db.getAccount(firebaseUser.uid);
+            if (!account || !account.fonction) {
+              // Complete profile needed
+              setOnboardingNeeded(true);
+              setUser(null as any);
+            } else {
+              setAccountDetails(account);
+              if (account.active === false) {
+                // Pending approval
+                setPendingApproval(true);
+                setUser(null as any);
+              } else {
+                // Approved - load user profile and set up session
+                const userProfile: UserProfile = {
+                  id: firebaseUser.uid,
+                  name: account.name,
+                  role: (account.role === 'SUPER_ADMIN' || account.role === 'ADMIN') ? 'ADMIN_HSE' : 'INSPECTEUR',
+                  site: account.site,
+                  avatar: '',
+                };
+                (userProfile as any).actualRole = account.role;
+                (userProfile as any).active = account.active;
+                (userProfile as any).email = account.email;
+                (userProfile as any).fonction = account.fonction || '';
+                
+                db.saveSessionDirectly(userProfile);
+                setUser(userProfile);
+                db.setupRealtimeSync();
+              }
+            }
+          }
+        } catch (e: any) {
+          setAuthError("Erreur d'authentification: " + e.message);
+        }
+      } else {
+        setFbUser(null);
+        setUser(null as any);
+      }
+      setAuthLoading(false);
+    });
+    return () => unsubscribe();
+  }, []);
 
   const notifiedIds = useRef<Set<string>>(new Set());
 
@@ -315,6 +399,78 @@ export default function App() {
 
   const pendingDeletions = auditsParent.filter((a) => a.deleteRequested);
   const pendingDeletionsCount = pendingDeletions.length;
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-zinc-950 flex flex-col items-center justify-center text-slate-100 p-6 font-sans">
+        <div className="relative flex flex-col items-center p-8 bg-zinc-900/60 rounded-3xl border border-zinc-800/80 backdrop-blur-sm shadow-2xl max-w-sm w-full text-center">
+          <div className="absolute inset-0 bg-gradient-to-tr from-red-600/5 via-transparent to-transparent pointer-events-none rounded-3xl animate-pulse" />
+          <div className="w-10 h-10 border-4 border-red-600 border-t-transparent rounded-full animate-spin mb-6" />
+          <h2 className="text-[14px] font-black uppercase tracking-widest text-[#E82127] mb-1">HYDRO<span className="text-amber-500">MINES</span></h2>
+          <p className="text-[10px] uppercase font-mono tracking-wider text-slate-400">Restauration de session...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (fbUser && onboardingNeeded) {
+    return (
+      <OnboardingPage 
+        fbUser={fbUser} 
+        onComplete={async (submittedDetails) => {
+          setAuthLoading(true);
+          try {
+            const acc = await db.registerNewAccount(
+              fbUser.uid,
+              fbUser.email || '',
+              submittedDetails.name,
+              submittedDetails.fonction,
+              submittedDetails.site
+            );
+            setAccountDetails(acc);
+            setOnboardingNeeded(false);
+            setPendingApproval(true);
+          } catch (err: any) {
+            setAuthError("Erreur d'enregistrement: " + err.message);
+          } finally {
+            setAuthLoading(false);
+          }
+        }}
+        onCancel={async () => {
+          setAuthLoading(true);
+          await db.logout();
+          setOnboardingNeeded(false);
+          setPendingApproval(false);
+          setAuthLoading(false);
+        }}
+      />
+    );
+  }
+
+  if (fbUser && pendingApproval) {
+    return (
+      <PendingApprovalPage 
+        accountDetails={accountDetails} 
+        onCancel={async () => {
+          setAuthLoading(true);
+          await db.logout();
+          setOnboardingNeeded(false);
+          setPendingApproval(false);
+          setAuthLoading(false);
+        }}
+      />
+    );
+  }
+
+  if (!user) {
+    return (
+      <LoginPage 
+        deactivatedError={deactivatedError} 
+        authError={authError} 
+        setAuthError={setAuthError} 
+      />
+    );
+  }
 
   return (
     <div
@@ -460,14 +616,16 @@ export default function App() {
             iconColor="text-amber-500"
             teslaMode={teslaMode}
           />
-          <SidebarNavItem
-            active={activeTab === "settings"}
-            icon={<Settings />}
-            label="Paramètres"
-            onClick={() => setActiveTab("settings")}
-            iconColor="text-amber-500"
-            teslaMode={teslaMode}
-          />
+          {((user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN") && (
+            <SidebarNavItem
+              active={activeTab === "settings"}
+              icon={<Settings />}
+              label="Paramètres"
+              onClick={() => setActiveTab("settings")}
+              iconColor="text-amber-500"
+              teslaMode={teslaMode}
+            />
+          )}
         </nav>
 
         <div
@@ -492,6 +650,23 @@ export default function App() {
                 {user.role}
               </p>
             </div>
+            <button
+              onClick={async () => {
+                await db.logout();
+                setUser(null as any);
+                setFbUser(null);
+                setOnboardingNeeded(false);
+                setPendingApproval(false);
+              }}
+              className={`p-1.5 rounded-lg border transition-all cursor-pointer hover:scale-105 active:scale-95 shrink-0 ${
+                teslaMode
+                  ? "bg-red-950/20 border-red-900/30 text-red-400 hover:bg-red-900/40"
+                  : "bg-red-50 border-red-100 text-[#e22d30] hover:bg-red-100"
+              }`}
+              title="Se déconnecter"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
       </aside>
@@ -4830,6 +5005,31 @@ function SettingsModule({
   const [role, setRole] = useState(user.role);
   const [site, setSite] = useState(user.site);
 
+  const [accounts, setAccounts] = useState<any[]>([]);
+  const [accountsLoading, setAccountsLoading] = useState(true);
+
+  const loadAccounts = async () => {
+    setAccountsLoading(true);
+    const list = await db.getAccounts();
+    setAccounts(list);
+    setAccountsLoading(false);
+  };
+
+  const handleUpdateAccount = async (uid: string, field: string, value: any) => {
+    const success = await db.updateAccount(uid, field, value);
+    if (success) {
+      db.logAuditEvent(`MODIFICATION_COMPTE_${field.toUpperCase()}`, `${uid}: ${value}`);
+      if (onSuccess) onSuccess("Compte mis à jour !");
+      loadAccounts();
+    } else {
+      alert("Erreur lors de la mise à jour");
+    }
+  };
+
+  useEffect(() => {
+    loadAccounts();
+  }, []);
+
   const [stats, setStats] = useState<StatsHeures[]>(db.getStatsHeures());
   const [locked, setLocked] = useState<LockedMonth[]>(db.getLockedMonths());
   
@@ -5129,6 +5329,100 @@ function SettingsModule({
             </button>
           </div>
         </div>
+      </div>
+
+      {/* Dynamic Account Management Section */}
+      <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
+        <div className="flex items-center justify-between border-b pb-4">
+          <div className="flex items-center gap-2">
+            <Users className="w-4 h-4 text-hydro" />
+            <h3 className="text-sm font-black text-slate-800 uppercase tracking-tight">
+              Gestion de Comptes Souterrains & Rôles
+            </h3>
+          </div>
+          <button
+            onClick={loadAccounts}
+            disabled={accountsLoading}
+            className="px-3 py-1.5 bg-slate-100 font-mono text-[9px] text-slate-600 rounded-lg font-bold hover:bg-slate-200 uppercase cursor-pointer"
+          >
+            {accountsLoading ? "Chargement..." : "Rafraîchir"}
+          </button>
+        </div>
+
+        {accountsLoading ? (
+          <div className="py-8 text-center text-xs text-slate-400">
+            Chargement des comptes utilisateurs depuis Firestore...
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {accounts.map((acc: any) => (
+              <div key={acc.uid} className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-black text-slate-800">{acc.name}</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[8px] font-bold font-mono tracking-wider ${acc.active ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}`}>
+                      {acc.active ? "COMPTE ACTIF" : "DÉSACTIVÉ"}
+                    </span>
+                  </div>
+                  {acc.fonction && (
+                    <div className="text-[9px] font-black uppercase text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md inline-block border border-amber-250/30">
+                      {acc.fonction}
+                    </div>
+                  )}
+                  <p className="text-[10px] text-slate-400 italic">{acc.email}</p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-4">
+                  {/* Site assigned */}
+                  <div className="space-y-1">
+                    <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Site Minier</span>
+                    <select
+                      value={acc.site}
+                      disabled={acc.email === 'yahyaouzrirou@gmail.com'}
+                      onChange={(e) => handleUpdateAccount(acc.uid, "site", e.target.value)}
+                      className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
+                    >
+                      <option value="TOUS">TOUS LES SITES</option>
+                      <option value="SMI">SMI</option>
+                      <option value="BOU-AZZER">BOU-AZZER</option>
+                      <option value="KOUDIA">KOUDIA</option>
+                      <option value="OUANSIMI">OUANSIMI</option>
+                      <option value="OUMEJRANE">OUMEJRANE</option>
+                    </select>
+                  </div>
+
+                  {/* Role assigned (SUPER_ADMIN, ADMIN, HSE_AGENT) */}
+                  <div className="space-y-1">
+                    <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Privilèges</span>
+                    <select
+                      value={acc.role}
+                      disabled={acc.email === 'yahyaouzrirou@gmail.com'}
+                      onChange={(e) => handleUpdateAccount(acc.uid, "role", e.target.value)}
+                      className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
+                    >
+                      <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+                      <option value="ADMIN">ADMIN</option>
+                      <option value="HSE_AGENT">HSE_AGENT</option>
+                    </select>
+                  </div>
+
+                  {/* Activation Toggle (active: true/false) */}
+                  <div className="space-y-1">
+                    <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Activation</span>
+                    <button
+                      type="button"
+                      disabled={acc.email === 'yahyaouzrirou@gmail.com'}
+                      onClick={() => handleUpdateAccount(acc.uid, "active", !acc.active)}
+                      className={`px-3 py-1 text-[9px] font-bold rounded-lg uppercase cursor-pointer ${acc.active ? "bg-red-50 text-red-650 hover:bg-red-100" : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100"}`}
+                    >
+                      {acc.active ? "Désactiver" : "Activer"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">

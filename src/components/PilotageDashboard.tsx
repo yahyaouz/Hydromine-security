@@ -43,7 +43,7 @@ export function PilotageDashboard({ teslaMode = false }: PilotageDashboardProps)
   const siteFilter = user.site;
   
   // Period Filtering States
-  const [periodType, setPeriodType] = useState<'ALL' | 'YEAR' | 'MONTH'>('ALL');
+  const [periodType, setPeriodType] = useState<'ALL' | 'YEAR' | 'MONTH'>('MONTH');
   const [selectedYear, setSelectedYear] = useState<string>('2026');
   const [selectedMonth, setSelectedMonth] = useState<string>(new Date().toISOString().slice(0, 7)); // e.g. "2026-06"
 
