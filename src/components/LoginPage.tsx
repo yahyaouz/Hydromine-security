@@ -58,119 +58,109 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
   return (
     <div 
       id="login-page-root" 
-      className="min-h-screen bg-white flex relative font-sans text-slate-800 overflow-hidden"
+      className="min-h-screen relative w-full flex items-center justify-center md:justify-end font-sans text-slate-800 overflow-hidden bg-slate-950 px-4 sm:px-6 md:pr-12 lg:pr-24"
     >
       {/* 
         ========================================================================
         FULL BLEED BACKGROUND IMAGE: Occupies 100% width and height of the page.
-        This guarantees the image spreads completely across the background, 
-        leaving absolutely no gaps or white borders.
+        This guarantees the image spreads completely across the background.
         ========================================================================
       */}
       <div 
-        className="absolute inset-0 w-full h-full bg-cover bg-center select-none pointer-events-none hidden md:block"
+        className="absolute inset-0 w-full h-full bg-cover bg-center select-none pointer-events-none"
         style={{ backgroundImage: `url(${arrierePlan})` }}
       />
 
       {/* 
         ========================================================================
-        PERFECT MULTI-ZONE GRADIENT OVERLAY:
-        1. Left Edge Slate Tint (0% - 30%): Deep slate tint to render white HSE 
-           typography with absolute contrast and high-end legibility.
-        2. Neutral Central View (30% - 50%): Maintains natural image colors.
-        3. Faded Feather (50% - 75%): Transition zones to fade out the image.
-        4. Solid Polar Shield (80% - 100%): Solid pure white where the login panel 
-           sits. This permanently kills any visible edge line or visual gap!
-        ========================================================================
-      */}
-      <div 
-        className="absolute inset-0 w-full h-full pointer-events-none hidden md:block"
-        style={{
-          background: "linear-gradient(to right, rgba(15, 23, 42, 0.35) 0%, rgba(15, 23, 42, 0.05) 25%, rgba(255, 255, 255, 0) 45%, rgba(255, 255, 255, 0.35) 60%, rgba(255, 255, 255, 0.95) 75%, rgba(255, 255, 255, 1) 80%, rgba(255, 255, 255, 1) 100%)"
-        }}
-      />
-
-      {/* 
-        ========================================================================
         FLOATING TYPOGRAPHY OVERLAYS:
-        Positioned relative to the viewport stack to keep them exactly aligned 
-        on the visual canvas.
+        Only rendered on md+ screens to avoid messy overlaps on small screens.
         ========================================================================
       */}
       <div className="absolute inset-0 w-full h-full pointer-events-none hidden md:block">
-        {/* TOP LEFT BRANDING & SLOGAN GROUP (Matches exact screenshot layout) */}
-        <div className="absolute top-10 left-12 flex flex-col pointer-events-auto select-text">
-          <div className="text-[22px] font-black uppercase tracking-tighter leading-none select-none text-white drop-shadow-md">
+        {/* TOP LEFT BRANDING & SLOGAN GROUP */}
+        <div 
+          className="absolute top-10 left-12 flex flex-col pointer-events-auto select-text"
+          style={{ textShadow: "0 2px 4px rgba(0, 0, 0, 0.9), 0 4px 12px rgba(0, 0, 0, 0.7)" }}
+        >
+          <div className="text-[22px] font-black uppercase tracking-tighter leading-none select-none text-white">
             <span className="text-[#0ea5e9] pr-0.5 font-extrabold">HYDRO</span>
-            <span className="text-[#e22d30] font-extrabold">MINES</span>
+            <span className="text-[#e22d30] font-extrabold font-black">MINES</span>
           </div>
-          <span className="text-[9px] uppercase tracking-[0.2em] font-mono text-white/90 font-bold mt-1 drop-shadow-sm">
+          <span className="text-[9px] uppercase tracking-[0.2em] font-mono text-white/90 font-bold mt-1">
             MINES — EAU — ENVIRONNEMENT
           </span>
         </div>
-
-        {/* BOTTOM LEFT DISPLAY TYPOGRAPHY GROUP (High contrast layout matching the screenshot) */}
-        <div className="absolute bottom-16 left-12 max-w-xl pointer-events-auto select-text">
-          <span className="text-[10px] font-bold text-slate-300 uppercase tracking-[0.25em] font-mono block mb-2 drop-shadow-sm">
+ 
+        {/* BOTTOM LEFT DISPLAY TYPOGRAPHY GROUP */}
+        <div 
+          className="absolute bottom-16 left-12 max-w-xl pointer-events-auto select-text"
+          style={{ textShadow: "0 2px 8px rgba(0, 0, 0, 0.95), 0 4px 20px rgba(0, 0, 0, 0.8)" }}
+        >
+          <span className="text-[10px] font-bold text-slate-200 uppercase tracking-[0.25em] font-mono block mb-2">
             HYDROMINES &nbsp;|&nbsp; HEALTH, SAFETY, ENVIRONMENT
           </span>
-          <div className="space-y-0.5 select-none">
-            <h1 className="text-4xl lg:text-5xl font-black text-white uppercase tracking-tight drop-shadow-lg leading-none">
+          <div className="space-y-1 select-none">
+            <h1 className="text-4xl lg:text-5xl font-black text-white uppercase tracking-tight leading-none">
               L'EXCELLENCE HSE,
             </h1>
-            <h2 className="text-4xl lg:text-5xl font-black text-[#0ea5e9] uppercase tracking-tight drop-shadow-lg leading-none">
+            <h2 className="text-4xl lg:text-5xl font-black text-[#0ea5e9] uppercase tracking-tight leading-none">
               SANS COMPROMIS.
             </h2>
           </div>
-          <p className="text-xs text-slate-200 mt-4 leading-relaxed font-medium drop-shadow-sm max-w-sm">
+          <p className="text-xs text-slate-100 mt-4 leading-relaxed font-semibold max-w-sm">
             Supervision intelligente, audits en temps réel et outils prédictifs HSE de pointe.
           </p>
         </div>
       </div>
 
-      {/* Non-interactive layout spacer on desktop */}
-      <div className="hidden md:block md:w-[80%] pointer-events-none" />
-
       {/* 
         ========================================================================
-        RIGHT PANEL: Exactly 20% width on desktop, clean structured card
-        and corporate identity elements aligned perfectly.
+        COMPACT FLOATING CARD: Centered vertically on the right.
+        Maintains elegant rounded corners, deep shadow, and matches exactly
+        the ordered guidelines.
         ========================================================================
       */}
-      <div className="w-full md:w-[20%] h-screen bg-white flex flex-col justify-between p-6 md:p-8 overflow-y-auto relative z-10 border-none shadow-none items-center text-center">
+      <div className="relative z-10 w-full max-w-[400px] bg-white rounded-[2rem] shadow-[0_25px_50px_-12px_rgba(0,0,0,0.5)] p-6 md:p-8 flex flex-col items-center text-center space-y-5 transition-all">
         
-        {/* TOP SEGMENT: Logo & Slogan Title */}
-        <div className="w-full flex flex-col items-center pt-8">
-          {/* Official HydroMines Visual Badge Circular seal */}
-          <div className="w-24 h-24 mb-4 select-none flex items-center justify-center relative">
-            <img 
-              src="/logo.png" 
-              alt="HydroMines Corporate Logo" 
-              className="w-full h-full object-contain"
-            />
+        {/* 1. Logo HydroMines (taille réduite) */}
+        <div className="w-16 h-16 select-none flex items-center justify-center relative">
+          <img 
+            src="/logo.png" 
+            alt="HydroMines Corporate Logo" 
+            className="w-full h-full object-contain"
+          />
+        </div>
+
+        {/* 2 & 3. Titre "ESPACE SÉCURITÉ" & Sous-titre */}
+        <div className="flex flex-col items-center space-y-2 w-full">
+          {/* Subtle elegant halo animation and styling wrapper */}
+          <div className="relative inline-block px-4 py-1">
+            <div className="absolute inset-0 bg-sky-200/30 blur-md rounded-full pointer-events-none" />
+            <h2 
+              className="relative text-slate-800 text-sm md:text-base font-black uppercase tracking-[0.2em] select-none"
+              style={{
+                textShadow: "0 0 12px rgba(255, 255, 255, 1), 0 0 20px rgba(14, 165, 233, 0.2)"
+              }}
+            >
+              ESPACE SÉCURITÉ
+            </h2>
           </div>
 
-          {/* Styled Espace Title: Light-grey spaced uppercase text */}
-          <h2 className="text-[#bebdbd] text-base md:text-lg font-black uppercase tracking-[0.2em] select-none">
-            ESPACE SÉCURITÉ
-          </h2>
-
-          <p className="text-[10px] text-slate-500 font-bold leading-normal mt-2.5 max-w-[220px]">
+          <p className="text-[10px] text-slate-500 font-medium leading-normal max-w-[260px]">
             Supervision des risques, audit de terrain, et conformité opérationnelle Hydromines.
           </p>
         </div>
 
-        {/* MIDDLE SEGMENT: Auth buttons and compliance tags */}
-        <div className="w-full space-y-5 my-6 flex flex-col items-center">
-          
-          {/* Notifications and Error Banners inside right card */}
+        {/* Notifications and Error Banners */}
+        <div className="w-full">
           <AnimatePresence mode="wait">
             {deactivatedError && (
               <motion.div 
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="w-full p-3 bg-red-50 border border-red-100 text-red-950 text-left rounded-xl flex items-start gap-2"
+                className="w-full p-3 mb-2 bg-red-50 border border-red-100 text-red-950 text-left rounded-xl flex items-start gap-2"
               >
                 <ShieldAlert className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
                 <div>
@@ -185,7 +175,7 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="w-full p-3 bg-amber-50 border border-amber-100 text-slate-700 text-left rounded-xl flex items-start gap-2 animate-pulse"
+                className="w-full p-3 mb-2 bg-amber-50 border border-amber-100 text-slate-700 text-left rounded-xl flex items-start gap-2"
               >
                 <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
                 <div>
@@ -195,13 +185,15 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
               </motion.div>
             )}
           </AnimatePresence>
+        </div>
 
-          {/* INTERACTIVE ACTION BUTTON 1: CONNEXION GOOGLE AUTH */}
+        {/* 4. bouton "Connexion Google Auth" & 5. Badge */}
+        <div className="w-full flex flex-col items-center space-y-3.5">
           <button
             type="button"
             onClick={handleGoogleLogin}
             disabled={loading}
-            className="w-full max-w-xs py-3 px-4 bg-white border border-black hover:bg-slate-50 text-black rounded-lg text-[10px] uppercase font-black tracking-widest flex items-center justify-center gap-3 transition-all cursor-pointer active:scale-95"
+            className="w-full py-3 px-4 bg-white border border-slate-200 hover:border-slate-800 text-slate-900 rounded-xl text-[10px] uppercase font-black tracking-widest flex items-center justify-center gap-3 transition-all cursor-pointer active:scale-95"
           >
             {loading ? (
               <>
@@ -221,59 +213,54 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
             )}
           </button>
 
-          {/* SÉCURITÉ CLOUD CERTIFIÉE Green Indicator Badges */}
-          <div className="pt-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#f0fdf4] text-[#16a34a] text-[8px] font-extrabold uppercase rounded-full select-none">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#16a34a] animate-ping" />
+          <div className="pt-0.5">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-600 text-[8px] font-extrabold uppercase rounded-full select-none">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
               Sécurité Cloud Certifiée
             </span>
           </div>
+        </div>
 
-          {/* Privacy Protocol info lines */}
-          <div className="pt-2 text-center w-full">
-            <p className="text-[8.5px] text-slate-400 italic leading-snug max-w-[210px] mx-auto select-none">
-              Chiffrement de bout en bout opéré via le protocole sécurisé Google OAuth 2.0.
-            </p>
-            <div className="flex items-center gap-1 justify-center mt-3 select-none">
-              <span className="w-2 h-px bg-slate-200" />
-              <span className="text-[7.5px] tracking-wider text-slate-400 font-bold uppercase font-mono">
-                Norme ISO 27001 &amp; SOC 2 Compliant
-              </span>
-              <span className="w-2 h-px bg-slate-200" />
-            </div>
+        {/* 6 & 7. Mentions de sécurité */}
+        <div className="text-center w-full space-y-2 select-none">
+          <p className="text-[8px] text-slate-400 italic leading-snug max-w-[210px] mx-auto">
+            Chiffrement de bout en bout opéré via le protocole sécurisé Google OAuth 2.0.
+          </p>
+          <div className="flex items-center gap-1 justify-center">
+            <span className="w-2 h-px bg-slate-100" />
+            <span className="text-[7.5px] tracking-wider text-slate-400 font-bold uppercase font-mono">
+              Norme ISO 27001 &amp; SOC 2 Compliant
+            </span>
+            <span className="w-2 h-px bg-slate-100" />
           </div>
         </div>
 
-        {/* BOTTOM SEGMENT: Active Supervisor Monitoring and corporate footer */}
-        <div className="w-full flex flex-col items-center pb-4">
-          
-          <span className="text-[8.5px] uppercase tracking-wider font-bold text-slate-400 font-mono block mb-2.5 select-none">
+        {/* 8. Badges des sites sous supervision active */}
+        <div className="w-full pt-1 select-none">
+          <span className="text-[8px] uppercase tracking-wider font-bold text-slate-400 font-mono block mb-2">
             SITES SOUS SUPERVISION ACTIVE
           </span>
-
-          {/* Horizontal list of connected monitoring sites */}
-          <div className="flex flex-wrap gap-1.5 justify-center max-w-[240px] mb-6 select-none">
+          <div className="flex flex-wrap gap-1 justify-center max-w-[280px] mx-auto">
             {["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"].map((site) => (
               <span 
                 key={site} 
-                className="px-2 py-0.5 border border-slate-100 bg-slate-50 text-slate-500 font-mono text-[7.5px] font-extrabold rounded-md flex items-center gap-1"
+                className="px-2 py-0.5 border border-slate-100 bg-slate-50 text-slate-500 font-mono text-[7px] font-extrabold rounded-md flex items-center gap-1"
               >
-                <span className="w-1 h-1 rounded-full bg-[#10b981]" />
+                <span className="w-1 h-1 rounded-full bg-emerald-500" />
                 {site}
               </span>
             ))}
           </div>
+        </div>
 
-          {/* Legal Footer Stamp details */}
-          <div className="pt-3 border-t border-slate-100/80 w-full select-none">
-            <span className="text-[8px] tracking-widest text-[#94a3b8] font-bold uppercase">
-              © 2026 HYDROMINES. Tous droits réservés.
-            </span>
-            <span className="text-[7px] text-[#b9c4d2] uppercase font-mono tracking-wide block mt-1">
-              Système de Supervision HSE &amp; Gestion de Sécurité
-            </span>
-          </div>
-
+        {/* 9. Copyright / Pied de page */}
+        <div className="pt-3 border-t border-slate-100 w-full select-none text-center">
+          <span className="text-[7.5px] tracking-wider text-slate-400 font-bold uppercase block">
+            © 2026 HYDROMINES. TOUS DROITS RÉSERVÉS.
+          </span>
+          <span className="text-[6.5px] text-slate-300 uppercase font-mono tracking-wide block mt-0.5">
+            Système de Supervision HSE &amp; Gestion de Sécurité
+          </span>
         </div>
 
       </div>
