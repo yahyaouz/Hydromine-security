@@ -123,8 +123,23 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
       */}
       <div className="relative z-10 w-full max-w-[400px] bg-white rounded-[2rem] shadow-[0_25px_50px_-12px_rgba(0,0,0,0.5)] p-6 md:p-8 flex flex-col items-center text-center space-y-5 transition-all">
         
-        {/* 1. Logo HydroMines (taille réduite) */}
-        <div className="w-16 h-16 select-none flex items-center justify-center relative">
+        {/* Injected custom styles for the right-to-left moving white glow animation on Espace Sécurité */}
+        <style dangerouslySetInnerHTML={{ __html: `
+          @keyframes glow-sweep-rtl {
+            0% { background-position: 150% 0; }
+            100% { background-position: -150% 0; }
+          }
+          .shine-text-rtl {
+            background: linear-gradient(to left, #1e293b 0%, #1e293b 35%, #ffffff 50%, #1e293b 65%, #1e293b 100%);
+            background-size: 300% 100%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: glow-sweep-rtl 3.5s ease-in-out infinite;
+          }
+        `}} />
+
+        {/* 1. Logo HydroMines (taille agrandie pour visibilité maximale) */}
+        <div className="w-[200px] h-[200px] select-none flex items-center justify-center relative">
           <img 
             src="/logo.png" 
             alt="HydroMines Corporate Logo" 
@@ -135,12 +150,12 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
         {/* 2 & 3. Titre "ESPACE SÉCURITÉ" & Sous-titre */}
         <div className="flex flex-col items-center space-y-2 w-full">
           {/* Subtle elegant halo animation and styling wrapper */}
-          <div className="relative inline-block px-4 py-1">
-            <div className="absolute inset-0 bg-sky-200/30 blur-md rounded-full pointer-events-none" />
+          <div className="relative inline-block px-6 py-1.5">
+            <div className="absolute inset-0 bg-white/80 blur-md rounded-full pointer-events-none shadow-[0_0_24px_6px_rgba(255,255,255,1)]" />
             <h2 
-              className="relative text-slate-800 text-sm md:text-base font-black uppercase tracking-[0.2em] select-none"
+              className="relative text-slate-700 text-sm md:text-base font-black uppercase tracking-[0.2em] select-none shine-text-rtl"
               style={{
-                textShadow: "0 0 12px rgba(255, 255, 255, 1), 0 0 20px rgba(14, 165, 233, 0.2)"
+                textShadow: "0 0 8px rgba(255, 255, 255, 0.95), 0 0 2px rgba(255, 255, 255, 1)"
               }}
             >
               ESPACE SÉCURITÉ
@@ -193,7 +208,7 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
             type="button"
             onClick={handleGoogleLogin}
             disabled={loading}
-            className="w-full py-3 px-4 bg-white border border-slate-200 hover:border-slate-800 text-slate-900 rounded-xl text-[10px] uppercase font-black tracking-widest flex items-center justify-center gap-3 transition-all cursor-pointer active:scale-95"
+            className="group w-full py-3 px-4 bg-white border border-slate-200 hover:border-slate-800 text-slate-900 rounded-xl text-[10px] uppercase font-black tracking-widest flex items-center justify-center gap-3 transition-all cursor-pointer active:scale-95"
           >
             {loading ? (
               <>
@@ -202,7 +217,7 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
               </>
             ) : (
               <>
-                <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24">
+                <svg className="w-3.5 h-3.5 shrink-0 transition-all duration-700 ease-in-out group-hover:rotate-[360deg] group-hover:scale-[1.25]" viewBox="0 0 24 24">
                   <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.53-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-8.87z"/>
                   <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.11 0-5.74-2.11-6.68-4.96H1.21v3.15C3.18 21.88 7.39 24 12 24z"/>
                   <path fill="#FBBC05" d="M5.32 14.24c-.24-.72-.38-1.5-.38-2.3s.14-1.57.38-2.3V6.49H1.21C.44 8.04 0 9.77 0 11.6s.44 3.56 1.21 5.11l4.11-3.47z"/>
