@@ -18,6 +18,10 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
   const [loading, setLoading] = useState(false);
   const [errMessage, setErrMessage] = useState<string | null>(null);
 
+  const isUnauthorizedDomain = 
+    (authError && authError.includes("unauthorized-domain")) || 
+    (errMessage && errMessage.includes("unauthorized-domain"));
+
   const handleGoogleLogin = async () => {
     setLoading(true);
     setErrMessage(null);
@@ -27,29 +31,6 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
     } catch (err: any) {
       console.error(err);
       setErrMessage(err.message || "Échec de l'authentification Google.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDemoLogin = async () => {
-    setLoading(true);
-    setErrMessage(null);
-    setAuthError(null);
-    const demoEmail = "visiteur@hydromines.com";
-    const demoPass = "visiteur123";
-    try {
-      // Attempt login
-      await db.loginWithEmail(demoEmail, demoPass);
-    } catch (loginErr: any) {
-      console.log("Demo user not found, auto-registering account...", loginErr);
-      try {
-        // Auto register if user does not exist in backend schema
-        await db.registerWithEmail(demoEmail, demoPass, "Visiteur Démo", "SMI");
-      } catch (regErr: any) {
-        console.error("Auto registration failed: ", regErr);
-        setErrMessage("Impossible d'initier la session Démo automatique.");
-      }
     } finally {
       setLoading(false);
     }
@@ -190,25 +171,41 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="w-full p-2.5 mb-1.5 bg-amber-50/90 border border-amber-100 text-slate-700 text-left rounded-xl flex items-start gap-2"
+                className="w-full p-2.5 mb-1.5 bg-amber-50/95 border border-amber-200 text-slate-700 text-left rounded-xl flex items-start gap-2"
               >
                 <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
-                <div>
-                  <strong className="font-bold text-[8.5px] uppercase tracking-wider block">Alerte d'accès</strong>
-                  <p className="text-[8.5px] font-semibold leading-tight">{authError || errMessage}</p>
+                <div className="text-[8.5px] leading-tight space-y-1">
+                  <strong className="font-bold uppercase tracking-wider block">Alerte d'accès</strong>
+                  <p className="font-semibold">{authError || errMessage}</p>
+                  
+                  {isUnauthorizedDomain && (
+                    <div className="mt-2 pt-2 border-t border-amber-200/60 text-slate-800 space-y-1 select-text">
+                      <p className="font-bold text-slate-900 text-[9px]">🛠️ CORRECTION TECHNIQUE RECOMMANDÉE :</p>
+                      <p>Veuillez autoriser le domaine actuel de votre application dans votre console Firebase :</p>
+                      <code className="block bg-amber-100/90 px-1.5 py-0.5 rounded font-mono text-[8px] font-bold text-amber-950 break-all select-all border border-amber-200">
+                        {window.location.hostname}
+                      </code>
+                      <p className="pt-0.5">
+                        1. Allez sur <strong className="font-semibold text-slate-900">Console Firebase</strong> &gt; <strong className="font-semibold text-slate-900">Auth</strong> &gt; <strong className="font-semibold text-slate-900">Paramètres</strong> &gt; <strong className="font-semibold text-slate-900">Domaines autorisés</strong>.
+                      </p>
+                      <p>
+                        2. Ajoutez le domaine ci-dessus et enregistrez.
+                      </p>
+                    </div>
+                  )}
                 </div>
               </motion.div>
             )}
           </AnimatePresence>
         </div>
 
-        {/* 4. bouton "Connexion Google Auth" & 5. Badge */}
-        <div className="w-full flex flex-col items-center space-y-2.5">
+        {/* 4. boutons de connexion & 5. Badge */}
+        <div className="w-full flex flex-col items-center space-y-2">
           <button
             type="button"
             onClick={handleGoogleLogin}
             disabled={loading}
-            className="group w-full py-2.5 px-4 bg-white/90 backdrop-blur-sm border border-slate-200/80 hover:border-slate-800 text-slate-900 rounded-xl text-[10px] uppercase font-black tracking-widest flex items-center justify-center gap-3 transition-all cursor-pointer active:scale-95 shadow-sm"
+            className="group w-full py-2 px-4 bg-white/95 hover:bg-white text-slate-900 border border-slate-200 hover:border-slate-800 rounded-xl text-[10px] uppercase font-black tracking-widest flex items-center justify-center gap-3 transition-all cursor-pointer active:scale-95 shadow-sm"
           >
             {loading ? (
               <>

@@ -1,6 +1,6 @@
 import { Site, Sensibilisation, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay } from '../types';
 import { db as firestore, auth } from './firebase';
-import { collection, doc, setDoc, getDocs, onSnapshot, updateDoc, deleteDoc, getDoc } from 'firebase/firestore';
+import { collection, doc, setDoc, getDocs, onSnapshot, updateDoc, deleteDoc, getDoc, query, where } from 'firebase/firestore';
 import { 
   signInWithPopup, 
   GoogleAuthProvider, 
@@ -60,6 +60,7 @@ class DB {
     try {
       const result = await signInWithPopup(auth, provider);
       if (result.user) {
+        console.log("=== DIAGNOSTIC === Connexion Google réussie pour l'utilisateur UID:", result.user.uid, "Email:", result.user.email);
         await this.syncAndOnboardUser(result.user, result.user.displayName || 'Agent HydroMines');
         await this.logAuditEvent('CONNEXION_GOOGLE', result.user.email || 'inconnu');
       }
@@ -73,6 +74,7 @@ class DB {
     try {
       const result = await signInWithEmailAndPassword(auth, email, password);
       if (result.user) {
+         console.log("=== DIAGNOSTIC === Connexion Email réussie pour l'utilisateur UID:", result.user.uid, "Email:", result.user.email);
         await this.syncAndOnboardUser(result.user, email.split('@')[0]);
         await this.logAuditEvent('CONNEXION_EMAIL', email);
       }
@@ -86,6 +88,7 @@ class DB {
     try {
       const result = await createUserWithEmailAndPassword(auth, email, password);
       if (result.user) {
+         console.log("=== DIAGNOSTIC === Inscription Email réussie pour l'utilisateur UID:", result.user.uid, "Email:", result.user.email);
         await this.syncAndOnboardUser(result.user, name, site);
         await this.logAuditEvent('INSCRIPTION_EMAIL', email);
       }
@@ -108,10 +111,13 @@ class DB {
     
     try {
       const accountRef = doc(firestore, 'accounts', uid);
+      console.log(`=== DIAGNOSTIC === syncAndOnboardUser - Tentative de lecture du document: accounts/${uid}`);
       const docSnap = await getDoc(accountRef);
+      console.log(`=== DIAGNOSTIC === syncAndOnboardUser - Lecture achevée. Existe-t-il dans Firestore ? : ${docSnap.exists()}`);
       
       let accountData;
       if (!docSnap.exists()) {
+        console.log(`=== DIAGNOSTIC === Le compte n'existe pas. Tentative d'écriture de onboarding de accounts/${uid}`);
         const isDefaultSuper = email.toLowerCase() === 'yahyaouzrirou@gmail.com';
         accountData = {
           uid,
@@ -123,8 +129,10 @@ class DB {
           createdAt: new Date().toISOString()
         };
         await setDoc(accountRef, accountData);
+        console.log(`=== DIAGNOSTIC === syncAndOnboardUser - Écriture réussie dans accounts/${uid}`);
       } else {
         accountData = docSnap.data();
+        console.log(`=== DIAGNOSTIC === syncAndOnboardUser - Données chargées existantes:`, accountData);
       }
       
       // Update session locally for offline-safe roles caching
@@ -144,7 +152,7 @@ class DB {
       this.notify();
       return userProfile;
     } catch (e) {
-      console.error('Error in syncAndOnboardUser:', e);
+      console.error('=== DIAGNOSTIC === Erreur de syncAndOnboardUser:', e);
       throw e;
     }
   }
@@ -152,17 +160,22 @@ class DB {
   // Append-only Activity Logger
   async logAuditEvent(action: string, email: string) {
     const user = auth.currentUser;
-    if (!user) return;
+    if (!user) {
+      console.log(`=== DIAGNOSTIC === logAuditEvent - Aucun utilisateur connecté pour enregistrer l'action "${action}"`);
+      return;
+    }
     
     try {
       let role = 'VISITEUR';
       try {
+        console.log(`=== DIAGNOSTIC === logAuditEvent - Tentative de récupération du rôle pour accounts/${user.uid}`);
         const accountSnap = await getDoc(doc(firestore, 'accounts', user.uid));
         if (accountSnap.exists()) {
           role = accountSnap.data().role;
         }
+        console.log(`=== DIAGNOSTIC === logAuditEvent - Rôle récupéré: "${role}"`);
       } catch (err) {
-        // ignore
+        console.error(`=== DIAGNOSTIC === logAuditEvent - Échec de lecture de accounts/${user.uid} pour le rôle:`, err);
       }
       
       const auditLog = {
@@ -176,16 +189,27 @@ class DB {
         deviceInfo: navigator.userAgent
       };
       
+      console.log(`=== DIAGNOSTIC === logAuditEvent - Tentative de création du document d'audit: auditLogs/${auditLog.id}`);
       await setDoc(doc(firestore, 'auditLogs', auditLog.id), auditLog);
+      console.log(`=== DIAGNOSTIC === logAuditEvent - Création réussie du document d'audit auditLogs/${auditLog.id}`);
     } catch (e) {
-      console.error('Failed to log audit event:', e);
+      console.error('=== DIAGNOSTIC === Échec de création d\'audit log:', e);
     }
   }
 
   // Set up realtime sync only when authenticated and authorized
   setupRealtimeSync() {
     const user = auth.currentUser;
+    console.log(`=== DIAGNOSTIC === setupRealtimeSync appelé - Utilisateur connecté UID:`, user ? user.uid : 'AUCUN');
     if (!user) return;
+
+    // Load active session profile to dynamically capture user's site and role
+    const profile = this.getCurrentUser();
+    const userSite = profile?.site || 'SMI';
+    const userRole = (profile as any)?.actualRole || 'HSE_AGENT';
+    const isTous = userSite === 'TOUS' || userRole === 'SUPER_ADMIN' || userRole === 'ADMIN';
+
+    console.log(`=== DIAGNOSTIC === setupRealtimeSync - Site utilisateur local: "${userSite}", Rôle: "${userRole}", Accès global (TOUS): ${isTous}`);
 
     const collections = [
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
@@ -194,8 +218,29 @@ class DB {
       'audit_schedules'
     ];
 
+    const siteFilteredCollections = [
+      'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
+      'plan_actions', 'audits', 'avertissements', 'travailleurs', 
+      'vehicle_checks', 'env_monitoring'
+    ];
+
     collections.forEach(col => {
-      onSnapshot(collection(firestore, col), (snapshot) => {
+      let isFirstSnapshot = true;
+      let ref: any;
+
+      if (siteFilteredCollections.includes(col) && !isTous) {
+        console.log(`=== DIAGNOSTIC === setupRealtimeSync - Collection "${col}" filtrée par site: "${userSite}"`);
+        ref = query(collection(firestore, col), where("site", "==", userSite));
+      } else {
+        console.log(`=== DIAGNOSTIC === setupRealtimeSync - Collection "${col}" chargée sans filtre global`);
+        ref = collection(firestore, col);
+      }
+
+      onSnapshot(ref, (snapshot) => {
+        if (isFirstSnapshot) {
+          console.log(`=== DIAGNOSTIC === setupRealtimeSync - Premier snapshot RÉUSSI pour la collection: "${col}" (nb documents reçus: ${snapshot.size})`);
+          isFirstSnapshot = false;
+        }
         if (snapshot.metadata.hasPendingWrites) return;
 
         const serverData = snapshot.docs.map(doc => {
@@ -213,9 +258,8 @@ class DB {
 
         this.save(col, merged);
       }, (error) => {
-        if (error.code !== 'permission-denied') {
-          console.error(`Sync error for ${col}:`, error);
-        }
+        console.error(`=== DIAGNOSTIC === setupRealtimeSync - [ERREUR DIRECTE FIRESTORE] Collection: "${col}" - Code d'erreur: "${error.code}" - Message d'erreur: "${error.message}"`, error);
+        handleFirestoreError(error, OperationType.GET, col);
       });
     });
   }
@@ -1220,15 +1264,18 @@ class DB {
   }
 
   async getAccount(uid: string): Promise<any | null> {
+    console.log(`=== DIAGNOSTIC === getAccount - Début de lecture pour accounts/${uid}`);
     try {
       const accountRef = doc(firestore, 'accounts', uid);
       const docSnap = await getDoc(accountRef);
+      console.log(`=== DIAGNOSTIC === getAccount - lecture accounts/${uid} achevée. Existe-t-il ? : ${docSnap.exists()}`);
       if (docSnap.exists()) {
+        console.log(`=== DIAGNOSTIC === getAccount - Contenu de accounts/${uid}:`, docSnap.data());
         return docSnap.data();
       }
       return null;
-    } catch (e) {
-      console.error('Error fetching account:', e);
+    } catch (e: any) {
+      console.error(`=== DIAGNOSTIC === getAccount - ERREUR lors de l'accès à accounts/${uid}: Code d'erreur : "${e.code}", Message : "${e.message}"`, e);
       return null;
     }
   }
