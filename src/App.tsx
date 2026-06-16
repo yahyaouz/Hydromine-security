@@ -5947,6 +5947,7 @@ function SensibilisationModule() {
                 </button>
               </div>
               <SensibilisationForm
+                key={editingItem ? `edit-${editingItem.id}` : "new-sensib"}
                 editingItem={editingItem}
                 onSuccess={() => {
                   setShowForm(false);
@@ -6339,7 +6340,15 @@ const THEME_PRESETS: Record<string, { risques: string[]; prevention: string[]; u
 function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () => void; editingItem?: Sensibilisation | null }) {
   const [data, setData] = useState<Partial<Sensibilisation>>(() => {
     if (editingItem) {
-      return { ...editingItem };
+      return {
+        ...editingItem,
+        details: {
+          esprit: editingItem.details?.esprit || "",
+          risques: editingItem.details?.risques || "",
+          prevention: editingItem.details?.prevention || "",
+          urgence: editingItem.details?.urgence || "",
+        },
+      };
     }
     return {
       site: "SMI",
@@ -6457,7 +6466,7 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
     setData((prev) => ({
       ...prev,
       details: {
-        ...prev.details!,
+        ...(prev.details || { esprit: "", risques: "", prevention: "", urgence: "" }),
         [field]: val,
       },
     }));
@@ -6785,9 +6794,9 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
         <button
           onClick={handleSave}
           disabled={isSubmitting}
-          className="w-full py-5 bg-hydro text-white font-black rounded-2xl shadow-xl shadow-hydro/30 active:scale-95 transition-all mt-6 uppercase tracking-widest flex items-center justify-center gap-2 cursor-pointer"
+          className="w-full py-5 bg-hydro text-white font-black rounded-2xl shadow-xl shadow-hydro/30 active:scale-95 transition-all mt-6 uppercase tracking-widest flex items-center justify-center gap-2 cursor-pointer text-sm"
         >
-          {isSubmitting ? "Enregistrement..." : editingItem ? <>ENREGISTRER LES MODIFICATIONS</> : <>AJOUTER & GÉNÉRER PDF</>}
+          {isSubmitting ? "Enregistrement..." : editingItem ? <>VALIDER LA MODIFICATION</> : <>AJOUTER & GÉNÉRER PDF</>}
         </button>
       </div>
     </div>
