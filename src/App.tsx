@@ -5689,13 +5689,21 @@ function compressImage(base64Str: string, maxWidth = 800, maxHeight = 600, quali
 // --- MODULE 1: SENSIBILISATION (DIALOGUES DE SÉCURITÉ) ---
 function SensibilisationModule() {
   const [showForm, setShowForm] = useState(false);
+  const [editingItem, setEditingItem] = useState<Sensibilisation | null>(null);
+  const [showJournal, setShowJournal] = useState(false);
+  const [historyLogs, setHistoryLogs] = useState<DialogueEditLog[]>(
+    db.getDialogueEditLogs()
+  );
   const [search, setSearch] = useState("");
   const [filterSite, setFilterSite] = useState<string>("TOUS");
   const [items, setItems] = useState<Sensibilisation[]>(
     db.getSensibilisations(),
   );
 
-  const refresh = () => setItems(db.getSensibilisations());
+  const refresh = () => {
+    setItems(db.getSensibilisations());
+    setHistoryLogs(db.getDialogueEditLogs());
+  };
 
   useEffect(() => {
     db.onChange(refresh);
@@ -5720,12 +5728,25 @@ function SensibilisationModule() {
         <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase font-tech leading-none">
           Dialogues de sécurité
         </h2>
-        <button
-          onClick={() => setShowForm(true)}
-          className="w-14 h-14 bg-mines text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all"
-        >
-          <Plus className="w-8 h-8 font-black" />
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setShowJournal(true)}
+            className="flex items-center gap-2 px-4 py-3 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-2xl font-black text-[10px] uppercase tracking-wider shadow-sm transition-all cursor-pointer active:scale-95 shrink-0"
+            title="Journal des modifications"
+          >
+            <History className="w-4 h-4 text-amber-600" />
+            <span>Journal des Modifs ({historyLogs.length})</span>
+          </button>
+          <button
+            onClick={() => {
+              setEditingItem(null);
+              setShowForm(true);
+            }}
+            className="w-14 h-14 bg-mines text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all cursor-pointer"
+          >
+            <Plus className="w-8 h-8 font-black" />
+          </button>
+        </div>
       </div>
 
       <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-4">
@@ -5795,26 +5816,39 @@ function SensibilisationModule() {
                     {item.theme}
                   </h4>
                 </div>
-                <PDFDownloadLink
-                  generateFn={() => generateSensibilisationPDF(item, true)}
-                  filename={`TBT_${(item.theme || 'thematique').replace(/[\/\\?%*:|"<>]/g, '_')}_${item.site || 'site'}.pdf`}
-                  className="relative overflow-hidden flex items-center gap-2 px-5 py-3 bg-white text-slate-800 border border-slate-200/80 rounded-2xl font-black text-[10px] uppercase tracking-wider shadow-sm hover:shadow-md hover:border-slate-300 transition-all cursor-pointer group active:scale-95 shrink-0"
-                >
-                  {/* Continuous white/sky luminous sweep effect */}
-                  <motion.div
-                    className="absolute inset-0 w-[200%] h-full bg-gradient-to-r from-transparent via-white/80 via-sky-100/40 via-white/80 to-transparent -skew-x-12"
-                    initial={{ x: "-100%" }}
-                    animate={{ x: "100%" }}
-                    transition={{
-                      repeat: Infinity,
-                      repeatType: "loop",
-                      duration: 2.5,
-                      ease: "easeInOut",
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+                  <PDFDownloadLink
+                    generateFn={() => generateSensibilisationPDF(item, true)}
+                    filename={`TBT_${(item.theme || 'thematique').replace(/[\/\\?%*:|"<>]/g, '_')}_${item.site || 'site'}.pdf`}
+                    className="relative overflow-hidden flex items-center gap-2 px-5 py-3 bg-white text-slate-800 border border-slate-200/80 rounded-2xl font-black text-[10px] uppercase tracking-wider shadow-sm hover:shadow-md hover:border-slate-300 transition-all cursor-pointer group active:scale-95 shrink-0"
+                  >
+                    {/* Continuous white/sky luminous sweep effect */}
+                    <motion.div
+                      className="absolute inset-0 w-[200%] h-full bg-gradient-to-r from-transparent via-white/80 via-sky-100/40 via-white/80 to-transparent -skew-x-12"
+                      initial={{ x: "-100%" }}
+                      animate={{ x: "100%" }}
+                      transition={{
+                        repeat: Infinity,
+                        repeatType: "loop",
+                        duration: 2.5,
+                        ease: "easeInOut",
+                      }}
+                    />
+                    <FileDown className="w-4 h-4 text-mines shrink-0 z-10 group-hover:scale-110 transition-transform" />
+                    <span className="relative z-10 font-bold text-slate-700">Télécharger PDF</span>
+                  </PDFDownloadLink>
+
+                  <button
+                    onClick={() => {
+                      setEditingItem(item);
+                      setShowForm(true);
                     }}
-                  />
-                  <FileDown className="w-4 h-4 text-mines shrink-0 z-10 group-hover:scale-110 transition-transform" />
-                  <span className="relative z-10 font-bold text-slate-700">Télécharger PDF</span>
-                </PDFDownloadLink>
+                    className="flex items-center gap-2 px-5 py-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-2xl font-black text-[10px] uppercase tracking-wider shadow-sm hover:shadow-md transition-all cursor-pointer active:scale-95 shrink-0"
+                  >
+                    <Edit className="w-4 h-4 text-indigo-600 shrink-0" />
+                    <span className="font-bold">Modifier</span>
+                  </button>
+                </div>
               </div>
 
               <div className="flex items-center gap-6">
@@ -5903,19 +5937,135 @@ function SensibilisationModule() {
             <div className="min-h-full">
               <div className="sticky top-0 p-4 flex justify-end">
                 <button
-                  onClick={() => setShowForm(false)}
+                  onClick={() => {
+                    setShowForm(false);
+                    setEditingItem(null);
+                  }}
                   className="w-12 h-12 bg-white/20 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black text-xl hover:bg-white/30 transition-all shadow-lg"
                 >
                   ✕
                 </button>
               </div>
               <SensibilisationForm
+                editingItem={editingItem}
                 onSuccess={() => {
                   setShowForm(false);
+                  setEditingItem(null);
                   refresh();
                 }}
               />
             </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showJournal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm p-4 md:p-12 flex justify-center items-center"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="w-full max-w-5xl bg-white border border-slate-200 shadow-2xl rounded-[2.5rem] flex flex-col max-h-[85vh] overflow-hidden"
+            >
+              {/* Header */}
+              <div className="p-6 md:p-8 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <div className="flex items-center gap-3">
+                  <div className="p-3 bg-amber-50 rounded-2xl text-amber-600 border border-amber-100">
+                    <History className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl md:text-2xl font-black text-slate-900 uppercase tracking-tight font-tech">
+                      Journal des Modifications • Dialogues de sécurité
+                    </h3>
+                    <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider mt-1">
+                      Registre des actions d'édition • Traçabilité HSE HYDROMINES
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setShowJournal(false)}
+                  className="px-5 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 font-black rounded-xl text-[9px] uppercase tracking-wider cursor-pointer transition-all active:scale-95 flex items-center gap-1.5 shadow-sm"
+                >
+                  ✕ Quitter
+                </button>
+              </div>
+
+              {/* Table / Content */}
+              <div className="flex-1 overflow-y-auto p-6 md:p-8 space-y-4 custom-scrollbar">
+                {historyLogs.length === 0 ? (
+                  <div className="py-20 text-center space-y-3">
+                    <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto text-slate-300 animate-pulse">
+                      <History className="w-8 h-8" />
+                    </div>
+                    <p className="text-sm font-bold uppercase tracking-wider text-slate-400">
+                      Aucun enregistrement de modification trouvé
+                    </p>
+                    <p className="text-[10px] text-slate-300 uppercase tracking-widest font-black">
+                      Les futures éditions de séances s'afficheront ici de manière transparente.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto rounded-3xl border border-slate-150 bg-white shadow-inner">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-150 text-[9px] font-black uppercase tracking-widest text-slate-400 font-tech">
+                          <th className="p-4 pl-6">Date de Modif</th>
+                          <th className="p-4">Modifié Par</th>
+                          <th className="p-4">Dialogue Concerné</th>
+                          <th className="p-4">Détails des Changements</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
+                        {historyLogs.map((log) => (
+                          <tr key={log.id} className="hover:bg-slate-50/30 transition-colors">
+                            <td className="p-4 pl-6 font-mono text-[9.5px] text-slate-500 font-bold whitespace-nowrap">
+                              {new Date(log.modifiedAt).toLocaleString("fr-FR")}
+                            </td>
+                            <td className="p-4 font-black text-rose-700 text-[10px] uppercase tracking-tight whitespace-nowrap">
+                              👤 {log.modifiedBy}
+                            </td>
+                            <td className="p-4 space-y-1">
+                              <span className="text-[8px] font-black bg-blue-50 text-blue-600 px-2 rounded-full uppercase tracking-widest inline-block">{log.site}</span>
+                              <p className="font-extrabold text-[11px] text-slate-800 uppercase leading-tight">{log.theme}</p>
+                            </td>
+                            <td className="p-4">
+                              <div className="space-y-1.5 max-w-md">
+                                {log.changes.map((ch, idx) => (
+                                  <div key={idx} className="bg-amber-50/30 border border-amber-100 rounded-lg p-2 flex flex-col gap-1 text-[9.5px]">
+                                    <span className="font-black text-[8px] uppercase tracking-wider text-amber-700">{ch.field}</span>
+                                    <div className="flex items-center gap-1.5 font-semibold text-slate-600 flex-wrap">
+                                      <span className="line-through text-slate-400 bg-slate-50 px-1 py-0.5 rounded border border-slate-100">{ch.oldVal}</span>
+                                      <span className="text-slate-400 font-bold">➔</span>
+                                      <span className="text-emerald-700 font-extrabold bg-emerald-50 px-1 py-0.5 rounded border border-emerald-100">{ch.newVal}</span>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Footer */}
+              <div className="p-6 md:p-8 border-t border-slate-100 flex justify-end bg-slate-50 gap-3">
+                <button
+                  onClick={() => setShowJournal(false)}
+                  className="px-8 py-4 bg-slate-900 hover:bg-slate-800 text-white font-black rounded-2xl text-[10px] uppercase tracking-widest shadow-xl cursor-pointer transition-all active:scale-95 flex items-center gap-2"
+                >
+                  Retourner aux Dialogues
+                </button>
+              </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -6186,28 +6336,33 @@ const THEME_PRESETS: Record<string, { risques: string[]; prevention: string[]; u
   }
 };
 
-function SensibilisationForm({ onSuccess }: { onSuccess: () => void }) {
-  const [data, setData] = useState<Partial<Sensibilisation>>({
-    site: "SMI",
-    date: new Date().toISOString().slice(0, 16),
-    theme: THEMES[0],
-    duree: 15,
-    presents: 0,
-    statut: "FAIT",
-    details: {
-      esprit: "",
-      risques: "",
-      prevention: "",
-      urgence: "",
-    },
-    photo: null,
+function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () => void; editingItem?: Sensibilisation | null }) {
+  const [data, setData] = useState<Partial<Sensibilisation>>(() => {
+    if (editingItem) {
+      return { ...editingItem };
+    }
+    return {
+      site: "SMI",
+      date: new Date().toISOString().slice(0, 16),
+      theme: THEMES[0],
+      duree: 15,
+      presents: 0,
+      statut: "FAIT",
+      details: {
+        esprit: "",
+        risques: "",
+        prevention: "",
+        urgence: "",
+      },
+      photo: null,
+    };
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [customFieldsTouched, setCustomFieldsTouched] = useState({
-    esprit: false,
-    risques: false,
-    prevention: false,
-    urgence: false,
+    esprit: !!editingItem,
+    risques: !!editingItem,
+    prevention: !!editingItem,
+    urgence: !!editingItem,
   });
 
   const [lastTheme, setLastTheme] = useState<string>("Soutènement de galeries");
@@ -6336,21 +6491,84 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
     setIsSubmitting(true);
 
     try {
-      const newItem: Sensibilisation = {
-        id: crypto.randomUUID(),
-        site: data.site as Site,
-        date: data.date!,
-        theme: data.theme!,
-        duree: data.duree!,
-        presents: data.presents!,
-        statut: (data.statut as any) || "FAIT",
-        details: data.details as any,
-        photo: data.photo,
-        synced: false,
-      };
+      if (editingItem) {
+        // Detect differences for journal logs
+        const changes: { field: string; oldVal: string | number; newVal: string | number }[] = [];
+        if (editingItem.site !== data.site) {
+          changes.push({ field: "Site", oldVal: editingItem.site, newVal: data.site || "" });
+        }
+        if (editingItem.theme !== data.theme) {
+          changes.push({ field: "Thème", oldVal: editingItem.theme, newVal: data.theme || "" });
+        }
+        if (editingItem.presents !== data.presents) {
+          changes.push({ field: "Présents", oldVal: editingItem.presents, newVal: data.presents || 0 });
+        }
+        if (editingItem.duree !== data.duree) {
+          changes.push({ field: "Durée", oldVal: editingItem.duree, newVal: data.duree || 0 });
+        }
+        if (editingItem.statut !== data.statut) {
+          changes.push({ field: "Statut", oldVal: editingItem.statut, newVal: data.statut || "" });
+        }
+        if (editingItem.photo !== data.photo) {
+          changes.push({ field: "Photo", oldVal: "Ancienne Photo", newVal: "Nouvelle Photo" });
+        }
+        if (editingItem.details?.esprit !== data.details?.esprit) {
+          changes.push({ field: "Esprit de sécurité", oldVal: "Texte modifié", newVal: "Texte modifié" });
+        }
+        if (editingItem.details?.risques !== data.details?.risques) {
+          changes.push({ field: "Risques", oldVal: "Texte modifié", newVal: "Texte modifié" });
+        }
+        if (editingItem.details?.prevention !== data.details?.prevention) {
+          changes.push({ field: "Prévention", oldVal: "Texte modifié", newVal: "Texte modifié" });
+        }
+        if (editingItem.details?.urgence !== data.details?.urgence) {
+          changes.push({ field: "Urgence", oldVal: "Texte modifié", newVal: "Texte modifié" });
+        }
 
-      db.addSensibilisation(newItem);
-      generateSensibilisationPDF(newItem);
+        if (changes.length > 0) {
+          const logItem: DialogueEditLog = {
+            id: crypto.randomUUID(),
+            dialogueId: editingItem.id,
+            modifiedAt: new Date().toISOString(),
+            modifiedBy: "Yahya Ouzrirou",
+            site: (data.site as Site) || editingItem.site,
+            theme: data.theme || editingItem.theme,
+            changes,
+          };
+          await db.addDialogueEditLog(logItem);
+        }
+
+        const updatedItem: Sensibilisation = {
+          ...editingItem,
+          site: data.site as Site,
+          date: data.date!,
+          theme: data.theme!,
+          duree: data.duree!,
+          presents: data.presents!,
+          statut: (data.statut as any) || "FAIT",
+          details: data.details as any,
+          photo: data.photo,
+          synced: false,
+        };
+        await db.updateSensibilisation(editingItem.id, updatedItem);
+        generateSensibilisationPDF(updatedItem, false);
+      } else {
+        const newItem: Sensibilisation = {
+          id: crypto.randomUUID(),
+          site: data.site as Site,
+          date: data.date!,
+          theme: data.theme!,
+          duree: data.duree!,
+          presents: data.presents!,
+          statut: (data.statut as any) || "FAIT",
+          details: data.details as any,
+          photo: data.photo,
+          synced: false,
+        };
+
+        db.addSensibilisation(newItem);
+        generateSensibilisationPDF(newItem);
+      }
       onSuccess();
     } catch (err) {
       alert("Erreur lors de l'enregistrement.");
@@ -6362,7 +6580,7 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
   return (
     <div className="p-4 space-y-6 bg-white rounded-t-3xl shadow-inner max-w-4xl mx-auto">
       <h2 className="text-xl font-bold flex items-center gap-3 text-gray-800">
-        <BookOpen className="text-hydro" /> Nouvelle Sensibilisation
+        <BookOpen className="text-hydro" /> {editingItem ? "Modifier le Dialogue de sécurité" : "Nouvelle Sensibilisation"}
       </h2>
 
       <div className="space-y-5">
@@ -6567,9 +6785,9 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
         <button
           onClick={handleSave}
           disabled={isSubmitting}
-          className="w-full py-5 bg-hydro text-white font-black rounded-2xl shadow-xl shadow-hydro/30 active:scale-95 transition-all mt-6 uppercase tracking-widest flex items-center justify-center gap-2"
+          className="w-full py-5 bg-hydro text-white font-black rounded-2xl shadow-xl shadow-hydro/30 active:scale-95 transition-all mt-6 uppercase tracking-widest flex items-center justify-center gap-2 cursor-pointer"
         >
-          {isSubmitting ? "Enregistrement..." : <>AJOUTER & GÉNÉRER PDF</>}
+          {isSubmitting ? "Enregistrement..." : editingItem ? <>ENREGISTRER LES MODIFICATIONS</> : <>AJOUTER & GÉNÉRER PDF</>}
         </button>
       </div>
     </div>

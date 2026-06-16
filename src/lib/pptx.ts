@@ -265,37 +265,37 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
       theme: "Purge active et sécurisation des galeries souterraines",
       date: "02 Juin 2026",
       presents: "14",
-      desc1: "1. ESPRIT SÉCURITÉ: Rappel du rituel d'observation et vigilance vis-à-vis du toit et des parements (R-ROU7 D S-SEKURITÉ).",
-      desc2: "2. LES RISQUES: Éboulement, effondrement de terrain localisé ou chute de dalles décollées (L-KHATAR).",
-      desc3: "3. PRÉVENTION: Purge systématique rigoureuse et obligatoire à la canne de purge avant toute affectation de galerie souterraine. Port conforme des EPI requis de mine et balisage de zone (L-WI7TAYA).",
-      desc4: "4. CAS D'URGENCE: Retrait immédiat, repli en zone bunkérisée si bruits de roche, alerte radio immédiate et interdiction absolue d'accès (ILA KAN L-KHATAR)."
+      desc1: "1. ESPRIT SÉCURITÉ: Rappel du rituel d'observation et vigilance vis-à-vis du toit et des parements.",
+      desc2: "2. LES RISQUES: Éboulement, effondrement de terrain localisé ou chute de dalles décollées.",
+      desc3: "3. PRÉVENTION: Purge systématique rigoureuse et obligatoire à la canne de purge avant toute affectation de galerie souterraine. Port conforme des EPI requis de mine et balisage de zone.",
+      desc4: "4. CAS D'URGENCE: Retrait immédiat, repli en zone bunkérisée si bruits de roche, alerte radio immédiate et interdiction absolue d'accès."
     },
     {
       theme: "Vérification des tirs de mines et boutefeux",
       date: "09 Juin 2026",
       presents: "16",
-      desc1: "1. ESPRIT SÉCURITÉ: Sanctuarisation absolue de la procédure de minage et de la fonction de boutefeu habilité (R-ROU7 D S-SEKURITÉ).",
-      desc2: "2. LES RISQUES: Émanations de vapeurs nitreuses, tirs ratés résiduels, chocs de projections directes de débris de tir (L-KHATAR).",
-      desc3: "3. PRÉVENTION: Zone d'exclusion stricte, signal sonore répétitif d'alerte, contrôle de l'absence de personnels et respect du temps de purge des gaz par la ventilation (L-WI7TAYA).",
-      desc4: "4. CAS D'URGENCE: En cas d'anomalie de tir ou ratés, repli protégé absolu, respect du délai réglementaire d'attente minimale, et neutralisation (ILA KAN L-KHATAR)."
+      desc1: "1. ESPRIT SÉCURITÉ: Sanctuarisation absolue de la procédure de minage et de la fonction de boutefeu habilité.",
+      desc2: "2. LES RISQUES: Émanations de vapeurs nitreuses, tirs ratés résiduels, chocs de projections directes de débris de tir.",
+      desc3: "3. PRÉVENTION: Zone d'exclusion stricte, signal sonore répétitif d'alerte, contrôle de l'absence de personnels et respect du temps de purge des gaz par la ventilation.",
+      desc4: "4. CAS D'URGENCE: En cas d'anomalie de tir ou ratés, repli protégé absolu, respect du délai réglementaire d'attente minimale, et neutralisation."
     },
     {
       theme: "Atmosphères souterraines et contrôle des gaz",
       date: "16 Juin 2026",
       presents: "15",
-      desc1: "1. ESPRIT SÉCURITÉ: Préservation constante de la qualité de l'air respirable de nos mineurs sous terre (R-ROU7 D S-SEKURITÉ).",
-      desc2: "2. LES RISQUES: Intoxication sévère au monoxyde de carbone CO, asphyxie par manque d'oxygène, ou inhalation de gaz toxiques (L-KHATAR).",
-      desc3: "3. PRÉVENTION: Mesures permanentes par détecteurs multigaz portatifs étalonnés. Fonctionnement ininterrompu du ventilateur secondaire et rapports écrits systématiques (L-WI7TAYA).",
-      desc4: "4. CAS D'URGENCE: En cas d'anomalie visible ou dépassement CO/NO2, pose instantanée des masques sauveteurs individuels et évacuation vers la surface (ILA KAN L-KHATAR)."
+      desc1: "1. ESPRIT SÉCURITÉ: Préservation constante de la qualité de l'air respirable de nos mineurs sous terre.",
+      desc2: "2. LES RISQUES: Intoxication sévère au monoxyde de carbone CO, asphyxie par manque d'oxygène, ou inhalation de gaz toxiques.",
+      desc3: "3. PRÉVENTION: Mesures permanentes par détecteurs multigaz portatifs étalonnés. Fonctionnement ininterrompu du ventilateur secondaire et rapports écrits systématiques.",
+      desc4: "4. CAS D'URGENCE: En cas d'anomalie visible ou dépassement CO/NO2, pose instantanée des masques sauveteurs individuels et évacuation vers la surface."
     },
     {
       theme: "Soutènement permanent par cadres et boulonnage",
       date: "23 Juin 2026",
       presents: "18",
-      desc1: "1. ESPRIT SÉCURITÉ: Maintien continu de l'intégrité géologique structurelle des chantiers (R-ROU7 D S-SEKURITÉ).",
-      desc2: "2. LES RISQUES: Glissements ou ruptures de strates de roche, chutes de blocs lourds au front de taille (L-KHATAR).",
-      desc3: "3. PRÉVENTION: Pose coordonnée de boulonnage d'ancrage actif des plaques de serrage, treillage de sécurité robuste et mise en place des cadres d'acier normés de mine (L-WI7TAYA).",
-      desc4: "4. CAS D'URGENCE: En cas de déformation visible d'un cadre ou de crépitements rocheux, arrêt immédiat, repli immédiat et information du chef de poste (ILA KAN L-KHATAR)."
+      desc1: "1. ESPRIT SÉCURITÉ: Maintien continu de l'intégrité géologique structurelle des chantiers.",
+      desc2: "2. LES RISQUES: Glissements ou ruptures de strates de roche, chutes de blocs lourds au front de taille.",
+      desc3: "3. PRÉVENTION: Pose coordonnée de boulonnage d'ancrage actif des plaques de serrage, treillage de sécurité robuste et mise en place des cadres d'acier normés de mine.",
+      desc4: "4. CAS D'URGENCE: En cas de déformation visible d'un cadre ou de crépitements rocheux, arrêt immédiat, repli immédiat et information du chef de poste."
     }
   ];
 
@@ -727,13 +727,32 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
 
     while (finalItems.length < 5) {
       const idx = finalItems.length;
-      const fallbacks = [
+      let fallbacks = [
         { typeRisque: "Purge", description: "Blocs instables décelés après tir", actionCorrective: "Purges répétées réalisées au boutefeu" },
         { typeRisque: "Soutènement", description: "Boulon d'ancrage lâche sous galerie", actionCorrective: "Resserrage général et pose de plaque acier" },
         { typeRisque: "Hydraulique", description: "Venue d'eau boueuse bloquant la voie", actionCorrective: "Mise en place de pompes d'exhaure d'urgence" },
         { typeRisque: "Aération", description: "Poussières résiduelles en cul-de-sac", actionCorrective: "Prolongement de la manche de ventilation" },
         { typeRisque: "Électrique", description: "Câble lumière traînant sur sol humide", actionCorrective: "Suspension sur isolateurs homologués" }
       ];
+
+      if (site.toUpperCase() === "BOU-AZZER") {
+        fallbacks = [
+          { typeRisque: "Exhaure & Pompage", description: "Pompe d'exhaure principale obstruée par présence de boues au niveau -250m.", actionCorrective: "Nettoyage de la crépine d'aspiration et relance de la pompe de secours." },
+          { typeRisque: "Sécurité Exhaure", description: "Infiltration d'eau excessive constatée au toit de la descenderie active.", actionCorrective: "Mise en place d'un réseau de drainage provisoire vers le puisard collecteur." },
+          { typeRisque: "Énergies & Soufflage", description: "Inondation partielle du puisard d'exhaure niveau -350m par baisse de pression d'air comprimé.", actionCorrective: "Raccordement d'un surpresseur d'appoint et sécurisation électrique immédiate." },
+          { typeRisque: "Tuyauterie Souterraine", description: "Fuite sur la conduite de refoulement d'eau d'exhaure principale (DN150).", actionCorrective: "Pose d'un collier de serrage rapide et renforcement de l'ancrage de la colonne de refoulement." },
+          { typeRisque: "Pompage de Fond", description: "Pompe de puisard secondaire désamorcée empêchant l'évacuation des eaux de forage.", actionCorrective: "Ré-amorçage manuel immédiat par l'équipe d'entretien de poste." }
+        ];
+      } else if (site.toUpperCase() === "KOUDIA") {
+        fallbacks = [
+          { typeRisque: "Sécurité d'Extraction", description: "Bloc de minerai instable bloquant le couloir d'extraction principal.", actionCorrective: "Soudage de blindage de protection et évacuation sécurisée du bloc." },
+          { typeRisque: "Treuil d'Extraction", description: "Câble de treuil d'extraction de minerai présentant des fils cassés.", actionCorrective: "Changement immédiat du câble et contrôle magnétoscopique réglementaire." },
+          { typeRisque: "Berlines d'Extraction", description: "Dispositif d'accrochage de berline d'extraction usé dans la descenderie.", actionCorrective: "Mise au rebut de la chaîne usée et pose d'un attelage homologué neuf." },
+          { typeRisque: "Front d'Extraction", description: "Présence de dalles fissurées au toit de la niche de chargement de minerai.", actionCorrective: "Soutènement d'urgence par boulonnage d'ancrage actif à la résine." },
+          { typeRisque: "Poussières d'Excavation", description: "Envol excessif de poussières de silice au point de déversement de minerai.", actionCorrective: "Mise en service du système d'aspersion d'eau et brumisation permanente." }
+        ];
+      }
+
       finalItems.push(fallbacks[idx % fallbacks.length]);
     }
     return finalItems;
@@ -793,7 +812,14 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
   });
 
   // Footer label
-  s7b.addText("Les autres CAA sont dans le rapport consolidé des chasses aux anomalies HYDRO(bleu)MINES(rouge)", { x: 0.5, y: 6.3, w: 12.3, h: 0.3, align: "center", fontSize: 8.5, color: "475569", bold: true });
+  s7b.addText(
+    [
+      { text: "Les autres CAA sont dans le rapport consolidé des chasses aux anomalies " },
+      { text: "HYDRO ", options: { color: "0EA5E9", bold: true } },
+      { text: "MINES", options: { color: "991B1B", bold: true } }
+    ],
+    { x: 0.5, y: 6.3, w: 12.3, h: 0.3, align: "center", fontSize: 8.5, color: "475569", bold: true }
+  );
 
   // ==========================================
   // SLIDE 7C : CHASSE AUX ANOMALIES (DETAIL PARTIE II)
@@ -823,7 +849,14 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
     });
   });
 
-  s7c.addText("Les autres CAA sont dans le rapport consolidé des chasses aux anomalies HYDRO(bleu)MINES(rouge)", { x: 0.5, y: 6.3, w: 12.3, h: 0.3, align: "center", fontSize: 8.5, color: "475569", bold: true });
+  s7c.addText(
+    [
+      { text: "Les autres CAA sont dans le rapport consolidé des chasses aux anomalies " },
+      { text: "HYDRO ", options: { color: "0EA5E9", bold: true } },
+      { text: "MINES", options: { color: "991B1B", bold: true } }
+    ],
+    { x: 0.5, y: 6.3, w: 12.3, h: 0.3, align: "center", fontSize: 8.5, color: "475569", bold: true }
+  );
 
   // ==========================================
   // SLIDE 8: CONFORMITÉ CHANTIERS & CAPA
@@ -1018,7 +1051,14 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
     });
   });
 
-  s8b.addText("Les autres audits de conformité de terrain sont dans le rapport consolidé des chasses aux anomalies HYDRO(bleu)MINES(rouge)", { x: 0.5, y: 6.3, w: 12.3, h: 0.3, align: "center", fontSize: 8.5, color: "475569", bold: true });
+  s8b.addText(
+    [
+      { text: "Les autres audits de conformité de terrain sont dans le rapport consolidé des visites sécurité " },
+      { text: "HYDRO ", options: { color: "0EA5E9", bold: true } },
+      { text: "MINES", options: { color: "991B1B", bold: true } }
+    ],
+    { x: 0.5, y: 6.3, w: 12.3, h: 0.3, align: "center", fontSize: 8.5, color: "475569", bold: true }
+  );
 
   // ==========================================
   // SLIDE 8C : AUDITS DE CONFORMITÉ (DETAIL PARTIE II)
@@ -1050,7 +1090,14 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
     });
   });
 
-  s8c.addText("Les autres audits de conformité de terrain sont dans le rapport consolidé des chasses aux anomalies HYDRO(bleu)MINES(rouge)", { x: 0.5, y: 6.3, w: 12.3, h: 0.3, align: "center", fontSize: 8.5, color: "475569", bold: true });
+  s8c.addText(
+    [
+      { text: "Les autres audits de conformité de terrain sont dans le rapport consolidé des visites sécurité " },
+      { text: "HYDRO ", options: { color: "0EA5E9", bold: true } },
+      { text: "MINES", options: { color: "991B1B", bold: true } }
+    ],
+    { x: 0.5, y: 6.3, w: 12.3, h: 0.3, align: "center", fontSize: 8.5, color: "475569", bold: true }
+  );
 
   // ==========================================
   // SLIDE 9: CONCLUSION & ENGAGEMENT DIRECTION

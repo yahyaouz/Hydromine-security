@@ -11,14 +11,40 @@ service cloud.firestore {
     function getAccount(uid) { return get(/databases/$(database)/documents/accounts/$(uid)).data; }
     function accountExists(uid) { return exists(/databases/$(database)/documents/accounts/$(uid)); }
     
+    // Bootstrapped fallback checks
+    function isBootstrappedAdmin() {
+      return isSignedIn() && 
+             'email' in request.auth.token && 
+             request.auth.token.email.toLowerCase() == 'yahyaouzrirou@gmail.com';
+    }
+    
     // Role definitions
-    function isSuperAdmin() { return isSignedIn() && accountExists(request.auth.uid) && getAccount(request.auth.uid).role == 'SUPER_ADMIN' && getAccount(request.auth.uid).active == true; }
-    function isAdmin() { return isSignedIn() && accountExists(request.auth.uid) && (getAccount(request.auth.uid).role == 'ADMIN' || getAccount(request.auth.uid).role == 'SUPER_ADMIN') && getAccount(request.auth.uid).active == true; }
-    function isHseAgent() { return isSignedIn() && accountExists(request.auth.uid) && getAccount(request.auth.uid).active == true; }
+    function isSuperAdmin() { 
+      return isBootstrappedAdmin() || 
+             (isSignedIn() && accountExists(request.auth.uid) && getAccount(request.auth.uid).role == 'SUPER_ADMIN' && getAccount(request.auth.uid).active == true); 
+    }
+    function isAdmin() { 
+      return isBootstrappedAdmin() || 
+             (isSignedIn() && accountExists(request.auth.uid) && (getAccount(request.auth.uid).role == 'ADMIN' || getAccount(request.auth.uid).role == 'SUPER_ADMIN') && getAccount(request.auth.uid).active == true); 
+    }
+    function isHseAgent() { 
+      return isBootstrappedAdmin() || 
+             (isSignedIn() && accountExists(request.auth.uid) && getAccount(request.auth.uid).active == true); 
+    }
+    
+    // Safe site access checkers without unsafe direct field reads on non-existent configs
+    function hasTousSiteAccess() {
+      return isBootstrappedAdmin() || 
+             (isSignedIn() && accountExists(request.auth.uid) && (getAccount(request.auth.uid).site == 'TOUS' || getAccount(request.auth.uid).role == 'SUPER_ADMIN' || getAccount(request.auth.uid).role == 'ADMIN'));
+    }
+    function hasMatchingSiteAccess(site) {
+      return isBootstrappedAdmin() || 
+             (isSignedIn() && accountExists(request.auth.uid) && getAccount(request.auth.uid).site == site);
+    }
     
     // Site filter
     function canAccessSite(site) {
-      return isHseAgent() && (getAccount(request.auth.uid).site == 'TOUS' || getAccount(request.auth.uid).site == site);
+      return hasTousSiteAccess() || hasMatchingSiteAccess(site);
     }
 
     // Default Deny (Global Safety Net)
@@ -60,7 +86,7 @@ service cloud.firestore {
     // HSE Data Collections - Protect by active auth AND site filtering
     match /anomalies/{id} {
       allow get: if canAccessSite(existing().site);
-      allow list: if isHseAgent() && (getAccount(request.auth.uid).site == 'TOUS' || resource.data.site == getAccount(request.auth.uid).site);
+      allow list: if isHseAgent() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
       allow create: if isValidId(id) && canAccessSite(incoming().site);
       allow update: if canAccessSite(existing().site) && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
@@ -68,7 +94,7 @@ service cloud.firestore {
 
     match /sensibilisations/{id} {
       allow get: if canAccessSite(existing().site);
-      allow list: if isHseAgent() && (getAccount(request.auth.uid).site == 'TOUS' || resource.data.site == getAccount(request.auth.uid).site);
+      allow list: if isHseAgent() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
       allow create: if isValidId(id) && canAccessSite(incoming().site);
       allow update: if canAccessSite(existing().site) && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
@@ -76,7 +102,7 @@ service cloud.firestore {
 
     match /evenements/{id} {
       allow get: if canAccessSite(existing().site);
-      allow list: if isHseAgent() && (getAccount(request.auth.uid).site == 'TOUS' || resource.data.site == getAccount(request.auth.uid).site);
+      allow list: if isHseAgent() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
       allow create: if isValidId(id) && canAccessSite(incoming().site);
       allow update: if canAccessSite(existing().site) && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
@@ -84,42 +110,42 @@ service cloud.firestore {
 
     match /stats_heures/{id} {
       allow get: if canAccessSite(existing().site);
-      allow list: if isHseAgent() && (getAccount(request.auth.uid).site == 'TOUS' || resource.data.site == getAccount(request.auth.uid).site);
-      allow create, update: if isAdmin() || (canAccessSite(incoming().site) && getAccount(request.auth.uid).role == 'ADMIN');
+      allow list: if isHseAgent() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create, update: if isAdmin() || (canAccessSite(incoming().site) && (accountExists(request.auth.uid) && getAccount(request.auth.uid).role == 'ADMIN'));
       allow delete: if isAdmin();
     }
 
     match /plan_actions/{id} {
       allow get: if canAccessSite(existing().site);
-      allow list: if isHseAgent() && (getAccount(request.auth.uid).site == 'TOUS' || resource.data.site == getAccount(request.auth.uid).site);
+      allow list: if isHseAgent() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
       allow create, update: if canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /audits/{id} {
       allow get: if canAccessSite(existing().site);
-      allow list: if isHseAgent() && (getAccount(request.auth.uid).site == 'TOUS' || resource.data.site == getAccount(request.auth.uid).site);
+      allow list: if isHseAgent() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
       allow create, update: if canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /avertissements/{id} {
       allow get: if canAccessSite(existing().site);
-      allow list: if isHseAgent() && (getAccount(request.auth.uid).site == 'TOUS' || resource.data.site == getAccount(request.auth.uid).site);
+      allow list: if isHseAgent() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
       allow create, update: if canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /travailleurs/{id} {
       allow get: if canAccessSite(existing().site);
-      allow list: if isHseAgent() && (getAccount(request.auth.uid).site == 'TOUS' || resource.data.site == getAccount(request.auth.uid).site);
+      allow list: if isHseAgent() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
       allow create, update: if canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /vehicle_checks/{id} {
       allow get: if canAccessSite(existing().site);
-      allow list: if isHseAgent() && (getAccount(request.auth.uid).site == 'TOUS' || resource.data.site == getAccount(request.auth.uid).site);
+      allow list: if isHseAgent() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
       allow create, update: if canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
@@ -137,7 +163,7 @@ service cloud.firestore {
 
     match /env_monitoring/{id} {
       allow get: if canAccessSite(existing().site);
-      allow list: if isHseAgent() && (getAccount(request.auth.uid).site == 'TOUS' || resource.data.site == getAccount(request.auth.uid).site);
+      allow list: if isHseAgent() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
       allow create, update: if canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }

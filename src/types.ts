@@ -167,6 +167,20 @@ export interface Sensibilisation {
   };
 }
 
+export interface DialogueEditLog {
+  id: string;
+  dialogueId: string;
+  modifiedAt: string;
+  modifiedBy: string;
+  site: string;
+  theme: string;
+  changes: {
+    field: string;
+    oldVal: string | number;
+    newVal: string | number;
+  }[];
+}
+
 export interface Avertissement {
   id: string;
   nom: string;

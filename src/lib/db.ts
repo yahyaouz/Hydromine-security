@@ -1,4 +1,4 @@
-import { Site, Sensibilisation, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay } from '../types';
+import { Site, Sensibilisation, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay } from '../types';
 import { db as firestore, auth } from './firebase';
 import { collection, doc, setDoc, getDocs, onSnapshot, updateDoc, deleteDoc, getDoc, query, where } from 'firebase/firestore';
 import { 
@@ -717,6 +717,19 @@ class DB {
       } catch (e) {
         handleFirestoreError(e, OperationType.UPDATE, `sensibilisations/${id}`);
       }
+    }
+  }
+
+  getDialogueEditLogs() {
+    return this.get<DialogueEditLog>('dialogue_edit_logs');
+  }
+  async addDialogueEditLog(log: DialogueEditLog) {
+    const data = this.getDialogueEditLogs();
+    this.save('dialogue_edit_logs', [log, ...data]);
+    try {
+      await setDoc(doc(firestore, 'dialogue_edit_logs', log.id), log);
+    } catch (e) {
+      handleFirestoreError(e, OperationType.CREATE, `dialogue_edit_logs/${log.id}`);
     }
   }
 

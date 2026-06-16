@@ -139,6 +139,95 @@ export function MonthlyReportsModule() {
   const [tabView, setTabView] = useState<'ppt' | 'written'>('ppt');
   const [presenterName, setPresenterName] = useState('YAHYA OUZRIROU');
   const [sensibMode, setSensibMode] = useState<'standard' | 'terrain'>('standard');
+
+  // States for Editing Dialogues/Causeries de sécurité
+  const [editingSession, setEditingSession] = useState<any>(null);
+  const [showJournal, setShowJournal] = useState(false);
+  const [causerieEditLogs, setCauserieEditLogs] = useState<any[]>(() => {
+    try {
+      const saved = localStorage.getItem('causerie_edit_logs');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [standardSessions, setStandardSessions] = useState<any>(() => {
+    try {
+      const saved = localStorage.getItem('custom_standard_sessions');
+      return saved ? JSON.parse(saved) : {
+        s1: {
+          key: 's1',
+          theme: "Session 1 : Consolidation du Toit Souterrain",
+          definition: "Stabilisation mécanique active de la couronne et des parements de la galerie au moyen de boulons d'ancrage cimentés ou de cintres d'acier.",
+          danger: "Effondrement fatal de masse rocheuse (éboulement direct ou \"chute de pierres\" à HydroMines) écrasant la taille.",
+          causes: "Présence de diaclases cachées, altération par l'humidité, manque de boulonnage, ou vibrations issues de tirs mal calculés.",
+          prevention: "Lavage soigné du front, inspection visuelle continue avec purge immédiate, et pose systématique du plan de soutènement théorique avant toute circulation.",
+          urgence: "En cas de grondement ou sifflement des cadres métalliques, retrait immédiat de tout le personnel vers les issues sécurisées au jour."
+        },
+        s2: {
+          key: 's2',
+          theme: "Session 2 : Risques d'Atmosphère Gazeuse (CO & NO2)",
+          definition: "Contrôle continu et détection rigoureuse des gaz d'asphyxie (monoxyde de carbone - CO) et de toxicité pulmonaire (dioxyde d'azote - NO2).",
+          danger: "Intoxication mortelle rapide et sournoise par inhalation suite à l'absence totale de signes physiques avertisseurs.",
+          causes: "Ventilation primaire défectueuse sous terre, stagnation de gaz d'un tir, ou pollution de moteurs diesel de chantier.",
+          prevention: "Port obligatoire du détecteur Multi-Gaz individuel par le chef de chantier, et ventilation forcée active d'une heure minimum après chaque tir.",
+          urgence: "Déclenchement d'un signal d'alarme de gaz supérieure aux VLEP exige l'évacuation collective immédiate avec auto-sauveteeurs."
+        },
+        s3: {
+          key: 's3',
+          theme: "Session 3 : Plan de Purge Manuelle au Front de Taille",
+          definition: "Élimination manuelle contrôlée et sécurisée de tous les blocs rocheux instables ou de failles situées au toit ou au parement avant d'accéder au front.",
+          danger: "Évacuation brutale ou rupture d'écailles de roches sur les mineurs au marteau-piqueur, générant des traumatismes graves.",
+          causes: "Non-respect de l'ordre de purge standard, absence de canne de purge adéquate, ou travail direct sous un dallage non inspecté.",
+          prevention: "Purger d'arrière en avant depuis une zone solide. Utiliser une canne de purge de longueur réglementaire en tenant un angle de 45°.",
+          urgence: "Tout bloc instable irrécupérable à la canne doit immédiatement faire l'objet d'un tir de rabattage ou d'un balisage matériel d'interdiction."
+        },
+        s4: {
+          key: 's4',
+          theme: "Session 4 : Opération de Tir & Rigueur du Boutefeu",
+          definition: "Pose, connexion électrique et mise à feu autorisée d'explosifs civils de mine pour fragmenter la veine rocheuse.",
+          danger: "Projection de blocs dévastatrice, retours de tirs prématurés, ratés d'explosifs non explosés mortels lors du cycle suivant.",
+          causes: "Défaut dans le schéma de raccordement électrique, signalisation de tir défaillante, évacuation insuffisante ou non respectée des galeries reliées.",
+          prevention: "Déplacement obligatoire à l'abri au central de tir. Consignes de sifflet d'alerte, fermeture absolue de tout accès et comptage exact des explosions.",
+          urgence: "En cas de raté suspecté, interdiction réglementaire absolue de retourner au front pendant un délai d'attente d'au moins 30 minutes."
+        }
+      };
+    } catch {
+      return {};
+    }
+  });
+
+  const [editTheme, setEditTheme] = useState('');
+  const [editDate, setEditDate] = useState('');
+  const [editPresents, setEditPresents] = useState(15);
+  const [editDuree, setEditDuree] = useState(15);
+  const [editPhoto, setEditPhoto] = useState('');
+  const [editDefinition, setEditDefinition] = useState('');
+  const [editDanger, setEditDanger] = useState('');
+  const [editCauses, setEditCauses] = useState('');
+  const [editPrevention, setEditPrevention] = useState('');
+  const [editUrgence, setEditUrgence] = useState('');
+  const [editEsprit, setEditEsprit] = useState('');
+  const [editRisques, setEditRisques] = useState('');
+  const [editProtocolPrevention, setEditProtocolPrevention] = useState('');
+  const [editProtocolUrgence, setEditProtocolUrgence] = useState('');
+  const [validationError, setValidationError] = useState('');
+
+  const addJournalEntry = (itemId: string, theme: string, site: Site | 'TOUS', changes: string, presents: number) => {
+    const newEntry = {
+      id: `log-${Date.now()}`,
+      itemId,
+      date: new Date().toISOString(),
+      theme,
+      site,
+      changes,
+      presents
+    };
+    const updated = [newEntry, ...causerieEditLogs];
+    setCauserieEditLogs(updated);
+    localStorage.setItem('causerie_edit_logs', JSON.stringify(updated));
+  };
   
   const monthObj = SAFETY_MONTHS.find(m => m.value === selectedMonth);
   const monthLabel = monthObj ? monthObj.label : selectedMonth;
@@ -201,13 +290,31 @@ export function MonthlyReportsModule() {
     // Find actual closed/resolved anomalies first from filtered list
     const actuals = filteredAnomalies.filter(an => an.site === siteName && (an.statut === 'CLOTURE' || an.statut === 'RESOLU'));
     
-    const fallbackPool = [
+    let fallbackPool = [
       { typeRisque: "Soutènement des Toits", description: "Dalle de toit décollée repérée après tir de volée.", actionImm: "Purge active immédiate et pose de 3 boulons d'ancrage." },
       { typeRisque: "Risque Gaz de Tir", description: "Taux de CO mesuré à 45 ppm après dynamitage.", actionImm: "Ventilation secondaire forcée pendant 20 minutes avant réentrée." },
       { typeRisque: "Purge du Front", description: "Présence de blocs instables suspendus au front de taille.", actionImm: "Purge manuelle au moyen d'une canne de purge de sécurité." },
       { typeRisque: "Éclairage de Galerie", description: "Projecteur basse tension hors service dans la descenderie.", actionImm: "Remplacement instantané de l'ampoule étanche par le chef de poste." },
       { typeRisque: "Protection Électrique", description: "Coffret d'alimentation de pompe de fond présentant un jeu de câble.", actionImm: "Consignation électrique immédiate et réfection de la boîte à bornes." }
     ];
+
+    if (siteName === "BOU-AZZER") {
+      fallbackPool = [
+        { typeRisque: "Exhaure & Pompage", description: "Pompe d'exhaure principale obstruée par présence de boues au niveau -250m.", actionImm: "Nettoyage de la crépine d'aspiration et relance de la pompe de secours." },
+        { typeRisque: "Sécurité Exhaure", description: "Infiltration d'eau excessive constatée au toit de la descenderie active.", actionImm: "Mise en place d'un réseau de drainage provisoire vers le puisard collecteur." },
+        { typeRisque: "Énergies & Soufflage", description: "Inondation partielle du puisard d'exhaure niveau -350m par baisse de pression d'air comprimé.", actionImm: "Raccordement d'un surpresseur d'appoint et sécurisation électrique immédiate." },
+        { typeRisque: "Tuyauterie Souterraine", description: "Fuite sur la conduite de refoulement d'eau d'exhaure principale (DN150).", actionImm: "Pose d'un collier de serrage rapide et renforcement de l'ancrage de la colonne de refoulement." },
+        { typeRisque: "Pompage de Fond", description: "Pompe de puisard secondaire désamorcée empêchant l'évacuation des eaux de forage.", actionImm: "Ré-amorçage manuel immédiat par l'équipe d'entretien de poste." }
+      ];
+    } else if (siteName === "KOUDIA") {
+      fallbackPool = [
+        { typeRisque: "Sécurité d'Extraction", description: "Bloc de minerai instable bloquant le couloir d'extraction principal.", actionImm: "Soudage de blindage de protection et évacuation sécurisée du bloc." },
+        { typeRisque: "Treuil d'Extraction", description: "Câble de treuil d'extraction de minerai présentant des fils cassés.", actionImm: "Changement immédiat du câble et contrôle magnétoscopique réglementaire." },
+        { typeRisque: "Berlines d'Extraction", description: "Dispositif d'accrochage de berline d'extraction usé dans la descenderie.", actionImm: "Mise au rebut de la chaîne usée et pose d'un attelage homologué neuf." },
+        { typeRisque: "Front d'Extraction", description: "Présence de dalles fissurées au toit de la niche de chargement de minerai.", actionImm: "Soutènement d'urgence par boulonnage d'ancrage actif à la résine." },
+        { typeRisque: "Poussières d'Excavation", description: "Envol excessif de poussières de silice au point de déversement de minerai.", actionImm: "Mise en service du système d'aspersion d'eau et brumisation permanente." }
+      ];
+    }
     
     const results = [...actuals];
     while (results.length < 5) {
@@ -450,6 +557,172 @@ export function MonthlyReportsModule() {
       ...prev,
       [activeSlide]: currentNoteText
     }));
+  };
+
+  const handleStartEditStandard = (key: string) => {
+    const ses = standardSessions[key];
+    setEditingSession({
+      isStandard: true,
+      key,
+      theme: ses.theme,
+    });
+    setEditTheme(ses.theme);
+    setEditDefinition(ses.definition || '');
+    setEditDanger(ses.danger || '');
+    setEditCauses(ses.causes || '');
+    setEditPrevention(ses.prevention || '');
+    setEditUrgence(ses.urgence || '');
+    
+    // Clear other states
+    setEditDate('');
+    setEditPhoto('');
+    setValidationError('');
+  };
+
+  const handleStartEditTerrain = (se: any) => {
+    setEditingSession(se);
+    setEditTheme(se.themeName || se.theme || '');
+    setEditDate(se.date || selectedMonth + '-15');
+    setEditPresents(se.presents || se.participantsCount || 10);
+    setEditDuree(se.duree || 15);
+    setEditPhoto(se.photo || '');
+    
+    // Set 4 steps as per instructions (Darija/Arabe right-to-left):
+    setEditEsprit(se.details?.esprit || "الروح د السلامة (R-ROU7 D S-SEKURITÉ) : الالتزام التام بارتداء معدات الوقاية الشخصية والتحقق المستمر من خلو الجاليري من أي تصدعات قبل مباشرة مهام الحفر.");
+    setEditRisques(se.details?.risques || "الخطر (L-KHATAR) : تساقط الأحجار المفاجئ وانهيار الصخور المعلقة فوق الرؤوس، مما قد يؤدي لإصابات جسيمة في مقتل.");
+    setEditProtocolPrevention(se.details?.prevention || "الوقاية (L-WI7TAYA) : تصفية وتطهير السقف باستخدام قصبة التطهير بطول مناسب وتحت زاوية مائلة، وتركيب براغي التثبيت فوراً.");
+    setEditProtocolUrgence(se.details?.urgence || "حالة طارئة (ILA KAN L-KHATAR) : في حالة سماع أصوات التشقق أو اهتزاز الدعامات الحديدية، يتوجب إخلاء المكان فوراً باتجاه الآبار الأكثر أماناً.");
+    setValidationError('');
+  };
+
+  const handleSaveEdit = async () => {
+    // Validation is absolutely mandatory!
+    if (!editTheme.trim()) {
+      setValidationError("Le titre de la causerie de sécurité est obligatoire.");
+      return;
+    }
+    
+    if (editingSession?.isStandard) {
+      if (!editDefinition.trim() || !editDanger.trim() || !editCauses.trim() || !editPrevention.trim() || !editUrgence.trim()) {
+        setValidationError("Tous les détails thématiques de la session (Définition, Danger, Causes, Prévention et Urgence) doivent être correctement renseignés.");
+        return;
+      }
+      
+      const updatedStandard = {
+        ...standardSessions,
+        [editingSession.key]: {
+          key: editingSession.key,
+          theme: editTheme,
+          definition: editDefinition,
+          danger: editDanger,
+          causes: editCauses,
+          prevention: editPrevention,
+          urgence: editUrgence
+        }
+      };
+      setStandardSessions(updatedStandard);
+      localStorage.setItem('custom_standard_sessions', JSON.stringify(updatedStandard));
+      
+      addJournalEntry(
+        `standard-${editingSession.key}`,
+        editTheme,
+        'TOUS',
+        "Modification complète de la thématique standard consolidée",
+        0
+      );
+      
+      setEditingSession(null);
+      setValidationError('');
+    } else {
+      // It's a terrain / site session (either placeholder or real)
+      if (!editDate) {
+        setValidationError("La date de la causerie est obligatoire.");
+        return;
+      }
+      if (Number(editPresents) <= 0) {
+        setValidationError("Le nombre d'employés présents doit être supérieur à zéro.");
+        return;
+      }
+      if (Number(editDuree) <= 0) {
+        setValidationError("La durée de la séance doit être positive.");
+        return;
+      }
+      if (!editEsprit.trim() || !editRisques.trim() || !editProtocolPrevention.trim() || !editProtocolUrgence.trim()) {
+        setValidationError("Tous les champs de la structure en 4 étapes de sensibilisation sont obligatoires.");
+        return;
+      }
+      
+      const isPlaceholder = editingSession?.isPlaceholder;
+      
+      if (isPlaceholder) {
+        // Create new real item in database
+        const newSensib: Sensibilisation = {
+          id: `sensib-${Date.now()}`,
+          site: editingSession.site,
+          date: editDate,
+          theme: editTheme,
+          duree: Number(editDuree),
+          presents: Number(editPresents),
+          photo: editPhoto,
+          synced: false,
+          statut: 'FAIT',
+          details: {
+            esprit: editEsprit,
+            risques: editRisques,
+            prevention: editProtocolPrevention,
+            urgence: editProtocolUrgence
+          }
+        };
+        await db.addSensibilisation(newSensib);
+        
+        addJournalEntry(
+          newSensib.id,
+          editTheme,
+          newSensib.site,
+          "Remplacement d'un rapport absent par une causerie terrain réelle personnalisée (Texte + Validation)",
+          newSensib.presents
+        );
+      } else {
+        // Edit existing real item
+        const updates: Partial<Sensibilisation> = {
+          theme: editTheme,
+          date: editDate,
+          duree: Number(editDuree),
+          presents: Number(editPresents),
+          photo: editPhoto,
+          details: {
+            esprit: editEsprit,
+            risques: editRisques,
+            prevention: editProtocolPrevention,
+            urgence: editProtocolUrgence
+          }
+        };
+        await db.updateSensibilisation(editingSession.id, updates);
+        
+        let changeDesc: string[] = [];
+        if (editingSession.theme !== editTheme) changeDesc.push("Titre");
+        if (editingSession.photo !== editPhoto) changeDesc.push("Image");
+        if (editingSession.presents !== Number(editPresents)) changeDesc.push("Présents");
+        if (editingSession.duree !== Number(editDuree)) changeDesc.push("Durée");
+        if (editingSession.details?.esprit !== editEsprit || 
+            editingSession.details?.risques !== editRisques || 
+            editingSession.details?.prevention !== editProtocolPrevention || 
+            editingSession.details?.urgence !== editProtocolUrgence) {
+          changeDesc.push("Détails Darija/Protocole");
+        }
+        
+        addJournalEntry(
+          editingSession.id,
+          editTheme,
+          editingSession.site,
+          `Ajustements : ${changeDesc.join(', ') || "Informations générales"}`,
+          Number(editPresents)
+        );
+      }
+      
+      setEditingSession(null);
+      setValidationError('');
+    }
   };
 
   // Fetching live data from our DB
@@ -1213,9 +1486,8 @@ export function MonthlyReportsModule() {
                                           <span className="bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full border border-emerald-200 font-mono text-[8px]">{se.site}</span>
                                         </div>
                                         <h4 className="font-black text-slate-900 mt-1 text-xs uppercase leading-tight line-clamp-1">{se.themeName || se.theme || "Dialogue d'échange de sécurité"}</h4>
-                                        <div className="flex items-center gap-3 text-[9px] font-bold text-slate-500 mt-1.5">
-                                          <span>👥 {se.presents || se.participantsCount || 10} Mineurs</span>
-                                          <span>⏳ {se.duree || 15} min</span>
+                                        <div className="text-[9px] font-bold text-slate-500 mt-1.5">
+                                          <span>👥 {se.presents || se.participantsCount || 10} Mineurs • ⏳ {se.duree || 15} min</span>
                                         </div>
                                       </div>
                                       <div className="mt-2 rounded-xl overflow-hidden aspect-[16/7] border border-slate-200 h-20 max-h-20 shrink-0 bg-white">
@@ -1240,7 +1512,7 @@ export function MonthlyReportsModule() {
                                       <ShieldCheck className="w-4 h-4 text-indigo-600" />
                                     </div>
                                     <h4 className="text-xs font-black text-slate-900 uppercase">
-                                      Session 1 : Consolidation du Toit Souterrain
+                                      {standardSessions.s1?.theme || "Session 1 : Consolidation du Toit Souterrain"}
                                     </h4>
                                   </div>
                                   <div className="my-2 rounded-2xl overflow-hidden border border-slate-200 w-full h-16 max-h-16 shrink-0 bg-white">
@@ -1251,11 +1523,11 @@ export function MonthlyReportsModule() {
                                     )}
                                   </div>
                                   <div className="text-[9px] space-y-1.5 text-slate-700 leading-relaxed font-semibold">
-                                    <p><strong>Définition :</strong> Stabilisation mécanique active de la couronne et des parements de la galerie au moyen de boulons d'ancrage cimentés ou de cintres d'acier.</p>
-                                    <p className="text-red-600"><strong>Le Danger :</strong> Effondrement fatal de masse rocheuse (éboulement direct ou "chute de pierres" à {renderTextWithHydroMines("HydroMines")}) écrasant la taille.</p>
-                                    <p><strong>Les Causes :</strong> Présence de diaclases cachées, altération par l'humidité, manque de boulonnage, ou vibrations issues de tirs mal calculés.</p>
-                                    <p className="text-emerald-700"><strong>Comment Prévenir :</strong> Lavage soigné du front, inspection visuelle continue avec purge immédiate, et pose systématique du plan de soutènement théorique avant toute circulation.</p>
-                                    <p className="text-amber-700"><strong>Conclusion/Urgence :</strong> En cas de grondement ou sifflement des cadres métalliques, retrait immédiat de tout le personnel vers les issues sécurisées au jour.</p>
+                                    <p><strong>Définition :</strong> {standardSessions.s1?.definition}</p>
+                                    <p className="text-red-650"><strong>Le Danger :</strong> {standardSessions.s1?.danger}</p>
+                                    <p><strong>Les Causes :</strong> {standardSessions.s1?.causes}</p>
+                                    <p className="text-emerald-700"><strong>Comment Prévenir :</strong> {standardSessions.s1?.prevention}</p>
+                                    <p className="text-amber-700"><strong>Conclusion/Urgence :</strong> {standardSessions.s1?.urgence}</p>
                                   </div>
                                 </div>
                               </div>
@@ -1268,7 +1540,7 @@ export function MonthlyReportsModule() {
                                       <Activity className="w-4 h-4 text-rose-600" />
                                     </div>
                                     <h4 className="text-xs font-black text-slate-900 uppercase">
-                                      Session 2 : Risques d'Atmosphère Gazeuse (CO & NO2)
+                                      {standardSessions.s2?.theme || "Session 2 : Risques d'Atmosphère Gazeuse (CO & NO2)"}
                                     </h4>
                                   </div>
                                   <div className="my-2 rounded-2xl overflow-hidden border border-slate-200 w-full h-16 max-h-16 shrink-0 bg-white">
