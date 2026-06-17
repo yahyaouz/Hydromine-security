@@ -131,6 +131,7 @@ import {
   AuditPointage,
   PointageExplanation,
   PlannedDay,
+  DialogueEditLog,
 } from "./types";
 import { LAWS_DATA } from "./constants/laws";
 import { VLEP_DATA } from "./constants/vlep";
@@ -5688,6 +5689,7 @@ function compressImage(base64Str: string, maxWidth = 800, maxHeight = 600, quali
 
 // --- MODULE 1: SENSIBILISATION (DIALOGUES DE SÉCURITÉ) ---
 function SensibilisationModule() {
+  const FormComponent = SensibilisationForm as any;
   const [showForm, setShowForm] = useState(false);
   const [editingItem, setEditingItem] = useState<Sensibilisation | null>(null);
   const [showJournal, setShowJournal] = useState(false);
@@ -5946,7 +5948,7 @@ function SensibilisationModule() {
                   ✕
                 </button>
               </div>
-              <SensibilisationForm
+              <FormComponent
                 key={editingItem ? `edit-${editingItem.id}` : "new-sensib"}
                 editingItem={editingItem}
                 onSuccess={() => {
@@ -6337,7 +6339,7 @@ const THEME_PRESETS: Record<string, { risques: string[]; prevention: string[]; u
   }
 };
 
-function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () => void; editingItem?: Sensibilisation | null }) {
+function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () => void; editingItem: any }) {
   const [data, setData] = useState<Partial<Sensibilisation>>(() => {
     if (editingItem) {
       return {
