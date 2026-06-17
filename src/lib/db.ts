@@ -124,7 +124,7 @@ class DB {
           email,
           name: isDefaultSuper ? 'Ouzrirou Yahya' : name,
           role: isDefaultSuper ? 'SUPER_ADMIN' : 'HSE_AGENT',
-          active: true, // Auto active to guarantee immediate login, can be disabled by Admin
+          active: isDefaultSuper ? true : false, // Changed from true to false for enhanced HSE security
           site: isDefaultSuper ? 'TOUS' : assignedSite,
           createdAt: new Date().toISOString()
         };
@@ -218,6 +218,10 @@ class DB {
       'audit_schedules'
     ];
 
+    if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') {
+      collections.push('accounts');
+    }
+
     const siteFilteredCollections = [
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
@@ -269,7 +273,15 @@ class DB {
   }
 
   private notify() {
-    this.listeners.forEach(cb => cb());
+    setTimeout(() => {
+      this.listeners.forEach(cb => {
+        try {
+          cb();
+        } catch (e) {
+          console.error("Error in mock DB change listener callback:", e);
+        }
+      });
+    }, 0);
   }
 
   private initMocks() {
@@ -882,7 +894,7 @@ class DB {
         { id: 'Samedi', dayName: 'Samedi', site: 'PAS_DE_VISITE', note: 'Repos' },
         { id: 'Dimanche', dayName: 'Dimanche', site: 'PAS_DE_VISITE', note: 'Repos' }
       ];
-      this.save('audit_schedules', initialDays);
+      localStorage.setItem(this.prefix + 'audit_schedules', JSON.stringify(initialDays));
       return initialDays;
     }
     // ensure order from Monday to Sunday
@@ -1329,6 +1341,21 @@ class DB {
       handleFirestoreError(e, OperationType.UPDATE, `accounts/${uid}`);
       return false;
     }
+  }
+
+  async rejectAccount(uid: string): Promise<boolean> {
+    try {
+      const docRef = doc(firestore, "accounts", uid);
+      await deleteDoc(docRef);
+      return true;
+    } catch (e) {
+      handleFirestoreError(e, OperationType.DELETE, `accounts/${uid}`);
+      return false;
+    }
+  }
+
+  getAccountsLocal(): any[] {
+    return this.get<any>('accounts');
   }
 }
 

@@ -88,8 +88,9 @@ import {
 
 import { PDFDownloadLink } from "./components/PDFDownloadLink";
 import { db } from "./lib/db";
-import { auth } from "./lib/firebase";
+import { auth, db as firestore } from "./lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
+import { doc, onSnapshot, collection } from "firebase/firestore";
 import { LoginPage } from "./components/LoginPage";
 import {
   generateSensibilisationPDF,
@@ -259,6 +260,7 @@ export default function App() {
   const [isActionMenuOpen, setIsActionMenuOpen] = useState(false);
   const [auditsParent, setAuditsParent] = useState(db.getAudits());
   const [showNotifications, setShowNotifications] = useState(false);
+  const [pendingAccounts, setPendingAccounts] = useState<any[]>([]);
 
   // Custom onboarding and pending approval states
   const [onboardingNeeded, setOnboardingNeeded] = useState(false);
@@ -266,6 +268,8 @@ export default function App() {
   const [accountDetails, setAccountDetails] = useState<any>(null);
 
   useEffect(() => {
+    let unsubscribeAccountSnap: (() => void) | null = null;
+
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       setAuthLoading(true);
       setDeactivatedError(null);
@@ -273,6 +277,11 @@ export default function App() {
       setOnboardingNeeded(false);
       setPendingApproval(false);
       setAccountDetails(null);
+
+      if (unsubscribeAccountSnap) {
+        unsubscribeAccountSnap();
+        unsubscribeAccountSnap = null;
+      }
 
       if (firebaseUser) {
         setFbUser(firebaseUser);
@@ -289,49 +298,76 @@ export default function App() {
             );
             setUser(profile);
             db.setupRealtimeSync();
+            setAuthLoading(false);
           } else {
-            // Fetch account doc for normal users
-            const account = await db.getAccount(firebaseUser.uid);
-            if (!account || !account.fonction) {
-              // Complete profile needed
-              setOnboardingNeeded(true);
-              setUser(null as any);
-            } else {
-              setAccountDetails(account);
-              if (account.active === false) {
-                // Pending approval
-                setPendingApproval(true);
-                setUser(null as any);
+            // Listen in real-time to the normal user's account document
+            const accountRef = doc(firestore, 'accounts', firebaseUser.uid);
+            unsubscribeAccountSnap = onSnapshot(accountRef, (docSnap) => {
+              if (!docSnap.exists()) {
+                const isAlreadyOnboarded = localStorage.getItem('onboarded_' + firebaseUser.uid) === 'true';
+                if (isAlreadyOnboarded) {
+                  // User has completed onboarding, but their Firestore doc is missing => Rejected/Refused!
+                  setPendingApproval(true);
+                  setAccountDetails({ name: firebaseUser.displayName || 'Collaborateur', rejected: true });
+                  setUser(null as any);
+                } else {
+                  // Complete profile is field
+                  setOnboardingNeeded(true);
+                  setUser(null as any);
+                }
               } else {
-                // Approved - load user profile and set up session
-                const userProfile: UserProfile = {
-                  id: firebaseUser.uid,
-                  name: account.name,
-                  role: (account.role === 'SUPER_ADMIN' || account.role === 'ADMIN') ? 'ADMIN_HSE' : 'INSPECTEUR',
-                  site: account.site,
-                  avatar: '',
-                };
-                (userProfile as any).actualRole = account.role;
-                (userProfile as any).active = account.active;
-                (userProfile as any).email = account.email;
-                (userProfile as any).fonction = account.fonction || '';
+                const account = docSnap.data();
+                setAccountDetails(account);
                 
-                db.saveSessionDirectly(userProfile);
-                setUser(userProfile);
-                db.setupRealtimeSync();
+                if (account.active === false) {
+                  // Wait for approval
+                  setPendingApproval(true);
+                  setUser(null as any);
+                } else {
+                  // Account is active! Approve user and set up session
+                  const userProfile: UserProfile = {
+                    id: firebaseUser.uid,
+                    name: account.name,
+                    role: (account.role === 'SUPER_ADMIN' || account.role === 'ADMIN') ? 'ADMIN_HSE' : 'INSPECTEUR',
+                    site: account.site,
+                    avatar: '',
+                  };
+                  (userProfile as any).actualRole = account.role;
+                  (userProfile as any).active = account.active;
+                  (userProfile as any).email = account.email;
+                  (userProfile as any).fonction = account.fonction || '';
+                  
+                  db.saveSessionDirectly(userProfile);
+                  setUser(userProfile);
+                  db.setupRealtimeSync();
+                  setPendingApproval(false);
+                  setOnboardingNeeded(false);
+                }
               }
-            }
+              setAuthLoading(false);
+            }, (error) => {
+              console.error("Error listening to user doc", error);
+              setAuthError("Erreur de synchronisation profile: " + error.message);
+              setAuthLoading(false);
+            });
           }
         } catch (e: any) {
           setAuthError("Erreur d'authentification: " + e.message);
+          setAuthLoading(false);
         }
       } else {
         setFbUser(null);
         setUser(null as any);
+        setAuthLoading(false);
       }
-      setAuthLoading(false);
     });
-    return () => unsubscribe();
+
+    return () => {
+      unsubscribe();
+      if (unsubscribeAccountSnap) {
+        unsubscribeAccountSnap();
+      }
+    };
   }, []);
 
   const notifiedIds = useRef<Set<string>>(new Set());
@@ -349,6 +385,28 @@ export default function App() {
     db.onChange(() => {
       checkSync();
       setAuditsParent(db.getAudits());
+
+      // Update pending accounts for admin if logged in
+      const profile = db.getCurrentUser();
+      const userRole = (profile as any)?.actualRole;
+      if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') {
+        const localAccounts = db.getAccountsLocal();
+        const pending = localAccounts.filter((acc: any) => acc.active === false);
+        setPendingAccounts(pending);
+
+        // Push notification of the pending registration to admin
+        pending.forEach((acc: any) => {
+          if (!notifiedIds.current.has(acc.uid)) {
+            notifiedIds.current.add(acc.uid);
+            if (Notification.permission === "granted") {
+              new Notification("NOUVELLE INSCRIPTION EN ATTENTE", {
+                body: `${acc.name} (${acc.fonction}) - Site: ${acc.site}`,
+                icon: "/logo.png",
+              });
+            }
+          }
+        });
+      }
 
       // Check for new urgent items
       const anomalies = db.getAnomalies();
@@ -400,6 +458,8 @@ export default function App() {
 
   const pendingDeletions = auditsParent.filter((a) => a.deleteRequested);
   const pendingDeletionsCount = pendingDeletions.length;
+  const isUserAdmin = user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN");
+  const totalPendingNotifications = pendingDeletionsCount + (isUserAdmin ? pendingAccounts.length : 0);
 
   if (authLoading) {
     return (
@@ -421,6 +481,7 @@ export default function App() {
         onComplete={async (submittedDetails) => {
           setAuthLoading(true);
           try {
+            localStorage.setItem('onboarded_' + fbUser.uid, 'true');
             const acc = await db.registerNewAccount(
               fbUser.uid,
               fbUser.email || '',
@@ -432,6 +493,7 @@ export default function App() {
             setOnboardingNeeded(false);
             setPendingApproval(true);
           } catch (err: any) {
+            localStorage.removeItem('onboarded_' + fbUser.uid);
             setAuthError("Erreur d'enregistrement: " + err.message);
           } finally {
             setAuthLoading(false);
@@ -796,9 +858,9 @@ export default function App() {
               }`}
             >
               <Bell className="w-5 h-5" />
-              {pendingDeletionsCount > 0 && (
+              {totalPendingNotifications > 0 && (
                 <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-600 text-white rounded-full text-[9px] font-black flex items-center justify-center animate-pulse border-2 border-white">
-                  {pendingDeletionsCount}
+                  {totalPendingNotifications}
                 </span>
               )}
             </button>
@@ -1068,107 +1130,204 @@ export default function App() {
                   </div>
                 ) : (
                   <>
-                    <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                      Demandes de suppression de Visites de Terrain (
-                      {pendingDeletions.length})
-                    </h4>
+                    {/* Block 1: Demandes de création de compte en attente */}
+                    <div className="space-y-3 pb-6 border-b border-dashed border-slate-200">
+                      <div className="flex items-center justify-between">
+                        <h4 className="text-[10px] font-black uppercase tracking-widest text-[#E82127]">
+                          Demandes de création de compte ({pendingAccounts.length})
+                        </h4>
+                        <span className="text-[10.5px] font-black text-rose-600 bg-rose-50 px-2 py-0.5 rounded-lg border border-rose-100 font-mono">
+                          HSE SECURITY GATE
+                        </span>
+                      </div>
 
-                    {pendingDeletions.length === 0 ? (
-                      <div className="text-center py-12 space-y-4">
-                        <CheckCircle className="w-16 h-16 text-emerald-500 mx-auto" />
-                        <div>
-                          <h5 className="text-[13px] font-black uppercase">
-                            Prêt pour audit !
+                      {pendingAccounts.length === 0 ? (
+                        <div className="text-center py-6 border border-dashed rounded-[2rem] border-slate-200 bg-slate-50/50">
+                          <CheckCircle className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
+                          <h5 className="text-[11px] font-black uppercase text-slate-800">
+                            Aucune inscription en attente
                           </h5>
-                          <p
-                            className={`text-xs ${teslaMode ? "text-zinc-500" : "text-slate-400"} mt-1`}
-                          >
-                            Aucune demande de suppression en attente de
-                            validation.
+                          <p className={`text-[10px] ${teslaMode ? "text-zinc-500" : "text-slate-400"} mt-0.5`}>
+                            Tous les collaborateurs ont été approuvés par l'administration.
                           </p>
                         </div>
-                      </div>
-                    ) : (
-                      <div className="space-y-4">
-                        {pendingDeletions.map((audit) => (
-                          <div
-                            key={audit.id}
-                            className={`p-4 rounded-3xl border flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all ${
-                              teslaMode
-                                ? "bg-zinc-900 border-zinc-800"
-                                : "bg-slate-50 border-slate-100"
-                            }`}
-                          >
-                            <div className="space-y-1">
-                              <div className="flex items-center gap-2">
-                                <span className="text-[8px] font-black bg-red-100 text-red-600 px-2 py-0.5 rounded-md uppercase">
-                                  {audit.site}
-                                </span>
-                                {audit.secteur && (
-                                  <span className="text-[8px] font-black bg-slate-200 text-slate-700 px-2 py-0.5 rounded-md uppercase">
-                                    {audit.secteur}
+                      ) : (
+                        <div className="space-y-3 max-h-[250px] overflow-y-auto pr-1">
+                          {pendingAccounts.map((account) => (
+                            <div
+                              key={account.uid}
+                              className={`p-4 rounded-3xl border flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all ${
+                                teslaMode
+                                  ? "bg-zinc-900 border-zinc-800"
+                                  : "bg-slate-50 border-slate-100"
+                              }`}
+                            >
+                              <div className="space-y-1">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[8px] font-black bg-blue-100 text-blue-800 px-2 py-0.5 rounded-md uppercase">
+                                    {account.site}
                                   </span>
+                                  <span className="text-[8px] font-black bg-purple-100 text-purple-700 px-2 py-0.5 rounded-md uppercase">
+                                    {account.role || 'HSE_AGENT'}
+                                  </span>
+                                </div>
+                                <h5 className="text-[12px] font-black text-slate-950">
+                                  {account.name}
+                                </h5>
+                                <p className="text-[10px] text-slate-500 font-medium font-sans">
+                                  Email: <span className="font-mono font-medium">{account.email}</span>
+                                </p>
+                                <p className="text-[10px] text-slate-500 font-medium">
+                                  Fonction HSE: <strong className="text-slate-700">{account.fonction}</strong>
+                                </p>
+                                {account.createdAt && (
+                                  <p className="text-[9px] text-slate-400 font-medium">
+                                    Inscrit le : {new Date(account.createdAt).toLocaleDateString()}
+                                  </p>
                                 )}
                               </div>
-                              <h5 className="text-[11px] font-black text-slate-900">
-                                SMI Visite - Chantier {audit.chantier || "N/A"}
-                              </h5>
-                              <p className="text-[10px] text-slate-500">
-                                Créé par: **{audit.auditeur}** (
-                                {new Date(audit.date).toLocaleDateString()})
-                              </p>
-                              <p className="text-[10px] text-amber-700 font-bold bg-amber-50 px-2 py-1 rounded-xl inline-block mt-1">
-                                Demandeur suppression: **
-                                {audit.deleteRequestedBy || "Animateur"}**
-                              </p>
-                            </div>
 
-                            <div className="flex gap-2 shrink-0 self-end md:self-center">
-                              <button
-                                onClick={async () => {
-                                  if (
-                                    confirm(
-                                      "Voulez-vous rejeter et conserver cette visite de terrain ?",
-                                    )
-                                  ) {
-                                    await db.updateAudit(audit.id, {
-                                      deleteRequested: false,
-                                    });
-                                    triggerSuccess(
-                                      "Demande de suppression rejetée.",
-                                    );
-                                  }
-                                }}
-                                className={`px-4 py-2 text-[9px] font-black uppercase tracking-wider rounded-xl border transition-all cursor-pointer ${
-                                  teslaMode
-                                    ? "bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-300"
-                                    : "bg-white hover:bg-slate-100 border-slate-200 text-slate-600"
-                                }`}
-                              >
-                                Conserver (Refuser)
-                              </button>
-                              <button
-                                onClick={async () => {
-                                  if (
-                                    confirm(
-                                      "Voulez-vous valider la suppression ? Cette visite sera envoyée vers la Corbeille HSE.",
-                                    )
-                                  ) {
-                                    await db.deleteAudit(audit.id, user.name);
-                                    triggerSuccess(
-                                      "Visite déplacée vers la Corbeille HSE.",
-                                    );
-                                  }
-                                }}
-                                className="px-4 py-2 text-[9px] font-black uppercase tracking-wider rounded-xl bg-red-600 hover:bg-red-700 text-white transition-all cursor-pointer animate-pulse"
-                              >
-                                Valider
-                              </button>
+                              <div className="flex gap-2 shrink-0 self-end md:self-center">
+                                <button
+                                  onClick={async () => {
+                                    if (confirm(`Voulez-vous rejeter et supprimer définitivement la demande de création de compte de ${account.name} ?`)) {
+                                      await db.rejectAccount(account.uid);
+                                      triggerSuccess(`Demande de ${account.name} rejetée.`);
+                                      const localAccounts = db.getAccountsLocal();
+                                      setPendingAccounts(localAccounts.filter((acc: any) => acc.active === false));
+                                    }
+                                  }}
+                                  className={`px-3 py-2 text-[9px] font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer border ${
+                                    teslaMode
+                                      ? "bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-300"
+                                      : "bg-white hover:bg-rose-50 border-rose-200 text-rose-600 hover:text-rose-700"
+                                  }`}
+                                >
+                                  Refuser
+                                </button>
+                                <button
+                                  onClick={async () => {
+                                    if (confirm(`Voulez-vous approuver le compte de ${account.name} ?`)) {
+                                      await db.updateAccount(account.uid, 'active', true);
+                                      triggerSuccess(`Compte de ${account.name} activé avec succès.`);
+                                      const localAccounts = db.getAccountsLocal();
+                                      setPendingAccounts(localAccounts.filter((acc: any) => acc.active === false));
+                                    }
+                                  }}
+                                  className="px-3 py-2 text-[9px] font-black uppercase tracking-wider rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition-all cursor-pointer shadow-sm"
+                                >
+                                  Approuver
+                                </button>
+                              </div>
                             </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Block 2: Demandes de suppression de Visites de Terrain */}
+                    <div className="space-y-3 pt-4">
+                      <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                        Demandes de suppression de Visites de Terrain ({pendingDeletions.length})
+                      </h4>
+
+                      {pendingDeletions.length === 0 ? (
+                        <div className="text-center py-12 space-y-4">
+                          <CheckCircle className="w-16 h-16 text-emerald-500 mx-auto" />
+                          <div>
+                            <h5 className="text-[13px] font-black uppercase">
+                              Prêt pour audit !
+                            </h5>
+                            <p
+                              className={`text-xs ${teslaMode ? "text-zinc-500" : "text-slate-400"} mt-1`}
+                            >
+                              Aucune demande de suppression en attente de
+                              validation.
+                            </p>
                           </div>
-                        ))}
-                      </div>
-                    )}
+                        </div>
+                      ) : (
+                        <div className="space-y-4">
+                          {pendingDeletions.map((audit) => (
+                            <div
+                              key={audit.id}
+                              className={`p-4 rounded-3xl border flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all ${
+                                teslaMode
+                                  ? "bg-zinc-900 border-zinc-800"
+                                  : "bg-slate-50 border-slate-100"
+                              }`}
+                            >
+                              <div className="space-y-1">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[8px] font-black bg-red-100 text-red-600 px-2 py-0.5 rounded-md uppercase">
+                                    {audit.site}
+                                  </span>
+                                  {audit.secteur && (
+                                    <span className="text-[8px] font-black bg-slate-200 text-slate-700 px-2 py-0.5 rounded-md uppercase">
+                                      {audit.secteur}
+                                    </span>
+                                  )}
+                                </div>
+                                <h5 className="text-[11px] font-black text-slate-900">
+                                  SMI Visite - Chantier {audit.chantier || "N/A"}
+                                </h5>
+                                <p className="text-[10px] text-slate-500">
+                                  Créé par: **{audit.auditeur}** (
+                                  {new Date(audit.date).toLocaleDateString()})
+                                </p>
+                                <p className="text-[10px] text-amber-700 font-bold bg-amber-50 px-2 py-1 rounded-xl inline-block mt-1 font-sans">
+                                  Demandeur suppression: **
+                                  {audit.deleteRequestedBy || "Animateur"}**
+                                </p>
+                              </div>
+
+                              <div className="flex gap-2 shrink-0 self-end md:self-center">
+                                <button
+                                  onClick={async () => {
+                                    if (
+                                      confirm(
+                                        "Voulez-vous rejeter et conserver cette visite de terrain ?",
+                                      )
+                                    ) {
+                                      await db.updateAudit(audit.id, {
+                                        deleteRequested: false,
+                                      });
+                                      triggerSuccess(
+                                        "Demande de suppression rejetée.",
+                                      );
+                                    }
+                                  }}
+                                  className={`px-4 py-2 text-[9px] font-black uppercase tracking-wider rounded-xl border transition-all cursor-pointer ${
+                                    teslaMode
+                                      ? "bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-300"
+                                      : "bg-white hover:bg-slate-100 border-slate-200 text-slate-600"
+                                  }`}
+                                >
+                                  Conserver (Refuser)
+                                </button>
+                                <button
+                                  onClick={async () => {
+                                    if (
+                                      confirm(
+                                        "Voulez-vous valider la suppression ? Cette visite sera envoyée vers la Corbeille HSE.",
+                                      )
+                                    ) {
+                                      await db.deleteAudit(audit.id, user.name);
+                                      triggerSuccess(
+                                        "Visite déplacée vers la Corbeille HSE.",
+                                      );
+                                    }
+                                  }}
+                                  className="px-4 py-2 text-[9px] font-black uppercase tracking-wider rounded-xl bg-red-600 hover:bg-red-700 text-white transition-all cursor-pointer animate-pulse"
+                                >
+                                  Valider
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </>
                 )}
               </div>
@@ -4719,6 +4878,8 @@ function SettingsModule({
   const [accounts, setAccounts] = useState<any[]>([]);
   const [accountsLoading, setAccountsLoading] = useState(true);
 
+  const [activeTab, setActiveTab] = useState<"PROFIL" | "ACCES" | "HEURES" | "CHANTIERS" | "MESSAGERIE">("PROFIL");
+
   const loadAccounts = async () => {
     setAccountsLoading(true);
     const list = await db.getAccounts();
@@ -4727,18 +4888,43 @@ function SettingsModule({
   };
 
   const handleUpdateAccount = async (uid: string, field: string, value: any) => {
-    const success = await db.updateAccount(uid, field, value);
+    let success = false;
+    if (field === "active") {
+      success = await db.updateAccount(uid, "active", value);
+      if (success) {
+        // Enregistrer la désactivation ou l'activation manuelle pour distinguer de l'attente initiale
+        await db.updateAccount(uid, "deactivatedManually", !value);
+      }
+    } else {
+      success = await db.updateAccount(uid, field, value);
+    }
+
     if (success) {
       db.logAuditEvent(`MODIFICATION_COMPTE_${field.toUpperCase()}`, `${uid}: ${value}`);
       if (onSuccess) onSuccess("Compte mis à jour !");
-      loadAccounts();
     } else {
       alert("Erreur lors de la mise à jour");
     }
   };
 
   useEffect(() => {
-    loadAccounts();
+    setAccountsLoading(true);
+    const unsubscribe = onSnapshot(
+      collection(firestore, "accounts"),
+      (snapshot) => {
+        const list: any[] = [];
+        snapshot.forEach((doc) => {
+          list.push({ uid: doc.id, ...doc.data() });
+        });
+        setAccounts(list);
+        setAccountsLoading(false);
+      },
+      (error) => {
+        console.error("Error setting up dynamic accounts listener:", error);
+        setAccountsLoading(false);
+      }
+    );
+    return () => unsubscribe();
   }, []);
 
   const [stats, setStats] = useState<StatsHeures[]>(db.getStatsHeures());
@@ -4948,6 +5134,32 @@ function SettingsModule({
     await generateMonthlyHSEReport(monthToLock, data);
   };
 
+  const pendingCount = accounts.filter(
+    (acc) =>
+      acc.active === false &&
+      acc.email !== "yahyaouzrirou@gmail.com" &&
+      !acc.deactivatedManually
+  ).length;
+
+  const pendingActivation = accounts.filter(
+    (acc) =>
+      acc.active === false &&
+      acc.email !== "yahyaouzrirou@gmail.com" &&
+      !acc.deactivatedManually
+  );
+
+  const deactivatedAccounts = accounts.filter(
+    (acc) =>
+      acc.active === false &&
+      acc.email !== "yahyaouzrirou@gmail.com" &&
+      acc.deactivatedManually === true
+  );
+
+  const activeAccounts = accounts.filter(
+    (acc) =>
+      acc.active === true || acc.email === "yahyaouzrirou@gmail.com"
+  );
+
   return (
     <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
       <div className="flex items-center gap-3">
@@ -4959,679 +5171,933 @@ function SettingsModule({
         </h2>
       </div>
 
-      <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
-        <div className="flex items-center justify-between">
-          <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
-            <User className="w-3 h-3 text-hydro" /> Mon Profil Expert
-          </h3>
-          <button
-            onClick={() => db.login()}
-            className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-xl text-[9px] font-black text-slate-600 hover:bg-slate-50 transition-all shadow-sm"
-          >
-            <img
-              src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
-              alt=""
-              className="w-3 h-3"
-            />
-            AUTHENTIFICATION GOOGLE
-          </button>
-        </div>
-        <div className="flex items-center gap-6">
-          <div className="w-16 h-16 bg-slate-900 text-hydro rounded-2xl flex items-center justify-center text-xl font-black shadow-xl">
-            {name
-              .split(" ")
-              .map((n) => n[0])
-              .join("")}
-          </div>
-          <div className="flex-1 space-y-4">
-            <div className="space-y-1">
-              <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
-                Nom complet
-              </label>
-              <input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full bg-slate-50 border-transparent rounded-xl px-4 py-3 text-xs font-black"
-                placeholder="NOM COMPLET"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
-                Rôle HSE
-              </label>
-              <select
-                value={role}
-                onChange={(e) => setRole(e.target.value as any)}
-                className="w-full bg-slate-50 border-transparent rounded-xl px-4 py-3 text-[10px] font-black uppercase"
-              >
-                <option value="ADMIN_HSE">
-                  ADMINISTRATEUR HSE (YAHYA OUZRIROU)
-                </option>
-                <option value="CHEF_SITE">CHEF DE SITE</option>
-                <option value="INSPECTEUR">ANIMATEUR HSE / INSPECTEUR</option>
-              </select>
-            </div>
-            <div className="space-y-1">
-              <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
-                Affectation Site
-              </label>
-              <select
-                value={site}
-                onChange={(e) => setSite(e.target.value as any)}
-                className="w-full bg-slate-50 border-transparent rounded-xl px-4 py-3 text-[10px] font-black uppercase"
-              >
-                <option value="TOUS">TOUS LES SITES</option>
-                {SITES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </div>
+      {/* Sub-tabs bar - Scrollable and responsive */}
+      <div 
+        className="flex gap-2 overflow-x-auto pb-1 scrollbar-none" 
+        style={{ WebkitOverflowScrolling: "touch" }}
+      >
+        <button
+          onClick={() => setActiveTab("PROFIL")}
+          className={`flex items-center gap-2 px-5 py-3.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
+            activeTab === "PROFIL"
+              ? "bg-slate-900 border-slate-900 text-white shadow-md shadow-slate-950/20"
+              : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
+          }`}
+        >
+          <User className="w-4 h-4" />
+          MON PROFIL
+        </button>
+
+        <button
+          onClick={() => setActiveTab("ACCES")}
+          className={`flex items-center gap-2 px-5 py-3.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
+            activeTab === "ACCES"
+              ? "bg-slate-900 border-slate-900 text-white shadow-md shadow-slate-950/20"
+              : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
+          }`}
+        >
+          <Users className="w-4 h-4" />
+          GESTION DES ACCÈS {pendingCount > 0 ? `(${pendingCount})` : ""}
+        </button>
+
+        <button
+          onClick={() => setActiveTab("HEURES")}
+          className={`flex items-center gap-2 px-5 py-3.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
+            activeTab === "HEURES"
+              ? "bg-slate-900 border-slate-900 text-white shadow-md shadow-slate-950/20"
+              : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
+          }`}
+        >
+          <Clock className="w-4 h-4" />
+          HEURES & CLÔTURES
+        </button>
+
+        <button
+          onClick={() => setActiveTab("CHANTIERS")}
+          className={`flex items-center gap-2 px-5 py-3.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
+            activeTab === "CHANTIERS"
+              ? "bg-slate-900 border-slate-900 text-white shadow-md shadow-slate-950/20"
+              : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
+          }`}
+        >
+          <Settings className="w-4 h-4" />
+          CONFIGURATION CHANTIERS
+        </button>
+
+        <button
+          onClick={() => setActiveTab("MESSAGERIE")}
+          className={`flex items-center gap-2 px-5 py-3.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
+            activeTab === "MESSAGERIE"
+              ? "bg-slate-900 border-slate-900 text-white shadow-md shadow-slate-950/20"
+              : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
+          }`}
+        >
+          <MessageSquare className="w-4 h-4" />
+          MESSAGERIE OFFICIELLE
+        </button>
+      </div>
+
+      {/* Tab 1: Mon Profil */}
+      {activeTab === "PROFIL" && (
+        <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
+          <div className="flex items-center justify-between">
+            <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+              <User className="w-3 h-3 text-hydro" /> Mon Profil Expert
+            </h3>
             <button
-              onClick={() => {
-                setUser({ ...user, name, role, site: site as any });
-                if (onSuccess)
-                  onSuccess("Profil mis à jour : " + name + " (" + role + ")");
-              }}
-              className="w-full py-2.5 bg-hydro hover:bg-slate-800 text-white text-[9px] font-black uppercase tracking-widest rounded-xl transition-all cursor-pointer"
+              onClick={() => db.login()}
+              className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-xl text-[9px] font-black text-slate-600 hover:bg-slate-50 transition-all shadow-sm"
             >
-              Mettre à jour le profil
+              <img
+                src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
+                alt=""
+                className="w-3 h-3"
+              />
+              AUTHENTIFICATION GOOGLE
             </button>
           </div>
-        </div>
-      </div>
-
-      {/* Dynamic Account Management Section */}
-      <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
-        <div className="flex items-center justify-between border-b pb-4">
-          <div className="flex items-center gap-2">
-            <Users className="w-4 h-4 text-hydro" />
-            <h3 className="text-sm font-black text-slate-800 uppercase tracking-tight">
-              Gestion de Comptes Souterrains & Rôles
-            </h3>
-          </div>
-          <button
-            onClick={loadAccounts}
-            disabled={accountsLoading}
-            className="px-3 py-1.5 bg-slate-100 font-mono text-[9px] text-slate-600 rounded-lg font-bold hover:bg-slate-200 uppercase cursor-pointer"
-          >
-            {accountsLoading ? "Chargement..." : "Rafraîchir"}
-          </button>
-        </div>
-
-        {accountsLoading ? (
-          <div className="py-8 text-center text-xs text-slate-400">
-            Chargement des comptes utilisateurs depuis Firestore...
-          </div>
-        ) : (
-          <div className="divide-y divide-slate-100">
-            {accounts.map((acc: any) => (
-              <div key={acc.uid} className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-black text-slate-800">{acc.name}</span>
-                    <span className={`px-2 py-0.5 rounded-full text-[8px] font-bold font-mono tracking-wider ${acc.active ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}`}>
-                      {acc.active ? "COMPTE ACTIF" : "DÉSACTIVÉ"}
-                    </span>
-                  </div>
-                  {acc.fonction && (
-                    <div className="text-[9px] font-black uppercase text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md inline-block border border-amber-250/30">
-                      {acc.fonction}
-                    </div>
-                  )}
-                  <p className="text-[10px] text-slate-400 italic">{acc.email}</p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-4">
-                  {/* Site assigned */}
-                  <div className="space-y-1">
-                    <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Site Minier</span>
-                    <select
-                      value={acc.site}
-                      disabled={acc.email === 'yahyaouzrirou@gmail.com'}
-                      onChange={(e) => handleUpdateAccount(acc.uid, "site", e.target.value)}
-                      className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
-                    >
-                      <option value="TOUS">TOUS LES SITES</option>
-                      <option value="SMI">SMI</option>
-                      <option value="BOU-AZZER">BOU-AZZER</option>
-                      <option value="KOUDIA">KOUDIA</option>
-                      <option value="OUANSIMI">OUANSIMI</option>
-                      <option value="OUMEJRANE">OUMEJRANE</option>
-                    </select>
-                  </div>
-
-                  {/* Role assigned (SUPER_ADMIN, ADMIN, HSE_AGENT) */}
-                  <div className="space-y-1">
-                    <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Privilèges</span>
-                    <select
-                      value={acc.role}
-                      disabled={acc.email === 'yahyaouzrirou@gmail.com'}
-                      onChange={(e) => handleUpdateAccount(acc.uid, "role", e.target.value)}
-                      className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
-                    >
-                      <option value="SUPER_ADMIN">SUPER_ADMIN</option>
-                      <option value="ADMIN">ADMIN</option>
-                      <option value="HSE_AGENT">HSE_AGENT</option>
-                    </select>
-                  </div>
-
-                  {/* Activation Toggle (active: true/false) */}
-                  <div className="space-y-1">
-                    <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Activation</span>
-                    <button
-                      type="button"
-                      disabled={acc.email === 'yahyaouzrirou@gmail.com'}
-                      onClick={() => handleUpdateAccount(acc.uid, "active", !acc.active)}
-                      className={`px-3 py-1 text-[9px] font-bold rounded-lg uppercase cursor-pointer ${acc.active ? "bg-red-50 text-red-600 hover:bg-red-100" : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100"}`}
-                    >
-                      {acc.active ? "Désactiver" : "Activer"}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
-        <div className="flex items-center justify-between">
-          <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
-            <Clock className="w-3 h-3 text-orange-500" /> Saisie des Heures &
-            Clôture
-          </h3>
-          <input
-            type="month"
-            value={monthToLock}
-            onChange={(e) => setMonthToLock(e.target.value)}
-            className="bg-slate-50 border-transparent rounded-lg px-3 py-1.5 text-[9px] font-black"
-          />
-        </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          {SITES.map((s) => (
-            <div key={s} className="p-3 bg-slate-50 rounded-xl space-y-1">
-              <p className="text-[8px] font-black text-slate-400 uppercase">
-                {s}
-              </p>
-              <input
-                type="number"
-                placeholder="H. Travail"
-                className="w-full bg-white border border-slate-100 rounded-lg px-3 py-2 text-[10px] font-black"
-                value={siteHours[s] || 0}
-                onChange={(e) =>
-                  setSiteHours({
-                    ...siteHours,
-                    [s]: parseInt(e.target.value) || 0,
-                  })
-                }
-              />
+          <div className="flex items-center gap-6">
+            <div className="w-16 h-16 bg-slate-900 text-hydro rounded-2xl flex items-center justify-center text-xl font-black shadow-xl shrink-0">
+              {name
+                .split(" ")
+                .map((n) => n[0])
+                .join("")}
             </div>
-          ))}
-        </div>
-
-        <div className="flex gap-2 pt-2">
-          <button
-            onClick={saveHours}
-            className="flex-1 py-4 bg-slate-800 text-white text-[9px] font-black uppercase tracking-widest rounded-2xl flex items-center justify-center gap-2"
-          >
-            <ClipboardCheck className="w-4 h-4" /> Sauver Heures
-          </button>
-          <button
-            onClick={handleLock}
-            disabled={db.isMonthLocked(monthToLock + "-01")}
-            className={`flex-1 py-4 border-2 text-[9px] font-black uppercase tracking-widest rounded-2xl flex items-center justify-center gap-2 transition-all ${
-              db.isMonthLocked(monthToLock + "-01")
-                ? "border-emerald-100 bg-emerald-50 text-emerald-500"
-                : "border-slate-100 bg-white text-slate-400 hover:border-mines hover:text-mines"
-            }`}
-          >
-            <ShieldCheck className="w-4 h-4" />{" "}
-            {db.isMonthLocked(monthToLock + "-01")
-              ? "MOIS CLÔTURÉ"
-              : "CLÔTURER MOIS"}
-          </button>
-        </div>
-      </div>
-
-      {/* Dynamic tracking list for entered hours & locked status */}
-      <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-50 pb-4">
-          <div className="space-y-1">
-            <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
-              <ClipboardCheck className="w-3.5 h-3.5 text-mines" /> Historique des Saisies & Clôtures
-            </h3>
-            <p className="text-xs font-black text-slate-800 uppercase tracking-tight">
-              Consulter, filtrer et gérer les heures de travail par chantier
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {/* Filter by Site */}
-            <select
-              value={hoursFilterSite}
-              onChange={(e) => setHoursFilterSite(e.target.value)}
-              className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[9px] font-black uppercase text-slate-700 outline-none"
-            >
-              <option value="TOUS">CHANTIER: TOUS</option>
-              {SITES.map(s => <option key={s} value={s}>{s}</option>)}
-            </select>
-
-            {/* Filter by Year */}
-            <select
-              value={hoursFilterYear}
-              onChange={(e) => setHoursFilterYear(e.target.value)}
-              className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[9px] font-black uppercase text-slate-700 outline-none"
-            >
-              <option value="TOUS">ANNÉE: TOUTES</option>
-              <option value="2026">2026</option>
-              <option value="2025">2025</option>
-              <option value="2024">2024</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto rounded-2xl border border-slate-100">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-100">
-                <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider">Chantier</th>
-                <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider">Période</th>
-                <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider">Heures de Travail</th>
-                <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider">Statut Clôture</th>
-                {user.role === 'ADMIN_HSE' && <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider text-right">Actions</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {stats.filter(s => {
-                const sSite = hoursFilterSite === 'TOUS' || s.site === hoursFilterSite;
-                const sYear = hoursFilterYear === 'TOUS' || s.periode.startsWith(hoursFilterYear);
-                return sSite && sYear;
-              }).sort((a,b) => b.periode.localeCompare(a.periode) || a.site.localeCompare(b.site))
-              .map((st) => {
-                const isLocked = locked.some(l => l.periode === st.periode);
-                return (
-                  <tr key={st.id} className="border-b border-slate-50 hover:bg-slate-50/50 transition-colors">
-                    <td className="py-3 px-4 text-xs font-black text-slate-900">{st.site}</td>
-                    <td className="py-3 px-4 text-xs font-medium text-slate-600 font-mono">{st.periode}</td>
-                    <td className="py-3 px-4 text-xs font-black text-slate-800">{st.heures.toLocaleString()} h</td>
-                    <td className="py-3 px-4">
-                      {isLocked ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-600 text-[8px] font-black uppercase tracking-wider">
-                          <CheckCircle className="w-3 h-3" /> Clôturé
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-orange-50 text-orange-600 text-[8px] font-black uppercase tracking-wider">
-                          <Clock className="w-3 h-3" /> Disponible
-                        </span>
-                      )}
-                    </td>
-                    {user.role === 'ADMIN_HSE' && (
-                      <td className="py-3 px-4 text-right">
-                        <button
-                          disabled={isLocked}
-                          onClick={async () => {
-                            if (window.confirm(`Voulez-vous supprimer l'enregistrement des heures de ${st.site} pour ${st.periode} ?`)) {
-                              await db.deleteStatsHeure(st.id);
-                              refresh();
-                              if (onSuccess) onSuccess("Enregistrement d'heures supprimé.");
-                            }
-                          }}
-                          className={`p-1.5 rounded-lg border transition-all ${
-                            isLocked 
-                              ? 'border-slate-100 text-slate-200 cursor-not-allowed' 
-                              : 'border-rose-150 text-rose-555 hover:bg-rose-50 border-rose-200'
-                          }`}
-                          title={isLocked ? "Verrouillé car le mois est clôturé" : "Supprimer"}
-                        >
-                          <Trash2 className="w-3.5 h-3.5 text-rose-500" />
-                        </button>
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-              {stats.filter(s => {
-                const sSite = hoursFilterSite === 'TOUS' || s.site === hoursFilterSite;
-                const sYear = hoursFilterYear === 'TOUS' || s.periode.startsWith(hoursFilterYear);
-                return sSite && sYear;
-              }).length === 0 && (
-                <tr>
-                  <td colSpan={user.role === 'ADMIN_HSE' ? 5 : 4} className="py-8 text-center text-[10px] text-slate-400 font-bold uppercase italic">
-                    Aucune saisie d'heures trouvée pour les filtres sélectionnés
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Dynamic Sectors and Checklists Config Panel */}
-      <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-8">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-50 pb-5">
-          <div className="space-y-1">
-            <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
-              <Settings className="w-3.5 h-3.5 text-mines" /> Paramétrage des
-              Visites de Terrains
-            </h3>
-            <p className="text-xs font-black text-slate-800 uppercase tracking-tight">
-              Zones de travail & Points de contrôle critiques
-            </p>
-          </div>
-
-          {/* Site tabs selector */}
-          <div className="flex flex-wrap gap-1 bg-slate-50 p-1.5 rounded-2xl border border-slate-100">
-            {SITES.map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => setConfigSite(s)}
-                className={`px-4 py-2 text-[9px] font-black uppercase tracking-wider rounded-xl transition ${
-                  configSite === s
-                    ? "bg-slate-900 text-white shadow-sm"
-                    : "text-slate-500 hover:text-slate-900 hover:bg-slate-200/50"
-                }`}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Secteurs (Zones) Area */}
-        <div className="space-y-4">
-          <h4 className="text-[10px] font-black text-mines uppercase tracking-wider flex items-center gap-2 px-1">
-            <MapPin className="w-3 h-3" /> Secteurs de la Mine ({configSite})
-          </h4>
-
-          <div className="flex flex-wrap gap-2">
-            {currentConfig.secteurs.map((sec, idx) => (
-              <span
-                key={idx}
-                className="inline-flex items-center gap-2 px-3 py-1.5 bg-slate-100 text-slate-700 rounded-xl text-[10px] font-bold uppercase transition hover:bg-rose-50 hover:text-rose-600 cursor-pointer group"
-                onClick={() => handleDeleteSector(sec)}
-                title="Cliquer pour supprimer"
-              >
-                {sec}
-                <Trash2 className="w-3.5 h-3.5 text-slate-400 group-hover:text-rose-500" />
-              </span>
-            ))}
-            {currentConfig.secteurs.length === 0 && (
-              <p className="text-[10px] text-slate-400 font-bold uppercase italic p-1">
-                Aucun secteur configuré pour ce chantier
-              </p>
-            )}
-          </div>
-
-          <div className="flex gap-2 max-w-md pt-1">
-            <input
-              type="text"
-              placeholder="Ex: IMITER 2, IMITER EST..."
-              value={newSector}
-              onChange={(e) => setNewSector(e.target.value)}
-              className="flex-1 bg-slate-50 border border-slate-150 rounded-xl px-4 py-2.5 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-mines text-slate-800"
-            />
-            <button
-              onClick={handleAddSector}
-              className="px-4 py-2.5 bg-slate-800 text-white text-[9px] font-black uppercase tracking-wider rounded-xl flex items-center gap-1.5 hover:bg-slate-900 active:scale-95 transition"
-            >
-              <Plus className="w-3.5 h-3.5" /> Ajouter
-            </button>
-          </div>
-        </div>
-
-        {/* Checklists Area */}
-        <div className="space-y-6 pt-4 border-t border-slate-50">
-          <h4 className="text-[10px] font-black text-mines uppercase tracking-wider flex items-center gap-2 px-1">
-            <CheckCircle className="w-3 h-3" /> Grille de Contrôle ({configSite}
-            )
-          </h4>
-
-          {/* Checklist Items list inline-editable */}
-          <div className="space-y-4">
-            {/* Group checklist by categories */}
-            {[
-              "Aérage & Environnement",
-              "Génie Minier & Soutènement",
-              "Matériels & Équipements de Sécurité",
-              "Risques Généraux",
-            ].map((cat) => {
-              const catItems = currentConfig.checklist.filter(
-                (item) => item.category === cat,
-              );
-              return (
-                <div
-                  key={cat}
-                  className="space-y-2 bg-slate-50/70 p-4 rounded-3xl border border-slate-100"
-                >
-                  <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest pl-1">
-                    {cat}
-                  </p>
-
-                  <div className="space-y-2">
-                    {catItems.map((item) => (
-                      <div
-                        key={item.id}
-                        className="bg-white p-3 rounded-2xl border border-slate-150 flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
-                      >
-                        {/* Point Label */}
-                        <div className="flex-1 min-w-[200px]">
-                          <input
-                            type="text"
-                            value={item.label}
-                            onChange={(e) =>
-                              handleUpdateChecklistItem(
-                                item.id,
-                                "label",
-                                e.target.value,
-                              )
-                            }
-                            className="w-full bg-transparent border-b border-transparent hover:border-slate-200 focus:border-slate-400 focus:outline-none text-xs font-black text-slate-800 uppercase"
-                          />
-                        </div>
-
-                        {/* Default comments */}
-                        <div className="flex flex-col sm:flex-row gap-2">
-                          <div className="flex items-center gap-1 bg-emerald-50 px-2.5 py-1 rounded-xl">
-                            <span className="text-[8px] font-black text-emerald-600 uppercase">
-                              OUI:
-                            </span>
-                            <input
-                              type="text"
-                              value={item.conformeDefault}
-                              onChange={(e) =>
-                                handleUpdateChecklistItem(
-                                  item.id,
-                                  "conformeDefault",
-                                  e.target.value,
-                                )
-                              }
-                              className="bg-transparent border-0 focus:ring-0 p-0 text-[10px] font-bold text-emerald-800 w-28 placeholder-emerald-400/60"
-                              placeholder="Conforme"
-                            />
-                          </div>
-
-                          <div className="flex items-center gap-1 bg-red-50 px-2.5 py-1 rounded-xl">
-                            <span className="text-[8px] font-black text-red-600 uppercase">
-                              NON:
-                            </span>
-                            <input
-                              type="text"
-                              value={item.ecartDefault}
-                              onChange={(e) =>
-                                handleUpdateChecklistItem(
-                                  item.id,
-                                  "ecartDefault",
-                                  e.target.value,
-                                )
-                              }
-                              className="bg-transparent border-0 focus:ring-0 p-0 text-[10px] font-bold text-red-800 w-28 placeholder-red-400/60"
-                              placeholder="Écart"
-                            />
-                          </div>
-                        </div>
-
-                        {/* Actions */}
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteChecklistItem(item.id)}
-                          className="p-2 text-slate-400 hover:text-red-600 transition self-center"
-                          title="Supprimer ce point"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                    {catItems.length === 0 && (
-                      <p className="text-[9px] text-slate-400 italic pl-1">
-                        Aucun point de contrôle pour cette catégorie
-                      </p>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Form to add point */}
-          <div className="bg-slate-50/70 p-5 rounded-[2rem] border border-slate-100 space-y-4">
-            <p className="text-[9px] font-black text-slate-500 uppercase tracking-wider">
-              Ajouter un nouveau point de contrôle
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="flex-1 space-y-4">
               <div className="space-y-1">
-                <label className="text-[8px] font-black text-slate-400 uppercase pl-1">
-                  Libellé / Point de contrôle
+                <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
+                  Nom complet
                 </label>
                 <input
-                  type="text"
-                  placeholder="Ex: Carré four boulonné"
-                  value={newItemLabel}
-                  onChange={(e) => setNewItemLabel(e.target.value)}
-                  className="w-full bg-white border border-slate-150 rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full bg-slate-50 border-transparent rounded-xl px-4 py-3 text-xs font-black"
+                  placeholder="NOM COMPLET"
                 />
               </div>
-
               <div className="space-y-1">
-                <label className="text-[8px] font-black text-slate-400 uppercase pl-1">
-                  Catégorie
+                <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
+                  Rôle HSE
                 </label>
                 <select
-                  value={newItemCategory}
-                  onChange={(e) => setNewItemCategory(e.target.value)}
-                  className="w-full bg-white border border-slate-150 rounded-xl px-3.5 py-2 text-xs font-black uppercase"
+                  value={role}
+                  onChange={(e) => setRole(e.target.value as any)}
+                  className="w-full bg-slate-50 border-transparent rounded-xl px-4 py-3 text-[10px] font-black uppercase"
                 >
-                  <option value="Aérage & Environnement">
-                    Aérage & Environnement
+                  <option value="ADMIN_HSE">
+                    ADMINISTRATEUR HSE (YAHYA OUZRIROU)
                   </option>
-                  <option value="Génie Minier & Soutènement">
-                    Génie Minier & Soutènement
-                  </option>
-                  <option value="Matériels & Équipements de Sécurité">
-                    Matériels & Équipements de Sécurité
-                  </option>
-                  <option value="Risques Généraux">Risques Généraux</option>
+                  <option value="CHEF_SITE">CHEF DE SITE</option>
+                  <option value="INSPECTEUR">ANIMATEUR HSE / INSPECTEUR</option>
                 </select>
               </div>
-
               <div className="space-y-1">
-                <label className="text-[8px] font-black text-emerald-600 uppercase pl-1">
-                  Texte automatique si OUI (Conforme)
+                <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
+                  Affectation Site
                 </label>
-                <input
-                  type="text"
-                  placeholder="Ex: Boulonné"
-                  value={newItemConforme}
-                  onChange={(e) => setNewItemConforme(e.target.value)}
-                  className="w-full bg-white border border-slate-150 rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none"
-                />
+                <select
+                  value={site}
+                  onChange={(e) => setSite(e.target.value as any)}
+                  className="w-full bg-slate-50 border-transparent rounded-xl px-4 py-3 text-[10px] font-black uppercase"
+                >
+                  <option value="TOUS">TOUS LES SITES</option>
+                  {SITES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button
+                onClick={() => {
+                  setUser({ ...user, name, role, site: site as any });
+                  if (onSuccess)
+                    onSuccess("Profil mis à jour : " + name + " (" + role + ")");
+                }}
+                className="w-full py-2.5 bg-hydro hover:bg-slate-800 text-white text-[9px] font-black uppercase tracking-widest rounded-xl transition-all cursor-pointer"
+              >
+                Mettre à jour le profil
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 2: Gestion des Accès with automatic snapshot update */}
+      {activeTab === "ACCES" && (
+        <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
+          <div className="flex items-center justify-between border-b pb-4">
+            <div className="flex items-center gap-2">
+              <Users className="w-4 h-4 text-hydro" />
+              <h3 className="text-sm font-black text-slate-800 uppercase tracking-tight">
+                Gestion de Comptes Souterrains & Rôles
+              </h3>
+            </div>
+            <div className="px-3 py-1 bg-emerald-50 text-emerald-700 font-mono text-[9px] font-bold rounded-lg uppercase select-none flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
+              Synchronisé en Temps Réel
+            </div>
+          </div>
+
+          {accountsLoading ? (
+            <div className="py-8 text-center text-xs text-slate-400">
+              Chargement des comptes utilisateurs depuis Firestore...
+            </div>
+          ) : (
+            <div className="space-y-8">
+              {/* Demandes en attente first with Orange/Amber badges */}
+              {pendingActivation.length > 0 ? (
+                <div className="space-y-3">
+                  <h4 className="text-[10px] font-black text-amber-500 uppercase tracking-wider pl-1 flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+                    Demandes d'activation en attente d'approbation ({pendingActivation.length})
+                  </h4>
+                  <div className="divide-y divide-slate-100 bg-amber-50/10 border border-amber-200/50 rounded-3xl p-4">
+                    {pendingActivation.map((acc: any) => (
+                      <div key={acc.uid} className="py-4 first:pt-0 last:pb-0 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-black text-slate-800">{acc.name}</span>
+                            <span className="px-2 py-0.5 rounded-full text-[8px] font-bold font-mono bg-amber-100 text-amber-800 border border-amber-200/40 tracking-wider uppercase animate-pulse">
+                              En attente
+                            </span>
+                          </div>
+                          {acc.fonction && (
+                            <div className="text-[9px] font-black uppercase text-amber-605 bg-amber-50 px-2 py-0.5 rounded-md inline-block border border-amber-200/30">
+                              {acc.fonction}
+                            </div>
+                          )}
+                          <p className="text-[10px] text-slate-400 italic">{acc.email}</p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-4">
+                          {/* Site assigned */}
+                          <div className="space-y-1">
+                            <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Site Minier</span>
+                            <select
+                              value={acc.site || "SMI"}
+                              onChange={(e) => handleUpdateAccount(acc.uid, "site", e.target.value)}
+                              className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
+                            >
+                              <option value="TOUS">TOUS LES SITES</option>
+                              <option value="SMI">SMI</option>
+                              <option value="BOU-AZZER">BOU-AZZER</option>
+                              <option value="KOUDIA">KOUDIA</option>
+                              <option value="OUANSIMI">OUANSIMI</option>
+                              <option value="OUMEJRANE">OUMEJRANE</option>
+                            </select>
+                          </div>
+
+                          {/* Role assigned */}
+                          <div className="space-y-1">
+                            <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Privilèges</span>
+                            <select
+                              value={acc.role || "HSE_AGENT"}
+                              onChange={(e) => handleUpdateAccount(acc.uid, "role", e.target.value)}
+                              className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
+                            >
+                              <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+                              <option value="ADMIN">ADMIN</option>
+                              <option value="HSE_AGENT">HSE_AGENT</option>
+                            </select>
+                          </div>
+
+                          {/* Options */}
+                          <div className="space-y-1">
+                            <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Actions d'accès</span>
+                            <div className="flex items-center gap-2">
+                              {/* Dedicated approval/refusal border-dashed border-amber-300 text-amber-400 placeholder */}
+                              <div className="px-3 py-1.5 border border-dashed border-amber-300 text-amber-400 rounded-lg text-[9px] font-black uppercase select-none tracking-wider whitespace-nowrap">
+                                Approuver / Refuser
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateAccount(acc.uid, "active", true)}
+                                className="px-3 py-1.5 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 border border-emerald-200 rounded-lg text-[9px] font-black uppercase cursor-pointer whitespace-nowrap"
+                              >
+                                Activer Directement
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="p-6 bg-slate-50 border border-slate-100 rounded-3xl text-center text-xs text-slate-500 font-medium">
+                  Aucun compte utilisateur en attente d'approbation.
+                </div>
+              )}
+
+              {/* Comptes actifs */}
+              <div className="space-y-3">
+                <h4 className="text-[10px] font-black text-emerald-600 uppercase tracking-wider pl-1 flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                  Comptes Actifs ({activeAccounts.length})
+                </h4>
+                <div className="divide-y divide-slate-100 bg-white border border-slate-100 rounded-3xl p-4">
+                  {activeAccounts.map((acc: any) => (
+                    <div key={acc.uid} className="py-4 first:pt-0 last:pb-0 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-black text-slate-800">{acc.name}</span>
+                          <span className="px-2 py-0.5 rounded-full text-[8px] font-bold font-mono tracking-wider bg-emerald-100 text-emerald-800 uppercase">
+                            Compte Actif
+                          </span>
+                        </div>
+                        {acc.fonction && (
+                          <div className="text-[9px] font-black uppercase text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md inline-block border border-amber-250/30">
+                            {acc.fonction}
+                          </div>
+                        )}
+                        <p className="text-[10px] text-slate-400 italic">{acc.email}</p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-4">
+                        {/* Site assigned */}
+                        <div className="space-y-1">
+                          <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Site Minier</span>
+                          <select
+                            value={acc.site || "SMI"}
+                            disabled={acc.email === 'yahyaouzrirou@gmail.com'}
+                            onChange={(e) => handleUpdateAccount(acc.uid, "site", e.target.value)}
+                            className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
+                          >
+                            <option value="TOUS">TOUS LES SITES</option>
+                            <option value="SMI">SMI</option>
+                            <option value="BOU-AZZER">BOU-AZZER</option>
+                            <option value="KOUDIA">KOUDIA</option>
+                            <option value="OUANSIMI">OUANSIMI</option>
+                            <option value="OUMEJRANE">OUMEJRANE</option>
+                          </select>
+                        </div>
+
+                        {/* Role assigned (SUPER_ADMIN, ADMIN, HSE_AGENT) */}
+                        <div className="space-y-1">
+                          <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Privilèges</span>
+                          <select
+                            value={acc.role || "HSE_AGENT"}
+                            disabled={acc.email === 'yahyaouzrirou@gmail.com'}
+                            onChange={(e) => handleUpdateAccount(acc.uid, "role", e.target.value)}
+                            className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
+                          >
+                            <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+                            <option value="ADMIN">ADMIN</option>
+                            <option value="HSE_AGENT">HSE_AGENT</option>
+                          </select>
+                        </div>
+
+                        {/* Activation Toggle (active: true/false) */}
+                        <div className="space-y-1">
+                          <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Activation</span>
+                          <button
+                            type="button"
+                            disabled={acc.email === 'yahyaouzrirou@gmail.com'}
+                            onClick={() => handleUpdateAccount(acc.uid, "active", !acc.active)}
+                            className="px-3 py-1.5 text-[9px] font-bold rounded-lg uppercase cursor-pointer bg-red-50 text-red-600 hover:bg-red-100 border border-red-200/50"
+                          >
+                            Désactiver
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
 
+              {/* Comptes Désactivés */}
+              {deactivatedAccounts.length > 0 && (
+                <div className="space-y-3">
+                  <h4 className="text-[10px] font-black text-red-600 uppercase tracking-wider pl-1 flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-red-500"></span>
+                    Comptes Désactivés ({deactivatedAccounts.length})
+                  </h4>
+                  <div className="divide-y divide-slate-100 bg-red-50/5 border border-red-100/50 rounded-3xl p-4">
+                    {deactivatedAccounts.map((acc: any) => (
+                      <div key={acc.uid} className="py-4 first:pt-0 last:pb-0 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-black text-slate-800">{acc.name}</span>
+                            <span className="px-2 py-0.5 rounded-full text-[8px] font-bold font-mono tracking-wider bg-red-100 text-red-850 uppercase border border-red-200/30">
+                              Désactivé
+                            </span>
+                          </div>
+                          {acc.fonction && (
+                            <div className="text-[9px] font-black uppercase text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md inline-block border border-amber-250/30">
+                              {acc.fonction}
+                            </div>
+                          )}
+                          <p className="text-[10px] text-slate-400 italic">{acc.email}</p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-4">
+                          {/* Site assigned */}
+                          <div className="space-y-1">
+                            <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Site Minier</span>
+                            <select
+                              value={acc.site || "SMI"}
+                              onChange={(e) => handleUpdateAccount(acc.uid, "site", e.target.value)}
+                              className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
+                            >
+                              <option value="TOUS">TOUS LES SITES</option>
+                              <option value="SMI">SMI</option>
+                              <option value="BOU-AZZER">BOU-AZZER</option>
+                              <option value="KOUDIA">KOUDIA</option>
+                              <option value="OUANSIMI">OUANSIMI</option>
+                              <option value="OUMEJRANE">OUMEJRANE</option>
+                            </select>
+                          </div>
+
+                          {/* Role assigned */}
+                          <div className="space-y-1">
+                            <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Privilèges</span>
+                            <select
+                              value={acc.role || "HSE_AGENT"}
+                              onChange={(e) => handleUpdateAccount(acc.uid, "role", e.target.value)}
+                              className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
+                            >
+                              <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+                              <option value="ADMIN">ADMIN</option>
+                              <option value="HSE_AGENT">HSE_AGENT</option>
+                            </select>
+                          </div>
+
+                          {/* Activation Toggle */}
+                          <div className="space-y-1">
+                            <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Activation</span>
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateAccount(acc.uid, "active", true)}
+                              className="px-3 py-1.5 text-[9px] font-bold rounded-lg uppercase cursor-pointer bg-emerald-50 text-emerald-600 hover:bg-emerald-100 border border-emerald-200"
+                            >
+                              Réactiver
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab 3: Heures de Travail & Clôture */}
+      {activeTab === "HEURES" && (
+        <div className="space-y-8 animate-fade-in">
+          {/* Saisie heures block */}
+          <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                <Clock className="w-3 h-3 text-orange-500" /> Saisie des Heures & Clôture
+              </h3>
+              <input
+                type="month"
+                value={monthToLock}
+                onChange={(e) => setMonthToLock(e.target.value)}
+                className="bg-slate-50 border-transparent rounded-lg px-3 py-1.5 text-[9px] font-black"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+              {SITES.map((s) => (
+                <div key={s} className="p-3 bg-slate-50 rounded-xl space-y-1">
+                  <p className="text-[8px] font-black text-slate-400 uppercase">
+                    {s}
+                  </p>
+                  <input
+                    type="number"
+                    placeholder="H. Travail"
+                    className="w-full bg-white border border-slate-100 rounded-lg px-3 py-2 text-[10px] font-black"
+                    value={siteHours[s] || 0}
+                    onChange={(e) =>
+                      setSiteHours({
+                        ...siteHours,
+                        [s]: parseInt(e.target.value) || 0,
+                      })
+                    }
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div className="flex gap-2 pt-2">
+              <button
+                onClick={saveHours}
+                className="flex-1 py-4 bg-slate-800 hover:bg-slate-900 text-white text-[9px] font-black uppercase tracking-widest rounded-2xl flex items-center justify-center gap-2 cursor-pointer transition-all"
+              >
+                <ClipboardCheck className="w-4 h-4" /> Sauver Heures
+              </button>
+              <button
+                onClick={handleLock}
+                disabled={db.isMonthLocked(monthToLock + "-01")}
+                className={`flex-1 py-4 border-2 text-[9px] font-black uppercase tracking-widest rounded-2xl flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                  db.isMonthLocked(monthToLock + "-01")
+                    ? "border-emerald-100 bg-emerald-50 text-emerald-500 cursor-not-allowed"
+                    : "border-slate-100 bg-white text-slate-400 hover:border-mines hover:text-mines"
+                }`}
+              >
+                <ShieldCheck className="w-4 h-4" />{" "}
+                {db.isMonthLocked(monthToLock + "-01")
+                  ? "MOIS CLÔTURÉ"
+                  : "CLÔTURER MOIS"}
+              </button>
+            </div>
+          </div>
+
+          {/* Historique block */}
+          <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-50 pb-4">
               <div className="space-y-1">
-                <label className="text-[8px] font-black text-red-600 uppercase pl-1">
-                  Texte automatique si NON (Écart)
-                </label>
-                <input
-                  type="text"
-                  placeholder="Ex: Boulonnage à planifier"
-                  value={newItemEcart}
-                  onChange={(e) => setNewItemEcart(e.target.value)}
-                  className="w-full bg-white border border-slate-150 rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none"
-                />
+                <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                  <ClipboardCheck className="w-3.5 h-3.5 text-mines" /> Historique des Saisies & Clôtures
+                </h3>
+                <p className="text-xs font-black text-slate-800 uppercase tracking-tight">
+                  Consulter, filtrer et gérer les heures de travail par chantier
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {/* Filter by Site */}
+                <select
+                  value={hoursFilterSite}
+                  onChange={(e) => setHoursFilterSite(e.target.value)}
+                  className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[9px] font-black uppercase text-slate-700 outline-none"
+                >
+                  <option value="TOUS">CHANTIER: TOUS</option>
+                  {SITES.map(s => <option key={s} value={s}>{s}</option>)}
+                </select>
+
+                {/* Filter by Year */}
+                <select
+                  value={hoursFilterYear}
+                  onChange={(e) => setHoursFilterYear(e.target.value)}
+                  className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[9px] font-black uppercase text-slate-700 outline-none"
+                >
+                  <option value="TOUS">ANNÉE: TOUTES</option>
+                  <option value="2026">2026</option>
+                  <option value="2025">2025</option>
+                  <option value="2024">2024</option>
+                </select>
               </div>
             </div>
 
-            <button
-              onClick={handleAddChecklistItem}
-              className="px-4 py-2 bg-slate-800 text-white text-[9px] font-black uppercase tracking-wider rounded-xl hover:bg-slate-900 transition flex items-center gap-1"
-            >
-              <Plus className="w-3.5 h-3.5" /> Enregistrer ce point de contrôle
-            </button>
+            <div className="overflow-x-auto rounded-2xl border border-slate-100">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-100">
+                    <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider">Chantier</th>
+                    <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider">Période</th>
+                    <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider">Heures de Travail</th>
+                    <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider">Statut Clôture</th>
+                    {user.role === 'ADMIN_HSE' && <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider text-right">Actions</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {stats.filter(s => {
+                    const sSite = hoursFilterSite === 'TOUS' || s.site === hoursFilterSite;
+                    const sYear = hoursFilterYear === 'TOUS' || s.periode.startsWith(hoursFilterYear);
+                    return sSite && sYear;
+                  }).sort((a,b) => b.periode.localeCompare(a.periode) || a.site.localeCompare(b.site))
+                  .map((st) => {
+                    const isLocked = locked.some(l => l.periode === st.periode);
+                    return (
+                      <tr key={st.id} className="border-b border-slate-50 hover:bg-slate-50/50 transition-colors">
+                        <td className="py-3 px-4 text-xs font-black text-slate-900">{st.site}</td>
+                        <td className="py-3 px-4 text-xs font-medium text-slate-600 font-mono">{st.periode}</td>
+                        <td className="py-3 px-4 text-xs font-black text-slate-800">{st.heures.toLocaleString()} h</td>
+                        <td className="py-3 px-4">
+                          {isLocked ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-600 text-[8px] font-black uppercase tracking-wider">
+                              <CheckCircle className="w-3 h-3" /> Clôturé
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-orange-50 text-orange-600 text-[8px] font-black uppercase tracking-wider">
+                              <Clock className="w-3 h-3" /> Disponible
+                            </span>
+                          )}
+                        </td>
+                        {user.role === 'ADMIN_HSE' && (
+                          <td className="py-3 px-4 text-right">
+                            <button
+                              disabled={isLocked}
+                              onClick={async () => {
+                                if (window.confirm(`Voulez-vous supprimer l'enregistrement des heures de ${st.site} pour ${st.periode} ?`)) {
+                                  await db.deleteStatsHeure(st.id);
+                                  refresh();
+                                  if (onSuccess) onSuccess("Enregistrement d'heures supprimé.");
+                                }
+                              }}
+                              className={`p-1.5 rounded-lg border transition-all ${
+                                isLocked 
+                                  ? 'border-slate-100 text-slate-200 cursor-not-allowed' 
+                                  : 'border-rose-200 text-rose-500 hover:bg-rose-50 cursor-pointer'
+                              }`}
+                              title={isLocked ? "Verrouillé car le mois est clôturé" : "Supprimer"}
+                            >
+                              <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                  {stats.filter(s => {
+                    const sSite = hoursFilterSite === 'TOUS' || s.site === hoursFilterSite;
+                    const sYear = hoursFilterYear === 'TOUS' || s.periode.startsWith(hoursFilterYear);
+                    return sSite && sYear;
+                  }).length === 0 && (
+                    <tr>
+                      <td colSpan={user.role === 'ADMIN_HSE' ? 5 : 4} className="py-8 text-center text-[10px] text-slate-400 font-bold uppercase italic0">
+                        Aucune saisie d'heures trouvée pour les filtres sélectionnés
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
-      <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
-        <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
-          <FileDown className="w-3 h-3 text-mines" /> Rapports HSE Officiels
-        </h3>
-        <button
-          onClick={handleGenerateMonthly}
-          className="w-full py-6 bg-mines text-white text-[10px] font-black uppercase tracking-widest rounded-[2rem] shadow-xl shadow-mines/20 flex items-center justify-center gap-4 transition-transform active:scale-95"
-        >
-          <FileText className="w-6 h-6" /> Générer Rapport Mensuel Professionnel
-        </button>
-        <p className="text-[8px] text-slate-400 font-bold uppercase text-center italic">
-          Priorité Sécurité & Excellence Opérationnelle -{" "}
-          <span className="text-sky-400">Hydro</span>
-          <span className="text-red-900">Mines</span> Group
-        </p>
-      </div>
+      {/* Tab 4: Configuration Chantiers */}
+      {activeTab === "CHANTIERS" && (
+        <div className="space-y-8 animate-fade-in">
+          {/* Visites of terrain parameters block */}
+          <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-8">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-50 pb-5">
+              <div className="space-y-1">
+                <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                  <Settings className="w-3.5 h-3.5 text-mines" /> Paramétrage des Visites de Terrains
+                </h3>
+                <p className="text-xs font-black text-slate-800 uppercase tracking-tight">
+                  Zones de travail & Points de contrôle critiques
+                </p>
+              </div>
 
-      <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 space-y-4">
-        <h4 className="text-[10px] font-black text-slate-900 uppercase tracking-widest px-2">
-          Tableau des KPIs ({monthToLock})
-        </h4>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-[10px]">
-            <thead>
-              <tr className="border-b border-slate-50 text-slate-400">
-                <th className="py-2 font-black uppercase tracking-widest">
-                  Site
-                </th>
-                <th className="py-2 font-black uppercase tracking-widest text-center">
-                  Score Sécurité
-                </th>
-                <th className="py-2 font-black uppercase tracking-widest text-center">
-                  Taux Fréquence
-                </th>
-                <th className="py-2 font-black uppercase tracking-widest text-center">
-                  J. Sans Acc.
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {SITES.map((s) => (
-                <tr key={s} className="border-b border-slate-50 last:border-0">
-                  <td className="py-3 font-black text-slate-800">{s}</td>
-                  <td className="py-3 text-center font-black text-emerald-600">
-                    {db.getSafetyScore(s, monthToLock)} %
-                  </td>
-                  <td className="py-3 text-center font-black text-slate-600">
-                    {db.getTF1(s, monthToLock)}
-                  </td>
-                  <td className="py-3 text-center font-black text-emerald-500">
-                    {db.getDaysSinceLastAccident(s, monthToLock)} j
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+              {/* Site tabs selector */}
+              <div className="flex flex-wrap gap-1 bg-slate-50 p-1.5 rounded-2xl border border-slate-100">
+                {SITES.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setConfigSite(s)}
+                    className={`px-4 py-2 text-[9px] font-black uppercase tracking-wider rounded-xl transition cursor-pointer ${
+                      configSite === s
+                        ? "bg-slate-900 text-white shadow-sm"
+                        : "text-slate-500 hover:text-slate-900 hover:bg-slate-200/50"
+                    }`}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Secteurs area */}
+            <div className="space-y-4">
+              <h4 className="text-[10px] font-black text-mines uppercase tracking-wider flex items-center gap-2 px-1">
+                <MapPin className="w-3 h-3" /> Secteurs de la Mine ({configSite})
+              </h4>
+
+              <div className="flex flex-wrap gap-2">
+                {currentConfig.secteurs.map((sec, idx) => (
+                  <span
+                    key={idx}
+                    className="inline-flex items-center gap-2 px-3 py-1.5 bg-slate-100 text-slate-700 rounded-xl text-[10px] font-bold uppercase transition hover:bg-rose-50 hover:text-rose-600 cursor-pointer group"
+                    onClick={() => handleDeleteSector(sec)}
+                    title="Cliquer pour supprimer"
+                  >
+                    {sec}
+                    <Trash2 className="w-3.5 h-3.5 text-slate-400 group-hover:text-rose-500" />
+                  </span>
+                ))}
+                {currentConfig.secteurs.length === 0 && (
+                  <p className="text-[10px] text-slate-400 font-bold uppercase italic p-1">
+                    Aucun secteur configuré pour ce chantier
+                  </p>
+                )}
+              </div>
+
+              <div className="flex gap-2 max-w-md pt-1">
+                <input
+                  type="text"
+                  placeholder="Ex: IMITER 2, IMITER EST..."
+                  value={newSector}
+                  onChange={(e) => setNewSector(e.target.value)}
+                  className="flex-1 bg-slate-50 border border-slate-150 rounded-xl px-4 py-2.5 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-mines text-slate-800"
+                />
+                <button
+                  onClick={handleAddSector}
+                  className="px-4 py-2.5 bg-slate-800 text-white text-[9px] font-black uppercase tracking-wider rounded-xl flex items-center gap-1.5 hover:bg-slate-900 active:scale-95 transition cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Ajouter
+                </button>
+              </div>
+            </div>
+
+            {/* Grille de Contrôle checklist */}
+            <div className="space-y-6 pt-4 border-t border-slate-50">
+              <h4 className="text-[10px] font-black text-mines uppercase tracking-wider flex items-center gap-2 px-1">
+                <CheckCircle className="w-3 h-3" /> Grille de Contrôle ({configSite})
+              </h4>
+
+              <div className="space-y-4">
+                {[
+                  "Aérage & Environnement",
+                  "Génie Minier & Soutènement",
+                  "Matériels & Équipements de Sécurité",
+                  "Risques Généraux",
+                ].map((cat) => {
+                  const catItems = currentConfig.checklist.filter(
+                    (item) => item.category === cat,
+                  );
+                  return (
+                    <div
+                      key={cat}
+                      className="space-y-2 bg-slate-50/70 p-4 rounded-3xl border border-slate-100"
+                    >
+                      <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest pl-1">
+                        {cat}
+                      </p>
+
+                      <div className="space-y-2">
+                        {catItems.map((item) => (
+                          <div
+                            key={item.id}
+                            className="bg-white p-3 rounded-2xl border border-slate-150 flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
+                          >
+                            <div className="flex-1 min-w-[200px]">
+                              <input
+                                type="text"
+                                value={item.label}
+                                onChange={(e) =>
+                                  handleUpdateChecklistItem(
+                                    item.id,
+                                    "label",
+                                    e.target.value,
+                                  )
+                                }
+                                className="w-full bg-transparent border-b border-transparent hover:border-slate-200 focus:border-slate-400 focus:outline-none text-xs font-black text-slate-800 uppercase"
+                              />
+                            </div>
+
+                            <div className="flex flex-col sm:flex-row gap-2">
+                              <div className="flex items-center gap-1 bg-emerald-50 px-2.5 py-1 rounded-xl">
+                                <span className="text-[8px] font-black text-emerald-600 uppercase">
+                                  OUI:
+                                </span>
+                                <input
+                                  type="text"
+                                  value={item.conformeDefault}
+                                  onChange={(e) =>
+                                    handleUpdateChecklistItem(
+                                      item.id,
+                                      "conformeDefault",
+                                      e.target.value,
+                                    )
+                                  }
+                                  className="bg-transparent border-0 focus:ring-0 p-0 text-[10px] font-bold text-emerald-800 w-28 placeholder-emerald-400/60"
+                                  placeholder="Conforme"
+                                />
+                              </div>
+
+                              <div className="flex items-center gap-1 bg-red-50 px-2.5 py-1 rounded-xl">
+                                <span className="text-[8px] font-black text-red-600 uppercase">
+                                  NON:
+                                </span>
+                                <input
+                                  type="text"
+                                  value={item.ecartDefault}
+                                  onChange={(e) =>
+                                    handleUpdateChecklistItem(
+                                      item.id,
+                                      "ecartDefault",
+                                      e.target.value,
+                                    )
+                                  }
+                                  className="bg-transparent border-0 focus:ring-0 p-0 text-[10px] font-bold text-red-800 w-28 placeholder-red-400/60"
+                                  placeholder="Écart"
+                                />
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteChecklistItem(item.id)}
+                              className="p-2 text-slate-400 hover:text-red-600 transition self-center cursor-pointer"
+                              title="Supprimer ce point"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                        {catItems.length === 0 && (
+                          <p className="text-[9px] text-slate-400 italic pl-1">
+                            Aucun point de contrôle pour cette catégorie
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Form to add control point */}
+              <div className="bg-slate-50/70 p-5 rounded-[2rem] border border-slate-100 space-y-4">
+                <p className="text-[9px] font-black text-slate-500 uppercase tracking-wider">
+                  Ajouter un nouveau point de contrôle
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-[8px] font-black text-slate-400 uppercase pl-1">
+                      Libellé / Point de contrôle
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Ex: Carré four boulonné"
+                      value={newItemLabel}
+                      onChange={(e) => setNewItemLabel(e.target.value)}
+                      className="w-full bg-white border border-slate-150 rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[8px] font-black text-slate-400 uppercase pl-1">
+                      Catégorie
+                    </label>
+                    <select
+                      value={newItemCategory}
+                      onChange={(e) => setNewItemCategory(e.target.value)}
+                      className="w-full bg-white border border-slate-150 rounded-xl px-3.5 py-2 text-xs font-black uppercase"
+                    >
+                      <option value="Aérage & Environnement">Aérage & Environnement</option>
+                      <option value="Génie Minier & Soutènement">Génie Minier & Soutènement</option>
+                      <option value="Matériels & Équipements de Sécurité">Matériels & Équipements de Sécurité</option>
+                      <option value="Risques Généraux">Risques Généraux</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[8px] font-black text-emerald-600 uppercase pl-1">
+                      Texte automatique si OUI (Conforme)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Ex: Boulonné"
+                      value={newItemConforme}
+                      onChange={(e) => setNewItemConforme(e.target.value)}
+                      className="w-full bg-white border border-slate-150 rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[8px] font-black text-red-600 uppercase pl-1">
+                      Texte automatique si NON (Écart)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Ex: Boulonnage à planifier"
+                      value={newItemEcart}
+                      onChange={(e) => setNewItemEcart(e.target.value)}
+                      className="w-full bg-white border border-slate-150 rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  onClick={handleAddChecklistItem}
+                  className="px-4 py-2 bg-slate-800 text-white text-[9px] font-black uppercase tracking-wider rounded-xl hover:bg-slate-900 transition flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Enregistrer ce point de contrôle
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Rapports HSE Officiels */}
+          <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
+            <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+              <FileDown className="w-3 h-3 text-mines" /> Rapports HSE Officiels
+            </h3>
+            <button
+              onClick={handleGenerateMonthly}
+              className="w-full py-6 bg-mines hover:bg-red-750 text-white text-[10px] font-black uppercase tracking-widest rounded-[2rem] shadow-xl shadow-mines/20 flex items-center justify-center gap-4 transition-transform active:scale-95 cursor-pointer"
+            >
+              <FileText className="w-6 h-6" /> Générer Rapport Souterrain Professionnel
+            </button>
+            <p className="text-[8px] text-slate-400 font-bold uppercase text-center italic">
+              Priorité Sécurité & Excellence Opérationnelle -{" "}
+              <span className="text-sky-400">Hydro</span>
+              <span className="text-red-900">Mines</span> Group
+            </p>
+          </div>
+
+          {/* KPIs table block */}
+          <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 space-y-4">
+            <h4 className="text-[10px] font-black text-slate-900 uppercase tracking-widest px-2">
+              Tableau des KPIs ({monthToLock})
+            </h4>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[10px]">
+                <thead>
+                  <tr className="border-b border-slate-50 text-slate-400">
+                    <th className="py-2 font-black uppercase tracking-widest">Site</th>
+                    <th className="py-2 font-black uppercase tracking-widest text-center">Score Sécurité</th>
+                    <th className="py-2 font-black uppercase tracking-widest text-center">Taux Fréquence</th>
+                    <th className="py-2 font-black uppercase tracking-widest text-center">J. Sans Acc.</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {SITES.map((s) => (
+                    <tr key={s} className="border-b border-slate-50 last:border-0 font-extrabold text-slate-800">
+                      <td className="py-3 font-black text-slate-800">{s}</td>
+                      <td className="py-3 text-center font-black text-emerald-600">
+                        {db.getSafetyScore(s, monthToLock)} %
+                      </td>
+                      <td className="py-3 text-center font-black text-slate-600">
+                        {db.getTF1(s, monthToLock)}
+                      </td>
+                      <td className="py-3 text-center font-black text-emerald-500">
+                        {db.getDaysSinceLastAccident(s, monthToLock)} j
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* Tab 5: Messagerie Officielle (Placeholder with MessageSquare) */}
+      {activeTab === "MESSAGERIE" && (
+        <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 flex flex-col items-center justify-center text-center py-24 relative overflow-hidden">
+          {/* MessageSquare Icon in giant background */}
+          <div className="absolute -right-10 -bottom-10 opacity-5 pointer-events-none text-slate-900">
+            <MessageSquare className="w-96 h-96" />
+          </div>
+          
+          <div className="p-5 bg-amber-50 rounded-full text-amber-500 mb-6 animate-bounce">
+            <MessageSquare className="w-12 h-12" />
+          </div>
+          
+          <h3 className="text-lg font-black text-slate-800 uppercase tracking-tight mb-2">
+            Messagerie Officielle
+          </h3>
+          
+          <p className="px-6 py-2 bg-amber-100 border border-amber-250/30 text-amber-800 rounded-full text-[9px] font-black uppercase tracking-wider mb-4">
+            🚀 Fonctionnalité en cours de déploiement
+          </p>
+          
+          <p className="text-xs text-slate-500 font-medium max-w-md leading-relaxed">
+            Cette section accueillera prochainement la messagerie officielle entre l'administration centrale HSE et les agents sur le terrain pour la diffusion des consignes critiques, notes de sécurité et alertes flash de sécurité.
+          </p>
+        </div>
+      )}
     </div>
   );
 }
@@ -5920,7 +6386,7 @@ function SensibilisationModule() {
                 </div>
               )}
 
-              <div className="absolute top-0 right-0 p-8 opacity-[0.02] group-hover:opacity-[0.05] transition-opacity">
+              <div className="absolute top-0 right-0 p-8 opacity-[0.02] group-hover:opacity-[0.05] transition-opacity pointer-events-none">
                 <BookOpen className="w-24 h-24" />
               </div>
             </motion.div>
@@ -7180,6 +7646,133 @@ function LawModule() {
         ))}
       </div>
 
+      {/* RAPPORT DES SUGGESTIONS DE MODIFICATIONS (EXPERT HSE SENIOR) */}
+      <div className="bg-white p-8 rounded-[3rem] border-2 border-dashed border-slate-200/80 shadow-md space-y-6 relative overflow-hidden">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-5">
+          <div className="flex items-center gap-4">
+            <div className="p-3 bg-rose-50 text-[#E82127] rounded-2xl border border-rose-100">
+              <Scale className="w-7 h-7" />
+            </div>
+            <div>
+              <span className="text-[10px] font-black text-[#E82127] uppercase tracking-[0.2em] font-tech font-sans">
+                AUDIT INTERNE DES ÉCARTS
+              </span>
+              <h3 className="text-2xl font-black text-slate-900 tracking-tight font-tech uppercase">
+                RAPPORT DES SUGGESTIONS DE MODIFICATIONS
+              </h3>
+            </div>
+          </div>
+          <span className="text-[10px] font-black bg-slate-900 text-white px-4 py-2 rounded-xl uppercase tracking-widest font-mono">
+            EXPERT HSE SENIOR
+          </span>
+        </div>
+
+        {/* Audit Core Analysis */}
+        {laws.filter((l) => !complianceStates[l.id]).length === 0 ? (
+          <div className="text-center py-10 space-y-4">
+            <CheckCircle className="w-16 h-16 text-emerald-500 mx-auto" />
+            <div>
+              <h4 className="text-lg font-black uppercase text-slate-800 font-tech">
+                STATUT GÉNÉRAL DE SÉCURITÉ : CONFORMITÉ ABSOLUE
+              </h4>
+              <p className="text-xs text-slate-500 mt-2 max-w-xl mx-auto leading-relaxed font-sans">
+                Félicitations ! L'évaluation montre un alignement total des opérations de <strong>هيدرومين</strong> avec le cadre législatif marocain et les normes internationales.
+              </p>
+            </div>
+            {/* Arabic RTL Banner */}
+            <div dir="rtl" className="bg-emerald-50/50 p-4 rounded-2xl border border-emerald-100/50 max-w-xl mx-auto space-y-1">
+              <p className="text-sm font-extrabold text-[#10B981]">تحقيق المطابقة القانونية الكاملة - هيدرومين</p>
+              <p className="text-xs text-slate-600 font-semibold">
+                جميع تدابير السلامة، التهوية، ومقاومة تساقط الأحجار ومراقبة الآلات مطابقة لدفاتر التحملات والقوانين الجاري بها العمل.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-6">
+            <div className="p-5 bg-amber-50 border border-amber-200/50 rounded-3xl flex items-start gap-4">
+              <AlertTriangle className="w-6 h-6 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <h4 className="text-sm font-black uppercase text-slate-900 font-tech">
+                  {laws.filter((l) => !complianceStates[l.id]).length} Diagnostic(s) critique(s) en suspens
+                </h4>
+                <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed font-sans">
+                  L'audit montre des écarts réglementaires actifs. En tant qu'<strong>Expert HSE Senior</strong>, je vous prescris les modifications et rectifications immédiates ci-dessous pour protéger juridiquement et techniquement le site minier de <strong>هيدرومين</strong>.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {laws.filter((l) => !complianceStates[l.id]).map((law) => {
+                // Determine a specific technical / legal recommendation based on ID
+                let rec = "Mettre à jour l'audit complet de ce registre ou procéder à l'inspection immédiate par un organisme certifié.";
+                let recDarija = "يجب تسوية الوضعية القانونية ومراقبة المعايير التقنية فورا.";
+                
+                if (law.id === 'L1') {
+                  rec = "Nommer formellement un agent de sécurité civile et consigner la responsabilité civile de l'état-major.";
+                  recDarija = "تعيين المسؤول المدني وتأمين السلامة الشاملة للعمال.";
+                } else if (law.id === 'L2') {
+                  rec = "Renforcer l'aérage forcé (débit minimum 50L/s par homme) et systématiser la purge avant toute reprise pour bloquer les risques de تساقط الأحجار.";
+                  recDarija = "تأمين التهوئة الكافية وتحصين الأسقف بالدعم الإجباري لتفادي خطر تساقط الأحجار.";
+                } else if (law.id === 'L3_Water') {
+                  rec = "Installer d'urgence des piézomètres certifiés par l'Agence de Bassin Hydraulique (ABH) pour contrôler la nappe.";
+                  recDarija = "تثبيت أجهزة قياس مستوى المياه الجوفية والحد من تسرب المياه الحمضية.";
+                } else if (law.id === 'L5') {
+                  rec = "Mettre sous scellés séparés les détonateurs et les explosifs en présence de la Gendarmerie Royale.";
+                  recDarija = "الفصل التام للمتفجرات عن الصواعق تحت حراسة الدرك الملكي وإيقاف أي تلاعب بالملفات.";
+                } else if (law.id === 'L6') {
+                  rec = "Activer formellement les réunions mensuelles du Comité de Sécurité et d'Hygiène (CSH des 4 derniers trimestres).";
+                  recDarija = "تفعيل لجنة السلامة وحفظ الصحة وتدريب العمال على حق الانسحاب عند الخطر.";
+                } else if (law.id === 'L10_Statut') {
+                  rec = "Organiser des élections transparentes pour nommer les Délégués à la Sécurité des Mineurs de fond.";
+                  recDarija = "انتخاب مناديب السلامة وعمال المنجم لمراقبة الآبار والأنفاق أسبوعيا.";
+                } else if (law.id === 'L11_Secours') {
+                  rec = "Acquérir des Appareils Respiratoires Isolants (ARI) Dräger pour le corps de sauvetage et faire une simulation d'asphyxie.";
+                  recDarija = "توفير أقنعة التنفس المستقلة في الملاجئ وإجراء تمرين إخلاء سنوي يحاكي الاختناق.";
+                } else if (law.id === 'L12_OIT') {
+                  rec = "Intégrer les chartes de leadership participatif OIT 176 dans les sessions de causeries (Toolbox meetings).";
+                  recDarija = "احترام المعايير الدولية لمنظمة العمل الدولية وإشراك العمال في اتخاذ القرار وتأمين الوقاية.";
+                } else if (law.id === 'L13_Loi49') {
+                  rec = "Réaliser une simulation acoustique et sismique de dynamitage pour mitiger le mécontentement local.";
+                  recDarija = "قياس مستويات الضجيج والاهتزازات الناتجة عن التفجير لحماية التجمعات السكنية المجاورة.";
+                } else if (law.id === 'L14_Classed') {
+                  rec = "Déclarer légalement vos installations lourdes de broyage en Préfecture au titre de la 1ère classe.";
+                  recDarija = "ترخيص الكسارات المنجمية ومخازن الوقود والمولدات الكبرى لدى السلطات الإقليمية.";
+                }
+
+                return (
+                  <div key={law.id} className="p-5 rounded-2xl bg-slate-50 border border-slate-100 space-y-4">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[8px] font-black bg-[#E82127]/10 text-[#E82127] border border-[#E82127]/20 px-2 py-0.5 rounded-md uppercase">
+                        ÉCART : {law.title}
+                      </span>
+                      <span className="text-[9px] font-mono text-slate-400 font-bold">
+                        ID: {law.id}
+                      </span>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-[9px] font-black text-[#E82127] uppercase tracking-wider font-tech">
+                        MODIFICATION PRESCRITE (EXPERT HSE) :
+                      </p>
+                      <p className="text-xs font-bold text-slate-800 leading-relaxed font-sans">
+                        {rec}
+                      </p>
+                    </div>
+                    
+                    {/* Arabic RTL prescriptive item */}
+                    <div dir="rtl" className="bg-white p-3 rounded-xl border border-slate-200/50 space-y-1">
+                      <p className="text-[9px] font-black text-rose-600 uppercase tracking-wider">توجيه المطابقة التقنية والتنظيمية:</p>
+                      <p className="text-xs font-semibold text-slate-700 leading-relaxed">
+                        {recDarija}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* Official Access Section */}
       <div className="bg-white p-12 rounded-[3.5rem] border border-slate-100 shadow-sm space-y-8 relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row items-center gap-10">
@@ -7304,7 +7897,7 @@ function LawModule() {
                   </p>
                 </div>
               </div>
-              <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
+              <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity pointer-events-none">
                 <Wind className="w-24 h-24 text-red-900" />
               </div>
             </div>
@@ -8729,7 +9322,7 @@ function EvenementModule() {
                 </span>
               </div>
 
-              <div className="absolute top-0 right-0 p-8 opacity-[0.02] group-hover:opacity-[0.05] transition-opacity">
+              <div className="absolute top-0 right-0 p-8 opacity-[0.02] group-hover:opacity-[0.05] transition-opacity pointer-events-none">
                 <AlertTriangle className="w-24 h-24" />
               </div>
             </motion.div>
@@ -11281,7 +11874,7 @@ function AvertissementForm({ onSuccess }: { onSuccess: () => void }) {
           </div>
 
           {sanctionType === "mise à pied" && (
-            <div className="p-5 bg-rose-550/5 border border-rose-100 rounded-2rem space-y-3">
+            <div className="p-5 bg-rose-500/5 border border-rose-100 rounded-[2rem] space-y-3">
               <label className="block text-[10px] font-black text-rose-700 uppercase">
                 Durée de la mise à pied disciplinaire (Jours de suspension)
               </label>
@@ -11321,7 +11914,7 @@ function AvertissementForm({ onSuccess }: { onSuccess: () => void }) {
         </div>
 
         <div className="bg-gray-900 p-6 rounded-[2.5rem] space-y-4 shadow-xl">
-          <p className="text-[10px] font-black text-hydro uppercase tracking-[0.2em] flex items-center gap-2">
+          <p className="text-[10px] font-black text-[#E82127] uppercase tracking-[0.2em] flex items-center gap-2">
             <Shield className="w-3.5 h-3.5" /> Mesure de remédiation (Action)
           </p>
           <textarea
@@ -11357,12 +11950,12 @@ function AvertissementForm({ onSuccess }: { onSuccess: () => void }) {
   );
 }
 
-// --- MODULE: SCORE SÉCURITÉ ---
 function ScoreSecuriteModule() {
   const [filterSite, setFilterSite] = useState<Site | "TOUS">("TOUS");
-  const [activeSubTab, setActiveSubTab] = useState<"leaderboard" | "feed">("leaderboard");
+  const [activeSubTab, setActiveSubTab] = useState<"leaderboard" | "chefs" | "feed">("leaderboard");
   const [workers, setWorkers] = useState<Travailleur[]>([]);
   const [audits, setAudits] = useState<Audit[]>([]);
+  const [exportCopied, setExportCopied] = useState(false);
 
   useEffect(() => {
     setWorkers(db.getTravailleurs() || []);
@@ -11381,10 +11974,25 @@ function ScoreSecuriteModule() {
   
   // Sort by points desc to find "L'homme de sécurité"
   const leaderboard = [...siteWorkers].sort((a, b) => (b.points || 0) - (a.points || 0));
-  
   const champion = leaderboard[0];
 
-  // Count visits by auditeurs
+  // Helper to identify "Chefs" / Supervisors supporting performance & safety
+  const isChef = (w: Travailleur) => {
+    const p = (w.poste || "").toLowerCase();
+    return p.includes("chef") || 
+           p.includes("superviseur") || 
+           p.includes("porion") || 
+           p.includes("responsable") || 
+           p.includes("ingénieur") || 
+           p.includes("foreman") || 
+           p.includes("boutefeu") ||
+           p.includes("directeur");
+  };
+
+  const chefWorkers = siteWorkers.filter(isChef);
+  const topChefs = [...chefWorkers].sort((a, b) => (b.points || 0) - (a.points || 0));
+
+  // Count visits by auditeurs to find "Animateur HSE actif"
   const auditeurVisitsCount = audits.reduce((acc, au) => {
     const aud = au.auditeur || "Inconnu";
     acc[aud] = (acc[aud] || 0) + 1;
@@ -11402,7 +12010,8 @@ function ScoreSecuriteModule() {
       workerMatricule: w.matricule,
       workerId: w.id,
       site: w.site,
-      secteur: w.secteur
+      secteur: w.secteur,
+      poste: w.poste
     }))
   ).sort((a, b) => {
     const timeA = a.date ? new Date(a.date).getTime() : 0;
@@ -11410,53 +12019,140 @@ function ScoreSecuriteModule() {
     return timeB - timeA;
   });
 
+  const filteredFeed = filterSite === "TOUS" 
+    ? pointsFeed 
+    : pointsFeed.filter(item => item.site === filterSite);
+
+  // Generate clean export payload
+  const handleExportDataJson = () => {
+    const exportData = workers.map(w => ({
+      matricule: w.matricule,
+      nom: w.nom,
+      prenom: w.prenom,
+      poste: w.poste,
+      site: w.site,
+      secteur: w.secteur,
+      scoreSecuriteCumule: w.points || 0,
+      observations: (w.pointsExplanations || []).map(exp => ({
+        date: exp.date,
+        rating: exp.rating,
+        pointsImpact: exp.point,
+        motif: exp.explanation,
+        auditeur: exp.auditeur
+      }))
+    }));
+
+    const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(
+      JSON.stringify(exportData, null, 2)
+    )}`;
+    const downloadAnchor = document.createElement("a");
+    downloadAnchor.setAttribute("href", jsonString);
+    downloadAnchor.setAttribute("download", `hydromines_scores_securite_${new Date().toISOString().slice(0, 10)}.json`);
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
+  };
+
+  const handleCopyClipboard = () => {
+    const exportData = workers.map(w => ({
+      matricule: w.matricule,
+      nom: w.nom,
+      prenom: w.prenom,
+      poste: w.poste,
+      site: w.site,
+      score: w.points || 0
+    }));
+    navigator.clipboard.writeText(JSON.stringify(exportData, null, 2));
+    setExportCopied(true);
+    setTimeout(() => setExportCopied(false), 2000);
+  };
+
   return (
     <div className="space-y-6 max-w-4xl mx-auto pb-16 px-4">
-      {/* Cinematic Banner */}
-      <div className="bg-gradient-to-r from-gray-900 via-slate-800 to-gray-900 rounded-[2.5rem] p-6 text-white relative overflow-hidden shadow-2xl border border-white/5">
-        <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none">
-          <Trophy className="w-48 h-48 text-yellow-400 rotate-12" />
-        </div>
+      {/* Pristine White Header - "arrière plan blanche" */}
+      <div className="bg-white rounded-[2.5rem] p-8 text-slate-800 relative overflow-hidden shadow-sm border border-slate-100 space-y-6">
         <div className="relative z-10 space-y-4">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="bg-yellow-400/20 text-yellow-400 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-yellow-400/30">
-              CHALLENGE MENSUEL HSE
+            <span className="bg-rose-50 text-[#E82127] text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-rose-100">
+              CONTRÔLE INTERNE HSE
             </span>
-            <span className="bg-emerald-500/20 text-emerald-400 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-emerald-500/20">
-              ZÉRO ACCIDENT • هيدرومين
+            <span className="bg-slate-50 text-slate-700 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-slate-200">
+              ALIGNEMENT PERFORMANCE & SÉCURITÉ
             </span>
           </div>
           <div>
-            <h2 className="text-2xl font-black tracking-tight uppercase">
-              LE CHALLENGE HOMME SÉCURITÉ
+            <h2 className="text-3xl font-black tracking-tight text-slate-900 uppercase">
+              SUIVI HISTORIQUE & SCORES SÉCURITÉ
             </h2>
-            <p className="text-xs text-slate-300 font-medium leading-relaxed">
-              Chaque mineur de l'équipe d'<strong>Hydromine (هيدرومين)</strong> est évalué sur son esprit de sécurité terrain.
-              Le collaborateur avec le meilleur score à la fin du mois remporte le trophée d'honneur d'Hydromine !
+            <p className="text-xs text-slate-500 font-medium leading-relaxed mt-2">
+              Le système de pointage opérationnel d'évaluation d'esprit de sécurité terrain d'
+              <strong className="text-[#E82127]">HydroMines</strong> associe intrinsèquement la <strong>productivité utile</strong> à la 
+              <strong> préservation de la vie</strong>. Chaque interaction et audit donne lieu à une mise à jour directe du score individuel et collectif. Référentiel à exporter vers la plateforme de production en temps réel.
             </p>
           </div>
           
           {/* RTL Arabic rule inclusion */}
-          <div className="bg-black/35 p-4 rounded-2xl border border-white/5 flex flex-col md:flex-row justify-between items-start md:items-center gap-3" dir="rtl">
+          <div className="bg-slate-50/50 p-4 rounded-3xl border border-slate-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-3" dir="rtl">
             <div className="text-right">
-              <span className="text-[10px] text-yellow-400 font-extrabold uppercase bg-yellow-400/15 px-2 py-0.5 rounded ml-2">ثقافة السلامة أولاً</span>
-              <p className="text-xs text-slate-200 font-black mt-1.5 leading-relaxed">
-                رُوح السَّلامَة (R-ROU7 D S-SEKURITÉ) : عَمَلُنَا يَرْتَكِزُ عَلَى لَحْظَةِ صِدْقٍ تُحَافِظُ عَلَى حَيَاةِ الجَمِيعِ وَتَمْنَعُ تَسَاقُطَ الأَحْجَارِ فِي هَيْدُرُومِين.
+              <span className="text-[10px] text-[#E82127] font-extrabold uppercase bg-rose-50 px-2 py-0.5 rounded ml-2">ثقافة السلامة والإنتاج - هيدرومين</span>
+              <p className="text-xs text-slate-600 font-bold mt-1.5 leading-relaxed">
+                رُوح السَّلامَة في <span className="text-[#E82127] font-black">هيدرومين</span> (R-ROU7 D S-SEKURITÉ) تضمن عدم فصل الأداء والإنتاجية عن الحفاظ على الأرواح ومقاومة تساقط الأحجار في المناجم.
               </p>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Hero Stats */}
+      {/* Official Penalty & Warning system visual layout */}
+      <div className="bg-white p-6 rounded-[2rem] border border-slate-150/80 shadow-sm space-y-4">
+        <h3 className="text-xs font-black text-slate-800 uppercase tracking-widest flex items-center gap-2">
+          <Scale className="w-4 h-4 text-[#E82127]" />
+          BARÈME DE POINTAGE TECHNIQUE (HSE & PRODUCTION)
+        </h3>
+        <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
+          Les animateurs de sécurité de la société d'exploitation minière <span className="text-[#E82127] font-black">HydroMines</span> appliquent rigoureusement le système de notation suivant pour chaque collaborateur ou chef rencontré lors des visites terrain :
+        </p>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="p-3.5 bg-emerald-50/50 rounded-2xl border border-emerald-100 flex flex-col justify-between">
+            <span className="text-[10px] font-black text-emerald-800 uppercase tracking-wider">FÉLICITATIONS</span>
+            <div className="mt-2">
+              <span className="text-lg font-black text-emerald-700 block font-mono">+1 Point</span>
+              <span className="text-[9px] text-slate-500 font-bold">Comportement exceptionnel</span>
+            </div>
+          </div>
+          <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100 flex flex-col justify-between">
+            <span className="text-[10px] font-black text-slate-600 uppercase tracking-wider">MOYEN</span>
+            <div className="mt-2">
+              <span className="text-lg font-black text-slate-700 block font-mono">0 Point</span>
+              <span className="text-[9px] text-slate-500 font-bold">Conformité standard attendue</span>
+            </div>
+          </div>
+          <div className="p-3.5 bg-amber-50/50 rounded-2xl border border-amber-100 flex flex-col justify-between">
+            <span className="text-[10px] font-black text-amber-800 uppercase tracking-wider">AVERTISSEMENT VERBAL</span>
+            <div className="mt-2">
+              <span className="text-lg font-black text-amber-700 block font-mono">-1 Point</span>
+              <span className="text-[9px] text-slate-500 font-bold">Incursion mineure / Oubli</span>
+            </div>
+          </div>
+          <div className="p-3.5 bg-rose-50/50 rounded-2xl border border-rose-100 flex flex-col justify-between">
+            <span className="text-[10px] font-black text-rose-800 uppercase tracking-wider">AVERTISSEMENT ÉCRIT</span>
+            <div className="mt-2">
+              <span className="text-lg font-black text-rose-700 block font-mono">-2 Points</span>
+              <span className="text-[9px] text-slate-500 font-bold">Écart majeur / Non-respect</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Hero Roles / Badges of Honor */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Leader worker card */}
-        <div className="bg-white p-5 rounded-[2rem] border border-gray-100 shadow-sm flex items-center gap-4 hover:shadow-md transition-all">
-          <div className="p-4 bg-yellow-50 rounded-2xl text-yellow-600">
+        {/* Top Worker: L'homme de sécurité */}
+        <div className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm flex items-center gap-4 hover:shadow-md transition-all">
+          <div className="p-4 bg-amber-50 rounded-2xl text-amber-600">
             <Trophy className="w-8 h-8" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[9px] font-black text-gray-400 uppercase tracking-wider">L'homme de Sécurité (Leader)</p>
+            <p className="text-[9px] font-black text-amber-700 uppercase tracking-widest font-mono">L'homme de Sécurité du Mois</p>
             {champion ? (
               <>
                 <p className="text-base font-black text-slate-800 uppercase truncate mt-0.5">
@@ -11464,7 +12160,7 @@ function ScoreSecuriteModule() {
                 </p>
                 <div className="flex items-center gap-2 mt-1">
                   <span className="bg-emerald-50 text-emerald-700 text-[10px] font-black px-2 py-0.5 rounded-full">
-                    {champion.points || 0} Points
+                    {champion.points || 0} Points Cumulés
                   </span>
                   <span className="text-[10px] text-slate-400 font-extrabold uppercase truncate">
                     {champion.site} • {champion.secteur || "Souterrain"} 
@@ -11472,29 +12168,29 @@ function ScoreSecuriteModule() {
                 </div>
               </>
             ) : (
-              <p className="text-xs text-slate-500 font-bold italic mt-0.5">Aucun collaborateur enregistré</p>
+              <p className="text-xs text-slate-500 font-bold italic mt-0.5">Aucun mineur enregistré</p>
             )}
           </div>
         </div>
 
-        {/* Leader animator card */}
-        <div className="bg-white p-5 rounded-[2rem] border border-gray-100 shadow-sm flex items-center gap-4 hover:shadow-md transition-all">
-          <div className="p-4 bg-indigo-50 rounded-2xl text-indigo-600">
+        {/* Top Active HSE Animator */}
+        <div className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm flex items-center gap-4 hover:shadow-md transition-all">
+          <div className="p-4 bg-rose-50 rounded-2xl text-[#E82127]">
             <Award className="w-8 h-8" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[9px] font-black text-gray-400 uppercase tracking-wider">Animateur HSE Actif (Visites)</p>
+            <p className="text-[9px] font-black text-rose-700 uppercase tracking-widest font-mono">Animateur HSE le plus Actif</p>
             {bestAnimator ? (
               <>
                 <p className="text-base font-black text-slate-800 uppercase truncate mt-0.5">
                   {bestAnimator[0]}
                 </p>
                 <div className="flex items-center gap-2 mt-1">
-                  <span className="bg-indigo-50 text-indigo-700 text-[10px] font-black px-2 py-0.5 rounded-full">
-                    {bestAnimator[1]} Visites
+                  <span className="bg-[#E82127]/10 text-[#E82127] text-[10px] font-black px-2 py-0.5 rounded-full">
+                    {bestAnimator[1]} Audits Terrain
                   </span>
                   <span className="text-[10px] text-slate-400 font-extrabold uppercase">
-                    Audits Réalisés
+                    Vigilance Active
                   </span>
                 </div>
               </>
@@ -11505,33 +12201,43 @@ function ScoreSecuriteModule() {
         </div>
       </div>
 
-      {/* Tabs list */}
-      <div className="flex items-center justify-between border-b border-gray-100 pb-2 flex-wrap gap-2">
+      {/* Tabs navigation and Site Filters */}
+      <div className="flex items-center justify-between border-b border-slate-100 pb-2 flex-wrap gap-2">
         <div className="flex gap-2">
           <button
             onClick={() => setActiveSubTab("leaderboard")}
             className={`px-4 py-2 rounded-xl text-xs font-black uppercase transition-all tracking-wider ${
               activeSubTab === "leaderboard"
-                ? "bg-gray-900 text-white shadow-md animate-none"
-                : "text-slate-500 hover:text-slate-950"
+                ? "bg-slate-900 text-white shadow-sm animate-none"
+                : "text-slate-500 hover:text-slate-950 hover:bg-slate-50"
             }`}
           >
-            Tableau d'Honneur
+            Tableau d'Honneur (Mineurs)
+          </button>
+          <button
+            onClick={() => setActiveSubTab("chefs")}
+            className={`px-4 py-2 rounded-xl text-xs font-black uppercase transition-all tracking-wider ${
+              activeSubTab === "chefs"
+                ? "bg-slate-900 text-white shadow-sm animate-none"
+                : "text-slate-500 hover:text-slate-950 hover:bg-slate-50"
+            }`}
+          >
+            Top Contributions Chefs ({topChefs.length})
           </button>
           <button
             onClick={() => setActiveSubTab("feed")}
             className={`px-4 py-2 rounded-xl text-xs font-black uppercase transition-all tracking-wider ${
               activeSubTab === "feed"
-                ? "bg-gray-900 text-white shadow-md animate-none"
-                : "text-slate-500 hover:text-slate-950"
+                ? "bg-slate-900 text-white shadow-sm animate-none"
+                : "text-slate-500 hover:text-slate-950 hover:bg-slate-50"
             }`}
           >
-            Fil de Sécurité ({pointsFeed.length})
+            Archive & Export Production ({filteredFeed.length})
           </button>
         </div>
 
         {/* Site filters */}
-        <div className="flex gap-1.5 bg-slate-100 p-1 rounded-xl">
+        <div className="flex gap-1 bg-slate-100 p-1 rounded-xl">
           <button
             onClick={() => setFilterSite("TOUS")}
             className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase transition-all ${
@@ -11554,9 +12260,9 @@ function ScoreSecuriteModule() {
         </div>
       </div>
 
-      {/* Content display */}
+      {/* Content display with Animation */}
       <AnimatePresence mode="wait">
-        {activeSubTab === "leaderboard" ? (
+        {activeSubTab === "leaderboard" && (
           <motion.div
             key="leaderboard"
             initial={{ opacity: 0, y: 15 }}
@@ -11564,8 +12270,8 @@ function ScoreSecuriteModule() {
             exit={{ opacity: 0, y: -15 }}
             className="space-y-4"
           >
-            <div className="bg-white rounded-[2rem] border border-gray-100 overflow-hidden shadow-sm">
-              <div className="divide-y divide-gray-100">
+            <div className="bg-white rounded-[2rem] border border-slate-100 overflow-hidden shadow-sm">
+              <div className="divide-y divide-slate-100">
                 {leaderboard.length > 0 ? (
                   leaderboard.map((w, idx) => {
                     const sortedHistory = [...(w.pointsExplanations || [])].sort(
@@ -11591,35 +12297,36 @@ function ScoreSecuriteModule() {
                               <p className="font-extrabold text-slate-800 text-sm truncate uppercase">
                                 {w.prenom} {w.nom}
                               </p>
-                              <p className="text-[10px] text-slate-450 uppercase font-black tracking-wider">
-                                {w.poste} • {w.site} ({w.secteur || "Souterrain"})
+                              <p className="text-[10px] text-slate-450 uppercase font-black tracking-wider flex items-center gap-2">
+                                <span className="bg-rose-50 text-[#E82127] border border-rose-100 px-1 py-0.2 rounded font-mono text-[8px] font-black">{w.poste}</span>
+                                <span>{w.site} ({w.secteur || "Souterrain"})</span>
                               </p>
                             </div>
                           </div>
 
                           <div className="flex items-center gap-3">
-                            <span className="font-mono text-[9px] bg-slate-100/80 px-2 py-0.5 rounded font-black text-slate-400">
+                            <span className="font-mono text-[9px] bg-slate-100/80 px-2 py-0.5 rounded font-black text-slate-500">
                               {w.matricule}
                             </span>
                             
                             {/* Score Points */}
-                            <span className={`text-[11px] font-black min-w-[50px] text-center py-1 px-2.5 rounded-full border ${
-                              (w.points || 0) > 0
+                            <span className={`text-[11px] font-black min-w-[55px] text-center py-1 px-3 rounded-full border ${
+                              (w.points || 0) > 5
                                 ? "bg-emerald-50 text-emerald-700 border-emerald-100"
-                                : (w.points || 0) < 0
+                                : (w.points || 0) < 5
                                 ? "bg-rose-50 text-rose-750 border-rose-100"
-                                : "bg-gray-50 text-slate-500 border-slate-100"
+                                : "bg-gray-50 text-slate-500 border-slate-150"
                             }`}>
-                              {(w.points || 0) > 0 ? `+${w.points}` : w.points || 0} pts
+                              {w.points || 0} pts
                             </span>
                           </div>
                         </div>
 
-                        {/* Expandable score history details */}
+                        {/* Recent History elements */}
                         {sortedHistory.length > 0 && (
-                          <div className="bg-slate-50/70 p-3 rounded-2xl border border-slate-100 space-y-2">
+                          <div className="bg-slate-50/50 p-3 rounded-2xl border border-slate-100 space-y-2">
                             <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none">
-                              Historique récent des observations :
+                              HISTORIQUE DES OBSERVATIONS REGISTRE :
                             </p>
                             <div className="divide-y divide-slate-100/60 max-h-36 overflow-y-auto pr-1">
                               {sortedHistory.map((h, hIdx) => (
@@ -11634,7 +12341,7 @@ function ScoreSecuriteModule() {
                                     h.point > 0
                                       ? "bg-emerald-100 text-emerald-800"
                                       : h.point < 0
-                                      ? "bg-rose-100 text-rose-800"
+                                      ? "bg-rose-100 text-rose-850"
                                       : "bg-gray-200 text-slate-700"
                                   }`}>
                                     {h.rating} ({h.point > 0 ? `+${h.point}` : h.point})
@@ -11648,78 +12355,220 @@ function ScoreSecuriteModule() {
                     );
                   })
                 ) : (
-                  <div className="p-12 text-center text-slate-400 font-bold italic">
-                    Aucun personnel qualifié n'a été trouvé.
+                  <div className="p-12 text-center text-slate-450 font-bold italic">
+                    Aucun personnel qualifié d'esprit sécurité trouvé.
                   </div>
                 )}
               </div>
             </div>
           </motion.div>
-        ) : (
+        )}
+
+        {activeSubTab === "chefs" && (
+          <motion.div
+            key="chefs"
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -15 }}
+            className="space-y-4"
+          >
+            {/* Explanatory introduction card */}
+            <div className="p-5 bg-rose-50 bg-opacity-30 border border-rose-100/50 rounded-3xl space-y-2">
+              <h4 className="text-xs font-black text-[#E82127] uppercase tracking-wider flex items-center gap-2">
+                <Users className="w-4 h-4" />
+                ENGAGEMENT CONTRACTUEL DES CHEFS DE CHANTIER / PORIONS
+              </h4>
+              <p className="text-[11px] text-slate-600 leading-relaxed leading-relaxed font-sans">
+                À chaque inspection et visite terrain menée par l'animateur HSE, un score est obligatoirement attribué aux superviseurs et parrains du chantier rencontrés en plus des opérateurs. Ils sont le garant final de la performance globale et de la conformité au protocole "Zéro Risque".
+              </p>
+            </div>
+
+            <div className="bg-white rounded-[2rem] border border-slate-100 overflow-hidden shadow-sm">
+              <div className="divide-y divide-slate-100">
+                {topChefs.length > 0 ? (
+                  topChefs.map((w, idx) => {
+                    const sortedHistory = [...(w.pointsExplanations || [])].sort(
+                      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+                    );
+                    return (
+                      <div key={w.id} className="p-5 hover:bg-slate-50/50 transition-all space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <div className="w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center font-black text-xs">
+                              ⭐
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <p className="font-extrabold text-slate-800 text-sm truncate uppercase">
+                                  {w.prenom} {w.nom}
+                                </p>
+                                <span className="bg-[#E82127] text-white text-[8px] font-black px-1.5 py-0.2 rounded uppercase">
+                                  CHEF
+                                </span>
+                              </div>
+                              <p className="text-[10px] text-slate-450 uppercase font-black tracking-wider mt-0.5">
+                                {w.poste} • {w.site} ({w.secteur || "Souterrain"})
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-3">
+                            <span className="font-mono text-[9px] bg-slate-100/80 px-2 py-0.5 rounded font-black text-slate-500">
+                              {w.matricule}
+                            </span>
+                            
+                            <span className={`text-[11px] font-black min-w-[55px] text-center py-1 px-3 rounded-full border ${
+                              (w.points || 0) > 5
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-100"
+                                : (w.points || 0) < 5
+                                ? "bg-rose-50 text-rose-750 border-rose-100"
+                                : "bg-gray-50 text-slate-500 border-slate-150"
+                            }`}>
+                              {w.points || 0} pts
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Recent History */}
+                        {sortedHistory.length > 0 && (
+                          <div className="bg-slate-50/50 p-3 rounded-2xl border border-slate-100 space-y-1">
+                            <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none">
+                              DÉTAILS DES POINTAGES DE SUPERVISION :
+                            </p>
+                            <div className="divide-y divide-slate-100/60 max-h-36 overflow-y-auto pr-1">
+                              {sortedHistory.map((h, hIdx) => (
+                                <div key={hIdx} className="py-2 text-[11px] flex justify-between items-start gap-3">
+                                  <div className="space-y-0.5">
+                                    <span className="text-slate-700 font-bold">"{h.explanation}"</span>
+                                    <span className="text-[9px] text-slate-400 font-semibold block">
+                                      Inspecteur: {h.auditeur || "Animateur"} • {new Date(h.date).toLocaleDateString()}
+                                    </span>
+                                  </div>
+                                  <span className={`text-[9px] font-black px-1.5 py-0.5 rounded uppercase shrink-0 ${
+                                    h.point > 0
+                                      ? "bg-emerald-100 text-emerald-800"
+                                      : h.point < 0
+                                      ? "bg-rose-100 text-rose-850"
+                                      : "bg-gray-200 text-slate-700"
+                                  }`}>
+                                    {h.rating} ({h.point > 0 ? `+${h.point}` : h.point})
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="p-12 text-center text-slate-450 font-bold italic">
+                    Aucun superviseur enregistré pour ce site ou secteur.
+                  </div>
+                )}
+              </div>
+            </div>
+          </motion.div>
+        )}
+
+        {activeSubTab === "feed" && (
           <motion.div
             key="feed"
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -15 }}
-            className="space-y-3"
+            className="space-y-4"
           >
-            {pointsFeed.length > 0 ? (
-              pointsFeed.map((feedItem, fIdx) => (
-                <div key={fIdx} className="bg-white p-5 rounded-3xl border border-gray-100 shadow-sm flex items-start gap-4 hover:shadow-md transition-all">
-                  {/* Visual rating impact badge */}
-                  <div className={`p-3 rounded-2xl ${
-                    feedItem.point > 0
-                      ? "bg-emerald-50 text-emerald-600"
-                      : feedItem.point < 0
-                      ? "bg-rose-50 text-rose-600"
-                      : "bg-slate-100 text-slate-600"
-                  }`}>
-                    <Trophy className="w-5 h-5" />
-                  </div>
-                  <div className="flex-1 min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-50 pb-2">
-                      <div>
-                        <p className="font-extrabold text-slate-850 text-sm uppercase leading-tight">
-                          {feedItem.workerName}
-                        </p>
-                        <p className="text-[10px] text-slate-400 font-bold uppercase">
-                          HSE {feedItem.site} • {feedItem.secteur || 'Souterrain'} • Matricule: {feedItem.workerMatricule}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <span className={`text-[9px] font-black px-2.5 py-1 rounded-full uppercase ${
-                          feedItem.point > 0
-                            ? "bg-emerald-100 text-emerald-800"
-                            : feedItem.point < 0
-                            ? "bg-rose-100 text-rose-800"
-                            : "bg-gray-100 text-zinc-700"
-                        }`}>
-                          {feedItem.rating} ({feedItem.point > 0 ? `+${feedItem.point}` : feedItem.point})
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="pt-2">
-                      <p className="text-[9px] font-black text-slate-405 uppercase tracking-widest leading-none mb-1">
-                        Explication & Circonstance HSE :
-                      </p>
-                      <p className="text-xs text-slate-755 font-bold bg-slate-50 p-3 rounded-xl border border-slate-100 mt-1.5 italic">
-                        "{feedItem.explanation}"
-                      </p>
-                    </div>
-
-                    <div className="flex justify-between items-center text-[10px] text-slate-400 pr-1 pt-1 font-bold">
-                      <span>Auditeur: {feedItem.auditeur}</span>
-                      <span>{feedItem.date ? new Date(feedItem.date).toLocaleDateString() : 'N/D'}</span>
-                    </div>
-                  </div>
+            {/* Future Production Integration Panel */}
+            <div className="bg-slate-900 rounded-[2rem] p-6 text-white space-y-4 shadow-xl border border-slate-800">
+              <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div className="space-y-1">
+                  <span className="text-[9px] font-black text-rose-400 uppercase tracking-widest font-mono">
+                    COMPATIBILITÉ EXPORT DE PRODUCTION (BI)
+                  </span>
+                  <h4 className="text-lg font-black uppercase text-white tracking-tight font-tech">
+                    EXPORTER LES SCORES DE SÉCURITÉ CONJOINTS
+                  </h4>
+                  <p className="text-xs text-slate-400 leading-relaxed font-sans">
+                    Utilisez les formulaires d'extraction ci-dessous pour injecter directement le registre de pointage <strong className="text-[#E82127]">HydroMines (هيدرومين)</strong> dans votre module ERP ou outil d'analyse de performance globale.
+                  </p>
                 </div>
-              ))
-            ) : (
-              <div className="bg-white text-center p-12 rounded-3xl border border-gray-100 text-slate-400 font-bold italic">
-                Aucun pointage n'a été enregistré pour le moment. Remplissez un audit terrain pour commencer !
+                <div className="flex gap-2 shrink-0">
+                  <button
+                    onClick={handleCopyClipboard}
+                    className="bg-slate-800 hover:bg-slate-700 text-white font-mono font-bold text-[10px] px-3.5 py-2.5 rounded-xl border border-slate-700 uppercase transition-all flex items-center gap-2"
+                  >
+                    {exportCopied ? "Données Copiées ✔" : "Copier le JSON"}
+                  </button>
+                  <button
+                    onClick={handleExportDataJson}
+                    className="bg-[#E82127] hover:bg-red-600 text-white font-mono font-black text-[10px] px-3.5 py-2.5 rounded-xl uppercase transition-all flex items-center gap-2"
+                  >
+                    Télécharger l'Export
+                  </button>
+                </div>
               </div>
-            )}
+            </div>
+
+            {/* Historical list & detailed observations archive */}
+            <div className="space-y-3">
+              {filteredFeed.length > 0 ? (
+                filteredFeed.map((feedItem, fIdx) => (
+                  <div key={fIdx} className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm flex items-start gap-4 hover:shadow-md transition-all">
+                    <div className={`p-3 rounded-2xl ${
+                      feedItem.point > 0
+                        ? "bg-emerald-50 text-emerald-600 animate-none"
+                        : feedItem.point < 0
+                        ? "bg-rose-50 text-rose-600 animate-none"
+                        : "bg-slate-100 text-slate-600 animate-none"
+                    }`}>
+                      <Trophy className="w-5 h-5" />
+                    </div>
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-50 pb-2">
+                        <div>
+                          <p className="font-extrabold text-slate-850 text-sm uppercase leading-tight">
+                            {feedItem.workerName}
+                          </p>
+                          <p className="text-[10px] text-slate-400 font-bold uppercase">
+                            HSE {feedItem.site} • {feedItem.poste} • Matricule: {feedItem.workerMatricule}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <span className={`text-[9px] font-black px-2.5 py-1 rounded-full uppercase ${
+                            feedItem.point > 0
+                              ? "bg-emerald-100 text-emerald-800"
+                              : feedItem.point < 0
+                              ? "bg-rose-100 text-rose-800"
+                              : "bg-gray-100 text-zinc-700"
+                          }`}>
+                            {feedItem.rating} ({feedItem.point > 0 ? `+${feedItem.point}` : feedItem.point})
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="pt-2">
+                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">
+                          EXPLICATION & CIRCONSTANCE HSE :
+                        </p>
+                        <p className="text-xs text-slate-700 font-bold bg-slate-50 p-3 rounded-xl border border-slate-100 mt-1.5 italic font-sans">
+                          "{feedItem.explanation}"
+                        </p>
+                      </div>
+
+                      <div className="flex justify-between items-center text-[10px] text-slate-400 pr-1 pt-1 font-bold">
+                        <span>Inspecteur Auditeur: <strong className="text-slate-600">{feedItem.auditeur}</strong></span>
+                        <span>Enregistré le: {feedItem.date ? new Date(feedItem.date).toLocaleDateString() : 'N/D'}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="bg-white text-center p-12 rounded-3xl border border-slate-100 text-slate-400 font-bold italic">
+                  Aucun pointage n'a été enregistré pour le moment. Remplissez un audit terrain pour commencer !
+                </div>
+              )}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -12895,7 +13744,7 @@ function DashboardView() {
             </p>
           </div>
         </div>
-        <div className="absolute top-0 right-0 p-8 text-white/5">
+        <div className="absolute top-0 right-0 p-8 text-white/5 pointer-events-none">
           <Shield className="w-32 h-32" />
         </div>
       </div>
@@ -13088,7 +13937,7 @@ function StatCard({
         )}
         {trend === "up" ? "+2.4%" : "-1.2%"}
       </div>
-      <div className="absolute top-0 right-0 p-6 opacity-[0.03] group-hover:scale-125 transition-transform">
+      <div className="absolute top-0 right-0 p-6 opacity-[0.03] group-hover:scale-125 transition-transform pointer-events-none">
         <Activity className="w-16 h-16" />
       </div>
     </div>

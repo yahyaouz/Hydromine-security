@@ -136,5 +136,80 @@ export const LAWS_DATA: LegalReference[] = [
     ],
     decisionSummary: 'Le carnet de maintenance VGP est examiné lors de chaque incident d\'engin. La réalisation des tests par des organismes agréés indépendants (ex: LPEE ou bureaux de contrôle) dédouane l\'exploitant.',
     isCompliant: true
+  },
+  {
+    id: 'L10_Statut',
+    category: 'Santé et Sécurité',
+    title: 'Statut du Personnel des Entreprises Minières (Délégués Sécurité)',
+    officialName: 'Dahir du 5 Rejeb 1380 (24 décembre 1960) réglementant le statut du personnel minier',
+    date: '1960-12-24',
+    keyPoints: [
+      'Élection obligatoire et encadrée des Délégués à la Sécurité des Mineurs pour le fond et le jour',
+      'Pouvoir délégué d\'inspection hebdomadaire de chaque galerie d\'abattage et puits d\'extraction',
+      'Droit d\'alerte et de consigne immédiate sur le registre officiel de sécurité en présence de risque imminent',
+      'Prise en charge médicale renforcée et visites annuelles obligatoires pour dépister la silicose'
+    ],
+    decisionSummary: 'Le Statut du personnel minier consacre le rôle des Délégués de Sécurité de fond. Leurs observations consignées dans le registre réglementaire sont examinées par l\'Ingénieur des Mines de la Direction Régionale.',
+    isCompliant: true
+  },
+  {
+    id: 'L11_Secours',
+    category: 'Santé et Sécurité',
+    title: 'Plan d\'Organisation des Secours et Sauvetage (RGM - Art. 195)',
+    officialName: 'Arrêtés ministériels déterminant les consignes obligatoires de sauvetage sous terre',
+    date: '2018-05-15',
+    keyPoints: [
+      'Création obligatoire d\'un corps de sauveteurs volontaires professionnels formés au port de l\'Appareil Respiratoire Isolant (ARI)',
+      'Mise à disposition continue de masques d\'auto-sauvetage étanches au niveau des refuges et descenderies d\'évacuation',
+      'Simulations d\'urgence semestrielles (incendie d\'engin au fond, coup de grisou, asphyxie ou inondation subite)',
+      'Double ligne de télécommunication blindée résistante aux ondes de choc reliant le fond aux secours de surface'
+    ],
+    decisionSummary: 'Le Plan d\'Organisation des Secours (POS) pour le fond est audité régulièrement. Chaque intervenant doit connaître sur le bout des doigts les issues de secours fléchées vers les refuges repressurisés.',
+    isCompliant: true
+  },
+  {
+    id: 'L12_OIT',
+    category: 'Normes Internationales',
+    title: 'Convention OIT 176 - Sécurité et Santé dans les Mines',
+    officialName: 'Convention n° 176 de l\'Organisation Internationale du Travail sur l\'hygiène et sécurité minière (1995)',
+    date: '1995-06-22',
+    keyPoints: [
+      'Obligation absolue de l\'exploitant d\'éliminer ou de minimiser les risques d\'exploitation à la source prioritairement',
+      'Droit légitime du mineur de refuser de descendre ou d\'interrompre son travail en cas de danger grave et immédiat',
+      'Obligation de fournir gratuitement les équipements de protection et d\'assurer une formation pratique périodique',
+      'Coopération scientifique et rapports réguliers transmis au Bureau International du Travail (BIT) sur les accidents'
+    ],
+    decisionSummary: 'La Convention n° 176 pose les fondements de la protection universelle des mineurs. Elle valide scientifiquement l\'intégration des facteurs humains et organisationnels dans l\'évaluation des risques d\'abattage.',
+    isCompliant: true
+  },
+  {
+    id: 'L13_Loi49',
+    category: 'Environnement & Eau',
+    title: 'Loi 49-17 relative à l\'Évaluation Environnementale',
+    officialName: 'Dahir n° 1-20-41 du 5 Rejeb 1441 (4 mars 2020) portant promulgation de la loi n° 49-17',
+    date: '2020-03-04',
+    keyPoints: [
+      'Obligation d\'évaluation environnementale stratégique pour tout projet de développement de gisement ou d\'usine de traitement',
+      'Suivi rigoureux et calcul de l\'impact cumulé (émission de poussières fines, nuisances sonores de tir et vibration de minage)',
+      'Mise à disposition du public d\'un registre numérique transparent permettant de consigner les avis de la communauté locale',
+      'Sanctions administratives renforcées en cas de dépassement des seuils ou d\'absence d\'attestation de conformité'
+    ],
+    decisionSummary: 'La loi 49-17 modernise l\'ancienne loi 12-03. Elle oblige HydroMines à réaliser des simulations sismiques et sonores pour chaque campagne de tirs afin de respecter l\'intégrité des villages avoisinants.',
+    isCompliant: true
+  },
+  {
+    id: 'L14_Classed',
+    category: 'Équipements',
+    title: 'Réglementation des Établissements Classés Dangereux',
+    officialName: 'Dahir du 25 août 1914 (réglementant les installations incommodes, insalubres ou dangereuses)',
+    date: '1914-08-25',
+    keyPoints: [
+      'Classement obligatoire des installations mécaniques de surface, broyeurs et poudrières (1ère ou 2ème classe)',
+      'Déclaration formelle et autorisation préfectorale d\'exploitation liée à des prescriptions strictes de recul physique',
+      'Contrôle annuel des disconnecteurs, des bacs de rétention et des rejets atmosphériques par l\'inspecteur des installations classées',
+      'Obligation d\'installer des zones tampons boisées et des barrières acoustiques autour des zones de stockage lourd'
+    ],
+    decisionSummary: 'Le Dahir historique de 1914 régit la conformité administrative des broyeurs, groupes électrogènes de secours et compresseurs d\'air de fond. Il garantit la ségrégation stricte des zones à risques.',
+    isCompliant: true
   }
 ];
