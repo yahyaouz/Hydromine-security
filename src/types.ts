@@ -226,6 +226,14 @@ export interface Travailleur {
   pointsExplanations?: PointageExplanation[];
   habilitations?: Habilitation[];
   epis?: EPI[];
+  categoryId?: string;
+}
+
+export interface HierarchyCategory {
+  id: string;
+  name: string;
+  parentId: string | null;
+  site: Site;
 }
 
 export interface Take5 {

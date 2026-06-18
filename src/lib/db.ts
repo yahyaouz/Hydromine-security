@@ -1,4 +1,4 @@
-import { Site, Sensibilisation, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay } from '../types';
+import { Site, Sensibilisation, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory } from '../types';
 import { db as firestore, auth } from './firebase';
 import { collection, doc, setDoc, getDocs, onSnapshot, updateDoc, deleteDoc, getDoc, query, where } from 'firebase/firestore';
 import { 
@@ -552,6 +552,53 @@ class DB {
       ];
       this.save('site_configs', initialConfigs);
     }
+
+    if (!localStorage.getItem(this.prefix + 'hierarchy_categories')) {
+      const defaultCategories: HierarchyCategory[] = [];
+      const sites: Site[] = ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'];
+
+      // SMI Default Hierarchy
+      const smiCats: { id: string; name: string; parentId: string | null }[] = [
+        { id: 'smi_resp_chantier', name: 'Responsable de chantier', parentId: null },
+        { id: 'smi_sec_chantier', name: 'Secrétaire de chantier', parentId: 'smi_resp_chantier' },
+        { id: 'smi_mag_chantier', name: 'Magasinier de chantier', parentId: 'smi_resp_chantier' },
+        
+        { id: 'smi_sect_imiter_1', name: 'Responsable secteur imiter 1', parentId: 'smi_resp_chantier' },
+        { id: 'smi_sect_imiter_2', name: 'Responsable secteur imiter 2', parentId: 'smi_resp_chantier' },
+        { id: 'smi_sect_imiter_est', name: 'Responsable secteur imiter est', parentId: 'smi_resp_chantier' },
+        
+        { id: 'smi_chefs', name: 'Chefs de poste', parentId: 'smi_resp_chantier' },
+        
+        { id: 'smi_mineurs', name: 'Mineurs', parentId: 'smi_chefs' },
+        { id: 'smi_aides_mineurs', name: 'Aides mineurs', parentId: 'smi_chefs' },
+        { id: 'smi_cond_engins', name: "Conducteurs d'engins", parentId: 'smi_chefs' },
+        
+        { id: 'smi_mecaniciens', name: 'Mécaniciens', parentId: 'smi_chefs' },
+        { id: 'smi_chaudronniers', name: 'Chaudronniers', parentId: 'smi_chefs' },
+        { id: 'smi_electriciens', name: 'Électriciens', parentId: 'smi_chefs' },
+        { id: 'smi_ouvriers', name: 'Ouvriers', parentId: 'smi_chefs' },
+      ];
+      smiCats.forEach(c => defaultCategories.push({ ...c, site: 'SMI' }));
+
+      // Other sites default hierarchies
+      sites.filter(s => s !== 'SMI').forEach(site => {
+        const idPrefix = site.toLowerCase() + '_';
+        const siteCats: { id: string; name: string; parentId: string | null }[] = [
+          { id: idPrefix + 'resp_chantier', name: 'Responsable de chantier', parentId: null },
+          { id: idPrefix + 'sec_chantier', name: 'Secrétaire de chantier', parentId: idPrefix + 'resp_chantier' },
+          { id: idPrefix + 'mag_chantier', name: 'Magasiniers', parentId: idPrefix + 'resp_chantier' },
+          { id: idPrefix + 'chefs', name: 'Chefs de poste', parentId: idPrefix + 'resp_chantier' },
+          { id: idPrefix + 'mineurs', name: 'Mineurs', parentId: idPrefix + 'chefs' },
+          { id: idPrefix + 'aides_mineurs', name: 'Aides mineurs', parentId: idPrefix + 'chefs' },
+          { id: idPrefix + 'cond_engins', name: "Conducteurs d'engins", parentId: idPrefix + 'chefs' },
+          { id: idPrefix + 'ouvriers', name: 'Ouvriers', parentId: idPrefix + 'chefs' },
+        ];
+        siteCats.forEach(c => defaultCategories.push({ ...c, site }));
+      });
+
+      this.save('hierarchy_categories', defaultCategories);
+      defaultCategories.forEach(c => this.pushToFirebase('hierarchy_categories', c));
+    }
   }
 
   public save<T>(key: string, data: T[]) {
@@ -628,6 +675,42 @@ class DB {
       } catch (e) {
         handleFirestoreError(e, OperationType.UPDATE, `anomalies/${id}`);
       }
+    }
+  }
+
+  // Hierarchy Categories
+  getHierarchyCategories() { return this.get<HierarchyCategory>('hierarchy_categories'); }
+  async addHierarchyCategory(c: HierarchyCategory) {
+    const data = this.getHierarchyCategories();
+    this.save('hierarchy_categories', [...data, c]);
+    await this.pushToFirebase('hierarchy_categories', c);
+  }
+  async saveHierarchyCategories(cats: HierarchyCategory[]) {
+    this.save('hierarchy_categories', cats);
+    for (const cat of cats) {
+      await this.pushToFirebase('hierarchy_categories', cat);
+    }
+  }
+  async updateHierarchyCategory(id: string, updates: Partial<HierarchyCategory>) {
+    const data = this.getHierarchyCategories();
+    const idx = data.findIndex(i => i.id === id);
+    if (idx > -1) {
+      data[idx] = { ...data[idx], ...updates };
+      this.save('hierarchy_categories', data);
+      try {
+        await updateDoc(doc(firestore, 'hierarchy_categories', id), updates);
+      } catch (e) {
+        // Safe to ignore if not synced in Firebase yet or if rules block
+      }
+    }
+  }
+  async removeHierarchyCategory(id: string) {
+    const data = this.getHierarchyCategories();
+    this.save('hierarchy_categories', data.filter(c => c.id !== id));
+    try {
+      await deleteDoc(doc(firestore, 'hierarchy_categories', id));
+    } catch (e) {
+      // Safe to ignore
     }
   }
 
