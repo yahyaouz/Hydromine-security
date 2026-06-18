@@ -1177,6 +1177,63 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
     ]
   },
   {
+    id: 'ET18',
+    category: 'Hygiène & Santé',
+    title: 'Fatigue, Vigilance & Sommeil du Mineur Posté',
+    introduction: 'La fatigue au fond de mine est un facteur de risque majeur. La baisse de vigilance en fin de poste, les micro-sommeils et la gestion défaillante du sommeil du mineur posté menacent directement la sécurité collective.',
+    fullSensitisation: {
+      risks: [
+        'Micro-sommeils mortels lors de la conduite de LHD ou véhicules de transport.',
+        'Baisse critique de vigilance durant les 2 dernières heures de poste (60% des accidents de fatigue).',
+        'Perte de réflexes face aux risques géotechniques (chasse ou تساقط الأحجار).',
+        'Altération des capacités de décision et perception de l\'environnement.'
+      ],
+      prevention: [
+        'Respect impératif du cycle de sommeil hors poste et hygiène de vie du mineur posté.',
+        'Auto-évaluation régulière de l\'état de fatigue (ne jamais cacher un coup de barre).',
+        'Hydratation systématique et pauses réglementées durant le dernier tiers du poste.',
+        'Vigilance partagée : observer activement ses équipiers et réagir aux premiers signes de somnolence (bâillements, gestes lents).'
+      ],
+      kpis: [
+        { label: 'Mineurs formés sommeil', value: '100% obligatoire' },
+        { label: 'Accidents fatigue fin poste', value: '0 cible' }
+      ],
+      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - FATIGUE ET VIGILANCE AU FOND\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez هيدرومين, préserver notre intégrité physique exige d\'être à 100% de nos capacités. Gérer sa fatigue n\'est pas une faiblesse, c\'est une responsabilité partagée pour que tout le monde rentre sain et sauf.\n\n2. Les Risques (L-KHATAR) : La fatigue accumulée au fond altère notre temps de réaction. C\'est durant le dernier tiers du poste, particulièrement les 2 dernières heures de poste, que surviennent statistiquement plus de 60% des accidents de fatigue. Un micro-sommeil au volant d\'un LHD ou lors de la purge est fatal.\n\n3. Prévention (L-WI7TAYA) : Respectez scrupuleusement vos temps de récupération et de sommeil hors poste. Ne négligez jamais un coup de fatigue, buvez de l\'eau régulièrement et pratiquez la vigilance partagée dans votre équipe.\n\n4. Cas d\'exposition/Urgence (ILA KAN L-KHATAR) : Si vous ressentez une somnolence incontrôlable ou observez un collègue qui s\'endort, signalez-le immédiatement. Stoppez l\'opération en cours, placez-vous en zone sécurisée hors d\'atteinte des machines en mouvement ou d\'un risque de تساقط الأحجار, et prévenez le superviseur pour un remplacement rapide.',
+      speechDarija: 'وقت السلامة هيدرومين - العياء وقلة النوم فـ المنجم\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، الحفاظ على صحتنا وسلامتنا كيتطلب نكونو فـ كامل التركيز ديالنا. تدبير العياء ماشي ضعف، بل مسؤولية مشتركة باش نرجعو لوليداتنا سالمين.\n\n2. المخاطر (L-KHATAR): العياء فـ القاع كينقص من التركيز بجهد. الثلث الأخير د البوسط، وبضبط هادوك الجوج سوايع التالين، هوما فين كيوقعوا كتر من 60% د كسايد العياء. تغميضة د العين وحدة مورا الفولون د LHD ولا وقت تصفية السقف كتسالي بالموت.\n\n3. Prévention (L-WI7TAYA): حترم وقت النعاس والراحة ديالك وخود ليلة كاملة د النوم قبل البوسط. ما تحقرش العياء، شرب الما بانتظام وراقب صحابك فالفريق (vigilance partagée).\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا حسيتي براسك غلب عليك النعاس وبدا كيديك الصهيد، ولا شفتي صاحبك كيسهى فـ الخدمة، حبس الخدمة ديك الساع، تباعد على الماكينات وبلايص تساقط الأحجار، وعلم الشاف دو بوست فالبلاصة باش يدير التناوب والتعويض.'
+    },
+    summary: 'La fatigue au fond altère gravement l\'attention. Soyez particulièrement vigilant durant les deux dernières heures de poste, gérez votre sommeil posté et pratiquez la vigilance partagée.',
+    technology: [
+      'Systèmes d\'éclairage personnel haute visibilité confort.',
+      'Boissons énergisantes et points d\'eau réglementés au fond.',
+      'Dispositifs anti-somnolence d\'aide à la conduite minière.'
+    ],
+    laws: [
+      'Code pénal et Code du travail sur la durée du travail minier.',
+      'Directives HSE HydroMines sur la limitation de la fatigue et la vigilance collective.'
+    ],
+    criticalRisks: [
+      { title: 'Micro-sommeil au volant', description: 'Assoupissement fatal aux commandes d\'un engin lourd en mouvement.' },
+      { title: 'Accidents du dernier tiers', description: 'Survenue clinique de 60% des incidents lors des 2 dernières heures de poste.' },
+      { title: 'Défaut de réaction géotechnique', description: 'Incapacité d\'éviter une chute de bloc ou d\'identifier un tassement par lenteur réflexe.' }
+    ],
+    goldenRules: [
+      'Auto-évaluation systématique du niveau de fatigue avant la prise de poste.',
+      'Contrôle mutuel et vigilance partagée face aux signes cliniques de somnolence.',
+      'Arrêt de sécurité obligatoire lors des coups de barre dans le dernier tiers du poste.'
+    ],
+    didYouKnow: 'Plus de 60% des accidents imputables à la fatigue au fond surviennent durant la fin du poste (les deux dernières heures), où le relâchement et la baisse d\'attention sont les plus critiques.',
+    legalBaseIds: ['L1', 'L3'],
+    quiz: [
+      { question: 'À quel moment du poste surviennent statistiquement plus de 60% des accidents liés à la fatigue ?', options: ['Durant la première heure de poste', 'Pendant le repas', 'Durant le dernier tiers du poste (les deux dernières heures)'], correctAnswer: 2 },
+      { question: 'Quel est le danger principal d\'un micro-sommeil au fond ?', options: ['Perdre du temps', 'Un accident mortel aux commandes d\'un engin ou pendant la purge', 'Rien de particulier'], correctAnswer: 1 },
+      { question: 'Que devez-vous faire en cas de fatigue intense durant le travail ?', options: ['Forcer pour finir au plus vite', 'S\'arrêter en zone sécurisée et alerter son superviseur', 'Se cacher dans une galerie non ventilée pour dormir'], correctAnswer: 1 },
+      { question: 'La vigilance partagée consiste à...', options: ['Surveiller les erreurs de son collègue', 'Observer ses coéquipiers pour identifier des signes de fatigue et réagir', 'Ignorer les signes de somnolence chez les autres'], correctAnswer: 1 },
+      { question: 'Comment gérer correctement le rythme posté ?', options: ['Dormir uniquement 3 heures', 'Avoir une hygiène de vie saine et respecter ses cycles de sommeil', 'Prendre des excitants non autorisés'], correctAnswer: 1 }
+    ],
+    sites: ['OUMEJRANE', 'SMI', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
+    duree: 10
+  },
+  {
     id: 'ET19',
     category: 'Urgences',
     title: 'Premiers Secours & Gestion des Blessures',
@@ -1345,6 +1402,177 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
     ],
     sites: ['BOU-AZZER', 'OUANSIMI'],
     duree: 15
+  },
+  {
+    id: 'ET22',
+    category: 'Géotechnique',
+    title: 'Boulonnage & Ancrage (Split Set / Boulons Résine)',
+    introduction: 'La maîtrise du soutènement par boulonnage (Split Set de 1.7m et boulons à résine bicomposante) est essentielle face aux risques d\'effondrements de couronne foudroyants.',
+    fullSensitisation: {
+      risks: [
+        'Éboulement catastrophique ou chute de blocs lors du forage sous une couronne non soutenue.',
+        'Mauvais ancrage du boulon dû à un trou mal foré ou à un mélange défectueux de résine.',
+        'Projection de débris ou chute sous l\'axe de foration lors du boulonnage.',
+        'Exposition à des niveaux sonores extrêmes provoquée par la boulonneuse pneumatique.'
+      ],
+      prevention: [
+        'Ne jamais travailler ni forer sous une zone non purgée ou sans évaluation géotechnique préalable.',
+        'Positionner impérativement le corps légèrement décalé par rapport à l\'axe du trou (jamais directement dessous).',
+        'Effectuer systématiquement le test d\'ancrage au marteau (son creux = boulon inefficace ou instable).',
+        'Respecter strictement les temps de prise de la résine bicomposante.'
+      ],
+      kpis: [
+        { label: 'Boulons testés au marteau', value: '100% après pose' },
+        { label: 'Boulonnage sous couronne évaluée', value: '100% conforme' }
+      ],
+      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - BOULONNAGE ET ANCRAGE\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez هيدرومين, le soutènement est un rempart de vie absolu. Aucun mineur ne doit forer ni charger sous une couronne non sécurisée. Notre discipline sur le boulonnage garantit la sérénité au fond.\n\n2. Les Risques (L-KHATAR) : Les chutes de blocs en couronne lors du forage sont mortelles. Se tenir directement sous le trou pendant la foration ou le boulonnage expose au pire danger de chute de pierre directe. Un boulon mal ancré donne une fausse sensation de sécurité, risquant un éboulement général.\n\n3. Prévention (L-WI7TAYA) : Utilisez des boulons Split Set de 1.7m conformes ou des boulons à résine bicomposante. Ne vous positionnez jamais directement sous le trou de boulonnage en toit, tenez-vous toujours légèrement décalé. Attendez le durcissement complet de la résine.\n\n4. Cas d\'exposition/Urgence (ILA KAN L-KHATAR) : Si le test au marteau donne un "son creux", signifiant un boulon mal ancré, ou si vous remarquez un glissement de plaque, stoppez tout. Évacuez sous zone déjà soutenue, balisez l\'accès et informez immédiatement votre superviseur avant de renforcer le maillage.',
+      speechDarija: 'وقت السلامة هيدرومين - السند بالبولوناج والأنكراج\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، السند ديال السقف والحيط هو السلاح الأول ديالنا ضد الموت. تا خدام ما يدخل يخدم ولا يتقب تحت سقف ما مسنودش مزيان. سلامة خوتنا هي اللولة.\n\n2. المخاطر (L-KHATAR): تساقط الأحجار والردم وقت التقيب كيكون فوري ومميت. الوقوف نيشان تحت التقب د البولوناج فـ السقف كيعرضك لخطر الموت المباشر فـ حالة طاح شي بلوك. بولون مركّب غلاط كيعطي إحساس كاذب بالأمان وكيسبب فـ ردم كلي للغاليري.\n\n3. Prévention (L-WI7TAYA): استعمل بولونات Split Set د 1.7m ولا بولونات Résine bicomposante. فـ وقت البولوناج فـ السقف، وقف ديما فـ الجنب شوية ومائل (jamais sous le trou)، وماتوقفش نيشان تحت التقب. دير ديما التست د النقير بالمطرقة (test d\'ancrage au marteau)، باللي الصوت القاسح هو الأمان، والصوت الخاوي الخفيف كيعني بولون عيان.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا عطاك التست د المطرقة "صوت خاوي" أو بانليك شي بولون تزحزح ولا السقف خدا شق، حبس الخدمة ديك الساع. تراجع اللور تحت السند اللي صحيح ومأمن، دير باريير تمنع المرور وعلم الشاف دو بوست فالبلاصة باش يتعاود الرش والبولوناج.'
+    },
+    summary: 'Le boulonnage par Split Set de 1.7m ou résine bicomposante est le garant de la stabilité des galeries d\'Hydromines. Ne travaillez jamais sans soutènement vigoureux et testez systématiquement l\'ancrage.',
+    technology: [
+      'Boulons à friction Split Set de 1.75m de qualité éprouvée.',
+      'Cartouches de résine bicomposante à durcissement ultra-rapide.',
+      'Marteaux de test géotechnique étalonnés pour l\'ancrage.'
+    ],
+    laws: [
+      'Manuel des règles de l\'art géotechnique marocain.',
+      'Directives de soutènement et de foration réglementaire Hydromines.'
+    ],
+    criticalRisks: [
+      { title: 'Forage sous toit non soutenu', description: 'Exposition mortelle à un effondrement direct du front ou de la couronne.' },
+      { title: 'Mauvais malaxage de la résine', description: 'Glissement du boulon sous charge par absence d\'adhésion mécanique.' },
+      { title: 'Défaut de positionnement du mineur', description: 'Blessure dramatique par éjection de résine ou chute directe de débris sous le trou.' }
+    ],
+    goldenRules: [
+      'Strict respect de la distance réglementaire d\'avancement sans soutènement.',
+      'Vérification systématique de l\'ancrage par test d\'impact acoustique (marteau).',
+      'Positionnement de sécurité obligatoire décalé hors de l\'axe du forage.'
+    ],
+    didYouKnow: 'Le boulonnage par Split Set s\'impose par friction sur toute la longueur du trou, tandis que les boulons à résine lient l\'acier à la roche par réaction chimique. Un simple test acoustique (marteau) permet de valider leur pleine efficacité.',
+    legalBaseIds: ['L2', 'L7'],
+    quiz: [
+      { question: 'Où le mineur doit-il se positionner par rapport à l\'axe du trou lors du boulonnage en toit ?', options: ['Toujours légèrement décalé par rapport à l\'axe (jamais directement dessous)', 'Directement sous le trou de forage', 'Peu importe la position'], correctAnswer: 0 },
+      { question: 'Comment valide-t-on de manière obligatoire la bonne tenue d\'un boulon posé ?', options: ['En le regardant à distance', 'En effectuant systématiquement le test d\'ancrage au marteau (un son creux indique un ancrage défectueux)', 'En tirant dessus avec les mains'], correctAnswer: 1 },
+      { question: 'Quelle est la longueur réglementaire couramment utilisée pour les boulons Split Set à SMI et Oumejrane ?', options: ['0.5 mètre', '1.7 mètre', '5 mètres'], correctAnswer: 1 },
+      { question: 'Que signifie un "son creux" lors du test d\'ancrage au marteau ?', options: ['Un boulon parfaitement ancré et solide', 'Un boulon mal ancré, inefficace et représentant un danger', 'Absence de roche à cet endroit'], correctAnswer: 1 },
+      { question: 'Est-il toléré de forer ou de travailler sous un toit non soutenu avant de boulonner ?', options: ['Oui, si le travail prend moins de 5 minutes', 'Jamais de la vie, c\'est la règle d\'or absolue', 'Uniquement s\'il n\'y a pas d\'eau'], correctAnswer: 1 }
+    ],
+    sites: ['SMI', 'OUMEJRANE', 'OUANSIMI', 'BOU-AZZER'],
+    duree: 15
+  },
+  {
+    id: 'ET23',
+    category: 'Opérations',
+    title: 'Air Comprimé & Flexibles Pneumatiques',
+    introduction: 'L\'utilisation d\'air comprimé sous haute pression (6 bars) pour alimenter les foreuses pneumatiques est indissociable du fond, mais comporte des risques mortels de déconnexion brutale (effet fouet).',
+    fullSensitisation: {
+      risks: [
+        'Effet fouet mortel d\'un flexible Ø32mm sous 6 bars de pression se déconnectant subitement.',
+        'Desserrage ou rupture instantanée d\'un raccord Victaulic mal positionné.',
+        'Pénétration d\'air comprimé ou poussières sous la peau (embolie gazeuse mortelle).',
+        'Vannes d\'isolement mal fermées lors du remplacement d\'un flexible sous pression.'
+      ],
+      prevention: [
+        'Purge réglementaire obligatoire de tout le circuit avant tout branchement ou déconnexion.',
+        'Installation impérative et systématique de chaînettes ou élingues anti-fouet sur tous les raccords.',
+        'Inspection visuelle méticuleuse du flexible avant chaque début de poste (usure, craquelures).',
+        'Fermeture hermétique de toutes les vannes d\'isolement avant d\'opérer sur les lignes.'
+      ],
+      kpis: [
+        { label: 'Élingues anti-fouet posées', value: '100% des raccords' },
+        { label: 'Flexibles inspectés par poste', value: '100% de conformité' }
+      ],
+      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - AIR COMPRIMÉ ET FLEXIBLES PNEUMATIQUES\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez هيدرومين, nous maîtrisons l\'air autant que la roche. Un flexible sous haute pression n\'est pas un simple câble, c\'est une ligne d\'énergie mortelle qui mérite un respect total et une inspection sans faille.\n\n2. Les Risques (L-KHATAR) : L\'effet fouet d\'un flexible Ø32mm sous 6 bars de pression peut briser un membre ou tuer instantanément en cas de rupture de raccord. Fermer une vanne d\'isolement à moitié ou oublier de purger avant de manipuler expose à des éjections brutales d\'air et de raccords Victaulic.\n\n3. Prévention (L-WI7TAYA) : Installez systématiquement des élingues anti-fouet sur tous les raccords. Purgez entièrement la ligne avant d\'ouvrir ou de fermer un raccord. Vérifiez l\'état des flexibles et fermez hermétiquement les vannes d\'isolement d\'air.\n\n4. Cas d\'exposition/Urgence (ILA KAN L-KHATAR) : Si un flexible se décroche ou commence à siffler à SMI, ne tentez jamais de le rattraper ou de le plier à la main alors qu\'il est sous pression. Éloignez-vous immédiatement de la zone d\'impact, rejoignez le compresseur ou la vanne principale de coupure pour couper l\'alimentation générale, puis sécurisez la zone.',
+      speechDarija: 'وقت السلامة هيدرومين - البريسيون د الريح والفيليكسيبلات\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، الطاقة د الريح المضغوط هي باش كنخدمو، ولكن إلا ما حترمناهاش تقدر تقتلنا. هاد القوة كتطلب الصرامة فـ المراقبة ديال الفليكسيبلات قبل ومور كل بوسط.\n\n2. المخاطر (L-KHATAR): تقطيع ولا فتيق ديال فليكسيبل Ø32mm تحت ضغط 6 بار كيدير "ضربة السوط" (effet fouet) اللي كتقدر تهرس بنادم ولا تقتلو فالبلاصة. فتح تيجان من غير purge ولا vannes d\'isolement مسدودين غي بالنص كيأدي لقذف حديدي مفاجئ د راكورات Victaulic وكيدير كارثة.\n\n3. Prévention (L-WI7TAYA): دير ديما السلاسل د لمانع (élingues anti-fouet) فـ كاع التلاقيا والراكورات بلا إستثناء. بورجي (purger) الريح مزيان قبل ما تحل ولا تسد أي تلاقية. راقب ديما لـ flexibles واش طايبين ولا فيهم شق، وتأكد باللي لـ vannes d\'isolement مسدودين مزيان باللوطو (LOTO).\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا تفلت شي فليكسيبل وبدا يضرب ليمين وليسار أو صونى سيفلو فـ SMI، ما تحاولش تقبطو ولا تحبسو بيدك وهو فـ البريسيون. تباعد منو فوراً، وهرب من سيكتور الضربة، وامشي للروبيني ولا لـ compresseur الرئيسي وسد الريح د الغاليري كامل عاد صلح لـ راكور.'
+    },
+    summary: 'L\'air comprimé sous pression de 6 bars porte un risque mortel de coup de fouet. Purgez obligatoirement les circuits avant manipulation, employez des élingues anti-fouet et contrôlez l\'isolement des lignes.',
+    technology: [
+      'Chaînes et élingues de sécurité en acier (fouette-garde).',
+      'Raccords rapides sécurisés à verrouillage mécanique Victaulic.',
+      'Vannes de purge à boisseau sphérique cadenassables.'
+    ],
+    laws: [
+      'Consignes managériales pour l\'utilisation sans accident des équipements pneumatiques.',
+      'Normes de protection des raccordements sous pression (OIT 176).'
+    ],
+    criticalRisks: [
+      { title: 'Coups de fouet ou rupture raccord', description: 'Génération de trajectoires fustigeantes mortelles par détachement de flexible.' },
+      { title: 'Défaut d\'étanchéité des vannes', description: 'Surpression résiduelle relâchée brutalement en pleine maintenance.' },
+      { title: 'Embolie par contact direct d\'air', description: 'Infiltration mortelle d\'air comprimé à travers l\'épiderme par action directe.' }
+    ],
+    goldenRules: [
+      'Purge d\'air obligatoire vérifiée au manomètre avant de débrancher.',
+      'Montage systématique et verrouillé d\'élingues anti-fouet sur les canalisations d\'air.',
+      'Vérification de l\'absence complète d\'usure ou de hernie sur les gaines souples.'
+    ],
+    didYouKnow: 'Un flexible de 32 mm sous 6 bars accumule une énergie cinétique équivalente à l\'impact direct d\'une masse métallique en pleine course. L\'élingue de sécurité est le seul écran permettant d\'inhiber ce réflexe fouetteur mortel.',
+    legalBaseIds: ['L1', 'L3'],
+    quiz: [
+      { question: 'Quel est l\'impact potentiel du flexible Ø32mm qui éclate sous 6 bars sans élingue de sécurité ?', options: ['Un léger coup de vent', 'Un effet fouet (coup de fouet) de vitesse mortelle qui peut briser un membre ou tuer instantanément', 'Aucun dommage'], correctAnswer: 1 },
+      { question: 'Quelle intervention est strictement obligatoire avant de déconnecter un tuyau pneumatique ?', options: ['La purge complète du circuit d\'air comprimé', 'L\'arrosage à grande eau', 'Replier le flexible en deux'], correctAnswer: 0 },
+      { question: 'Quel équipement permet de retenir un flexible sous pression en cas de rupture de raccord ?', options: ['Une élingue ou chaînette anti-fouet posée sur chaque jonction', 'Du ruban adhésif classique', 'Un simple serre-câble en plastique'], correctAnswer: 0 },
+      { question: 'Que risque-t-on en opérant sur un flexible avec des vannes d\'isolement mal fermées ?', options: ['Une fuite de poussière légère', 'Une éjection brutale de l\'air et des raccords pouvant causer de graves blessures', 'Une diminution mineure du débit d\'air'], correctAnswer: 1 },
+      { question: 'Peut-on tenter d\'arrêter à la main un flexible qui fouette sous pression ?', options: ['Oui, si on a des gants en cuir épais', 'Absolument pas, il faut d\'abord couper l\'alimentation à la vanne principale', 'Seulement en marchant dessus'], correctAnswer: 1 }
+    ],
+    sites: ['SMI', 'OUMEJRANE', 'OUANSIMI', 'BOU-AZZER'],
+    duree: 10
+  },
+  {
+    id: 'ET24',
+    category: 'Hygiène & Santé',
+    title: 'Protection Auditive & Surdité Professionnelle',
+    introduction: 'Face à des pointes sonores dépassant 115dB (foreuse, LHD, tirs) au fond du mine, la surdité professionnelle est progressive, indolore mais totalement irréversible.',
+    fullSensitisation: {
+      risks: [
+        'Atteinte irréversible de l\'appareil auditif dès 85dB d\'exposition répétée de 8h.',
+        'Niveaux de bruit destructeurs frôlant 115dB lors de la foration ou du tir.',
+        'Négligence fatale due à l\'absence de douleur immédiate (la surdité est sournoise).',
+        'Perte progressive de socialisation et impossibilité d\'entendre ses enfants.'
+      ],
+      prevention: [
+        'Port systématique et obligatoire des bouchons d\'oreille certifiés Earsoft au fond.',
+        'Double protection auditive (bouchons + casque anti-bruit) lors de la foration.',
+        'Éloignement maximal des chantiers en activité ou des compresseurs en service.',
+        'Dépistage périodique régulier par audiogramme médical.'
+      ],
+      kpis: [
+        { label: 'Bouchons de type Earsoft portés', value: '100% au fond' },
+        { label: 'Double protetion foration', value: '100% de conformité' }
+      ],
+      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - PROTECTION AUDITIVE ET SURDITÉ\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez هيدرومين, nous protégeons tous nos sens. Au fond, le bruit est un ennemi invisible mais destructeur. Préserver son ouïe est essentiel pour rester efficace et préserver sa vie personnelle et familiale.\n\n2. Les Risques (L-KHATAR) : Les niveaux sonores au fond dépassent régulièrement 110dB (115dB pour une foreuse pneumatique). Le seuil de danger irréversible est de seulement 85dB sur 8h. La surdité professionnelle s\'installe sans douleur clinique, mais elle est irréversible et détruit votre vie de famille.\n\n3. Prévention : Mettez vos bouchons d\'oreille Earsoft en entrant au fond. Portez impérativement le casque anti-bruit par-dessus lors de la foration et du tir. Respectez le repos auditif.\n\n4. Cas d\'exposition/Urgence (ILA KAN L-KHATAR) : Si vous ressentez un sifflement ou bourdonnement intense (acouphène) après un passe, ou si vous n\'entendez plus correctement les signaux faibles au fond, arrêtez-vous. Signalez-le à l\'Expert HSE Senior d\'Hydromines pour effectuer un examen audiométrique et réviser vos dispositifs protecteurs.',
+      speechDarija: 'وقت السلامة هيدرومين - محاربة الصداع والسمع فـ المنجم\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، ودنينا وصحتنا هما الساس د الحياة ديالنا. الصداع فـ القاع عدو مخفي وما كيرحمش السمع. الحفاظ على السمع ديالنا واجب باش نقدرو نخدمو ونسمعو وليداتنا وعائلاتنا فـ الدار.\n\n2. المخاطر (L-KHATAR): الصداع فـ القاع كيباسا 110dB (التقيب بالريح كيصنع 115dB). القانون كيحذر من الخطر ابتداء من 85dB. الصرع والصداع d\'oreilles ما كيديرش الحريق فـ اللول، ولكن منين كيمشي السمع كيمشي للأبد ومكيبقاش يرجع. وقيلة ما تسمع ولادك كيهدرو معاك فـ الدار يوما ما (La surdité est irréversible).\n\n3. Prévention (L-WI7TAYA): دير ديما لـ bouchons d\'oreille نوع Earsoft قبل ما تنزل لقاع المنجم. دير كاسك الصداع (casque anti-bruit) فوق البوشونات وقت التقيب بالبيرفوراتور والضرب. تباعد من الماكينات اللي مجهدة والكومبريسورات.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا حسيتي بوشيش ولا صفير مجهد فـ ودنك مورا البوسط، ولا تقال عليك السمع فـ القاع حتى مبقيتيش تسمع لاريال ولا راديو د السكور، علم شاف دو بوست فورا، وامشي مع Expert HSE Senior للعيادة باش دير تست د السمع (audiogramme) د عاجل قبل ما يتفاقm الخطر.'
+    },
+    summary: 'Le bruit au fond frôle 115dB. Protégez-vous obligatoirement avec des bouchons Earsoft et utilisez la double protection lors de la foration pneumatique face au risque de surdité irréversible.',
+    technology: [
+      'Bouchons d\'oreilles en mousse haute atténuation (ex: Earsoft).',
+      'Casques antibruit passifs et actifs haute performance.',
+      'Mesureurs de dosimétrie acoustique portatifs pour mineurs.'
+    ],
+    laws: [
+      'Tableau des maladies professionnelles marocaines (Maladie n° 33 : Surdité).',
+      'Décret relatif à la limitation des pollutions par bruit industriel.'
+    ],
+    criticalRisks: [
+      { title: 'Dépassement du seuil critique', description: 'Atteinte organique des cellules de Corti par exposition prolongée à plus de 85dB.' },
+      { title: 'Invisibilité et absence de douleur', description: 'Aggravation sournoise de l\'atteinte par absence de signaux douloureux directs.' },
+      { title: 'Défaut de vigilance auditive fond', description: 'Incapacité d\'entendre les alarmes ou signaux de géologie mouvante (crépitements de la roche).' }
+    ],
+    goldenRules: [
+      'Port obligatoire de bouchons d\'oreilles dès l\'accès au puits ou à la descenderie.',
+      'Double protection auditive obligatoire lors de la conduite ou de la foration active.',
+      'Contrôle audiométrique semestriel pour tous les mineurs exposés au fond.'
+    ],
+    didYouKnow: 'La surdité professionnelle détruit de manière définitive les cellules ciliées de l\'oreille interne. Une fois abîmées, ces cellules ne se régénèrent jamais, d\'où le caractère irréversible de cette pathologie.',
+    legalBaseIds: ['L1', 'L3'],
+    quiz: [
+      { question: 'Quel est le niveau sonore moyen atteint sous couronne lors de la foration pneumatique au fond ?', options: ['Environ 60dB (bruit d\'un bureau)', 'Environ 85dB', 'Plus de 115dB, hautement destructeur pour l\'audition'], correctAnswer: 2 },
+      { question: 'Quelle est la règle d\'or d\'Hydromines concernant l\'équipement de protection auditive ?', options: ['Bouchons d\'oreilles Earsoft obligatoires dès l\'entrée au fond et double protection (bouchons + casque) lors de la foration', 'Pas d\'EPI obligatoire si on travaille vite', 'Uniquement des gants de protection'], correctAnswer: 0 },
+      { question: 'Pourquoi le mineur sous-estime-t-il souvent le risque de surdité professionnelle ?', options: ['Parce que la perte auditive est progressive et totalement indolore au début', 'Parce que l\'ouïe s\'améliore avec l\'âge', 'Parce que le fond est silencieux'], correctAnswer: 0 },
+      { question: 'Quelles sont les répercussions de la surdité professionnelle dans la via quotidienne ?', options: ['Aucun impact notable', 'Une perte de socialisation et ne plus pouvoir entendre correctement ses propres enfants parler', 'Une meilleure concentration professionnelle'], correctAnswer: 1 },
+      { question: 'À partir de quel niveau d\'exposition sonore répétée sur 8h l\'audition est-elle médicalement en danger ?', options: ['À partir de 10dB', 'À partir de 50dB', 'Dès 85dB d\'exposition continue de 8h'], correctAnswer: 2 }
+    ],
+    sites: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
+    duree: 10
   }
 ];
 
@@ -1368,9 +1596,13 @@ const SITE_MAPPING: Record<string, Site[]> = {
   ET15: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
   ET16: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
   ET17: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
+  ET18: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
   ET19: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
   ET20: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
-  ET21: ['BOU-AZZER', 'OUANSIMI']
+  ET21: ['BOU-AZZER', 'OUANSIMI'],
+  ET22: ['SMI', 'OUMEJRANE', 'OUANSIMI', 'BOU-AZZER'],
+  ET23: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
+  ET24: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER']
 };
 
 const DUREE_MAPPING: Record<string, number> = {
@@ -1391,9 +1623,13 @@ const DUREE_MAPPING: Record<string, number> = {
   ET15: 10,
   ET16: 10,
   ET17: 10,
+  ET18: 10,
   ET19: 10,
   ET20: 10,
-  ET21: 15
+  ET21: 15,
+  ET22: 15,
+  ET23: 10,
+  ET24: 10
 };
 
 export const ENRICHED_THEMES: EnrichedSafetyTheme[] = BASE_THEMES.map(theme => {

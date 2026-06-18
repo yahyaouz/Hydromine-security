@@ -8877,8 +8877,8 @@ function SafetyCultureModule() {
               {sensiHistory.length === 0 ? (
                 <div className="text-center py-10 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
                   <Clock className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                    Aucune sensibilisation enregistrée récemment sur ce chantier
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-4">
+                    Aucune sensibilisation de terrain enregistrée ce mois-ci sur le chantier ({user.site && user.site !== "TOUS" ? user.site : "HydroMines"})
                   </p>
                 </div>
               ) : (
@@ -9469,7 +9469,7 @@ function SafetyCultureModule() {
 
       {/* MODAL 2: PRESENTATION MODE (SLIDE CAROUSEL OVERLAY) */}
       {selectedPresentationTheme && (
-        <div className="fixed inset-0 z-[120] bg-slate-950 flex flex-col justify-between text-white p-6 md:p-12 animate-fade-in relative">
+        <div className="fixed inset-0 z-[9999] bg-slate-950 flex flex-col justify-between text-white p-6 md:p-12 animate-fade-in">
           
           {/* Header section of full screen presentation */}
           <div className="flex justify-between items-center border-b border-white/10 pb-4">
@@ -9523,7 +9523,7 @@ function SafetyCultureModule() {
                   <img
                     src="/logo.png"
                     alt="Hydromines"
-                    className="h-20 mx-auto object-contain dark:brightness-100 invert-0"
+                    className="h-20 mx-auto object-contain brightness-0 invert"
                     referrerPolicy="no-referrer"
                   />
                 </div>
@@ -9534,7 +9534,7 @@ function SafetyCultureModule() {
                   <h1 className="text-4xl md:text-6xl font-black text-white tracking-tighter uppercase leading-none font-tech">
                     {selectedPresentationTheme.title}
                   </h1>
-                  <p className="text-sm text-slate-400 leading-relaxed max-w-2xl mx-auto mt-4">
+                  <p className="text-xl md:text-2xl text-slate-355 leading-relaxed max-w-3xl mx-auto mt-4">
                     {selectedPresentationTheme.introduction}
                   </p>
                 </div>
@@ -9546,18 +9546,18 @@ function SafetyCultureModule() {
               <div className="text-left space-y-6 animate-fade-in">
                 <div className="flex items-center gap-3">
                   <span className="text-3xl font-tech text-[#E82127]">01.</span>
-                  <h2 className="text-3xl font-black uppercase tracking-tight text-white font-tech">
+                  <h2 className="text-3xl md:text-5xl font-black uppercase tracking-tight text-white font-tech">
                     Esprit de Sécurité (R-ROU7 D S-SEKURITÉ)
                   </h2>
                 </div>
                 
                 <div className="bg-white/5 p-8 rounded-[2rem] border border-white/10 shadow-sm leading-relaxed">
                   {presentationLanguage === "AR" ? (
-                    <div dir="rtl" className="text-right font-sans text-2xl text-amber-400 leading-relaxed font-bold">
+                    <div dir="rtl" className="text-right font-sans text-2xl md:text-4xl text-amber-400 leading-relaxed font-bold">
                       {selectedPresentationTheme.fullSensitisation?.speechDarija?.split("\n\n")?.[1] || "روح السلامة في هيدرومين"}
                     </div>
                   ) : (
-                    <p className="text-lg text-slate-100 font-medium whitespace-pre-line leading-relaxed">
+                    <p className="text-2xl md:text-3xl text-slate-100 font-medium whitespace-pre-line leading-relaxed">
                       {selectedPresentationTheme.fullSensitisation?.speech?.split("\n\n")?.[1] || "Esprit de sécurité Hydromines."}
                     </p>
                   )}
@@ -9570,19 +9570,19 @@ function SafetyCultureModule() {
               <div className="text-left space-y-6 animate-fade-in">
                 <div className="flex items-center gap-3">
                   <span className="text-3xl font-tech text-[#E82127]">02.</span>
-                  <h2 className="text-3xl font-black uppercase tracking-tight text-white font-tech">
+                  <h2 className="text-3xl md:text-5xl font-black uppercase tracking-tight text-white font-tech">
                     Les Risques du Terrain (L-KHATAR)
                   </h2>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pb-2">
                   <div className="bg-white/5 p-8 rounded-[2rem] border border-white/10 text-left">
                     <h3 className="text-xs font-black text-red-400 uppercase tracking-widest mb-4">
                       Analyse Française :
                     </h3>
-                    <ul className="space-y-3.5 list-disc pl-5 text-slate-100 text-sm">
+                    <ul className="space-y-4 list-disc pl-5 text-slate-100 text-lg md:text-2xl font-bold leading-normal">
                       {selectedPresentationTheme.fullSensitisation?.risks?.map((risk, index) => (
-                        <li key={index} className="font-bold">{risk}</li>
+                        <li key={index}>{risk}</li>
                       ))}
                     </ul>
                   </div>
@@ -9591,7 +9591,7 @@ function SafetyCultureModule() {
                     <h3 className="text-xs font-black text-amber-400 uppercase tracking-widest mb-4">
                       مكامن الخطر (الدارجة المغربية) :
                     </h3>
-                    <div className="text-amber-100 font-sans text-xl leading-relaxed space-y-4">
+                    <div className="text-amber-100 font-sans text-xl md:text-3xl leading-relaxed space-y-4">
                       {selectedPresentationTheme.fullSensitisation?.speechDarija?.split("\n\n")?.[2] || "تحليل المخاطر الميدانية."}
                     </div>
                   </div>
@@ -9604,19 +9604,19 @@ function SafetyCultureModule() {
               <div className="text-left space-y-6 animate-fade-in">
                 <div className="flex items-center gap-3">
                   <span className="text-3xl font-tech text-emerald-400">03.</span>
-                  <h2 className="text-3xl font-black uppercase tracking-tight text-white font-tech">
+                  <h2 className="text-3xl md:text-5xl font-black uppercase tracking-tight text-white font-tech">
                     Prévention & Règles d'or (L-WI7TAYA)
                   </h2>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pb-2">
                   <div className="bg-white/5 p-8 rounded-[2rem] border border-white/10 text-left">
                     <h3 className="text-xs font-black text-emerald-400 uppercase tracking-widest mb-4">
                       Règles de Préservation actives :
                     </h3>
-                    <ul className="space-y-3 list-decimal pl-5 text-slate-100 text-sm">
+                    <ul className="space-y-4 list-decimal pl-5 text-slate-100 text-lg md:text-2xl font-bold leading-normal">
                       {selectedPresentationTheme.fullSensitisation?.prevention?.map((prev, index) => (
-                        <li key={index} className="font-bold">{prev}</li>
+                        <li key={index}>{prev}</li>
                       ))}
                     </ul>
                   </div>
@@ -9625,7 +9625,7 @@ function SafetyCultureModule() {
                     <h3 className="text-xs font-black text-emerald-300 uppercase tracking-widest mb-4">
                       شروط الوقاية (الدارجة المغربية) :
                     </h3>
-                    <div className="text-emerald-100 font-sans text-xl leading-relaxed space-y-4">
+                    <div className="text-emerald-100 font-sans text-xl md:text-3xl leading-relaxed space-y-4">
                       {selectedPresentationTheme.fullSensitisation?.speechDarija?.split("\n\n")?.[3] || "الوقاية الدائمة."}
                     </div>
                   </div>
@@ -9638,18 +9638,18 @@ function SafetyCultureModule() {
               <div className="text-left space-y-6 animate-fade-in">
                 <div className="flex items-center gap-3">
                   <span className="text-3xl font-tech text-red-500">04.</span>
-                  <h2 className="text-3xl font-black uppercase tracking-tight text-white font-tech">
+                  <h2 className="text-3xl md:text-5xl font-black uppercase tracking-tight text-white font-tech">
                     Cas d'Exposition ou Urgence (ILA KAN L-KHATAR)
                   </h2>
                 </div>
 
-                <div className="bg-red-500/5 p-8 rounded-[2rem] border border-red-500/10">
+                <div className="bg-red-500/5 p-8 rounded-[2rem] border border-red-500/10 text-center">
                   {presentationLanguage === "AR" ? (
-                    <div dir="rtl" className="text-right font-sans text-2xl text-red-400 leading-relaxed font-black">
+                    <div dir="rtl" className="text-right font-sans text-2xl md:text-4xl text-red-400 leading-relaxed font-black">
                       {selectedPresentationTheme.fullSensitisation?.speechDarija?.split("\n\n")?.[4] || "تصرف بحظر تام وسريع!"}
                     </div>
                   ) : (
-                    <div className="text-lg text-slate-100 font-bold space-y-2 whitespace-pre-line leading-relaxed text-left">
+                    <div className="text-2xl md:text-3xl text-slate-100 font-bold space-y-2 whitespace-pre-line leading-relaxed text-left">
                       <p>{selectedPresentationTheme.fullSensitisation?.speech?.split("\n\n")?.[4] || "Arrêtez l'extraction immédiate."}</p>
                     </div>
                   )}
