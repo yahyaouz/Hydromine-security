@@ -8592,17 +8592,72 @@ function SafetyCultureModule() {
   const [enrichedThemes] = useState<EnrichedSafetyTheme[]>(ENRICHED_THEMES);
   const [search, setSearch] = useState("");
   const [activeSubTab, setActiveSubTab] = useState<
-    "EXPERTISE" | "FLASH" | "TOOLS"
+    "PASSPORT" | "EXPERTISE" | "SENSI" | "FLASH" | "ISO"
   >("EXPERTISE");
   const [selectedTheme, setSelectedTheme] =
     useState<EnrichedSafetyTheme | null>(null);
 
-  // Simulated badges based on quiz performance
+  // States for new features
+  const [selectedFilterSite, setSelectedFilterSite] = useState<string>("TOUS");
+  const [sensiSiteFilter, setSensiSiteFilter] = useState<string>("TOUS");
+  const [sensiDureeFilter, setSensiDureeFilter] = useState<string>("TOUS");
+  const [selectedPresentationTheme, setSelectedPresentationTheme] = useState<EnrichedSafetyTheme | null>(null);
+  const [currentSlide, setCurrentSlide] = useState<number>(0);
+  const [presentationLanguage, setPresentationLanguage] = useState<"FR" | "AR">("FR");
+  const [registeringTheme, setRegisteringTheme] = useState<EnrichedSafetyTheme | null>(null);
+  const [registerForm, setRegisterForm] = useState({
+    date: new Date().toISOString().split("T")[0],
+    site: "SMI",
+    presents: 8
+  });
+  const [registerSuccess, setRegisterSuccess] = useState<boolean>(false);
+
+  // ISO compliance checklist states
+  const [auditChecked, setAuditChecked] = useState<boolean[]>(new Array(10).fill(false));
+  const [complianceScore, setComplianceScore] = useState<number | null>(null);
+
+  // Local safety culture module state updates from database
+  const [sensiHistory, setSensiHistory] = useState<Sensibilisation[]>([]);
+
+  const user = db.getCurrentUser() || { name: "Animateur HSE", site: "SMI" };
+
+  const refreshSensiHistory = () => {
+    const list = db.getSensibilisations() || [];
+    if (user?.site && user.site !== "TOUS") {
+      setSensiHistory(list.filter((item) => item.site === user.site));
+    } else {
+      setSensiHistory(list);
+    }
+  };
+
+  useEffect(() => {
+    refreshSensiHistory();
+    db.onChange(refreshSensiHistory);
+  }, [user?.site]);
+
+  // Simulated badges with clinical criteria
   const badges = [
-    { id: "1", name: "Expert Purge", icon: "⛏️", unlocked: true },
-    { id: "2", name: "Gardien Gaz", icon: "🎭", unlocked: true },
-    { id: "3", name: "Maître LOTO", icon: "🔒", unlocked: false },
-    { id: "4", name: "Vigilant Engins", icon: "🚜", unlocked: false },
+    { 
+      id: "1", 
+      name: "Expert Purge", 
+      icon: "⛏️", 
+      unlocked: true,
+      criteria: "Réussir le test de purge et soutènement avec un score minimum de 100%."
+    },
+    { 
+      id: "2", 
+      name: "Gardien Gaz", 
+      icon: "🎭", 
+      unlocked: true,
+      criteria: "Compléter la méthode de détection des gaz CO/NO2 et d'exploitation du ventilateur secondaire."
+    },
+    { 
+      id: "3", 
+      name: "Maître LOTO", 
+      icon: "🔒", 
+      unlocked: false,
+      criteria: "Simuler et compléter une consignation électrique sur armoire de foration ou d’exhaure."
+    },
   ];
 
   const filteredFlashes = flashes.filter(
@@ -8612,11 +8667,59 @@ function SafetyCultureModule() {
       f.action.toLowerCase().includes(search.toLowerCase()),
   );
 
-  const filteredThemes = enrichedThemes.filter(
-    (t) =>
-      t.title.toLowerCase().includes(search.toLowerCase()) ||
-      t.category.toLowerCase().includes(search.toLowerCase()),
-  );
+  const filteredThemesBySiteAndSearch = enrichedThemes.filter((t) => {
+    const matchesSearch = t.title.toLowerCase().includes(search.toLowerCase()) ||
+      t.category.toLowerCase().includes(search.toLowerCase()) ||
+      t.introduction.toLowerCase().includes(search.toLowerCase());
+    const matchesSite = selectedFilterSite === "TOUS" || t.sites?.includes(selectedFilterSite as any);
+    return matchesSearch && matchesSite;
+  });
+
+  const filteredSensis = enrichedThemes.filter((t) => {
+    const matchesSearch = t.title.toLowerCase().includes(search.toLowerCase()) ||
+      t.category.toLowerCase().includes(search.toLowerCase());
+    const matchesSite = sensiSiteFilter === "TOUS" || t.sites?.includes(sensiSiteFilter as any);
+    let matchesDuree = true;
+    if (sensiDureeFilter !== "TOUS") {
+      matchesDuree = t.duree === parseInt(sensiDureeFilter);
+    }
+    return matchesSearch && matchesSite && matchesDuree;
+  });
+
+  const handleRegisterSensiSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!registeringTheme) return;
+
+    const newSensi: Sensibilisation = {
+      id: "sensi_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+      site: registerForm.site as any,
+      date: registerForm.date,
+      theme: registeringTheme.title,
+      duree: registeringTheme.duree || 10,
+      presents: Number(registerForm.presents) || 0,
+      synced: false,
+      statut: "FAIT",
+      details: {
+        esprit: registeringTheme.fullSensitisation?.speech?.substring(0, 200) || "",
+        risques: registeringTheme.fullSensitisation?.risks?.join(", ") || "",
+        prevention: registeringTheme.fullSensitisation?.prevention?.join(", ") || "",
+        urgence: "Intervenir selon consignes."
+      }
+    };
+
+    await db.addSensibilisation(newSensi);
+    setRegisterSuccess(true);
+    refreshSensiHistory();
+    setTimeout(() => {
+      setRegisterSuccess(false);
+      setRegisteringTheme(null);
+    }, 1500);
+  };
+
+  const calculateCompliance = () => {
+    const checkedCount = auditChecked.filter(Boolean).length;
+    setComplianceScore((checkedCount / 10) * 100);
+  };
 
   if (selectedTheme) {
     return (
@@ -8628,212 +8731,1009 @@ function SafetyCultureModule() {
   }
 
   return (
-    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
-      {/* Profil Mineur & Badges Engagement */}
-      <div className="bg-slate-900 p-8 rounded-[3rem] shadow-2xl text-white relative overflow-hidden group">
-        <div className="relative z-10">
-          <div className="flex justify-between items-start mb-6">
-            <div className="flex items-center gap-4">
-              <div className="p-4 bg-hydro/20 rounded-2xl border border-hydro/30 shadow-lg shadow-hydro/5">
-                <Award className="w-8 h-8 text-hydro" />
-              </div>
-              <div>
-                <h3 className="text-2xl font-black tracking-tighter uppercase italic">
-                  Mon Passeport Sécurité
-                </h3>
-                <p className="text-[10px] font-black text-hydro uppercase tracking-widest mt-1">
-                  Mineur Engagé HydroMine
-                </p>
-              </div>
-            </div>
-            <div className="text-right">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                Niveau
-              </p>
-              <p className="text-2xl font-black text-white font-tech italic">
-                Niveau 2
-              </p>
-            </div>
-          </div>
-
-          <div className="flex gap-4 overflow-x-auto pb-2 no-scrollbar">
-            {badges.map((badge) => (
-              <div
-                key={badge.id}
-                className={`flex-none p-4 rounded-3xl border-2 transition-all flex flex-col items-center gap-2 min-w-[100px] ${badge.unlocked ? "bg-white/10 border-hydro/40 shadow-lg shadow-hydro/5" : "bg-white/5 border-white/5 opacity-40 grayscale"}`}
-              >
-                <span className="text-3xl">{badge.icon}</span>
-                <span className="text-[8px] font-black uppercase tracking-widest text-center">
-                  {badge.name}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="absolute top-0 right-0 w-64 h-64 bg-hydro/10 blur-[80px] rounded-full pointer-events-none" />
-      </div>
-
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24 font-sans">
+      {/* Search and Navigation Tabs Row */}
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-6 bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm text-left">
         <div>
           <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase font-tech leading-none">
-            Culture Sécurité
+            La Mine de Savoir
           </h2>
           <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-2">
-            Excellence Opérationnelle & Prévention
+            Portail d'Excellence & Formations Hydromines HSE
           </p>
         </div>
-        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-          <button
-            onClick={() => setActiveSubTab("EXPERTISE")}
-            className={`px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap ${activeSubTab === "EXPERTISE" ? "bg-hydro text-white shadow-lg" : "bg-white text-slate-400 border border-slate-100"}`}
-          >
-            Modules Expertise
-          </button>
-          <button
-            onClick={() => setActiveSubTab("FLASH")}
-            className={`px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap ${activeSubTab === "FLASH" ? "bg-hydro text-white shadow-lg" : "bg-white text-slate-400 border border-slate-100"}`}
-          >
-            Fiches Flash
-          </button>
-          <button
-            onClick={() => setActiveSubTab("TOOLS")}
-            className={`px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap ${activeSubTab === "TOOLS" ? "bg-hydro text-white shadow-lg" : "bg-white text-slate-400 border border-slate-100"}`}
-          >
-            Outils Terrain
-          </button>
+
+        {/* Tab Selector - scrollable horizontally */}
+        <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
+          {[
+            { id: "PASSPORT", label: "Passeport" },
+            { id: "EXPERTISE", label: "Modules Expertise" },
+            { id: "SENSI", label: "Sensibilisations" },
+            { id: "FLASH", label: "Fiches & Outils" },
+            { id: "ISO", label: "ISO & Normes" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveSubTab(tab.id as any)}
+              className={`px-5 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap ${
+                activeSubTab === tab.id
+                  ? "bg-gradient-to-r from-[#1a7abe] to-[#E82127] text-white shadow-md shadow-slate-200"
+                  : "bg-slate-50 text-slate-500 hover:bg-slate-100 border border-slate-100"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-4">
-        <div className="relative">
-          <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
-          <input
-            type="text"
-            placeholder="RECHERCHER UN THÈME, UN RISQUE OU UNE LOI..."
-            className="w-full bg-slate-50 border-transparent rounded-2xl pl-14 pr-5 py-5 text-[10px] font-black uppercase tracking-widest text-slate-900 placeholder:text-slate-300"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+      {/* Global Search Bar */}
+      {activeSubTab !== "ISO" && activeSubTab !== "PASSPORT" && (
+        <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 text-left">
+          <div className="relative">
+            <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
+            <input
+              type="text"
+              placeholder="RECHERCHER PAR MOT-CLÉ, CHANTIER OU CRITÈRE..."
+              className="w-full bg-slate-50 border-transparent rounded-2xl pl-14 pr-5 py-5 text-[10px] font-black uppercase tracking-widest text-slate-900 placeholder:text-slate-300"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
         </div>
-      </div>
+      )}
 
+      {/* Main Container by Active Tab */}
       <div className="space-y-6">
-        {activeSubTab === "EXPERTISE" && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {filteredThemes.map((theme) => (
-              <motion.div
-                key={theme.id}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => setSelectedTheme(theme)}
-                className="p-8 bg-white border border-slate-100 rounded-[3rem] shadow-sm hover:shadow-xl transition-all cursor-pointer relative overflow-hidden group"
-              >
-                <div className="relative z-10 space-y-4">
-                  <div className="flex justify-between items-start">
-                    <span className="text-[9px] font-black text-hydro uppercase tracking-widest bg-hydro/5 px-3 py-1 rounded-full border border-hydro/10">
-                      {theme.category}
-                    </span>
-                    <ArrowRight className="w-5 h-5 text-slate-200 group-hover:text-hydro group-hover:translate-x-1 transition-all" />
-                  </div>
-                  <div>
-                    <h4 className="text-xl font-black text-slate-900 tracking-tight leading-tight">
-                      {theme.title}
-                    </h4>
-                    <p className="text-[11px] font-medium text-slate-400 mt-2 line-clamp-2">
-                      {theme.introduction}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-4 pt-2">
-                    <div className="flex -space-x-2">
-                      <div className="w-6 h-6 rounded-full bg-emerald-100 border-2 border-white flex items-center justify-center">
-                        <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                      </div>
-                      <div className="w-6 h-6 rounded-full bg-sky-100 border-2 border-white flex items-center justify-center">
-                        <BookOpen className="w-3 h-3 text-sky-600" />
-                      </div>
-                      <div className="w-6 h-6 rounded-full bg-amber-100 border-2 border-white flex items-center justify-center">
-                        <HelpCircle className="w-3 h-3 text-amber-600" />
-                      </div>
+        
+        {/* TAB 1: PASSPORT */}
+        {activeSubTab === "PASSPORT" && (
+          <div className="space-y-8 animate-fade-in text-left">
+            {/* White Redesigned Banner with thin red/blue gradient bar */}
+            <div className="bg-white border border-slate-100 p-8 rounded-[3rem] shadow-sm relative overflow-hidden group">
+              <div className="bg-gradient-to-r from-[#1a7abe] to-[#E82127] h-[4px] absolute top-0 left-0 right-0" />
+              
+              <div className="relative z-10 space-y-6">
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                  <div className="flex items-center gap-4">
+                    <div className="p-4 bg-sky-50 rounded-2xl border border-sky-100 shadow-sm">
+                      <Award className="w-8 h-8 text-[#1a7abe]" />
                     </div>
-                    <span className="text-[9px] font-black text-slate-300 uppercase tracking-widest">
-                      Contenu Interactif
-                    </span>
+                    <div>
+                      <h3 className="text-2xl font-black tracking-tighter uppercase italic text-slate-900 leading-none">
+                        {user.name}
+                      </h3>
+                      <p className="text-[10px] font-black text-sky-600 uppercase tracking-widest mt-2">
+                        Mineur Engagé HydroMine · {user.site || "SMI"}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="sm:text-right bg-slate-50 py-2 px-5 rounded-2xl border border-slate-100 font-tech">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">
+                      Niveau d'Expertise
+                    </p>
+                    <p className="text-xl font-black text-[#E82127] italic mt-1">
+                      Niveau 2
+                    </p>
                   </div>
                 </div>
-                <div className="absolute -bottom-10 -right-10 w-32 h-32 bg-slate-50 rounded-full group-hover:bg-hydro/5 transition-colors" />
-              </motion.div>
-            ))}
-          </div>
-        )}
 
-        {activeSubTab === "FLASH" && (
-          <div className="grid grid-cols-1 gap-6">
-            {filteredFlashes.map((flash) => (
-              <div key={flash.id}>
-                <SafetyFlashCard flash={flash} />
-              </div>
-            ))}
-          </div>
-        )}
-
-        {activeSubTab === "TOOLS" && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {tools.map((tool) => (
-              <div
-                key={tool.id}
-                className="p-8 bg-white border border-slate-100 rounded-[3rem] shadow-sm hover:shadow-md transition-all space-y-6 flex flex-col justify-between"
-              >
-                <div className="space-y-4">
-                  <div className="w-16 h-16 bg-slate-900 rounded-3xl flex items-center justify-center">
-                    {tool.type === "Take 5" ? (
-                      <Timer className="w-8 h-8 text-hydro" />
-                    ) : tool.type === "Toolbox Meeting" ? (
-                      <Users className="w-8 h-8 text-hydro" />
-                    ) : (
-                      <ClipboardCheck className="w-8 h-8 text-hydro" />
-                    )}
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-black text-hydro uppercase tracking-widest">
-                      {tool.type}
-                    </p>
-                    <h4 className="text-xl font-black text-slate-900 tracking-tight leading-tight mt-1">
-                      {tool.title}
-                    </h4>
-                    <p className="text-[11px] font-medium text-slate-400 leading-relaxed mt-2">
-                      {tool.description}
-                    </p>
-                  </div>
-                  <div className="space-y-2 pt-4">
-                    {tool.content.map((item, idx) => (
-                      <div key={idx} className="flex gap-3 items-start">
-                        <div className="w-5 h-5 rounded-full bg-slate-50 flex items-center justify-center shrink-0 text-[10px] font-bold text-slate-400 border border-slate-100">
-                          {idx + 1}
+                <div className="border-t border-slate-100 pt-6">
+                  <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4">
+                    Mes Badges de Compétences Hydromines
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {badges.map((badge) => (
+                      <div
+                        key={badge.id}
+                        className={`p-5 rounded-3xl border transition-all flex flex-col gap-3 ${
+                          badge.unlocked
+                            ? "bg-sky-50/50 border-sky-100 text-slate-900 shadow-sm"
+                            : "bg-slate-50/50 border-slate-100 text-slate-400 opacity-60 animate-pulse"
+                        }`}
+                      >
+                        <div className="flex justify-between items-center">
+                          <span className="text-3xl">{badge.icon}</span>
+                          <span className={`text-[8px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full ${
+                            badge.unlocked ? "bg-emerald-50 text-emerald-700 border border-emerald-100" : "bg-slate-100 text-slate-400"
+                          }`}>
+                            {badge.unlocked ? "Obtenu" : "Verrouillé"}
+                          </span>
                         </div>
-                        <p className="text-[11px] font-bold text-slate-600 italic">
-                          "{item}"
-                        </p>
+                        <div>
+                          <span className="text-xs font-black uppercase tracking-tight block">
+                            {badge.name}
+                          </span>
+                          <p className="text-[9px] font-medium text-slate-400 mt-1 leading-relaxed">
+                            {badge.criteria}
+                          </p>
+                        </div>
                       </div>
                     ))}
                   </div>
                 </div>
-                <button className="w-full py-4 bg-slate-50 text-slate-900 text-[10px] font-black uppercase tracking-widest rounded-2xl hover:bg-slate-900 hover:text-white transition-all">
-                  Imprimer fiche terrain
-                </button>
               </div>
-            ))}
+              <div className="absolute top-0 right-0 w-64 h-64 bg-sky-500/5 blur-[80px] rounded-full pointer-events-none" />
+            </div>
+
+            {/* Sensibilisations Registered History */}
+            <div className="bg-white p-8 rounded-[3rem] border border-slate-100 shadow-sm space-y-6">
+              <div>
+                <h3 className="text-lg font-black text-slate-900 tracking-tight uppercase font-tech">
+                  Historique des Sensibilisations du Chantier
+                </h3>
+                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">
+                  Enregistrées en temps réel et synchronisées avec le serveur central
+                </p>
+              </div>
+
+              {sensiHistory.length === 0 ? (
+                <div className="text-center py-10 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                  <Clock className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                    Aucune sensibilisation enregistrée récemment sur ce chantier
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-100 text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                        <th className="py-3">Thème Spécifique</th>
+                        <th className="py-3">Chantier</th>
+                        <th className="py-3">Date</th>
+                        <th className="py-3">Durée</th>
+                        <th className="py-3">Présents</th>
+                        <th className="py-3 text-right">Statut</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-50 text-xs">
+                      {sensiHistory.map((sen) => (
+                        <tr key={sen.id} className="text-slate-700">
+                          <td className="py-4 font-black text-slate-950">{sen.theme}</td>
+                          <td className="py-4 font-bold">{sen.site}</td>
+                          <td className="py-4 font-medium text-slate-400">{sen.date}</td>
+                          <td className="py-4 font-bold">{sen.duree} min</td>
+                          <td className="py-4">
+                            <span className="bg-slate-100 text-slate-800 font-black px-2.5 py-1 rounded-md text-[10px]">
+                              {sen.presents} présents
+                            </span>
+                          </td>
+                          <td className="py-4 text-right">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-100">
+                              <CheckCircle className="w-3 h-3 text-emerald-600" /> FAIT
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           </div>
         )}
+
+        {/* TAB 2: MODULES EXPERTISE */}
+        {activeSubTab === "EXPERTISE" && (
+          <div className="space-y-6 text-left">
+            {/* Site selector button bar */}
+            <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex items-center justify-between gap-4 overflow-x-auto no-scrollbar">
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest shrink-0 pl-2">
+                Filtrer par Chantier :
+              </span>
+              <div className="flex gap-2">
+                {["TOUS", "SMI", "OUMEJRANE", "KOUDIA", "BOU-AZZER", "OUANSIMI"].map((siteName) => (
+                  <button
+                    key={siteName}
+                    onClick={() => setSelectedFilterSite(siteName)}
+                    className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
+                      selectedFilterSite === siteName
+                        ? "bg-[#1a7abe] text-white shadow-md shadow-sky-100"
+                        : "bg-slate-50 text-slate-500 hover:bg-slate-100 border border-slate-100"
+                    }`}
+                  >
+                    {siteName}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Grid of expertise themes */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {filteredThemesBySiteAndSearch.map((theme) => (
+                <motion.div
+                  key={theme.id}
+                  whileHover={{ scale: 1.01 }}
+                  whileTap={{ scale: 0.99 }}
+                  onClick={() => setSelectedTheme(theme)}
+                  className="p-8 bg-white border border-slate-100 rounded-[3rem] shadow-sm hover:shadow-xl transition-all cursor-pointer relative overflow-hidden group flex flex-col justify-between min-h-[225px]"
+                >
+                  <div className="space-y-4">
+                    <div className="flex justify-between items-start">
+                      <div className="flex gap-2">
+                        <span className="text-[9px] font-black text-white bg-[#1a7abe] uppercase tracking-widest px-3 py-1 rounded-full shadow-sm animate-pulse">
+                          {theme.id}
+                        </span>
+                        <span className="text-[9px] font-black text-[#1a7abe] uppercase tracking-widest bg-sky-50 px-3 py-1 rounded-full border border-sky-100">
+                          {theme.category}
+                        </span>
+                      </div>
+                      <ArrowRight className="w-5 h-5 text-slate-300 group-hover:text-[#1a7abe] group-hover:translate-x-1 transition-all" />
+                    </div>
+                    <div>
+                      <h4 className="text-xl font-black text-slate-950 tracking-tight leading-tight uppercase font-tech">
+                        {theme.title}
+                      </h4>
+                      <p className="text-[11px] font-medium text-slate-400 mt-2 line-clamp-2 leading-relaxed">
+                        {theme.introduction}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-4 border-t border-slate-50 mt-4">
+                    <span className="text-[9px] font-black text-slate-350 uppercase tracking-widest">
+                      {theme.duree || 10} min d'apprentissage
+                    </span>
+                    <div className="flex gap-1">
+                      {theme.sites?.map((s) => (
+                        <span key={s} className="bg-slate-50 border border-slate-100 text-[8px] font-black px-1.5 py-0.5 rounded text-slate-400">
+                          {s}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="absolute -bottom-10 -right-10 w-32 h-32 bg-slate-50 rounded-full group-hover:bg-[#1a7abe]/5 transition-colors" />
+                </motion.div>
+              ))}
+            </div>
+
+            {filteredThemesBySiteAndSearch.length === 0 && (
+              <div className="text-center py-20 bg-white rounded-[3rem] border border-slate-100">
+                <Lightbulb className="w-12 h-12 text-slate-200 mx-auto mb-4" />
+                <p className="text-[10px] font-black text-slate-300 uppercase tracking-widest">
+                  Aucun thème d'expertise ne correspond à votre filtre hse
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 3: SENSIBILISATIONS PRÊTES À L'EMPLOI */}
+        {activeSubTab === "SENSI" && (
+          <div className="space-y-6 text-left">
+            {/* Filters Bar */}
+            <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+              <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                Filtrer les Fiches Minutes :
+              </h3>
+              <div className="flex flex-col sm:flex-row gap-4">
+                <div className="flex-1 space-y-2">
+                  <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Chantier</label>
+                  <select
+                    className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 focus:outline-none"
+                    value={sensiSiteFilter}
+                    onChange={(e) => setSensiSiteFilter(e.target.value)}
+                  >
+                    <option value="TOUS">TOUS LES CHANTIERS</option>
+                    <option value="SMI">SMI - FORAGE & PURGE POLYMÉTAL</option>
+                    <option value="OUMEJRANE">OUMEJRANE - CUIVRE FILONS</option>
+                    <option value="KOUDIA">KOUDIA - ARGENT SOUFFLAGE</option>
+                    <option value="BOU-AZZER">BOU-AZZER - COBALT & ARSENIC</option>
+                    <option value="OUANSIMI">OUANSIMI - EXPLOITATION MINES</option>
+                  </select>
+                </div>
+
+                <div className="flex-1 space-y-2">
+                  <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Durée de formation</label>
+                  <select
+                    className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 focus:outline-none"
+                    value={sensiDureeFilter}
+                    onChange={(e) => setSensiDureeFilter(e.target.value)}
+                  >
+                    <option value="TOUS">TOUTES LES DURÉES</option>
+                    <option value="5">5 MINUTES (EXCLUSIF)</option>
+                    <option value="10">10 MINUTES (STANDARD)</option>
+                    <option value="15">15 MINUTES (DEEP BRIEF)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* List of pre-filled modules */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredSensis.map((theme) => {
+                const firstRisk = theme.fullSensitisation?.risks?.[0] || "Aucun risque défini.";
+                return (
+                  <div
+                    key={theme.id}
+                    className="p-6 bg-white border border-slate-100 rounded-[2.5rem] shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-6"
+                  >
+                    <div className="space-y-4">
+                      <div className="flex justify-between items-center">
+                        <span className="text-[10px] font-black bg-sky-50 text-[#1a7abe] px-3 py-1 rounded-full border border-sky-100">
+                          {theme.id} · {theme.duree || 10} MIN
+                        </span>
+                        <span className="text-[8px] font-black text-slate-300 uppercase tracking-wide">
+                          {theme.category}
+                        </span>
+                      </div>
+
+                      <div>
+                        <h4 className="text-lg font-black text-slate-900 tracking-tight leading-snug uppercase font-tech">
+                          {theme.title}
+                        </h4>
+                        <div className="mt-3 p-3 bg-red-50/50 border border-red-50 rounded-xl">
+                          <p className="text-[9px] font-black text-[#E82127] uppercase tracking-wide">
+                            Axe critique de danger :
+                          </p>
+                          <p className="text-[10px] font-bold text-slate-700 italic mt-0.5 leading-relaxed">
+                            "{firstRisk}"
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex gap-2 pt-2 border-t border-slate-50">
+                      <button
+                        onClick={() => {
+                          setSelectedPresentationTheme(theme);
+                          setCurrentSlide(0);
+                          setPresentationLanguage("FR");
+                        }}
+                        className="flex-1 py-3 bg-[#1a7abe] text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-[#14639d] transition-all flex items-center justify-center gap-1.5 shadow-sm"
+                      >
+                        <Play className="w-3 h-3" /> Lancer
+                      </button>
+                      <button
+                        onClick={() => {
+                          setRegisteringTheme(theme);
+                          setRegisterForm({
+                            date: new Date().toISOString().split("T")[0],
+                            site: user.site && user.site !== "TOUS" ? user.site : "SMI",
+                            presents: 8
+                          });
+                        }}
+                        className="flex-1 py-3 bg-slate-50 text-slate-750 border border-slate-100 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-100 transition-all flex items-center justify-center gap-1.5"
+                      >
+                        <CheckCircle className="w-3.5 h-3.5 text-emerald-600" /> Enregistrer
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {filteredSensis.length === 0 && (
+              <div className="text-center py-20 bg-white rounded-[3rem] border border-slate-100">
+                <Lightbulb className="w-12 h-12 text-slate-200 mx-auto mb-4" />
+                <p className="text-[10px] font-black text-slate-300 uppercase tracking-widest">
+                  Aucune sensibilisation de terrain ne correspond aux critères
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 4: FICHES & OUTILS */}
+        {activeSubTab === "FLASH" && (
+          <div className="space-y-8 animate-fade-in text-left">
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
+              {/* Left Column: Fiches Flash */}
+              <div className="space-y-6">
+                <div className="border-b border-slate-100 pb-3">
+                  <h3 className="text-xl font-black text-slate-900 uppercase font-tech">
+                    Fiches d'Urgence Flash
+                  </h3>
+                  <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">
+                    Analyse rapide d'incidents vécus et préconisations d'actes réflexes
+                  </p>
+                </div>
+
+                <div className="space-y-6">
+                  {filteredFlashes.map((flash) => (
+                    <div key={flash.id}>
+                      <SafetyFlashCard flash={flash} />
+                    </div>
+                  ))}
+                  {filteredFlashes.length === 0 && (
+                    <div className="bg-white p-8 text-center rounded-2xl border border-slate-100">
+                      <p className="text-xs text-slate-400">Aucune fiche flash correspondante.</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Right Column: Outils terrain templates */}
+              <div className="space-y-6">
+                <div className="border-b border-slate-100 pb-3">
+                  <h3 className="text-xl font-black text-slate-900 uppercase font-tech">
+                    Méthodologies & Outils Terrain
+                  </h3>
+                  <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">
+                    Protocoles opérationnels à imprimer et déployer par équipe
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  {tools.map((tool) => (
+                    <div
+                      key={tool.id}
+                      className="p-6 bg-white border border-slate-100 rounded-[2rem] shadow-sm hover:shadow-md transition-all flex flex-col justify-between min-h-[300px]"
+                    >
+                      <div className="space-y-4">
+                        <div className="w-12 h-12 bg-slate-955 rounded-2xl flex items-center justify-center">
+                          {tool.type === "Take 5" ? (
+                            <Timer className="w-6 h-6 text-sky-400" />
+                          ) : tool.type === "Toolbox Meeting" ? (
+                            <Users className="w-6 h-6 text-sky-400" />
+                          ) : (
+                            <ClipboardCheck className="w-6 h-6 text-sky-400" />
+                          )}
+                        </div>
+                        <div>
+                          <p className="text-[9px] font-black text-[#1a7abe] uppercase tracking-widest">
+                            {tool.type}
+                          </p>
+                          <h4 className="text-md font-black text-slate-950 tracking-tight leading-tight mt-1 uppercase font-tech">
+                            {tool.title}
+                          </h4>
+                          <p className="text-[10px] font-medium text-slate-400 leading-relaxed mt-2 line-clamp-3">
+                            {tool.description}
+                          </p>
+                        </div>
+                      </div>
+                      <button className="w-full py-3 bg-slate-50 hover:bg-slate-950 hover:text-white text-slate-800 text-[9px] font-black uppercase tracking-widest rounded-xl transition-all border border-slate-100 mt-4">
+                        Imprimer Fiche Pratique
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 5: ISO & NORMES */}
+        {activeSubTab === "ISO" && (
+          <div className="space-y-8 animate-fade-in text-left">
+            {/* Scientific documentation grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {[
+                {
+                  title: "ISO 45001",
+                  subtitle: "Santé & Sécurité au Travail",
+                  desc: "Structure clé intégrée pour le management des risques géotechniques, foration sous eau et contrôle de l'empoussièrement en milieu confiné.",
+                  badgeColor: "bg-[#1a7abe] text-white"
+                },
+                {
+                  title: "ISO 14001",
+                  subtitle: "Management Environnemental",
+                  desc: "Normes de contrôle d'exhaure, sédimentation des boues minières, stockage des stériles actifs et réduction de l'éco-impact.",
+                  badgeColor: "bg-emerald-600 text-white"
+                },
+                {
+                  title: "ISO 9001",
+                  subtitle: "Gestion de la Qualité",
+                  desc: "Traçabilité rigoureuse des caractéristiques géologiques, des tonnages et de la conformité du minerai extrait au front d'abattage.",
+                  badgeColor: "bg-amber-600 text-white"
+                },
+                {
+                  title: "OIT 176",
+                  subtitle: "Convention Internationale Minière",
+                  desc: "Code de loi de l'Organisation Internationale du Travail régissant les droits aux retraits d'urgence et à la double protection active au fond.",
+                  badgeColor: "bg-purple-600 text-white"
+                }
+              ].map((iso, i) => (
+                <div key={i} className="bg-white border border-slate-100 p-6 rounded-[2rem] shadow-sm space-y-4">
+                  <div className="flex justify-between items-start">
+                    <span className={`text-[10px] font-black px-3 py-1 rounded-full ${iso.badgeColor}`}>
+                      {iso.title}
+                    </span>
+                    <Scale className="w-4 h-4 text-slate-300" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-black text-slate-955 uppercase font-tech">{iso.subtitle}</h4>
+                    <p className="text-[11px] font-medium text-slate-400 mt-2 leading-relaxed">
+                      {iso.desc}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Interactive Regulatory compliance Audit Checklist */}
+            <div className="bg-white p-8 rounded-[3rem] border border-slate-100 shadow-sm space-y-6">
+              <div>
+                <h3 className="text-xl font-black text-slate-955 uppercase tracking-tight font-tech">
+                  RAPPORT DES SUGGESTIONS DE MODIFICATIONS (Audit de Conformité)
+                </h3>
+                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1 font-sans">
+                  Évaluation interactive rapide par l'Expert HSE Senior des 10 critères réglementaires d'Hydromines.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 pt-4">
+                {/* 10 criteria list */}
+                <div className="space-y-3">
+                  {[
+                    "Registre d'évaluation géologique et d'éboulement de terrain à jour",
+                    "Présence de Sauveteurs Secouristes du Travail (SST) formés par poste (Minimum 10%)",
+                    "Foration sous eau opérationnelle : interdiction stricte de forer à sec",
+                    "Ajustement et port rigoureux des demi-masques P3 certifiés face à l'arsenic",
+                    "Débit et vitesse de la ventilation secondaire active au fond conformes (>0.2m/s)",
+                    "Disponibilité d'un lot de détecteurs de gaz toxiques (CO / NO2) étalonnés",
+                    "Procédures d'urgence, de retrait et de sauvetage testées annuellement",
+                    "Disponibilité des pinces à purges règlementaires par type de roche",
+                    "Cadenassage électrique (LOTO) effectif sur l'armoire principale d'exhaure/forage",
+                    "Aptitude physique et visites médicales à jour pour la conduite des chargeuses LHD"
+                  ].map((crit, idx) => (
+                    <label
+                      key={idx}
+                      className="flex items-start gap-3.5 p-3.5 bg-slate-50/50 hover:bg-slate-50 rounded-2xl border border-slate-100 cursor-pointer transition-all"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={auditChecked[idx]}
+                        onChange={(e) => {
+                          const updated = [...auditChecked];
+                          updated[idx] = e.target.checked;
+                          setAuditChecked(updated);
+                        }}
+                        className="w-5 h-5 rounded border-slate-200 text-[#1a7abe] focus:ring-[#1a7abe] mt-0.5"
+                      />
+                      <span className="text-xs font-bold text-slate-700 leading-tight">
+                        {idx + 1}. {crit}
+                      </span>
+                    </label>
+                  ))}
+
+                  <div className="pt-4">
+                    <button
+                      onClick={calculateCompliance}
+                      className="px-6 py-4 bg-[#E82127] text-white text-[10px] font-black uppercase tracking-widest rounded-2xl hover:bg-red-700 transition-all shadow-md shadow-red-100 flex items-center gap-2"
+                    >
+                      <CheckCircle className="w-4 h-4" /> Calculer la Conformité
+                    </button>
+                  </div>
+                </div>
+
+                {/* Audit Result Display */}
+                <div className="flex flex-col justify-center bg-slate-50 p-8 rounded-[2.5rem] border border-slate-100 min-h-[300px] text-center space-y-6">
+                  {complianceScore === null ? (
+                    <div className="space-y-3">
+                      <Scale className="w-12 h-12 text-slate-300 mx-auto" />
+                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                        Sélectionnez les critères conformes sur le terrain pour démarrer l'audit
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-6">
+                      <div>
+                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                          Taux de Conformité Global
+                        </p>
+                        <p className="text-5xl font-black text-[#1a7abe] mt-2 font-tech">
+                          {complianceScore}%
+                        </p>
+                      </div>
+
+                      {/* Progress bar */}
+                      <div className="w-full bg-slate-200 h-3 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full transition-all duration-500 ${
+                            complianceScore < 55
+                              ? "bg-red-500"
+                              : complianceScore < 90
+                                ? "bg-amber-500"
+                                : "bg-emerald-500"
+                          }`}
+                          style={{ width: `${complianceScore}%` }}
+                        />
+                      </div>
+
+                      {/* HSE Status Text badge */}
+                      <div>
+                        <span className={`inline-block px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-widest ${
+                          complianceScore < 55
+                            ? "bg-red-100 text-red-700 border border-red-200"
+                            : complianceScore < 90
+                              ? "bg-amber-100 text-amber-700 border border-amber-200"
+                              : "bg-emerald-100 text-emerald-700 border border-emerald-200"
+                        }`}>
+                          {complianceScore < 55
+                            ? "CONFORMITÉ CRITIQUE - PLAN D'ACTION IMMÉDIAT REQUIS"
+                            : complianceScore < 90
+                              ? "CONFORMITÉ STANDARD - SÉANCE DE DEUXIÈME PURGE RECOMMANDÉE"
+                              : "CONFORMITÉ EXCEPTIONNELLE - NORMES HYDROMINES HSE VALIDÉES"}
+                        </span>
+                      </div>
+
+                      <p className="text-[11px] font-bold text-slate-500 leading-relaxed italic">
+                        {complianceScore < 55 
+                          ? "Attention ! Plus de 5 non-conformités critiques nuisent au niveau zéro accident. Arrêtez les forations sèches immédiates et équipez les chantiers de pinces d'extraction type 2."
+                          : complianceScore < 90
+                            ? "Niveau opérationnel stable, mais perfectionnez les vérifications VGP hebdomadaires des chargeuses et la distribution des masques en cobalt."
+                            : "Félicitations aux superviseurs et équipes d'exploitation. Conservez ce cap rigoureux."}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
       </div>
 
-      {activeSubTab === "FLASH" && filteredFlashes.length === 0 && (
-        <div className="text-center py-20 bg-white rounded-[3rem] border border-slate-100">
-          <Lightbulb className="w-12 h-12 text-slate-200 mx-auto mb-4" />
-          <p className="text-[10px] font-black text-slate-300 uppercase tracking-widest">
-            Aucune fiche ne correspond à votre recherche
-          </p>
+      {/* MODAL 1: REGISTER MINUTES OF SENSIBILISATION */}
+      {registeringTheme && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-[3rem] p-8 max-w-md w-full border border-slate-100 shadow-2xl space-y-6 relative overflow-hidden text-left">
+            <div className="bg-gradient-to-r from-[#1a7abe] to-[#E82127] h-[4px] absolute top-0 left-0 right-0" />
+            
+            <div>
+              <span className="text-[10px] font-black bg-sky-50 text-[#1a7abe] px-3 py-1 rounded-full border border-sky-100 uppercase tracking-widest">
+                Enregistrement de Briefing de Terrain
+              </span>
+              <h3 className="text-xl font-black text-slate-900 mt-2 uppercase font-tech leading-none">
+                {registeringTheme.title}
+              </h3>
+              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-2">
+                Enregistrer la sensibilisation pour validation
+              </p>
+            </div>
+
+            {registerSuccess ? (
+              <div className="py-8 text-center space-y-3 bg-emerald-50 rounded-2xl border border-emerald-100">
+                <CheckCircle className="w-12 h-12 text-emerald-600 mx-auto" />
+                <p className="text-xs font-black text-emerald-800 uppercase tracking-widest">
+                  Enregistré avec Succès !
+                </p>
+              </div>
+            ) : (
+              <form onSubmit={handleRegisterSensiSubmit} className="space-y-4">
+                <div className="space-y-1.5">
+                  <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
+                    Chantier Minier
+                  </label>
+                  <select
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#1a7abe]"
+                    value={registerForm.site}
+                    onChange={(e) => setRegisterForm({ ...registerForm, site: e.target.value })}
+                  >
+                    <option value="SMI">SMI - MINE SÉCURISÉE</option>
+                    <option value="OUMEJRANE">OUMEJRANE - CUIVRE FILONS</option>
+                    <option value="KOUDIA">KOUDIA - ARGENT SOUFFLAGE</option>
+                    <option value="BOU-AZZER">BOU-AZZER - COBALT / ARSENIC</option>
+                    <option value="OUANSIMI">OUANSIMI - EXPLOITATION PLATS</option>
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
+                      Date du Brief
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#1a7abe]"
+                      value={registerForm.date}
+                      onChange={(e) => setRegisterForm({ ...registerForm, date: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
+                      Nombre de Présents
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={1}
+                      max={100}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#1a7abe]"
+                      value={registerForm.presents}
+                      onChange={(e) => setRegisterForm({ ...registerForm, presents: parseInt(e.target.value) || 0 })}
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-4 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setRegisteringTheme(null)}
+                    className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 py-3 bg-[#E82127] hover:bg-red-700 text-white rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shadow-md shadow-red-100"
+                  >
+                    Confirmer
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
         </div>
       )}
+
+      {/* MODAL 2: PRESENTATION MODE (SLIDE CAROUSEL OVERLAY) */}
+      {selectedPresentationTheme && (
+        <div className="fixed inset-0 z-[120] bg-slate-950 flex flex-col justify-between text-white p-6 md:p-12 animate-fade-in relative">
+          
+          {/* Header section of full screen presentation */}
+          <div className="flex justify-between items-center border-b border-white/10 pb-4">
+            <div className="flex items-center gap-3">
+              <span className="text-[10px] font-black bg-[#E82127] text-white px-3 py-1 rounded-full uppercase tracking-widest font-tech shadow-sm">
+                Sensibilisation Minute Terrain ({selectedPresentationTheme.id})
+              </span>
+              <span className="text-xs text-slate-400 hidden sm:inline">
+                Durée estimée : {selectedPresentationTheme.duree || 10} min
+              </span>
+            </div>
+
+            <div className="flex items-center gap-4">
+              {/* Language toggle: Darija vs French */}
+              <div className="bg-white/5 p-1 rounded-xl border border-white/10 flex">
+                <button
+                  onClick={() => setPresentationLanguage("FR")}
+                  className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all ${
+                    presentationLanguage === "FR" ? "bg-[#1a7abe] text-white shadow animate-fade-in" : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  FR
+                </button>
+                <button
+                  onClick={() => setPresentationLanguage("AR")}
+                  className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all ${
+                    presentationLanguage === "AR" ? "bg-amber-600 text-white shadow animate-fade-in" : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  DARIJA
+                </button>
+              </div>
+
+              {/* Close Button */}
+              <button
+                onClick={() => setSelectedPresentationTheme(null)}
+                className="p-2 hover:bg-white/10 rounded-xl transition-all text-slate-400 hover:text-white text-xs font-black uppercase tracking-widest"
+              >
+                Fermer ✕
+              </button>
+            </div>
+          </div>
+
+          {/* Central Active Slide Stage */}
+          <div className="flex-1 flex flex-col justify-center max-w-4xl mx-auto w-full py-8 text-center space-y-8">
+            
+            {/* Slide 1 : Title Cover slide centered branding with logo.png */}
+            {currentSlide === 0 && (
+              <div className="space-y-8 animate-fade-in py-12">
+                <div className="relative inline-block bg-white/5 p-6 rounded-[2rem] border border-white/10 shadow-lg">
+                  <img
+                    src="/logo.png"
+                    alt="Hydromines"
+                    className="h-20 mx-auto object-contain dark:brightness-100 invert-0"
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
+                <div className="space-y-4">
+                  <span className="text-[10px] font-black text-sky-400 uppercase tracking-widest block font-tech">
+                    {selectedPresentationTheme.category}
+                  </span>
+                  <h1 className="text-4xl md:text-6xl font-black text-white tracking-tighter uppercase leading-none font-tech">
+                    {selectedPresentationTheme.title}
+                  </h1>
+                  <p className="text-sm text-slate-400 leading-relaxed max-w-2xl mx-auto mt-4">
+                    {selectedPresentationTheme.introduction}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Slide 2 : Esprit de sécurité */}
+            {currentSlide === 1 && (
+              <div className="text-left space-y-6 animate-fade-in">
+                <div className="flex items-center gap-3">
+                  <span className="text-3xl font-tech text-[#E82127]">01.</span>
+                  <h2 className="text-3xl font-black uppercase tracking-tight text-white font-tech">
+                    Esprit de Sécurité (R-ROU7 D S-SEKURITÉ)
+                  </h2>
+                </div>
+                
+                <div className="bg-white/5 p-8 rounded-[2rem] border border-white/10 shadow-sm leading-relaxed">
+                  {presentationLanguage === "AR" ? (
+                    <div dir="rtl" className="text-right font-sans text-2xl text-amber-400 leading-relaxed font-bold">
+                      {selectedPresentationTheme.fullSensitisation?.speechDarija?.split("\n\n")?.[1] || "روح السلامة في هيدرومين"}
+                    </div>
+                  ) : (
+                    <p className="text-lg text-slate-100 font-medium whitespace-pre-line leading-relaxed">
+                      {selectedPresentationTheme.fullSensitisation?.speech?.split("\n\n")?.[1] || "Esprit de sécurité Hydromines."}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Slide 3 : Les Risques */}
+            {currentSlide === 2 && (
+              <div className="text-left space-y-6 animate-fade-in">
+                <div className="flex items-center gap-3">
+                  <span className="text-3xl font-tech text-[#E82127]">02.</span>
+                  <h2 className="text-3xl font-black uppercase tracking-tight text-white font-tech">
+                    Les Risques du Terrain (L-KHATAR)
+                  </h2>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="bg-white/5 p-8 rounded-[2rem] border border-white/10 text-left">
+                    <h3 className="text-xs font-black text-red-400 uppercase tracking-widest mb-4">
+                      Analyse Française :
+                    </h3>
+                    <ul className="space-y-3.5 list-disc pl-5 text-slate-100 text-sm">
+                      {selectedPresentationTheme.fullSensitisation?.risks?.map((risk, index) => (
+                        <li key={index} className="font-bold">{risk}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="bg-amber-500/5 p-8 rounded-[2rem] border border-amber-500/10 text-right" dir="rtl">
+                    <h3 className="text-xs font-black text-amber-400 uppercase tracking-widest mb-4">
+                      مكامن الخطر (الدارجة المغربية) :
+                    </h3>
+                    <div className="text-amber-100 font-sans text-xl leading-relaxed space-y-4">
+                      {selectedPresentationTheme.fullSensitisation?.speechDarija?.split("\n\n")?.[2] || "تحليل المخاطر الميدانية."}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Slide 4 : Prévention */}
+            {currentSlide === 3 && (
+              <div className="text-left space-y-6 animate-fade-in">
+                <div className="flex items-center gap-3">
+                  <span className="text-3xl font-tech text-emerald-400">03.</span>
+                  <h2 className="text-3xl font-black uppercase tracking-tight text-white font-tech">
+                    Prévention & Règles d'or (L-WI7TAYA)
+                  </h2>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="bg-white/5 p-8 rounded-[2rem] border border-white/10 text-left">
+                    <h3 className="text-xs font-black text-emerald-400 uppercase tracking-widest mb-4">
+                      Règles de Préservation actives :
+                    </h3>
+                    <ul className="space-y-3 list-decimal pl-5 text-slate-100 text-sm">
+                      {selectedPresentationTheme.fullSensitisation?.prevention?.map((prev, index) => (
+                        <li key={index} className="font-bold">{prev}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="bg-emerald-500/5 p-8 rounded-[2rem] border border-emerald-500/10 text-right" dir="rtl">
+                    <h3 className="text-xs font-black text-emerald-300 uppercase tracking-widest mb-4">
+                      شروط الوقاية (الدارجة المغربية) :
+                    </h3>
+                    <div className="text-emerald-100 font-sans text-xl leading-relaxed space-y-4">
+                      {selectedPresentationTheme.fullSensitisation?.speechDarija?.split("\n\n")?.[3] || "الوقاية الدائمة."}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Slide 5 : Cas d'exposition / Urgences */}
+            {currentSlide === 4 && (
+              <div className="text-left space-y-6 animate-fade-in">
+                <div className="flex items-center gap-3">
+                  <span className="text-3xl font-tech text-red-500">04.</span>
+                  <h2 className="text-3xl font-black uppercase tracking-tight text-white font-tech">
+                    Cas d'Exposition ou Urgence (ILA KAN L-KHATAR)
+                  </h2>
+                </div>
+
+                <div className="bg-red-500/5 p-8 rounded-[2rem] border border-red-500/10">
+                  {presentationLanguage === "AR" ? (
+                    <div dir="rtl" className="text-right font-sans text-2xl text-red-400 leading-relaxed font-black">
+                      {selectedPresentationTheme.fullSensitisation?.speechDarija?.split("\n\n")?.[4] || "تصرف بحظر تام وسريع!"}
+                    </div>
+                  ) : (
+                    <div className="text-lg text-slate-100 font-bold space-y-2 whitespace-pre-line leading-relaxed text-left">
+                      <p>{selectedPresentationTheme.fullSensitisation?.speech?.split("\n\n")?.[4] || "Arrêtez l'extraction immédiate."}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Slide 6 : Quiz performance checking & end */}
+            {currentSlide === 5 && (
+              <div className="space-y-6 animate-fade-in text-center py-12">
+                <CheckCircle className="w-20 h-20 text-emerald-500 mx-auto shadow-2xl animate-bounce" />
+                <div className="space-y-2">
+                  <h2 className="text-3xl font-black uppercase text-white font-tech">
+                    Sensibilisation Terminée !
+                  </h2>
+                  <p className="text-sm text-slate-400 max-w-lg mx-auto font-sans">
+                    Le brief minute Hydromines a été exposé avec succès. Veillez à ce que l'Animateur de Poste enregistre de fait la participation.
+                  </p>
+                </div>
+
+                <div className="pt-4">
+                  <button
+                    onClick={() => {
+                      setSelectedPresentationTheme(null);
+                      setRegisteringTheme(selectedPresentationTheme);
+                      setRegisterForm({
+                        date: new Date().toISOString().split("T")[0],
+                        site: user.site && user.site !== "TOUS" ? user.site : "SMI",
+                        presents: 8
+                      });
+                    }}
+                    className="px-8 py-4 bg-[#E82127] text-white text-[11px] font-black uppercase tracking-widest rounded-2xl hover:bg-red-700 transition-all flex items-center gap-2 mx-auto shadow"
+                  >
+                    <CheckCircle className="w-4 h-4" /> Enregistrer la Participation
+                  </button>
+                </div>
+              </div>
+            )}
+
+          </div>
+
+          {/* Slide Navigation Foot Controller bar */}
+          <div className="flex justify-between items-center border-t border-white/10 pt-4">
+            <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest font-tech">
+              DIAPOSITIVE {currentSlide + 1} / 6
+            </span>
+
+            {/* Pagination Bullet Indicators */}
+            <div className="flex gap-1.5">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className={`h-2 rounded-full transition-all duration-300 ${
+                    currentSlide === idx ? "w-6 bg-[#1a7abe]" : "w-2 bg-white/20"
+                  }`}
+                />
+              ))}
+            </div>
+
+            <div className="flex gap-2 text-xs font-black uppercase tracking-widest">
+              <button
+                disabled={currentSlide === 0}
+                onClick={() => setCurrentSlide(prev => Math.max(0, prev - 1))}
+                className={`px-5 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${
+                  currentSlide === 0 ? "bg-white/5 text-slate-600 cursor-not-allowed" : "bg-white/10 hover:bg-white/20 text-white"
+                }`}
+              >
+                Précédent
+              </button>
+              
+              {currentSlide < 5 ? (
+                <button
+                  onClick={() => setCurrentSlide(prev => Math.min(5, prev + 1))}
+                  className="px-5 py-3 bg-[#1a7abe] hover:bg-sky-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all"
+                >
+                  Suivant
+                </button>
+              ) : (
+                <button
+                  onClick={() => setSelectedPresentationTheme(null)}
+                  className="px-5 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all"
+                >
+                  Quitter
+                </button>
+              )}
+            </div>
+          </div>
+
+        </div>
+      )}
+
     </div>
   );
 }

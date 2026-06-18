@@ -1,6 +1,6 @@
 import { SafetyFlash, SafetyToolTemplate, EnrichedSafetyTheme } from '../types';
 
-export const ENRICHED_THEMES: EnrichedSafetyTheme[] = [
+const BASE_THEMES: EnrichedSafetyTheme[] = [
   {
     id: 'ET1',
     category: 'Géotechnique',
@@ -1130,144 +1130,281 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
     introduction: 'Les travaux en milieu confiné (fosses, réservoirs, galeries mortes) enferment des atmosphères dangereuses et des risques d\'asphyxie élevés.',
     fullSensitisation: {
       risks: [
-        'Asphyxie par manque d\'oxygène dans les réservoirs d\'exhaure.',
-        'Intoxication mortelle par accumulation de CO ou méthane.',
-        'Difficulté d\'évacuation des victimes en cas d\'urgence.',
-        'Explosion ou départ d\'incendie en milieu fermé.'
+        'Asphyxie par manque d\'oxygène dans les réservoirs d\'exhaure ou galeries fermées.',
+        'Intoxication mortelle par accumulation rapide de gaz CO, NO2 ou méthane.',
+        'Difficulté critique d\'auto-évacuation ou de sauvetage en cas de malaise.',
+        'Explosion ou inflammation catastrophique d\'atmosphères à risque inflammable.'
       ],
       prevention: [
-        'Mesure de gaz multi-cellules complète avant toute pénétration.',
-        'Ventilation mécanique forcée permanente de la zone.',
-        'Vigile extérieur dédié en communication radio permanente.',
-        'Harnais et trépied de sécurité pour évacuation d\'urgence.'
+        'Mesure continue de l\'atmosphère avec un détecteur de gaz étalonné avant l\'accès.',
+        'Balisage physique rigoureux et matérialisé pour condamner les zones à risques.',
+        'Ventilation mécanique continue et forcée de la zone de travail.',
+        'Surveillance absolue et permanente par un veilleur dédié posté à l\'extérieur.'
       ],
       kpis: [
-        { label: 'Mesures gaz faites', value: '100%' },
-        { label: 'Vigiles au poste', value: '100%' },
-        { label: 'Accidents confinés', value: '0' }
+        { label: 'Détection gaz avant accès', value: '100% obligatoire' },
+        { label: 'Veilleur extérieur actif', value: '1 par zone confinée' }
       ],
-      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - TRAVAUX EN ESPACES CONFINÉS\n\n1. ESPRIT DE SÉCURITÉ : Chez HYDROMINES, nous n\'entrons jamais à l\'aveugle. Chaque recoin fermé doit être apprivoisé de manière méthodique et sécurisé en amont pour protéger nos équipes.\n\n2. LES RISQUES : Travailler dans un espace confiné fermé présente de lourds dangers : l\'accumulation rapide de gaz d\'échappement ou méthane, l\'asphyxie par baisse d\'oxygène et le malaise thermique sans évacuation possible.\n\n3. PRÉVENTION : Réalisez une mesure de gaz multi-cellules complète avant toute pénétration. Ventilez mécaniquement l\'espace en continu. Laissez obligatoirement une personne de vigile à l\'entrée de la zone avec liaison radio active.\n\n4. EN CAS D\'EXPOSITION : Si vous apercevez un collègue faire un malaise à l\'intérieur, n\'entrez jamais le secourir seul. Donnez l\'alerte immédiate au PC Secours et attendez l\'équipement respiratoire de sauvetage (BG4).',
-      speechDarija: 'وقت السلامة هيدرومين - لخدمة فـ لبلايص المضيقة\n\n1. روح السلامة: فـ هيدرومين، ما كندخلوش لـ لبلايص المضيقة بـ العمى. أي زون مسدودة خاص نكونو عابرين لـ كاز ديالها ومأممنين الطريقة باش نخدمو سالمين.\n\n2. الخطر: الخدمة فـ البلاصة المضيقة (espace confiné) فيها خطر كبير د الموت بـ خنق النفاس، ولا التجمع د لـ كاز السام وبلا مهرب ساهل فـ الشدة.\n\n3. الوقاية: شيكي لـ كاز د البلاصة ديما قبل ما تدخل بـ ديتيكتور. دير الفونتيلور خدام ديما، وخلي واحد من صحابك كيعس فـ الباب د الزون ومعاه الراديو.\n\n4. إلى كان الخطر: إلا شفتي صاحبك سخف لـ داخل، ماتدخلش تسلكو بـ راسك بلا ماتيريل. عيط لـ لـ بوسط سنترال دغيا باش يجيو بـ لبيرات د لـ كسجين (BG4).'
+      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - TRAVAUX EN ESPACES CONFINÉS\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez هيدرومين, les milieux confinés sont soumis à une discipline absolue. Nous refusons de tolérer le moindre doute concernant l\'atmosphère où travaillent nos mineurs.\n\n2. Les Risques (L-KHATAR) : L\'asphyxie survient sans avertissement dans les réservoirs ou les galeries non ventilées. Les gaz mortels invisibles s\'accumulent sans bruit et asphyxient instantanément un homme.\n\n3. Prévention (L-WI7TAYA) : Testez l\'air obligatoirement à l\'aide de votre détecteur portable. Installez une ventilation forcée permanente et postez obligatoirement un veilleur à l\'extérieur.\n\n4. Cas d\'exposition/Urgence (ILA KAN L-KHATAR) : Si l\'alarme du détecteur retentit, évacuez sans hésitation. N\'entrez jamais pour tenter un secours improvisé sans dispositif respiratoire de sauvetage autonome.',
+      speechDarija: 'وقت السلامة هيدرومين - العمل ف الأماكن المغلقة والضيقة\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، الخدمة فـ شومبرات وبلايص ضيقة والغاليريات الميتة مافيهاش اللعب. حياتنا غالية وماكنخليو والو للصدفة فالهوا اللي كنتنفسوه.\n\n2. المخاطر (L-KHATAR): قلة الأوكسيجين كتخنق وتقتل فـ ثواني معدودة. الغازات السامة CO و NO2 ما كتتشمش ومكتتشافش وكتغدر الخدّام فالبلاصة بلا ما يحس.\n\n3. Prévention (L-WI7TAYA): عبر الغاز ديما قبل ما تدخل بالديتيكتور المرخص. دير البلايك وباريير المنع، وخلي التهوية خدامة بجهد. عمرو ما يدخل شي واحد بوحدو بلا عساس واقف على برا.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا صونا ديتيكتور د الغاز، خرج ديك الساع فوراً وبلا عطلة. ما تحاولش تدخل تنقذ صاحبك فـ الداخل بلا كيت د النفس د السكور وخبر المسؤول فالبلاصة.'
     },
-    summary: 'Espace confiné = Danger invisible. Pas d\'entrée sans ventilation mécanique forcée, mesure de gaz préalable et vigile extérieur.',
+    summary: 'Les espaces confinés exigent des mesures strictes. Testez l\'atmosphère de manière obligatoire, ventilez en continu et ne travaillez jamais sans surveillance externe.',
     technology: [
-      'Détecteurs à pompe intégrée pour échantillonnage.',
-      'Extracteurs d\'air mobiles ATEX.',
-      'Harnais de sauvetage avec trépied de récupération.'
+      'Détecteurs portatifs multigaz étalonnés (O2, CO, NO2, LEL).',
+      'Ventilateurs électriques de secours autonomes.',
+      'Trépied de sauvetage avec harnais de sécurité.'
     ],
     laws: [
-      'Règlement de Police des Mines.',
-      'Normes NM 06.1.100.',
-      'Directives Espaces Confinés HYDROMINE.'
+      'Règlement général de la sécurité dans les exploitations minières marocaines.',
+      'Directives internes Hydromines sur le travail en espaces fermés.'
     ],
     criticalRisks: [
-      { title: 'Asphyxie aiguë', description: 'Perte d\'oxygène par déplacement de l\'azote.' },
-      { title: 'Intoxication explosive', description: 'Présence de méthane ou vapeurs d\'hydrocarbures.' },
-      { title: 'Secours retardé', description: 'Vigile extérieur absent lors d\'un incident.' }
+      { title: 'Asphyxie par manque d\'oxygène', description: 'Inhalation de CO/NO2 ou déficit d\'O2 entraînant une syncope immédiate.' },
+      { title: 'Explosion d\'un gaz inflammable', description: 'Accumulation explosive déclenchée par un outillage inadapté.' },
+      { title: 'Intoxication du sauveteur', description: 'Pénétration risquée sans protection respiratoire pour extraire un collègue.' }
     ],
     goldenRules: [
-      'Mesurer l\'atmosphère avant d\'entrer.',
-      'Ventilation forcée permanente lors de l\'occupation.',
-      'Vigile de sécurité à l\'entrée en contact permanent.'
+      'Mesure obligatoire de la conformité de l\'air avant tout accès.',
+      'Veilleur dédié positionné à l\'extérieur tout le long des activités.',
+      'Isolation physique absolue et condamnation des accès non autorisés.'
     ],
-    didYouKnow: 'Plus de 60% des victimes d\'accidents en espace confiné sont des sauveteurs improvisés qui ont tenté de secourir sans masque autonome.',
-    legalBaseIds: ['L2', 'L8'],
+    didYouKnow: 'La majeure partie des décès en espace confiné concerne les sauveteurs improvisés qui pénètrent précipitamment pour aider un compagnon sans équipement de protection adéquat.',
+    legalBaseIds: ['L1', 'L3'],
     quiz: [
-      { question: 'Que doit-on faire avant de pénétrer en zone confinée ?', options: ['Mesurer les gaz', 'Courir', 'Boire de l\'eau'], correctAnswer: 0 },
-      { question: 'Le rôle du vigile extérieur est de...', options: ['Surveiller l\'entrée et alerter si nécessaire', 'Partir manger', 'Réparer la machine'], correctAnswer: 0 },
-      { question: 'Quelle est la concentration normale d\'oxygène dans l\'air ?', options: ['20.9%', '10%', '50%'], correctAnswer: 0 },
-      { question: 'Si un collègue s\'évanouit en espace confiné, je dois...', options: ['Alerter les secours d\'urgence', 'Entrer immédiatement sans masque', 'Attendre le lendemain'], correctAnswer: 0 },
-      { question: 'Quel équipement fournit l\'air sain au sauveteur minier ?', options: ['Appareil respiratoire autonome BG4', 'Une cannelle', 'Un filtre papier'], correctAnswer: 0 },
-      { question: 'Une ventilation forcée doit fonctionner...', options: ['En continu lors des travaux', 'Uniquement au début', 'Jamais'], correctAnswer: 0 },
-      { question: 'Un détecteur à pompe serves ?', options: ['Prendre l\'air d\'un espace fermé avant d\'entrer', 'Mesurer la température', 'Régler la radio'], correctAnswer: 0 },
-      { question: 'Pour sortir une victime d\'un puits étroit, on utilise idéalement...', options: ['Un trépied de sécurité et harnais de sauvetage', 'Une corde simple', 'Une pince de levage'], correctAnswer: 0 },
-      { question: 'Les gaz légers s\'accumulent...', options: ['Au plafond de la zone', 'Au sol', 'Nulle part'], correctAnswer: 0 },
-      { question: 'La certification pour entrer s\'appelle...', options: ['Permis de pénétrer en milieu confiné', 'Facture de chantier', 'Passeport de poste'], correctAnswer: 0 }
+      { question: 'Quelle est la première action obligatoire avant de pénétrer dans un espace confiné ?', options: ['Mesurer l\'atmosphère avec un détecteur multigaz', 'Entrer rapidement pour inspecter', 'Allumer une lampe torche'], correctAnswer: 0 },
+      { question: 'Quel rôle est indispensable à l\'extérieur lors de travaux en espace confiné ?', options: ['Un surveillant dédié en contact permanent', 'Aucun rôle particulier', 'Un électricien'], correctAnswer: 0 },
+      { question: 'En cas d\'alarme gaz du détecteur, que devez-vous faire ?', options: ['Évacuer immédiatement la zone', 'Continuer le travail plus rapidement', 'Éteindre l\'alarme'], correctAnswer: 0 }
     ]
   },
   {
-    id: 'ET18',
-    category: 'Hygiène & Santé',
-    title: 'Gestion de la Fatigue et Protection du Sommeil',
-    introduction: 'Le travail posté (3x8) et de nuit fatigue l\'organisme. Un mineur épuisé a un temps de réaction diminué et commet des erreurs vitales.',
+    id: 'ET19',
+    category: 'Urgences',
+    title: 'Premiers Secours & Gestion des Blessures',
+    introduction: 'La réactivité immédiate lors d’un accident au fond est capitale. La maîtrise de la pose de pansements en galerie, de l’immobilisation des fractures, du brancardage et du protocole d’appel de secours sauve des vies.',
     fullSensitisation: {
       risks: [
-        'Baisse de vigilance extrême au front d\'abattage.',
-        'Micro-sommeil au volant du ST7 entraînant des collisions.',
-        'Perte de réflexes face aux bruits suspects de terrain.',
-        'Erreurs de manipulation d\'appareils électriques ou d\'explosifs.'
+        'Aggravation tragique de traumatismes de la colonne vertébrale par un brancardage inadéquat.',
+        'Infection foudroyante des plaies par infiltration des poussières et de l’humidité de la galerie.',
+        'Retards d’intervention critiques en cas de protocole d’appel secours fond défaillant.',
+        'Hémorragie massive non contrôlée faute de pose de pansements compressifs immédiats.'
       ],
       prevention: [
-        'Respect de cycles de sommeil réguliers de 7 à 8 heures.',
-        'Sommeil dans le noir absolu après le poste de nuit.',
-        'Évitement des excitants (café, thé) 4 heures avant le coucher.',
-        'Signalement obligatoire en cas de fatigue aiguë au chef de poste.'
+        'Application immédiate de pansements stériles étanches aux poussières sur toute plaie au fond.',
+        'Immobilisation complète et systématique de l’axe tête-cou-tronc avant tout déplacement.',
+        'Utilisation exclusive de brancards adaptés aux galeries confinées d’OUMEJRANE.',
+        'Déclenchement instantané et conforme du protocole d’appel secours fond.'
       ],
       kpis: [
-        { label: 'Repos effectif', value: '8h/jour' },
-        { label: 'Collisions fatigue', value: '0' },
-        { label: 'Remontées fatigue', value: 'Actives' }
+        { label: 'Mineurs SST formés', value: '100% par équipe' },
+        { label: 'Temps d\'alerte', value: '< 2 min' },
+        { label: 'SST actifs', value: 'Conformes' }
       ],
-      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - GESTION DE LA FATIGUE ET DU SOMMEIL\n\n1. ESPRIT DE SÉCURITÉ : Chez HYDROMINES, la forme physique et la clarté d\'esprit du mineur sont notre richesse. Venir travailler bien reposé est le premier acte de protection envers soi-même et ses collègues.\n\n2. LES RISQUES : La fatigue cumulative lors du travail posté engendre des risques sévères : baisse de vigilance extrême au front, micro-sommeil au volant du ST7 entraînant des collisions et perte de réflexes face aux bruits du terrain d\'abattage.\n\n3. PRÉVENTION : Respectez des cycles de sommeil réguliers, dormez dans le noir absolu après le poste de nuit et évitez les stimulants avant le coucher. Signalez immédiatement à votre équipe si vous ressentez une fatigue anormale.\n\n4. EN CAS D\'EXPOSITION : Si vous sentez des paupières lourdes ou des signes de fatigue au volant ou lors de la foreuse, arrêtez immédiatement l\'activité, placez l\'engin en sécurité, sortez et informez votre chef de poste pour faire une relève sécurisée.',
-      speechDarija: 'وقت السلامة هيدرومين - تدبير العياء وحماية جودة النوم\n\n1. روح السلامة: فـ هيدرومين، العقل الصافي والجسم القوي هو الكنز ديالنا. تجي للخدمة شبعان نعاس هو أول خطوة باش تحمي راسك واللي معاك فـ لفرون.\n\n2. الخطر: العيا فـ لخدمة د الليل (3x8) كيدير ريسك خايب: قلة التركيز، النعسة د العين فـ الـ ST7 ووقوع كسيدة خايبة، وقلة الدقة مع الصداع د الحجر.\n\n3. الوقاية: نعس فـ بلاصة مظلمة وباردة، ونعس النوايب ديالك بـ ريتم مقاد. بعد من القهوة والمنبهات قبل النعاس، وعلم صحابك إلا فيك العيا بزاف الموتور.\n\n4. إلى كان الخطر: إلا بدا كيغلبك النعاس ولا عينك كتسد فـ الماكينة، حبس الماشين فـ بلاصة آمنة فوراً، اخرج منها وعلم شاف دو بوست باش يبدلك بـ سلامة.'
+      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - PREMIERS SECOURS & GESTION DES BLESSURES\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez هيدرومين, la vie humaine est notre bien suprême. Apprendre à poser des pansements en galerie, immobiliser un membre ou faire un brancardage est un devoir de solidarité humaine. À OUMEJRANE, nous sommes tous des secouristes prêts à sauver un frère.\n\n2. Les Risques (L-KHATAR) : Déplacer un blessé suspecté de fracture de la colonne sans stabilisation peut provoquer une paralysie définitive. La poussière et l\'humidité de la galerie infectent instantanément les plaies béantes. Un appel de détresse confus égare les sauveteurs et retarde le traitement.\n\n3. Prévention (L-WI7TAYA) : Posez des pansements stériles hermétiques pour stopper l\'infection. Immobilisez toujours l\'axe tête-cou-tronc avant tout déplacement. Utilisez des brancards souples adaptés aux espaces complexes.\n\n4. Cas d\'exposition/Urgence (ILA KAN L-KHATAR) : En cas d\'accident, lancez le protocole d\'appel secours : indiquez votre identité, la localisation précise à OUMEJRANE, le nombre exact de blessés et les types de blessure. Ne déplacez pas un blessé de la colonne sauf danger immédiat, comme un risque d\'incendie ou de تساقط الأحجار.',
+      speechDarija: 'وقت السلامة هيدرومين - الإسافات الأولية وتدبير الإصابات بالمنجم\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، عتق الروح وصحة الخوت هي الساس الأبدي. نكونو عارفين كيفاش نديرو فاصمة معقمة فـ الغاليري ونتبتو هروسة ماشي رفاهية، بل هو تضامن وواجب إنساني حقيقي بينا كاملين، وخاصة فـ أومجران.\n\n2. المخاطر (L-KHATAR): تفركيعة ولا طيحة كتزاد صعوبتها مع الضيق. تحريك المصاب بالسلسول بلا ما ثبتو يقدر يدير شلل كلي. الغبرة والميكروبات د الغاليري كتعفن الجرح المفتوح فـ دقيقة، والميساج الغالط فـ الراديو كيعطل عتق الخدّام بالسكور.\n\n3. Prévention (L-WI7TAYA): ديما الفاصمات والمعقمات (pansements) يكونو موجودين ونسدو بيهم الجروح فوراً. عقم وثبت العظم المهروس كامل ومتحركش السلسول. استعمل غير البرانكار الخاص بالضيق بحال SKED.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا وقعات شي حادثة فـ أومجران، دوز لاريال والراديو فوراً وهدر بوضوح: سميتك، البلاصة نيشان، عدد الناس المتضررين ونوع الإصابة. ما تمسش وما تزحزحش أي مصاب شكيتي فالسلسول ديالو إلا إذا كان خطر الموت بحال تساقط الأحجار ولا الردم.'
     },
-    summary: 'La fatigue est un danger invisible. Un mineur fatigué est un mineur en sursis. Respectez votre sommeil pour rester vigilant et en bonne santé.',
+    summary: 'Les premières minutes sont décisives au fond. Maîtrisez le protocole d\'appel secours d\'Oumejrane, l\'immobilisation absolue de la colonne et le brancardage adapté.',
     technology: [
-      'Systèmes de détection de somnolence par caméra.',
-      'Montres connectées de suivi du sommeil.',
-      'Cabines d\'engins avec isolation phonique et thermique accrue.'
+      'Brancards d\'évacuation souples SKED pour galeries étroites.',
+      'Trousses de pansements et compresses étanchéifiées de galerie.',
+      'Ligne de communication d\'urgence directe fond/surface.'
     ],
     laws: [
-      'Code du Travail Marocain (Repos hebdomadaire).',
-      'Directives HSE HYDROMINE sur la fatigue.',
-      'Recommandations médecine du travail.'
+      'Code du travail marocain (Article 281 sur le secourisme).',
+      'Règlementation OIT 176 sur la sécurité dans les mines.'
     ],
     criticalRisks: [
-      { title: 'Perte de vigilance active', description: 'Baisse d\'attention aux chutes de blocs.' },
-      { title: 'Micro-sommeil au volant', description: 'Collision d\'engins lourds en rampe.' },
-      { title: 'Erreurs de manipulation', description: 'Manques de procédure lors de tirs.' }
+      { title: 'Lésion médullaire', description: 'Paralysie irréversible provoquée par un brancardage sans immobilisation.' },
+      { title: 'Infection de plaie au fond', description: 'Surinfection foudroyante causée par les poussières de galerie.' },
+      { title: 'Égaration des secours', description: 'Retard de prise en charge dû à une imprécision du protocole d\'appel.' }
     ],
     goldenRules: [
-      'Respecter au moins 8 heures de repos continu entre deux postes de travail.',
-      'Signaler immédiatement sa fatigue ou un manque de sommeil au chef de poste.',
-      'S\'arrêter et stationner l\'engin en cas de premier signe de somnolence.'
+      'Immobilisation absolue avant tout déplacement de victime suspecte de fracture.',
+      'Application immédiate de pansements stériles étanches face à l\'humidité ambiante.',
+      'Déclenchement instantané du protocole appel secours fond avec indications géologiques précises.'
     ],
-    didYouKnow: 'La défaillance de vigilance due à la fatigue est responsable de plus de 20% des accidents de conduite dans l\'industrie minière souterraine.',
-    legalBaseIds: ['L6', 'L8'],
+    didYouKnow: 'Plus de la moitié des complications traumatiques au fond sont évitées par une simple immobilisation de l’axe de la colonne et l’usage de brancards souples type SKED de sauvetage dès les premières secondes.',
+    legalBaseIds: ['L1', 'L3'],
     quiz: [
-      { question: 'Quelle est la durée de sommeil idéale recommandée entre les postes ?', options: ['7 à 8 heures', '2 heures', '15 heures'], correctAnswer: 0 },
-      { question: 'En cas de paupières lourdes au volant d\'un camion de mine, je dois...', options: ['Arrêter l\'engin en zone sûre et prévenir le chef', 'Boire un café chaud et accélérer', 'Continuer et chanter'], correctAnswer: 0 },
-      { question: 'Le rythme de travail en mine (3x8) s\'appelle...', options: ['Le travail posté', 'Le travail constant', 'Le travail libre'], correctAnswer: 0 },
-      { question: 'Que favorise le manque de sommeil chez le mineur ?', options: ['La baisse de vigilance et la hausse des risques', 'La force physique', 'La concentration accrue'], correctAnswer: 0 },
-      { question: 'Quel est un symptôme direct de la fatigue cumulative ?', options: ['Baisse des réflexes et irritabilité', 'Force herculéenne', 'Joie extrême'], correctAnswer: 0 },
-      { question: 'Pour bien dormir après un poste de nuit, il faut...', options: ['Une chambre sombre et calme', 'La télévision allumée', 'Manger très lourd'], correctAnswer: 0 },
-      { question: 'Un micro-sommeil dure...', options: ['Quelques secondes fatales', '2 heures', '5 minutes'], correctAnswer: 0 },
-      { question: 'Qui doit-on alerter en cas de fatigue aiguë et dangereuse au poste ?', options: ['Le chef de poste', 'Personne', 'Sa famille'], correctAnswer: 0 },
-      { question: 'Les boissons énergisantes...', options: ['Masquent temporairement la fatigue sans la supprimer', 'Effacent la fatigue définitivement', 'Sont saines pour le cœur'], correctAnswer: 0 },
-      { question: 'La fatigue augmente principalement le risque de...', options: ['Distraction et collision d\’engins', 'Repas froid à la cantine', 'Pluie torrentielle'], correctAnswer: 0 }
-    ]
+      { question: 'En cas de traumatisme grave au fond de la mine, quel geste est obligatoire avant tout brancardage ?', options: ['L\'immobilisation stricte de l\'axe tête-cou-tronc', 'Le massage cardiaque immédiat', 'Faire marcher le blessé'], correctAnswer: 0 },
+      { question: 'Quel type de matériel est conçu spécifiquement pour le brancardage en galerie étroite ?', options: ['Le brancard souple type SKED', 'Une planche de bois rigide simple', 'Un transpalette standard'], correctAnswer: 0 },
+      { question: 'Quelle est la priorité immédiate pour soigner une plaie ouverte au fond et limiter l\'infection ?', options: ['Poser immédiatement un pansement stérile étanche en galerie', 'Laisser la plaie à l\'air libre', 'Laver la plaie avec l\'eau d\'exhaure polluée'], correctAnswer: 0 }
+    ],
+    sites: ['OUMEJRANE', 'SMI', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
+    duree: 10
+  },
+  {
+    id: 'ET20',
+    category: 'Opérations',
+    title: 'Extraction, Tonnage & Sécurité du Chargement',
+    introduction: 'La recherche de productivité ne doit jamais primer sur la préservation des vies. Une discipline stricte garantit la stabilité du front après tir et la sécurité lors du chargement mécanique par LHD ST2D/ST2G.',
+    fullSensitisation: {
+      risks: [
+        'Éboulement mortel du front ou de la couronne lors du chargement par godet d’un front instable.',
+        'Collision mortelle d’un chargeur de type LHD ST2D/ST2G manœuvrant sans visibilité avec un piéton.',
+        'Pression de tonnage incitant à sauter des étapes critiques de sécurité ou de purge.',
+        'Perte de liaison de communication radio fond/surface vitale pour réguler l’extraction.'
+      ],
+      prevention: [
+        'Contrôle géotechnique continu de l’état du front et purge soignée après chaque tir.',
+        'Respect de la zone d’exclusion absolue autour des chargeuses LHD ST2D ou ST2G.',
+        'Arbitrage managérial ferme donnant la priorité absolue à la sécurité sur le rendement.',
+        'Maintien d’une communication bidirectionnelle permanente entre le fond et la surface.'
+      ],
+      kpis: [
+        { label: 'Tiers de purge validés', value: '100% après tir' },
+        { label: 'Zone d\'exclusion LHD', value: 'Zéro déviation' },
+        { label: 'Liaison radio poste', value: 'Testée conforme' }
+      ],
+      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - EXTRACTION, TONNAGE & SÉCURITÉ DU CHARGEMENT\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez هيدرومين, le tonnage ne justifie jamais de prendre le moindre risque géotechnique. Le respect strict de l\'équilibre rendement vs sécurité à KOUDIA est la condition absolue pour que chaque mineur rentre sain et sauf.\n\n2. Les Risques (L-KHATAR) : Charger la roche sous un front non purgé expose à un effondrement immédiat et destructeur. Les chargeuses LHD ST2D et ST2G de plusieurs tonnes manœuvrent avec une visibilité limitée au fond, créant un risque de collision fatal pour les piétons.\n\n3. Prévention (L-WI7TAYA) : Exécutez une purge méticuleuse avant toute opération de chargement. Respectez scrupuleusement la distance de sécurité et la zone d\'exclusion autour des chargeuses LHD. Vérifiez la liaison radio avec la surface.\n\n4. Cas d\'exposition/Urgence (ILA KAN L-KHATAR) : Si le front d\'abattage à KOUDIA présente des signes d\'instabilité, des bruits suspects ou des chutes de pierres, stoppez immédiatement l\'extraction. Reculez la chargeuse LHD ST2D/ST2G en secteur sécurisé, balisez l\'accès et alertez d\'urgence l\'Expert HSE Senior.',
+      speechDarija: 'وقت السلامة هيدرومين - الاستخراج، الطوناج وسلامة الشحن\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، وخاصة فـ كوديا، السلامة هي الأولى وفوق كل طوناج ولا إنتاج. الخدام الصحيح اللي كيرجع لدارو سالم هو الربح الحقيقي، والإنتاج بلا سلامة هي خطر كبيير.\n\n2. المخاطر (L-KHATAR): الشحن فـ لفرون بلا تصفية كيدير تساقط الأحجار والردم المميت. المانوفْر د الشارجوز (LHD ST2D/ST2G) ماكينة تقيلة وتتحرك فالضلام والضيق، وهادشي كيعني خطر الدهس والسحق لأي واحد كاين فالمنطقة.\n\n3. Prévention (L-WI7TAYA): صفي السقف الكورون والحيط مزيان د لفرون قبل ما تبدا الشحن بسارية التصفية القانونية. حترم المسافة والمنطقة الممنوعة دور الشارجوز وممنوع لراجلين يقربوا لـمنطقة عمل الشارجوز ST2D/ST2G. تأكد باللي الراديو والاتصال مابين السطح والقاع خدّام.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا بنليك تساقط الأحجار أو تشققات فـ السقف د لفرون فـ كوديا، حبس الشحن فوراً، رجع الماكينة LHD ST2D/ST2G للور، دير باريير وسد الغاليري، وعلم "Expert HSE Senior" وشاف دو بوست فريالتايم.'
+    },
+    summary: 'Le tonnage ne doit jamais faire oublier les risques géotechniques. Purgez le front après tir, respectez la zone d\'exclusion des chargeuses ST2D/ST2G et maintenez le lien radio.',
+    technology: [
+      'Chargeuses-navettes souterraines certifiées LHD ST2D & ST2G.',
+      'Sondes sonar de détection de piétons intégrées aux engins.',
+      'Réseaux de ponts radio Wi-Fi souterrains pour liaison surface.'
+    ],
+    laws: [
+      'Règlement général de la sécurité dans les exploitations minières.',
+      'Charte d\'exploitation et d\'arbitrage tonnage-sécurité Hydromines.'
+    ],
+    criticalRisks: [
+      { title: 'Éboulement du front après tir', description: 'Chute massive de plaques géologiques sur le godet ou la cabine de l\'engin.' },
+      { title: 'Écrasement par engin LHD', description: 'Collision mortelle provoquée par une chargeuse ST2D/ST2G reculant en aveugle.' },
+      { title: 'Arbitrage production défaillant', description: 'Négligence coupable des temps de purge réglementaires pour finir un poste.' }
+    ],
+    goldenRules: [
+      'Interdiction absolue de charger ou de circuler sous un front n’ayant pas été entièrement purgé.',
+      'Zone d’exclusion physique impérative autour de la chargeuse ST2D/ST2G en mouvement.',
+      'Lien radio obligatoire constant et validé entre l\'opérateur au fond de Koudia et le poste de surface.'
+    ],
+    didYouKnow: 'Le front d’abattage est la zone la plus mouvante de la mine. Le respect des protocoles de stabilité du front et l\'interdiction des forations à sec ont permis de diviser par dix les incidents géotechniques majeurs.',
+    legalBaseIds: ['L2', 'L7'],
+    quiz: [
+      { question: 'Quel arbitrage doit toujours être appliqué par les superviseurs d\'Hydromines face au tonnage ?', options: ['La priorité absolue à la sécurité géotechnique sur le rendement d\'extraction', 'Augmenter le rendement même si le front n\'est pas tout à fait stable', 'Ignorer les règles de purge en fin de poste pour atteindre le quota'], correctAnswer: 0 },
+      { question: 'Quelles chargeuses LHD souterraines sont recommandées et utilisées pour l\'extraction dans ces chantiers ?', options: ['Les chargeuses certifiées LHD ST2D et ST2G', 'Des dumpers de TP ordinaires de surface', 'Des chariots légers non FOPS'], correctAnswer: 0 },
+      { question: 'Pourquoi la purge après tir est-elle considérée comme une action critique au front ?', options: ['Parce qu\'elle élimine les blocs suspendus instables risquant de s\'effondrer lors du chargement', 'Parce qu\'elle nettoie les pneus de la chargeuse', 'Parce qu\'elle augmente la teneur en métal du minerai'], correctAnswer: 0 },
+      { question: 'Quelle est la règle absolue de communication imposée par Hydromines pour l\'extraction ?', options: ['Un lien de communication et d\'alerte radio permanent et testé entre le fond et la surface', 'Laisser la surface deviner l\'état du chantier', 'Utiliser uniquement les signaux de sifflets de secours'], correctAnswer: 0 },
+      { question: 'Sur quel site minier la sécurité du tonnage et du front d\'abattage est-elle érigée en priorité absolue ici ?', options: ['Le site minier de KOUDIA', 'Le site de Bou-Azzer uniquement', 'Aucun site particulier'], correctAnswer: 0 }
+    ],
+    sites: ['KOUDIA', 'SMI', 'OUMEJRANE', 'OUANSIMI', 'BOU-AZZER'],
+    duree: 10
+  },
+  {
+    id: 'ET21',
+    category: 'Hygiène & Santé',
+    title: 'Risque Arsenic & Protection Cobalt',
+    introduction: 'L’arsenic contenu dans les poussières de cobalt et d’arsenic de Bou-Azzer est un poison mortel redoutable classé cancérogène du groupe 1. La foration de Bou-Azzer doit OBLIGATOIREMENT être effectuée SOUS EAU (interdiction totale de forer à sec).',
+    fullSensitisation: {
+      risks: [
+        'Dépôt et inhalation chronique de poussières toxiques d’arsenic (cancérogène de classe 1 CIRC).',
+        'Développement direct de l’arsenicose entraînant de graves cancers pulmonaires, cutanés et vésicaux.',
+        'Mise en suspension accidentelle de poussières mortelles volatiles en cabine lors de la foration à sec.',
+        'Contamination indirecte de l’entourage familial par dépôt d\'arsenic sur les bleus de travail non lavés.'
+      ],
+      prevention: [
+        'Foration impérativement et OBLIGATOIREMENT SOUS EAU (pas à sec), aucune déviation autorisée.',
+        'Port obligatoire et continu du demi-masque de sécurité certifié haute protection P3 ou FFP3.',
+        'Douche corporelle intégrale de décontamination à chaque remontée du fond au vestiaire.',
+        'Lavage strict des mains et de la bouche avant de consommer des aliments ou de fumer.'
+      ],
+      kpis: [
+        { label: 'Foration sous eau', value: '100% obligatoire' },
+        { label: 'Masque P3 étanches', value: 'Ajustement contrôlé' },
+        { label: 'Visite médicale plomb/arsenic', value: 'Semestrielle obligatoire' }
+      ],
+      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - RISQUE ARSENIC & PROTECTION COBALT\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez هيدرومين, la santé à long terme de nos mineurs face aux risques chimiques invisibles est sacrée. À BOU-AZZER, l\'arsenic est un poison redoutable. Seule une discipline absolue d\'hygiène et de prévention préserve notre avenir et nos vies.\n\n2. Les Risques (L-KHATAR) : L\'arsenic de cobalt est classé comme cancérogène du groupe 1 par le CIRC. Respirer ces poudres induit l\'arsenicose chronique, des lésions de la peau et des cancers pulmonaires. Forer à sec est le geste le plus dangereux car il libère une poussière invisible mortelle omniprésente au fond.\n\n3. Prévention (L-WI7TAYA) : Réalisez la foration UNIQUEMENT SOUS EAU pour sceller la poussière d’arsenic dans les boues. Portez en permanence votre demi-masque avec filtre stérile P3 ou FFP3 bien hermétique. Ne mangez jamais au fond avec les mains souillées et passez tous obligatoirement par la douche de décontamination au vestiaire à chaque remontée.\n\n4. Cas d\'exposition/Urgence (ILA KAN L-KHATAR) : Si le système d\'arrosage tombe en panne (forant à sec) ou si votre masque P3 n\'est plus étanche à BOU-AZZER, arrêtez immédiatement la foration. Reculez dans un secteur bien aéré et ventilé, changez d’urgence votre filtre P3 et rapportez instantanément le dysfonctionnement d\'alimentation d\'eau à l\'Expert HSE Senior.',
+      speechDarija: 'وقت السلامة هيدرومين - خطر الأرسنيك والوقاية في منجم الكوبالت\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، صحة الخدام وسلامتو فـ بوأزر هي اللي كنسعاو ليها. الأرسنيك سام ومخفي، والصرامة فـ استعمال الماء وقوانين النظافة والماسك P3 هي السلاح الوحيد باش نحميو ريواتنا وصحة ولادنا.\n\n2. المخاطر (L-KHATAR): الأرسنيك مادة مسرطنة ومصنفة فـ الدرجة 1 من منظمة (CIRC). تنفس الغبرة ديالو كيدير تسمم الأرسنيك الحاد وسرطان الرئة والجلدة والمثانة والأعضاء. التقيب بلا ماء (Foration à sec) كينشر غبرة سامة فـ الهوا المزيق وكيقتل الخدام ببطء.\n\n3. Prévention (L-WI7TAYA): التقيب ديما وبالسيف يكون بالماء (Foration obligatoirement sous eau) وممنوع الخدمة فـ الناشف بصفة نهائية. لبس ديما المصفاة د التنفس الفئة الغليظة P3/FFP3 وتكون مزيرة على وجهك مزيان فـ السيكتور. الدوش كلي منين تطلع فـ الفيستيير واجب ومفروض قبل ما تلبس حوايجك د الزنقة باش ما تديش سموم الكوبالت والأرسنيك لعائلتك فـ الدار.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا تقطع الماء فـ الماكينة وبدا التقيب ناشف فـ بوأزر، حبس الخدمة ديك الساع، خرج لبلاصة مهوية، اغسل وجهك وبدل الفيلتر P3 د لـ ماسك عاجلاً وعلم "Expert HSE Senior" وشاف دو بوست باش يطلقو الماء د لفرون وما تخدمش بصفة نهائية فـ الناشف.'
+    },
+    summary: 'L\'arsenic et le cobalt de BOU-AZZER sont des dangers toxiques de classe 1 (CIRC). La foration sous eau obligatoire, le port du masque FFP3/P3 et la douche d\'hygiène sont vos protections vitales.',
+    technology: [
+      'Foreuses équipées d\'arrosage pressurisé permanent.',
+      'Demi-masques de protection à étanchéité accrue type P3 / FFP3.',
+      'Cabines de douches de décontamination à sas étanches.'
+    ],
+    laws: [
+      'Directives de sécurité et de santé au travail de MANAGEM - BOU-AZZER.',
+      'Code marocain de médecine du travail et des maladies professionnelles.'
+    ],
+    criticalRisks: [
+      { title: 'Foration à sec accidentelle', description: 'Inhalation foudroyante de poussières pures d\'arsenic Cancérogène 1.' },
+      { title: 'Arsenicose et cancers d\'origine pro', description: 'Atteintes pulmonaires et cutanées mortelles.' },
+      { title: 'Transport de poussières toxiques', description: 'Contamination de la sphère familiale par transport d\'arsenic sur soi.' }
+    ],
+    goldenRules: [
+      'Foration UNIQUEMENT et obligatoirement sous eau : interdiction rigoureuse de forer à sec.',
+      'Port continu du masque de protection respiratoire P3/FFP3 à étanchéité testée.',
+      'Douche corporelle intégrale obligatoire au vestiaire avant de quitter le chantier de Bou-Azzer.'
+    ],
+    didYouKnow: 'L\'arsenic de Bou-Azzer est un cancérigène du groupe 1 (CIRC). Effectuer la foration sous eau permet d\'abattre plus de 98% des particules de cobalt dans les boues, évitant ainsi l\'apparition de l\'arsenicose.',
+    legalBaseIds: ['L3', 'L5'],
+    quiz: [
+      { question: 'Dans quelle classe de danger le CIRC classe-t-il l\'arsenic présent à Bou-Azzer ?', options: ['Cancérogène d\'origine professionnelle du Groupe 1 (CIRC)', 'Matière explosive légère', 'Substance non nocive pour la santé de l\'homme'], correctAnswer: 0 },
+      { question: 'Quelle est la directive d\'Hydromines concernant la foration à Bou-Azzer ?', options: ['La foration obligatoirement sous eau pour capter l\'arsenic, interdiction complète de forer à sec', 'La foration à sec pour gagner du temps', 'La foration manuelle sans masque ni eau'], correctAnswer: 0 },
+      { question: 'Quel type de protection respiratoire est obligatoire face aux poussières de cobalt et d\'arsenic ?', options: ['Un demi-masque respiratoire haute protection à filtre P3 ou FFP3', 'Un simple masque chirurgical en tissu', 'Pas de masque nécessaire si la galerie est ventilée'], correctAnswer: 0 }
+    ],
+    sites: ['BOU-AZZER', 'OUANSIMI'],
+    duree: 15
   }
 ];
 
+import { Site } from '../types';
+
+const SITE_MAPPING: Record<string, Site[]> = {
+  ET1: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
+  ET2: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
+  ET3: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
+  ET4: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
+  ET5: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
+  ET6: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
+  ET7: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
+  ET8: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
+  ET9: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
+  ET10: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
+  ET11: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
+  ET12: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
+  ET13: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
+  ET14: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
+  ET15: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
+  ET16: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
+  ET17: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
+  ET19: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
+  ET20: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
+  ET21: ['BOU-AZZER', 'OUANSIMI']
+};
+
+const DUREE_MAPPING: Record<string, number> = {
+  ET1: 10,
+  ET2: 10,
+  ET3: 10,
+  ET4: 10,
+  ET5: 10,
+  ET6: 10,
+  ET7: 10,
+  ET8: 10,
+  ET9: 10,
+  ET10: 10,
+  ET11: 10,
+  ET12: 10,
+  ET13: 10,
+  ET14: 10,
+  ET15: 10,
+  ET16: 10,
+  ET17: 10,
+  ET19: 10,
+  ET20: 10,
+  ET21: 15
+};
+
+export const ENRICHED_THEMES: EnrichedSafetyTheme[] = BASE_THEMES.map(theme => {
+  return {
+    ...theme,
+    sites: theme.sites || SITE_MAPPING[theme.id] || [],
+    duree: theme.duree || DUREE_MAPPING[theme.id] || 10
+  };
+});
+
 export const SAFETY_FLASHES: SafetyFlash[] = [
-  {
-    id: 'F_LEAD',
-    theme: 'Leadership Sécurité',
-    priority: 'Haute',
-    risk: 'Désengagement des équipes vis-à-vis des règles.',
-    consequence: 'Banalisation du risque, augmentation des incidents mineurs.',
-    action: 'Le leader doit être exemplaire : port des EPI, respect des procédures et arrêt immédiat de tout chantier dangereux. Le leadership se prouve par l\'action sur le terrain, pas par les discours en bureau. Un leader HSE écoute activement les mineurs.',
-    controlPoint: 'Le chef de poste réalise au moins une "Visite de Sécurité Managériale" par poste.'
-  },
-  {
-    id: 'F_ALERT',
-    theme: 'Droit d\'Alerte et de Retrait',
-    priority: 'CRITIQUE',
-    risk: 'Pression de production supérieure à la sécurité.',
-    consequence: 'Accident grave par peur de s\'arrêter ou de signaler.',
-    action: 'Chaque mineur a le droit et le devoir de s\'arrêter s\'il juge la situation dangereuse (ex: purge insuffisante). Aucune sanction ne peut être prise. L\'alerte doit être remontée immédiatement au chef de poste pour évaluation.',
-    controlPoint: 'Communication claire du droit de retrait lors de chaque Toolbox Meeting.'
-  },
   {
     id: 'F_VIGIL',
     theme: 'Vigilance Partagée',

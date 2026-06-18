@@ -347,6 +347,8 @@ export interface EnrichedSafetyTheme {
   didYouKnow: string;
   legalBaseIds: string[];
   quiz: SafetyQuizQuestion[];
+  sites?: Site[];
+  duree?: number;
 }
 
 export interface Witness {
