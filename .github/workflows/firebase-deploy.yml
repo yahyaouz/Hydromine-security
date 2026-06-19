@@ -1,32 +1,31 @@
 # Workflow de déploiement automatique sur Firebase Hosting pour HydroMines HSE
 # S'exécute à chaque push sur la branche "main"
-
 name: Deploy to Firebase Hosting on Push
-
 on:
   push:
     branches:
       - main
-
 jobs:
   build_and_deploy:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: 'npm'
-
       - name: Install dependencies
         run: npm ci
-
       - name: Build project
         run: npm run build
-
+      - name: Install Firebase CLI
+        run: npm install -g firebase-tools
+      - name: Deploy Firestore Rules
+        run: firebase deploy --only firestore:rules --project hydromines-hse
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_HYDROMINES_HSE }}
       - name: Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
@@ -34,36 +33,3 @@ jobs:
           firebaseServiceAccount: '${{ secrets.FIREBASE_SERVICE_ACCOUNT_HYDROMINES_HSE }}'
           channelId: live
           projectId: hydromines-hse
-
-# ==============================================================================
-# COMMENT GÉNÉRER ET CONFIGURER LE SECRET DE COMPTE DE SERVICE SUR GITHUB
-# ==============================================================================
-# 
-# Option A : Génération automatique via la CLI Firebase (Méthode la plus simple)
-# ------------------------------------------------------------------------------
-# 1. En local, dans votre terminal à la racine de votre projet, lancez :
-#    firebase init hosting:github
-# 2. Suivez les étapes : connectez-vous, associez votre dépôt GitHub (format : utilisateur/nom-repo)
-# 3. La CLI se chargera de tout :
-#    - Création du compte de service approprié dans Google Cloud.
-#    - Ajout automatique de la clé JSON comme secret secret sur GitHub sous le nom 
-#      FIREBASE_SERVICE_ACCOUNT_HYDROMINES_HSE (ou similaire).
-#    - Génération ou modification automatique des workflows GitHub.
-#
-# Option B : Configuration entièrement manuelle via Google Cloud Console
-# ------------------------------------------------------------------------------
-# 1. Rendez-vous sur la console Google Cloud de votre projet (hydromines-hse) :
-#    https://console.cloud.google.com/iam-admin/serviceaccounts?project=hydromines-hse
-# 2. Cliquez sur "+ CRÉER UN COMPTE DE SERVICE" :
-#    - Saisissez un nom (ex: "github-actions-deploy").
-#    - Étape suivante, attribuez-lui le rôle : "Administrateur de Firebase Hosting" 
-#      (ou "Firebase Hosting Admin") pour lui permettre de déployer.
-#    - Cliquez sur OK pour valider la création du compte.
-# 3. Dans la liste des comptes de service, cliquez sur celui que vous venez de créer.
-# 4. Allez dans l'onglet "CLÉS" (KEYS) > "Ajouter une clé" > "Créer une nouvelle clé" > format JSON.
-# 5. Enregistrez le fichier JSON généré et ainsi téléchargé sur votre ordinateur.
-# 6. Allez sur GitHub sur la page de votre dépôt Git, sous :
-#    Settings > Secrets and variables > Actions > cliquez sur "New repository secret" :
-#    - Nom : FIREBASE_SERVICE_ACCOUNT_HYDROMINES_HSE
-#    - Valeur : Copiez-collez l'INTEGRALITÉ du contenu texte du fichier JSON téléchargé.
-# 7. Enregistrez le secret.
