@@ -1,4 +1,4 @@
-import { Site, Sensibilisation, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory } from '../types';
+import { Site, Sensibilisation, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel } from '../types';
 import { db as firestore, auth } from './firebase';
 import { collection, doc, setDoc, getDocs, onSnapshot, updateDoc, deleteDoc, getDoc, query, where } from 'firebase/firestore';
 import { 
@@ -1403,6 +1403,21 @@ class DB {
         createdAt: new Date().toISOString()
       };
       await setDoc(accountRef, accountData);
+
+      if (!isDefaultSuper) {
+        const requestRef = doc(firestore, 'pending_requests', uid);
+        await setDoc(requestRef, {
+          uid,
+          name,
+          email,
+          role: 'HSE_AGENT',
+          fonction: fonction,
+          site: site,
+          requestedAt: new Date().toISOString(),
+          status: 'PENDING'
+        });
+      }
+
       return accountData;
     } catch (e) {
       console.error('Error in registerNewAccount:', e);
@@ -1426,6 +1441,45 @@ class DB {
     }
   }
 
+  async approveUser(uid: string): Promise<void> {
+    try {
+      const accountRef = doc(firestore, 'accounts', uid);
+      await updateDoc(accountRef, { active: true });
+      
+      const requestRef = doc(firestore, 'pending_requests', uid);
+      await deleteDoc(requestRef);
+    } catch (e) {
+      handleFirestoreError(e, OperationType.UPDATE, `accounts/${uid}`);
+    }
+  }
+
+  async rejectUser(uid: string): Promise<void> {
+    try {
+      const accountRef = doc(firestore, 'accounts', uid);
+      await deleteDoc(accountRef);
+      
+      const requestRef = doc(firestore, 'pending_requests', uid);
+      await deleteDoc(requestRef);
+    } catch (e) {
+      handleFirestoreError(e, OperationType.DELETE, `accounts/${uid}`);
+    }
+  }
+
+  async getPendingRequests(): Promise<PendingRequest[]> {
+    try {
+      const q = query(collection(firestore, 'pending_requests'), where('status', '==', 'PENDING'));
+      const querySnapshot = await getDocs(q);
+      const list: PendingRequest[] = [];
+      querySnapshot.forEach((doc) => {
+        list.push({ uid: doc.id, ...doc.data() } as PendingRequest);
+      });
+      return list;
+    } catch (e) {
+      handleFirestoreError(e, OperationType.LIST, 'pending_requests');
+      return [];
+    }
+  }
+
   async rejectAccount(uid: string): Promise<boolean> {
     try {
       const docRef = doc(firestore, "accounts", uid);
@@ -1439,6 +1493,71 @@ class DB {
 
   getAccountsLocal(): any[] {
     return this.get<any>('accounts');
+  }
+
+  async sendMessageOfficiel(msg: Omit<MessageOfficiel, "id" | "lu" | "dateEnvoi">): Promise<void> {
+    try {
+      const colRef = collection(firestore, "messages_officiels");
+      const docRef = doc(colRef);
+      const messageData: MessageOfficiel = {
+        ...msg,
+        id: docRef.id,
+        lu: [],
+        dateEnvoi: new Date().toISOString()
+      };
+      await setDoc(docRef, messageData);
+    } catch (e: any) {
+      handleFirestoreError(e, OperationType.WRITE, "messages_officiels");
+      throw e;
+    }
+  }
+
+  getMessagesOfficiels(userSite: Site | 'TOUS'): MessageOfficiel[] {
+    const all: MessageOfficiel[] = this.get<MessageOfficiel>('messages_officiels') || [];
+    // Sort latest first
+    const sorted = [...all].sort((a, b) => new Date(b.dateEnvoi).getTime() - new Date(a.dateEnvoi).getTime());
+    if (userSite === 'TOUS') {
+      return sorted;
+    }
+    return sorted.filter(m => m.destinataires === 'TOUS' || m.destinataires === userSite);
+  }
+
+  async markMessageAsRead(messageId: string, userUid: string): Promise<void> {
+    try {
+      const docRef = doc(firestore, 'messages_officiels', messageId);
+      const docSnap = await getDoc(docRef);
+      if (docSnap.exists()) {
+        const data = docSnap.data() as MessageOfficiel;
+        const currentLu = data.lu || [];
+        if (!currentLu.includes(userUid)) {
+          const updatedLu = [...currentLu, userUid];
+          await updateDoc(docRef, { lu: updatedLu });
+          
+          // Force update local cache for smooth UX
+          const localCol = this.get<MessageOfficiel>('messages_officiels') || [];
+          const updatedCol = localCol.map(m => m.id === messageId ? { ...m, lu: updatedLu } : m);
+          this.save('messages_officiels', updatedCol);
+        }
+      }
+    } catch (e) {
+      handleFirestoreError(e, OperationType.UPDATE, `messages_officiels/${messageId}`);
+    }
+  }
+
+  onMessagesChange(callback: () => void): () => void {
+    const q = collection(firestore, 'messages_officiels');
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const list: MessageOfficiel[] = [];
+      snapshot.forEach((docSnap) => {
+        list.push({ id: docSnap.id, ...docSnap.data() } as MessageOfficiel);
+      });
+      // Sort and save locally
+      this.save('messages_officiels', list);
+      callback();
+    }, (error) => {
+      console.error("Error syncing messages_officiels:", error);
+    });
+    return unsubscribe;
   }
 }
 

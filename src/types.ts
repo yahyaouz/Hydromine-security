@@ -1,5 +1,28 @@
 export type Site = 'SMI' | 'OUMEJRANE' | 'KOUDIA' | 'OUANSIMI' | 'BOU-AZZER';
 
+export interface MessageOfficiel {
+  id: string;
+  titre: string;
+  contenu: string;
+  importance: 'INFO' | 'URGENT' | 'CRITIQUE';
+  auteur: string; // name
+  auteurUid: string;
+  destinataires: 'TOUS' | Site;
+  dateEnvoi: string; // ISO date string
+  lu: string[]; // list of user uids who read it
+}
+
+export interface PendingRequest {
+  uid: string;
+  name: string;
+  email: string;
+  role: string;
+  fonction?: string;
+  site: Site;
+  requestedAt: string;
+  status: 'PENDING';
+}
+
 export interface ChecklistItemConfig {
   id: string;
   category: string;

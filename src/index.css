@@ -187,3 +187,101 @@
   animation: button-glow 3s infinite ease-in-out;
 }
 
+/* Custom Glistening Sweep Effect for Score Securite Tabs */
+@keyframes character-glass-shine {
+  0% {
+    background-position: -150% 0;
+  }
+  40%, 100% {
+    background-position: 150% 0;
+  }
+}
+
+.text-luminous-shine {
+  background: linear-gradient(90deg, #475569 0%, #64748b 25%, #ffffff 50%, #334155 75%, #475569 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: character-glass-shine 4s infinite ease-in-out;
+}
+
+.text-luminous-shine-active {
+  background: linear-gradient(90deg, #fecdd3 0%, #fff1f2 25%, #ffffff 50%, #ffe4e6 75%, #fecdd3 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: character-glass-shine 3s infinite ease-in-out;
+}
+
+/* Premium Gold Shimmer Active Text in Score Securite */
+.text-gold-shine-active {
+  background: linear-gradient(90deg, #fef08a 0%, #ffffff 30%, #fef08a 60%, #eab308 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: character-glass-shine 2.8s infinite ease-in-out;
+}
+
+/* Red with Gold Rim Background Gradient */
+.bg-gold-hydromines-active {
+  background: linear-gradient(135deg, #d97706 0%, #991b1b 45%, #E82127 100%);
+  box-shadow: 0 4px 14px rgba(153, 27, 27, 0.25), inset 0 1px 1px rgba(254, 240, 138, 0.45);
+}
+
+@keyframes tab-glow-sweep {
+  0% {
+    transform: translateX(-150%) skewX(-25deg);
+  }
+  35%, 100% {
+    transform: translateX(150%) skewX(-25deg);
+  }
+}
+
+.shimmer-sweep-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.shimmer-sweep-btn::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 200%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.45) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translateX(-150%) skewX(-25deg);
+  animation: tab-glow-sweep 3s infinite ease-in-out;
+  pointer-events: none;
+}
+
+/* Golden Sweep Shimmer Effect */
+.shimmer-sweep-gold {
+  position: relative;
+  overflow: hidden;
+}
+
+.shimmer-sweep-gold::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 200%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    rgba(254, 240, 138, 0) 0%,
+    rgba(254, 240, 138, 0.4) 50%,
+    rgba(254, 240, 138, 0) 100%
+  );
+  transform: translateX(-150%) skewX(-25deg);
+  animation: tab-glow-sweep 2.5s infinite ease-in-out;
+  pointer-events: none;
+}
+
+

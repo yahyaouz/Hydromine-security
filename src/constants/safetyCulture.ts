@@ -1457,7 +1457,7 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       { question: 'Que signifie un "son creux" lors du test d\'ancrage au marteau ?', options: ['Un boulon parfaitement ancré et solide', 'Un boulon mal ancré, inefficace et représentant un danger', 'Absence de roche à cet endroit'], correctAnswer: 1 },
       { question: 'Est-il toléré de forer ou de travailler sous un toit non soutenu avant de boulonner ?', options: ['Oui, si le travail prend moins de 5 minutes', 'Jamais de la vie, c\'est la règle d\'or absolue', 'Uniquement s\'il n\'y a pas d\'eau'], correctAnswer: 1 }
     ],
-    sites: ['SMI', 'OUMEJRANE', 'OUANSIMI', 'BOU-AZZER'],
+    sites: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
     duree: 15
   },
   {
@@ -1600,7 +1600,7 @@ const SITE_MAPPING: Record<string, Site[]> = {
   ET19: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
   ET20: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
   ET21: ['BOU-AZZER', 'OUANSIMI'],
-  ET22: ['SMI', 'OUMEJRANE', 'OUANSIMI', 'BOU-AZZER'],
+  ET22: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
   ET23: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
   ET24: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER']
 };

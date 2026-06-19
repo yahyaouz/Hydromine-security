@@ -57,8 +57,12 @@ service cloud.firestore {
     // User Accounts Configuration / Roles
     match /accounts/{userId} {
       allow read: if isSignedIn();
-      // Allow user to self-onboard or allow admins to manage cards
-      allow create: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      // Allow user to self-onboard or allow admins to manage cards.
+      // Normal users can only set their initial active status to false.
+      allow create: if isSignedIn() && (
+        (request.auth.uid == userId && (incoming().active == false || isBootstrappedAdmin() || ('email' in request.auth.token && request.auth.token.email.toLowerCase() == 'yahyaouzrirou@gmail.com'))) 
+        || isAdmin()
+      );
       // Prevent self promotion or deactivation unless admin
       allow update: if isSignedIn() && (
         isAdmin() || (
@@ -68,6 +72,21 @@ service cloud.firestore {
         )
       );
       allow delete: if isAdmin();
+    }
+
+    // Pending requests for user account approval
+    match /pending_requests/{requestId} {
+      allow create: if isSignedIn();
+      allow read, delete: if isAdmin();
+      allow update: if false;
+    }
+
+    // Official trackable messages
+    match /messages_officiels/{messageId} {
+      allow create, delete: if isAdmin();
+      allow read: if isSignedIn();
+      allow update: if isSignedIn() 
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lu']);
     }
 
     // Audit logs tracking

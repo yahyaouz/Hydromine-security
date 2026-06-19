@@ -79,6 +79,10 @@ import {
   PanelLeftOpen,
   PanelLeftClose,
   LogOut,
+  Send,
+  Eye,
+  Megaphone,
+  Info,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -140,6 +144,7 @@ import {
   PlannedDay,
   DialogueEditLog,
   HierarchyCategory,
+  MessageOfficiel,
 } from "./types";
 import { LAWS_DATA } from "./constants/laws";
 import { VLEP_DATA } from "./constants/vlep";
@@ -258,6 +263,7 @@ export default function App() {
   const [unsynced, setUnsynced] = useState(0);
   const [isSyncing, setIsSyncing] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
+  const [successMessage, setSuccessMessage] = useState("Opération transmise avec succès");
   const [user, setUser] = useState<UserProfile>(db.getCurrentUser());
   const [fbUser, setFbUser] = useState<any>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -268,6 +274,8 @@ export default function App() {
   const [auditsParent, setAuditsParent] = useState(db.getAudits());
   const [showNotifications, setShowNotifications] = useState(false);
   const [pendingAccounts, setPendingAccounts] = useState<any[]>([]);
+  const [pendingRequests, setPendingRequests] = useState<any[]>([]);
+  const [messagesOfficiels, setMessagesOfficiels] = useState<MessageOfficiel[]>([]);
 
   // Custom onboarding and pending approval states
   const [onboardingNeeded, setOnboardingNeeded] = useState(false);
@@ -458,15 +466,96 @@ export default function App() {
     triggerSuccess("Synchronisation terminée");
   };
 
+  const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
+
+  // Real-time listener for pending_requests
+  useEffect(() => {
+    if (!isUserAdmin) {
+      setPendingRequests([]);
+      return;
+    }
+    
+    const unsubscribe = onSnapshot(
+      collection(firestore, "pending_requests"),
+      (snapshot) => {
+        const list: any[] = [];
+        snapshot.forEach((doc) => {
+          const req = doc.data();
+          if (req.status === 'PENDING') {
+            list.push({ uid: doc.id, ...req });
+          }
+        });
+        setPendingRequests(list);
+
+        // Push micro-notification to the session list and browser
+        list.forEach((req: any) => {
+          const key = `pending_req_${req.uid}`;
+          if (!notifiedIds.current.has(key)) {
+            notifiedIds.current.add(key);
+            if (Notification.permission === "granted") {
+              new Notification("Nouvelle demande d'accès", {
+                body: `Compte en attente : ${req.name} souhaite rejoindre ${req.site}`,
+                icon: "/logo.png",
+              });
+            }
+          }
+        });
+      },
+      (error) => {
+        console.error("Error subscribing to pending_requests:", error);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [isUserAdmin]);
+
+  // Real-time listener for messages_officiels
+  useEffect(() => {
+    if (!fbUser || !user) {
+      setMessagesOfficiels([]);
+      return;
+    }
+
+    const unsubscribe = db.onMessagesChange(() => {
+      const currentSite = user.site || 'SMI';
+      const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
+      const userSiteArg = isUserAdmin ? 'TOUS' : currentSite;
+      const msgs = db.getMessagesOfficiels(userSiteArg);
+      setMessagesOfficiels(msgs);
+
+      // Check for incoming CRITIQUE notifications
+      msgs.forEach((msg) => {
+        if (msg.importance === 'CRITIQUE') {
+          const key = `critical_msg_${msg.id}`;
+          const isRecipient = msg.destinataires === 'TOUS' || msg.destinataires === currentSite;
+          const isNotReadYet = !msg.lu.includes(user.id);
+          
+          if (isRecipient && isNotReadYet && !notifiedIds.current.has(key)) {
+            notifiedIds.current.add(key);
+            if (Notification.permission === "granted") {
+              new Notification("⚠️ MESSAGE CRITIQUE HYDROMINES", {
+                body: msg.titre,
+                icon: "/logo.png",
+              });
+            }
+          }
+        }
+      });
+    });
+
+    return () => unsubscribe();
+  }, [fbUser, user]);
+
   const triggerSuccess = (msg?: string) => {
+    setSuccessMessage(msg || "Opération transmise avec succès");
     setShowSuccess(true);
     setTimeout(() => setShowSuccess(false), 3000);
   };
 
   const pendingDeletions = auditsParent.filter((a) => a.deleteRequested);
   const pendingDeletionsCount = pendingDeletions.length;
-  const isUserAdmin = user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN");
-  const totalPendingNotifications = pendingDeletionsCount + (isUserAdmin ? pendingAccounts.length : 0);
+  const unreadMessagesCount = messagesOfficiels.filter(m => !m.lu.includes(user?.id || '')).length;
+  const totalPendingNotifications = pendingDeletionsCount + (isUserAdmin ? pendingRequests.length : 0) + unreadMessagesCount;
 
   if (authLoading) {
     return (
@@ -661,18 +750,18 @@ export default function App() {
             teslaMode={teslaMode}
           />
           <SidebarNavItem
-            active={activeTab === "workforce"}
-            icon={<Users />}
-            label="Gestion Effectifs"
-            onClick={() => setActiveTab("workforce")}
-            iconColor="text-emerald-500"
-            teslaMode={teslaMode}
-          />
-          <SidebarNavItem
             active={activeTab === "score-securite"}
             icon={<Trophy />}
             label="Score Sécurité"
             onClick={() => setActiveTab("score-securite")}
+            iconColor="text-emerald-500"
+            teslaMode={teslaMode}
+          />
+          <SidebarNavItem
+            active={activeTab === "workforce"}
+            icon={<Users />}
+            label="Gestion Effectifs"
+            onClick={() => setActiveTab("workforce")}
             iconColor="text-emerald-500"
             teslaMode={teslaMode}
           />
@@ -967,7 +1056,7 @@ export default function App() {
             >
               <CheckCircle className="w-5 h-5" />
               <p className="text-xs font-black uppercase tracking-widest">
-                Opération transmise avec succès
+                {successMessage}
               </p>
             </motion.div>
           )}
@@ -1043,6 +1132,7 @@ export default function App() {
                   setUser(u);
                 }}
                 onSuccess={triggerSuccess}
+                messagesOfficiels={messagesOfficiels}
               />
             )}
             {activeTab === "laws" && <LawModule />}
@@ -1110,6 +1200,100 @@ export default function App() {
 
               {/* Body Content */}
               <div className="p-6 md:p-8 space-y-4 max-h-[60vh] overflow-y-auto">
+                
+                {/* BLOC: MESSAGES OFFICIELS NON LUS */}
+                {(() => {
+                  const unreadMessages = messagesOfficiels.filter(m => !m.lu.includes(user?.id || ''));
+                  if (unreadMessages.length === 0) return null;
+
+                  return (
+                    <div className="space-y-3 pb-6 border-b border-dashed border-slate-200 text-left">
+                      <div className="flex items-center justify-between">
+                        <h4 className="text-[10px] font-black uppercase tracking-widest text-[#E82127] flex items-center gap-1.5">
+                          <Megaphone className="w-3.5 h-3.5 text-[#E82127]" />
+                          DIRECTIVES ET ALERTES HSE ({unreadMessages.length})
+                        </h4>
+                        <span className="text-[9px] font-black text-rose-600 bg-rose-50 px-2 py-0.5 rounded-lg border border-rose-100 font-mono">
+                          MESSAGERIE TRACÉE
+                        </span>
+                      </div>
+
+                      <div className="space-y-3">
+                        {unreadMessages.map((msg) => {
+                          const isCritique = msg.importance === 'CRITIQUE';
+                          const isUrgent = msg.importance === 'URGENT';
+
+                          return (
+                            <div
+                              key={msg.id}
+                              className={`p-4 rounded-3xl border flex flex-col justify-between gap-3 transition-all ${
+                                isCritique
+                                  ? "bg-red-50 border-red-200 text-red-950 shadow-xs"
+                                  : isUrgent
+                                  ? "bg-amber-50 border-amber-200 text-amber-950"
+                                  : "bg-blue-50 border-blue-150 text-blue-950"
+                              }`}
+                            >
+                              <div className="flex items-start gap-3">
+                                <div className="shrink-0 mt-0.5">
+                                  {isCritique && (
+                                    <AlertTriangle className="w-5 h-5 text-[#E82127] animate-pulse" />
+                                  )}
+                                  {isUrgent && (
+                                    <AlertOctagon className="w-5 h-5 text-amber-600" />
+                                  )}
+                                  {!isCritique && !isUrgent && (
+                                    <Info className="w-5 h-5 text-blue-600" />
+                                  )}
+                                </div>
+                                <div className="space-y-1">
+                                  <div className="flex items-center gap-2">
+                                    <span className={`text-[8px] font-black uppercase font-mono px-1.5 py-0.5 rounded ${
+                                      isCritique
+                                        ? "bg-[#E82127] text-white"
+                                        : isUrgent
+                                        ? "bg-amber-500 text-white"
+                                        : "bg-blue-600 text-white"
+                                    }`}>
+                                      {msg.importance}
+                                    </span>
+                                    <span className="text-[8px] font-mono font-black text-slate-400">
+                                      {new Date(msg.dateEnvoi).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                                    </span>
+                                  </div>
+                                  <h5 className="text-[11px] font-black uppercase tracking-tight text-slate-900 border-b border-slate-100 pb-1">
+                                    {msg.titre}
+                                  </h5>
+                                  <p className="text-[10px] text-slate-700 font-medium whitespace-pre-wrap leading-relaxed">
+                                    {msg.contenu}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-dashed border-slate-100">
+                                <span className="text-[8px] text-slate-400 font-black uppercase tracking-wider">
+                                  Auteur: {msg.auteur}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={async (e) => {
+                                    e.stopPropagation();
+                                    await db.markMessageAsRead(msg.id, user.id);
+                                  }}
+                                  className="px-3 py-1 bg-slate-900 hover:bg-black text-white text-[8px] font-black uppercase tracking-widest rounded-lg flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
+                                >
+                                  <CheckCircle className="w-3 h-3 text-emerald-400" />
+                                  ACCUSER RÉCEPTION
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {user.role !== "ADMIN_HSE" ? (
                   <div className="text-center py-10 space-y-4 border border-dashed rounded-[2rem] p-6 border-slate-200">
                     <ShieldCheck className="w-16 h-16 text-emerald-500 mx-auto" />
@@ -1141,14 +1325,14 @@ export default function App() {
                     <div className="space-y-3 pb-6 border-b border-dashed border-slate-200">
                       <div className="flex items-center justify-between">
                         <h4 className="text-[10px] font-black uppercase tracking-widest text-[#E82127]">
-                          Demandes de création de compte ({pendingAccounts.length})
+                          Demandes de création de compte ({pendingRequests.length})
                         </h4>
                         <span className="text-[10.5px] font-black text-rose-600 bg-rose-50 px-2 py-0.5 rounded-lg border border-rose-100 font-mono">
                           HSE SECURITY GATE
                         </span>
                       </div>
 
-                      {pendingAccounts.length === 0 ? (
+                      {pendingRequests.length === 0 ? (
                         <div className="text-center py-6 border border-dashed rounded-[2rem] border-slate-200 bg-slate-50/50">
                           <CheckCircle className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
                           <h5 className="text-[11px] font-black uppercase text-slate-800">
@@ -1160,7 +1344,7 @@ export default function App() {
                         </div>
                       ) : (
                         <div className="space-y-3 max-h-[250px] overflow-y-auto pr-1">
-                          {pendingAccounts.map((account) => (
+                          {pendingRequests.map((account) => (
                             <div
                               key={account.uid}
                               className={`p-4 rounded-3xl border flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all ${
@@ -1184,12 +1368,14 @@ export default function App() {
                                 <p className="text-[10px] text-slate-500 font-medium font-sans">
                                   Email: <span className="font-mono font-medium">{account.email}</span>
                                 </p>
-                                <p className="text-[10px] text-slate-500 font-medium">
-                                  Fonction HSE: <strong className="text-slate-700">{account.fonction}</strong>
-                                </p>
-                                {account.createdAt && (
+                                {account.fonction && (
+                                  <p className="text-[10px] text-slate-500 font-medium">
+                                    Fonction HSE: <strong className="text-slate-700">{account.fonction}</strong>
+                                  </p>
+                                )}
+                                {account.requestedAt && (
                                   <p className="text-[9px] text-slate-400 font-medium">
-                                    Inscrit le : {new Date(account.createdAt).toLocaleDateString()}
+                                    Inscrit le : {new Date(account.requestedAt).toLocaleDateString()}
                                   </p>
                                 )}
                               </div>
@@ -1197,11 +1383,9 @@ export default function App() {
                               <div className="flex gap-2 shrink-0 self-end md:self-center">
                                 <button
                                   onClick={async () => {
-                                    if (confirm(`Voulez-vous rejeter et supprimer définitivement la demande de création de compte de ${account.name} ?`)) {
-                                      await db.rejectAccount(account.uid);
+                                    if (confirm(`Êtes-vous sûr de vouloir refuser et supprimer le compte de ${account.name} ?`)) {
+                                      await db.rejectUser(account.uid);
                                       triggerSuccess(`Demande de ${account.name} rejetée.`);
-                                      const localAccounts = db.getAccountsLocal();
-                                      setPendingAccounts(localAccounts.filter((acc: any) => acc.active === false));
                                     }
                                   }}
                                   className={`px-3 py-2 text-[9px] font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer border ${
@@ -1214,12 +1398,9 @@ export default function App() {
                                 </button>
                                 <button
                                   onClick={async () => {
-                                    if (confirm(`Voulez-vous approuver le compte de ${account.name} ?`)) {
-                                      await db.updateAccount(account.uid, 'active', true);
-                                      triggerSuccess(`Compte de ${account.name} activé avec succès.`);
-                                      const localAccounts = db.getAccountsLocal();
-                                      setPendingAccounts(localAccounts.filter((acc: any) => acc.active === false));
-                                    }
+                                    await db.approveUser(account.uid);
+                                    triggerSuccess(`Compte approuvé — ${account.name} a été activé sur ${account.site}`);
+                                    db.logAuditEvent("APPROBATION_COMPTE", `${account.name} (${account.uid}) activé pour site ${account.site}`);
                                   }}
                                   className="px-3 py-2 text-[9px] font-black uppercase tracking-wider rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition-all cursor-pointer shadow-sm"
                                 >
@@ -4873,10 +5054,12 @@ function SettingsModule({
   user,
   setUser,
   onSuccess,
+  messagesOfficiels = [],
 }: {
   user: UserProfile;
   setUser: (u: UserProfile) => void;
   onSuccess?: (m: string) => void;
+  messagesOfficiels?: MessageOfficiel[];
 }) {
   const [name, setName] = useState(user.name);
   const [role, setRole] = useState(user.role);
@@ -4886,6 +5069,61 @@ function SettingsModule({
   const [accountsLoading, setAccountsLoading] = useState(true);
 
   const [activeTab, setActiveTab] = useState<"PROFIL" | "ACCES" | "HEURES" | "CHANTIERS" | "MESSAGERIE">("PROFIL");
+
+  const [msgTitre, setMsgTitre] = useState("");
+  const [msgContenu, setMsgContenu] = useState("");
+  const [msgImportance, setMsgImportance] = useState<"INFO" | "URGENT" | "CRITIQUE">("INFO");
+  const [msgDestinataires, setMsgDestinataires] = useState<"TOUS" | Site>("TOUS");
+  const [isSendingMsg, setIsSendingMsg] = useState(false);
+  const [composerBanner, setComposerBanner] = useState("");
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!msgTitre.trim() || !msgContenu.trim()) {
+      alert("Veuillez remplir le titre et le contenu du message.");
+      return;
+    }
+    
+    setIsSendingMsg(true);
+    setComposerBanner("");
+    try {
+      await db.sendMessageOfficiel({
+        titre: msgTitre.trim().slice(0, 100),
+        contenu: msgContenu.trim().slice(0, 1000),
+        importance: msgImportance,
+        auteur: user.name || "Administrateur HSE",
+        auteurUid: user.id || "admin",
+        destinataires: msgDestinataires,
+      });
+
+      // Log HSE Audit Event
+      await db.logAuditEvent(
+        "ENVOI_MESSAGE_OFFICIEL",
+        `Diffusion de message [${msgImportance}] - "${msgTitre.slice(0, 30)}..." vers ${msgDestinataires}`
+      );
+
+      // On Success
+      const destLabel = msgDestinataires === "TOUS" ? "TOUS LES SITES" : msgDestinataires;
+      setComposerBanner(`✓ Message envoyé à ${destLabel}`);
+      if (onSuccess) onSuccess(`✓ Message envoyé à ${destLabel}`);
+      
+      // Clear Form Fields
+      setMsgTitre("");
+      setMsgContenu("");
+      setMsgImportance("INFO");
+      setMsgDestinataires("TOUS");
+      
+      // Clear banner after 3000 ms
+      setTimeout(() => {
+        setComposerBanner("");
+      }, 3000);
+    } catch (error) {
+      console.error("Error sending official message:", error);
+      alert("Erreur lors de la publication du message.");
+    } finally {
+      setIsSendingMsg(false);
+    }
+  };
 
   const loadAccounts = async () => {
     setAccountsLoading(true);
@@ -4911,6 +5149,30 @@ function SettingsModule({
       if (onSuccess) onSuccess("Compte mis à jour !");
     } else {
       alert("Erreur lors de la mise à jour");
+    }
+  };
+
+  const handleApproveUser = async (uid: string, name: string, site: string) => {
+    try {
+      await db.approveUser(uid);
+      if (onSuccess) onSuccess(`Compte approuvé — ${name} a été activé sur ${site}`);
+      db.logAuditEvent("APPROBATION_COMPTE", `${name} (${uid}) activé pour site ${site}`);
+    } catch (e: any) {
+      console.error("Error approving user:", e);
+      alert("Erreur lors de l'approbation du compte");
+    }
+  };
+
+  const handleRejectUser = async (uid: string, name: string) => {
+    if (confirm(`Êtes-vous sûr de vouloir refuser et supprimer le compte de ${name} ?`)) {
+      try {
+        await db.rejectUser(uid);
+        if (onSuccess) onSuccess(`Compte refusé — Le compte de ${name} a été supprimé.`);
+        db.logAuditEvent("REFUS_COMPTE", `Compte de ${name} (${uid}) a été supprimé.`);
+      } catch (e: any) {
+        console.error("Error rejecting user:", e);
+        alert("Erreur lors du refus du compte");
+      }
     }
   };
 
@@ -5413,16 +5675,19 @@ function SettingsModule({
                           <div className="space-y-1">
                             <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Actions d'accès</span>
                             <div className="flex items-center gap-2">
-                              {/* Dedicated approval/refusal border-dashed border-amber-300 text-amber-400 placeholder */}
-                              <div className="px-3 py-1.5 border border-dashed border-amber-300 text-amber-400 rounded-lg text-[9px] font-black uppercase select-none tracking-wider whitespace-nowrap">
-                                Approuver / Refuser
-                              </div>
                               <button
                                 type="button"
-                                onClick={() => handleUpdateAccount(acc.uid, "active", true)}
-                                className="px-3 py-1.5 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 border border-emerald-200 rounded-lg text-[9px] font-black uppercase cursor-pointer whitespace-nowrap"
+                                onClick={() => handleApproveUser(acc.uid, acc.name, acc.site || "SMI")}
+                                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[9px] font-black uppercase cursor-pointer whitespace-nowrap shadow-sm transition-all"
                               >
-                                Activer Directement
+                                Approuver
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRejectUser(acc.uid, acc.name)}
+                                className="px-3 py-1.5 bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 rounded-lg text-[9px] font-black uppercase cursor-pointer whitespace-nowrap transition-all"
+                              >
+                                Refuser
                               </button>
                             </div>
                           </div>
@@ -6080,29 +6345,325 @@ function SettingsModule({
         </div>
       )}
 
-      {/* Tab 5: Messagerie Officielle (Placeholder with MessageSquare) */}
+      {/* Tab 5: Messagerie Officielle (Fully functional Composer or Inbox based on roles) */}
       {activeTab === "MESSAGERIE" && (
-        <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 flex flex-col items-center justify-center text-center py-24 relative overflow-hidden">
-          {/* MessageSquare Icon in giant background */}
-          <div className="absolute -right-10 -bottom-10 opacity-5 pointer-events-none text-slate-900">
-            <MessageSquare className="w-96 h-96" />
-          </div>
-          
-          <div className="p-5 bg-amber-50 rounded-full text-amber-500 mb-6 animate-bounce">
-            <MessageSquare className="w-12 h-12" />
-          </div>
-          
-          <h3 className="text-lg font-black text-slate-800 uppercase tracking-tight mb-2">
-            Messagerie Officielle
-          </h3>
-          
-          <p className="px-6 py-2 bg-amber-100 border border-amber-250/30 text-amber-800 rounded-full text-[9px] font-black uppercase tracking-wider mb-4">
-            🚀 Fonctionnalité en cours de déploiement
-          </p>
-          
-          <p className="text-xs text-slate-500 font-medium max-w-md leading-relaxed">
-            Cette section accueillera prochainement la messagerie officielle entre l'administration centrale HSE et les agents sur le terrain pour la diffusion des consignes critiques, notes de sécurité et alertes flash de sécurité.
-          </p>
+        <div className="space-y-6">
+          {user && ((user.role as any) === 'SUPER_ADMIN' || user.role === 'ADMIN_HSE' || (user as any).actualRole === 'SUPER_ADMIN' || (user as any).actualRole === 'ADMIN') ? (
+            // ADMIN SENDER VIEW
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start text-left">
+              {/* Compose Form col-span-5 */}
+              <div className="lg:col-span-5 bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+                <div className="flex items-center gap-3 pb-3 border-b border-dashed border-slate-150">
+                  <div className="p-2.5 bg-red-50 rounded-xl text-[#E82127]">
+                    <Megaphone className="w-5 h-5 animate-bounce" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-black uppercase text-slate-800 tracking-wider">DIFFUSION SÉCURISÉE</h3>
+                    <p className="text-[9px] font-bold text-[#E82127] uppercase">Messagerie Officielle Tracée</p>
+                  </div>
+                </div>
+
+                {composerBanner && (
+                  <motion.div 
+                    initial={{ opacity: 0, y: -5 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl text-[10px] font-black uppercase text-center"
+                  >
+                    {composerBanner}
+                  </motion.div>
+                )}
+
+                <form onSubmit={handleSendMessage} className="space-y-4">
+                  {/* Titre */}
+                  <div className="space-y-1">
+                    <div className="flex justify-between items-center text-[9px] font-black uppercase tracking-widest text-slate-400">
+                      <label htmlFor="msg-title" className="cursor-pointer">Titre du Message</label>
+                      <span>{msgTitre.length}/100</span>
+                    </div>
+                    <input
+                      id="msg-title"
+                      type="text"
+                      required
+                      maxLength={100}
+                      placeholder="Ex: Arrêt immédiat de la purge manuelle"
+                      value={msgTitre}
+                      onChange={(e) => setMsgTitre(e.target.value)}
+                      className="w-full text-xs font-bold px-4 py-2.5 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:border-hydro"
+                    />
+                  </div>
+
+                  {/* Destinataires */}
+                  <div className="space-y-1">
+                    <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400">Destinataires</span>
+                    <div className="flex flex-wrap gap-1">
+                      {["TOUS", "SMI", "OUMEJRANE", "KOUDIA", "BOU-AZZER", "OUANSIMI"].map((siteDest) => (
+                        <button
+                          key={siteDest}
+                          type="button"
+                          onClick={() => setMsgDestinataires(siteDest as any)}
+                          className={`px-3 py-1.5 text-[8.5px] font-black uppercase tracking-wider rounded-lg border transition-all cursor-pointer ${
+                            msgDestinataires === siteDest
+                              ? "bg-slate-900 border-slate-900 text-white shadow-sm"
+                              : "bg-slate-50 border-slate-100 text-slate-600 hover:bg-slate-100"
+                          }`}
+                        >
+                          {siteDest === "TOUS" ? "TOUS LES SITES" : siteDest}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Importance */}
+                  <div className="space-y-1">
+                    <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400">Degré de Priorité</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { val: "INFO", label: "INFO", color: "border-blue-200 text-blue-600 bg-blue-50/50", active: "bg-blue-600 border-blue-600 text-white shadow-sm" },
+                        { val: "URGENT", label: "URGENT", color: "border-amber-200 text-amber-600 bg-amber-50/50", active: "bg-amber-600 border-amber-600 text-white shadow-sm" },
+                        { val: "CRITIQUE", label: "🚨 CRITIQUE", color: "border-red-200 text-red-600 bg-red-50/50 animate-pulse", active: "bg-red-600 border-red-600 text-white shadow-sm animate-pulse" },
+                      ].map((imp) => (
+                        <button
+                          key={imp.val}
+                          type="button"
+                          onClick={() => setMsgImportance(imp.val as any)}
+                          className={`py-2 text-[9px] font-black uppercase tracking-wider rounded-xl border text-center transition-all cursor-pointer ${
+                            msgImportance === imp.val ? imp.active : `${imp.color} hover:opacity-80`
+                          }`}
+                        >
+                          {imp.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Contenu */}
+                  <div className="space-y-1">
+                    <div className="flex justify-between items-center text-[9px] font-black uppercase tracking-widest text-slate-400">
+                      <label htmlFor="msg-content" className="cursor-pointer">Contenu du Message Officiel</label>
+                      <span>{msgContenu.length}/1000</span>
+                    </div>
+                    <textarea
+                      id="msg-content"
+                      required
+                      rows={5}
+                      maxLength={1000}
+                      placeholder="Saisissez les consignes impératives..."
+                      value={msgContenu}
+                      onChange={(e) => setMsgContenu(e.target.value)}
+                      className="w-full text-xs font-medium px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:border-hydro leading-relaxed"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isSendingMsg}
+                    className={`w-full py-4 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2 shadow-md transition-all ${
+                      isSendingMsg 
+                        ? "bg-slate-300 text-slate-500 cursor-not-allowed" 
+                        : "bg-[#E82127] hover:bg-red-700 text-white cursor-pointer"
+                    }`}
+                  >
+                    {isSendingMsg ? (
+                      <>
+                        <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                        PUBLICATION FIRESTORE...
+                      </>
+                    ) : (
+                      <>
+                        <Send className="w-3.5 h-3.5" />
+                        DIFFUSER LE MESSAGE TRACÉ
+                      </>
+                    )}
+                  </button>
+                </form>
+              </div>
+
+              {/* History Sent Panel col-span-7 */}
+              <div className="lg:col-span-7 bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-dashed border-slate-150">
+                  <div>
+                    <h3 className="text-xs font-black uppercase text-slate-800 tracking-wider">REGISTRE DES TRANSMISSIONS</h3>
+                    <p className="text-[9px] font-bold text-slate-400 uppercase">Suivi en temps réel des accusés de lecture</p>
+                  </div>
+                  <span className="px-3 py-1 bg-slate-50 border rounded-lg text-[9px] font-mono font-black text-slate-500">
+                    {messagesOfficiels.length} MESSAGES
+                  </span>
+                </div>
+
+                {messagesOfficiels.length === 0 ? (
+                  <div className="text-center py-24 border border-dashed border-slate-150 rounded-[2rem] bg-slate-50/50">
+                    <MessageSquare className="w-10 h-10 text-slate-300 mx-auto mb-2" />
+                    <p className="text-xs text-slate-500 font-bold uppercase">Aucun message envoyé actuellement</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4 max-h-[550px] overflow-y-auto pr-1">
+                    {messagesOfficiels.map((msg) => {
+                      const activeOnSite = accounts.filter(acc => acc.active === true && (msg.destinataires === 'TOUS' || acc.site === msg.destinataires));
+                      const totalConcerned = activeOnSite.length;
+                      const activeUids = activeOnSite.map(a => a.uid);
+                      const readCount = msg.lu ? msg.lu.filter(uid => activeUids.includes(uid)).length : 0;
+                      const readRate = totalConcerned > 0 ? Math.round((readCount / totalConcerned) * 100) : 0;
+
+                      return (
+                        <div key={msg.id} className="p-4 rounded-3xl border border-slate-100 hover:shadow-xs transition-all space-y-3">
+                          <div className="flex items-start justify-between gap-2 text-left">
+                            <div className="space-y-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className={`px-2 py-0.5 rounded text-[8px] font-black uppercase font-mono tracking-wider ${
+                                  msg.importance === 'CRITIQUE'
+                                    ? "bg-[#E82127] text-white animate-pulse"
+                                    : msg.importance === 'URGENT'
+                                    ? "bg-amber-500 text-white"
+                                    : "bg-blue-600 text-white"
+                                }`}>
+                                  {msg.importance}
+                                </span>
+                                <span className="px-2 py-0.5 bg-slate-100 text-slate-500 rounded text-[8px] font-black uppercase font-mono">
+                                  {msg.destinataires === 'TOUS' ? 'TOUS LES SITES' : msg.destinataires}
+                                </span>
+                              </div>
+                              <h4 className="text-[11px] font-black text-slate-800 tracking-tight uppercase">
+                                {msg.titre}
+                              </h4>
+                            </div>
+                            <span className="text-[8px] font-mono text-slate-400 font-black shrink-0">
+                              {new Date(msg.dateEnvoi).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          </div>
+
+                          <p className="text-[10px] text-slate-600 font-medium leading-relaxed whitespace-pre-wrap text-left">
+                            {msg.contenu}
+                          </p>
+
+                          <div className="pt-3 border-t border-dashed border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50/50 p-2.5 rounded-2xl">
+                            <span className="text-[9px] text-slate-400 font-bold uppercase">
+                              Auteur: <strong className="text-slate-600">{msg.auteur}</strong>
+                            </span>
+
+                            <div className="flex items-center gap-3 shrink-0">
+                              <div className="w-20 bg-slate-150 h-1.5 rounded-full overflow-hidden">
+                                <div 
+                                  className={`h-full rounded-full ${readRate === 100 ? 'bg-emerald-500' : 'bg-hydro'}`}
+                                  style={{ width: `${readRate}%` }}
+                                />
+                              </div>
+                              <span className="text-[9px] font-black text-slate-700 font-mono tracking-wider uppercase">
+                                Lu par {readCount} / {totalConcerned} agents ({readRate}%)
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            // REGULAR AGENT VIEW
+            <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4 text-left">
+              <div className="flex items-center justify-between pb-3 border-b border-dashed border-slate-150">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-gradient-to-tr from-[#E82127] to-amber-500 text-white rounded-xl">
+                    <Megaphone className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-black uppercase text-slate-800 tracking-wider">MESSAGES OFFICIELS</h3>
+                    <p className="text-[9px] font-bold text-slate-400 uppercase">Alertes et directives HSE de l'Administration</p>
+                  </div>
+                </div>
+                <span className="px-3 py-1 bg-slate-50 border rounded-lg text-[9px] font-mono font-black text-slate-500">
+                  {messagesOfficiels.length} REÇUS
+                </span>
+              </div>
+
+              {messagesOfficiels.length === 0 ? (
+                <div className="text-center py-24 border border-dashed border-slate-150 rounded-[2rem] bg-slate-50/50">
+                  <MessageSquare className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+                  <h4 className="text-xs font-black uppercase text-slate-800 tracking-tight">Aucun message officiel</h4>
+                  <p className="text-[10px] text-slate-500 font-medium max-w-sm mx-auto mt-1 text-center">
+                    Les directives et alertes critiques adressées à votre site s'afficheront en temps réel dans cet onglet.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {messagesOfficiels.map((msg) => {
+                    const hasRead = msg.lu?.includes(user?.id || "");
+                    return (
+                      <div 
+                        key={msg.id} 
+                        className={`p-5 rounded-[2rem] border transition-all relative overflow-hidden flex flex-col justify-between gap-4 ${
+                          hasRead 
+                            ? "bg-white border-slate-100" 
+                            : msg.importance === 'CRITIQUE'
+                            ? "bg-red-50/60 border-red-200 shadow-sm" 
+                            : msg.importance === 'URGENT'
+                            ? "bg-amber-50/40 border-amber-200 shadow-sm" 
+                            : "bg-blue-50/20 border-blue-100 shadow-sm"
+                        }`}
+                      >
+                        {!hasRead && (
+                          <div className="absolute top-0 right-0 bg-[#E82127] text-white text-[7px] font-black uppercase px-3 py-1 rounded-bl-3xl tracking-widest animate-pulse">
+                            Nouveau
+                          </div>
+                        )}
+                        
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className={`px-2 py-0.5 rounded text-[8px] font-black uppercase font-mono tracking-wider ${
+                              msg.importance === 'CRITIQUE'
+                                ? "bg-[#E82127] text-white animate-pulse"
+                                : msg.importance === 'URGENT'
+                                ? "bg-amber-500 text-white"
+                                : "bg-blue-600 text-white"
+                            }`}>
+                              {msg.importance}
+                            </span>
+                            <span className="text-[9px] font-mono text-slate-400 font-bold">
+                              {new Date(msg.dateEnvoi).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          </div>
+
+                          <h4 className="text-xs font-black text-slate-800 uppercase tracking-tight">
+                            {msg.titre}
+                          </h4>
+
+                          <p className="text-xs text-slate-600 font-medium leading-relaxed whitespace-pre-wrap">
+                            {msg.contenu}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-3 pt-3 border-t border-dashed border-slate-100">
+                          <span className="text-[9px] text-slate-400 font-bold uppercase">
+                            Auteur Admin: <strong className="text-slate-600">{msg.auteur}</strong>
+                          </span>
+
+                          {!hasRead && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await db.markMessageAsRead(msg.id, user.id);
+                                if (onSuccess) onSuccess("✓ Lecture validée");
+                              }}
+                              className="px-3.5 py-1.5 bg-slate-900 hover:bg-black text-white rounded-lg text-[9px] font-black uppercase tracking-wider cursor-pointer flex items-center gap-1.5 transition-all shadow-xs"
+                            >
+                              <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
+                              ACCUSER RÉCEPTION
+                            </button>
+                          )}
+                          {hasRead && (
+                            <span className="text-[9px] text-emerald-600 font-black uppercase tracking-widest font-mono flex items-center gap-1 select-none">
+                              ✓ Lu & Validé
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -9211,162 +9772,65 @@ function SafetyCultureModule() {
                   title: "ISO 45001",
                   subtitle: "Santé & Sécurité au Travail",
                   desc: "Structure clé intégrée pour le management des risques géotechniques, foration sous eau et contrôle de l'empoussièrement en milieu confiné.",
-                  badgeColor: "bg-[#1a7abe] text-white"
+                  badgeColor: "bg-[#1a7abe] text-white",
+                  sites: "Tous les chantiers Hydromines"
                 },
                 {
                   title: "ISO 14001",
                   subtitle: "Management Environnemental",
                   desc: "Normes de contrôle d'exhaure, sédimentation des boues minières, stockage des stériles actifs et réduction de l'éco-impact.",
-                  badgeColor: "bg-emerald-600 text-white"
+                  badgeColor: "bg-emerald-600 text-white",
+                  sites: "Priorité BOU-AZZER, OUANSIMI — Tous sites"
                 },
                 {
                   title: "ISO 9001",
                   subtitle: "Gestion de la Qualité",
                   desc: "Traçabilité rigoureuse des caractéristiques géologiques, des tonnages et de la conformité du minerai extrait au front d'abattage.",
-                  badgeColor: "bg-amber-600 text-white"
+                  badgeColor: "bg-amber-600 text-white",
+                  sites: "Tous les chantiers Hydromines"
                 },
                 {
                   title: "OIT 176",
                   subtitle: "Convention Internationale Minière",
                   desc: "Code de loi de l'Organisation Internationale du Travail régissant les droits aux retraits d'urgence et à la double protection active au fond.",
-                  badgeColor: "bg-purple-600 text-white"
+                  badgeColor: "bg-purple-600 text-white",
+                  sites: "Tous les chantiers Hydromines"
+                },
+                {
+                  title: "ISO 11612",
+                  subtitle: "Protection Chaleur & Flamme",
+                  desc: "Normes de conformité des combinaisons de protection thermique portées par les boutefeux lors des tirs et des opérations à proximité des fronts chauds.",
+                  badgeColor: "bg-orange-600 text-white",
+                  sites: "Tous sites — Priorité SMI, OUMEJRANE, BOU-AZZER"
+                },
+                {
+                  title: "ISO 16972 / EN 149",
+                  subtitle: "Protection Respiratoire P3/FFP3",
+                  desc: "Standardisation des demi-masques filtrants P3/FFP3 obligatoires face aux poussières d'arsenic et de silice. Le FFP2 est strictement insuffisant sur BOU-AZZER.",
+                  badgeColor: "bg-red-700 text-white",
+                  sites: "Priorité absolue BOU-AZZER — Applicable tous sites"
                 }
               ].map((iso, i) => (
-                <div key={i} className="bg-white border border-slate-100 p-6 rounded-[2rem] shadow-sm space-y-4">
-                  <div className="flex justify-between items-start">
-                    <span className={`text-[10px] font-black px-3 py-1 rounded-full ${iso.badgeColor}`}>
-                      {iso.title}
-                    </span>
-                    <Scale className="w-4 h-4 text-slate-300" />
+                <div key={i} className="bg-white border border-slate-100 p-6 rounded-[2rem] shadow-sm space-y-4 flex flex-col justify-between">
+                  <div className="space-y-4">
+                    <div className="flex justify-between items-start">
+                      <span className={`text-[10px] font-black px-3 py-1 rounded-full ${iso.badgeColor}`}>
+                        {iso.title}
+                      </span>
+                      <Scale className="w-4 h-4 text-slate-300" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-black text-slate-955 uppercase font-tech">{iso.subtitle}</h4>
+                      <p className="text-[11px] font-medium text-slate-400 mt-2 leading-relaxed">
+                        {iso.desc}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h4 className="text-sm font-black text-slate-955 uppercase font-tech">{iso.subtitle}</h4>
-                    <p className="text-[11px] font-medium text-slate-400 mt-2 leading-relaxed">
-                      {iso.desc}
-                    </p>
-                  </div>
+                  <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mt-3 pt-3 border-t border-slate-50">
+                    {iso.sites}
+                  </p>
                 </div>
               ))}
-            </div>
-
-            {/* Interactive Regulatory compliance Audit Checklist */}
-            <div className="bg-white p-8 rounded-[3rem] border border-slate-100 shadow-sm space-y-6">
-              <div>
-                <h3 className="text-xl font-black text-slate-955 uppercase tracking-tight font-tech">
-                  RAPPORT DES SUGGESTIONS DE MODIFICATIONS (Audit de Conformité)
-                </h3>
-                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1 font-sans">
-                  Évaluation interactive rapide par l'Expert HSE Senior des 10 critères réglementaires d'Hydromines.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 pt-4">
-                {/* 10 criteria list */}
-                <div className="space-y-3">
-                  {[
-                    "Registre d'évaluation géologique et d'éboulement de terrain à jour",
-                    "Présence de Sauveteurs Secouristes du Travail (SST) formés par poste (Minimum 10%)",
-                    "Foration sous eau opérationnelle : interdiction stricte de forer à sec",
-                    "Ajustement et port rigoureux des demi-masques P3 certifiés face à l'arsenic",
-                    "Débit et vitesse de la ventilation secondaire active au fond conformes (>0.2m/s)",
-                    "Disponibilité d'un lot de détecteurs de gaz toxiques (CO / NO2) étalonnés",
-                    "Procédures d'urgence, de retrait et de sauvetage testées annuellement",
-                    "Disponibilité des pinces à purges règlementaires par type de roche",
-                    "Cadenassage électrique (LOTO) effectif sur l'armoire principale d'exhaure/forage",
-                    "Aptitude physique et visites médicales à jour pour la conduite des chargeuses LHD"
-                  ].map((crit, idx) => (
-                    <label
-                      key={idx}
-                      className="flex items-start gap-3.5 p-3.5 bg-slate-50/50 hover:bg-slate-50 rounded-2xl border border-slate-100 cursor-pointer transition-all"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={auditChecked[idx]}
-                        onChange={(e) => {
-                          const updated = [...auditChecked];
-                          updated[idx] = e.target.checked;
-                          setAuditChecked(updated);
-                        }}
-                        className="w-5 h-5 rounded border-slate-200 text-[#1a7abe] focus:ring-[#1a7abe] mt-0.5"
-                      />
-                      <span className="text-xs font-bold text-slate-700 leading-tight">
-                        {idx + 1}. {crit}
-                      </span>
-                    </label>
-                  ))}
-
-                  <div className="pt-4">
-                    <button
-                      onClick={calculateCompliance}
-                      className="px-6 py-4 bg-[#E82127] text-white text-[10px] font-black uppercase tracking-widest rounded-2xl hover:bg-red-700 transition-all shadow-md shadow-red-100 flex items-center gap-2"
-                    >
-                      <CheckCircle className="w-4 h-4" /> Calculer la Conformité
-                    </button>
-                  </div>
-                </div>
-
-                {/* Audit Result Display */}
-                <div className="flex flex-col justify-center bg-slate-50 p-8 rounded-[2.5rem] border border-slate-100 min-h-[300px] text-center space-y-6">
-                  {complianceScore === null ? (
-                    <div className="space-y-3">
-                      <Scale className="w-12 h-12 text-slate-300 mx-auto" />
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                        Sélectionnez les critères conformes sur le terrain pour démarrer l'audit
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="space-y-6">
-                      <div>
-                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                          Taux de Conformité Global
-                        </p>
-                        <p className="text-5xl font-black text-[#1a7abe] mt-2 font-tech">
-                          {complianceScore}%
-                        </p>
-                      </div>
-
-                      {/* Progress bar */}
-                      <div className="w-full bg-slate-200 h-3 rounded-full overflow-hidden">
-                        <div
-                          className={`h-full transition-all duration-500 ${
-                            complianceScore < 55
-                              ? "bg-red-500"
-                              : complianceScore < 90
-                                ? "bg-amber-500"
-                                : "bg-emerald-500"
-                          }`}
-                          style={{ width: `${complianceScore}%` }}
-                        />
-                      </div>
-
-                      {/* HSE Status Text badge */}
-                      <div>
-                        <span className={`inline-block px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-widest ${
-                          complianceScore < 55
-                            ? "bg-red-100 text-red-700 border border-red-200"
-                            : complianceScore < 90
-                              ? "bg-amber-100 text-amber-700 border border-amber-200"
-                              : "bg-emerald-100 text-emerald-700 border border-emerald-200"
-                        }`}>
-                          {complianceScore < 55
-                            ? "CONFORMITÉ CRITIQUE - PLAN D'ACTION IMMÉDIAT REQUIS"
-                            : complianceScore < 90
-                              ? "CONFORMITÉ STANDARD - SÉANCE DE DEUXIÈME PURGE RECOMMANDÉE"
-                              : "CONFORMITÉ EXCEPTIONNELLE - NORMES HYDROMINES HSE VALIDÉES"}
-                        </span>
-                      </div>
-
-                      <p className="text-[11px] font-bold text-slate-500 leading-relaxed italic">
-                        {complianceScore < 55 
-                          ? "Attention ! Plus de 5 non-conformités critiques nuisent au niveau zéro accident. Arrêtez les forations sèches immédiates et équipez les chantiers de pinces d'extraction type 2."
-                          : complianceScore < 90
-                            ? "Niveau opérationnel stable, mais perfectionnez les vérifications VGP hebdomadaires des chargeuses et la distribution des masques en cobalt."
-                            : "Félicitations aux superviseurs et équipes d'exploitation. Conservez ce cap rigoureux."}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              </div>
             </div>
           </div>
         )}
@@ -13109,37 +13573,46 @@ function ScoreSecuriteModule() {
       </div>
 
       {/* Tabs navigation and Site Filters */}
-      <div className="flex items-center justify-between border-b border-slate-100 pb-2 flex-wrap gap-2">
-        <div className="flex gap-2">
+      <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 flex-wrap gap-4 mt-2">
+        <div className="flex gap-2.5 bg-white p-2 rounded-2xl border-2 border-slate-200/90 shadow-md shadow-slate-100/50">
           <button
             onClick={() => setActiveSubTab("leaderboard")}
-            className={`px-4 py-2 rounded-xl text-xs font-black uppercase transition-all tracking-wider ${
+            className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase transition-all tracking-wider flex items-center gap-2 relative ${
               activeSubTab === "leaderboard"
-                ? "bg-slate-900 text-white shadow-sm animate-none"
-                : "text-slate-500 hover:text-slate-950 hover:bg-slate-50"
+                ? "bg-gold-hydromines-active text-white shadow-xl shadow-mines/30 scale-[1.02] border border-amber-400/60 shimmer-sweep-gold"
+                : "bg-white text-slate-700 hover:text-mines hover:bg-amber-50/40 border border-transparent hover:border-amber-200/50"
             }`}
           >
-            Tableau d'Honneur (Mineurs)
+            <Award className={`w-4 h-4 ${activeSubTab === "leaderboard" ? "text-amber-300 animate-pulse" : "text-mines"}`} />
+            <span className={activeSubTab === "leaderboard" ? "text-gold-shine-active block font-extrabold" : "block font-extrabold"}>
+              Tableau d'Honneur (Mineurs)
+            </span>
           </button>
           <button
             onClick={() => setActiveSubTab("chefs")}
-            className={`px-4 py-2 rounded-xl text-xs font-black uppercase transition-all tracking-wider ${
+            className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase transition-all tracking-wider flex items-center gap-2 relative ${
               activeSubTab === "chefs"
-                ? "bg-slate-900 text-white shadow-sm animate-none"
-                : "text-slate-500 hover:text-slate-950 hover:bg-slate-50"
+                ? "bg-gold-hydromines-active text-white shadow-xl shadow-mines/30 scale-[1.02] border border-amber-400/60 shimmer-sweep-gold"
+                : "bg-white text-slate-700 hover:text-mines hover:bg-amber-50/40 border border-transparent hover:border-amber-200/50"
             }`}
           >
-            Top Contributions Chefs ({topChefs.length})
+            <Users className={`w-4 h-4 ${activeSubTab === "chefs" ? "text-amber-300 animate-pulse" : "text-mines"}`} />
+            <span className={activeSubTab === "chefs" ? "text-gold-shine-active block font-extrabold" : "block font-extrabold"}>
+              Top Contributions Chefs ({topChefs.length})
+            </span>
           </button>
           <button
             onClick={() => setActiveSubTab("feed")}
-            className={`px-4 py-2 rounded-xl text-xs font-black uppercase transition-all tracking-wider ${
+            className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase transition-all tracking-wider flex items-center gap-2 relative ${
               activeSubTab === "feed"
-                ? "bg-slate-900 text-white shadow-sm animate-none"
-                : "text-slate-500 hover:text-slate-950 hover:bg-slate-50"
+                ? "bg-gold-hydromines-active text-white shadow-xl shadow-mines/30 scale-[1.02] border border-amber-400/60 shimmer-sweep-gold"
+                : "bg-white text-slate-700 hover:text-mines hover:bg-amber-50/40 border border-transparent hover:border-amber-200/50"
             }`}
           >
-            Archive & Export Production ({filteredFeed.length})
+            <History className={`w-4 h-4 ${activeSubTab === "feed" ? "text-amber-300 animate-pulse" : "text-mines"}`} />
+            <span className={activeSubTab === "feed" ? "text-gold-shine-active block font-extrabold" : "block font-extrabold"}>
+              Archive & Export Production ({filteredFeed.length})
+            </span>
           </button>
         </div>
 
