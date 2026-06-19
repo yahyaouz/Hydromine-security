@@ -89,6 +89,13 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lu']);
     }
 
+    // Responses to official messages
+    match /messages_reponses/{reponseId} {
+      allow create: if isSignedIn() && isValidId(reponseId);
+      allow read: if isSignedIn();
+      allow update, delete: if isAdmin();
+    }
+
     // Audit logs tracking
     match /auditLogs/{id} {
       allow create: if isSignedIn() && isValidId(id);

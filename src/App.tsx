@@ -83,6 +83,7 @@ import {
   Eye,
   Megaphone,
   Info,
+  Mail,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -145,6 +146,7 @@ import {
   DialogueEditLog,
   HierarchyCategory,
   MessageOfficiel,
+  MessageReponse,
 } from "./types";
 import { LAWS_DATA } from "./constants/laws";
 import { VLEP_DATA } from "./constants/vlep";
@@ -276,6 +278,12 @@ export default function App() {
   const [pendingAccounts, setPendingAccounts] = useState<any[]>([]);
   const [pendingRequests, setPendingRequests] = useState<any[]>([]);
   const [messagesOfficiels, setMessagesOfficiels] = useState<MessageOfficiel[]>([]);
+  const [messagesReponses, setMessagesReponses] = useState<MessageReponse[]>([]);
+  const [activeMsgDetail, setActiveMsgDetail] = useState<MessageOfficiel | null>(null);
+  const [showReplyForm, setShowReplyForm] = useState(false);
+  const [replyText, setReplyText] = useState("");
+  const [isSendingReply, setIsSendingReply] = useState(false);
+  const [replySuccess, setReplySuccess] = useState("");
 
   // Custom onboarding and pending approval states
   const [onboardingNeeded, setOnboardingNeeded] = useState(false);
@@ -520,14 +528,17 @@ export default function App() {
       const currentSite = user.site || 'SMI';
       const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
       const userSiteArg = isUserAdmin ? 'TOUS' : currentSite;
-      const msgs = db.getMessagesOfficiels(userSiteArg);
+      const msgs = db.getMessagesOfficiels(userSiteArg, user.id, (user as any).email);
       setMessagesOfficiels(msgs);
 
       // Check for incoming CRITIQUE notifications
       msgs.forEach((msg) => {
         if (msg.importance === 'CRITIQUE') {
           const key = `critical_msg_${msg.id}`;
-          const isRecipient = msg.destinataires === 'TOUS' || msg.destinataires === currentSite;
+          const isRecipient = msg.destinataires === 'TOUS' || 
+                              msg.destinataires === currentSite || 
+                              msg.destinataires === user.id || 
+                              ((user as any).email && msg.destinataires.toLowerCase() === (user as any).email.toLowerCase());
           const isNotReadYet = !msg.lu.includes(user.id);
           
           if (isRecipient && isNotReadYet && !notifiedIds.current.has(key)) {
@@ -541,6 +552,20 @@ export default function App() {
           }
         }
       });
+    });
+
+    return () => unsubscribe();
+  }, [fbUser, user]);
+
+  // Real-time listener for messages responses (replies)
+  useEffect(() => {
+    if (!fbUser || !user) {
+      setMessagesReponses([]);
+      return;
+    }
+
+    const unsubscribe = db.onReponsesChange(() => {
+      setMessagesReponses(db.getMessageReponses());
     });
 
     return () => unsubscribe();
@@ -871,10 +896,11 @@ export default function App() {
                   : "bg-slate-100 border-slate-200/50"
               }`}
             >
-              {SITES.concat("TOUS" as any).map((s) => (
+              {(isUserAdmin ? SITES.concat("TOUS" as any) : [user?.site || "SMI"]).map((s) => (
                 <button
                   key={s}
                   onClick={() => {
+                    if (!isUserAdmin) return; // Keep non-admin locked
                     const newUser = { ...user, site: s as Site | "TOUS" };
                     db.setCurrentUser(newUser);
                     setUser(newUser);
@@ -1211,80 +1237,36 @@ export default function App() {
                       <div className="flex items-center justify-between">
                         <h4 className="text-[10px] font-black uppercase tracking-widest text-[#E82127] flex items-center gap-1.5">
                           <Megaphone className="w-3.5 h-3.5 text-[#E82127]" />
-                          DIRECTIVES ET ALERTES HSE ({unreadMessages.length})
+                          MESSAGES DE L'ADMINISTRATION ({unreadMessages.length})
                         </h4>
-                        <span className="text-[9px] font-black text-rose-600 bg-rose-50 px-2 py-0.5 rounded-lg border border-rose-100 font-mono">
-                          MESSAGERIE TRACÉE
-                        </span>
                       </div>
 
                       <div className="space-y-3">
                         {unreadMessages.map((msg) => {
-                          const isCritique = msg.importance === 'CRITIQUE';
-                          const isUrgent = msg.importance === 'URGENT';
-
                           return (
                             <div
                               key={msg.id}
-                              className={`p-4 rounded-3xl border flex flex-col justify-between gap-3 transition-all ${
-                                isCritique
-                                  ? "bg-red-50 border-red-200 text-red-950 shadow-xs"
-                                  : isUrgent
-                                  ? "bg-amber-50 border-amber-200 text-amber-950"
-                                  : "bg-blue-50 border-blue-150 text-blue-950"
-                              }`}
+                              onClick={() => {
+                                setActiveMsgDetail(msg);
+                                setShowReplyForm(false);
+                                setReplyText("");
+                                setReplySuccess("");
+                              }}
+                              className="p-4 bg-white hover:bg-slate-50 border border-slate-100 rounded-[1.5rem] cursor-pointer flex items-center justify-between transition-all group shadow-xs animate-fade-in"
                             >
-                              <div className="flex items-start gap-3">
-                                <div className="shrink-0 mt-0.5">
-                                  {isCritique && (
-                                    <AlertTriangle className="w-5 h-5 text-[#E82127] animate-pulse" />
-                                  )}
-                                  {isUrgent && (
-                                    <AlertOctagon className="w-5 h-5 text-amber-600" />
-                                  )}
-                                  {!isCritique && !isUrgent && (
-                                    <Info className="w-5 h-5 text-blue-600" />
-                                  )}
+                              <div className="flex items-center gap-3">
+                                <div className="p-2.5 bg-red-50 text-[#E82127] rounded-xl group-hover:scale-105 transition-transform">
+                                  <Mail className="w-5 h-5 text-[#E82127]" />
                                 </div>
-                                <div className="space-y-1">
-                                  <div className="flex items-center gap-2">
-                                    <span className={`text-[8px] font-black uppercase font-mono px-1.5 py-0.5 rounded ${
-                                      isCritique
-                                        ? "bg-[#E82127] text-white"
-                                        : isUrgent
-                                        ? "bg-amber-500 text-white"
-                                        : "bg-blue-600 text-white"
-                                    }`}>
-                                      {msg.importance}
-                                    </span>
-                                    <span className="text-[8px] font-mono font-black text-slate-400">
-                                      {new Date(msg.dateEnvoi).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                                    </span>
-                                  </div>
-                                  <h5 className="text-[11px] font-black uppercase tracking-tight text-slate-900 border-b border-slate-100 pb-1">
-                                    {msg.titre}
-                                  </h5>
-                                  <p className="text-[10px] text-slate-700 font-medium whitespace-pre-wrap leading-relaxed">
-                                    {msg.contenu}
+                                <div>
+                                  <p className="text-xs font-black text-slate-800">Un message de la part de l'administration.</p>
+                                  <p className="text-[8px] font-mono font-black text-slate-400 mt-0.5 uppercase">
+                                    REÇU LE {new Date(msg.dateEnvoi).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                                   </p>
                                 </div>
                               </div>
-
-                              <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-dashed border-slate-100">
-                                <span className="text-[8px] text-slate-400 font-black uppercase tracking-wider">
-                                  Auteur: {msg.auteur}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={async (e) => {
-                                    e.stopPropagation();
-                                    await db.markMessageAsRead(msg.id, user.id);
-                                  }}
-                                  className="px-3 py-1 bg-slate-900 hover:bg-black text-white text-[8px] font-black uppercase tracking-widest rounded-lg flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
-                                >
-                                  <CheckCircle className="w-3 h-3 text-emerald-400" />
-                                  ACCUSER RÉCEPTION
-                                </button>
+                              <div className="w-8 h-8 rounded-full bg-slate-50 hover:bg-slate-100 flex items-center justify-center text-slate-400 group-hover:text-[#E82127] transition-colors">
+                                <ArrowRight className="w-4 h-4" />
                               </div>
                             </div>
                           );
@@ -1518,6 +1500,150 @@ export default function App() {
                     </div>
                   </>
                 )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Dynamic Official Message Modal with Reply Functionality */}
+      <AnimatePresence>
+        {activeMsgDetail && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[200] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.95, y: 20 }}
+              className="bg-white text-slate-800 w-full max-w-lg rounded-[2.5rem] shadow-2xl relative overflow-hidden flex flex-col max-h-[90vh]"
+            >
+              {/* Top HydroMines Logo Header */}
+              <div className="flex flex-col items-center justify-center pt-8 pb-4 border-b border-gray-100 bg-slate-50/50 animate-fade-in">
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-3 rounded-full bg-[#E82127]" />
+                  <span className="font-extrabold text-sm tracking-widest text-slate-900 uppercase">هيدرومين / HYDROMINES</span>
+                </div>
+                <p className="text-[8px] font-black text-rose-600 uppercase tracking-widest mt-1 font-mono">SÉCURITÉ SANS ACCIDENT</p>
+              </div>
+
+              {/* Message Content Area */}
+              <div className="p-6 md:p-8 space-y-6 overflow-y-auto">
+                <div className="space-y-2 text-center animate-fade-in">
+                  <span className="text-[9px] font-black uppercase font-mono px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-100">
+                    CONSIGNE OFFICIELLE • {activeMsgDetail.importance}
+                  </span>
+                  <h3 className="text-base font-black uppercase text-slate-900 tracking-tight leading-snug">
+                    {activeMsgDetail.titre}
+                  </h3>
+                  <p className="text-[9px] font-mono font-bold text-gray-400 uppercase tracking-widest">
+                    REÇU LE {new Date(activeMsgDetail.dateEnvoi).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                  </p>
+                </div>
+
+                <div className="p-5 bg-slate-50 rounded-[1.5rem] border border-gray-150/50 text-slate-700 text-xs font-semibold whitespace-pre-wrap leading-relaxed text-left font-sans">
+                  {activeMsgDetail.contenu}
+                </div>
+
+                <div className="flex items-center justify-between border-t border-gray-100 pt-4 text-xs font-bold text-slate-500">
+                  <span>Auteur : <strong className="text-slate-800">{activeMsgDetail.auteur}</strong></span>
+                  <span className="text-[9px] font-mono px-2 py-0.5 bg-slate-100 text-slate-600 rounded">ID USER: {activeMsgDetail.auteurUid.substring(0, 5)}...</span>
+                </div>
+
+                {/* Reply section */}
+                {showReplyForm ? (
+                  <div className="space-y-3 bg-red-50/40 p-4 rounded-3xl border border-red-100 text-left animate-fade-in">
+                    <label className="block text-[10px] font-black uppercase tracking-wider text-rose-700">
+                      Rédiger votre réponse à l'administration
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={replyText}
+                      onChange={(e) => setReplyText(e.target.value)}
+                      placeholder="Écrivez votre message en français simple..."
+                      className="w-full text-xs p-3 rounded-2xl bg-white border border-rose-100 focus:outline-none focus:ring-1 focus:ring-[#E82127] placeholder-slate-400 font-semibold"
+                    />
+                    {replySuccess && (
+                      <p className="text-[11px] font-black text-emerald-600">
+                        {replySuccess}
+                      </p>
+                    )}
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={isSendingReply}
+                        onClick={async () => {
+                          if (!replyText.trim()) return;
+                          setIsSendingReply(true);
+                          try {
+                            await db.createMessageReponse({
+                              messageId: activeMsgDetail.id,
+                              messageTitre: activeMsgDetail.titre,
+                              userId: user.id,
+                              userName: user.name,
+                              userSite: user.site || 'SMI',
+                              contenu: replyText
+                            });
+                            setReplySuccess("✓ Réponse transmise avec succès à l'administration");
+                            setReplyText("");
+                            setTimeout(() => {
+                              setShowReplyForm(false);
+                              setReplySuccess("");
+                            }, 2000);
+                          } catch (err) {
+                            console.error("Error replying:", err);
+                          } finally {
+                            setIsSendingReply(false);
+                          }
+                        }}
+                        className="flex-1 bg-[#E82127] hover:bg-red-700 text-white py-2 px-3 rounded-xl text-[10px] font-black uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-sm font-sans"
+                      >
+                        <Send className="w-3.5 h-3.5 text-white" />
+                        TRANSMETTRE LA RÉPONSE
+                      </button>
+                      <button
+                        onClick={() => setShowReplyForm(false)}
+                        className="bg-slate-100 hover:bg-slate-200 text-slate-500 py-2 px-3 rounded-xl text-[10px] font-black uppercase tracking-wider transition-colors cursor-pointer"
+                      >
+                        ANNULER
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setShowReplyForm(true)}
+                    className="w-full bg-slate-100 hover:bg-red-50 text-slate-700 hover:text-[#E82127] py-2.5 px-4 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer border border-dashed border-slate-200"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    RÉPONDRE À CE MESSAGE
+                  </button>
+                )}
+              </div>
+
+              {/* Actions Footer */}
+              <div className="p-6 border-t border-gray-100 flex gap-3 bg-slate-50/50">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await db.markMessageAsRead(activeMsgDetail.id, user.id);
+                    setActiveMsgDetail(null);
+                    triggerSuccess("Accusé de réception enregistré.");
+                  }}
+                  className="flex-1 bg-slate-900 hover:bg-black text-white text-[10px] font-black uppercase tracking-widest py-3 rounded-2xl flex items-center justify-center gap-1.5 cursor-pointer shadow-md transition-all"
+                >
+                  <CheckCircle className="w-4 h-4 text-emerald-400" />
+                  ACCUSER RÉCEPTION ET FERMER
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveMsgDetail(null)}
+                  className="px-4 py-3 bg-slate-200 hover:bg-slate-300 text-slate-700 text-[10px] font-black uppercase tracking-widest rounded-2xl cursor-pointer transition-colors"
+                >
+                  FERMER
+                </button>
               </div>
             </motion.div>
           </motion.div>
@@ -9155,6 +9281,8 @@ function SafetyQuiz({
 }
 
 function SafetyCultureModule() {
+  const user = db.getCurrentUser() || { name: "Animateur HSE", site: "SMI" };
+  const isUserAdmin = !!(user && ((user as any).role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
   const [flashes] = useState<SafetyFlash[]>(SAFETY_FLASHES);
   const [tools] = useState<SafetyToolTemplate[]>(SAFETY_TOOLS);
   const [enrichedThemes] = useState<EnrichedSafetyTheme[]>(ENRICHED_THEMES);
@@ -9166,7 +9294,7 @@ function SafetyCultureModule() {
     useState<EnrichedSafetyTheme | null>(null);
 
   // States for new features
-  const [selectedFilterSite, setSelectedFilterSite] = useState<string>("TOUS");
+  const [selectedFilterSite, setSelectedFilterSite] = useState<string>(isUserAdmin ? "TOUS" : (user?.site || "SMI"));
   const [sensiSiteFilter, setSensiSiteFilter] = useState<string>("TOUS");
   const [sensiDureeFilter, setSensiDureeFilter] = useState<string>("TOUS");
   const [selectedPresentationTheme, setSelectedPresentationTheme] = useState<EnrichedSafetyTheme | null>(null);
@@ -9186,8 +9314,6 @@ function SafetyCultureModule() {
 
   // Local safety culture module state updates from database
   const [sensiHistory, setSensiHistory] = useState<Sensibilisation[]>([]);
-
-  const user = db.getCurrentUser() || { name: "Animateur HSE", site: "SMI" };
 
   const refreshSensiHistory = () => {
     const list = db.getSensibilisations() || [];
@@ -9491,7 +9617,7 @@ function SafetyCultureModule() {
                 Filtrer par Chantier :
               </span>
               <div className="flex gap-2">
-                {["TOUS", "SMI", "OUMEJRANE", "KOUDIA", "BOU-AZZER", "OUANSIMI"].map((siteName) => (
+                {(isUserAdmin ? ["TOUS", "SMI", "OUMEJRANE", "KOUDIA", "BOU-AZZER", "OUANSIMI"] : [user?.site || "SMI"]).map((siteName) => (
                   <button
                     key={siteName}
                     onClick={() => setSelectedFilterSite(siteName)}
@@ -10429,12 +10555,15 @@ function BirdPyramidWidget({ site }: { site: string }) {
 
 function EvenementModule() {
   const user = db.getCurrentUser();
+  const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
+  const defaultSite = isUserAdmin ? "TOUS" : (user?.site || "SMI");
+
   const [showForm, setShowForm] = useState(false);
   const [editingItem, setEditingItem] = useState<Evenement | null>(null);
   const [viewHistory, setViewHistory] = useState<Evenement | null>(null);
   const [viewingReport, setViewingReport] = useState<Evenement | null>(null);
   const [items, setItems] = useState<Evenement[]>(db.getEvenements());
-  const [filterSite, setFilterSite] = useState<string>("TOUS");
+  const [filterSite, setFilterSite] = useState<string>(defaultSite);
   const [search, setSearch] = useState("");
 
   const refresh = () => setItems(db.getEvenements());
@@ -10457,7 +10586,13 @@ function EvenementModule() {
   }, []);
 
   const filteredItems = items
-    .filter((item) => filterSite === "TOUS" || item.site === filterSite)
+    .filter((item) => {
+      // Non-admins are strictly locked to their site and can never bypass it
+      if (!isUserAdmin) {
+        return item.site === (user?.site || "SMI");
+      }
+      return filterSite === "TOUS" || item.site === filterSite;
+    })
     .filter(
       (item) =>
         item.localisation.toLowerCase().includes(search.toLowerCase()) ||
@@ -10507,7 +10642,7 @@ function EvenementModule() {
           />
         </div>
         <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-          {["TOUS", ...SITES].map((s) => (
+          {(isUserAdmin ? ["TOUS", ...SITES] : [user?.site || "SMI"]).map((s) => (
             <button
                key={s}
               onClick={() => setFilterSite(s)}

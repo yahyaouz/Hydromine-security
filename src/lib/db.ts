@@ -1,4 +1,4 @@
-import { Site, Sensibilisation, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel } from '../types';
+import { Site, Sensibilisation, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse } from '../types';
 import { db as firestore, auth } from './firebase';
 import { collection, doc, setDoc, getDocs, onSnapshot, updateDoc, deleteDoc, getDoc, query, where } from 'firebase/firestore';
 import { 
@@ -1512,14 +1512,22 @@ class DB {
     }
   }
 
-  getMessagesOfficiels(userSite: Site | 'TOUS'): MessageOfficiel[] {
+  getMessagesOfficiels(userSite: Site | 'TOUS', userUid?: string, userEmail?: string): MessageOfficiel[] {
     const all: MessageOfficiel[] = this.get<MessageOfficiel>('messages_officiels') || [];
     // Sort latest first
     const sorted = [...all].sort((a, b) => new Date(b.dateEnvoi).getTime() - new Date(a.dateEnvoi).getTime());
     if (userSite === 'TOUS') {
       return sorted;
     }
-    return sorted.filter(m => m.destinataires === 'TOUS' || m.destinataires === userSite);
+    const cleanUid = userUid ? userUid.trim() : '';
+    const cleanEmail = userEmail ? userEmail.trim().toLowerCase() : '';
+    return sorted.filter(m => {
+      const dest = (m.destinataires || '').trim();
+      return dest === 'TOUS' || 
+             dest === userSite || 
+             (cleanUid && dest === cleanUid) || 
+             (cleanEmail && dest.toLowerCase() === cleanEmail);
+    });
   }
 
   async markMessageAsRead(messageId: string, userUid: string): Promise<void> {
@@ -1556,6 +1564,47 @@ class DB {
       callback();
     }, (error) => {
       console.error("Error syncing messages_officiels:", error);
+    });
+    return unsubscribe;
+  }
+
+  // --- MESSAGES RESPONSES BY USERS TO ADMIN ---
+  getMessageReponses(): MessageReponse[] {
+    const all = this.get<MessageReponse>('messages_reponses') || [];
+    return [...all].sort((a, b) => new Date(b.dateReponse).getTime() - new Date(a.dateReponse).getTime());
+  }
+
+  async createMessageReponse(rep: Omit<MessageReponse, "id" | "dateReponse">): Promise<void> {
+    try {
+      const colRef = collection(firestore, 'messages_reponses');
+      const docRef = doc(colRef);
+      const repData: MessageReponse = {
+        ...rep,
+        id: docRef.id,
+        dateReponse: new Date().toISOString()
+      };
+      await setDoc(docRef, repData);
+      
+      // Update local storage
+      const existingRep = this.getMessageReponses();
+      this.save('messages_reponses', [repData, ...existingRep]);
+    } catch (e: any) {
+      handleFirestoreError(e, OperationType.WRITE, 'messages_reponses');
+      throw e;
+    }
+  }
+
+  onReponsesChange(callback: () => void): () => void {
+    const q = collection(firestore, 'messages_reponses');
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const list: MessageReponse[] = [];
+      snapshot.forEach((docSnap) => {
+        list.push({ id: docSnap.id, ...docSnap.data() } as MessageReponse);
+      });
+      this.save('messages_reponses', list);
+      callback();
+    }, (error) => {
+      console.error("Error syncing messages_reponses:", error);
     });
     return unsubscribe;
   }

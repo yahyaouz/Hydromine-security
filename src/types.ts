@@ -7,9 +7,20 @@ export interface MessageOfficiel {
   importance: 'INFO' | 'URGENT' | 'CRITIQUE';
   auteur: string; // name
   auteurUid: string;
-  destinataires: 'TOUS' | Site;
+  destinataires: 'TOUS' | Site | string; // Can be a site name or a specific user's email/UID
   dateEnvoi: string; // ISO date string
   lu: string[]; // list of user uids who read it
+}
+
+export interface MessageReponse {
+  id: string;
+  messageId: string;
+  messageTitre: string;
+  userId: string;
+  userName: string;
+  userSite: string;
+  contenu: string;
+  dateReponse: string;
 }
 
 export interface PendingRequest {
