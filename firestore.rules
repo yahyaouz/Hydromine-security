@@ -214,5 +214,16 @@ service cloud.firestore {
       allow create, update: if isAdmin();
       allow delete: if isAdmin();
     }
+
+    match /security_threats/{id} {
+      allow create: if isSignedIn(); // tout agent peut créer (pour logger)
+      allow read: if isAdmin(); // seul admin peut lire
+      allow update, delete: if false; // immuable
+    }
+
+    match /banned_users/{id} {
+      allow read: if isSignedIn(); // pour vérification à la connexion
+      allow write: if isAdmin();
+    }
   }
 }

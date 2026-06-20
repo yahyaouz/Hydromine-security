@@ -100,7 +100,9 @@ import {
 } from "recharts";
 
 import { PDFDownloadLink } from "./components/PDFDownloadLink";
-import { db } from "./lib/db";
+import { ISO_DETAILS } from "./constants/isoData";
+import { db, SecurityThreat, BannedUser } from "./lib/db";
+import { sanitizeInput, detectThreat, validateImageFile, buildThreatReport } from "./lib/security";
 import { auth, db as firestore } from "./lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
 import { doc, onSnapshot, collection } from "firebase/firestore";
@@ -298,6 +300,48 @@ export default function App() {
   );
   const [isMobileDevice, setIsMobileDevice] = useState(false);
   const [showMobileBanner, setShowMobileBanner] = useState(false);
+  const [securityToast, setSecurityToast] = useState<string | null>(null);
+
+  // Real-time Banned Users Kick Out Hook
+  useEffect(() => {
+    if (!fbUser || !fbUser.email) return;
+    const emailLower = fbUser.email.toLowerCase().trim();
+    const docId = emailLower.replace(/[^a-z0-9]/g, '_');
+    
+    // Subscribe to this specific banned user document in real-time
+    const banRef = doc(firestore, 'banned_users', docId);
+    const unsubscribe = onSnapshot(banRef, (docSnap) => {
+      if (docSnap.exists()) {
+        const banReason = docSnap.data().reason || "Non spécifiée";
+        auth.signOut().then(() => {
+          alert(`Votre accès a été révoqué par l'administration. Raison: ${banReason}`);
+          window.location.reload();
+        });
+      }
+    });
+
+    return () => unsubscribe();
+  }, [fbUser]);
+
+  useEffect(() => {
+    if (securityToast) {
+      const timer = setTimeout(() => {
+        setSecurityToast(null);
+      }, 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [securityToast]);
+
+  useEffect(() => {
+    const handleGlobalAlert = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail) {
+        setSecurityToast(detail);
+      }
+    };
+    window.addEventListener("security-alert", handleGlobalAlert);
+    return () => window.removeEventListener("security-alert", handleGlobalAlert);
+  }, []);
 
   useEffect(() => {
     const checkMobile = () => {
@@ -708,6 +752,17 @@ export default function App() {
         backgroundRepeat: "repeat, repeat, no-repeat, no-repeat",
       }}
     >
+      {securityToast && (
+        <div className="fixed bottom-6 right-6 z-50 bg-red-600 border border-red-500/50 text-white rounded-2xl px-6 py-4 shadow-2xl flex items-center gap-4 max-w-md backdrop-blur-md">
+          <div className="w-10 h-10 bg-black/20 rounded-xl flex items-center justify-center shrink-0">
+            <ShieldAlert className="w-6 h-6 text-white animate-pulse" />
+          </div>
+          <div className="flex-1">
+            <h4 className="font-bold text-xs uppercase tracking-widest text-red-100 font-sans">Alerte Sécurité HSE</h4>
+            <p className="text-sm font-semibold">{securityToast}</p>
+          </div>
+        </div>
+      )}
       {/* Sidebar - Desktop */}
       <aside
         className={`sidebar-wrapper transition-all duration-300 ${sidebarOpen ? "translate-x-0" : "-translate-x-full lg:w-0"} backdrop-blur-md ${
@@ -5325,7 +5380,78 @@ function SettingsModule({
   const [accounts, setAccounts] = useState<any[]>([]);
   const [accountsLoading, setAccountsLoading] = useState(true);
 
-  const [activeTab, setActiveTab] = useState<"PROFIL" | "ACCES" | "HEURES" | "CHANTIERS" | "MESSAGERIE">("PROFIL");
+  const [activeTab, setActiveTab] = useState<"PROFIL" | "ACCES" | "HEURES" | "CHANTIERS" | "MESSAGERIE" | "CYBER">("PROFIL");
+
+  // Cybersecurity Admin States
+  const [securityThreats, setSecurityThreats] = useState<SecurityThreat[]>([]);
+  const [selectedThreatDetails, setSelectedThreatDetails] = useState<SecurityThreat | null>(null);
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [bannedList, setBannedList] = useState<BannedUser[]>([]);
+  const [threatFilterSeverity, setThreatFilterSeverity] = useState<string>("TOUS");
+  const [threatFilterType, setThreatFilterType] = useState<string>("TOUS");
+  const [banEmail, setBanEmail] = useState("");
+  const [banReason, setBanReason] = useState("");
+
+  const isSuperAdmin = (user as any).actualRole === "SUPER_ADMIN" || (user.role as string) === "SUPER_ADMIN" || (user as any).email === "yahyaouzrirou@gmail.com" || user.name === "Ouzrirou Yahya";
+
+  // Load real-time stats for Cybersecurity
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    setSecurityThreats(db.getSecurityThreats());
+    setBannedList(db.getBannedUsers());
+
+    const unsubThreats = db.onSecurityThreatsChange(() => {
+      setSecurityThreats(db.getSecurityThreats());
+    });
+    const unsubBanned = db.onBannedUsersChange(() => {
+      setBannedList(db.getBannedUsers());
+    });
+
+    // Listen to audit logs for Module 4/5 view
+    const auditLogsRef = collection(firestore, "auditLogs");
+    const unsubAudits = onSnapshot(auditLogsRef, (snap) => {
+      const logs: any[] = [];
+      snap.forEach((doc) => {
+        logs.push({ id: doc.id, ...doc.data() });
+      });
+      // Sort by timestamp desc
+      logs.sort((a, b) => {
+        const tA = (a.timestamp && a.timestamp.seconds) || (a.timestamp && a.timestamp.getTime ? a.timestamp.getTime() / 1000 : 0) || 0;
+        const tB = (b.timestamp && b.timestamp.seconds) || (b.timestamp && b.timestamp.getTime ? b.timestamp.getTime() / 1000 : 0) || 0;
+        return tB - tA;
+      });
+      setAuditLogs(logs);
+    });
+
+    return () => {
+      unsubThreats();
+      unsubBanned();
+      unsubAudits();
+    };
+  }, [isSuperAdmin]);
+
+  const handleBanUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!banEmail.trim() || !banReason.trim()) return;
+    try {
+      await db.rawBanEmail(banEmail.trim().toLowerCase(), banReason.trim(), (user as any).email || user.name, true);
+      setBanEmail("");
+      setBanReason("");
+      alert(`L'utilisateur ${banEmail} a été banni avec succès.`);
+    } catch (e: any) {
+      alert(`Erreur lors du bannissement: ${e.message}`);
+    }
+  };
+
+  const handleUnbanUser = async (email: string) => {
+    if (!confirm(`Voulez-vous réhabiliter (débannir) ${email} ?`)) return;
+    try {
+      await db.rawUnbanEmail(email);
+      alert(`L'utilisateur ${email} a été réhabilité.`);
+    } catch (e: any) {
+      alert(`Erreur lors du débannissement: ${e.message}`);
+    }
+  };
 
   const [msgTitre, setMsgTitre] = useState("");
   const [msgContenu, setMsgContenu] = useState("");
@@ -5343,13 +5469,41 @@ function SettingsModule({
       alert("Veuillez remplir le titre et le contenu du message.");
       return;
     }
+
+    const sanitizedTitre = sanitizeInput(msgTitre.trim());
+    const sanitizedContenu = sanitizeInput(msgContenu.trim());
+
+    // Threat detection before submission
+    const threatTitre = detectThreat(sanitizedTitre);
+    const threatContenu = detectThreat(sanitizedContenu);
+    if (threatTitre.isThreat || threatContenu.isThreat) {
+      const threatType = threatTitre.isThreat ? threatTitre.type : threatContenu.type;
+      const threatField = threatTitre.isThreat ? "msgTitre" : "msgContenu";
+      const rawVal = threatTitre.isThreat ? msgTitre : msgContenu;
+      
+      await db.logSecurityThreat({
+        userId: user.id || "unknown",
+        userEmail: (user as any).email || "unknown",
+        userRole: (user as any).actualRole || user.role || "unknown",
+        userSite: user.site || "unknown",
+        threatType: threatType,
+        field: `settings_messages_${threatField}`,
+        rawValue: rawVal,
+        sanitizedValue: sanitizeInput(rawVal),
+        blocked: true,
+        severity: "CRITICAL",
+        deviceInfo: navigator.userAgent
+      });
+      alert(`🚨 ACTIVITÉ SUSPECTE BLOQUÉE\n\nTentative de ${threatType} détectée sur le champ "${threatField}". L'incident a été tracé et signalé à l'administrateur.`);
+      return;
+    }
     
     setIsSendingMsg(true);
     setComposerBanner("");
     try {
       await db.sendMessageOfficiel({
-        titre: msgTitre.trim().slice(0, 100),
-        contenu: msgContenu.trim().slice(0, 1000),
+        titre: sanitizedTitre.slice(0, 100),
+        contenu: sanitizedContenu.slice(0, 1000),
         importance: msgImportance,
         auteur: user.name || "Administrateur HSE",
         auteurUid: user.id || "admin",
@@ -5359,7 +5513,7 @@ function SettingsModule({
       // Log HSE Audit Event
       await db.logAuditEvent(
         "ENVOI_MESSAGE_OFFICIEL",
-        `Diffusion de message [${msgImportance}] - "${msgTitre.slice(0, 30)}..." vers ${msgDestinataires}`
+        `Diffusion de message [${msgImportance}] - "${sanitizedTitre.slice(0, 30)}..." vers ${msgDestinataires}`
       );
 
       // On Success
@@ -5689,6 +5843,35 @@ function SettingsModule({
       acc.active === true || acc.email === "yahyaouzrirou@gmail.com"
   );
 
+  // Stats calculations for Cybersecurity Shield
+  const totalThreats = securityThreats.length;
+  const threats24h = securityThreats.filter(t => {
+    const timestamp = t.timestamp && (t.timestamp as any).toDate ? (t.timestamp as any).toDate() : new Date(t.timestamp);
+    return Date.now() - timestamp.getTime() < 86400000;
+  });
+  const criticalThreats = securityThreats.filter(t => t.severity === "CRITICAL" || t.severity === "HIGH").length;
+  
+  // Find most targeted field
+  const fieldCounts: Record<string, number> = {};
+  securityThreats.forEach(t => {
+    if (t.field) fieldCounts[t.field] = (fieldCounts[t.field] || 0) + 1;
+  });
+  let mostTargetedField = "Aucun";
+  let maxFieldCount = 0;
+  Object.entries(fieldCounts).forEach(([f, count]) => {
+    if (count > maxFieldCount) {
+      mostTargetedField = f;
+      maxFieldCount = count;
+    }
+  });
+
+  // Filter threats
+  const filteredThreats = securityThreats.filter(t => {
+    const matchSeverity = threatFilterSeverity === "TOUS" || t.severity === threatFilterSeverity;
+    const matchType = threatFilterType === "TOUS" || t.threatType === threatFilterType;
+    return matchSeverity && matchType;
+  });
+
   return (
     <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
       <div className="flex items-center gap-3">
@@ -5764,6 +5947,20 @@ function SettingsModule({
           <MessageSquare className="w-4 h-4" />
           MESSAGERIE OFFICIELLE
         </button>
+
+        {isSuperAdmin && (
+          <button
+            onClick={() => setActiveTab("CYBER")}
+            className={`flex items-center gap-2 px-5 py-3.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
+              activeTab === "CYBER"
+                ? "bg-slate-950 border-slate-950 text-red-500 shadow-md shadow-slate-950/20"
+                : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
+            }`}
+          >
+            <Shield className="w-4 h-4 text-red-500 animate-pulse" />
+            🔒 CYBERSÉCURITÉ
+          </button>
+        )}
       </div>
 
       {/* Tab 1: Mon Profil */}
@@ -7051,6 +7248,414 @@ function SettingsModule({
           )}
         </div>
       )}
+
+      {activeTab === "CYBER" && isSuperAdmin && (
+        <div className="space-y-6 text-left font-sans">
+          {/* Dashboard Header Banner */}
+          <div className="bg-slate-950 text-slate-100 p-6 rounded-[2.5rem] border border-slate-800 shadow-2xl relative overflow-hidden">
+            <div className="absolute top-4 right-6 flex items-center gap-2">
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 mr-0.5"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+              </span>
+              <span className="text-[10px] font-mono tracking-widest text-emerald-400 font-bold uppercase">
+                SHIELD SECURE CONNECTED
+              </span>
+            </div>
+
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Shield className="w-5 h-5 text-red-500 animate-pulse" />
+                  <h3 className="text-sm font-mono tracking-widest text-slate-100 font-black uppercase">
+                    HYDROMINES • CYBER SHIELD
+                  </h3>
+                </div>
+                <p className="text-[10px] text-slate-400 uppercase font-mono">
+                  Console d'administration de cybersécurité opérationnelle en temps réel
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="px-3 py-1 bg-red-950/40 border border-red-900/50 rounded-lg text-[9px] font-mono text-red-500 font-bold">
+                  SUPER_ADMIN ACTIVE ACCESS
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Real-time stats Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            {/* Total Threats */}
+            <div className="bg-slate-950 rounded-3xl p-5 border border-slate-900 flex flex-col justify-between h-32">
+              <span className="text-[9px] font-mono tracking-wider text-slate-400 uppercase font-bold">Menaces Détectées</span>
+              <div className="flex items-baseline justify-between">
+                <span className="text-3xl font-mono font-black text-white">{totalThreats}</span>
+                <span className="text-[9px] font-mono text-emerald-400 font-bold">BLOCKED ✓</span>
+              </div>
+            </div>
+
+            {/* Last 24h Alerts */}
+            <div className="bg-slate-950 rounded-3xl p-5 border border-slate-900 flex flex-col justify-between h-32">
+              <span className="text-[9px] font-mono tracking-wider text-slate-400 uppercase font-bold">Alertes Récentes (24h)</span>
+              <div className="flex items-baseline justify-between">
+                <span className="text-3xl font-mono font-black text-white">{threats24h.length}</span>
+                {threats24h.length > 0 ? (
+                  <span className="px-2 py-0.5 bg-red-950 border border-red-800 text-red-400 text-[8px] font-mono rounded animate-pulse">
+                    ATTENTION ⚠️
+                  </span>
+                ) : (
+                  <span className="text-[9px] font-mono text-slate-500 font-medium">Aucune</span>
+                )}
+              </div>
+            </div>
+
+            {/* Critical/High Threats */}
+            <div className="bg-slate-950 rounded-3xl p-5 border border-slate-900 flex flex-col justify-between h-32">
+              <span className="text-[9px] font-mono tracking-wider text-slate-400 uppercase font-bold">Niveau Élevé / Critique</span>
+              <div className="flex items-baseline justify-between">
+                <span className="text-3xl font-mono font-black text-red-500">{criticalThreats}</span>
+                <span className="text-[9px] font-mono text-red-500 font-bold">RISQUE SÉCURITÉ</span>
+              </div>
+            </div>
+
+            {/* Most Targeted Field */}
+            <div className="bg-slate-950 rounded-3xl p-5 border border-slate-900 flex flex-col justify-between h-32 min-w-0">
+              <span className="text-[9px] font-mono tracking-wider text-slate-400 uppercase font-bold">Champ le Plus Visé</span>
+              <div className="space-y-0.5">
+                <p className="text-xs font-mono font-black text-amber-500 truncate">{mostTargetedField}</p>
+                <p className="text-[8px] font-mono text-slate-500 uppercase">{maxFieldCount} tentatives bloquées</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Threat Logger Panel (col-span-8) */}
+            <div className="lg:col-span-8 bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-dashed">
+                <div>
+                  <h4 className="text-xs font-black uppercase text-slate-800 tracking-wider">LOG DES TENTATIVES DE PIRATAGE</h4>
+                  <p className="text-[9px] font-bold text-slate-400 uppercase">Tracé immuable des requêtes de menaces interceptées</p>
+                </div>
+
+                {/* Filters */}
+                <div className="flex items-center gap-2">
+                  <select 
+                    value={threatFilterSeverity} 
+                    onChange={(e) => setThreatFilterSeverity(e.target.value)}
+                    className="bg-slate-50 border px-2.5 py-1.5 rounded-lg text-[9px] font-bold text-slate-700"
+                  >
+                    <option value="TOUS">GRAVITÉ (TOUS)</option>
+                    <option value="CRITICAL">CRITIQUE</option>
+                    <option value="HIGH">ÉLEVÉ</option>
+                    <option value="MEDIUM">MOYEN</option>
+                    <option value="LOW">BAS</option>
+                  </select>
+                </div>
+              </div>
+
+              {filteredThreats.length === 0 ? (
+                <div className="text-center py-24 border border-dashed rounded-[2rem] bg-slate-50/50">
+                  <ShieldCheck className="w-10 h-10 text-emerald-400 mx-auto mb-2" />
+                  <p className="text-xs font-black uppercase text-slate-500">Aucun incident de sécurité enregistré</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs text-slate-500">
+                    <thead>
+                      <tr className="border-b uppercase text-[9px] font-black tracking-widest text-slate-400">
+                        <th className="py-2.5">Date / Heure</th>
+                        <th>Type / Champ</th>
+                        <th>Utilisateur</th>
+                        <th>Gravité</th>
+                        <th>Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y font-mono">
+                      {filteredThreats.map((threat) => {
+                        const date = threat.timestamp?.toDate ? threat.timestamp.toDate() : new Date(threat.timestamp);
+                        return (
+                          <tr key={threat.id} className="hover:bg-slate-50/50 text-[11px]">
+                            <td className="py-3 font-mono font-semibold">
+                              {date.toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                            </td>
+                            <td>
+                              <div>
+                                <span className="font-mono font-bold text-red-650 uppercase bg-red-50 px-1.5 py-0.5 rounded text-[9px] border border-red-200">
+                                  {threat.threatType}
+                                </span>
+                                <p className="text-[9px] text-slate-400 font-mono mt-0.5 font-bold">{threat.field}</p>
+                              </div>
+                            </td>
+                            <td>
+                              <div>
+                                <p className="font-semibold text-slate-750 truncate max-w-[120px]">{threat.userEmail}</p>
+                                <p className="text-[8px] uppercase font-bold text-slate-400">{threat.userSite}</p>
+                              </div>
+                            </td>
+                            <td>
+                              <span className={`px-2 py-0.5 rounded font-mono font-black text-[8px] uppercase ${
+                                threat.severity === "CRITICAL"
+                                  ? "bg-red-600 text-white animate-pulse"
+                                  : threat.severity === "HIGH"
+                                  ? "bg-red-100 border border-red-205 text-red-850"
+                                  : "bg-amber-100 border border-amber-205 text-amber-855"
+                              }`}>
+                                {threat.severity}
+                              </span>
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedThreatDetails(threat)}
+                                className="px-2.5 py-1 text-white bg-slate-900 hover:bg-black rounded-lg text-[9px] font-bold uppercase tracking-wider text-center cursor-pointer"
+                              >
+                                Analyser
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {/* Ban list & Controls Panel (col-span-4) */}
+            <div className="lg:col-span-4 space-y-6">
+              {/* Ban Form */}
+              <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+                <div className="flex items-center gap-2 pb-2 border-b border-dashed">
+                  <Lock className="w-4 h-4 text-red-600" />
+                  <h4 className="text-xs font-black uppercase text-slate-800 tracking-wider">PROSCRIRE UN UTILISATEUR</h4>
+                </div>
+
+                <form onSubmit={handleBanUser} className="space-y-4 text-xs font-semibold">
+                  <div className="space-y-1">
+                    <label className="text-[9px] font-black uppercase tracking-widest text-slate-400">Email Cible</label>
+                    <input 
+                      type="email" 
+                      required
+                      placeholder="Ex: hacker@cyber.com"
+                      value={banEmail}
+                      onChange={(e) => setBanEmail(e.target.value)}
+                      className="w-full px-3 py-2.5 bg-slate-50 border rounded-xl"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[9px] font-black uppercase tracking-widest text-slate-400">Motif d'Exclusion</label>
+                    <textarea 
+                      required
+                      rows={2}
+                      placeholder="Ex: Tentatives de script XSS répétés..."
+                      value={banReason}
+                      onChange={(e) => setBanReason(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border rounded-xl"
+                    />
+                  </div>
+
+                  <button 
+                    type="submit"
+                    className="w-full py-3 bg-red-600 hover:bg-red-700 text-white font-black uppercase tracking-widest rounded-xl text-[9px] cursor-pointer"
+                  >
+                    Bannir et Forcer Déconnexion
+                  </button>
+                </form>
+              </div>
+
+              {/* Banned Users list */}
+              <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+                <h4 className="text-xs font-black uppercase text-slate-800 tracking-wider">LISTE DES BANNIS</h4>
+                
+                {bannedList.length === 0 ? (
+                  <p className="text-[10px] text-slate-400 text-center py-6 block uppercase font-bold">Aucun utilisateur banni</p>
+                ) : (
+                  <div className="divide-y max-h-60 overflow-y-auto pr-1">
+                    {bannedList.map((bu) => (
+                      <div key={bu.id} className="py-3 flex flex-col gap-1.5 text-left text-[11px]">
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono font-bold text-red-650 break-all pr-2">{bu.email}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleUnbanUser(bu.email)}
+                            className="px-2 py-0.5 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded text-[9px] font-bold cursor-pointer"
+                          >
+                            Réhabiliter
+                          </button>
+                        </div>
+                        <p className="text-slate-400 leading-relaxed text-[10px]">Raison: <strong className="text-slate-600">{bu.reason}</strong></p>
+                        <span className="text-[8px] font-mono text-slate-400 uppercase font-black">Exclu par: {bu.bannedBy}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Audit Logs section (Module 4 & 5) */}
+          <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between pb-3 border-b gap-2">
+              <div>
+                <h4 className="text-xs font-black uppercase text-slate-800 tracking-wider">LOG DE CONNEXIONS & AUDIT EVENT ENRICHI</h4>
+                <p className="text-[9px] font-bold text-slate-400 uppercase">Enregistrements détaillés des traces d'audit géographiques et de profils matériels</p>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs text-slate-500 font-mono">
+                <thead>
+                  <tr className="border-b uppercase text-[9px] font-black tracking-widest text-slate-400">
+                    <th className="py-2.5">Date / Heure</th>
+                    <th>Action / Événement</th>
+                    <th>Email</th>
+                    <th>Fuseau Horaire / Langue</th>
+                    <th>Système / Résolution</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y font-mono text-[10px]">
+                  {auditLogs.slice(0, 15).map((log) => {
+                    const date = log.timestamp?.toDate ? log.timestamp.toDate() : new Date(log.timestamp);
+                    const isNewDevice = log.deviceInfo?.includes("NOUVEAU DEVICE") || log.deviceInfo?.screenResolution && log.action === "CONNEXION" && !localStorage.getItem("device_" + log.id);
+                    const suspiciousFlag = log.sessionInfo?.suspiciousDetails || log.suspiciousFlag;
+                    return (
+                      <tr key={log.id} className={`hover:bg-slate-50/50 ${suspiciousFlag ? 'bg-red-50/50' : ''}`}>
+                        <td className="py-2.5 text-slate-700">
+                          {date.toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                        </td>
+                        <td>
+                          <div>
+                            <span className="font-bold text-slate-800 uppercase">{log.action || "CONNEXION"}</span>
+                            {isNewDevice && (
+                              <span className="ml-2 px-1.5 py-0.5 bg-red-105 bg-red-100 text-red-700 rounded text-[8px] font-sans font-black animate-pulse">
+                                NOUVEAU DEVICE 🔴
+                              </span>
+                            )}
+                            {suspiciousFlag && (
+                              <span className="ml-2 px-1.5 py-0.5 bg-red-600 text-white rounded text-[8px] font-sans font-black">
+                                🚨 SUSPECT: {suspiciousFlag}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="text-slate-650 font-semibold">{log.email}</td>
+                        <td>
+                          <div className="text-[9px]">
+                            <p>{log.deviceInfo?.timezone || "UTC"}</p>
+                            <p className="text-slate-400">{log.deviceInfo?.language || "fr-FR"}</p>
+                          </div>
+                        </td>
+                        <td>
+                          <div className="text-[9px]">
+                            <p className="text-slate-650 truncate max-w-xs">{log.deviceInfo?.platform || log.deviceInfo || "WebBrowser"}</p>
+                            <p className="text-slate-400">{log.deviceInfo?.screenResolution || "Inconnue"}</p>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <p className="text-[8px] text-slate-400 font-mono mt-2 uppercase">* Seuls les 15 derniers événements d'audit sont affichés pour de meilleures performances</p>
+            </div>
+          </div>
+
+          {/* Incident details Modal */}
+          {selectedThreatDetails && (
+            <div className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+              <div className="bg-slate-950 text-slate-100 border border-slate-800 w-full max-w-2xl rounded-3xl overflow-hidden shadow-2xl flex flex-col font-mono max-h-[90vh]">
+                <div className="bg-slate-900 px-6 py-4 flex items-center justify-between border-b border-slate-850">
+                  <div className="flex items-center gap-2">
+                    <Shield className="w-5 h-5 text-red-500 animate-pulse" />
+                    <span className="text-[11px] font-black tracking-widest text-[#E82127] uppercase">ANALYSE COMPLET DE L'INCIDENT</span>
+                  </div>
+                  <button 
+                    onClick={() => setSelectedThreatDetails(null)}
+                    className="p-1 px-3 bg-red-950 hover:bg-red-900 border border-red-850 rounded text-red-400 text-xs font-black transition-all cursor-pointer"
+                  >
+                    × FERMER
+                  </button>
+                </div>
+                
+                <div className="p-6 overflow-y-auto space-y-4 text-left text-xs leading-relaxed">
+                  <div className="grid grid-cols-2 gap-4 border-b border-slate-900 pb-4">
+                    <div>
+                      <p className="text-slate-400 text-[9px] uppercase tracking-wider">Identifiant Menace</p>
+                      <p className="text-slate-100 font-black">{selectedThreatDetails.id}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-400 text-[9px] uppercase tracking-wider">Gravité de la menace</p>
+                      <span className="px-2 py-0.5 bg-red-650 text-white text-[9px] font-black rounded uppercase">
+                        {selectedThreatDetails.severity}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4 border-b border-slate-900 pb-4">
+                    <div>
+                      <p className="text-slate-400 text-[9px] uppercase tracking-wider">Emetteur UID</p>
+                      <p className="text-slate-350">{selectedThreatDetails.userId}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-400 text-[9px] uppercase tracking-wider">Site de l'utilisateur</p>
+                      <p className="text-slate-350 uppercase">{selectedThreatDetails.userSite}</p>
+                    </div>
+                  </div>
+
+                  <div className="border-b border-slate-900 pb-4 space-y-1">
+                    <p className="text-slate-400 text-[9px] uppercase tracking-wider">Charge Utile Brute Interceptée (RAW)</p>
+                    <div className="bg-red-950/20 text-red-400 p-3 rounded-xl border border-red-950 font-mono text-[10px] break-all max-h-40 overflow-y-auto">
+                      {selectedThreatDetails.rawValue}
+                    </div>
+                  </div>
+
+                  <div className="border-b border-slate-900 pb-4 space-y-1">
+                    <p className="text-slate-400 text-[9px] uppercase tracking-wider">Version Assainie Sécurisée (SANITIZED)</p>
+                    <div className="bg-slate-900 text-slate-300 p-3 rounded-xl border border-slate-850 font-mono text-[10px] break-all">
+                      {selectedThreatDetails.sanitizedValue || "[VIDE]"}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <p className="text-slate-400 text-[9px] uppercase tracking-wider">Détails Système Appareil (USER AGENT)</p>
+                    <p className="text-slate-400 text-[10px] bg-slate-900 p-2.5 rounded-xl border border-slate-850 truncate" title={selectedThreatDetails.deviceInfo}>
+                      {selectedThreatDetails.deviceInfo}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-4 bg-slate-900 border-t border-slate-850 flex items-center justify-between text-[10px]">
+                  <span className="text-slate-500">BLOCKED STATUS: TRUE</span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBanEmail(selectedThreatDetails.userEmail);
+                        setBanReason(`Suite à tentative de piratage ${selectedThreatDetails.threatType}`);
+                        setSelectedThreatDetails(null);
+                      }}
+                      className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-black rounded-xl transition-all cursor-pointer"
+                    >
+                      Bannir Direct
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedThreatDetails(null)}
+                      className="px-4 py-2 bg-slate-800 hover:bg-slate-750 text-slate-300 rounded-xl transition-all cursor-pointer"
+                    >
+                      Fermer
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* FOOTER PANE GAP */}
+      <div className="h-6" />
     </div>
   );
 }
@@ -7893,9 +8498,29 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
     }));
   };
 
-  const handleCapture = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      const validation = await validateImageFile(file);
+      if (!validation.isValid) {
+        const activeUser = db.getCurrentUser();
+        await db.logSecurityThreat({
+          userId: activeUser?.id || "unknown",
+          userEmail: (activeUser as any)?.email || "unknown",
+          userRole: (activeUser as any)?.actualRole || activeUser?.role || "unknown",
+          userSite: activeUser?.site || "unknown",
+          threatType: validation.threatType || "MALICIOUS_FILE_UPLOAD",
+          field: "dialogue_security_photo_upload",
+          rawValue: `Nom: ${file.name}, MIME: ${file.type}, Taille: ${file.size}`,
+          sanitizedValue: "BLOCKED",
+          blocked: true,
+          severity: "HIGH",
+          deviceInfo: navigator.userAgent
+        });
+        window.dispatchEvent(new CustomEvent("security-alert", { detail: validation.error || "Fichier malveillant ou non autorisé." }));
+        return;
+      }
+
       const reader = new FileReader();
       reader.onloadend = () => {
         const rawResult = reader.result as string;
@@ -9570,6 +10195,7 @@ function SafetyCultureModule() {
   // ISO compliance checklist states
   const [auditChecked, setAuditChecked] = useState<boolean[]>(new Array(10).fill(false));
   const [complianceScore, setComplianceScore] = useState<number | null>(null);
+  const [selectedIso, setSelectedIso] = useState<string | null>(null);
 
   // Local safety culture module state updates from database
   const [sensiHistory, setSensiHistory] = useState<Sensibilisation[]>([]);
@@ -10151,52 +10777,13 @@ function SafetyCultureModule() {
         {activeSubTab === "ISO" && (
           <div className="space-y-8 animate-fade-in text-left">
             {/* Scientific documentation grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {[
-                {
-                  title: "ISO 45001",
-                  subtitle: "Santé & Sécurité au Travail",
-                  desc: "Structure clé intégrée pour le management des risques géotechniques, foration sous eau et contrôle de l'empoussièrement en milieu confiné.",
-                  badgeColor: "bg-[#1a7abe] text-white",
-                  sites: "Tous les chantiers Hydromines"
-                },
-                {
-                  title: "ISO 14001",
-                  subtitle: "Management Environnemental",
-                  desc: "Normes de contrôle d'exhaure, sédimentation des boues minières, stockage des stériles actifs et réduction de l'éco-impact.",
-                  badgeColor: "bg-emerald-600 text-white",
-                  sites: "Priorité BOU-AZZER, OUANSIMI — Tous sites"
-                },
-                {
-                  title: "ISO 9001",
-                  subtitle: "Gestion de la Qualité",
-                  desc: "Traçabilité rigoureuse des caractéristiques géologiques, des tonnages et de la conformité du minerai extrait au front d'abattage.",
-                  badgeColor: "bg-amber-600 text-white",
-                  sites: "Tous les chantiers Hydromines"
-                },
-                {
-                  title: "OIT 176",
-                  subtitle: "Convention Internationale Minière",
-                  desc: "Code de loi de l'Organisation Internationale du Travail régissant les droits aux retraits d'urgence et à la double protection active au fond.",
-                  badgeColor: "bg-purple-600 text-white",
-                  sites: "Tous les chantiers Hydromines"
-                },
-                {
-                  title: "ISO 11612",
-                  subtitle: "Protection Chaleur & Flamme",
-                  desc: "Normes de conformité des combinaisons de protection thermique portées par les boutefeux lors des tirs et des opérations à proximité des fronts chauds.",
-                  badgeColor: "bg-orange-600 text-white",
-                  sites: "Tous sites — Priorité SMI, OUMEJRANE, BOU-AZZER"
-                },
-                {
-                  title: "ISO 16972 / EN 149",
-                  subtitle: "Protection Respiratoire P3/FFP3",
-                  desc: "Standardisation des demi-masques filtrants P3/FFP3 obligatoires face aux poussières d'arsenic et de silice. Le FFP2 est strictement insuffisant sur BOU-AZZER.",
-                  badgeColor: "bg-red-700 text-white",
-                  sites: "Priorité absolue BOU-AZZER — Applicable tous sites"
-                }
-              ].map((iso, i) => (
-                <div key={i} className="bg-white border border-slate-100 p-6 rounded-[2rem] shadow-sm space-y-4 flex flex-col justify-between">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {ISO_DETAILS.map((iso) => (
+                <div
+                  key={iso.id}
+                  onClick={() => setSelectedIso(iso.id)}
+                  className="bg-white border border-slate-100 p-6 rounded-[2rem] shadow-sm space-y-4 flex flex-col justify-between hover:shadow-md transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                >
                   <div className="space-y-4">
                     <div className="flex justify-between items-start">
                       <span className={`text-[10px] font-black px-3 py-1 rounded-full ${iso.badgeColor}`}>
@@ -10205,7 +10792,7 @@ function SafetyCultureModule() {
                       <Scale className="w-4 h-4 text-slate-300" />
                     </div>
                     <div>
-                      <h4 className="text-sm font-black text-slate-955 uppercase font-tech">{iso.subtitle}</h4>
+                      <h4 className="text-sm font-black text-slate-950 uppercase font-tech">{iso.subtitle}</h4>
                       <p className="text-[11px] font-medium text-slate-400 mt-2 leading-relaxed">
                         {iso.desc}
                       </p>
@@ -10589,6 +11176,157 @@ function SafetyCultureModule() {
 
         </div>
       )}
+
+      {/* MODAL 3: ISO DETAILS VIEW */}
+      {selectedIso && (() => {
+        const selectedData = ISO_DETAILS.find((item) => item.id === selectedIso);
+        if (!selectedData) return null;
+        return (
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 animate-fade-in">
+            <div className="bg-white rounded-[3rem] shadow-2xl w-full max-w-5xl max-h-[90vh] overflow-y-auto relative text-left">
+              {/* Barre dégradée en haut */}
+              <div className="bg-gradient-to-r from-[#1a7abe] to-[#E82127] h-[4px] absolute top-0 left-0 right-0 w-full" />
+              
+              {/* Sticky Header Close Button & Main Meta */}
+              <div className="sticky top-0 bg-white/95 backdrop-blur-sm shadow-sm border-b border-slate-100 px-8 py-6 flex justify-between items-start z-10">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-3">
+                    <img 
+                      src="/logo.png" 
+                      alt="Hydromines" 
+                      className="h-8 w-auto object-contain"
+                    />
+                    <span className={`text-[10px] font-black px-3 py-1 rounded-full ${selectedData.badgeColor}`}>
+                      {selectedData.title}
+                    </span>
+                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                      {selectedData.sites}
+                    </span>
+                  </div>
+                  <h3 className="text-2xl font-black text-slate-900 uppercase font-tech">
+                    {selectedData.subtitle}
+                  </h3>
+                </div>
+                <button
+                  onClick={() => setSelectedIso(null)}
+                  className="p-2.5 bg-slate-50 hover:bg-slate-100 border border-slate-100 rounded-full text-slate-400 hover:text-slate-700 transition-all flex items-center justify-center cursor-pointer"
+                  title="Fermer"
+                >
+                  <XCircle className="w-5 h-5 text-slate-500 hover:text-[#E82127]" />
+                </button>
+              </div>
+
+              {/* Modal body */}
+              <div className="p-8 space-y-8">
+                {/* Section 1 - C'est quoi ? */}
+                <div className="space-y-3">
+                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#1a7abe] pl-3">
+                    Section 1 — C'est quoi ?
+                  </h4>
+                  <p className="text-sm text-slate-600 font-bold leading-relaxed whitespace-pre-line">
+                    {selectedData.cestQuoi}
+                  </p>
+                </div>
+
+                {/* Section 2 - Exigences chantiers */}
+                <div className="border-t border-slate-100 pt-8 space-y-4">
+                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#1a7abe] pl-3">
+                    Section 2 — Ce que ça exige SUR NOS CHANTIERS
+                  </h4>
+                  <ul className="grid grid-cols-1 md:grid-cols-2 gap-3 pl-4 list-disc text-sm text-slate-600">
+                    {selectedData.exigences.map((ex, i) => (
+                      <li key={i} className="leading-relaxed">
+                        {ex}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* Section 3 - Par chantier */}
+                <div className="border-t border-slate-100 pt-8 space-y-4">
+                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#1a7abe] pl-3">
+                    Section 3 — Par chantier (Détails 5 sites)
+                  </h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                    {Object.entries(selectedData.parChantier).map(([site, info]) => {
+                      const isCrit = info.badge === "CRITIQUE";
+                      const isPrio = info.badge === "PRIORITAIRE";
+                      const badgeClass = isCrit
+                        ? "bg-red-50 border-red-200 text-red-700"
+                        : isPrio
+                        ? "bg-amber-50 border-amber-200 text-amber-700"
+                        : "bg-slate-50 border-slate-200 text-slate-650";
+                      
+                      return (
+                        <div key={site} className="p-4 bg-slate-50/50 border border-slate-100 rounded-3xl flex flex-col justify-between space-y-3 h-auto animate-fade-in">
+                          <div className="space-y-2">
+                            <div className="flex justify-between items-center">
+                              <span className="text-[11px] font-black text-slate-800 tracking-wider">
+                                {site}
+                              </span>
+                              {(isCrit || isPrio) && (
+                                <span className={`text-[8px] font-black px-2 py-0.5 rounded-full border uppercase ${badgeClass}`}>
+                                  {info.badge === "CRITIQUE" ? "CRITIQUE ⚠️" : "PRIORITAIRE"}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] font-semibold text-slate-650 leading-relaxed">
+                              {info.text}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Section 4 - Documentations */}
+                <div className="border-t border-slate-100 pt-8 space-y-4">
+                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#1a7abe] pl-3">
+                    Section 4 — Ce qu'on doit documenter
+                  </h4>
+                  <ul className="grid grid-cols-1 md:grid-cols-2 gap-3 pl-4 list-none text-sm text-slate-600">
+                    {selectedData.documentations.map((docItem, i) => (
+                      <li key={i} className="flex items-center gap-2">
+                        <CheckCircle className="w-4 h-4 text-[#1a7abe] shrink-0" />
+                        <span className="font-semibold leading-relaxed">{docItem}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* Section 5 - KPIs */}
+                <div className="border-t border-slate-100 pt-8 space-y-4">
+                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#1a7abe] pl-3">
+                    Section 5 — Indicateurs de conformité (KPIs)
+                  </h4>
+                  <div className="flex flex-wrap gap-2.5">
+                    {selectedData.kpis.map((kpi, i) => (
+                      <span key={i} className="text-[10px] font-black px-3.5 py-1.5 rounded-full bg-sky-50 text-sky-700 border border-sky-100 uppercase tracking-wider animate-bounce-slow">
+                        {kpi}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Section 6 - Modules Plateforme */}
+                <div className="border-t border-slate-100 pt-8 space-y-4">
+                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#1a7abe] pl-3">
+                    Section 6 — Liens avec nos modules plateforme
+                  </h4>
+                  <div className="flex flex-wrap gap-2.5">
+                    {selectedData.modulesPlatforme.map((mod, i) => (
+                      <span key={i} className="flex items-center gap-1.5 px-4 py-2 bg-emerald-50 border border-emerald-200 text-emerald-700 font-black text-[9px] uppercase tracking-widest rounded-xl shadow-sm">
+                        <span>✓</span> {mod.replace("✓", "").trim()}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
     </div>
   );
@@ -11426,9 +12164,29 @@ function EvenementForm({
 
   const siteWorkers = workers.filter((w) => w.site === data.site);
 
-  const handleCapture = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      const validation = await validateImageFile(file);
+      if (!validation.isValid) {
+        const activeUser = db.getCurrentUser();
+        await db.logSecurityThreat({
+          userId: activeUser?.id || "unknown",
+          userEmail: (activeUser as any)?.email || "unknown",
+          userRole: (activeUser as any)?.actualRole || activeUser?.role || "unknown",
+          userSite: activeUser?.site || "unknown",
+          threatType: validation.threatType || "MALICIOUS_FILE_UPLOAD",
+          field: "incident_accident_photo_upload",
+          rawValue: `Nom: ${file.name}, MIME: ${file.type}, Taille: ${file.size}`,
+          sanitizedValue: "BLOCKED",
+          blocked: true,
+          severity: "HIGH",
+          deviceInfo: navigator.userAgent
+        });
+        window.dispatchEvent(new CustomEvent("security-alert", { detail: validation.error || "Fichier malveillant ou non autorisé." }));
+        return;
+      }
+
       const reader = new FileReader();
       reader.onloadend = () => {
         const rawResult = reader.result as string;
@@ -12917,9 +13675,29 @@ function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => void; ge
     photo: "",
   });
 
-  const handleCapture = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      const validation = await validateImageFile(file);
+      if (!validation.isValid) {
+        const activeUser = db.getCurrentUser();
+        await db.logSecurityThreat({
+          userId: activeUser?.id || "unknown",
+          userEmail: (activeUser as any)?.email || "unknown",
+          userRole: (activeUser as any)?.actualRole || activeUser?.role || "unknown",
+          userSite: activeUser?.site || "unknown",
+          threatType: validation.threatType || "MALICIOUS_FILE_UPLOAD",
+          field: "anomalies_photo_upload",
+          rawValue: `Nom: ${file.name}, MIME: ${file.type}, Taille: ${file.size}`,
+          sanitizedValue: "BLOCKED",
+          blocked: true,
+          severity: "HIGH",
+          deviceInfo: navigator.userAgent
+        });
+        window.dispatchEvent(new CustomEvent("security-alert", { detail: validation.error || "Fichier malveillant ou non autorisé." }));
+        return;
+      }
+
       const reader = new FileReader();
       reader.onloadend = () => {
         const rawResult = reader.result as string;

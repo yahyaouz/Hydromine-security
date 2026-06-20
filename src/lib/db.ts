@@ -110,6 +110,15 @@ class DB {
     const email = firebaseUser.email || '';
     
     try {
+      // Security Ban Check
+      const banId = email.trim().toLowerCase().replace(/[^a-z0-9]/g, '_');
+      const banRef = doc(firestore, 'banned_users', banId);
+      const banSnap = await getDoc(banRef);
+      if (banSnap.exists()) {
+        await auth.signOut();
+        throw new Error("Accès refusé. Votre compte a été banni. Raison: " + (banSnap.data().reason || "Non spécifiée"));
+      }
+
       const accountRef = doc(firestore, 'accounts', uid);
       console.log(`=== DIAGNOSTIC === syncAndOnboardUser - Tentative de lecture du document: accounts/${uid}`);
       const docSnap = await getDoc(accountRef);
@@ -177,6 +186,51 @@ class DB {
       } catch (err) {
         console.error(`=== DIAGNOSTIC === logAuditEvent - Échec de lecture de accounts/${user.uid} pour le rôle:`, err);
       }
+
+      // Session tracking
+      let localSessionId = sessionStorage.getItem("hydromines_sec_session_id");
+      if (!localSessionId) {
+        localSessionId = crypto.randomUUID();
+        sessionStorage.setItem("hydromines_sec_session_id", localSessionId);
+      }
+
+      // Suspicious activity checks
+      let suspiciousAlert: "NONE" | "LOW" | "MEDIUM" | "HIGH" = "NONE";
+      let suspicionReason = "";
+      
+      try {
+        const localTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        if (localTimezone && !localTimezone.includes("Africa") && !localTimezone.includes("Europe")) {
+          suspiciousAlert = "LOW";
+          suspicionReason = "Fuseau horaire inhabituel : " + localTimezone;
+        }
+      } catch (err) {}
+
+      // Connection limit logins
+      try {
+        let loginTimestamps: number[] = [];
+        const stored = localStorage.getItem("hydromines_sec_logins");
+        if (stored) {
+          loginTimestamps = JSON.parse(stored);
+        }
+        const nowMs = Date.now();
+        loginTimestamps = loginTimestamps.filter(t => nowMs - t < 5 * 60 * 1000); // 5 min window
+        loginTimestamps.push(nowMs);
+        localStorage.setItem("hydromines_sec_logins", JSON.stringify(loginTimestamps));
+
+        if (action === "CONNEXION" && loginTimestamps.length > 3) {
+          suspiciousAlert = "HIGH";
+          suspicionReason = "Tentatives de connexions multiples (>3 en 5 min)";
+        }
+      } catch (err) {}
+
+      // Connection type check (avoid Safari/Firefox crash)
+      let effectiveType = "unknown";
+      try {
+        if (navigator && 'connection' in navigator) {
+          effectiveType = (navigator as any).connection?.effectiveType || "unknown";
+        }
+      } catch (err) {}
       
       const auditLog = {
         id: crypto.randomUUID(),
@@ -186,7 +240,18 @@ class DB {
         action: action,
         timestamp: new Date().toISOString(),
         site: 'TOUS',
-        deviceInfo: navigator.userAgent
+        deviceInfo: navigator.userAgent,
+        
+        // Enriched info
+        screenResolution: `${window.screen.width}x${window.screen.height}`,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "unknown",
+        language: navigator.language || "unknown",
+        platform: navigator.platform || "unknown",
+        cookiesEnabled: navigator.cookieEnabled || false,
+        connectionType: effectiveType,
+        sessionId: localSessionId,
+        suspiciousAlert,
+        suspicionReason
       };
       
       console.log(`=== DIAGNOSTIC === logAuditEvent - Tentative de création du document d'audit: auditLogs/${auditLog.id}`);
@@ -1608,6 +1673,196 @@ class DB {
     });
     return unsubscribe;
   }
+
+  // --- CYBERSECURITY MODULES ---
+  async logSecurityThreat(threat: Omit<SecurityThreat, 'id' | 'timestamp'>): Promise<void> {
+    try {
+      const colRef = collection(firestore, "security_threats");
+      const docRef = doc(colRef);
+      const threatData: SecurityThreat = {
+        ...threat,
+        id: docRef.id,
+        timestamp: new Date().toISOString()
+      };
+      await setDoc(docRef, threatData);
+      
+      // local cache
+      const existing = this.get<SecurityThreat>('security_threats') || [];
+      this.save('security_threats', [threatData, ...existing]);
+    } catch (e: any) {
+      handleFirestoreError(e, OperationType.WRITE, "security_threats");
+      throw e;
+    }
+  }
+
+  getSecurityThreats(): SecurityThreat[] {
+    const all = this.get<SecurityThreat>('security_threats') || [];
+    return [...all].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+  }
+
+  onSecurityThreatsChange(callback: () => void): () => void {
+    const q = collection(firestore, 'security_threats');
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const list: SecurityThreat[] = [];
+      snapshot.forEach((docSnap) => {
+        list.push({ id: docSnap.id, ...docSnap.data() } as SecurityThreat);
+      });
+      this.save('security_threats', list);
+      callback();
+    }, (error) => {
+      console.error("Error syncing security_threats:", error);
+    });
+    return unsubscribe;
+  }
+
+  // --- BANNED USERS ---
+  getBannedUsers(): BannedUser[] {
+    const all = this.get<BannedUser>('banned_users') || [];
+    return [...all].sort((a, b) => new Date(b.bannedAt).getTime() - new Date(a.bannedAt).getTime());
+  }
+
+  async rawBanEmail(email: string, reason: string, bannedBy: string, permanent: boolean, uid?: string): Promise<void> {
+    try {
+      const colRef = collection(firestore, 'banned_users');
+      const docId = email.trim().toLowerCase().replace(/[^a-z0-9]/g, '_');
+      const docRef = doc(colRef, docId);
+      const bannedData: BannedUser = {
+        id: docId,
+        uid: uid || "",
+        email: email.trim().toLowerCase(),
+        reason,
+        bannedAt: new Date().toISOString(),
+        bannedBy,
+        permanent
+      };
+      await setDoc(docRef, bannedData);
+      
+      const existing = this.getBannedUsers();
+      this.save('banned_users', [bannedData, ...existing.filter(u => u.email !== email.trim().toLowerCase())]);
+    } catch (e: any) {
+      handleFirestoreError(e, OperationType.WRITE, 'banned_users');
+      throw e;
+    }
+  }
+
+  async rawUnbanEmail(email: string): Promise<void> {
+    const docId = email.trim().toLowerCase().replace(/[^a-z0-9]/g, '_');
+    try {
+      const docRef = doc(firestore, 'banned_users', docId);
+      await deleteDoc(docRef);
+      
+      const existing = this.getBannedUsers();
+      this.save('banned_users', existing.filter(u => u.email !== email.trim().toLowerCase()));
+    } catch (e: any) {
+      handleFirestoreError(e, OperationType.DELETE, `banned_users/${docId}`);
+      throw e;
+    }
+  }
+
+  onBannedUsersChange(callback: () => void): () => void {
+    const q = collection(firestore, 'banned_users');
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const list: BannedUser[] = [];
+      snapshot.forEach((docSnap) => {
+        list.push({ id: docSnap.id, ...docSnap.data() } as BannedUser);
+      });
+      this.save('banned_users', list);
+      callback();
+    }, (error) => {
+      console.error("Error syncing banned_users:", error);
+    });
+    return unsubscribe;
+  }
+
+  getSecurityStats(): {
+    totalThreats: number;
+    last24h: number;
+    criticalThreats: number;
+    topThreatType: string;
+    topTargetedField: string;
+  } {
+    const threats = this.getSecurityThreats();
+    const now = new Date();
+    const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    
+    let last24hCount = 0;
+    let criticalCount = 0;
+    const typeCounts: { [key: string]: number } = {};
+    const fieldCounts: { [key: string]: number } = {};
+    
+    threats.forEach(t => {
+      if (t.timestamp) {
+        const tDate = new Date(t.timestamp);
+        if (tDate >= oneDayAgo) {
+          last24hCount++;
+        }
+      }
+      
+      if (t.severity === 'CRITICAL' || t.severity === 'HIGH') {
+        criticalCount++;
+      }
+      
+      if (t.threatType) {
+        typeCounts[t.threatType] = (typeCounts[t.threatType] || 0) + 1;
+      }
+      
+      if (t.field) {
+        fieldCounts[t.field] = (fieldCounts[t.field] || 0) + 1;
+      }
+    });
+    
+    let topThreatType = "Aucune";
+    let maxTypeCount = 0;
+    Object.entries(typeCounts).forEach(([type, count]) => {
+      if (count > maxTypeCount) {
+        maxTypeCount = count;
+        topThreatType = type;
+      }
+    });
+    
+    let topTargetedField = "Aucun";
+    let maxFieldCount = 0;
+    Object.entries(fieldCounts).forEach(([field, count]) => {
+      if (count > maxFieldCount) {
+        maxFieldCount = count;
+        topTargetedField = field;
+      }
+    });
+    
+    return {
+      totalThreats: threats.length,
+      last24h: last24hCount,
+      criticalThreats: criticalCount,
+      topThreatType,
+      topTargetedField
+    };
+  }
+}
+
+export interface SecurityThreat {
+  id: string;
+  timestamp: string;
+  userId: string;
+  userEmail: string;
+  userRole: string;
+  userSite: string;
+  deviceInfo: string;
+  threatType: string;
+  field: string;
+  rawValue: string;
+  sanitizedValue: string;
+  blocked: boolean;
+  severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+}
+
+export interface BannedUser {
+  id: string;
+  uid?: string;
+  email: string;
+  reason: string;
+  bannedAt: string;
+  bannedBy: string;
+  permanent: boolean;
 }
 
 export const db = new DB();
