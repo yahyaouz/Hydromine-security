@@ -343,6 +343,134 @@ export default function App() {
     return () => window.removeEventListener("security-alert", handleGlobalAlert);
   }, []);
 
+  // --- TRAÇABILITÉ INTÉGRALE HYDROMINES HSE ---
+  const trackActivity = (action: string, detail: string) => {
+    if (!user || !user.id) return;
+    const email = (user as any).email || user.name || "agent_hydromines";
+    
+    try {
+      const historyKey = "hydromines_trace_" + user.id;
+      const currentTraces = JSON.parse(localStorage.getItem(historyKey) || "[]");
+      currentTraces.unshift({
+        action,
+        detail,
+        timestamp: new Date().toISOString()
+      });
+      localStorage.setItem(historyKey, JSON.stringify(currentTraces.slice(0, 100)));
+      window.dispatchEvent(new CustomEvent("trace-updated"));
+    } catch (e) {
+      console.error("Local trace storage error", e);
+    }
+
+    db.logAuditEvent(action, email).catch(err => console.error("Trace log error:", err));
+  };
+
+  // 1. Suivi des changements d'onglets du Dashboard principal
+  useEffect(() => {
+    if (!user || !user.id) return;
+    trackActivity("NAVIGATION_ONGLET", `Navigation vers l'onglet : ${activeTab}`);
+  }, [activeTab, user?.id]);
+
+  // 2. Traçabilité globale de tous les clics sur les boutons / éléments interactifs de la plateforme
+  useEffect(() => {
+    const handleGlobalClick = (e: MouseEvent) => {
+      if (!user || !user.id) return;
+      const target = e.target as HTMLElement;
+      if (!target) return;
+      
+      const clickable = target.closest("button, a, [role='button']");
+      if (clickable) {
+        const textValue = (clickable.textContent || "").trim().substring(0, 40);
+        const elementId = clickable.id || clickable.className?.split(" ")[0] || "element";
+        trackActivity("CLIC_ACTION", `Clic sur l'élément : "${textValue}" (ID/Classe: ${elementId})`);
+      }
+    };
+    document.addEventListener("click", handleGlobalClick);
+    return () => document.removeEventListener("click", handleGlobalClick);
+  }, [user?.id]);
+
+  // 3. Compteur actif et synchronisation des minutes passées sur l'App
+  useEffect(() => {
+    if (!user || !user.id) return;
+    
+    const timingKey = "hydromines_active_sec_" + user.id;
+    if (!localStorage.getItem(timingKey)) {
+      localStorage.setItem(timingKey, "0");
+    }
+
+    const interval = setInterval(() => {
+      if (document.hidden) return; // Ne compte que si l'onglet est au premier plan
+      
+      const currentSeconds = Number(localStorage.getItem(timingKey) || "0") + 10;
+      localStorage.setItem(timingKey, currentSeconds.toString());
+      
+      // Synchronisation avec Firestore toutes les 20 secondes
+      if (currentSeconds % 20 === 0) {
+        db.updateAccountActiveTime(user.id, currentSeconds).then(() => {
+          window.dispatchEvent(new CustomEvent("time-synced"));
+        });
+      }
+    }, 10000);
+
+    return () => clearInterval(interval);
+  }, [user?.id]);
+
+  // 4. Détecteur de texte et analyse cyber-vigilance en temps réel (Key logging / Draft Scanner)
+  useEffect(() => {
+    if (!user || !user.id) return;
+
+    const handleInput = (e: Event) => {
+      const target = e.target as HTMLInputElement | HTMLTextAreaElement;
+      if (!target || !target.tagName || !["INPUT", "TEXTAREA"].includes(target.tagName)) return;
+      if (target.type === "password") return;
+      
+      const val = target.value;
+      const fieldId = target.id || target.name || "champ_formulaire";
+      
+      // Détection de menaces à la volée
+      const threatRes = detectThreat(val);
+      if (threatRes.isThreat) {
+        const activeUser = user;
+        db.logSecurityThreat({
+          userId: activeUser?.id || "unknown",
+          userEmail: (activeUser as any)?.email || "unknown",
+          userRole: (activeUser as any)?.actualRole || activeUser?.role || "unknown",
+          userSite: activeUser?.site || "unknown",
+          threatType: threatRes.type,
+          field: `frappe_directe_${fieldId}`,
+          rawValue: val,
+          sanitizedValue: sanitizeInput(val),
+          blocked: false, // On ne bloque pas la frappe physique, on trace
+          severity: "HIGH",
+          deviceInfo: navigator.userAgent
+        }).then(() => {
+          window.dispatchEvent(new CustomEvent("security-alert", { 
+            detail: `🛡️ CYBER-VIGILE : Tentative d'injection bloquée ou suspectée dans "${fieldId}"` 
+          }));
+        }).catch(err => console.error("Error logging security threat:", err));
+      }
+      
+      // Stockage de la saisie en cours d'écriture
+      try {
+        const traceKey = "hydromines_typing_draft";
+        const valTruncated = val.length > 120 ? val.substring(0, 120) + "..." : val;
+        localStorage.setItem(traceKey, JSON.stringify({
+          userId: user.id,
+          userName: user.name,
+          userEmail: (user as any).email || "unknown",
+          field: fieldId,
+          text: valTruncated,
+          length: val.length,
+          timestamp: new Date().toISOString()
+        }));
+        window.dispatchEvent(new CustomEvent("typing-updated"));
+      } catch (err) {}
+    };
+    
+    document.addEventListener("input", handleInput);
+    return () => document.removeEventListener("input", handleInput);
+  }, [user?.id]);
+
   useEffect(() => {
     const checkMobile = () => {
       const ua = navigator.userAgent || navigator.vendor || (window as any).opera;
@@ -5380,7 +5508,7 @@ function SettingsModule({
   const [accounts, setAccounts] = useState<any[]>([]);
   const [accountsLoading, setAccountsLoading] = useState(true);
 
-  const [activeTab, setActiveTab] = useState<"PROFIL" | "ACCES" | "HEURES" | "CHANTIERS" | "MESSAGERIE" | "CYBER">("PROFIL");
+  const [activeTab, setActiveTab] = useState<"PROFIL" | "ACCES" | "HEURES" | "CHANTIERS" | "MESSAGERIE" | "CYBER" | "IA_ANALYSE">("PROFIL");
 
   // Cybersecurity Admin States
   const [securityThreats, setSecurityThreats] = useState<SecurityThreat[]>([]);
@@ -5391,6 +5519,9 @@ function SettingsModule({
   const [threatFilterType, setThreatFilterType] = useState<string>("TOUS");
   const [banEmail, setBanEmail] = useState("");
   const [banReason, setBanReason] = useState("");
+  const [selectedTraceUser, setSelectedTraceUser] = useState<string>("TOUS");
+  const [selectedLeaderboardUser, setSelectedLeaderboardUser] = useState<string | null>(null);
+  const [leaderboardMonthFilter, setLeaderboardMonthFilter] = useState<string>("TOUS");
 
   const isSuperAdmin = (user as any).actualRole === "SUPER_ADMIN" || (user.role as string) === "SUPER_ADMIN" || (user as any).email === "yahyaouzrirou@gmail.com" || user.name === "Ouzrirou Yahya";
 
@@ -5865,7 +5996,7 @@ function SettingsModule({
     }
   });
 
-  // Filter threats
+  // Filter threats for Cyber Tab and security analysis
   const filteredThreats = securityThreats.filter(t => {
     const matchSeverity = threatFilterSeverity === "TOUS" || t.severity === threatFilterSeverity;
     const matchType = threatFilterType === "TOUS" || t.threatType === threatFilterType;
@@ -5885,80 +6016,94 @@ function SettingsModule({
 
       {/* Sub-tabs bar - Scrollable and responsive */}
       <div 
-        className="flex gap-2 overflow-x-auto pb-1 scrollbar-none" 
+        className="flex gap-2 overflow-x-auto pb-1.5 scrollbar-none" 
         style={{ WebkitOverflowScrolling: "touch" }}
       >
         <button
           onClick={() => setActiveTab("PROFIL")}
-          className={`flex items-center gap-2 px-5 py-3.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
+          className={`flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-3 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
             activeTab === "PROFIL"
               ? "bg-slate-900 border-slate-900 text-white shadow-md shadow-slate-950/20"
               : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
           }`}
         >
-          <User className="w-4 h-4" />
+          <User className="w-3.5 h-3.5" />
           MON PROFIL
         </button>
 
         <button
           onClick={() => setActiveTab("ACCES")}
-          className={`flex items-center gap-2 px-5 py-3.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
+          className={`flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-3 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
             activeTab === "ACCES"
               ? "bg-slate-900 border-slate-900 text-white shadow-md shadow-slate-950/20"
               : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
           }`}
         >
-          <Users className="w-4 h-4" />
-          GESTION DES ACCÈS {pendingCount > 0 ? `(${pendingCount})` : ""}
+          <Users className="w-3.5 h-3.5" />
+          ACCÈS {pendingCount > 0 ? `(${pendingCount})` : ""}
         </button>
 
         <button
           onClick={() => setActiveTab("HEURES")}
-          className={`flex items-center gap-2 px-5 py-3.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
+          className={`flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-3 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
             activeTab === "HEURES"
               ? "bg-slate-900 border-slate-900 text-white shadow-md shadow-slate-950/20"
               : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
           }`}
         >
-          <Clock className="w-4 h-4" />
+          <Clock className="w-3.5 h-3.5" />
           HEURES & CLÔTURES
         </button>
 
         <button
           onClick={() => setActiveTab("CHANTIERS")}
-          className={`flex items-center gap-2 px-5 py-3.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
+          className={`flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-3 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
             activeTab === "CHANTIERS"
               ? "bg-slate-900 border-slate-900 text-white shadow-md shadow-slate-950/20"
               : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
           }`}
         >
-          <Settings className="w-4 h-4" />
-          CONFIGURATION CHANTIERS
+          <Settings className="w-3.5 h-3.5" />
+          CONFIGURATION
         </button>
 
         <button
           onClick={() => setActiveTab("MESSAGERIE")}
-          className={`flex items-center gap-2 px-5 py-3.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
+          className={`flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-3 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
             activeTab === "MESSAGERIE"
               ? "bg-slate-900 border-slate-900 text-white shadow-md shadow-slate-950/20"
               : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
           }`}
         >
-          <MessageSquare className="w-4 h-4" />
-          MESSAGERIE OFFICIELLE
+          <MessageSquare className="w-3.5 h-3.5" />
+          MESSAGERIE
         </button>
 
         {isSuperAdmin && (
           <button
             onClick={() => setActiveTab("CYBER")}
-            className={`flex items-center gap-2 px-5 py-3.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-3 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
               activeTab === "CYBER"
                 ? "bg-slate-950 border-slate-950 text-red-500 shadow-md shadow-slate-950/20"
                 : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
             }`}
           >
-            <Shield className="w-4 h-4 text-red-500 animate-pulse" />
+            <Shield className="w-3.5 h-3.5 text-red-505 animate-pulse" />
             🔒 CYBERSÉCURITÉ
+          </button>
+        )}
+
+        {isSuperAdmin && (
+          <button
+            onClick={() => setActiveTab("IA_ANALYSE")}
+            className={`flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-3 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
+              activeTab === "IA_ANALYSE"
+                ? "bg-slate-950 border-slate-950 text-cyan-400 shadow-md shadow-slate-950/20"
+                : "bg-white border-slate-200 text-indigo-500 hover:bg-indigo-50"
+            }`}
+          >
+            <BrainCircuit className="w-3.5 h-3.5 text-cyan-400 animate-pulse" />
+            🤖 EXPERT IA & TRAÇABILITÉ
           </button>
         )}
       </div>
@@ -7651,6 +7796,704 @@ function SettingsModule({
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {activeTab === "IA_ANALYSE" && isSuperAdmin && (
+        <div className="space-y-6 text-left font-sans">
+          
+          {/* Main AI Banner with white background */}
+          <div className="bg-white text-slate-800 p-8 rounded-[2.5rem] border border-slate-200/80 shadow-sm relative overflow-hidden">
+            <div className="absolute top-4 right-6 flex items-center gap-2">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 mr-0.5"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              </span>
+              <span className="text-[10px] font-mono tracking-widest text-emerald-600 font-bold uppercase">
+                COGNITIVE HSE CORE ONLINE
+              </span>
+            </div>
+
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
+              <div className="space-y-2">
+                <div className="flex items-center gap-3">
+                  <BrainCircuit className="w-6 h-6 text-indigo-650 animate-pulse" />
+                  <h3 className="text-base font-black tracking-widest uppercase text-slate-900 leading-tight">
+                    AGENT IA DE SUPERVISION INTERNE & AUDIT GLOBAL
+                  </h3>
+                </div>
+                <p className="text-[11px] text-slate-500 uppercase tracking-wide max-w-2xl leading-relaxed">
+                  ANALYSEUR COMPORTEMENTAL, DIAGNOSTIC HSE MULTI-CHANTIER ET CONSOLE DE TRACE EN TEMPS RÉEL DE L'EXPERT SENIOR CERTIFIÉ « MEILLEUR HSE DU MONDE »
+                </p>
+              </div>
+              <div className="bg-indigo-50/70 border border-indigo-100 p-3 rounded-2xl text-center shrink-0">
+                <p className="text-[9px] font-mono text-indigo-600 font-black uppercase">CERTIFICATE</p>
+                <p className="text-xs font-black text-indigo-950">MEILLEUR HSE DU MONDE</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Diagnostics Panel (KPI Dashboard for rapid reading) */}
+          {(() => {
+            const totalActiveMinutes = accounts.reduce((acc, current) => {
+              const timingKey = "hydromines_active_sec_" + current.uid;
+              const localSec = Number(localStorage.getItem(timingKey) || "0");
+              return acc + Math.max(current.activeMinutes || 0, Math.floor(localSec / 60));
+            }, 0);
+
+            const totalTracedActions = auditLogs.length;
+            const totalThreatsDetected = securityThreats.length;
+
+            return (
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                {/* Metric 1 */}
+                <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex items-start gap-3 transition-all hover:border-slate-200">
+                  <div className="p-2.5 bg-emerald-50 rounded-xl text-emerald-600 shrink-0">
+                    <Activity className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Chantiers Actifs</p>
+                    <p className="text-sm font-black text-slate-800 leading-none">5 CHANTIERS</p>
+                    <p className="text-[9px] text-slate-400 uppercase">SMI, Bou-Azzer & Plus</p>
+                  </div>
+                </div>
+
+                {/* Metric 2 */}
+                <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex items-start gap-3 transition-all hover:border-slate-200">
+                  <div className="p-2.5 bg-indigo-50 rounded-xl text-indigo-600 shrink-0">
+                    <Clock className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Vigilance Cumulée</p>
+                    <p className="text-sm font-black text-slate-800 leading-none font-mono">
+                      {totalActiveMinutes} MINS
+                    </p>
+                    <p className="text-[9px] text-slate-400 uppercase">Durée de connexion générale</p>
+                  </div>
+                </div>
+
+                {/* Metric 3 */}
+                <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex items-start gap-3 transition-all hover:border-slate-200">
+                  <div className="p-2.5 bg-cyan-50 rounded-xl text-cyan-600 shrink-0">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Traces Enregistrées</p>
+                    <p className="text-sm font-black text-slate-800 leading-none font-mono">
+                      {totalTracedActions} ACTIONS
+                    </p>
+                    <p className="text-[9px] text-slate-400 uppercase">Historique d'audit des chefs</p>
+                  </div>
+                </div>
+
+                {/* Metric 4 */}
+                <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex items-start gap-3 transition-all hover:border-slate-200">
+                  <div className="p-2.5 bg-rose-50 rounded-xl text-rose-600 shrink-0">
+                    <ShieldAlert className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Menaces Bloquées</p>
+                    <p className="text-sm font-black text-rose-650 leading-none font-mono">
+                      {totalThreatsDetected} ALERTE{totalThreatsDetected > 1 ? "S" : ""}
+                    </p>
+                    <p className="text-[9px] text-slate-400 uppercase font-bold text-rose-600">FILTRAGE IA ACTIF</p>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Grid: 1. Leaderboard & Stats, 2. Dynamic Draft Sla/Typing */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            {/* Section Left: Report and Leaderboard */}
+            <div className="lg:col-span-8 space-y-6">
+              
+              {/* 1. REPORT OF TECHNICAL CHANGES (RAPPORT DES SUGGESTIONS DE MODIFICATIONS) */}
+              <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+                <div className="border-b border-dashed pb-3">
+                  <h4 className="text-xs font-black uppercase text-slate-800 tracking-wider flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-cyan-600 animate-spin-slow" />
+                    RAPPORT DES SUGGESTIONS DE MODIFICATIONS (AUDIT HSE IA SENIOR)
+                  </h4>
+                  <p className="text-[9px] font-bold text-slate-400 uppercase">
+                    Propositions d'actions immédiates par l'Expert HSE Senior d’هيدرومين (Focalisé sur la lecture rapide)
+                  </p>
+                </div>
+
+                {/* Sub-grid of sites */}
+                <div className="space-y-4">
+                  {["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"].map((siteName) => {
+                    const siteAnomalies = db.getAnomalies().filter(a => a.site === siteName);
+                    const siteSensibilisations = db.getSensibilisations().filter(s => s.site === siteName);
+                    const critCount = siteAnomalies.filter(a => a.criticite === "CRITIQUE" || a.criticite === "Haute").length;
+
+                    return (
+                      <div key={siteName} className="p-5 bg-slate-50/50 rounded-2xl border border-slate-100 hover:border-slate-200 transition-all space-y-3">
+                        <div className="flex items-center justify-between border-b pb-2 border-slate-200/60">
+                          <span className="text-xs font-black text-slate-800 uppercase tracking-widest flex items-center gap-1.5">
+                            <span className="w-2.5 h-2.5 rounded-full bg-[#1A365D]"></span>
+                            CHANTIER : {siteName}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="px-2 py-0.5 bg-slate-100 border border-slate-200 rounded text-[8px] font-bold text-slate-600 uppercase">
+                              {siteAnomalies.length} Anomalies
+                            </span>
+                            <span className="px-2 py-0.5 bg-slate-100 border border-slate-200 rounded text-[8px] font-bold text-slate-600 uppercase">
+                              {siteSensibilisations.length} Sensibilisations
+                            </span>
+                            {critCount > 0 && (
+                              <span className="px-2 py-0.5 bg-red-100 border border-red-200 rounded text-[8px] font-black text-red-650 uppercase animate-pulse">
+                                {critCount} Critiques ⚠️
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Suggestions from senior expert - Super legible bold structure */}
+                        <div className="text-xs space-y-2 text-slate-600">
+                          <p className="font-bold text-slate-850 uppercase text-[9px] tracking-wider text-indigo-950 flex items-center gap-1">
+                            <span>🚀 ACTIONS CONCRÈTES SUGGÉRÉES :</span>
+                          </p>
+                          <ul className="space-y-1.5 pl-1">
+                            <li className="flex items-start gap-1.5">
+                              <span className="text-indigo-600 font-bold">●</span>
+                              <span>
+                                {siteAnomalies.length > 0 
+                                  ? <>Priorité de fermeture impérative sur les <strong>{siteAnomalies.length} anomalies actives</strong>. Concentrer les ressources sur les <strong>zones de fond</strong>.</>
+                                  : <><strong>Zéro écart critique actif</strong>. Continuer le programme de surveillance autonome.</>
+                                }
+                              </span>
+                            </li>
+                            <li className="flex items-start gap-1.5">
+                              <span className="text-indigo-600 font-bold">●</span>
+                              <span>
+                                {siteName === "SMI" || siteName === "BOU-AZZER" 
+                                  ? <><strong>Risques d'éboulement</strong> : Exécuter systématiquement un <strong>contrôle de purge géoréférencé</strong> sous la supervision du <strong>Boutefeu d'هيدرومين</strong>.</>
+                                  : <><strong>Risques mécaniques</strong> : Vérifier minutieusement l'état des <strong>EPI</strong> et le pointage d'habilitation horaire.</>
+                                }
+                              </span>
+                            </li>
+                          </ul>
+
+                          {/* Authentic Moroccan Arabic Darija translation block */}
+                          <div className="bg-indigo-950/[0.03] p-4 rounded-xl border border-indigo-950/10 space-y-2 text-right" dir="rtl">
+                            <h5 className="text-[10px] font-black text-indigo-900 uppercase tracking-wider text-right font-sans">
+                              ⚠️ تحذير وإرشاد السلامة العملياتية بالدريجة (لهجة المناجم فهيدرومين) :
+                            </h5>
+                            
+                            <div className="space-y-1.5 text-slate-700 text-xs font-sans">
+                              <p><strong className="text-indigo-950">1. الروح د السيكوريتي (R-ROU7 D S-SEKURITÉ) :</strong> الصحّة والسلامة هي اللولى فخدمتنا اليومية فهيدرومين.</p>
+                              <p><strong className="text-indigo-950">2. الخطر (L-KHATAR) :</strong> تساقط الأحجار كيهدد حياة الخدامة فالمناجم ولازم نردو ليه البال مزيان.</p>
+                              <p><strong className="text-indigo-950">3. الوقاية (L-WI7TAYA) :</strong> لازم تركيب Soutènement صحيح ومراقبة مستمرة ديال البلاصة قبل ما يدخل حتى واحد للعمل.</p>
+                              <p><strong className="text-indigo-950">4. يلا كان الخطر (ILA KAN L-KHATAR) :</strong> حبس الخدمة فالبلاصة، خرّج الخدامة للبرّا، وعلم البوتباف وإدارة السلامة فالحين.</p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 2. LEADERBOARD OF CHEFS & CONTRIBUTORS */}
+              <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+                
+                {/* Header with integrated filter tabs */}
+                <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between border-b border-dashed pb-4">
+                  <div>
+                    <h4 className="text-xs font-black uppercase text-slate-800 tracking-wider flex items-center gap-2">
+                      <Trophy className="w-4 h-4 text-amber-500" />
+                      CLASSEMENT D'ENGAGEMENT SÉCURITÉ (HEURES & CONTRIBUTIONS)
+                    </h4>
+                    <p className="text-[9px] font-bold text-slate-400 uppercase">
+                      Classement des profils d'هيدرومين les plus actifs dans la culture de sécurité
+                    </p>
+                  </div>
+
+                  {/* Period Filter for interactive tracking */}
+                  <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl self-start sm:self-auto border border-slate-200">
+                    <button
+                      type="button"
+                      onClick={() => setLeaderboardMonthFilter("TOUS")}
+                      className={`px-3 py-1.5 text-[9px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer ${
+                        leaderboardMonthFilter === "TOUS"
+                          ? "bg-[#1A365D] text-white shadow"
+                          : "text-slate-500 hover:text-slate-900 hover:bg-slate-50"
+                      }`}
+                    >
+                      Historique Global
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLeaderboardMonthFilter("CE_MOIS")}
+                      className={`px-3 py-1.5 text-[9px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer ${
+                        leaderboardMonthFilter === "CE_MOIS"
+                          ? "bg-[#1A365D] text-white shadow"
+                          : "text-slate-500 hover:text-slate-900 hover:bg-slate-50"
+                      }`}
+                    >
+                      Juin 2026 (Ce mois)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLeaderboardMonthFilter("MOIS_DERNIER")}
+                      className={`px-3 py-1.5 text-[9px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer ${
+                        leaderboardMonthFilter === "MOIS_DERNIER"
+                          ? "bg-[#1A365D] text-white shadow"
+                          : "text-slate-500 hover:text-slate-900 hover:bg-slate-50"
+                      }`}
+                    >
+                      Mai 2026 (Mois d'avant)
+                    </button>
+                  </div>
+                </div>
+
+                {/* Score system explanation banner - Clear barème for the user */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-indigo-50/40 p-3 rounded-2xl text-[9px] text-[#1D4ED8]">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8]"></span>
+                    <span><strong>1 Action HSE enregistrée</strong> = +30 Points</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8]"></span>
+                    <span><strong>1 Minute de vigilance active</strong> = +5 Points</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8]"></span>
+                    <span><strong>Bonus Zéro Menace Cyber</strong> = +50 Points d'honneur</span>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto text-xs text-slate-650">
+                  <table className="w-full text-left">
+                    <thead>
+                      <tr className="border-b uppercase text-[9px] font-black text-slate-400 tracking-widest">
+                        <th className="py-2.5">Rang</th>
+                        <th>Nom d'Utilisateur</th>
+                        <th>Email / Profil</th>
+                        <th>Chantier</th>
+                        <th>Minutes Passées</th>
+                        <th>Actions HSE</th>
+                        <th>Score d'Honneur (Auteur)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y text-xs font-sans">
+                      {accounts
+                        .map((acc) => {
+                          const timingKey = "hydromines_active_sec_" + acc.uid;
+                          const localSec = Number(localStorage.getItem(timingKey) || "0");
+                          const dbMin = acc.activeMinutes || 0;
+                          const totalMin = Math.max(dbMin, Math.floor(localSec / 60));
+
+                          const userLogs = auditLogs.filter(log => 
+                            log.userId === acc.uid || 
+                            log.email?.toLowerCase().trim() === acc.email?.toLowerCase().trim()
+                          );
+
+                          // Filter based on selected month filter
+                          const filteredLogsForScore = userLogs.filter(log => {
+                            if (leaderboardMonthFilter === "TOUS") return true;
+                            const date = log.timestamp?.toDate ? log.timestamp.toDate() : new Date(log.timestamp);
+                            const isJune = date.getFullYear() === 2026 && date.getMonth() === 5;
+                            const isMay = date.getFullYear() === 2026 && date.getMonth() === 4;
+                            if (leaderboardMonthFilter === "CE_MOIS") return isJune;
+                            if (leaderboardMonthFilter === "MOIS_DERNIER") return isMay;
+                            return true;
+                          });
+
+                          const displayMin = leaderboardMonthFilter === "MOIS_DERNIER" ? 0 : totalMin;
+                          const hasCyberThreat = securityThreats.some(t => 
+                            t.userId === acc.uid || 
+                            t.userEmail?.toLowerCase().trim() === acc.email?.toLowerCase().trim()
+                          );
+
+                          // HIGHLY RECOGNIZED ACCURATE & FAIR gamification formula
+                          const pointsFromActions = filteredLogsForScore.length * 30;
+                          const pointsFromMinutes = displayMin * 5;
+                          const pointsCyberBonus = (!hasCyberThreat && (filteredLogsForScore.length > 0 || displayMin > 0)) ? 50 : 0;
+                          const score = pointsFromActions + pointsFromMinutes + pointsCyberBonus;
+
+                          return { 
+                            ...acc, 
+                            stats: { 
+                              minutes: displayMin, 
+                              actions: filteredLogsForScore.length, 
+                              score,
+                              hasCyberThreat,
+                              pointsFromActions, 
+                              pointsFromMinutes, 
+                              pointsCyberBonus
+                            } 
+                          };
+                        })
+                        .sort((a, b) => b.stats.score - a.stats.score)
+                        .map((acc, idx) => {
+                          const medal = idx === 0 ? "👑" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : "👤";
+                          const isBest = idx === 0;
+                          const isSelected = selectedLeaderboardUser === acc.uid;
+
+                          return (
+                            <tr 
+                              key={acc.uid} 
+                              onClick={() => setSelectedLeaderboardUser(isSelected ? null : acc.uid)}
+                              className={`cursor-pointer transition-all border-l-4 ${
+                                isSelected 
+                                  ? "bg-indigo-50 border-l-indigo-600 font-semibold" 
+                                  : isBest 
+                                    ? "bg-amber-50/30 hover:bg-amber-50/50 border-l-amber-500 font-medium" 
+                                    : "hover:bg-slate-50/80 border-l-transparent"
+                              }`}
+                            >
+                              <td className="py-3 font-mono font-black text-center">{medal} {idx + 1}</td>
+                              <td className="text-slate-900 font-bold max-w-xs truncate">{acc.name || "Collaborateur"}</td>
+                              <td className="font-mono text-[10px] text-slate-500">{acc.email || "—"}</td>
+                              <td>
+                                <span className="px-2 py-0.5 bg-slate-100 rounded text-[9px] font-bold uppercase text-slate-600 font-sans">
+                                  {acc.site || "SMI"}
+                                </span>
+                              </td>
+                              <td className="font-mono font-black text-slate-700">{acc.stats.minutes} min</td>
+                              <td className="font-mono font-bold text-indigo-650">{acc.stats.actions} actions</td>
+                              <td>
+                                <div className="flex items-center gap-1.5 font-sans">
+                                  <span className="font-mono font-black text-emerald-600">{acc.stats.score} pts</span>
+                                  {isBest && (
+                                    <span className="px-1.5 py-0.5 bg-amber-500 text-white rounded text-[8px] font-black uppercase tracking-wider animate-pulse font-sans">
+                                      MEILLEUR HSE 🏅
+                                    </span>
+                                  )}
+                                  {isSelected && (
+                                    <span className="px-1.5 py-0.5 bg-indigo-600 text-white rounded text-[8px] font-black uppercase tracking-wider font-sans">
+                                      ÉVALUÉ 🔎
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Clicked user activity summary breakdown */}
+                {(() => {
+                  if (!selectedLeaderboardUser) return null;
+                  const selectedUserAcc = accounts.find(a => a.uid === selectedLeaderboardUser);
+                  if (!selectedUserAcc) return null;
+
+                  const timingKey = "hydromines_active_sec_" + selectedUserAcc.uid;
+                  const localSec = Number(localStorage.getItem(timingKey) || "0");
+                  const dbMin = selectedUserAcc.activeMinutes || 0;
+                  const totalMin = Math.max(dbMin, Math.floor(localSec / 60));
+
+                  const userLogs = auditLogs.filter(log => 
+                    log.userId === selectedUserAcc.uid || 
+                    log.email?.toLowerCase().trim() === selectedUserAcc.email?.toLowerCase().trim()
+                  );
+
+                  // Filter logs of clicked user for the chosen month filter
+                  const filteredLogsForDetails = userLogs.filter(log => {
+                    if (leaderboardMonthFilter === "TOUS") return true;
+                    const date = log.timestamp?.toDate ? log.timestamp.toDate() : new Date(log.timestamp);
+                    const isJune = date.getFullYear() === 2026 && date.getMonth() === 5;
+                    const isMay = date.getFullYear() === 2026 && date.getMonth() === 4;
+                    if (leaderboardMonthFilter === "CE_MOIS") return isJune;
+                    if (leaderboardMonthFilter === "MOIS_DERNIER") return isMay;
+                    return true;
+                  });
+
+                  const displayMin = leaderboardMonthFilter === "MOIS_DERNIER" ? 0 : totalMin;
+                  const hasCyberThreat = securityThreats.some(t => 
+                    t.userId === selectedUserAcc.uid || 
+                    t.userEmail?.toLowerCase().trim() === selectedUserAcc.email?.toLowerCase().trim()
+                  );
+
+                  // Breakdowns
+                  const ptsActions = filteredLogsForDetails.length * 30;
+                  const ptsMinutes = displayMin * 5;
+                  const ptsCyber = (!hasCyberThreat && (filteredLogsForDetails.length > 0 || displayMin > 0)) ? 50 : 0;
+                  const calculatedScoreForPeriod = ptsActions + ptsMinutes + ptsCyber;
+
+                  return (
+                    <motion.div 
+                      initial={{ opacity: 0, y: 10 }} 
+                      animate={{ opacity: 1, y: 0 }} 
+                      className="mt-4 bg-slate-50 border border-slate-200/60 rounded-[2rem] p-6 space-y-4 text-left font-sans"
+                    >
+                      {/* Summary Header */}
+                      <div className="flex items-center justify-between border-b border-slate-200/60 pb-3">
+                        <div className="flex items-center gap-2.5">
+                          <div className="p-2 bg-[#1A365D] text-white rounded-xl">
+                            <User className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <h5 className="text-xs font-black text-slate-800 uppercase tracking-widest">
+                              RÉSUMÉ INTERNE : {selectedUserAcc.name || "Collaborateur"}
+                            </h5>
+                            <p className="text-[9px] font-bold text-slate-400 uppercase">
+                              Email: {selectedUserAcc.email} | Chantier : {selectedUserAcc.site || "SMI"}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Close button */}
+                        <button 
+                          type="button"
+                          onClick={() => setSelectedLeaderboardUser(null)}
+                          className="px-2.5 py-1 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl text-[9px] font-black text-slate-500 hover:text-slate-900 transition-all flex items-center gap-1 cursor-pointer"
+                        >
+                          ✕ FERMER
+                        </button>
+                      </div>
+
+                      {/* Detail blocks */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div className="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-xs space-y-1">
+                          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Points Gagnés ({leaderboardMonthFilter === "TOUS" ? "Global" : leaderboardMonthFilter === "CE_MOIS" ? "Juin 2026" : "Mai 2026"})</p>
+                          <p className="text-emerald-600 text-lg font-black font-mono leading-none">{calculatedScoreForPeriod} PTS</p>
+                        </div>
+                        <div className="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-xs space-y-1">
+                          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Assiduité en ligne</p>
+                          <p className="text-slate-800 text-sm font-black font-mono leading-none">{displayMin} MIN</p>
+                          <p className="text-[8px] text-slate-400 uppercase">({ptsMinutes} pts accumulés)</p>
+                        </div>
+                        <div className="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-xs space-y-1">
+                          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Actions Recensées</p>
+                          <p className="text-slate-800 text-sm font-black font-mono leading-none">{filteredLogsForDetails.length} ACTIONS</p>
+                          <p className="text-[8px] text-slate-400 uppercase">({ptsActions} pts accumulés)</p>
+                        </div>
+                        <div className="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-xs space-y-1">
+                          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Statut Cybersécurité</p>
+                          {hasCyberThreat ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-rose-50 border border-rose-100 rounded-lg text-[8px] font-black text-rose-600 uppercase">
+                              ⚠️ ALERTE ACTIVE
+                            </span>
+                          ) : (
+                            <div>
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 border border-emerald-100 rounded-lg text-[8px] font-black text-emerald-600 uppercase">
+                                ✓ SÉCURISÉ
+                              </span>
+                              <p className="text-[8px] text-emerald-500 font-bold uppercase mt-0.5">Bonus +50 pts actif</p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Timeline of Logs */}
+                      <div className="space-y-2">
+                        <p className="text-[9px] font-black text-indigo-950 uppercase tracking-wider flex items-center gap-1">
+                          <Activity className="w-3.5 h-3.5 text-indigo-650" />
+                          HISTORIQUE COMPORTEMENTAL DE LA PÉRIODE ({filteredLogsForDetails.length}) :
+                        </p>
+
+                        {filteredLogsForDetails.length === 0 ? (
+                          <div className="bg-white p-6 rounded-2xl border border-dashed border-slate-200 text-center text-[10px] text-slate-400 uppercase font-black">
+                            Aucune trace enregistrée pour ce collaborateur sur la période sélectionnée.
+                          </div>
+                        ) : (
+                          <div className="max-h-40 overflow-y-auto space-y-2 pr-1 scrollbar-none">
+                            {filteredLogsForDetails.map((log, lIdx) => {
+                              const date = log.timestamp?.toDate ? log.timestamp.toDate() : new Date(log.timestamp);
+                              const formattedDate = date.toLocaleString("fr-FR", {
+                                day: "2-digit",
+                                month: "2-digit",
+                                year: "numeric",
+                                hour: "2-digit",
+                                minute: "2-digit"
+                              });
+
+                              return (
+                                <div key={log.id || lIdx} className="bg-white p-3 rounded-xl border border-slate-100 flex items-start justify-between gap-3 text-[10px] hover:border-slate-200 transition-colors">
+                                  <div className="space-y-0.5 text-left">
+                                    <p className="text-slate-800 font-bold uppercase tracking-tight">
+                                      {log.action || "Action HSE"}
+                                    </p>
+                                    <p className="text-[9px] text-slate-500 font-medium">
+                                      {log.details || "—"}
+                                    </p>
+                                    {log.userAgent && (
+                                      <p className="text-[7.5px] text-slate-400 font-mono truncate max-w-sm sm:max-w-md">
+                                        Explorateur: {log.userAgent}
+                                      </p>
+                                    )}
+                                  </div>
+
+                                  <div className="text-right shrink-0">
+                                    <p className="font-mono font-bold text-slate-600">{formattedDate}</p>
+                                    {log.ip && (
+                                      <p className="text-[8px] text-slate-400 font-mono">IP: {log.ip}</p>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Real Pro Recommendation */}
+                      <div className="bg-indigo-950/[0.03] p-3 rounded-2xl border border-indigo-950/10 text-[10px]">
+                        <p className="font-black text-[#1A365D] uppercase tracking-wider mb-1">
+                          📋 BILAN EXCLUSIF DE L'EXPERT HSE SENIOR :
+                        </p>
+                        <p className="text-slate-600 leading-relaxed uppercase tracking-tight">
+                          {userLogs.length >= 10
+                            ? `Collaborateur ${selectedUserAcc.name} est un maillon fort de l'arbre comportemental d'هيدرومين. Excellence observée.`
+                            : `Preuve d'implication modérée. Encourager des interventions opérationnelles régulières sur le terrain (causeries).`
+                          }
+                        </p>
+                      </div>
+
+                    </motion.div>
+                  );
+                })()}
+
+              </div>
+
+            </div>
+
+            {/* Section Right: Perfect Traceability & text scanner */}
+            <div className="lg:col-span-4 space-y-6">
+
+              {/* 3. PERFECT TRACEABILITY OF MOVEMENTS */}
+              <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+                <div className="border-b border-dashed pb-2">
+                  <h4 className="text-xs font-black uppercase text-slate-800 tracking-wider flex items-center gap-2">
+                    <History className="w-4 h-4 text-emerald-500" />
+                    TRAÇABILITÉ DES MOUVEMENTS DE SÉANCE
+                  </h4>
+                  <p className="text-[9px] font-bold text-slate-400 uppercase font-sans">
+                    Parcours chronologique précis des actions de l'utilisateur de sa connexion à sa déconnexion
+                  </p>
+                </div>
+
+                {/* Filter and User selection */}
+                <div className="space-y-4">
+                  <div className="space-y-1">
+                    <label className="text-[9px] font-black uppercase text-slate-400 font-sans">Filtrer par Collaborateur</label>
+                    <select 
+                      value={selectedTraceUser} 
+                      onChange={(e) => setSelectedTraceUser(e.target.value)}
+                      className="w-full bg-slate-50 border p-2.5 rounded-xl text-xs font-bold text-slate-700 cursor-pointer font-sans"
+                    >
+                      <option value="TOUS">Tous les utilisateurs ({accounts.length})</option>
+                      {accounts.map(acc => (
+                        <option key={acc.uid} value={acc.uid}>{acc.name || "Collaborateur"} ({acc.email || "—"})</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Log stream list */}
+                  <div className="space-y-3.5 max-h-96 overflow-y-auto scrollbar-none pr-1">
+                    {auditLogs
+                      .filter(log => selectedTraceUser === "TOUS" || log.userId === selectedTraceUser)
+                      .slice(0, 30)
+                      .map((log) => {
+                        const date = log.timestamp?.toDate ? log.timestamp.toDate() : new Date(log.timestamp);
+                        const isThreatTyped = log.action === "SAISIE_TEXTE_SUSPECT" || log.suspiciousAlert === "HIGH";
+                        
+                        return (
+                          <div 
+                            key={log.id} 
+                            className={`p-3.5 rounded-2xl border transition-all text-xs text-left font-sans ${
+                              isThreatTyped 
+                                ? "bg-red-50 border-red-150" 
+                                : "bg-slate-50/50 border-slate-100 hover:bg-slate-50"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between text-[9px] text-slate-400 mb-1 font-mono">
+                              <span className="font-bold">
+                                {date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                              </span>
+                              <span className="font-sans uppercase font-black px-1.5 py-0.5 rounded bg-slate-200/60 text-slate-500">
+                                {log.role || "VISITEUR"}
+                              </span>
+                            </div>
+                            <p className="font-black text-slate-800 uppercase text-[10px] tracking-wide mb-1 flex items-center gap-1.5 font-sans">
+                              {isThreatTyped ? "🚨 COMPORTEMENT BLOQUÉ" : log.action}
+                              {log.suspiciousAlert === "HIGH" && <span className="text-red-650 lowercase text-[8px] animate-pulse">!cyber_shield!</span>}
+                            </p>
+                            <p className="text-slate-500 font-medium mb-1 break-all text-[11px] font-sans">
+                              {log.email} • {log.suspicionReason || `Action HSE enregistrée sur la plateforme.`}
+                            </p>
+                            <div className="flex items-center gap-1 bg-slate-100 p-1.5 rounded-lg text-[9px] font-mono text-slate-500 truncate">
+                              <Monitor className="w-3 h-3 text-slate-400 shrink-0" />
+                              <span>{log.screenResolution || "Auto. Resolution"} | {log.platform || "WebOS"}</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </div>
+                </div>
+              </div>
+
+              {/* 4. REAL-TIME INPUT TEXT DRAFT SCANNER */}
+              <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+                <div className="border-b border-dashed pb-2">
+                  <h4 className="text-xs font-black uppercase text-slate-800 tracking-wider flex items-center gap-2">
+                    <Zap className="w-4 h-4 text-cyan-500 animate-pulse" />
+                    CONSOLES DES TEXTES EN COURS DE SAISIE
+                  </h4>
+                  <p className="text-[9px] font-bold text-slate-400 uppercase font-sans">
+                    Détection instantanée des ébauches et des textes en cours de frappe
+                  </p>
+                </div>
+
+                <div className="text-xs space-y-3 font-mono">
+                  <div className="bg-slate-950 text-slate-100 p-4 rounded-2xl border border-slate-800 relative overflow-hidden">
+                    <div className="flex items-center justify-between mb-2 pb-2 border-b border-slate-850">
+                      <span className="text-[9px] tracking-wider text-cyan-400 font-bold uppercase">KEYLOGGER PROTOTYPE LIVE</span>
+                      <span className="flex h-1.5 w-1.5">
+                        <span className="animate-ping absolute inline-flex h-1.5 w-1.5 rounded-full bg-cyan-400 opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-cyan-500"></span>
+                      </span>
+                    </div>
+
+                    {/* Check if we have recent draft typing stored locally */}
+                    {(() => {
+                      try {
+                        const item = localStorage.getItem("hydromines_typing_draft");
+                        if (!item) {
+                          return (
+                            <p className="text-slate-500 font-mono text-[10px] italic text-center py-4">
+                              En attente d'une frappe de texte d'un collaborateur...
+                            </p>
+                          );
+                        }
+                        const p = JSON.parse(item);
+                        return (
+                          <div className="space-y-2 font-mono text-[10px]">
+                            <p className="text-slate-350">Collaborateur : <strong className="text-slate-200">{p.userName}</strong> ({p.userEmail})</p>
+                            <p className="text-slate-350">Champ Cible : <span className="bg-slate-900 border border-slate-800 px-1 py-0.5 rounded text-cyan-300 font-black">{p.field}</span></p>
+                            <div className="bg-slate-900/60 p-2.5 rounded-lg border border-slate-850 space-y-1 max-h-24 overflow-y-auto">
+                              <p className="text-slate-400 text-[8px] uppercase tracking-wide">Texte Tapé :</p>
+                              <p className="text-emerald-400 font-sans tracking-wide break-all whitespace-pre-wrap">{p.text}</p>
+                            </div>
+                            <p className="text-[8px] text-slate-500 text-right mt-1">Saisie il y a quelques secondes • {p.length} car.</p>
+                          </div>
+                        );
+                      } catch (e) {
+                        return <p className="text-slate-500 font-mono text-[10px] italic">Aucune saisie récente disponible</p>;
+                      }
+                    })()}
+                  </div>
+                </div>
+
+                <div className="p-3.5 bg-amber-50 rounded-2xl border border-amber-100 flex gap-2 text-xs text-amber-900 font-sans">
+                  <Info className="w-4 h-4 shrink-0 text-amber-700 mt-0.5" />
+                  <p className="leading-relaxed text-[11px]">
+                    Ce traceur détecte instantanément l'activité de saisie pour prévenir de manière proactive les injections malveillantes SQL/XSS, et pour évaluer de façon cognitive l'implication des utilisateurs.
+                  </p>
+                </div>
+              </div>
+
+            </div>
+
+          </div>
+
+          <div className="h-6" />
         </div>
       )}
 

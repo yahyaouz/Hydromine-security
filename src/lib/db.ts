@@ -1506,6 +1506,20 @@ class DB {
     }
   }
 
+  async updateAccountActiveTime(uid: string, elapsedSeconds: number): Promise<void> {
+    try {
+      const docRef = doc(firestore, "accounts", uid);
+      const activeMinutes = Math.floor(elapsedSeconds / 60);
+      await updateDoc(docRef, { 
+        timeSpentSeconds: elapsedSeconds,
+        activeMinutes: activeMinutes 
+      });
+      console.log(`=== DIAGNOSTIC === Active time synced: ${activeMinutes} minutes (${elapsedSeconds}s) for users/accounts/${uid}`);
+    } catch (e) {
+      console.error(`=== DIAGNOSTIC === Error updating active time:`, e);
+    }
+  }
+
   async approveUser(uid: string): Promise<void> {
     try {
       const accountRef = doc(firestore, 'accounts', uid);
