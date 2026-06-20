@@ -15,14 +15,10 @@ service cloud.firestore {
     function isBootstrappedAdmin() {
       return isSignedIn() && 
              'email' in request.auth.token && 
-             request.auth.token.email.toLowerCase() == 'yahyaouzrirou@gmail.com';
+             request.auth.token.email.lower() == 'yahyaouzrirou@gmail.com';
     }
     
     // Role definitions
-    function isSuperAdmin() { 
-      return isBootstrappedAdmin() || 
-             (isSignedIn() && accountExists(request.auth.uid) && getAccount(request.auth.uid).role == 'SUPER_ADMIN' && getAccount(request.auth.uid).active == true); 
-    }
     function isAdmin() { 
       return isBootstrappedAdmin() || 
              (isSignedIn() && accountExists(request.auth.uid) && (getAccount(request.auth.uid).role == 'ADMIN' || getAccount(request.auth.uid).role == 'SUPER_ADMIN') && getAccount(request.auth.uid).active == true); 
@@ -56,11 +52,16 @@ service cloud.firestore {
     
     // User Accounts Configuration / Roles
     match /accounts/{userId} {
-      allow read: if isSignedIn();
+      allow read: if isSignedIn() && (
+        request.auth.uid == userId ||
+        isAdmin() ||
+        (isHseAgent() && accountExists(request.auth.uid) && 
+         getAccount(request.auth.uid).site == getAccount(userId).site)
+      );
       // Allow user to self-onboard or allow admins to manage cards.
       // Normal users can only set their initial active status to false.
       allow create: if isSignedIn() && (
-        (request.auth.uid == userId && (incoming().active == false || isBootstrappedAdmin() || ('email' in request.auth.token && request.auth.token.email.toLowerCase() == 'yahyaouzrirou@gmail.com'))) 
+        (request.auth.uid == userId && (incoming().active == false || isBootstrappedAdmin() || ('email' in request.auth.token && request.auth.token.email.lower() == 'yahyaouzrirou@gmail.com'))) 
         || isAdmin()
       );
       // Prevent self promotion or deactivation unless admin
@@ -105,7 +106,7 @@ service cloud.firestore {
 
     // User Profiles (legacy, keep mapped safely)
     match /users/{userId} {
-      allow read: if isSignedIn();
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
       allow write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
     }
 
@@ -195,7 +196,23 @@ service cloud.firestore {
     }
 
     match /audit_schedules/{id} {
-      allow read, write: if isHseAgent();
+      allow read: if isHseAgent() && (
+        !('site' in resource.data) || canAccessSite(resource.data.site)
+      );
+      allow create, update: if isHseAgent() && canAccessSite(incoming().site);
+      allow delete: if isAdmin();
+    }
+
+    match /hierarchy_categories/{id} {
+      allow read: if isHseAgent();
+      allow create, update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /site_configs/{id} {
+      allow read: if isHseAgent();
+      allow create, update: if isAdmin();
+      allow delete: if isAdmin();
     }
   }
 }
