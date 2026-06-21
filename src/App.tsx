@@ -684,6 +684,7 @@ export default function App() {
   };
 
   const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
+  const isSuperAdmin = !!(user && ((user as any).actualRole === "SUPER_ADMIN" || (user.role as string) === "SUPER_ADMIN" || (user as any).email === "yahyaouzrirou@gmail.com" || user.name === "Ouzrirou Yahya"));
 
   // Real-time listener for pending_requests
   useEffect(() => {
@@ -1022,7 +1023,7 @@ export default function App() {
             iconColor="text-amber-500"
             teslaMode={teslaMode}
           />
-          {((user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN") && (
+          {isSuperAdmin && (
             <SidebarNavItem
               active={activeTab === "settings"}
               icon={<Settings />}
@@ -1111,36 +1112,47 @@ export default function App() {
               </button>
             )}
 
-            <div
-              className={`hidden md:flex items-center gap-2 p-1 rounded-2xl border transition-all duration-500 ${
-                teslaMode
-                  ? "bg-[#030304] border-zinc-850 text-zinc-300 shadow-[inset_0_0_10px_rgba(0,0,0,0.6)]"
-                  : "bg-slate-100 border-slate-200/50"
-              }`}
-            >
-              {(isUserAdmin ? SITES.concat("TOUS" as any) : [user?.site || "SMI"]).map((s) => (
-                <button
-                  key={s}
-                  onClick={() => {
-                    if (!isUserAdmin) return; // Keep non-admin locked
-                    const newUser = { ...user, site: s as Site | "TOUS" };
-                    db.setCurrentUser(newUser);
-                    setUser(newUser);
-                  }}
-                  className={`px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
-                    user.site === s
-                      ? teslaMode
-                        ? "bg-gradient-to-r from-red-600 to-red-700 text-white shadow-[0_0_12px_rgba(232,33,39,0.45)]"
-                        : "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200"
-                      : teslaMode
-                        ? "text-zinc-500 hover:text-zinc-300"
-                        : "text-slate-400 hover:text-slate-600"
-                  }`}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
+            {isUserAdmin ? (
+              <div
+                className={`hidden md:flex items-center gap-2 p-1 rounded-2xl border transition-all duration-500 ${
+                  teslaMode
+                    ? "bg-[#030304] border-zinc-850 text-zinc-300 shadow-[inset_0_0_10px_rgba(0,0,0,0.6)]"
+                    : "bg-slate-100 border-slate-200/50"
+                }`}
+              >
+                {SITES.concat("TOUS" as any).map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => {
+                      const newUser = { ...user, site: s as Site | "TOUS" };
+                      db.setCurrentUser(newUser);
+                      setUser(newUser);
+                    }}
+                    className={`px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
+                      user.site === s
+                        ? teslaMode
+                          ? "bg-gradient-to-r from-red-600 to-red-700 text-white shadow-[0_0_12px_rgba(232,33,39,0.45)]"
+                          : "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200"
+                        : teslaMode
+                          ? "text-zinc-500 hover:text-zinc-300"
+                          : "text-slate-400 hover:text-slate-600"
+                    }`}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div
+                className={`px-5 py-3 rounded-2xl border text-[10px] font-black uppercase tracking-widest ${
+                  teslaMode
+                    ? "bg-zinc-950/40 border-zinc-800 text-zinc-300"
+                    : "bg-slate-50 border-slate-200 text-slate-800"
+                }`}
+              >
+                Chantier Actif : <span className="text-hydro font-black">{user?.site || "SMI"}</span>
+              </div>
+            )}
 
             <h2
               className={`text-sm font-black uppercase tracking-tighter italic border-l pl-6 ml-2 hidden xl:block transition-all duration-500 ${
@@ -1257,7 +1269,7 @@ export default function App() {
             </button>
 
             <div
-              onClick={() => setActiveTab("settings")}
+              onClick={() => isSuperAdmin && setActiveTab("settings")}
               className="w-12 h-12 rounded-2xl bg-gradient-to-br from-slate-800 to-slate-900 flex items-center justify-center text-white font-black text-sm shadow-xl cursor-pointer hover:scale-105 active:scale-95 transition-all italic border border-white/10"
             >
               {user.name.charAt(0)}
@@ -1461,7 +1473,7 @@ export default function App() {
               />
             )}
             {activeTab === "score-securite" && <ScoreSecuriteModule />}
-            {activeTab === "settings" && (
+            {activeTab === "settings" && isSuperAdmin && (
               <SettingsModule
                 user={user}
                 setUser={(u) => {
@@ -2024,7 +2036,12 @@ function SidebarNavItem({
 function CAPAModule() {
   const [actions, setActions] = useState(db.getPlanActions());
   const [filter, setFilter] = useState<"TOUS" | "A FAIRE" | "EN COURS" | "TERMINE">("TOUS");
-  const [siteFilter, setSiteFilter] = useState<string>("TOUS");
+  
+  const user = db.getCurrentUser();
+  const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
+  const defaultSite = isUserAdmin ? "TOUS" : (user?.site || "SMI");
+
+  const [siteFilter, setSiteFilter] = useState<string>(defaultSite);
   const [sourceFilter, setSourceFilter] = useState<string>("TOUS");
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -2034,7 +2051,7 @@ function CAPAModule() {
   const [newDesc, setNewDesc] = useState("");
   const [newResp, setNewResp] = useState("");
   const [newDelai, setNewDelai] = useState("");
-  const [newSite, setNewSite] = useState<Site>("SMI");
+  const [newSite, setNewSite] = useState<Site>((user?.site && user.site !== "TOUS" ? user.site : "SMI") as Site);
 
   // 2. Proof of Closure State
   const [showClosureModal, setShowClosureModal] = useState(false);
@@ -2049,7 +2066,6 @@ function CAPAModule() {
     type: "success" | "warning" | "error";
   }>({ show: false, message: "", type: "success" });
 
-  const user = db.getCurrentUser();
   const refresh = () => setActions(db.getPlanActions());
 
   // Auto close notification after 6s
@@ -2486,14 +2502,21 @@ function CAPAModule() {
             <select
               value={siteFilter}
               onChange={(e) => setSiteFilter(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-[10px] font-bold text-gray-700"
+              className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-[10px] font-bold text-gray-700 disabled:opacity-75 disabled:bg-slate-100"
+              disabled={!isUserAdmin}
             >
-              <option value="TOUS">-- TOUS LES SITES --</option>
-              {SITES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
+              {!isUserAdmin ? (
+                <option value={user?.site || "SMI"}>{user?.site || "SMI"}</option>
+              ) : (
+                <>
+                  <option value="TOUS">-- TOUS LES SITES --</option>
+                  {SITES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </>
+              )}
             </select>
           </div>
 
@@ -2785,11 +2808,16 @@ function CAPAModule() {
                 <select
                   value={newSite}
                   onChange={(e) => setNewSite(e.target.value as Site)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-700"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-700 disabled:opacity-75 disabled:bg-slate-100"
+                  disabled={!isUserAdmin}
                 >
-                  {SITES.map((s) => (
-                    <option key={s} value={s}>{s}</option>
-                  ))}
+                  {!isUserAdmin ? (
+                    <option value={user?.site || "SMI"}>{user?.site || "SMI"}</option>
+                  ) : (
+                    SITES.map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))
+                  )}
                 </select>
               </div>
 
@@ -3106,99 +3134,7 @@ function AuditModule({
         </div>
       </div>
 
-      {/* 5. CALENDRIER DE PLANIFICATION DES VISITES (OPTIONNEL & INTERACTIF) (Requirement 5) */}
-      <div className="bg-white rounded-[2.5rem] p-6 border border-slate-100 shadow-sm space-y-4">
-        <div className="flex justify-between items-center border-b border-gray-100 pb-3 flex-wrap gap-2">
-          <div className="flex items-center gap-2">
-            <div className="p-2 bg-hydro/10 text-hydro rounded-xl">
-              <Calendar className="w-5 h-5 animate-pulse" />
-            </div>
-            <div>
-              <h4 className="text-xs font-black text-slate-800 uppercase tracking-widest leading-none">
-                Calendrier Hebdomadaire des Audits SMI & Filiales
-              </h4>
-              <p className="text-[9px] text-gray-400 font-bold uppercase tracking-widest mt-1">
-                Planification optionnelle hebdomadaire de l'Animateur de Sécurité
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => {
-                setTempPlannedDays(JSON.parse(JSON.stringify(plannedDays)));
-                setIsEditingSchedule(true);
-              }}
-              className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-[9px] font-black uppercase tracking-widest rounded-xl transition duration-200 cursor-pointer flex items-center gap-1.5"
-            >
-              ✏️ Saisir planification
-            </button>
-            <button
-              onClick={() => setShowCalendar(!showCalendar)}
-              className="p-1.5 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded-xl text-[9px] font-black uppercase tracking-widest transition cursor-pointer border border-slate-100"
-            >
-              {showCalendar ? "Masquer ✕" : "Afficher ➔"}
-            </button>
-          </div>
-        </div>
 
-        {showCalendar && (
-          <div className="grid grid-cols-1 md:grid-cols-7 gap-3 pt-1">
-            {plannedDays.map((pDay) => {
-              const isWorkDay = pDay.site && pDay.site !== "PAS_DE_VISITE";
-              
-              // Color setup
-              let siteBg = "bg-slate-50 text-slate-600 border-slate-200";
-              let siteLabel = pDay.site || "Pas de visite";
-              if (pDay.site === "SMI") siteBg = "bg-blue-50 text-blue-700 border-blue-200";
-              else if (pDay.site === "OUMEJRANE") siteBg = "bg-purple-50 text-purple-700 border-purple-200";
-              else if (pDay.site === "BOU-AZZER") siteBg = "bg-emerald-50 text-emerald-700 border-emerald-200";
-              else if (pDay.site === "KOUDIA") siteBg = "bg-indigo-50 text-indigo-700 border-indigo-200";
-              else if (pDay.site === "OUANSIMI") siteBg = "bg-sky-50 text-sky-700 border-sky-200";
-              else if (pDay.site === "PARC_HYDROMINES") {
-                siteBg = "bg-amber-50 text-amber-700 border-amber-200 font-extrabold";
-                siteLabel = "🚜 Parc HydroMines";
-              } else {
-                siteLabel = "🏠 Bureau / Repos";
-              }
-
-              return (
-                <div key={pDay.id} className="bg-slate-50/40 p-3.5 rounded-2xl border border-slate-100 flex flex-col justify-between space-y-2 hover:bg-slate-50/85 transition duration-150">
-                  <div className="space-y-1">
-                    <span className="text-[8px] bg-slate-900 text-white font-black px-1.5 py-0.5 rounded uppercase tracking-wider inline-block">
-                      {pDay.dayName}
-                    </span>
-                    <div className={`mt-1 border text-[8px] font-black uppercase text-center py-1 px-1 rounded-md ${siteBg}`}>
-                      {siteLabel}
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-1 text-[9px] text-left pt-1 border-t border-slate-100/50">
-                    {isWorkDay && (
-                      <div>
-                        <span className="text-gray-400 font-bold uppercase block text-[6px] tracking-widest leading-none">Chantier / Zone :</span>
-                        <span className="text-slate-800 font-black block tracking-tight truncate leading-tight mt-0.5" title={pDay.secteur || pDay.customZone || "Zone hydromines"}>
-                          {pDay.secteur || pDay.customZone || "Zone hydromines"}
-                        </span>
-                      </div>
-                    )}
-                    {pDay.note && (
-                      <div>
-                        <span className="text-gray-400 font-bold uppercase block text-[6px] tracking-widest leading-none">Indication :</span>
-                        <p className="text-slate-600 font-bold italic line-clamp-2 leading-tight mt-0.5" title={pDay.note}>
-                          {pDay.note}
-                        </p>
-                      </div>
-                    )}
-                    {!isWorkDay && !pDay.note && (
-                      <span className="text-gray-400 italic block text-center text-[7px] py-1">Repos ou Bureau</span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
 
       <div className="flex bg-white p-1.5 rounded-[2rem] border border-slate-100 shadow-sm gap-1.5 matches-tab flex-wrap md:flex-nowrap">
         <button
@@ -5524,6 +5460,7 @@ function SettingsModule({
   const [leaderboardMonthFilter, setLeaderboardMonthFilter] = useState<string>("TOUS");
 
   const isSuperAdmin = (user as any).actualRole === "SUPER_ADMIN" || (user.role as string) === "SUPER_ADMIN" || (user as any).email === "yahyaouzrirou@gmail.com" || user.name === "Ouzrirou Yahya";
+  const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
 
   // Load real-time stats for Cybersecurity
   useEffect(() => {
@@ -8080,6 +8017,7 @@ function SettingsModule({
                     </thead>
                     <tbody className="divide-y text-xs font-sans">
                       {accounts
+                        .filter((acc) => isUserAdmin || (acc.site || "SMI") === (user?.site || "SMI"))
                         .map((acc) => {
                           const timingKey = "hydromines_active_sec_" + acc.uid;
                           const localSec = Number(localStorage.getItem(timingKey) || "0");
@@ -11022,7 +10960,7 @@ function SafetyCultureModule() {
 
   // States for new features
   const [selectedFilterSite, setSelectedFilterSite] = useState<string>(isUserAdmin ? "TOUS" : (user?.site || "SMI"));
-  const [sensiSiteFilter, setSensiSiteFilter] = useState<string>("TOUS");
+  const [sensiSiteFilter, setSensiSiteFilter] = useState<string>(isUserAdmin ? "TOUS" : (user?.site || "SMI"));
   const [sensiDureeFilter, setSensiDureeFilter] = useState<string>("TOUS");
   const [selectedPresentationTheme, setSelectedPresentationTheme] = useState<EnrichedSafetyTheme | null>(null);
   const [currentSlide, setCurrentSlide] = useState<number>(0);
@@ -11030,7 +10968,7 @@ function SafetyCultureModule() {
   const [registeringTheme, setRegisteringTheme] = useState<EnrichedSafetyTheme | null>(null);
   const [registerForm, setRegisterForm] = useState({
     date: new Date().toISOString().split("T")[0],
-    site: "SMI",
+    site: (user?.site && user.site !== "TOUS" ? user.site : "SMI"),
     presents: 8
   });
   const [registerSuccess, setRegisterSuccess] = useState<boolean>(false);
@@ -11045,10 +10983,14 @@ function SafetyCultureModule() {
 
   const refreshSensiHistory = () => {
     const list = db.getSensibilisations() || [];
-    if (user?.site && user.site !== "TOUS") {
-      setSensiHistory(list.filter((item) => item.site === user.site));
+    if (!isUserAdmin) {
+      setSensiHistory(list.filter((item) => item.site === (user?.site || "SMI")));
     } else {
-      setSensiHistory(list);
+      if (user?.site && user.site !== "TOUS") {
+        setSensiHistory(list.filter((item) => item.site === user.site));
+      } else {
+        setSensiHistory(list);
+      }
     }
   };
 
@@ -11433,16 +11375,23 @@ function SafetyCultureModule() {
                 <div className="flex-1 space-y-2">
                   <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Chantier</label>
                   <select
-                    className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 focus:outline-none"
+                    className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 focus:outline-none disabled:opacity-75 disabled:bg-slate-100"
                     value={sensiSiteFilter}
                     onChange={(e) => setSensiSiteFilter(e.target.value)}
+                    disabled={!isUserAdmin}
                   >
-                    <option value="TOUS">TOUS LES CHANTIERS</option>
-                    <option value="SMI">SMI - FORAGE & PURGE POLYMÉTAL</option>
-                    <option value="OUMEJRANE">OUMEJRANE - CUIVRE FILONS</option>
-                    <option value="KOUDIA">KOUDIA - ARGENT SOUFFLAGE</option>
-                    <option value="BOU-AZZER">BOU-AZZER - COBALT & ARSENIC</option>
-                    <option value="OUANSIMI">OUANSIMI - EXPLOITATION MINES</option>
+                    {!isUserAdmin ? (
+                      <option value={user?.site || "SMI"}>{user?.site || "SMI"}</option>
+                    ) : (
+                      <>
+                        <option value="TOUS">TOUS LES CHANTIERS</option>
+                        <option value="SMI">SMI - FORAGE & PURGE POLYMÉTAL</option>
+                        <option value="OUMEJRANE">OUMEJRANE - CUIVRE FILONS</option>
+                        <option value="KOUDIA">KOUDIA - ARGENT SOUFFLAGE</option>
+                        <option value="BOU-AZZER">BOU-AZZER - COBALT & ARSENIC</option>
+                        <option value="OUANSIMI">OUANSIMI - EXPLOITATION MINES</option>
+                      </>
+                    )}
                   </select>
                 </div>
 
@@ -11684,15 +11633,22 @@ function SafetyCultureModule() {
                     Chantier Minier
                   </label>
                   <select
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#1a7abe]"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#1a7abe] disabled:opacity-75"
                     value={registerForm.site}
                     onChange={(e) => setRegisterForm({ ...registerForm, site: e.target.value })}
+                    disabled={!isUserAdmin}
                   >
-                    <option value="SMI">SMI - MINE SÉCURISÉE</option>
-                    <option value="OUMEJRANE">OUMEJRANE - CUIVRE FILONS</option>
-                    <option value="KOUDIA">KOUDIA - ARGENT SOUFFLAGE</option>
-                    <option value="BOU-AZZER">BOU-AZZER - COBALT / ARSENIC</option>
-                    <option value="OUANSIMI">OUANSIMI - EXPLOITATION PLATS</option>
+                    {!isUserAdmin ? (
+                      <option value={user?.site || "SMI"}>{user?.site || "SMI"}</option>
+                    ) : (
+                      <>
+                        <option value="SMI">SMI - MINE SÉCURISÉE</option>
+                        <option value="OUMEJRANE">OUMEJRANE - CUIVRE FILONS</option>
+                        <option value="KOUDIA">KOUDIA - ARGENT SOUFFLAGE</option>
+                        <option value="BOU-AZZER">BOU-AZZER - COBALT / ARSENIC</option>
+                        <option value="OUANSIMI">OUANSIMI - EXPLOITATION PLATS</option>
+                      </>
+                    )}
                   </select>
                 </div>
 
@@ -13789,8 +13745,13 @@ function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => void })
     "TOUS" | "A FAIRE" | "EN COURS" | "RESOLU"
   >("TOUS");
 
+  const currentUser = db.getCurrentUser();
+  const isHseAdmin = !!(currentUser && (currentUser.role === "ADMIN_HSE" || (currentUser as any).actualRole === "SUPER_ADMIN" || (currentUser as any).actualRole === "ADMIN"));
+  const userSite = isHseAdmin ? "SMI" : (currentUser?.site || "SMI");
+  const availableSites = isHseAdmin ? SITES : [userSite as Site];
+
   // Advanced Filters
-  const [selectedSite, setSelectedSite] = useState<string>("TOUS");
+  const [selectedSite, setSelectedSite] = useState<string>(isHseAdmin ? "TOUS" : userSite);
   const [selectedCategory, setSelectedCategory] = useState<string>("TOUS");
   const [selectedCriticite, setSelectedCriticite] = useState<string>("TOUS");
   const [timeFilter, setTimeFilter] = useState<"TOUS" | "SEMAINE" | "MOIS" | "ANNEE">("TOUS");
@@ -13803,11 +13764,6 @@ function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => void })
   useEffect(() => {
     db.onChange(refresh);
   }, []);
-
-  const currentUser = db.getCurrentUser();
-  const isHseAdmin = currentUser.role === "ADMIN_HSE" || currentUser.site === "TOUS";
-  const userSite = isHseAdmin ? "SMI" : (currentUser.site as string);
-  const availableSites = isHseAdmin ? SITES : [userSite as Site];
 
   // Helper function to resolve zones dynamically from settings config
   const getZonesForSite = (siteName: string) => {
@@ -14003,15 +13959,21 @@ function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => void })
               <div className="space-y-1.5">
                 <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider ml-1">Site</label>
                 <select
-                  className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-[10px] font-black uppercase text-slate-800 focus:outline-none focus:ring-1 focus:ring-hydro"
+                  className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-[10px] font-black uppercase text-slate-800 focus:outline-none focus:ring-1 focus:ring-hydro disabled:opacity-75"
                   value={selectedSite}
                   onChange={(e) => setSelectedSite(e.target.value)}
                   disabled={!isHseAdmin}
                 >
-                  <option value="TOUS">-- SMI + TOUS LES SITES --</option>
-                  {SITES.map((s) => (
-                    <option key={s} value={s}>{s}</option>
-                  ))}
+                  {!isHseAdmin ? (
+                    <option value={userSite}>{userSite}</option>
+                  ) : (
+                    <>
+                      <option value="TOUS">-- SMI + TOUS LES SITES --</option>
+                      {SITES.map((s) => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </>
+                  )}
                 </select>
               </div>
 
@@ -14496,8 +14458,8 @@ function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => void; ge
   const [sessionAnomalies, setSessionAnomalies] = useState<Partial<Anomaly>[]>([]);
 
   const currentUser = db.getCurrentUser();
-  const isHseAdmin = currentUser.role === "ADMIN_HSE" || currentUser.site === "TOUS";
-  const userSite = isHseAdmin ? "SMI" : (currentUser.site as string);
+  const isHseAdmin = !!(currentUser && (currentUser.role === "ADMIN_HSE" || (currentUser as any).actualRole === "SUPER_ADMIN" || (currentUser as any).actualRole === "ADMIN"));
+  const userSite = isHseAdmin ? "SMI" : (currentUser?.site || "SMI");
   const availableSites = isHseAdmin ? SITES : [userSite as Site];
 
   const initialSite = isHseAdmin ? "SMI" : (userSite as Site);
@@ -14634,7 +14596,7 @@ function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => void; ge
               Site d'intervention
             </label>
             <select
-              className="w-full bg-slate-900 text-white font-black rounded-2xl px-5 py-4 text-xs focus:outline-none focus:ring-2 focus:ring-hydro border-transparent shadow animate-pulse"
+              className="w-full bg-slate-900 text-white font-black rounded-2xl px-5 py-4 text-xs focus:outline-none focus:ring-2 focus:ring-hydro border-transparent shadow disabled:opacity-75"
               style={{ color: '#ffffff' }}
               value={data.site}
               onChange={(e) => {
@@ -14642,6 +14604,7 @@ function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => void; ge
                 const nextZones = getZonesForSite(s);
                 setData({ ...data, site: s as any, zone: nextZones[0] || "" });
               }}
+              disabled={!isHseAdmin}
             >
               {availableSites.map((s) => (
                 <option key={s} value={s} className="bg-slate-900 text-white font-bold">
@@ -15337,7 +15300,10 @@ function AvertissementForm({ onSuccess }: { onSuccess: () => void }) {
 }
 
 function ScoreSecuriteModule() {
-  const [filterSite, setFilterSite] = useState<Site | "TOUS">("TOUS");
+  const currentUser = db.getCurrentUser();
+  const isUserAdmin = !!(currentUser && (currentUser.role === "ADMIN_HSE" || (currentUser as any).actualRole === "SUPER_ADMIN" || (currentUser as any).actualRole === "ADMIN"));
+  const defaultSite = isUserAdmin ? "TOUS" : (currentUser?.site || "SMI");
+  const [filterSite, setFilterSite] = useState<Site | "TOUS">(defaultSite);
   const [activeSubTab, setActiveSubTab] = useState<"leaderboard" | "chefs" | "feed">("leaderboard");
   const [workers, setWorkers] = useState<Travailleur[]>([]);
   const [audits, setAudits] = useState<Audit[]>([]);
@@ -15632,27 +15598,29 @@ function ScoreSecuriteModule() {
         </div>
 
         {/* Site filters */}
-        <div className="flex gap-1 bg-slate-100 p-1 rounded-xl">
-          <button
-            onClick={() => setFilterSite("TOUS")}
-            className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase transition-all ${
-              filterSite === "TOUS" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 font-bold"
-            }`}
-          >
-            Tous
-          </button>
-          {SITES.map((s) => (
+        {isUserAdmin && (
+          <div className="flex gap-1 bg-slate-100 p-1 rounded-xl">
             <button
-              key={s}
-              onClick={() => setFilterSite(s)}
+              onClick={() => setFilterSite("TOUS")}
               className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase transition-all ${
-                filterSite === s ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 font-bold"
+                filterSite === "TOUS" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 font-bold"
               }`}
             >
-              {s}
+              Tous
             </button>
-          ))}
-        </div>
+            {SITES.map((s) => (
+              <button
+                key={s}
+                onClick={() => setFilterSite(s)}
+                className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase transition-all ${
+                  filterSite === s ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 font-bold"
+                }`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Content display with Animation */}
@@ -15973,7 +15941,10 @@ function ScoreSecuriteModule() {
 
 // --- MODULE 5: EFFECTIF (WORKFORCE) ---
 function WorkforceModule({ initialSearch = "", onClearSearch }: { initialSearch?: string; onClearSearch?: () => void }) {
-  const [filterSite, setFilterSite] = useState<Site>("SMI");
+  const currentUser = db.getCurrentUser();
+  const isUserAdmin = !!(currentUser && (currentUser.role === "ADMIN_HSE" || (currentUser as any).actualRole === "SUPER_ADMIN" || (currentUser as any).actualRole === "ADMIN"));
+  const defaultSite = isUserAdmin ? "SMI" : (currentUser?.site && currentUser.site !== "TOUS" ? currentUser.site : "SMI");
+  const [filterSite, setFilterSite] = useState<Site>(defaultSite as Site);
   const [showAdd, setShowAdd] = useState(false);
   const [search, setSearch] = useState(initialSearch);
   const [workers, setWorkers] = useState<Travailleur[]>(db.getTravailleurs());
@@ -16492,17 +16463,19 @@ function WorkforceModule({ initialSearch = "", onClearSearch }: { initialSearch?
 
       {/* Primary search row */}
       <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-4">
-        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-          {SITES.map((s) => (
-            <button
-              key={s}
-              onClick={() => setFilterSite(s)}
-              className={`px-6 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-widest border transition-all ${filterSite === s ? "bg-slate-900 border-slate-900 text-white shadow-md" : "bg-white border-slate-100 text-slate-400"}`}
-            >
-              {s}
-            </button>
-          ))}
-        </div>
+        {isUserAdmin && (
+          <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+            {SITES.map((s) => (
+              <button
+                key={s}
+                onClick={() => setFilterSite(s)}
+                className={`px-6 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-widest border transition-all ${filterSite === s ? "bg-slate-900 border-slate-900 text-white shadow-md" : "bg-white border-slate-100 text-slate-400"}`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="relative">
           <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
           <input

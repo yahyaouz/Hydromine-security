@@ -40,7 +40,8 @@ interface PilotageDashboardProps {
 
 export function PilotageDashboard({ teslaMode = false }: PilotageDashboardProps) {
   const user = db.getCurrentUser();
-  const siteFilter = user.site;
+  const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
+  const siteFilter = isUserAdmin ? (user.site || 'TOUS') : (user.site && user.site !== 'TOUS' ? user.site : 'SMI');
   
   // Period Filtering States
   const [periodType, setPeriodType] = useState<'ALL' | 'YEAR' | 'MONTH'>('MONTH');
