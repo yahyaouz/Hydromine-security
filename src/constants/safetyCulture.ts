@@ -804,7 +804,7 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       { question: 'Que signifie VGP ?', options: ['Vitesse Grande Précision', 'Vérification Générale Périodique', 'Volume Gaz Pur'], correctAnswer: 1 },
       { question: 'Avant d\'ouvrir un circuit hydraulique, on doit...', options: ['Casser le flexible', 'Libérer la pression résiduelle', 'Arroser'], correctAnswer: 1 },
       { question: 'Le calage d\'un engin se fait avec...', options: ['Des briques', 'Des chandelles/cales certifiées', 'Rien'], correctAnswer: 1 },
-      { question: 'La fuite d\'huile sur un moteur chaud risque...', options: ['L\'incendie', 'Rien', 'De lubrifier'], correctAnswer: 0 },
+      { question: 'La fuite d\'huile sur un moteur chaud risque...', options: ['Le feu', 'Rien', 'De lubrifier'], correctAnswer: 0 },
       { question: 'Un flexible hydraulique doit être changé si...', options: ['Il est sale', 'Tresse métallique apparente ou hernie', 'Jamais'], correctAnswer: 1 },
       { question: 'Une check-list prise de poste sert à...', options: ['Perdre du temps', 'Détecter les anomalies avant usage', 'Faire joli'], correctAnswer: 1 },
       { question: 'Les freins d\'un LHD sont testés...', options: ['Chaque mois', 'Au début de chaque poste', 'Quand ça glisse'], correctAnswer: 1 },
@@ -817,7 +817,7 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
     id: 'ET12',
     category: 'Opérations',
     title: 'Gestion des Eaux et Exhaure',
-    introduction: 'L\'eau en mine peut déstabiliser le terrain (pressions interstitielles) et inonder les chantiers si elle n\'est pas maîtrisée.',
+    introduction: 'La gestion des eaux d’exhaure et des pompages au fond évite les inondations de chantier et sécurise l’environnement minier.',
     fullSensitisation: {
       risks: [
         'Inondation brutale des chantiers d\'extraction à Koudiat Aicha.',
@@ -836,8 +836,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
         { label: 'Débit exhaure', value: 'Stable' },
         { label: 'Zones sèches', value: '+80%' }
       ],
-      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - GESTION DES EAUX ET EXHAURE\n\n1. ESPRIT DE SÉCURITÉ : Chez HYDROMINES, nous maîtrisons notre environnement de fond de mine. L\'eau ne doit jamais dicter nos conditions de travail, c\'est à nous de réguler son flux pour assurer la stabilité de nos galeries.\n\n2. LES RISQUES : L\'eau souterraine à Oumejrane ou Koudia peut causer des inondations brutales de chantiers par rupture de poches de faille, la déstabilisation des parements par les eaux de ruissellement et l\'électrocution par contact avec les câbles au sol.\n\n3. PRÉVENTION : Réalisez systématiquement des forages pilotes de reconnaissance avant toute avancée au front en zone inconnue. Assurez le curage régulier des rigoles d\'évacuation et maintenez les pompes d\'exhaure libres de boues et de débris.\n\n4. EN CAS D\'EXPOSITION : Si vous constatez une venue d\'eau anormale, une hausse rapide du niveau du puisard ou un suintement important à travers un parement, évacuez immédiatement la zone et donnez l\'alerte au responsable de site.',
-      speechDarija: 'وقت السلامة هيدرومين - تدبير المياه وضخ المياه من القعر\n\n1. روح السلامة: فـ هيدرومين، حنا كنحكمو فـ لـ مينة وماشي لـ ما لي كيتحكم فينا. خاص لـ غاليريات يكونو ناشفين ومقادين باش نخدمو سالمين وبلا مشاكل.\n\n2. الخطر: لـ ما لي كيتجمع فـ هيدرومين يقدر يدير غرق كبير فـ لـ غاليري، ولا يطيح الحجر د الجناب بسبب السخونية، ويقدر يدير سورت-سيركوي فـ الضو مع السلوكة د الأرض.\n\n3. الوقاية: دير لـ فوراج بيلوت (forage pilote) ديما قبل ما تزيد لـ قدام فـ لـ قن المجهول. نقي السواقي د لـ ما باش يمشي لـ ما لـ لبيار د لـ مضخات د الخوا.\n\n4. إلى كان الخطر: إلا شفتي لـ ما كيزيد بـ الجهد، ولا الجناب كيسيلو بـ الما بزاف، حبس فوراً، اخرج وعلم شاف دو بوست باش يدير لـ ريجنس دغيا.'
+      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - GESTION DES EAUX ET EXHAURE\n\n1. ESPRIT DE SÉCURITÉ : Chez HYDROMINES, nous maîtrisons notre environnement de fond de mine. L\'eau ne doit jamais dicter nos conditions de travail, c\'est à nous de régulateur son flux pour assurer la stabilité de nos galeries.\n\n2. LES RISQUES : L\'eau souterraine à Oumejrane ou Koudia peut causer des inondations brutales de chantiers par rupture de poches de faille, la déstabilisation des parements par les eaux de ruissellement et l\'électrocution par contact avec les câbles au sol.\n\n3. PRÉVENTION : Réalisez systématiquement des forages pilotes de reconnaissance avant toute avancée au front en zone inconnue. Assurez le curage régulier des rigoles d\'évacuation et maintenez les pompes d\'exhaure libres de boues et de débris.\n\n4. EN CAS D\'EXPOSITION : Si vous constatez une venue d\'eau anormale, une hausse rapide du niveau du puisard ou un suintement important à travers un pare-balles, évacuez immédiatement la zone et donnez l\'alerte au responsable de site.',
+      speechDarija: 'وقت السلامة هيدرومين - تدبير المياه وضخ المياه من القعر\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، حنا كنحكمو فـ لـ مينة وماشي لـ ما لي كيتحكم فينا. خاص لـ غاليريات يكونو ناشفين ومقادين باش نخدمو سالمين وبلا مشاكل.\n\n2. المخاطر (L-KHATAR): لـ ما لي كيتجمع فـ هيدرومين يقدر يدير غرق كبير فـ لـ غاليري، ولا يطيح الحجر د الجناب بسبب السخونية، ويقدر يدير سورت-سيركوي فـ الضو مع السلوكة د الأرض.\n\n3. الوقاية (L-WI7TAYA): دير لـ فوراج بيلوت (forage pilote) ديما قبل ما تزيد لـ قدام فـ لـ قن المجهول. نقي السواقي د لـ ما باش يمشي لـ ما لـ لبيار د لـ مضخات د الخوا.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا شفتي لـ ما كيزيد بـ الجهد، ولا الجناب كيسيلو بـ الما بزاف، حبس فوراً، اخرج وعلم شاف دو بوست باش يدير لـ ريجنس دغيا.'
     },
     summary: 'L\'eau ne doit jamais rester stagnante. Un circuit d\'exhaure efficace est garant de la stabilité du terrain.',
     technology: [
@@ -898,8 +898,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
         { label: 'Accidents manut.', value: '0' },
         { label: 'EPI levage vérifiés', value: '100%' }
       ],
-      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - MANUTENTION ET LEVAGE. \n\n1. ESPRIT DE SÉCURITÉ : Votre corps est votre outil de travail, préservez-le comme votre bien le plus précieux. f HYDROMINES, la force sans la technique n\'est que fatigue et blessure. \n\n2. LES RISQUES : Hernies discales, écrasement des pieds par chute de pièces ou rupture d\'élingue lors d\'un levage mécanique. \n\n3. PRÉVENTION : Dos droit, jambes fléchies pour les charges < 25kg. Au-delà, c\'est levage mécanique obligatoire. Port constant des EPI (chaussures, gants). \n\n4. EN CAS D\'EXPOSITION : Si une charge oscille ou si une élingue semble blessée, arrêtez tout ! N\'essayez jamais de retenir une charge qui bascule avec vos mains. La machine se répare, pas votre dos.',
-      speechDarija: 'وقت السلامة هيدرومين - لمانوتينصيون و لـ ليفاج. \n\n1. روح السلامة: الجسد ديالك هو لـ ماتيرييل الغالي، تهلا فيه. فـ هيدرومين، القوة بلا طريقة هي غير التعب والمرض. \n\n2. الخطر: مرض الظهر (لـ هيرني)، الرجلين معصوين ولا التقطع د لـ يلينغ (élingue) فـ ليفاج. \n\n3. الوقاية: الظهر مسرح والرجلين مطويين لـ الثقل لي قل من 25 كيلو. الباقي بـ لـ ماشين. الصباط د السلامة ديما. \n\n4. إلى كان الخطر: إلى الثقل بدا كيتحرك ولا شي يلينغ مقطوعة، حبس كلشي! ماتقييسش الثقل بـ يديك إلى بدا كيطيح. لـ ماشين تـ ريبارا، الظهر لا.'
+      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - MANUTENTION ET LEVAGE\n\n1. ESPRIT DE SÉCURITÉ : Votre corps est votre outil de travail, préservez-le comme votre bien le plus précieux. Chez هيدرومين, la force sans la technique n\'est que fatigue et blessure.\n\n2. LES RISQUES : Hernies discales, écrasement des pieds par chute de pièces ou rupture d\'élingue lors d\'un levage mécanique.\n\n3. PRÉVENTION : Dos droit, jambes fléchies pour les charges < 25kg. Au-delà, c\'est levage mécanique obligatoire. Port constant des EPI (chaussures, gants).\n\n4. EN CAS D\'EXPOSITION : Si une charge oscille ou si une élingue semble blessée, arrêtez tout ! N\'essayez jamais de retenir une charge qui bascule avec vos mains.',
+      speechDarija: 'وقت السلامة هيدرومين - لمانوتينصيون ولـ ليفاج\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): الجسد ديالك هو الماتيرييل الغالي، تهلا فيه. فـ هيدرومين، القوة بلا طريقة هي غير التعب المرض.\n\n2. المخاطر (L-KHATAR): مرض الظهر (الهيرني)، الرجلين معصوين ولا التقطع د لـ يلينغ (élingue) فـ ليفاج.\n\n3. الوقاية (L-WI7TAYA): الظهر مسرح والرجلين مطويين للثقل لي قل من 25 كيلو. الباقي بـ الماشينات. الصباط د السلامة ديما.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلى الثقل بدا كيتحرك ولا شي يلينغ مقطوعة، حبس كلشي! ماتقييسش الثقل بـ يديك إلى بدا كيطيح.'
     },
     summary: 'Votre dos a une mémoire. Chaque mauvaise posture se paie plus tard. Pour le levage, la rigueur est non négociable.',
     technology: [
@@ -960,7 +960,101 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
         { label: 'EPI chimiques portés', value: '100%' },
         { label: 'Déversements', value: '0' }
       ],
-      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - STOCKAGE ET MANIPULATION DES PRODUITS CHIMIQUES\n\n1. ESPRIT DE SÉCURITÉ : Chez HYDROMINES, l\'usage des produits chimiques et résines doit s\'accompagner d\'une rigueur absolue. Protéger sa peau, ses yeux et notre environnement est un devoir quotidien du mineur responsable.\n\n2. LES RISQUES : La manipulation des résines de boulonnage, acides, huiles ou solvants présente des risques majeurs : brûlures chimiques graves de la peau, inhalation de fumées et vapeurs toxiques au garage et pollution accidentelle de la nappe phréatique.\n\n3. PRÉVENTION : Consultez systématiquement la Fiche de Données de Sécurité (FDS) avant usage. Portez impérativement vos EPI spécifiques : gants en nitrile épais et lunettes de protection. Utilisez des bacs de rétention pour tous les fûts liquides.\n\n4. EN CAS D\'EXPOSITION : En cas de contact cutané ou de projection dans l\'œil, rincez immédiatement et abondamment à l\'eau claire pendant au moins 15 minutes. Utilisez les douches de sécurité portables et alertez l\'infirmerie.',
+      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - STOCKAGE ET MANIPULATION DES PRODUITS CHIMIQUES\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez هيدرومين, l\'usage des produits chimiques et résines doit s\'accompagner d\'une rigueur absolue. Protéger sa peau, ses yeux et notre environnement est un devoir quotidien du mineur responsable.\n\n2. Les Risques (L-KHATAR) : La manipulation des résines de boulonnage, acides, huiles ou solvants présente des risques majeurs : brûlures graves de la peau, inhalation de fumées et vapeurs toxiques au garage et pollution accidentelle de la nappe phréatique.\n\n3. PRÉVENTION : Consultez systématiquement la Fiche de Données de Sécurité (FDS) avant usage. Portez impérativement vos EPI spécifiques : gants en nitrile épais et lunettes de protection. Utilisez des bacs de rétention pour tous les fûts liquides.\n\n4. EN CAS D\'EXPOSITION : En cas de contact cutané ou de projection dans l\'œil, rincez immédiatement et abondamment à l\'eau claire pendant au moins 15 minutes. Utilisez les douches de sécurité portables et alertez l\'infirmerie.',
+      speechDarija: 'وقت السلامة هيدرومين - تخزين واستعمال المواد الكيميائية\n\n1. روح السلامة: فـ هيدرومين، لـ برودوي شيميك كنخدمو بيهم بـ الحذر والقياس د السلامة. حماية عينك وجلدك والبيئة كتعني أنك ماينور محترف كيحمي راسو وخوتو.\n\n2. الخطر: لـ برودوي شيميك بحال لـ ريزين د البولوناج والزيوت يقدر يدير حروق صعيبة فـ الجلد، ويقدر يدير تسمم فـ النفس بـ الريحة، ولا يوسخ لـ عيون د لـ ما.\n\n3. الوقاية: ديما شوف لـ فيش FDS قبل الخدمة بـ شي برودوي جديد. ركب لـ كوانط د لـ نيتريل والنيظارات د السلامة. كب الزيوت ديما فـ لـ باك د ريطونسيون (bacs de rétention).\n\n4. إلى كان الخطر: إلا طار شي برودوي فـ عينك ولا فـ يدك، غسل بـ لـ ما الصافي دغيا وبلا تعطل بـ قل من 15 دقيقة، وعلم لـ نيرمري د لـ مينة فوراً.'
+    },
+    summary: 'La chimie est utile mais dangereuse. Un produit non identifié est un risque inacceptable.',
+    technology: [
+      'Armoires de sécurité ventilées et ignifugées.',
+      'Kits anti-pollution (buvards, absorbants).',
+      'Douches de sécurité et rince-oeil portables.'
+    ],
+    laws: [
+      'Loi 24-03 sur les produits chimiques.',
+      'Norme NM ISO 11014 (FDS).',
+      'Directives environnementales HYDROMINE.'
+    ],
+    criticalRisks: [
+      { title: 'Brûlure chimique', description: 'Contact avec des produits corrosifs.' },
+      { title: 'Pollution de la nappe', description: 'Fuite de fûts non protégés.' },
+      { title: 'Incendie', description: 'Stockage de produits incompatibles.' }
+    ],
+    goldenRules: [
+      'Consulter les Fiches de Données de Sécurité (FDS) avant usage.',
+      'Utiliser des bacs de rétention pour tout stockage de liquides.',
+      'Porter les EPI spécifiques (gants nitriles, lunettes).'
+    ],
+    didYouKnow: 'Le stockage de carburant au fond de la mine est soumis à des règles de protection incendie très strictes (murs coupe-feu).',
+    legalBaseIds: ['L1', 'L3'],
+    quiz: [
+      { question: 'À quoi sert la FDS ?', options: ['Publicité', 'Indique risques et secours', 'Prix'], correctAnswer: 1 },
+      { question: 'Un bac de rétention doit contenir...', options: ['Le plus gros fût', '10L', 'Rien'], correctAnswer: 0 },
+      { question: 'Puis-je mélanger deux produits ?', options: ['Oui', 'Jamais sans avis (réaction)', 'Huiles'], correctAnswer: 1 },
+      { question: 'En cas de projection dans l\'oeil, je rince...', options: ['2 min', '15 min à l\'eau claire', 'Pas besoin'], correctAnswer: 1 },
+      { question: 'Un produit sans étiquette doit être...', options: ['Utilisé quand même', 'Isolé et identifié/éliminé', 'Jeté à la rigole'], correctAnswer: 1 },
+      { question: 'Les gants en latex protègent des solvants ?', options: ['Non (utiliser nitrile ou spécifique)', 'Oui', 'Parfois'], correctAnswer: 0 },
+      { question: 'Le stockage des acides et bases doit être...', options: ['Ensemble', 'Séparé physiquement', 'Au soleil'], correctAnswer: 1 },
+      { question: 'Un produit inflammable porte quel symbole ?', options: ['Une tête de mort', 'Une flamme', 'Un poisson mort'], correctAnswer: 1 },
+      { question: 'Le bac de rétention empêche...', options: ['La pluie', 'La pollution du milieu naturel', 'Les vols'], correctAnswer: 1 },
+      { question: 'Le port du masque est obligatoire si...', options: ['Vapeurs toxiques présentes', 'Il fait froid', 'Toujours'], correctAnswer: 0 }
+    ]
+  },evention: [
+        'Utilisation du levage mécanique pour toute charge > 25kg.',
+        'Inspection obligatoire des élingues et manilles.',
+        'Interdiction absolue de circuler sous une charge mobile.',
+        'Port des ch  {
+    id: 'ET15',
+    category: 'Urgences',
+    title: 'Plan d\'Urgence et Sauvetage Minier',
+    introduction: 'La préparation face aux situations d\'urgence et la maîtrise du plan de secours minier sont des garanties de la survie collective en cas d\'incident majeur.',
+    fullSensitisation: {
+      risks: [
+        'Retard d\'intervention des secours par mauvaise transmission de l\'alerte.',
+        'Panique collective et perte de repères dans l\'obscurité des galeries.',
+        'Asphyxie ou intoxication par fumées toxiques de monoxyde de carbone (CO).',
+        'Sur-accident lors d\'une tentative de sauvetage improvisée sans protection.'
+      ],
+      prevention: [
+        'Connaître parfaitement la localisation de la chambre de refuge la plus proche.',
+        'Savoir utiliser et vérifier son autosauveteur individuel en début de poste.',
+        'Savoir transmettre un message d\'alerte clair (Qui, Où, Quoi, Combien de victimes).',
+        'Vérifier l\'état des téléphones d\'urgence disposés le long du réseau.'
+      ],
+      kpis: [
+        { label: 'Chambres de refuge OK', value: '100%' },
+        { label: 'Autosauveteurs inspectés', value: '100% obligatoire' }
+      ],
+      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - PLAN D\'URGENCE ET SAUVETAGE MINIER\n\n1. ESPRIT DE SÉCURITÉ : Chez HYDROMINES, la vie humaine est sacrée et l\'anticipation collective est notre meilleure défense. En situation d\'urgence, le sang-froid et la connaissance parfaite des procédures de sauvetage sauvent des vies.\n\n2. LES RISQUES : Lors d\'un incendie, d\'un éboulement ou d\'une panne de ventilation, la panique, l\'inhalation de gaz toxiques (CO) et le manque d\'équipements d\'assistance respiratoire sont extrêmement mortels.\n\n3. PRÉVENTION : Repérez chaque jour de travail la chambre de refuge la plus proche. Vérifiez votre autosauveteur avant de descendre et formez-vous aux exercices d\'évacuation.\n\n4. EN CAS D\'EXPOSITION : Si une alerte retentit ou si vous détectez de la fumée, enclenchez immédiatement votre autosauveteur, baissez-vous (l\'air chaud monte), rejoignez la chambre de refuge la plus proche et transmettez une alerte claire au PC Secours.',
+      speechDarija: 'وقت السلامة هيدرومين - مخطط الطوارئ والإنقاذ المنجمي\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، النظام والبردية د الدم هو السلاح ديالنا فـ الشدة. فـ الحادثة، لـ بانييك هي العدو والتألق هو الصاحب. خاص كولشي يعرف طريق النجاة.\n\n2. المخاطر (L-KHATAR): مع المشاكل د لـ مينة بحال تساقط الأحجار ولا العافية د الضو، كاين ريسك كبيير د الموت بـ الدخان السام CO، ولا لـ حبس فـ لـ غاليريات بلا ضو وبلا طريق.\n\n3. الوقاية (L-WI7TAYA): شوف كل نهار فين كاين لـ ريفوج (refuge) لي قريب ليك. عقل على النوامر د لـ ريجنس د هيدرومين وتأكد التليفونات د لـ غاليري واش خدامين.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): علم شاف دو بوست وقلو دغيا: شكون؟ فين؟ شنو وقع؟ وشحال د الناس؟ إلا كاين الدخان، ركب لآطوسوفيتور (autosauveteur) ديالك ومشي لـ لـ ريفوج بلا ما تجري.'
+    },
+    summary: 'Le sang-froid et la connaissance parfaite des issues et de l\'autosauveteur sauvent des vies.',
+    technology: [
+      'Autosauveteurs à génération chimique d\'oxygène.',
+      'Chambres de refuge étanches pressurisées avec filtres CO.',
+      'Système de communication d\'urgence sans fil (Pedar).'
+    ],
+    laws: [
+      'Règlement de Police des Mines marocain sur le sauvetage.',
+      'Standards nationaux de formation des sauveteurs BG4.'
+    ],
+    criticalRisks: [
+      { title: 'Inhalation de CO', description: 'Monoxyde de carbone mortel dégagé par les incendies.' },
+      { title: 'Perte de repères', description: 'Dispersions dans le labyrinthe des galeries enfumées.' },
+      { title: 'Sauvetage improvisé', description: 'Accident du sauveteur par excès de zèle sans protection.' }
+    ],
+    goldenRules: [
+      'Porter et vérifier l\'autosauveteur individuel à chaque poste.',
+      'Connaître parfaitement l\'itinéraire vers la chambre de refuge.',
+      'Passer l\'alerte de manière calme en précisant les informations clés.'
+    ],
+    didYouKnow: 'Les chambres de refuge autonomes d\'HYDROMINES d\'Oumejrane disposent d\'une réserve d\'oxygène et d\'eau pour tenir 36 heures.',
+    legalBaseIds: ['L5'],
+    quiz: [
+      { question: 'Que devez-vous faire immédiatement en détectant de la fumée ?', options: ['Attendre les ordres', 'Déclencher l\'autosauveteur, se baisser et évacuer vers le refuge', 'Courir au puits principal sans protection'], correctAnswer: 1 },
+      { question: 'Quel type de gaz toxique est le plus dangereux lors d\'un incendie sous terre ?', options: ['Le dioxyde de carbone', 'Le monoxyde de carbone (CO)', 'L\'oxygène'], correctAnswer: 1 },
+      { question: 'Quelle est la durée moyenne d\'autonomie des chambres de refuge d\'HYDROMINES ?', options: ['12 heures', '36 heures', '6 heures'], correctAnswer: 1 }
+    ]
+  }, STOCKAGE ET MANIPULATION DES PRODUITS CHIMIQUES\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez هيدرومين, l\'usage des produits chimiques et résines doit s\'accompagner d\'une rigueur absolue. Protéger sa peau, ses yeux et notre environnement est un devoir quotidien du mineur responsable.\n\n2. Les Risques (L-KHATAR) : La manipulation des résines de boulonnage, acides, huiles ou solvants présente des risques majeurs : brûlures graves de la peau, inhalation de fumées et vapeurs toxiques au garage et pollution accidentelle de la nappe phréatique.\n\n3. PRÉVENTION : Consultez systématiquement la Fiche de Données de Sécurité (FDS) avant usage. Portez impérativement vos EPI spécifiques : gants en nitrile épais et lunettes de protection. Utilisez des bacs de rétention pour tous les fûts liquides.\n\n4. EN CAS D\'EXPOSITION : En cas de contact cutané ou de projection dans l\'œil, rincez immédiatement et abondamment à l\'eau claire pendant au moins 15 minutes. Utilisez les douches de sécurité portables et alertez l\'infirmerie.',
       speechDarija: 'وقت السلامة هيدرومين - تخزين واستعمال المواد الكيميائية\n\n1. روح السلامة: فـ هيدرومين، لـ برودوي شيميك كنخدمو بيهم بـ الحذر والقياس د السلامة. حماية عينك وجلدك والبيئة كتعني أنك ماينور محترف كيحمي راسو وخوتو.\n\n2. الخطر: لـ برودوي شيميك بحال لـ ريزين د البولوناج والزيوت يقدر يدير حروق صعيبة فـ الجلد، ويقدر يدير تسمم فـ النفس بـ الريحة، ولا يوسخ لـ عيون د لـ ما.\n\n3. الوقاية: ديما شوف لـ فيش FDS قبل الخدمة بـ شي برودوي جديد. ركب لـ كوانط د لـ نيتريل والنيظارات د السلامة. كب الزيوت ديما فـ لـ باك د ريطونسيون (bacs de rétention).\n\n4. إلى كان الخطر: إلا طار شي برودوي فـ عينك ولا فـ يدك، غسل بـ لـ ما الصافي دغيا وبلا تعطل بـ قل من 15 دقيقة، وعلم لـ نيرمري د لـ مينة فوراً.'
     },
     summary: 'La chimie est utile mais dangereuse. Un produit non identifié est un risque inacceptable.',
@@ -1002,51 +1096,45 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
   {
     id: 'ET15',
     category: 'Urgences',
-    title: 'Plan d\'Urgence et Sauvetage Minier',
-    introduction: 'En situation de crise, chaque seconde compte. Les sauveteurs miniers sont les héros de l\'ombre formés aux interventions extrêmes.',
+    title: 'Plan d\'Urgen    id: 'ET17',
+    category: 'Opérations',
+    title: 'Travaux en Espaces Confinés (Confinement/Balisage)',
+    introduction: 'Les travaux en milieu confiné (fosses, réservoirs, galeries mortes) enferment des atmosphères dangereuses et des risques d\'asphyxie élevés.',
     fullSensitisation: {
       risks: [
-        'Mauvaise alerte retardant l\'intervention des secours.',
-        'Panique lors d\'un incident majeur au fond.',
-        'Issues de secours obstruées par du matériel.',
-        'Défaillance des systèmes de communication à Oumejrane.'
+        'Asphyxie par manque d\'oxygène dans les réservoirs d\'exhaure ou galeries fermées.',
+        'Intoxication mortelle par accumulation rapide de gaz CO, NO2 ou méthane.',
+        'Difficulté critique d\'auto-évacuation ou de sauvetage en cas de malaise.',
+        'Explosion ou inflammation catastrophique d\'atmosphères à risque inflammable.'
       ],
       prevention: [
-        'Affichage des numéros d\'urgence à chaque poste.',
-        'Entraînements réguliers à l\'évacuation vers les refuges.',
-        'Maintenance bimensuelle des téléphones de secours.',
-        'Maintien des issues de secours libres et balisées.'
+        'Mesure continue de l\'atmosphère avec un détecteur de gaz étalonné avant l\'accès.',
+        'Balisage physique rigoureux et matérialisé pour condamner les zones à risques.',
+        'Ventilation mécanique continue et forcée de la zone de travail.',
+        'Surveillance absolue et permanente par un veilleur dédié posté à l\'extérieur.'
       ],
       kpis: [
-        { label: 'Temps d\'alerte', value: '<2 min' },
-        { label: 'Exos évacuation', value: '2/an' },
-        { label: 'Téléphones OK', value: '100%' }
+        { label: 'Détection gaz avant accès', value: '100% obligatoire' },
+        { label: 'Veilleur extérieur actif', value: '1 par zone confinée' }
       ],
-      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - PLAN D\'URGENCE ET SAUVETAGE MINIER\n\n1. ESPRIT DE SÉCURITÉ : Chez HYDROMINES, l\'anticipation et notre sang-froid sont nos boucliers de survie. Face à l\'accident, la panique est notre ennemi, la méthode est notre alliée ; chacun doit connaître son rôle pour ramener tout le monde sain et sauf.\n\n2. LES RISQUES : En cas de sinistre majeur (éboulement, court-circuit haute tension, incendie), les risques de piégeage des équipes, d\'asphyxie par le CO et de désorientation dans l\'obscurité sont extrêmes.\n\n3. PRÉVENTION : Repérez quotidiennement le chemin d\'évacuation vers la chambre de refuge la plus proche. Mémorisez les numéros d\'urgence HYDROMINES et assurez-vous de l\'état de fonctionnement parfait des téléphones de secours disposés en galerie.\n\n4. EN CAS D\'EXPOSITION : Donnez immédiatement l\'alerte en précisant : Qui ? Où ? Quoi ? Combien de victimes ? Si la fumée approche, enclenchez votre autosauveteur, baissez-vous et rejoignez la chambre de refuge en suivant le balisage.',
-      speechDarija: 'وقت السلامة هيدرومين - مخطط الطوارئ والإنقاذ المنجمي\n\n1. روح السلامة: فـ هيدرومين، النظام والبردية د الدم هو السلاح ديالنا فـ الشدة. فـ الحادثة، لـ بانييك هي العدو والتألق هو الصاحب. خاص كولشي يعرف طريق النجاة.\n\n2. الخطر: مع المشاكل د لـ مينة بحال تساقط الأحجار ولا العافية د الضو، كاين ريسك كبيير د الموت بـ الدخان السام CO، ولا لـ حبس فـ لـ غاليريات بلا ضو وبلا طريق.\n\n3. الوقاية: شوف كل نهار فين كاين لـ ريفوج (refuge) لي قريب ليك. عقل على النوامر د لـ ريجنس د هيدرومين وتأكد التليفونات د لـ غاليري واش خدامين.\n\n4. إلى كان الخطر: علم شاف دو بوست وقلو دغيا: شكون؟ فين؟ شنو وقع؟ وشحال د الناس؟ إلا كاين الدخان، ركب لآطوسوفيتور (autosauveteur) ديالك ومشي لـ لـ ريفوج بلا ما تجري.'
+      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - TRAVAUX EN ESPACES CONFINÉS\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez هيدرومين, les milieux confinés sont soumis à une discipline absolue. Nous refusons de tolérer le moindre doute concernant l\'atmosphère où travaillent nos mineurs.\n\n2. Les Risques (L-KHATAR) : L\'asphyxie survient sans avertissement dans les réservoirs ou les galeries non ventilées. Les gaz mortels invisibles s\'accumulent sans bruit et asphyxient instantanément un homme.\n\n3. Prévention (L-WI7TAYA) : Testez l\'air obligatoirement à l\'aide de votre détecteur portable. Installez une ventilation forcée permanente et postez obligatoirement un veilleur à l\'extérieur.\n\n4. Cas d\'exposition/Urgence (ILA KAN L-KHATAR) : Si l\'alarme du détecteur retentit, évacuez sans hésitation. N\'entrez jamais pour tenter un secours improvisé sans dispositif respiratoire de sauvetage autonome.',
+      speechDarija: 'وقت السلامة هيدرومين - العمل ف الأماكن المغلقة والضيقة\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، الخدمة فـ شومبرات وبلايص ضيقة والغاليريات الميتة مافيهاش اللعب. حياتنا غالية وماكنخليو والو للصدفة فالهوا اللي كنتنفسوه.\n\n2. المخاطر (L-KHATAR): قلة الأوكسيجين كتخنق وتقتل فـ ثواني معدودة. الغازات السامة CO و NO2 ما كتتشمش ومكتتشافش وكتغدر الخدّام فالبلاصة بلا ما يحس.\n\n3. الوقاية (L-WI7TAYA): عبر الغاز ديما قبل ما تدخل بالديتيكتور المرخص. دير البلايك وباريير المنع، وخلي التهوية خدامة بجهد. عمرو ما يدخل شي واحد بوحدو بلا عساس واقف على برا.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا صونا ديتيكتور د الغاز، خرج ديك الساع فوراً وبلا عطلة. ما تحاولش تدخل تنقذ صاحبك فـ الداخل بلا كيت د النفس د السكور وخبر المسؤول فالبلاصة.'
     },
-    summary: 'Le calme est le meilleur allié de la survie. Connaître le plan d\'urgence par cœur sauve des vies.',
+    summary: 'Les espaces confinés exigent des mesures strictes. Testez l\'atmosphère de manière obligatoire, ventilez en continu et ne travaillez jamais sans surveillance externe.',
     technology: [
-      'Appareils respiratoires à circuit fermé (BG4).',
-      'Systèmes de localisation par tags actifs.',
-      'Drones de reconnaissance souterraine.'
+      'Détecteurs portatifs multigaz étalonnés (O2, CO, NO2, LEL).',
+      'Ventilateurs électriques de secours autonomes.',
+      'Trépied de sauvetage avec harnais de sécurité.'
     ],
     laws: [
-      'Arrêté 1512-14 (Secours).',
-      'Règlement de Police des Mines.',
-      'Standards internationaux de sauvetage (ITRC).'
+      'Règlement général de la sécurité dans les exploitations minières marocaines.',
+      'Directives internes Hydromines sur le travail en espaces fermés.'
     ],
     criticalRisks: [
-      { title: 'Désorganisation de l\'alerte', description: 'Retard dans les secours.' },
-      { title: 'Accident du sauveteur', description: 'Sur-accident par manque de préparation.' },
-      { title: 'Panique collective', description: 'Mouvements désordonnés en galerie.' }
-    ],
-    goldenRules: [
-      'Connaître le numéro d\'urgence et savoir passer un message clair.',
-      'Ne jamais improviser un sauvetage sans équipement adéquat.',
-      'Maintenir les issues de secours (échelles, galeries) libres de tout obstacle.'
-    ],
-    didYouKnow: 'Le sauvetage minier utilise des appareils respiratoires à circuit fermé permettant d\'intervenir plusieurs heures en atmosphère toxique.',
+      { title: 'Asphyxie par manque d\'oxygène', description: 'Inhalation de CO/NO2 ou déficit d\'O2 entraînant une syncope immédiate.' },
+      { title: 'Explosion d\'un gaz inflammable', description: 'Accumulation explosive déclenchée par un outillage inadapté.' },
+      { title: 'Intoxication du sauveteur', description: 'Pénétration risquée sans protection respiratoire pour extraire un collègue.' }
+    ],� circuit fermé permettant d\'intervenir plusieurs heures en atmosphère toxique.',
     legalBaseIds: ['L5'],
     quiz: [
       { question: 'Info vitale lors d\'une alerte ?', options: ['Lieu, Nature, Victimes, Nom', 'Menu cantine', 'Heure'], correctAnswer: 0 },
@@ -1145,8 +1233,9 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
         { label: 'Détection gaz avant accès', value: '100% obligatoire' },
         { label: 'Veilleur extérieur actif', value: '1 par zone confinée' }
       ],
-      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - TRAVAUX EN ESPACES CONFINÉS\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez هيدرومين, les milieux confinés sont soumis à une discipline absolue. Nous refusons de tolérer le moindre doute concernant l\'atmosphère où travaillent nos mineurs.\n\n2. Les Risques (L-KHATAR) : L\'asphyxie survient sans avertissement dans les réservoirs ou les galeries non ventilées. Les gaz mortels invisibles s\'accumulent sans bruit et asphyxient instantanément un homme.\n\n3. Prévention (L-WI7TAYA) : Testez l\'air obligatoirement à l\'aide de votre détecteur portable. Installez une ventilation forcée permanente et postez obligatoirement un veilleur à l\'extérieur.\n\n4. Cas d\'exposition/Urgence (ILA KAN L-KHATAR) : Si l\'alarme du détecteur retentit, évacuez sans hésitation. N\'entrez jamais pour tenter un secours improvisé sans dispositif respiratoire de sauvetage autonome.',
-      speechDarija: 'وقت السلامة هيدرومين - العمل ف الأماكن المغلقة والضيقة\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، الخدمة فـ شومبرات وبلايص ضيقة والغاليريات الميتة مافيهاش اللعب. حياتنا غالية وماكنخليو والو للصدفة فالهوا اللي كنتنفس�      speechDarija: 'وقت السلامة هيدرومين - الإسعافات الأولية وتدبير الإ�      speechDarija: 'وقت السلامة هيدرومين - الإسعافات الأولية وتدبير الإصابات بالمنجم\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، عتق الروح وصحة لخدّام هي أغلى حاجة عندنا. تعلُّم فـ لغار كيفاش تديّر أول فاصمة، وتثبّت عضو مهرس ولا تهز خوك فـ لبرانكار هادي مسؤولية إنسانية وتضامن حقيقي بين الرجال. فـ أومجران، كلنا كاشفين نكونو مسعفين واجدين باش نعتقو خونا.\n\n2. المخاطر (L-KHATAR): تهزاز مصاب مشكوك فالسلسول ديال ضهرو بلا ما تثبتو يقدر يدير ليه شلل كلي طول حياتو. لغبرة والرضومة والنداوة د لغاليري كتأدي لتعفن ديريكت ديال الجروح المفتوحة. لبلِّيغ لمروبل ولا لمشوش كيتلف لومبيلونس والمسعفين فـ أومجران وكيتعطل الدوا على المصاب.\n\n3. الوقاية (L-WI7TAYA): دير ديما فاصمة معقمة ومسدودة مزيان من لغبرة على أي جرح فـ لقاع. تبث ديما الراس والعنق والضهر (l\'axe tête-cou-tronc) كاملين كقطعة وحدة قبل ما تحرك المصاب. استعمل لبرانكار سبيسيال الخفيف (Sked) لي كيصلاح للبلايص المضيقة فـ أومجران. دير ديما لبروتوكول الصحيح والواضح د لبلِّيغ د السكور فـ لقاع.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا وقع كيس فـ لقاع، طلق نيشان بروتوكول طلب السكور: هدر بوضوح وقول سميتك، البلاصة نيشان فـ أومجران، عدد الناس المصابين ونوع الضربة. ما تمسش وما تزحزحش أي واحد مضروب فـ السلسول د ضهرو، إلا إذا كان خطر الموت بحال تساقط الأحجار ولا الردم المباشر.'�كور فـ لقاع.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا وقع كيس فـ لقاع، طلق نيشان بروتوكول طلب السكور: هدر بوضوح وقول سميتك، البلاصة نيشان فـ أومجران، عدد الناس المصابين ونوع الضربة. ما تمسش وما تزحزحش أي واحد مضروب فـ السلسول د ضهرو، إلا إذا كان خطر الموت بحال تساقط الأحجار ولا الردم المباشر.'sphyxie par manque d\'oxygène', description: 'Inhalation de CO/NO2 ou déficit d\'O2 entraînant une syncope immédiate.' },
+      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - TRAVAUX EN ESPACES CONFINÉS\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez هيدرومين, les milieux confinés sont soumis à une discipline absolue. Nous refusons de tolérer le moindre doute concernant l\'atmosphère où travaillent nos mineurs.\n\n2. Les Risques (L-KHATAR) : L\'asphyxie survient sans avertissement dans les réservoirs ou les galeries non ventilées. Les gaz mortels invisibles s\'accumulent sans bruit et asphyxient instantanément un homme.\n\n3. Préventi      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - PREMIERS SECOURS & GESTION DES BLESSURES\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez هيدرومين, la vie humaine est notre bien suprême. Apprendre à poser des pansements en galerie, immobiliser un membre ou faire un brancardage est un devoir de solidarité humaine. À OUMEJRANE, nous sommes tous des secouristes prêts à sauver un frère.\n\n2. Les Risques (L-KHATAR) : Déplacer un blessé suspecté de fracture de la colonne sans stabilisation peut provoquer une paralysie définitive. La poussière et l\'humidité de la galerie infectent instantanément les plaies béantes. Un appel de détresse confus égare les sauveteurs et retarde le traitement.\n\n3. Prévention (L-WI7TAYA) : Posez des pansements stériles hermétiques pour stopper l\'infection. Immobilisez toujours l\'axe tête-cou-tronc avant tout déplacement. Utilisez des brancards souples adaptés aux espaces complexes.\n\n4. Cas d\'exposition/Urgence (ILA KAN L-KHATAR) : En cas d\'accident, lancez le protocole d\'appel secours : indiquez votre identité, la localisation précise à OUMEJRANE, le nombre exact de blessés et les types de blessure. Ne déplacez pas un blessé de la colonne sauf danger immédiat, comme un risque d\'incendie ou de de تساقط الأحجار.',
+      speechDarija: 'وقت السلامة هيدرومين - الإسعافات الأولية وتدبير الإصابات بالمنجم\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، عتق الروح وصحة لخدّام هي أغلى حاجة عندنا. تعلُّم فـ لغار كيفاش تديّر أول فاصمة، وتثبّت عضو مهرس ولا تهز خوك فـ لبرانكار هادي مسؤولية إنسانية وتضامن حقيقي بين الرجال. فـ أومجران، كلنا كاشفين نكونو مسعفين واجدين باش نعتقو خونا.\n\n2. المخاطر (L-KHATAR): تهزاز مصاب مشكوك فالسلسول ديال ضهرو بلا ما تثبتو يقدر يدير ليه شلل كلي طول حياتو. لغبرة والرضومة والنداوة د لغاليري كتأدي لتعفن ديريكت ديال الجروح المفتوحة. لبلِّيغ لمروبل ولا لمشوش كيتلف لومبيلونس والمسعفين فـ أومجران وكيتعطل الدوا على المصاب.\n\n3. الوقاية (L-WI7TAYA): دير ديما فاصمة معقمة ومسدودة مزيان من لغبرة على أي جرح فـ لقاع. تبث ديما الراس والعنق والضهر (l\'axe tête-cou-tronc) كاملين كقطعة وحدة قبل ما تحرك المصاب. استعمل لبرانكار سبيسيال الخفيف (Sked) لي كيصلاح للبلايص المضيقة فـ أومجران. دير ديما لبروتوكول الصحيح والواضح د لبلِّيغ د السكور فـ لقاع.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا وقع كيس فـ لقاع، طلق نيشان بروتوكول طلب السكور: هدر بوضوح وقول سميتك، البلاصة نيشان فـ أومجران، عدد الناس المصابين ونوع الضربة. ما تمسش وما تزحزحش أي واحد مضروب فـ السلسول د ضهرو، إلا إذا كان خطر الموت بحال تساقط الأحجار ولا الردم المباشر.'
+    },�تك، البلاصة نيشان فـ أومجران، عدد الناس المصابين ونوع الضربة. ما تمسش وما تزحزحش أي واحد مضروب فـ السلسول د ضهرو، إلا إذا كان خطر الموت بحال تساقط الأحجار ولا الردم المباشر.'�كور فـ لقاع.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا وقع كيس فـ لقاع، طلق نيشان بروتوكول طلب السكور: هدر بوضوح وقول سميتك، البلاصة نيشان فـ أومجران، عدد الناس المصابين ونوع الضربة. ما تمسش وما تزحزحش أي واحد مضروب فـ السلسول د ضهرو، إلا إذا كان خطر الموت بحال تساقط الأحجار ولا الردم المباشر.'sphyxie par manque d\'oxygène', description: 'Inhalation de CO/NO2 ou déficit d\'O2 entraînant une syncope immédiate.' },
       { title: 'Explosion d\'un gaz inflammable', description: 'Accumulation explosive déclenchée par un outillage inadapté.' },
       { title: 'Intoxication du sauveteur', description: 'Pénétration risquée sans protection respiratoire pour extraire un collègue.' }
     ],
