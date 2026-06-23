@@ -223,7 +223,7 @@ export const ISO_DETAILS: IsoDetail[] = [
     sites: "Tous les chantiers Hydromines",
     cestQuoi: "La convention internationale de l'Organisation Internationale du Travail spécifiquement dédiée aux mines. Ratifiée par le Maroc en 2013. C'est la loi internationale au-dessus de tout — elle définit les droits fondamentaux du mineur marocain. Contrairement aux normes ISO (volontaires), la C176 est un engagement d'État que le Maroc a signé. Tout employeur minier marocain est légalement tenu de la respecter.",
     exigences: [
-      "Droit de retrait : Tout mineur qui estime sa vie en danger peut quitter the front SANS SANCTION. Hydromines ne peut jamais pénaliser un agent qui a exercé ce droit. C'est ILLÉGAL.",
+      "Droit de retrait : Tout mineur qui estime sa vie en danger peut quitter le front SANS SANCTION. Hydromines ne peut jamais pénaliser un agent qui a exercé ce droit. C'est ILLÉGAL.",
       "EPI obligatoires fournis GRATUITEMENT par l'employeur : casque, bottes, combinaison, gants, lunettes, bouchons, masque",
       "Formation obligatoire avant affectation : aucun nouveau mineur ne peut descendre au fond sans avoir reçu une formation HSE (induction minimale)",
       "Appareils respiratoires de sauvetage individuels dans toutes les mines souterraines (auto-sauveteurs CO)",

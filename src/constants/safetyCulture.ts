@@ -402,7 +402,7 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
         { label: 'Masques distribués', value: '120/mois' },
         { label: 'Analyses silice', value: 'Conforme' }
       ],
-      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - SILICE ET POUSSIÈRES. \n\n1. ESPRIT DE SÉCURITÉ : Vos poumons sont votre capital santé. f HYDROMINES, nous protégeons l\'avenir de nos mineurs en gardant nos galeries propres et humides. \n\n2. LES RISQUES : La silice cristalline provoque la silicose, une maladie mortelle et irréversible. La visibilité réduite par la poussière augmente aussi le risque de collision. \n\n3. PRÉVENTION : Règle absolue : Pas d\'eau, pas de travail. Arrosez systématiquement les tas avant chargement. Forage humide obligatoire. \n\n4. EN CAS D\'EXPOSITION : Si une zone est trop poussiéreuse, portez votre masque FFP3 et demandez un arrosage supplémentaire. Ne respirez jamais le nuage de poussière direct d\'une foreuse.',
+      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - SILICE ET POUSSIÈRES. \n\n1. ESPRIT DE SÉCURITÉ : Vos poumons sont votre capital santé. Chez HYDROMINES, nous protégeons l\'avenir de nos mineurs en gardant nos galeries propres et humides. \n\n2. LES RISQUES : La silice cristalline provoque la silicose, une maladie mortelle et irréversible. La visibilité réduite par la poussière augmente aussi le risque de collision. \n\n3. PRÉVENTION : Règle absolue : Pas d\'eau, pas de travail. Arrosez systématiquement les tas avant chargement. Forage humide obligatoire. \n\n4. EN CAS D\'EXPOSITION : Si une zone est trop poussiéreuse, portez votre masque FFP3 et demandez un arrosage supplémentaire. Ne respirez jamais le nuage de poussière direct d\'une foreuse.',
       speechDarija: 'وقت السلامة هيدرومين - الغبرة والسيليس. \n\n1. روح السلامة: الرية ديالكم هي الحياة ديالكم. فـ هيدرومين، كنحمييو المستقبل د الماينور بـ غاليراات نقيين وفازكين. \n\n2. الخطر: السيليس كيدير مرض السيليكوز لي ماعندهوش الدوا. و الغبرة كتعمي الشوف وكتزاد الريسك د الكسيدة. \n\n3. الوقاية: القاعدة: ماكاينش الما، ماكايناش الخدمة. الرش د الما قبل ما تشارجي. الفوراج بـ الما ضروري. \n\n4. إلى كان الخطر: إلى البلاصة فيها الغبرة بزاف، ركب الماسك FFP3 وطلب الما زايد. ماتنفسش الغبرة د لـ فوروز ديريكت.'
     },
     summary: 'L\'eau est l\'ennemie de la poussière mais l\'alliée du mineur. Pas de forage sans eau, pas de chargement sans arrosage.',
@@ -1052,43 +1052,7 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       { question: 'Quelle est la durée moyenne d\'autonomie des chambres de refuge d\'HYDROMINES ?', options: ['12 heures', '36 heures', '6 heures'], correctAnswer: 1 }
     ]
   },
-    summary: 'La chimie est utile mais dangereuse. Un produit non identifié est un risque inacceptable.',
-    technology: [
-      'Armoires de sécurité ventilées et ignifugées.',
-      'Kits anti-pollution (buvards, absorbants).',
-      'Douches de sécurité et rince-oeil portables.'
-    ],
-    laws: [
-      'Loi 24-03 sur les produits chimiques.',
-      'Norme NM ISO 11014 (FDS).',
-      'Directives environnementales HYDROMINE.'
-    ],
-    criticalRisks: [
-      { title: 'Brûlure chimique', description: 'Contact avec des produits corrosifs.' },
-      { title: 'Pollution de la nappe', description: 'Fuite de fûts non protégés.' },
-      { title: 'Incendie', description: 'Stockage de produits incompatibles.' }
-    ],
-    goldenRules: [
-      'Consulter les Fiches de Données de Sécurité (FDS) avant usage.',
-      'Utiliser des bacs de rétention pour tout stockage de liquides.',
-      'Porter les EPI spécifiques (gants nitriles, lunettes).'
-    ],
-    didYouKnow: 'Le stockage de carburant au fond de la mine est soumis à des règles de protection incendie très strictes (murs coupe-feu).',
-    legalBaseIds: ['L1', 'L3'],
-    quiz: [
-      { question: 'À quoi sert la FDS ?', options: ['Publicité', 'Indique risques et secours', 'Prix'], correctAnswer: 1 },
-      { question: 'Un bac de rétention doit contenir...', options: ['Le plus gros fût', '10L', 'Rien'], correctAnswer: 0 },
-      { question: 'Puis-je mélanger deux produits ?', options: ['Oui', 'Jamais sans avis (réaction)', 'Huiles'], correctAnswer: 1 },
-      { question: 'En cas de projection dans l\'oeil, je rince...', options: ['2 min', '15 min à l\'eau claire', 'Pas besoin'], correctAnswer: 1 },
-      { question: 'Un produit sans étiquette doit être...', options: ['Utilisé quand même', 'Isolé et identifié/éliminé', 'Jeté à la rigole'], correctAnswer: 1 },
-      { question: 'Les gants en latex protègent des solvants ?', options: ['Non (utiliser nitrile ou spécifique)', 'Oui', 'Parfois'], correctAnswer: 0 },
-      { question: 'Le stockage des acides et bases doit être...', options: ['Ensemble', 'Séparé physiquement', 'Au soleil'], correctAnswer: 1 },
-      { question: 'Un produit inflammable porte quel symbole ?', options: ['Une tête de mort', 'Une flamme', 'Un poisson mort'], correctAnswer: 1 },
-      { question: 'Le bac de rétention empêche...', options: ['La pluie', 'La pollution du milieu naturel', 'Les vols'], correctAnswer: 1 },
-      { question: 'Le port du masque est obligatoire si...', options: ['Vapeurs toxiques présentes', 'Il fait froid', 'Toujours'], correctAnswer: 0 }
-    ]
 
-  },
   {
     id: 'ET16',
     category: 'Leadership',
@@ -1098,51 +1062,58 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       risks: [
         'Habitude qui fait oublier les dangers du front.',
         'Silence face à une action dangereuse d\'un collègue.',
-        'Délégation de la sécurité uniquement aux responsables HSE.',
-        'Manque de remontée d\'information sur les situations dangereuses.'
+        'Pression de production au détriment de la purge.',
+        'Non-respect des règles d\'or HYDROMINE.'
       ],
       prevention: [
-        'Pratiquer l\'observation comportementale bienveillante avec ses collègues.',
-        'Intervenir avec courage et respect si un collègue prend un risque.',
-        'Participer activement aux causeries et retours d\'expérience.',
-        'Signaler toute situation dangereuse sans crainte de représailles.'
+        'Pratique de la vigilance partagée au quotidien.',
+        'Feedback constructif entre mineurs et chefs.',
+        'Droit de retrait face à un danger imminent.',
+        'Exemplarité totale de l\'encadrement sur le terrain.'
       ],
       kpis: [
-        { label: 'Quasi-accidents signalés', value: '> 5/mois' },
-        { label: 'Taux participation causeries', value: '>= 95%' }
+        { label: 'Feedback sécurité', value: 'Quotidien' },
+        { label: 'Remontées dangers', value: 'Actives' },
+        { label: 'Indice Culture', value: '4.8/5' }
       ],
-      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - LEADERSHIP HSE ET VIGILANCE PARTAGÉE\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez هيدرومين, la sécurité est l\'affaire de TOUS. Un vrai leader HSE n\'est pas seulement le responsable — c\'est chaque mineur qui prend soin de lui-même et de ses collègues.\n\n2. Les Risques (L-KHATAR) : Lorsqu\'un geste dangereux est ignoré par habitude ou par peur du conflit, c\'est un accident qui se prépare. Le silence d\'un témoin peut coûter une vie.\n\n3. Prévention (L-WI7TAYA) : Observez vos collègues avec bienveillance. Si vous voyez un risque, parlez-en calmement et avec respect. Participez à chaque causerie. Signalez chaque quasi-accident.\n\n4. Cas d\'exposition/Urgence (ILA KAN L-KHATAR) : Si un collègue prend un risque grave, arrêtez le travail et intervenez. Votre intervention peut sauver une vie. Le droit de retrait est un droit légal au Maroc.',
-      speechDarija: 'وقت السلامة هيدرومين - القيادة الأمنية والمراقبة المشتركة\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، السلامة مسؤولية دالكل. كل خدّام هو قائد سلامة فـ بلاصتو — كيحمي راسو وكيحمي خوتو.\n\n2. المخاطر (L-KHATAR): الصمت على تصرف خطير كيقدر يكون سبب حادثة كبيرة. العادة كتخلينا ما نشوفوش الخطر.\n\n3. الوقاية (L-WI7TAYA): شوف خوك بالمحبة والانتباه. إلا شفتي شي خطر، كلمو بالهدوء والاحترام. شارك فـ كل كوزيري وبلغ على كل حادثة صغيرة.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا واحد كيدير شي خطر كبير، وقف الخدمة وتكلم معاه. تدخلك يقدر ينقذ روح. حق الانسحاب من الخطر هو حق قانوني فـ المغرب.'
+      speech: 'RAPPORT DE SENSIBILISATION HYDROMINES - LEADERSHIP ET VIGILANCE PARTAGÉE. La sécurité est un engagement de chaque seconde envers vous et vos frères mineurs. LES RISQUES : Banalisation du danger par l\'habitude, silence face à une action dangereuse et priorité aveugle à la production. LA PRÉVENTION : Pratiquez la vigilance partagée : je prends soin de moi, je prends soin de mon collègue. N\'acceptez jamais un risque inacceptable. LES RÈGLES D\'OR : 1. Droit de retrait face au danger imminent. 2. Exemplarité de l\'encadrement. 3. Remontée systématique des anomalies. Chez HYDROMINES, la vie de chaque mineur est notre plus belle réussite. Sortons ensemble, rentrons ensemble, en bonne santé !',
+      speechDarija: 'مدرسة السلامة هيدرومين - القيادة واليقظة المتبادلة\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، اليقظة ديالنا هي السلاح الأول وعقلنا ديما خدام مع خوتنا الخدّامة. السلامة ماشي خدمة ديال بييرو، بل هي وعي ديما واش خونا ومصاحبنا فـ المنجم سليم.\n\n2. المخاطر (L-KHATAR): لف الخطر والولف كيرجعك تستهتر بالريسك، والسكوت على غلط الصاحب والزميل فـ الخدمة د لفرون، ولا تسبق الطوناج والإنتاج على الصحة ديالك هي الكارثة بعينها.\n\n3. الوقاية (L-WI7TAYA): حمي راسك وحمي الكوليك ديالك وما تقبلش الريسك لي معيق ومعوف. الروح غالية وما ترجعش للور إلى كان السقف كيدق.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا شفتي شي خدام كيدير خدمة معوجة، حبسو فالبلاصة وعاونو بالهداوة ومن غير غوات. طالب بحق الرفض وحق سحب راسك إلى كان خطر كبير، ونبّه شاف دو بوست على أي خلل ديريكت.'
     },
-    summary: 'Un leader HSE est celui qui agit, qui parle et qui protège — pas seulement celui qui porte le titre.',
+    summary: 'La sécurité est un choix que l\'on fait chaque seconde. Soyez le leader de votre propre sécurité et celle de vos frères mineurs.',
     technology: [
-      'Applications mobiles de signalement des comportements dangereux.',
-      'Tableaux de bord de participation aux causeries en temps réel.'
+      'Applications de reporting sécurité mobile.',
+      'Tableaux de bord HSE temps réel.',
+      'Programmes de reconnaissance gamifiés.'
     ],
     laws: [
-      'Convention OIT 176 — droit de retrait face au danger.',
-      'Code du travail marocain Art. 24 — obligation de signalement.'
+      'Code du Travail (Devoir de diligence).',
+      'Charte Sécurité HYDROMINE.',
+      'Norme ISO 45001.'
     ],
     criticalRisks: [
-      { title: 'Silence complice', description: 'Ne pas signaler un geste dangereux observé.' },
-      { title: 'Fatalisme', description: 'Accepter le risque comme une fatalité du métier minier.' },
-      { title: 'Pression des pairs', description: 'Agir dangereusement pour ne pas paraître lent.' }
+      { title: 'Banalisation du risque', description: 'L\'habitude qui tue.' },
+      { title: 'Silence organisationnel', description: 'On voit un danger mais on ne dit rien.' },
+      { title: 'Priorité production', description: 'Négliger la sécurité pour aller plus vite.' }
     ],
     goldenRules: [
-      'Je signale tout quasi-accident, même mineur.',
-      'J\'interviens respectueusement si un collègue prend un risque.',
-      'Je participe à chaque causerie de sécurité sans exception.'
+      'Être exemplaire : les chefs doivent appliquer ce qu\'ils demandent.',
+      'Arrêter tout travail dangereux immédiatement (Droit de retrait).',
+      'Donner un feedback positif aux comportements sûrs.'
     ],
-    didYouKnow: 'Les entreprises avec une forte culture de signalement des quasi-accidents réduisent leurs accidents graves de 70% en 3 ans.',
+    didYouKnow: 'La vigilance partagée signifie que je suis le gardien de la sécurité de mon collègue, et lui de la mienne.',
+    legalBaseIds: ['L1', 'L3'],
     quiz: [
-      { question: 'Qui est responsable de la sécurité sur un chantier ?', options: ['Uniquement le responsable HSE', 'Tout le monde', 'Le chef de poste seul'], correctAnswer: 1 },
-      { question: 'Que faire si vous observez un collègue prendre un risque ?', options: ['Ignorer pour éviter le conflit', 'Intervenir calmement et avec respect', 'Attendre un accident'], correctAnswer: 1 },
-      { question: 'Le droit de retrait permet de...', options: ['Rentrer chez soi sans raison', 'Quitter une zone dangereuse sans sanction', 'Refuser tout travail difficile'], correctAnswer: 1 },
-      { question: 'Pourquoi signaler un quasi-accident ?', options: ['Pour punir un collègue', 'Pour éviter un vrai accident futur', 'C\'est inutile'], correctAnswer: 1 },
-      { question: 'Une causerie HSE dure en général...', options: ['1 heure', '10 à 15 minutes', '3 heures'], correctAnswer: 1 }
-    ],
-    sites: ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'],
-    duree: 10
+      { question: 'Qui est responsable de la sécurité ?', options: ['HSE', 'Directeur', 'Tout le monde'], correctAnswer: 2 },
+      { question: 'Modifier un comportement se fait...', options: ['En criant', 'Bienveillance/Explication', 'Amende'], correctAnswer: 1 },
+      { question: 'La culture sécurité se mesure par...', options: ['Panneaux', 'Liberté de parler des dangers', 'Pluie'], correctAnswer: 1 },
+      { question: 'Le droit de retrait s\'exerce si...', options: ['On est fatigué', 'Danger grave et imminent', 'On veut partir'], correctAnswer: 1 },
+      { question: 'Le leader HSE doit...', options: ['Rester au bureau', 'Donner l\'exemple sur le terrain', 'Signer des papiers'], correctAnswer: 1 },
+      { question: 'Un Feedback positif sert à...', options: ['Renforcer les bons comportements', 'Rien', 'Se moquer'], correctAnswer: 0 },
+      { question: 'Vigilance partagée signifie...', options: ['Je regarde l\'autre travailler', 'Je prends soin de la sécurité de l\'autre', 'On partage le repas'], correctAnswer: 1 },
+      { question: 'Une "Heure Sécurité" est...', options: ['Perte de temps', 'Moment de dialogue et sensibilisation', 'Sieste'], correctAnswer: 1 },
+      { question: 'La' + ' ' + 'structure de base est...', options: ['Hiérarchique', 'Partagée par tous', 'Optionnelle'], correctAnswer: 1 },
+      { question: 'Le but ultime de l\'HSE est...', options: ['Zéro Accident', 'Zéro Travail', 'Moins de frais'], correctAnswer: 0 }
+    ]
   },
   {
     id: 'ET17',
@@ -1166,9 +1137,21 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
         { label: 'Détection gaz avant accès', value: '100% obligatoire' },
         { label: 'Veilleur extérieur actif', value: '1 par zone confinée' }
       ],
-      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - TRAVAUX EN ESPACES CONFINÉS\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez هيدرومين, les milieux confinés sont soumis à une discipline absolue. Nous refusons de tolérer le moindre doute concernant l\'atmosphère où travaillent nos mineurs.\n\n2. Les Risques (L-KHATAR) : L\'asphyxie survient sans avertissement dans les réservoirs ou les galeries non ventilées. Les gaz mortels invisibles s\'accumulent sans bruit et asphyxient instantanément un homme.\n\n3. Préventi      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - PREMIERS SECOURS & GESTION DES BLESSURES\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez هيدرومين, la vie humaine est notre bien suprême. Apprendre à poser des pansements en galerie, immobiliser un membre ou faire un brancardage est un devoir de solidarité humaine. À OUMEJRANE, nous sommes tous des secouristes prêts à sauver un frère.\n\n2. Les Risques (L-KHATAR) : Déplacer un blessé suspecté de fracture de la colonne sans stabilisation peut provoquer une paralysie définitive. La poussière et l\'humidité de la galerie infectent instantanément les plaies béantes. Un appel de détresse confus égare les sauveteurs et retarde le traitement.\n\n3. Prévention (L-WI7TAYA) : Posez des pansements stériles hermétiques pour stopper l\'infection. Immobilisez toujours l\'axe tête-cou-tronc avant tout déplacement. Utilisez des brancards souples adaptés aux espaces complexes.\n\n4. Cas d\'exposition/Urgence (ILA KAN L-KHATAR) : En cas d\'accident, lancez le protocole d\'appel secours : indiquez votre identité, la localisation précise à OUMEJRANE, le nombre exact de blessés et les types de blessure. Ne déplacez pas un blessé de la colonne sauf danger immédiat, comme un risque d\'incendie ou de de تساقط الأحجار.',
-      speechDarija: 'وقت السلامة هيدرومين - الإسعافات الأولية وتدبير الإصابات بالمنجم\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، عتق الروح وصحة لخدّام هي أغلى حاجة عندنا. تعلُّم فـ لغار كيفاش تديّر أول فاصمة، وتثبّت عضو مهرس ولا تهز خوك فـ لبرانكار هادي مسؤولية إنسانية وتضامن حقيقي بين الرجال. فـ أومجران، كلنا كاشفين نكونو مسعفين واجدين باش نعتقو خونا.\n\n2. المخاطر (L-KHATAR): تهزاز مصاب مشكوك فالسلسول ديال ضهرو بلا ما تثبتو يقدر يدير ليه شلل كلي طول حياتو. لغبرة والرضومة والنداوة د لغاليري كتأدي لتعفن ديريكت ديال الجروح المفتوحة. لبلِّيغ لمروبل ولا لمشوش كيتلف لومبيلونس والمسعفين فـ أومجران وكيتعطل الدوا على المصاب.\n\n3. الوقاية (L-WI7TAYA): دير ديما فاصمة معقمة ومسدودة مزيان من لغبرة على أي جرح فـ لقاع. تبث ديما الراس والعنق والضهر (l\'axe tête-cou-tronc) كاملين كقطعة وحدة قبل ما تحرك المصاب. استعمل لبرانكار سبيسيال الخفيف (Sked) لي كيصلاح للبلايص المضيقة فـ أومجران. دير ديما لبروتوكول الصحيح والواضح د لبلِّيغ د السكور فـ لقاع.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا وقع كيس فـ لقاع، طلق نيشان بروتوكول طلب السكور: هدر بوضوح وقول سميتك، البلاصة نيشان فـ أومجران، عدد الناس المصابين ونوع الضربة. ما تمسش وما تزحزحش أي واحد مضروب فـ السلسول د ضهرو، إلا إذا كان خطر الموت بحال تساقط الأحجار ولا الردم المباشر.'
-    },},
+      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - TRAVAUX EN ESPACES CONFINÉS\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez هيدرومين, les milieux confinés sont soumis à une discipline absolue. Nous refusons de tolérer le moindre doute concernant l\'atmosphère où travaillent nos mineurs.\n\n2. Les Risques (L-KHATAR) : L\'asphyxie survient sans avertissement dans les réservoirs ou les galeries non ventilées. Les gaz mortels invisibles s\'accumulent sans bruit et asphyxient instantanément un homme.\n\n3. Prévention (L-WI7TAYA) : Testez l\'air obligatoirement à l\'aide de votre détecteur portable. Installez une ventilation forcée permanente et postez obligatoirement un veilleur à l\'extérieur.\n\n4. Cas d\'exposition/Urgence (ILA KAN L-KHATAR) : Si l\'alarme du détecteur retentit, évacuez sans hésitation. N\'entrez jamais pour tenter un secours improvisé sans dispositif respiratoire de sauvetage autonome.',
+      speechDarija: 'وقت السلامة هيدرومين - العمل ف الأماكن المغلقة والضيقة\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، الخدمة فـ شومبرات وبلايص ضيقة والغاليريات الميتة مافيهاش اللعب. حياتنا غالية وماكنخليو والو للصدفة فالهوا اللي كنتنفسوه.\n\n2. المخاطر (L-KHATAR): قلة الأوكسيجين كتخنق وتقتل فـ ثواني معدودة. الغازات السامة CO و NO2 ما كتتشمش ومكتتشافش وكتغدر الخدّام فالبلاصة بلا ما يحس.\n\n3. الوقاية (L-WI7TAYA): عبر الغاز ديما قبل ما تدخل بالديتيكتور المرخص. دير البلايك وباريير المنع، وخلي التهوية خدامة بجهد. عمرو ما يدخل شي واحد بوحدو بلا عساس واقف على برا.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا صونا ديتيكتور د الغاز، خرج ديك الساع فوراً وبلا عطلة. ما تحاولش تدخل تنقذ صاحبك فـ الداخل بلا كيت د النفس د السكور وخبر المسؤول فالبلاصة.'
+    },
+    summary: 'Les espaces confinés exigent des mesures strictes. Testez l\'atmosphère de manière obligatoire, ventilez en continu et ne travaillez jamais sans surveillance externe.',
+    technology: [
+      'Détecteurs portatifs multigaz étalonnés (O2, CO, NO2, LEL).',
+      'Ventilateurs électriques de secours autonomes.',
+      'Trépied de sauvetage avec harnais de sécurité.'
+    ],
+    laws: [
+      'Règlement général de la sécurité dans les exploitations minières marocaines.',
+      'Directives internes Hydromines sur le travail en espaces fermés.'
+    ],
+    criticalRisks: [
+      { title: 'Asphyxie par manque d\'oxygène', description: 'Inhalation de CO/NO2 ou déficit d\'O2 entraînant une syncope immédiate.' },
       { title: 'Explosion d\'un gaz inflammable', description: 'Accumulation explosive déclenchée par un outillage inadapté.' },
       { title: 'Intoxication du sauveteur', description: 'Pénétration risquée sans protection respiratoire pour extraire un collègue.' }
     ],
@@ -1185,7 +1168,7 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       { question: 'En cas d\'alarme gaz du détecteur, que devez-vous faire ?', options: ['Évacuer immédiatement la zone', 'Continuer le travail plus rapidement', 'Éteindre l\'alarme'], correctAnswer: 0 }
     ]
   },
-  {
+{
     id: 'ET18',
     category: 'Hygiène & Santé',
     title: 'Fatigue, Vigilance & Sommeil du Mineur Posté',
@@ -1265,9 +1248,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
         { label: 'Temps d\'alerte', value: '< 2 min' },
         { label: 'SST actifs', value: 'Conformes' }
       ],
-      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - PREMIERS SECOURS & GESTION DES BLESSURES\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez هيدرومين, la vie humaine est notre bien suprême. Apprendre à poser des pansements en galerie, immobiliser un membre ou faire un brancardage est un devoir de solidarité humaine. À OUMEJRANE, nous sommes tous des secouristes prêts à sauver un frère.\n\n2. Les Risques (L-KHATAR) : Déplacer un blessé suspecté de fracture de la colonne sans stabilisation peut provoquer une paralysie définitive. La poussière et l\'humidité de la galerie infectent instantanément les plaies béantes. Un appel de détresse confus égare les sauveteurs et retarde le traitement.\n\n3. Prévention (L-WI7TAYA) : Posez des pansements stériles hermétiques pour stopper l\'infection. Immobilisez toujours l\'axe tête-cou-tronc avant tout déplacement. Utilisez des brancards souples adaptés aux espaces complexes.\n\n4. Cas d\'exposition/Urgence (ILA KAN L-KHATAR) : En cas d\'accident, lancez le protocole d\'appel secours : indiquez votre identité, la localisation précise à OUMEJRANE, le nombre exact de blessés et les types de blessure. Ne déplacez pas un blessé de la colonne sauf danger immédiat, comme un risque d\'incendie ou de تساقط الأحجار.',
-      speechDarija: 'وقت السلامة هيدرومين - الإسافات الأولية وتدبير الإصابات بالمنجم\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، عتق الروح وصحة الخدّام هي أغلى حاجة عندنا.',
-      speechDarija: 'وقت السلامة هيدرومين - خطر الأرسنيك والوقاية في منجم الكوبالت\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، صحة الخدام وسلامتو فـ بوأزر هي اللي كنسعاو ليها. الأرسنيك سام ومخفي، والصرامة فـ استعمال الماء وقوانين النظافة والماسك P3 هي السلاح الوحيد باش نحميو ريواتنا وصحة ولادنا.\n\n2. المخاطر (L-KHATAR): الأرسنيك مادة مسرطنة ومصنفة فـ الدرجة 1 من منظمة (CIRC). تنفس الغبرة ديالو كيدير تسمم الأرسنيك الحاد وسرطان الرئة والجلدة والمثانة والأعضاء. التقيب بلا ماء (Foration à sec) كينشر غبرة سامة فـ الجو المضيّق وكيقتل الخدام ببطء.\n\n3. الوقاية (L-WI7TAYA): التقيب ديما وبالسيف يكون بالماء (Foration obligatoirement sous eau) وممنوع الخدمة فـ الناشف بصفة نهائية. لبس ديما المصفاة د التنفس الفئة الغليظة P3/FFP3 وتكون مزيرة على وجهك مزيان فـ السيكتور. الدوش كلي منين تطلع فـ الفيستيير واجب ومفروض قبل ما تلبس حوايجك د الزنقة باش ما تديش سموم الكوبالت والأرسنيك لعائلتك فـ الدار.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا تقطع الماء فـ الماكينة وبدا التقيب ناشف فـ بوأزر، حبس الخدمة ديك الساع، خرج لبلاصة مهوية، اغسل وجهك وبدل الفيلتر P3 د لْماسك عاجلاً وعلم "Expert HSE Senior" وشاف دو بوست باش يطلقو الماء د لفرون وما تخدمش بصفة نهائية فـ الناشف.'وهدر بوضوح: سميتك، البلاصة نيشان، عدد الناس المتضررين ونوع الإصابة. ما تمسش وما تزحزحش أي مصاب شكيتي فالسلسول ديالو إلا إذا كان خطر الموت بحال تساقط الأحجار ولا الردم.'
+      speech: 'MOMENT DE SÉCURITÉ HYDROMINES - PREMIERS SECOURS & GESTION DES BLESSURES\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez هيدرومين, la vie humaine est notre bien suprême. Apprendre à poser des pansements en galerie, immobiliser un membre ou faire un brancardage est un devoir de solidarité humaine. À OUMEJRANE, nous sommes tous des secouristes prêts à sauver un frère.\n\n2. Les Risques (L-KHATAR) : Déplacer un blessé suspecté de fracture de la colonne sans stabilisation peut provoquer une paralysie définitive. La poussière et l\'humidité de la galerie infectent instantanément les plaies béantes. Un appel de détresse confus égare les sauveteurs et retarde le traitement.\n\n3. Prévention (L-WI7TAYA) : Posez des pansements stériles hermétiques pour stopper l\'infection. Immobilisez toujours l\'axe tête-cou-tronc avant tout déplacement. Utilisez des brancards souples adaptés aux espaces complexes.\n\n4. Cas d\'exposition/Urgence (ILA KAN L-KHATAR) : En cas d\'accident, lancez le protocole d\'appel secours : indiquez votre identité, la localisation précise à OUMEJRANE, le nombre exact de blessés et les types de blessure. Ne déplacez pas un blessé de la colonne sauf danger immédiat, comme un risque d\'incendie ou de de تساقط الأحجار.',
+      speechDarija: 'وقت السلامة هيدرومين - الإسعافات الأولية وتدبير الإصابات بالمنجم\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، عتق الروح وصحة لخدّام هي أغلى حاجة عندنا. تعلُّم فـ لغار كيفاش تديّر أول فاصمة، وتثبّت عضو مهرس ولا تهز خوك فـ لبرانكار هادي مسؤولية إنسانية وتضامن حقيقي بين الرجال. فـ أومجران، كلنا كاشفين نكونو مسعفين واجدين باش نعتقو خونا.\n\n2. المخاطر (L-KHATAR): تهزاز مصاب مشكوك فالسلسول ديال ضهرو بلا ما تثبتو يقدر يدير ليه شلل كلي طول حياتو. لغبرة والرضومة والنداوة د لغاليري كتأدي لتعفن ديريكت ديال الجروح المفتوحة. لبلِّيغ لمروبل ولا لمشوش كيتلف لومبيلونس والمسعفين فـ أومجران وكيتعطل الدوا على المصاب.\n\n3. الوقاية (L-WI7TAYA): دير ديما فاصمة معقمة ومسدودة مزيان من لغبرة على أي جرح فـ لقاع. تبث ديما الراس والعنق والضهر (l\'axe tête-cou-tronc) كاملين كقطعة وحدة قبل ما تحرك المصاب. استعمل لبرانكار سبيسيال الخفيف (Sked) لي كيصلاح للبلايص المضيقة فـ أومجران. دير ديما لبروتوكول الصحيح والواضح د لبلِّيغ د السكور فـ لقاع.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا وقع كيس فـ لقاع، طلق نيشان بروتوكول طلب السكور: هدر بوضوح وقول سميتك، البلاصة نيشان فـ أومجران، عدد الناس المصابين ونوع الضربة. ما تمسش وما تزحزحش أي واحد مضروب فـ السلسول د ضهرو، إلا إذا كان خطر الموت بحال تساقط الأحجار ولا الردم المباشر.'
     },
     summary: 'Les premières minutes sont décisives au fond. Maîtrisez le protocole d\'appel secours d\'Oumejrane, l\'immobilisation absolue de la colonne et le brancardage adapté.',
     technology: [
@@ -1323,7 +1305,7 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
         { label: 'Liaison radio poste', value: 'Testée conforme' }
       ],
       speech: 'MOMENT DE SÉCURITÉ HYDROMINES - EXTRACTION, TONNAGE & SÉCURITÉ DU CHARGEMENT\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez هيدرومين, le tonnage ne justifie jamais de prendre le moindre risque géotechnique. Le respect strict de l\'équilibre rendement vs sécurité à KOUDIA est la condition absolue pour que chaque mineur rentre sain et sauf.\n\n2. Les Risques (L-KHATAR) : Charger la roche sous un front non purgé expose à un effondrement immédiat et destructeur. Les chargeuses LHD ST2D et ST2G de plusieurs tonnes manœuvrent avec une visibilité limitée au fond, créant un risque de collision fatal pour les piétons.\n\n3. Prévention (L-WI7TAYA) : Exécutez une purge méticuleuse avant toute opération de chargement. Respectez scrupuleusement la distance de sécurité et la zone d\'exclusion autour des chargeuses LHD. Vérifiez la liaison radio avec la surface.\n\n4. Cas d\'exposition/Urgence (ILA KAN L-KHATAR) : Si le front d\'abattage à KOUDIA présente des signes d\'instabilité, des bruits suspects ou des chutes de pierres, stoppez immédiatement l\'extraction. Reculez la chargeuse LHD ST2D/ST2G en secteur sécurisé, balisez l\'accès et alertez d\'urgence l\'Expert HSE Senior.',
-      speechDarija: 'وقت السلامة هيدرومين - الاستخراج، الطوناج وسلامة الشحن\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، وخاصة فـ كوديا، السلامة هي الأولى وفوق كل طوناج ولا إنتاج. الخدام الصحيح اللي كيرجع لدارو سالم هو الربح الحقيقي، والإنتاج بلا سلامة هي خطر كبيير.\n\n2. المخاطر (L-KHATAR): الشحن فـ لفرون بلا تصفية كيدير تساقط الأحجار والردم المميت. المانوفْر د الشارجوز (LHD ST2D/ST2G) ماكينة تقيلة وتتحرك فالضلام والضيق، وهادشي كيعني خطر الدهس والسحق لأي واحد كاين فالمنطقة.\n\n3. Prévention (L-WI7TAYA): صفي السقف الكورون والحيط مزيان د لفرون قبل ما تبدا الشحن بسارية التصفية القانونية. حترم المسافة والمنطقة الممنوعة دور الشارجوز وممنوع لراجلين يقربوا لـمنطقة عمل الشارجوز ST2D/ST2G. تأكد باللي الراديو والاتصال مابين السطح والقاع خدّام.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا بنليك تساقط الأحجار أو تشققات فـ السقف د لفرون فـ كوديا، حبس الشحن فوراً، رجع الماكينة LHD ST2D/ST2G للور، دير باريير وسد الغاليري، وعلم "Expert HSE Senior" وشاف دو بوست فريالتايم.'
+      speechDarija: 'وقت السلامة هيدرومين - الاستخراج، الطوناج وسلامة الشحن\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، وخاصة فـ كوديا، السلامة هي الأولى وفوق كل طوناج ولا إنتاج. الخدام الصحيح اللي كيرجع لدارو سالم هو الربح الحقيقي، والإنتاج بلا سلامة هي خطر كبيير.\n\n2. المخاطر (L-KHATAR): الشحن فـ لفرون بلا تصفية كيدير تساقط الأحجار والردم المميت. المانوفْر د الشارجوز (LHD ST2D/ST2G) ماكينة تقيلة وتتحرك فالضلام والضيق، وهادشي كيعني خطر الدهس والسحق لأي واحد كاين فالمنطقة.\n\n3. الوقاية (L-WI7TAYA): صفي السقف الكورون والحيط مزيان د لفرون قبل ما تبدا الشحن بسارية التصفية القانونية. حترم المسافة والمنطقة الممنوعة دور الشارجوز وممنوع لراجلين يقربوا لـمنطقة عمل الشارجوز ST2D/ST2G. تأكد باللي الراديو والاتصال مابين السطح والقاع خدّام.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا بنليك تساقط الأحجار أو تشققات فـ السقف د لفرون فـ كوديا، حبس الشحن فوراً، رجع الماكينة LHD ST2D/ST2G للور، دير باريير وسد الغاليري، وعلم "Expert HSE Senior" وشاف دو بوست فريالتايم.'
     },
     summary: 'Le tonnage ne doit jamais faire oublier les risques géotechniques. Purgez le front après tir, respectez la zone d\'exclusion des chargeuses ST2D/ST2G et maintenez le lien radio.',
     technology: [
@@ -1381,7 +1363,7 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
         { label: 'Visite médicale plomb/arsenic', value: 'Semestrielle obligatoire' }
       ],
       speech: 'MOMENT DE SÉCURITÉ HYDROMINES - RISQUE ARSENIC & PROTECTION COBALT\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez هيدرومين, la santé à long terme de nos mineurs face aux risques chimiques invisibles est sacrée. À BOU-AZZER, l\'arsenic est un poison redoutable. Seule une discipline absolue d\'hygiène et de prévention préserve notre avenir et nos vies.\n\n2. Les Risques (L-KHATAR) : L\'arsenic de cobalt est classé comme cancérogène du groupe 1 par le CIRC. Respirer ces poudres induit l\'arsenicose chronique, des lésions de la peau et des cancers pulmonaires. Forer à sec est le geste le plus dangereux car il libère une poussière invisible mortelle omniprésente au fond.\n\n3. Prévention (L-WI7TAYA) : Réalisez la foration UNIQUEMENT SOUS EAU pour sceller la poussière d’arsenic dans les boues. Portez en permanence votre demi-masque avec filtre stérile P3 ou FFP3 bien hermétique. Ne mangez jamais au fond avec les mains souillées et passez tous obligatoirement par la douche de décontamination au vestiaire à chaque remontée.\n\n4. Cas d\'exposition/Urgence (ILA KAN L-KHATAR) : Si le système d\'arrosage tombe en panne (forant à sec) ou si votre masque P3 n\'est plus étanche à BOU-AZZER, arrêtez immédiatement la foration. Reculez dans un secteur bien aéré et ventilé, changez d’urgence votre filtre P3 et rapportez instantanément le dysfonctionnement d\'alimentation d\'eau à l\'Expert HSE Senior.',
-      speechDarija: 'وقت السلامة هيدرومين - خطر الأرسنيك والوقاية في منجم الكوبالت\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، صحة الخدام وسلامتو فـ بوأزر هي اللي كنسعاو ليها. الأرسنيك سام ومخفي، والصرامة فـ استعمال الماء وقوانين النظافة والماسك P3 هي السلاح الوحيد باش نحميو ريواتنا وصحة ولادنا.\n\n2. المخاطر (L-KHATAR): الأرسنيك مادة مسرطنة ومصنفة فـ الدرجة 1 من منظمة (CIRC). تنفس الغبرة ديالو كيدير تسمم الأرسنيك الحاد وسرطان الرئة والجلدة والمثانة والأعضاء. التقيب بلا ماء (Foration à sec) كينشر غبرة سامة فـ الجو المضيّق وكيقتل الخدام ببطء.\n\n3. Prévention (L-WI7TAYA): التقيب ديما وبالسيف يكون بالماء (Foration obligatoirement sous eau) وممنوع الخدمة فـ الناشف بصفة نهائية. لبس ديما المصفاة د التنفس الفئة الغليظة P3/FFP3 وتكون مزيرة على وجهك مزيان فـ السيكتور. الدوش كلي منين تطلع فـ الفيستيير واجب ومفروض قبل ما تلبس حوايجك د الزنقة باش ما تديش سموم الكوبالت والأرسنيك لعائلتك فـ الدار.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا تقطع الماء فـ الماكينة وبدا التقيب ناشف فـ بوأزر، حبس الخدمة ديك الساع، خرج لبلاصة مهوية، اغسل وجهك وبدل الفيلتر P3 د لْماسك عاجلاً وعلم "Expert HSE Senior" وشاف دو بوست باش يطلقو الماء د لفرون وما تخدمش بصفة نهائية فـ الناشف.'
+      speechDarija: 'وقت السلامة هيدرومين - خطر الأرسنيك والوقاية في منجم الكوبالت\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، صحة الخدام وسلامتو فـ بوأزر هي اللي كنسعاو ليها. الأرسنيك سام ومخفي، والصرامة فـ استعمال الماء وقوانين النظافة والماسك P3 هي السلاح الوحيد باش نحميو ريواتنا وصحة ولادنا.\n\n2. المخاطر (L-KHATAR): الأرسنيك مادة مسرطنة ومصنفة فـ الدرجة 1 من منظمة (CIRC). تنفس الغبرة ديالو كيدير تسمم الأرسنيك الحاد وسرطان الرئة والجلدة والمثانة والأعضاء. التقيب بلا ماء (Foration à sec) كينشر غبرة سامة فـ الجو المضيّق وكيقتل الخدام ببطء.\n\n3. الوقاية (L-WI7TAYA): التقيب ديما وبالسيف يكون بالماء (Foration obligatoirement sous eau) وممنوع الخدمة فـ الناشف بصفة نهائية. لبس ديما المصفاة د التنفس الفئة الغليظة P3/FFP3 وتكون مزيرة على وجهك مزيان فـ السيكتور. الدوش كلي منين تطلع فـ الفيستيير واجب ومفروض قبل ما تلبس حوايجك د الزنقة باش ما تديش سموم الكوبالت والأرسنيك لعائلتك فـ الدار.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا تقطع الماء فـ الماكينة وبدا التقيب ناشف فـ بوأزر، حبس الخدمة ديك الساع، خرج لبلاصة مهوية، اغسل وجهك وبدل الفيلتر P3 د لْماسك عاجلاً وعلم "Expert HSE Senior" وشاف دو بوست باش يطلقو الماء د لفرون وما تخدمش بصفة نهائية فـ الناشف.'
     },
     summary: 'L\'arsenic et le cobalt de BOU-AZZER sont des dangers toxiques de classe 1 (CIRC). La foration sous eau obligatoire, le port du masque FFP3/P3 et la douche d\'hygiène sont vos protections vitales.',
     technology: [
@@ -1493,7 +1475,7 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
         { label: 'Flexibles inspectés par poste', value: '100% de conformité' }
       ],
       speech: 'MOMENT DE SÉCURITÉ HYDROMINES - AIR COMPRIMÉ ET FLEXIBLES PNEUMATIQUES\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez هيدرومين, nous maîtrisons l\'air autant que la roche. Un flexible sous haute pression n\'est pas un simple câble, c\'est une ligne d\'énergie mortelle qui mérite un respect total et une inspection sans faille.\n\n2. Les Risques (L-KHATAR) : L\'effet fouet d\'un flexible Ø32mm sous 6 bars de pression peut briser un membre ou tuer instantanément en cas de rupture de raccord. Fermer une vanne d\'isolement à moitié ou oublier de purger avant de manipuler expose à des éjections brutales d\'air et de raccords Victaulic.\n\n3. Prévention (L-WI7TAYA) : Installez systématiquement des élingues anti-fouet sur tous les raccords. Purgez entièrement la ligne avant d\'ouvrir ou de fermer un raccord. Vérifiez l\'état des flexibles et fermez hermétiquement les vannes d\'isolement d\'air.\n\n4. Cas d\'exposition/Urgence (ILA KAN L-KHATAR) : Si un flexible se décroche ou commence à siffler à SMI, ne tentez jamais de le rattraper ou de le plier à la main alors qu\'il est sous pression. Éloignez-vous immédiatement de la zone d\'impact, rejoignez le compresseur ou la vanne principale de coupure pour couper l\'alimentation générale, puis sécurisez la zone.',
-      speechDarija: 'وقت السلامة هيدرومين - البريسيون د الريح والفيليكسيبلات\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، الطاقة د الريح المضغوط هي باش كنخدمو، ولكن إلا ما حترمناهاش تقدر تقتلنا. هاد القوة كتطلب الصرامة فـ المراقبة ديال الفليكسيبلات قبل ومور كل بوسط.\n\n2. المخاطر (L-KHATAR): تقطيع ولا فتيق ديال فليكسيبل Ø32mm تحت ضغط 6 بار كيدير "ضربة السوط" (effet fouet) اللي كتقدر تهرس بنادم ولا تقتلو فالبلاصة. فتح تيجان من غير purge ولا vannes d\'isolement مسدودين غي بالنص كيأدي لقذف حديدي مفاجئ د راكورات Victaulic وكيدير كارثة.\n\n3. Prévention (L-WI7TAYA): دير ديما السلاسل د لمانع (élingues anti-fouet) فـ كاع التلاقيا والراكورات بلا إستثناء. بورجي (purger) الريح مزيان قبل ما تحل ولا تسد أي تلاقية. راقب ديما لـ flexibles واش طايبين ولا فيهم شق، وتأكد باللي لـ vannes d\'isolement مسدودين مزيان باللوطو (LOTO).\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا تفلت شي فليكسيبل وبدا يضرب ليمين وليسار أو صونى سيفلو فـ SMI، ما تحاولش تقبطو ولا تحبسو بيدك وهو فـ البريسيون. تباعد منو فوراً، وهرب من سيكتور الضربة، وامشي للروبيني ولا لـ compresseur الرئيسي وسد الريح د الغاليري كامل عاد صلح لـ راكور.'
+      speechDarija: 'وقت السلامة هيدرومين - البريسيون د الريح والفيليكسيبلات\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، الطاقة د الريح المضغوط هي باش كنخدمو، ولكن إلا ما حترمناهاش تقدر تقتلنا. هاد القوة كتطلب الصرامة فـ المراقبة ديال الفليكسيبلات قبل ومور كل بوسط.\n\n2. المخاطر (L-KHATAR): تقطيع ولا فتيق ديال فليكسيبل Ø32mm تحت ضغط 6 بار كيدير "ضربة السوط" (effet fouet) اللي كتقدر تهرس بنادم ولا تقتلو فالبلاصة. فتح تيجان من غير purge ولا vannes d\'isolement مسدودين غي بالنص كيأدي لقذف حديدي مفاجئ د راكورات Victaulic وكيدير كارثة.\n\n3. الوقاية (L-WI7TAYA): دير ديما السلاسل د لمانع (élingues anti-fouet) فـ كاع التلاقيا والراكورات بلا إستثناء. بورجي (purger) الريح مزيان قبل ما تحل ولا تسد أي تلاقية. راقب ديما لـ flexibles واش طايبين ولا فيهم شق، وتأكد باللي لـ vannes d\'isolement مسدودين مزيان باللوطو (LOTO).\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا تفلت شي فليكسيبل وبدا يضرب ليمين وليسار أو صونى سيفلو فـ SMI، ما تحاولش تقبطو ولا تحبسو بيدك وهو فـ البريسيون. تباعد منو فوراً، وهرب من سيكتور الضربة، وامشي للروبيني ولا لـ compresseur الرئيسي وسد الريح د الغاليري كامل عاد صلح لـ راكور.'
     },
     summary: 'L\'air comprimé sous pression de 6 bars porte un risque mortel de coup de fouet. Purgez obligatoirement les circuits avant manipulation, employez des élingues anti-fouet et contrôlez l\'isolement des lignes.',
     technology: [
@@ -1547,10 +1529,10 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       ],
       kpis: [
         { label: 'Bouchons de type Earsoft portés', value: '100% au fond' },
-        { label: 'Double protetion foration', value: '100% de conformité' }
+        { label: 'Double protection foration', value: '100% de conformité' }
       ],
       speech: 'MOMENT DE SÉCURITÉ HYDROMINES - PROTECTION AUDITIVE ET SURDITÉ\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez هيدرومين, nous protégeons tous nos sens. Au fond, le bruit est un ennemi invisible mais destructeur. Préserver son ouïe est essentiel pour rester efficace et préserver sa vie personnelle et familiale.\n\n2. Les Risques (L-KHATAR) : Les niveaux sonores au fond dépassent régulièrement 110dB (115dB pour une foreuse pneumatique). Le seuil de danger irréversible est de seulement 85dB sur 8h. La surdité professionnelle s\'installe sans douleur clinique, mais elle est irréversible et détruit votre vie de famille.\n\n3. Prévention : Mettez vos bouchons d\'oreille Earsoft en entrant au fond. Portez impérativement le casque anti-bruit par-dessus lors de la foration et du tir. Respectez le repos auditif.\n\n4. Cas d\'exposition/Urgence (ILA KAN L-KHATAR) : Si vous ressentez un sifflement ou bourdonnement intense (acouphène) après un passe, ou si vous n\'entendez plus correctement les signaux faibles au fond, arrêtez-vous. Signalez-le à l\'Expert HSE Senior d\'Hydromines pour effectuer un examen audiométrique et réviser vos dispositifs protecteurs.',
-      speechDarija: 'وقت السلامة هيدرومين - محاربة الصداع والسمع فـ المنجم\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، ودنينا وصحتنا هما الساس د الحياة ديالنا. الصداع فـ القاع عدو مخفي وما كيرحمش السمع. الحفاظ على السمع ديالنا واجب باش نقدرو نخدمو ونسمعو وليداتنا وعائلاتنا فـ الدار.\n\n2. المخاطر (L-KHATAR): الصداع فـ القاع كيباسا 110dB (التقيب بالريح كيصنع 115dB). القانون كيحذر من الخطر ابتداء من 85dB. الصرع والصداع d\'oreilles ما كيديرش الحريق فـ اللول، ولكن منين كيمشي السمع كيمشي للأبد ومكيبقاش يرجع. وقيلة ما تسمع ولادك كيهدرو معاك فـ الدار يوما ما (La surdité est irréversible).\n\n3. Prévention (L-WI7TAYA): دير ديما لـ bouchons d\'oreille نوع Earsoft قبل ما تنزل لقاع المنجم. دير كاسك الصداع (casque anti-bruit) فوق البوشونات وقت التقيب بالبيرفوراتور والضرب. تباعد من الماكينات اللي مجهدة والكومبريسورات.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا حسيتي بوشيش ولا صفير مجهد فـ ودنك مورا البوسط، ولا تقال عليك السمع فـ القاع حتى مبقيتيش تسمع لاريال ولا راديو د السكور، علم شاف دو بوست فورا، وامشي مع Expert HSE Senior للعيادة باش دير تست د السمع (audiogramme) د عاجل قبل ما يتفاقم الخطر.'
+      speechDarija: 'وقت السلامة هيدرومين - محاربة الصداع والسمع فـ المنجم\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ هيدرومين، ودنينا وصحتنا هما الساس د الحياة ديالنا. الصداع فـ القاع عدو مخفي وما كيرحمش السمع. الحفاظ على السمع ديالنا واجب باش نقدرو نخدمو ونسمعو وليداتنا وعائلاتنا فـ الدار.\n\n2. المخاطر (L-KHATAR): الصداع فـ القاع كيباسا 110dB (التقيب بالريح كيصنع 115dB). القانون كيحذر من الخطر ابتداء من 85dB. الصرع والصداع d\'oreilles ما كيديرش الحريق فـ اللول، ولكن منين كيمشي السمع كيمشي للأبد ومكيبقاش يرجع. وقيلة ما تسمع ولادك كيهدرو معاك فـ الدار يوما ما (La surdité est irréversible).\n\n3. الوقاية (L-WI7TAYA): دير ديما لـ bouchons d\'oreille نوع Earsoft قبل ما تنزل لقاع المنجم. دير كاسك الصداع (casque anti-bruit) فوق البوشونات وقت التقيب بالبيرفوراتور والضرب. تباعد من الماكينات اللي مجهدة والكومبريسورات.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا حسيتي بوشيش ولا صفير مجهد فـ ودنك مورا البوسط، ولا تقال عليك السمع فـ القاع حتى مبقيتيش تسمع لاريال ولا راديو د السكور، علم شاف دو بوست فورا، وامشي مع Expert HSE Senior للعيادة باش دير تست د السمع (audiogramme) د عاجل قبل ما يتفاقم الخطر.'
     },
     summary: 'Le bruit au fond frôle 115dB. Protégez-vous obligatoirement avec des bouchons Earsoft et utilisez la double protection lors de la foration pneumatique face au risque de surdité irréversible.',
     technology: [

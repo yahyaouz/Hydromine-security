@@ -86,6 +86,8 @@ import {
   Mail,
   Monitor,
   Smartphone,
+  Wifi,
+  WifiOff,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -268,6 +270,7 @@ export default function App() {
   );
   const [unsynced, setUnsynced] = useState(0);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [showSuccess, setShowSuccess] = useState(false);
   const [successMessage, setSuccessMessage] = useState("Opération transmise avec succès");
   const [user, setUser] = useState<UserProfile>(db.getCurrentUser());
@@ -613,6 +616,20 @@ export default function App() {
     const checkSync = () => setUnsynced(db.getUnsyncedCount());
     checkSync();
 
+    // Listen for connection changes
+    const handleNetworkChange = (e: any) => {
+      if (e && e.type === "network-status") {
+        setIsOnline(e.detail.online);
+      } else {
+        setIsOnline(navigator.onLine);
+      }
+      checkSync();
+    };
+
+    window.addEventListener("online", handleNetworkChange);
+    window.addEventListener("offline", handleNetworkChange);
+    window.addEventListener("network-status" as any, handleNetworkChange);
+
     // Real-time synchronization callback with notification system
     db.onChange(() => {
       checkSync();
@@ -667,20 +684,25 @@ export default function App() {
       }
     });
 
-    const interval = setInterval(checkSync, 5000);
-    return () => clearInterval(interval);
+    const interval = setInterval(checkSync, 5050);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("online", handleNetworkChange);
+      window.removeEventListener("offline", handleNetworkChange);
+      window.removeEventListener("network-status" as any, handleNetworkChange);
+    };
   }, []);
 
   const handleSync = async () => {
-    if (!navigator.onLine) {
+    if (!isOnline) {
       alert("Mode hors-ligne : Synchronisation impossible.");
       return;
     }
     setIsSyncing(true);
     await db.syncAll();
-    setUnsynced(0);
+    setUnsynced(db.getUnsyncedCount());
     setIsSyncing(false);
-    triggerSuccess("Synchronisation terminée");
+    triggerSuccess("Synchronisation des données HSE terminée avec succès !");
   };
 
   const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
@@ -890,6 +912,62 @@ export default function App() {
             <h4 className="font-bold text-xs uppercase tracking-widest text-red-100 font-sans">Alerte Sécurité HSE</h4>
             <p className="text-sm font-semibold">{securityToast}</p>
           </div>
+        </div>
+      )}
+
+      {/* Dynamic Offline / Smart Sync Layer Toast */}
+      {(!isOnline || unsynced > 0) && (
+        <div 
+          id="sync-status-toast" 
+          className={`fixed bottom-6 left-6 z-50 rounded-2xl px-5 py-4 shadow-2xl border flex items-center gap-4 max-w-md backdrop-blur-md transition-all duration-300 ${
+            !isOnline 
+              ? "bg-amber-950/90 border-amber-500/40 text-amber-100" 
+              : "bg-emerald-950/90 border-emerald-500/40 text-emerald-100"
+          }`}
+        >
+          <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+            !isOnline ? "bg-amber-500/20 text-amber-400" : "bg-emerald-500/20 text-emerald-400"
+          }`}>
+            {!isOnline ? (
+              <WifiOff className="w-5 h-5 animate-pulse" />
+            ) : isSyncing ? (
+              <RefreshCcw className="w-5 h-5 animate-spin" />
+            ) : (
+              <Wifi className="w-5 h-5 text-emerald-400" />
+            )}
+          </div>
+          <div className="flex-1">
+            <div className="flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full animate-ping bg-current" />
+              <h4 className="font-bold text-[10px] uppercase tracking-widest opacity-80 font-mono">
+                {!isOnline ? "MODE HORS-LIGNE" : "SYNCHRONISATION EN ATTENTE"}
+              </h4>
+            </div>
+            <p className="text-xs font-semibold mt-0.5">
+              {!isOnline 
+                ? "Mode local actif. Vos rapports sont enregistrés sur votre appareil." 
+                : `${unsynced} modification(s) en attente.`}
+            </p>
+          </div>
+          {isOnline && unsynced > 0 && (
+            <button
+              onClick={handleSync}
+              disabled={isSyncing}
+              className="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-700 text-black font-bold text-[11px] uppercase tracking-wider rounded-lg transition-all active:scale-95 disabled:scale-100 flex items-center gap-1 shrink-0 cursor-pointer"
+            >
+              {isSyncing ? (
+                <>
+                  <RefreshCcw className="w-3 h-3 animate-spin" />
+                  Saisie...
+                </>
+              ) : (
+                <>
+                  <RefreshCcw className="w-3 h-3" />
+                  Synchroniser
+                </>
+              )}
+            </button>
+          )}
         </div>
       )}
       {/* Sidebar - Desktop */}
@@ -1254,18 +1332,25 @@ export default function App() {
 
             <button
               onClick={handleSync}
+              disabled={!isOnline}
               className={`flex items-center gap-2 px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all shadow-sm ${
-                unsynced > 0
-                  ? "bg-mines text-white shadow-mines/20"
-                  : teslaMode
-                    ? "bg-emerald-950/20 text-emerald-400 border border-emerald-900/30"
-                    : "bg-emerald-50 text-emerald-600 border border-emerald-100"
+                !isOnline
+                  ? "bg-amber-950/20 text-amber-500 border border-amber-900/30 cursor-not-allowed"
+                  : unsynced > 0
+                    ? "bg-mines text-white shadow-mines/20"
+                    : teslaMode
+                      ? "bg-emerald-950/20 text-emerald-400 border border-emerald-900/30"
+                      : "bg-emerald-50 text-emerald-600 border border-emerald-100"
               }`}
             >
-              <RefreshCcw
-                className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`}
-              />
-              {unsynced > 0 ? `${unsynced} SYNC` : "SYNC OK"}
+              {isOnline ? (
+                <RefreshCcw
+                  className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`}
+                />
+              ) : (
+                <WifiOff className="w-3.5 h-3.5 animate-pulse" />
+              )}
+              {!isOnline ? "HORS-LIGNE" : unsynced > 0 ? `${unsynced} SYNC` : "SYNC OK"}
             </button>
 
             <div
@@ -16838,7 +16923,7 @@ function WorkforceModule({ initialSearch = "", onClearSearch }: { initialSearch?
                       <div className="space-y-1">
                         <label className="text-[9px] font-black text-slate-400 uppercase ml-1">Prénom</label>
                         <input
-                          placeholder="Ex: Youssef"
+                          placeholder="Ex: YAHYA"
                           className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 text-sm font-bold shadow-sm"
                           value={newWorker.prenom}
                           onChange={(e) =>
@@ -16849,7 +16934,7 @@ function WorkforceModule({ initialSearch = "", onClearSearch }: { initialSearch?
                       <div className="space-y-1">
                         <label className="text-[9px] font-black text-slate-400 uppercase ml-1">NOM</label>
                         <input
-                          placeholder="Ex: AIT BEN ALI"
+                          placeholder="Ex: OUZRIROU"
                           className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 text-sm font-bold uppercase shadow-sm animate-pulse"
                           value={newWorker.nom}
                           onChange={(e) =>

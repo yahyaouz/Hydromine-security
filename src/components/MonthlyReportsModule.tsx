@@ -2321,10 +2321,9 @@ export function MonthlyReportsModule() {
                               
                               <div className="flex items-center justify-between border-t border-slate-200 pt-3 mt-3 text-[9px] font-black text-slate-500 uppercase">
                                 <div>
-                                  <p className="text-[7px] text-slate-400">{presenterName}</p>
                                   <p className="text-slate-800">DIRECTEUR GÉNÉRAL D'{renderTextWithHydroMines("HYDROMINES")}</p>
                                 </div>
-                                <span className="text-[8px] bg-slate-900 text-white px-2 py-0.5 rounded-md font-mono">APP-HSE V3</span>
+                                <span className="text-[8px] bg-slate-900 text-white px-2 py-0.5 rounded-md font-mono">HYDROHSE-V1</span>
                               </div>
                             </div>
                           </div>

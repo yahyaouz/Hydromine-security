@@ -47,6 +47,21 @@ class DB {
   constructor() {
     this.initMocks();
     this.initAuth();
+    this.initNetworkMonitoring();
+  }
+
+  private initNetworkMonitoring() {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', () => {
+        console.log("=== NETWORK === Retour en ligne détecté ! Lancement de la synchronisation intelligente...");
+        this.syncAll();
+        window.dispatchEvent(new CustomEvent("network-status", { detail: { online: true } }));
+      });
+      window.addEventListener('offline', () => {
+        console.log("=== NETWORK === Mode hors-ligne détecté.");
+        window.dispatchEvent(new CustomEvent("network-status", { detail: { online: false } }));
+      });
+    }
   }
 
   private async initAuth() {
@@ -425,8 +440,8 @@ class DB {
         },
         { 
           id: 'w4', 
-          nom: 'AIT BEN ALI', 
-          prenom: 'Youssef', 
+          nom: 'OUZRIROU', 
+          prenom: 'YAHYA', 
           poste: 'Boutefeu', 
           site: 'SMI', 
           secteur: 'IMITER EST', 
@@ -687,13 +702,17 @@ class DB {
   }
 
   private async pushToFirebase(col: string, data: any): Promise<boolean> {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      console.log(`=== DIAGNOSTIC === Hors-ligne : Enregistré localement mais en attente de synchronisation pour ${col}`);
+      return false;
+    }
     const id = data.id || data.matricule || `${data.site}_${data.periode}`;
     const cleanData = this.clean({ ...data, synced: true });
     try {
       await setDoc(doc(firestore, col, id), cleanData);
       return true;
     } catch (e) {
-      handleFirestoreError(e, OperationType.WRITE, col);
+      console.warn(`=== DIAGNOSTIC === Échec de l'envoi pour ${col}, fallback local`, e);
       return false;
     }
   }
@@ -721,7 +740,8 @@ class DB {
   getAnomalies() { return this.get<Anomaly>('anomalies'); }
   async addAnomaly(a: Anomaly) {
     const data = this.getAnomalies();
-    this.save('anomalies', [a, ...data]);
+    const withSync = { ...a, synced: false };
+    this.save('anomalies', [withSync, ...data]);
     const success = await this.pushToFirebase('anomalies', a);
     if (success) {
       const updated = this.getAnomalies().map(item => item.id === a.id ? { ...item, synced: true } : item);
@@ -732,11 +752,17 @@ class DB {
     const data = this.getAnomalies();
     const idx = data.findIndex(i => i.id === id);
     if (idx > -1) {
-      const updated = { ...data[idx], ...updates };
+      const updated = { ...data[idx], ...updates, synced: false };
       data[idx] = updated;
       this.save('anomalies', data);
       try {
         await updateDoc(doc(firestore, 'anomalies', id), updates);
+        const dataLatest = this.getAnomalies();
+        const latestIdx = dataLatest.findIndex(i => i.id === id);
+        if (latestIdx > -1) {
+          dataLatest[latestIdx].synced = true;
+          this.save('anomalies', dataLatest);
+        }
       } catch (e) {
         handleFirestoreError(e, OperationType.UPDATE, `anomalies/${id}`);
       }
@@ -783,17 +809,29 @@ class DB {
   getTravailleurs() { return this.get<Travailleur>('travailleurs'); }
   async addTravailleur(t: Travailleur) {
     const data = this.getTravailleurs();
-    this.save('travailleurs', [...data, t]);
-    await this.pushToFirebase('travailleurs', t);
+    const withSync = { ...t, synced: false };
+    this.save('travailleurs', [...data, withSync]);
+    const success = await this.pushToFirebase('travailleurs', t);
+    if (success) {
+      const updated = this.getTravailleurs().map(item => item.id === t.id ? { ...item, synced: true } : item);
+      this.save('travailleurs', updated);
+    }
   }
   async updateTravailleur(id: string, updates: Partial<Travailleur>) {
     const data = this.getTravailleurs();
     const idx = data.findIndex(i => i.id === id);
     if (idx > -1) {
-      data[idx] = { ...data[idx], ...updates };
+      const updated = { ...data[idx], ...updates, synced: false };
+      data[idx] = updated;
       this.save('travailleurs', data);
       try {
         await updateDoc(doc(firestore, 'travailleurs', id), updates);
+        const dataLatest = this.getTravailleurs();
+        const latestIdx = dataLatest.findIndex(i => i.id === id);
+        if (latestIdx > -1) {
+          dataLatest[latestIdx].synced = true;
+          this.save('travailleurs', dataLatest);
+        }
       } catch (e) {
         handleFirestoreError(e, OperationType.UPDATE, `travailleurs/${id}`);
       }
@@ -813,8 +851,13 @@ class DB {
   getVehicleChecks() { return this.get<VehicleCheck>('vehicle_checks'); }
   async addVehicleCheck(v: VehicleCheck) {
     const data = this.getVehicleChecks();
-    this.save('vehicle_checks', [v, ...data]);
-    await this.pushToFirebase('vehicle_checks', v);
+    const withSync = { ...v, synced: false };
+    this.save('vehicle_checks', [withSync, ...data]);
+    const success = await this.pushToFirebase('vehicle_checks', v);
+    if (success) {
+      const updated = this.getVehicleChecks().map(item => item.id === v.id ? { ...item, synced: true } : item);
+      this.save('vehicle_checks', updated);
+    }
 
     // LOGIQUE DE SÉCURITÉ : Si une inspection VGP est non-conforme, on crée une anomalie automatique
     const nonConformities = v.items.filter(i => !i.conforme);
@@ -843,23 +886,34 @@ class DB {
   getEmergencyAlerts() { return this.get<EmergencyAlert>('emergency_alerts'); }
   async addEmergencyAlert(a: EmergencyAlert) {
     const data = this.getEmergencyAlerts();
-    this.save('emergency_alerts', [a, ...data]);
-    await this.pushToFirebase('emergency_alerts', a);
+    const withSync = { ...a, synced: false };
+    this.save('emergency_alerts', [withSync, ...data]);
+    const success = await this.pushToFirebase('emergency_alerts', a);
+    if (success) {
+      const updated = this.getEmergencyAlerts().map(item => item.id === a.id ? { ...item, synced: true } : item);
+      this.save('emergency_alerts', updated);
+    }
   }
 
   // Environmental Monitoring
   getEnvMonitoring() { return this.get<EnvMonitoring>('env_monitoring'); }
   async addEnvMonitoring(m: EnvMonitoring) {
     const data = this.getEnvMonitoring();
-    this.save('env_monitoring', [m, ...data]);
-    await this.pushToFirebase('env_monitoring', m);
+    const withSync = { ...m, synced: false };
+    this.save('env_monitoring', [withSync, ...data]);
+    const success = await this.pushToFirebase('env_monitoring', m);
+    if (success) {
+      const updated = this.getEnvMonitoring().map(item => item.id === m.id ? { ...item, synced: true } : item);
+      this.save('env_monitoring', updated);
+    }
   }
 
   // Sensibilisations (TBT)
   getSensibilisations() { return this.get<Sensibilisation>('sensibilisations'); }
   async addSensibilisation(s: Sensibilisation) {
     const data = this.getSensibilisations();
-    this.save('sensibilisations', [...data, s]);
+    const withSync = { ...s, synced: false };
+    this.save('sensibilisations', [...data, withSync]);
     const success = await this.pushToFirebase('sensibilisations', s);
     if (success) {
       const updated = this.getSensibilisations().map(item => item.id === s.id ? { ...item, synced: true } : item);
@@ -870,10 +924,17 @@ class DB {
     const data = this.getSensibilisations();
     const idx = data.findIndex(i => i.id === id);
     if (idx > -1) {
-      data[idx] = { ...data[idx], ...updates };
+      const updated = { ...data[idx], ...updates, synced: false };
+      data[idx] = updated;
       this.save('sensibilisations', data);
       try {
         await updateDoc(doc(firestore, 'sensibilisations', id), updates);
+        const dataLatest = this.getSensibilisations();
+        const latestIdx = dataLatest.findIndex(i => i.id === id);
+        if (latestIdx > -1) {
+          dataLatest[latestIdx].synced = true;
+          this.save('sensibilisations', dataLatest);
+        }
       } catch (e) {
         handleFirestoreError(e, OperationType.UPDATE, `sensibilisations/${id}`);
       }
@@ -897,7 +958,8 @@ class DB {
   getEvenements() { return this.get<Evenement>('evenements'); }
   async addEvenement(e: Evenement) {
     const data = this.getEvenements();
-    this.save('evenements', [e, ...data]);
+    const withSync = { ...e, synced: false };
+    this.save('evenements', [withSync, ...data]);
     const success = await this.pushToFirebase('evenements', e);
     if (success) {
       const updated = this.getEvenements().map(item => item.id === e.id ? { ...item, synced: true } : item);
@@ -920,7 +982,7 @@ class DB {
         newValue: (updates as any)[key]
       }));
 
-      const updated = { ...oldVal, ...updates };
+      const updated = { ...oldVal, ...updates, synced: false };
       
       if (changes.length > 0) {
         const log: EvenementLog = {
@@ -937,6 +999,12 @@ class DB {
       this.save('evenements', data);
       try {
         await updateDoc(doc(firestore, 'evenements', id), updated as any);
+        const dataLatest = this.getEvenements();
+        const latestIdx = dataLatest.findIndex(i => i.id === id);
+        if (latestIdx > -1) {
+          dataLatest[latestIdx].synced = true;
+          this.save('evenements', dataLatest);
+        }
       } catch (e) {
         handleFirestoreError(e, OperationType.UPDATE, `evenements/${id}`);
       }
@@ -957,25 +1025,42 @@ class DB {
   getAvertissements() { return this.get<Avertissement>('avertissements'); }
   async addAvertissement(a: Avertissement) {
     const data = this.getAvertissements();
-    this.save('avertissements', [...data, a]);
-    await this.pushToFirebase('avertissements', a);
+    const withSync = { ...a, synced: false };
+    this.save('avertissements', [...data, withSync]);
+    const success = await this.pushToFirebase('avertissements', a);
+    if (success) {
+      const updated = this.getAvertissements().map(item => item.id === a.id ? { ...item, synced: true } : item);
+      this.save('avertissements', updated);
+    }
   }
 
   // Audits
   getAudits() { return this.get<Audit>('audits'); }
   async addAudit(a: Audit) {
     const data = this.getAudits();
-    this.save('audits', [...data, a]);
-    await this.pushToFirebase('audits', a);
+    const withSync = { ...a, synced: false };
+    this.save('audits', [...data, withSync]);
+    const success = await this.pushToFirebase('audits', a);
+    if (success) {
+      const updated = this.getAudits().map(item => item.id === a.id ? { ...item, synced: true } : item);
+      this.save('audits', updated);
+    }
   }
   async updateAudit(id: string, updates: Partial<Audit>) {
     const data = this.getAudits();
     const idx = data.findIndex(i => i.id === id);
     if (idx > -1) {
-      data[idx] = { ...data[idx], ...updates };
+      const updated = { ...data[idx], ...updates, synced: false };
+      data[idx] = updated;
       this.save('audits', data);
       try {
         await updateDoc(doc(firestore, 'audits', id), updates);
+        const dataLatest = this.getAudits();
+        const latestIdx = dataLatest.findIndex(i => i.id === id);
+        if (latestIdx > -1) {
+          dataLatest[latestIdx].synced = true;
+          this.save('audits', dataLatest);
+        }
       } catch (e) {
         handleFirestoreError(e, OperationType.UPDATE, `audits/${id}`);
       }
@@ -1118,7 +1203,8 @@ class DB {
 
   async addPlanAction(pa: PlanAction) {
     const data = this.get<PlanAction>('plan_actions');
-    this.save('plan_actions', [pa, ...data]);
+    const withSync = { ...pa, synced: false };
+    this.save('plan_actions', [withSync, ...data]);
     const success = await this.pushToFirebase('plan_actions', pa);
     if (success) {
       const updated = this.get<PlanAction>('plan_actions').map(item => item.id === pa.id ? { ...item, synced: true } : item);
@@ -1229,11 +1315,17 @@ class DB {
   getStatsHeures() { return this.get<StatsHeures>('stats_heures'); }
   async saveStatsHeure(s: StatsHeures) {
     const data = this.getStatsHeures();
-    const idx = data.findIndex(i => i.site === s.site && i.periode === s.periode);
-    if (idx > -1) data[idx] = s;
-    else data.push(s);
+    const withSync = { ...s, synced: false };
+    const idMatches = (i: StatsHeures) => i.site === s.site && i.periode === s.periode;
+    const idx = data.findIndex(idMatches);
+    if (idx > -1) data[idx] = withSync;
+    else data.push(withSync);
     this.save('stats_heures', data);
-    await this.pushToFirebase('stats_heures', s);
+    const success = await this.pushToFirebase('stats_heures', s);
+    if (success) {
+      const updated = this.getStatsHeures().map(i => idMatches(i) ? { ...i, synced: true } : i);
+      this.save('stats_heures', updated);
+    }
   }
   async deleteStatsHeure(id: string) {
     const data = this.getStatsHeures().filter(s => s.id !== id);
@@ -1419,11 +1511,67 @@ class DB {
 
   // Sync Logic (Real Queue simulation)
   getUnsyncedCount(): number {
-    return 0; // Everything is synced in realtime now
+    const collections = [
+      'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
+      'plan_actions', 'audits', 'avertissements', 'travailleurs', 
+      'vehicle_checks', 'env_monitoring', 'emergency_alerts'
+    ];
+    let count = 0;
+    collections.forEach(col => {
+      try {
+        const items = this.get<any>(col);
+        const unsynced = items.filter(item => item && item.synced === false);
+        count += unsynced.length;
+      } catch (err) {
+        // Safe check
+      }
+    });
+    return count;
   }
 
-  async syncAll() {
-    return true; // Auto-synced
+  async syncAll(): Promise<boolean> {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
+    
+    const collections = [
+      'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
+      'plan_actions', 'audits', 'avertissements', 'travailleurs', 
+      'vehicle_checks', 'env_monitoring', 'emergency_alerts'
+    ];
+    
+    let totalSynced = 0;
+    
+    for (const col of collections) {
+      try {
+        const items = this.get<any>(col);
+        const unsynced = items.filter(item => item && item.synced === false);
+        
+        if (unsynced.length === 0) continue;
+        
+        for (const item of unsynced) {
+          console.log(`=== SYNC ENGINE === Synchronisation de ${col} : ${item.id || item.matricule}`);
+          const success = await this.pushToFirebase(col, item);
+          if (success) {
+            totalSynced++;
+            const currentItems = this.get<any>(col);
+            const updated = currentItems.map((i: any) => 
+              i.id === item.id || (item.matricule && i.matricule === item.matricule) 
+                ? { ...i, synced: true } 
+                : i
+            );
+            this.save(col, updated);
+          }
+        }
+      } catch (err) {
+        console.error(`=== SYNC ENGINE === Échec lors de la synchronisation de ${col}:`, err);
+      }
+    }
+    
+    if (totalSynced > 0) {
+      console.log(`=== SYNC ENGINE === Fin de synchronisation. ${totalSynced} éléments synchronisés.`);
+      this.notify();
+    }
+    
+    return true;
   }
 
   async getAccounts(): Promise<any[]> {

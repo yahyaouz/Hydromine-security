@@ -261,6 +261,7 @@ export interface Travailleur {
   habilitations?: Habilitation[];
   epis?: EPI[];
   categoryId?: string;
+  synced?: boolean;
 }
 
 export interface HierarchyCategory {

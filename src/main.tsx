@@ -3,6 +3,19 @@ import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 
+// Register Service Worker for offline asset support
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then((registration) => {
+        console.log('=== SERVICE WORKER === Enregistré avec succès ! Scope:', registration.scope);
+      })
+      .catch((error) => {
+        console.error('=== SERVICE WORKER === Échec de l\'enregistrement:', error);
+      });
+  });
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
