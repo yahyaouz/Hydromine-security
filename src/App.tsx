@@ -109,6 +109,7 @@ import { auth, db as firestore } from "./lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
 import { doc, onSnapshot, collection } from "firebase/firestore";
 import { LoginPage } from "./components/LoginPage";
+import excellenceLogo from "./assets/images/excellence_logo.webp";
 import {
   generateSensibilisationPDF,
   generateEvenementPDF,
@@ -972,52 +973,69 @@ export default function App() {
       )}
       {/* Sidebar - Desktop */}
       <aside
-        className={`sidebar-wrapper transition-all duration-300 ${sidebarOpen ? "translate-x-0" : "-translate-x-full lg:w-0"} backdrop-blur-md ${
+        className={`fixed top-0 left-0 h-full border-r flex flex-col z-50 transition-all duration-300 backdrop-blur-md ${
+          sidebarOpen ? "w-64 translate-x-0" : "w-20 -translate-x-full lg:translate-x-0"
+        } ${
           teslaMode
-            ? "bg-zinc-950/15 border-zinc-900/40 text-slate-200"
-            : "bg-white/15 border-slate-200/30 text-slate-800"
+            ? "bg-zinc-950/20 border-zinc-900/40 text-slate-200"
+            : "bg-white/20 border-slate-200/30 text-slate-800"
         }`}
       >
         <div
-          className="p-4 flex items-center gap-1.5 relative overflow-hidden transition-all duration-300 pr-12"
+          className={`p-4 flex items-center gap-1.5 relative overflow-hidden transition-all duration-300 ${
+            sidebarOpen ? "pr-12" : "justify-center pr-0"
+          }`}
           style={{
             background:
               "linear-gradient(135deg, rgba(255, 255, 255, 1) 0%, rgba(255, 255, 255, 0.98) 60%, rgba(255, 255, 255, 0.4) 85%, rgba(255, 255, 255, 0) 100%)",
           }}
         >
-          <div className="w-20 h-20 shrink-0 flex items-center justify-center overflow-hidden rounded-2xl">
-            <img
-              src="/logo.png"
-              alt="Logo"
-              className="w-32 h-32 max-w-none object-contain logo-cinematic"
-              style={{ transform: "scale(1.5)" }}
-            />
-          </div>
-          <div className="flex-1 flex flex-col justify-center min-w-0 pr-2">
-            <h1 className="text-[14px] font-black tracking-tighter uppercase leading-none title-shining-pulse whitespace-nowrap overflow-visible">
-              <span className="text-hydro">HYDRO</span>
-              <span className="text-mines">MINES</span>
-            </h1>
-            <p className="text-[6px] text-slate-700 font-bold uppercase tracking-[0.1em] mt-1 truncate">
-              SÉCURITÉ & EXCELLENCE
-            </p>
-          </div>
-
-          <button
-            onClick={() => setSidebarOpen(false)}
-            title="Masquer le menu"
-            className={`absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-xl transition-all active:scale-95 z-10 cursor-pointer flex items-center justify-center ${
-              teslaMode
-                ? "bg-zinc-800/80 text-zinc-300 hover:bg-zinc-700 hover:text-white"
-                : "bg-slate-100 hover:bg-slate-250 text-slate-700 hover:text-slate-900 shadow-sm"
+          <div
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+            title={sidebarOpen ? "Masquer le menu" : "Afficher le menu"}
+            className={`shrink-0 flex items-center justify-center overflow-hidden rounded-2xl transition-all cursor-pointer hover:opacity-85 active:scale-95 ${
+              sidebarOpen ? "w-20 h-20" : "w-12 h-12"
             }`}
           >
-            <PanelLeftClose className="w-4.5 h-4.5" />
-          </button>
+            <img
+              src={excellenceLogo}
+              alt="Excellence Logo"
+              className="w-32 h-32 max-w-none object-contain logo-cinematic transition-all"
+              style={{ transform: sidebarOpen ? "scale(1.5)" : "scale(1.1)" }}
+            />
+          </div>
+          {sidebarOpen && (
+            <div className="flex-1 flex flex-col justify-center min-w-0 pr-2 animate-fadeIn">
+              <h1 className="text-[14px] font-black tracking-tighter uppercase leading-none title-shining-pulse whitespace-nowrap overflow-visible">
+                <span className="text-[#e22d30]">EXCELLENCE</span>
+              </h1>
+              <p className="text-[6px] text-slate-700 font-bold uppercase tracking-[0.1em] mt-1 truncate">
+                SÉCURITÉ & PERFORMANCE HSE
+              </p>
+            </div>
+          )}
+
+          {sidebarOpen && (
+            <button
+              onClick={() => setSidebarOpen(false)}
+              title="Masquer le menu"
+              className={`absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-xl transition-all active:scale-95 z-10 cursor-pointer flex items-center justify-center ${
+                teslaMode
+                  ? "bg-zinc-800/80 text-zinc-300 hover:bg-zinc-700 hover:text-white"
+                  : "bg-slate-100 hover:bg-slate-250 text-slate-700 hover:text-slate-900 shadow-sm"
+              }`}
+            >
+              <PanelLeftClose className="w-4.5 h-4.5" />
+            </button>
+          )}
         </div>
 
         <nav className="flex-1 overflow-y-auto py-4 custom-scrollbar group">
-          <p className="sidebar-category">PILOTAGE & STRATÉGIE</p>
+          {sidebarOpen ? (
+            <p className="sidebar-category">PILOTAGE & STRATÉGIE</p>
+          ) : (
+            <div className="mx-4 my-2 border-t border-white/10" />
+          )}
           <SidebarNavItem
             active={activeTab === "home"}
             icon={<Home />}
@@ -1025,6 +1043,7 @@ export default function App() {
             onClick={() => setActiveTab("home")}
             iconColor="text-blue-500"
             teslaMode={teslaMode}
+            sidebarOpen={sidebarOpen}
           />
           <SidebarNavItem
             active={activeTab === "audit"}
@@ -1033,6 +1052,7 @@ export default function App() {
             onClick={() => setActiveTab("audit")}
             iconColor="text-blue-500"
             teslaMode={teslaMode}
+            sidebarOpen={sidebarOpen}
           />
           <SidebarNavItem
             active={activeTab === "monthly-reports"}
@@ -1041,9 +1061,14 @@ export default function App() {
             onClick={() => setActiveTab("monthly-reports")}
             iconColor="text-blue-500"
             teslaMode={teslaMode}
+            sidebarOpen={sidebarOpen}
           />
 
-          <p className="sidebar-category">OPÉRATIONS TERRAIN</p>
+          {sidebarOpen ? (
+            <p className="sidebar-category">OPÉRATIONS TERRAIN</p>
+          ) : (
+            <div className="mx-4 my-2 border-t border-white/10" />
+          )}
           <SidebarNavItem
             active={
               activeTab === "field-hub" ||
@@ -1056,6 +1081,7 @@ export default function App() {
             onClick={() => setActiveTab("field-hub")}
             iconColor="text-red-500"
             teslaMode={teslaMode}
+            sidebarOpen={sidebarOpen}
           />
           <SidebarNavItem
             active={activeTab === "meeting"}
@@ -1064,9 +1090,14 @@ export default function App() {
             onClick={() => setActiveTab("meeting")}
             iconColor="text-emerald-500"
             teslaMode={teslaMode}
+            sidebarOpen={sidebarOpen}
           />
 
-          <p className="sidebar-category">ACADEMY & CULTURE</p>
+          {sidebarOpen ? (
+            <p className="sidebar-category">ACADEMY & CULTURE</p>
+          ) : (
+            <div className="mx-4 my-2 border-t border-white/10" />
+          )}
           <SidebarNavItem
             active={activeTab === "safety-culture"}
             icon={<Zap />}
@@ -1074,6 +1105,7 @@ export default function App() {
             onClick={() => setActiveTab("safety-culture")}
             iconColor="text-emerald-500"
             teslaMode={teslaMode}
+            sidebarOpen={sidebarOpen}
           />
           <SidebarNavItem
             active={activeTab === "score-securite"}
@@ -1082,6 +1114,7 @@ export default function App() {
             onClick={() => setActiveTab("score-securite")}
             iconColor="text-emerald-500"
             teslaMode={teslaMode}
+            sidebarOpen={sidebarOpen}
           />
           <SidebarNavItem
             active={activeTab === "workforce"}
@@ -1090,9 +1123,14 @@ export default function App() {
             onClick={() => setActiveTab("workforce")}
             iconColor="text-emerald-500"
             teslaMode={teslaMode}
+            sidebarOpen={sidebarOpen}
           />
 
-          <p className="sidebar-category">INTELLIGENCE EXPERTE</p>
+          {sidebarOpen ? (
+            <p className="sidebar-category">INTELLIGENCE EXPERTE</p>
+          ) : (
+            <div className="mx-4 my-2 border-t border-white/10" />
+          )}
           <SidebarNavItem
             active={activeTab === "laws"}
             icon={<BookOpen />}
@@ -1100,6 +1138,7 @@ export default function App() {
             onClick={() => setActiveTab("laws")}
             iconColor="text-amber-500"
             teslaMode={teslaMode}
+            sidebarOpen={sidebarOpen}
           />
           {isSuperAdmin && (
             <SidebarNavItem
@@ -1109,32 +1148,66 @@ export default function App() {
               onClick={() => setActiveTab("settings")}
               iconColor="text-amber-500"
               teslaMode={teslaMode}
+              sidebarOpen={sidebarOpen}
             />
           )}
         </nav>
 
         <div
-          className={`p-6 border-t ${teslaMode ? "border-zinc-900/45 bg-transparent" : "border-slate-200/30"}`}
+          className={`${sidebarOpen ? "p-6" : "p-3"} border-t ${
+            teslaMode ? "border-zinc-900/45 bg-transparent" : "border-slate-200/30"
+          }`}
         >
           <div
-            className={`flex items-center gap-3 p-3 rounded-2xl ${teslaMode ? "bg-zinc-900/40 border border-zinc-800/40" : "bg-slate-100/40 border border-slate-200/50"}`}
+            className={`flex items-center gap-3 ${
+              sidebarOpen ? "p-3 rounded-2xl" : "p-1.5 rounded-xl justify-center"
+            } ${
+              teslaMode
+                ? "bg-zinc-900/40 border border-zinc-800/40"
+                : "bg-slate-100/40 border border-slate-200/50"
+            }`}
           >
-            <div className="w-8 h-8 rounded-lg bg-hydro text-white flex items-center justify-center font-black text-[10px]">
+            <div className="w-8 h-8 rounded-lg bg-hydro text-white flex items-center justify-center font-black text-[10px] shrink-0">
               {user.name
                 .split(" ")
                 .map((n) => n[0])
                 .join("")}
             </div>
-            <div className="flex-1 overflow-hidden">
-              <p
-                className={`text-[10px] font-black truncate relative z-10 ${teslaMode ? "text-white" : "text-slate-800"}`}
+            {sidebarOpen && (
+              <div className="flex-1 overflow-hidden animate-fadeIn">
+                <p
+                  className={`text-[10px] font-black truncate relative z-10 ${
+                    teslaMode ? "text-white" : "text-slate-800"
+                  }`}
+                >
+                  {user.name}
+                </p>
+                <p className="text-[8px] text-slate-400 font-bold uppercase truncate">
+                  {user.role}
+                </p>
+              </div>
+            )}
+            {sidebarOpen && (
+              <button
+                onClick={async () => {
+                  await db.logout();
+                  setUser(null as any);
+                  setFbUser(null);
+                  setOnboardingNeeded(false);
+                  setPendingApproval(false);
+                }}
+                className={`p-1.5 rounded-lg border transition-all cursor-pointer hover:scale-105 active:scale-95 shrink-0 ${
+                  teslaMode
+                    ? "bg-red-950/20 border-red-900/30 text-red-400 hover:bg-red-900/40"
+                    : "bg-red-50 border-red-100 text-[#e22d30] hover:bg-red-100"
+                }`}
+                title="Se déconnecter"
               >
-                {user.name}
-              </p>
-              <p className="text-[8px] text-slate-400 font-bold uppercase truncate">
-                {user.role}
-              </p>
-            </div>
+                <LogOut className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+          {!sidebarOpen && (
             <button
               onClick={async () => {
                 await db.logout();
@@ -1143,22 +1216,22 @@ export default function App() {
                 setOnboardingNeeded(false);
                 setPendingApproval(false);
               }}
-              className={`p-1.5 rounded-lg border transition-all cursor-pointer hover:scale-105 active:scale-95 shrink-0 ${
+              className={`mt-2 p-1.5 w-full rounded-lg border transition-all cursor-pointer hover:scale-105 active:scale-95 flex items-center justify-center ${
                 teslaMode
-                  ? "bg-red-950/20 border-red-900/30 text-red-400 hover:bg-red-900/40"
+                  ? "bg-red-950/20 border-red-900/35 text-red-400 hover:bg-red-900/45"
                   : "bg-red-50 border-red-100 text-[#e22d30] hover:bg-red-100"
               }`}
               title="Se déconnecter"
             >
               <LogOut className="w-3.5 h-3.5" />
             </button>
-          </div>
+          )}
         </div>
       </aside>
 
       {/* Main Content */}
       <main
-        className={`flex-1 flex flex-col min-w-0 transition-all duration-500 ${sidebarOpen ? "lg:pl-64" : "pl-0"}`}
+        className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${sidebarOpen ? "lg:pl-64" : "lg:pl-20 pl-0"}`}
       >
         <header
           className={`dashboard-header h-24 backdrop-blur-md border-b flex items-center justify-between px-8 sticky top-0 z-40 transition-all duration-500 ${
@@ -2069,6 +2142,7 @@ function SidebarNavItem({
   onClick,
   iconColor = "text-slate-400",
   teslaMode = false,
+  sidebarOpen = true,
 }: {
   active: boolean;
   icon: any;
@@ -2076,11 +2150,13 @@ function SidebarNavItem({
   onClick: () => void;
   iconColor?: string;
   teslaMode?: boolean;
+  sidebarOpen?: boolean;
 }) {
   return (
     <div
       onClick={onClick}
-      className={`sidebar-item ${
+      title={!sidebarOpen ? label : undefined}
+      className={`sidebar-item transition-all duration-200 ${
         active
           ? teslaMode
             ? "bg-zinc-900 border-[#e82127] text-white shadow-[inset_0_0_12px_rgba(232,33,39,0.1)]"
@@ -2088,21 +2164,21 @@ function SidebarNavItem({
           : teslaMode
             ? "hover:bg-zinc-900/60 text-white/60 hover:text-white border-transparent"
             : "hover:bg-white/10 text-white/80 hover:text-white border-transparent"
-      }`}
+      } ${!sidebarOpen ? "justify-center px-0 border-l-0" : ""}`}
     >
       <div
-        className={`shrink-0 p-1.5 rounded-lg transition-colors ${
+        className={`shrink-0 p-2.5 rounded-xl transition-all duration-200 ${
           active
             ? teslaMode
               ? "bg-[#e82127]/10"
               : "bg-white/30"
             : teslaMode
-              ? "bg-zinc-900/40"
-              : "bg-white/10"
+              ? "bg-zinc-900/40 hover:scale-110"
+              : "bg-white/10 hover:scale-110"
         }`}
       >
         {cloneElement(icon as React.ReactElement, {
-          className: `w-3.5 h-3.5 ${
+          className: `w-4.5 h-4.5 transition-transform duration-200 ${
             active
               ? teslaMode
                 ? "text-[#e82127]"
@@ -2113,7 +2189,7 @@ function SidebarNavItem({
           }`,
         })}
       </div>
-      <span className="truncate">{label}</span>
+      {sidebarOpen && <span className="truncate transition-all duration-300 animate-fadeIn">{label}</span>}
     </div>
   );
 }

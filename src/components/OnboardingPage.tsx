@@ -112,7 +112,7 @@ export function OnboardingPage({ fbUser, onComplete, onCancel }: OnboardingPageP
               </div>
               <input 
                 type="text"
-                placeholder="Ex. Khalid Elmalki"
+                placeholder="Ex. Yahya Ouzrirou"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="w-full bg-slate-50 border border-slate-200 focus:border-[#E82127]/50 focus:bg-white rounded-xl pl-11 pr-4 py-3.5 text-xs font-bold text-slate-800 transition-all outline-none"

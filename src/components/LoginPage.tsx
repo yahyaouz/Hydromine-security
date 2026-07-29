@@ -7,6 +7,8 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import arrierePlan from "../assets/images/arriere_plan.png";
+import excellenceLogo from "../assets/images/excellence_logo.webp";
+import excellenceBouton from "../assets/images/Excellence_bouton.jpeg";
 
 interface LoginPageProps {
   deactivatedError: string | null;
@@ -65,11 +67,10 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
           style={{ textShadow: "0 2px 4px rgba(0, 0, 0, 0.9), 0 4px 12px rgba(0, 0, 0, 0.7)" }}
         >
           <div className="text-[22px] font-black uppercase tracking-tighter leading-none select-none text-white">
-            <span className="text-[#0ea5e9] pr-0.5 font-extrabold">HYDRO</span>
-            <span className="text-[#e22d30] font-extrabold font-black">MINES</span>
+            <span className="text-[#D4AF37] font-extrabold font-black">EXCELLENCE</span>
           </div>
           <span className="text-[9px] uppercase tracking-[0.2em] font-mono text-white/90 font-bold mt-1">
-            MINES — EAU — ENVIRONNEMENT
+            HEALTH, SAFETY, ENVIRONMENT
           </span>
         </div>
  
@@ -79,13 +80,13 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
           style={{ textShadow: "0 2px 8px rgba(0, 0, 0, 0.95), 0 4px 20px rgba(0, 0, 0, 0.8)" }}
         >
           <span className="text-[10px] font-bold text-slate-200 uppercase tracking-[0.25em] font-mono block mb-2">
-            HYDROMINES &nbsp;|&nbsp; HEALTH, SAFETY, ENVIRONMENT
+            EXCELLENCE &nbsp;|&nbsp; HEALTH, SAFETY, ENVIRONMENT
           </span>
           <div className="space-y-1 select-none">
             <h1 className="text-4xl lg:text-5xl font-black text-white uppercase tracking-tight leading-none">
               L'EXCELLENCE HSE,
             </h1>
-            <h2 className="text-4xl lg:text-5xl font-black text-[#0ea5e9] uppercase tracking-tight leading-none">
+            <h2 className="text-4xl lg:text-5xl font-black text-[#D4AF37] uppercase tracking-tight leading-none">
               SANS COMPROMIS.
             </h2>
           </div>
@@ -102,49 +103,61 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
         and compact vertical layout.
         ========================================================================
       */}
-      <div className="relative z-10 w-full max-w-[400px] bg-white rounded-[2rem] shadow-[0_25px_50px_-12px_rgba(0,0,0,0.5)] p-5 md:p-6 flex flex-col items-center text-center space-y-3.5 transition-all">
+      <div className="relative z-10 w-full max-w-[340px] bg-white rounded-[2rem] shadow-[0_25px_50px_-12px_rgba(0,0,0,0.5)] p-5 flex flex-col items-center text-center space-y-3.5 transition-all">
         
-        {/* Injected custom styles for the right-to-left moving white glow animation on Espace Sécurité */}
+        {/* Custom keyframes style for right-to-left white light sweep effect on gold text & sun flare */}
         <style dangerouslySetInnerHTML={{ __html: `
           @keyframes glow-sweep-rtl {
             0% { background-position: 150% 0; }
             100% { background-position: -150% 0; }
           }
-          .shine-text-rtl {
-            background: linear-gradient(to left, #1e293b 0%, #1e293b 35%, #ffffff 50%, #1e293b 65%, #1e293b 100%);
+          .shine-gold-text {
+            background: linear-gradient(to left, #D4AF37 0%, #D4AF37 35%, #ffffff 50%, #D4AF37 65%, #D4AF37 100%);
             background-size: 300% 100%;
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             animation: glow-sweep-rtl 3.5s ease-in-out infinite;
           }
+          @keyframes sun-flare-sweep {
+            0% { transform: translateX(-120%) rotate(25deg); opacity: 0; }
+            30% { opacity: 0.6; }
+            60% { transform: translateX(120%) rotate(25deg); opacity: 0; }
+            100% { transform: translateX(120%) rotate(25deg); opacity: 0; }
+          }
+          .sun-flare-effect {
+            animation: sun-flare-sweep 4.5s ease-in-out infinite;
+          }
         `}} />
 
-        {/* 1. Logo HydroMines (taille optimisée) */}
-        <div className="w-[180px] h-[180px] select-none flex items-center justify-center relative">
+        {/* 1. Logo Excellence (avec effet d'exposition solaire et éclat doré) */}
+        <div className="w-[224px] h-[224px] select-none flex items-center justify-center relative group">
+          {/* Halo d'exposition solaire / halo doré en arrière-plan */}
+          <div className="absolute inset-2 rounded-full bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-amber-300/40 via-amber-400/15 to-transparent blur-2xl animate-pulse pointer-events-none" />
+          
+          {/* Éclats de rayons solaires doux (accent doré) */}
+          <div className="absolute inset-0 rounded-full bg-[radial-gradient(circle_at_30%_30%,_rgba(255,248,220,0.6)_0%,_transparent_60%)] pointer-events-none" />
+
+          {/* Image du logo Excellence */}
           <img 
-            src="/logo.png" 
-            alt="HydroMines Corporate Logo" 
-            className="w-full h-full object-contain"
+            src={excellenceLogo} 
+            alt="Excellence Corporate Logo" 
+            className="w-full h-full object-contain relative z-10 drop-shadow-[0_4px_12px_rgba(212,175,55,0.25)]"
           />
+
+          {/* Balayage lumineux type reflet de soleil / diamant */}
+          <div className="absolute inset-0 overflow-hidden rounded-full pointer-events-none z-20">
+            <div className="w-12 h-[250%] bg-gradient-to-r from-transparent via-white/40 to-transparent absolute -top-[50%] left-0 sun-flare-effect" />
+          </div>
         </div>
 
         {/* 2 & 3. Titre "ESPACE SÉCURITÉ" & Sous-titre */}
         <div className="flex flex-col items-center space-y-1.5 w-full">
-          {/* Subtle elegant halo animation and styling wrapper */}
-          <div className="relative inline-block px-5 py-1">
-            <div className="absolute inset-0 bg-white/50 blur-md rounded-full pointer-events-none shadow-[0_0_20px_4px_rgba(255,255,255,1)]" />
-            <h2 
-              className="relative text-slate-700 text-sm md:text-base font-black uppercase tracking-[0.2em] select-none shine-text-rtl"
-              style={{
-                textShadow: "0 0 8px rgba(255, 255, 255, 0.95), 0 0 2px rgba(255, 255, 255, 1)"
-              }}
-            >
-              ESPACE SÉCURITÉ
-            </h2>
-          </div>
+          <h2 className="text-sm md:text-base font-black uppercase tracking-[0.2em] select-none shine-gold-text">
+            ESPACE SÉCURITÉ
+          </h2>
 
           <p className="text-[10px] text-slate-600 font-medium leading-normal max-w-[260px]">
-            Supervision des risques, audit de terrain, et conformité opérationnelle Hydromines.
+            Supervision des risques, audit de terrain, et conformité opérationnelle Excellence.
           </p>
         </div>
 
@@ -205,24 +218,34 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
             type="button"
             onClick={handleGoogleLogin}
             disabled={loading}
-            className="group w-full py-2 px-4 bg-white/95 hover:bg-white text-slate-900 border border-slate-200 hover:border-slate-800 rounded-xl text-[10px] uppercase font-black tracking-widest flex items-center justify-center gap-3 transition-all cursor-pointer active:scale-95 shadow-sm"
+            className="group relative w-full py-2.5 px-4 rounded-xl text-[10px] uppercase font-black tracking-widest flex items-center justify-center transition-all cursor-pointer active:scale-[0.98] shadow-md overflow-hidden border border-amber-400/50 hover:border-amber-300 hover:shadow-lg"
+            style={{
+              backgroundImage: `url(${excellenceBouton})`,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+            }}
           >
-            {loading ? (
-              <>
-                <div className="w-3.5 h-3.5 border-2 border-slate-900 border-t-transparent rounded-full animate-spin" />
-                Vérification...
-              </>
-            ) : (
-              <>
-                <svg className="w-3.5 h-3.5 shrink-0 transition-all duration-700 ease-in-out group-hover:rotate-[360deg] group-hover:scale-[1.25]" viewBox="0 0 24 24">
-                  <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.53-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-8.87z"/>
-                  <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.11 0-5.74-2.11-6.68-4.96H1.21v3.15C3.18 21.88 7.39 24 12 24z"/>
-                  <path fill="#FBBC05" d="M5.32 14.24c-.24-.72-.38-1.5-.38-2.3s.14-1.57.38-2.3V6.49H1.21C.44 8.04 0 9.77 0 11.6s.44 3.56 1.21 5.11l4.11-3.47z"/>
-                  <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.43-3.43C17.95 1.19 15.24 0 12 0 7.39 0 3.18 2.12 1.21 5.49l4.11 3.47c.94-2.85 3.57-4.96 6.68-4.96z"/>
-                </svg>
-                Connexion Google Auth
-              </>
-            )}
+            {/* Overlay translucide pour garantir la lisibilité optimale du texte */}
+            <div className="absolute inset-0 bg-slate-950/25 group-hover:bg-slate-950/15 transition-all" />
+
+            <span className="relative z-10 text-[#FFFDF5] text-shadow-sm flex items-center justify-center gap-2.5 font-black">
+              {loading ? (
+                <>
+                  <div className="w-3.5 h-3.5 border-2 border-[#FFFDF5] border-t-transparent rounded-full animate-spin" />
+                  Vérification...
+                </>
+              ) : (
+                <>
+                  <svg className="w-4 h-4 shrink-0 transition-all duration-700 ease-in-out group-hover:rotate-[360deg] group-hover:scale-[1.25] drop-shadow" viewBox="0 0 24 24">
+                    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.53-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-8.87z"/>
+                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.11 0-5.74-2.11-6.68-4.96H1.21v3.15C3.18 21.88 7.39 24 12 24z"/>
+                    <path fill="#FBBC05" d="M5.32 14.24c-.24-.72-.38-1.5-.38-2.3s.14-1.57.38-2.3V6.49H1.21C.44 8.04 0 9.77 0 11.6s.44 3.56 1.21 5.11l4.11-3.47z"/>
+                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.43-3.43C17.95 1.19 15.24 0 12 0 7.39 0 3.18 2.12 1.21 5.49l4.11 3.47c.94-2.85 3.57-4.96 6.68-4.96z"/>
+                  </svg>
+                  <span>Connexion Google Auth</span>
+                </>
+              )}
+            </span>
           </button>
 
           <div className="pt-0.5">
@@ -247,28 +270,10 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
           </div>
         </div>
 
-        {/* 8. Badges des sites sous supervision active */}
-        <div className="w-full select-none">
-          <span className="text-[7.5px] uppercase tracking-wider font-bold text-slate-400 font-mono block mb-1">
-            SITES SOUS SUPERVISION ACTIVE
-          </span>
-          <div className="flex flex-wrap gap-1 justify-center max-w-[280px] mx-auto">
-            {["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"].map((site) => (
-              <span 
-                key={site} 
-                className="px-1.5 py-0.5 border border-white/40 bg-white/40 text-slate-600 font-mono text-[7px] font-extrabold rounded-md flex items-center gap-1 backdrop-blur-sm shadow-sm"
-              >
-                <span className="w-1 h-1 rounded-full bg-emerald-500" />
-                {site}
-              </span>
-            ))}
-          </div>
-        </div>
-
-        {/* 9. Copyright / Pied de page */}
+        {/* Copyright / Pied de page */}
         <div className="pt-2.5 border-t border-slate-200/40 w-full select-none text-center">
           <span className="text-[7.5px] tracking-wider text-slate-400 font-bold uppercase block">
-            © 2026 HYDROMINES. TOUS DROITS RÉSERVÉS.
+            © 2026 EXCELLENCE. TOUS DROITS RÉSERVÉS.
           </span>
           <span className="text-[6.5px] text-slate-300 uppercase font-mono tracking-wide block mt-0.5">
             Système de Supervision HSE &amp; Gestion de Sécurité
