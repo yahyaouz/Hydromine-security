@@ -22,7 +22,7 @@ import {
 import { motion } from 'motion/react';
 import { db } from '../lib/db';
 import { generateMonthlyHSEReport } from '../lib/pdf';
-import mineBackground from '../assets/images/arriere_plan.png';
+import mineBackground from '../assets/images/arriere_plan.webp';
 
 interface VisionIAViewProps {
   teslaMode?: boolean;

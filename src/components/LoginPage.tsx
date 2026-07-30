@@ -6,7 +6,7 @@ import {
   ShieldAlert
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import arrierePlan from "../assets/images/arriere_plan.png";
+import arrierePlan from "../assets/images/arriere_plan.webp";
 import excellenceLogo from "../assets/images/excellence_logo.webp";
 import excellenceBouton from "../assets/images/Excellence_bouton.jpeg";
 

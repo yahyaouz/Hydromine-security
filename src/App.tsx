@@ -181,7 +181,7 @@ import { EvenementReportModal, compressAudioToWavBase64 } from "./components/Eve
 import { MonthlyReportsModule } from "./components/MonthlyReportsModule";
 import { OnboardingPage } from "./components/OnboardingPage";
 import { PendingApprovalPage } from "./components/PendingApprovalPage";
-import arrierePlan from "./assets/images/arriere_plan.png";
+import arrierePlan from "./assets/images/arriere_plan.webp";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 const THEMES = [
@@ -1017,13 +1017,10 @@ export default function App() {
             />
           </div>
           {sidebarOpen && (
-            <div className="flex-1 flex flex-col justify-center min-w-0 pr-2 animate-fadeIn">
-              <h1 className="text-[14px] font-black tracking-tighter uppercase leading-none title-shining-pulse whitespace-nowrap overflow-visible">
-                <span className="text-[#e22d30]">EXCELLENCE</span>
+            <div className="flex-1 flex flex-col justify-center items-center text-center min-w-0 pr-2 animate-fadeIn">
+              <h1 className="text-[14px] font-black tracking-tighter uppercase leading-none title-shining-pulse whitespace-nowrap overflow-visible text-center">
+                <span className="text-[#D4AF37]">EXCELLENCE HSE</span>
               </h1>
-              <p className="text-[6px] text-slate-700 font-bold uppercase tracking-[0.1em] mt-1 truncate">
-                SÉCURITÉ & PERFORMANCE HSE
-              </p>
             </div>
           )}
 
@@ -1031,11 +1028,7 @@ export default function App() {
             <button
               onClick={() => setSidebarOpen(false)}
               title="Masquer le menu"
-              className={`absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-xl transition-all active:scale-95 z-10 cursor-pointer flex items-center justify-center ${
-                teslaMode
-                  ? "bg-zinc-800/80 text-zinc-300 hover:bg-zinc-700 hover:text-white"
-                  : "bg-slate-100 hover:bg-slate-250 text-slate-700 hover:text-slate-900 shadow-sm"
-              }`}
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-xl transition-all active:scale-95 z-10 cursor-pointer flex items-center justify-center bg-[#FFFDF6] hover:bg-[#F5EFE0] text-slate-700 hover:text-slate-900 border border-[#E8E0CE] shadow-sm"
             >
               <PanelLeftClose className="w-4.5 h-4.5" />
             </button>
