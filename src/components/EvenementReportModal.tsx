@@ -302,7 +302,7 @@ export function EvenementReportModal({
               onClick={() => setActiveTab("sensibilisation")}
               className={`pb-3 px-4 text-xs font-black uppercase tracking-wider border-b-2 transition-all ${activeTab === "sensibilisation" ? "border-mines text-mines" : "border-transparent text-slate-400"}`}
             >
-              🛡️ Sensibilisation (هيدرومين)
+              🛡️ Sensibilisation (EXCELLENCE)
             </button>
             <button
               onClick={() => setActiveTab("history")}
@@ -494,7 +494,7 @@ export function EvenementReportModal({
 
                   {item.temoins && item.temoins.length > 0 ? (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {item.temoins.map((temoin) => (
+                      {(item.temoins || []).map((temoin) => (
                         <div 
                           key={temoin.id} 
                           className="bg-white border border-slate-200 p-5 rounded-3xl shadow-sm space-y-4 relative overflow-hidden group/wit"
@@ -592,14 +592,14 @@ export function EvenementReportModal({
                   <span className="text-[11px] uppercase tracking-widest flex items-center gap-2">
                     <ShieldAlert className="w-5 h-5" /> PLAN DE SENSIBILISATION CIBLÉ "ZÉRO ACCIDENT"
                   </span>
-                  <span className="text-[10px] font-mono tracking-tighter">هيدرومين</span>
+                  <span className="text-[10px] font-mono tracking-tighter">EXCELLENCE</span>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {/* Arabic Abjad RTL Card with Morocco Mining dialect */}
                   <div className="bg-red-50/40 p-6 rounded-[2rem] border border-red-100 shadow-sm space-y-6" dir="rtl">
                     <h3 className="text-sm font-black text-red-700 pb-2 border-b border-red-200 uppercase tracking-wide">
-                      التزام السلامة والصحة هيدرومين (بـالـدارجـة الـمـغـربـيـة) 🇲🇦
+                      التزام السلامة والصحة EXCELLENCE (بـالـدارجـة الـمـغـربـيـة) 🇲🇦
                     </h3>
                     
                     <div className="space-y-4">
@@ -609,7 +609,7 @@ export function EvenementReportModal({
                           1️⃣ روح السيكوريتي (R-ROU7 D S-SEKURITÉ)
                         </p>
                         <p className="text-[11px] text-slate-700 leading-relaxed font-bold">
-                          روح السيكوريتي هي أساس العمل ديالنا في هيدرومين. السلامة هي الأولوية في كل تحركاتنا وتدابيرنا لمنع الحوادث وضمان سلامة الجميع.
+                          روح السيكوريتي هي أساس العمل ديالنا في EXCELLENCE. السلامة هي الأولوية في كل تحركاتنا وتدابيرنا لمنع الحوادث وضمان سلامة الجميع.
                         </p>
                       </div>
 
@@ -688,7 +688,7 @@ export function EvenementReportModal({
                           4. Cas d'exposition/Urgence (ILA KAN L-KHATAR)
                         </p>
                         <p className="text-[10px] text-slate-600 leading-relaxed">
-                          Évacuation immédiate de la taille minière vers les points de refuge, coupure des réseaux et déclenchement du plan de sauvetage d'urgence HydroMines.
+                          Évacuation immédiate de la taille minière vers les points de refuge, coupure des réseaux et déclenchement du plan de sauvetage d'urgence Excellence.
                         </p>
                       </div>
                     </div>
@@ -699,7 +699,7 @@ export function EvenementReportModal({
                 <div className="p-5 bg-amber-50 rounded-2xl border border-amber-100 flex items-start gap-3">
                   <Info className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
                   <div className="space-y-1">
-                    <p className="text-[10px] font-black text-amber-800 uppercase tracking-wider">Note Importante de l'Expert HSE Senior (هيدرومين)</p>
+                    <p className="text-[10px] font-black text-amber-800 uppercase tracking-wider">Note Importante de l'Expert HSE Senior (EXCELLENCE)</p>
                     <p className="text-[10px] text-amber-700 leading-relaxed font-bold">
                       Ce rapport d'étude constitutif doit être partagé avec les équipes opérationnelles pour éviter toute récurrence de l'incident lors des réunions "Safety Toolbox Meetings" hebdomadaires, dans le but d'ancrer notre culture : R-ROU7 D S-SEKURITÉ.
                     </p>
@@ -747,7 +747,7 @@ export function EvenementReportModal({
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                          {log.changes.map((change, idx) => (
+                          {(log.changes || []).map((change, idx) => (
                             <div 
                               key={idx} 
                               className="p-3 bg-slate-50/50 rounded-xl flex flex-col gap-1.5 border border-slate-100"
@@ -861,18 +861,25 @@ function bufferToWav(buffer: AudioBuffer): Blob {
 
 // Function to compress raw recorded audio blobs to mono 16kHz WAV format
 export async function compressAudioToWavBase64(audioBlob: Blob): Promise<string> {
+  let audioCtx: AudioContext | null = null;
   try {
     const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
     if (!AudioContextClass) {
       throw new Error("Web Audio Context isn't supported on this browser.");
     }
-    const audioCtx = new AudioContextClass();
+    audioCtx = new AudioContextClass();
     const arrayBuffer = await audioBlob.arrayBuffer();
     
-    const originalBuffer = await audioCtx.decodeAudioData(arrayBuffer).catch(e => {
+    let originalBuffer: AudioBuffer | null = null;
+    try {
+      originalBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+    } catch (e) {
       console.warn("Could not decode audio data natively. Falling back to default WebM encoder.", e);
-      return null;
-    });
+    } finally {
+      if (audioCtx && audioCtx.state !== 'closed') {
+        try { audioCtx.close(); } catch(e) {}
+      }
+    }
 
     if (!originalBuffer) {
       // Return normal FileReader flow as absolute fallback

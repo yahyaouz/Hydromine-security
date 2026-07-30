@@ -49,14 +49,14 @@ const SAFETY_MONTHS = [
   { value: '2026-01', label: 'Janvier 2026' },
 ];
 
-const renderTextWithHydroMines = (text: string) => {
+const renderTextWithExcellence = (text: string) => {
   if (!text) return "";
-  const parts = text.split(/(hydromines|hydromine)/gi);
+  const parts = text.split(/(excellence|hydromine)/gi);
   return (
     <>
       {parts.map((part, index) => {
         const lower = part.toLowerCase();
-        if (lower === 'hydromines' || lower === 'hydromine') {
+        if (lower === 'excellence' || lower === 'hydromine') {
           const hydroPart = part.slice(0, 5);
           const minesPart = part.slice(5);
           return (
@@ -80,16 +80,18 @@ interface AnimatedCounterProps {
 }
 
 export function AnimatedCounter({ value, duration = 1200, isActive, decimals = 0 }: AnimatedCounterProps) {
-  const [displayValue, setDisplayValue] = useState(value);
+  const safeValue = isNaN(value) || value === null || value === undefined ? 0 : value;
+  const [displayValue, setDisplayValue] = useState(safeValue);
 
   useEffect(() => {
+    let isMounted = true;
     if (!isActive) {
       setDisplayValue(0);
       return;
     }
 
     let start = 0;
-    const end = value;
+    const end = safeValue;
     if (start === end) {
       setDisplayValue(end);
       return;
@@ -99,6 +101,7 @@ export function AnimatedCounter({ value, duration = 1200, isActive, decimals = 0
     let animationFrameId: number;
 
     const animate = (currentTime: number) => {
+      if (!isMounted) return;
       const elapsed = currentTime - startTime;
       const progress = Math.min(elapsed / duration, 1);
       
@@ -106,25 +109,29 @@ export function AnimatedCounter({ value, duration = 1200, isActive, decimals = 0
       const easeProgress = 1 - Math.pow(1 - progress, 3);
       
       const currentVal = start + (end - start) * easeProgress;
-      setDisplayValue(currentVal);
+      if (isMounted) setDisplayValue(currentVal);
 
       if (progress < 1) {
         animationFrameId = requestAnimationFrame(animate);
       } else {
-        setDisplayValue(end);
+        if (isMounted) setDisplayValue(end);
       }
     };
 
     animationFrameId = requestAnimationFrame(animate);
 
     return () => {
-      cancelAnimationFrame(animationFrameId);
+      isMounted = false;
+      if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+      }
     };
-  }, [value, duration, isActive]);
+  }, [safeValue, duration, isActive]);
 
+  const numVal = isNaN(displayValue) ? 0 : displayValue;
   const formatted = decimals > 0 
-    ? displayValue.toFixed(decimals) 
-    : Math.round(displayValue).toString();
+    ? numVal.toFixed(decimals) 
+    : Math.round(numVal).toString();
 
   return <>{formatted}</>;
 }
@@ -160,7 +167,7 @@ export function MonthlyReportsModule() {
           key: 's1',
           theme: "Session 1 : Consolidation du Toit Souterrain",
           definition: "Stabilisation mécanique active de la couronne et des parements de la galerie au moyen de boulons d'ancrage cimentés ou de cintres d'acier.",
-          danger: "Effondrement fatal de masse rocheuse (éboulement direct ou \"chute de pierres\" à HydroMines) écrasant la taille.",
+          danger: "Effondrement fatal de masse rocheuse (éboulement direct ou \"chute de pierres\" à Excellence) écrasant la taille.",
           causes: "Présence de diaclases cachées, altération par l'humidité, manque de boulonnage, ou vibrations issues de tirs mal calculés.",
           prevention: "Lavage soigné du front, inspection visuelle continue avec purge immédiate, et pose systématique du plan de soutènement théorique avant toute circulation.",
           urgence: "En cas de grondement ou sifflement des cadres métalliques, retrait immédiat de tout le personnel vers les issues sécurisées au jour."
@@ -280,7 +287,7 @@ export function MonthlyReportsModule() {
           Chantier {site} • La causerie mensuelle de postes n'a pas été enregistrée par épreuve photographique. La direction HSE confirme le maintien strict du référentiel "Zéro Accident" sur le front de taille.
         </p>
         <p className="text-[9px] text-[#991B1B] font-bold uppercase mt-1">
-          SUIVI OPERATIONNEL ASSURÉ pour le Chantier {site} • HydroMines S.A.
+          SUIVI OPERATIONNEL ASSURÉ pour le Chantier {site} • Excellence S.A.
         </p>
       </div>
     );
@@ -365,8 +372,8 @@ export function MonthlyReportsModule() {
       case 'cover':
         return {
           title: "Analyse d'Audit : Cohérence Stratégique Globale",
-          auditFrench: "La gouvernance HSE d'HydroMines exige une standardisation stricte des protocoles de sécurité à travers l'ensemble des 5 mines. L'exercice de consolidation de ce mois montre qu'une culture 'Zéro Accident' partagée permet de réduire l'accidentologie globale. Une attention particulière doit être portée sur l'uniformisation des causeries de début de poste.",
-          auditDarijaArabic: "تحليل الحوكمة الشاملة يفرض توحيد بروتوكولات السلامة عبر المواقع الخمسة. الهدف هو صفر حادثة (هيدرومين).",
+          auditFrench: "La gouvernance HSE d'Excellence exige une standardisation stricte des protocoles de sécurité à travers l'ensemble des 5 mines. L'exercice de consolidation de ce mois montre qu'une culture 'Zéro Accident' partagée permet de réduire l'accidentologie globale. Une attention particulière doit être portée sur l'uniformisation des causeries de début de poste.",
+          auditDarijaArabic: "تحليل الحوكمة الشاملة يفرض توحيد بروتوكولات السلامة عبر المواقع الخمسة. الهدف هو صفر حادثة (EXCELLENCE).",
           criticalPoints: [
             "Harmonisation des registres de présence.",
             "Standardisation des fiches de causeries.",
@@ -384,7 +391,7 @@ export function MonthlyReportsModule() {
             "Structuration des revues d'incidents mineurs.",
             "Calibrage des alarmes de détection gazeuse."
           ],
-          actionRequired: "Valider formellement chaque étape réglementaire auprès du chef de division HSE d'HydroMines."
+          actionRequired: "Valider formellement chaque étape réglementaire auprès du chef de division HSE d'Excellence."
         };
       case 'stats': {
         const totalLTA = stats.ltaCount;
@@ -497,7 +504,7 @@ export function MonthlyReportsModule() {
       case 'conformite':
         return {
           title: "Analyse d'Audit : Audits de Conformité des Chantiers",
-          auditFrench: "Le score de conformité global obtenu témoigne de la régularité et de la discipline opérationnelle d'HydroMines. Cependant, des écarts subsistent sur certains fronts au niveau de la rigueur du dudgeonnage des fronts de taille et du stockage de proximité des explosifs.",
+          auditFrench: "Le score de conformité global obtenu témoigne de la régularité et de la discipline opérationnelle d'Excellence. Cependant, des écarts subsistent sur certains fronts au niveau de la rigueur du dudgeonnage des fronts de taille et du stockage de proximité des explosifs.",
           auditDarijaArabic: "معدل ملاءمة الورش يعكس التزام الأطقم. يجب الحفاظ على هذا المستوى العالي وتجاوز النواقص في تخزين المتفجرات.",
           criticalPoints: [
             "Contrôle systématique de l'implantation des cintres de soutènement par les maîtres-mineurs.",
@@ -509,7 +516,7 @@ export function MonthlyReportsModule() {
       case 'engagement':
         return {
           title: "Analyse d'Audit : Conclusion & Charte d'Engagement",
-          auditFrench: "Cette revue de gouvernance HSE réitère l'engagement inébranlable de la Direction Générale d'HydroMines pour la culture 'Zéro Accident'. La protection des vies de nos experts du fond ne tolère aucun écart opérationnel ou technique.",
+          auditFrench: "Cette revue de gouvernance HSE réitère l'engagement inébranlable de la Direction Générale d'Excellence pour la culture 'Zéro Accident'. La protection des vies de nos experts du fond ne tolère aucun écart opérationnel ou technique.",
           auditDarijaArabic: "نلتزم بشكل قاطع بحفظ أرواح جميع عمالنا بالأعماق. الحذر والجرأة الوقائية هما شعارنا.",
           criticalPoints: [
             "Affichage obligatoire de la charte de sécurité actualisée aux recettes du jour.",
@@ -521,7 +528,7 @@ export function MonthlyReportsModule() {
       default:
         return {
           title: "Analyse d'Audit HSE Senior",
-          auditFrench: "Le pilotage rigoureux de chaque slide garantit la clarté de la démonstration face aux clients stratégiques d'HydroMines.",
+          auditFrench: "Le pilotage rigoureux de chaque slide garantit la clarté de la démonstration face aux clients stratégiques d'Excellence.",
           auditDarijaArabic: "المتابعة والمراقبة المستمرة هما الضامن الفعلي للأمن.",
           criticalPoints: [
             "Respecter le protocole.",
@@ -542,7 +549,7 @@ export function MonthlyReportsModule() {
     5: "Directives DG : Présenter l'Iceberg de la Sécurité pour faire comprendre aux clients la valeur de notre travail de prévention invisible sur le terrain.",
     6: "Directives DG : Démontrer notre réactivité terrain administrative et technique ! Plus de 80% des anomalies ont été réglées.",
     7: "Directives DG : Montrer notre niveau de conformité moyen de chantier souterrain. Valoriser l'implication des chefs de taille.",
-    8: "Directives DG : Clôturer par la réitération de notre engagement inconditionnel pour la protection des vies humaines à HydroMines."
+    8: "Directives DG : Clôturer par la réitération de notre engagement inconditionnel pour la protection des vies humaines à Excellence."
   });
 
   const [currentNoteText, setCurrentNoteText] = useState(presentationNotes[0]);
@@ -974,14 +981,14 @@ export function MonthlyReportsModule() {
     }
 
     if (stats.avgConformity < 80) {
-      list.push("Revoir la formation des animateurs HSE terrain : le score de conformité moyen est inférieur aux standards requis chez HydroMines (80%).");
+      list.push("Revoir la formation des animateurs HSE terrain : le score de conformité moyen est inférieur aux standards requis chez Excellence (80%).");
     } else {
       list.push("Les taux de conformité audités témoignent de la rigueur intégrale de nos chefs de chantiers du fond.");
     }
 
     // Always append mineral HSE rule
     list.push("Mettre l'accent lors des prochains quarts ou 'Toolbox Meetings' sur la détection précoce des gaz CO et NO2 à l'aide des capteurs multispécifiques.");
-    list.push("Rappel de la charte HydroMines : L'Esprit de Sécurité permanent est obligatoire avant toute pénétration de galerie souterraine.");
+    list.push("Rappel de la charte Excellence : L'Esprit de Sécurité permanent est obligatoire avant toute pénétration de galerie souterraine.");
     
     return list;
   };
@@ -996,14 +1003,14 @@ export function MonthlyReportsModule() {
               <Presentation className="w-3.5 h-3.5" /> Pilotage Stratégique Clients
             </span>
             <span className="text-[10px] bg-red-100 text-red-700 px-3 py-1 rounded-full border border-red-200 font-extrabold uppercase tracking-wider">
-              Direction Générale • {renderTextWithHydroMines("HydroMines")} HSE
+              Direction Générale • {renderTextWithExcellence("Excellence")} HSE
             </span>
           </div>
           <h2 className="text-2xl font-black text-slate-900 tracking-tighter uppercase leading-none">
             Présentations
           </h2>
           <p className="text-xs text-slate-500 font-medium leading-relaxed max-w-2xl mt-1">
-            Espace de gouvernance de la Direction d'{renderTextWithHydroMines("HydroMines")} pour animer les comités de sécurité clients et diffuser la performance HSE "Zéro Accident".
+            Espace de gouvernance de la Direction d'{renderTextWithExcellence("Excellence")} pour animer les comités de sécurité clients et diffuser la performance HSE "Zéro Accident".
           </p>
         </div>
 
@@ -1110,7 +1117,7 @@ export function MonthlyReportsModule() {
           <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none">Statut de Gouvernance</span>
           <span className="text-[10px] font-extrabold text-[#961a1a] uppercase mt-0.5">
             {selectedSite === 'TOUS' 
-              ? "Revue Intégrale de Performance - Groupe هيدرومين S.A." 
+              ? "Revue Intégrale de Performance - Groupe EXCELLENCE S.A." 
               : `Focus Opérationnel sur le Chantier : Site ${selectedSite}`}
           </span>
         </div>
@@ -1249,7 +1256,7 @@ export function MonthlyReportsModule() {
                               <div className="absolute inset-1 border border-double border-slate-200/60 rounded-[1.5rem]" />
                               <img
                                 src="/logo.png"
-                                alt="HydroMines Logo"
+                                alt="Excellence Logo"
                                 className="w-full h-full object-contain scale-110 relative z-10 filter drop-shadow-[0_4px_6px_rgba(0,0,0,0.04)]"
                                 referrerPolicy="no-referrer"
                               />
@@ -1320,15 +1327,15 @@ export function MonthlyReportsModule() {
                                 desc = isGroupConsolidated 
                                   ? "Ratios consolidés majeurs : Taux de fréquence TF1/TF2, Taux de Gravité TG et jours sans accident."
                                   : "Suivi mensuel de l'accidentologie : Taux de fréquence TF1, Taux de Gravité TG, Jours sans accident.";
-                              } else if (slide.id.startsWith('sensib_site_')) {
-                                const site = slide.id.replace('sensib_site_', '');
-                                desc = `Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Chantier ${site}.`;
+                              } else if (slide.id && slide.id.startsWith('sensib_site_')) {
+                                const siteName = slide.id.replace('sensib_site_', '').split('_')[0];
+                                desc = `Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Chantier ${siteName}.`;
                               } else if (slide.id === 'sensib_p1') {
                                 desc = "Thématiques : Consolidation active du toit et risques associés aux gaz toxiques (CO, NO2).";
                               } else if (slide.id === 'sensib_p2') {
                                 desc = "Thématiques : Opérations de purge manuelle de fond et règles d'or de tir du boutefeu.";
                               } else if (slide.id === 'iceberg') {
-                                desc = "La vision d'ensemble d'HydroMines (base immergée de prévention vs pointe visible des accidents).";
+                                desc = "La vision d'ensemble d'Excellence (base immergée de prévention vs pointe visible des accidents).";
                               } else if (slide.id === 'anomalies') {
                                 desc = "Traitement, résolutions et synthèse synoptique des fiches de Chasse aux Anomalies (CAA) de terrain.";
                               } else if (slide.id === 'conformite') {
@@ -1342,7 +1349,7 @@ export function MonthlyReportsModule() {
                                   <span className="text-xs font-black text-mines/80 font-mono tracking-tighter shrink-0">{numStr}</span>
                                   <div className="space-y-0.5">
                                     <p className={`font-black text-slate-900 uppercase leading-none ${isGroupConsolidated ? 'text-[10px]' : 'text-xs'}`}>{slide.title.replace(/^\d+\.\s+/, '')}</p>
-                                    <p className="text-[9px] text-slate-500 font-bold leading-tight line-clamp-1">{renderTextWithHydroMines(desc)}</p>
+                                    <p className="text-[9px] text-slate-500 font-bold leading-tight line-clamp-1">{renderTextWithExcellence(desc)}</p>
                                   </div>
                                 </div>
                               );
@@ -1414,7 +1421,7 @@ export function MonthlyReportsModule() {
                                 <Award className="w-5 h-5 text-emerald-650 animate-pulse animate-duration-1000 shrink-0" />
                                 <div>
                                   <p className="text-xs font-black uppercase">Zéro accident à déclarer pour ce mois !</p>
-                                  <p className="text-[9px] font-bold text-slate-500 uppercase mt-0.5">{renderTextWithHydroMines("La rigueur et l'implication des équipes d'HydroMines portent leurs fruits.")}</p>
+                                  <p className="text-[9px] font-bold text-slate-500 uppercase mt-0.5">{renderTextWithExcellence("La rigueur et l'implication des équipes d'Excellence portent leurs fruits.")}</p>
                                 </div>
                               </div>
                             ) : (
@@ -1590,7 +1597,7 @@ export function MonthlyReportsModule() {
                               </div>
                             </div>
                             <span className="text-[10px] font-black uppercase tracking-widest bg-slate-100 border border-slate-200 text-slate-700 px-3 py-1 rounded-full shrink-0">
-                              Formations Pratiques • {renderTextWithHydroMines("HydroMines")} HSE
+                              Formations Pratiques • {renderTextWithExcellence("Excellence")} HSE
                             </span>
                           </div>
 
@@ -1701,7 +1708,7 @@ export function MonthlyReportsModule() {
                         </div>
                       )}
 
-                       {currentSlide.id.startsWith('sensib_site_') && (() => {
+                       {Boolean(currentSlide.id && currentSlide.id.startsWith('sensib_site_')) && (() => {
                         const parts = currentSlide.id.replace('sensib_site_', '').split('_');
                         const activeSite = parts[0];
                         const partSfx = parts[1]; // 'p1' or 'p2'
@@ -1859,7 +1866,7 @@ export function MonthlyReportsModule() {
                                 </div>
 
                                 <p className="text-[11px] text-slate-650 leading-relaxed font-semibold">
-                                  La pointe de l'iceberg représente les événements visibles (Accidents & Soins). Mais à {renderTextWithHydroMines("HydroMines")}, l'essentiel de notre sécurité repose sous l'eau.
+                                  La pointe de l'iceberg représente les événements visibles (Accidents & Soins). Mais à {renderTextWithExcellence("Excellence")}, l'essentiel de notre sécurité repose sous l'eau.
                                 </p>
 
                                 {/* Dynamic site breakdown as requested by the user */}
@@ -1920,7 +1927,7 @@ export function MonthlyReportsModule() {
                               </div>
                               <div className="space-y-0.5">
                                 <p className="text-[11px] font-black text-slate-500 uppercase">Anomalies Signalées</p>
-                                <p className="text-[9px] font-bold text-slate-400 uppercase leading-snug">Remontées terrain {renderTextWithHydroMines("HydroMines")}</p>
+                                <p className="text-[9px] font-bold text-slate-400 uppercase leading-snug">Remontées terrain {renderTextWithExcellence("Excellence")}</p>
                               </div>
                             </div>
 
@@ -2102,7 +2109,7 @@ export function MonthlyReportsModule() {
                               <div className="space-y-1.5">
                                 <h4 className="text-xs font-black text-slate-900 uppercase">Score d'Évaluation de Chantier</h4>
                                 <p className="text-[10px] text-slate-600 font-bold leading-relaxed">
-                                  Moyenne de nos audits de conformité face au référentiel sécurité {renderTextWithHydroMines("HydroMines")}.
+                                  Moyenne de nos audits de conformité face au référentiel sécurité {renderTextWithExcellence("Excellence")}.
                                 </p>
                                 <div className="flex gap-4 text-[9px] font-black uppercase text-slate-500">
                                   <span className="flex items-center gap-1"><CheckCircle className="w-3.5 h-3.5 text-emerald-600" /> Standard cible : 80%</span>
@@ -2276,7 +2283,7 @@ export function MonthlyReportsModule() {
                       })()}
 
                       {currentSlide.id === 'engagement' && (
-                        /* SLIDE 9 : CONCLUSION AND ENGAGEMENT HYDROMINES */
+                        /* SLIDE 9 : CONCLUSION AND ENGAGEMENT EXCELLENCE */
                         <div className="space-y-4">
                           <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-mines">
                             09. Conclusion & Engagement de la Direction Générale
@@ -2294,11 +2301,11 @@ export function MonthlyReportsModule() {
                                 </h4>
                                 <p className="text-[10px] text-slate-650 leading-relaxed font-semibold">
                                   Sous terre comme au jour, l'Esprit de Sécurité permanent n'est pas une option réglementaire butoir : c'est un impératif de protection absolue de notre capital humain d'exploitation. 
-                                  {renderTextWithHydroMines("HydroMines")} s'engage contractuellement à maintenir un niveau de vigilance maximal et à doter toutes les tailles minières des équipements les plus sûrs et de la formation active des travailleurs.
+                                  {renderTextWithExcellence("Excellence")} s'engage contractuellement à maintenir un niveau de vigilance maximal et à doter toutes les tailles minières des équipements les plus sûrs et de la formation active des travailleurs.
                                 </p>
                               </div>
                               <p className="text-[9px] text-emerald-700 font-extrabold tracking-tight uppercase mt-4">
-                                Target Clinique : Zéro Accident Permanent d'{renderTextWithHydroMines("HydroMines")}
+                                Target Clinique : Zéro Accident Permanent d'{renderTextWithExcellence("Excellence")}
                               </p>
                             </div>
 
@@ -2321,7 +2328,7 @@ export function MonthlyReportsModule() {
                               
                               <div className="flex items-center justify-between border-t border-slate-200 pt-3 mt-3 text-[9px] font-black text-slate-500 uppercase">
                                 <div>
-                                  <p className="text-slate-800">DIRECTEUR GÉNÉRAL D'{renderTextWithHydroMines("HYDROMINES")}</p>
+                                  <p className="text-slate-800">DIRECTEUR GÉNÉRAL D'{renderTextWithExcellence("EXCELLENCE")}</p>
                                 </div>
                                 <span className="text-[8px] bg-slate-900 text-white px-2 py-0.5 rounded-md font-mono">HYDROHSE-V1</span>
                               </div>
@@ -2401,7 +2408,7 @@ export function MonthlyReportsModule() {
                     <Info className="w-5 h-5" />
                   </div>
                   <div>
-                    <h5 className="text-[11px] font-black text-slate-850 uppercase tracking-wide">Conseils de Réunion Client de {renderTextWithHydroMines("HydroMines")}</h5>
+                    <h5 className="text-[11px] font-black text-slate-850 uppercase tracking-wide">Conseils de Réunion Client de {renderTextWithExcellence("Excellence")}</h5>
                     <p className="text-[9px] text-slate-450 font-bold uppercase mt-0.5">Appuyez sur la touche "Mode Plein Écran de Réunion" pour projeter l'étude de performance.</p>
                   </div>
                 </div>
@@ -2436,7 +2443,7 @@ export function MonthlyReportsModule() {
                   RAPPORT MENSUEL DE SÉCURITÉ ET AUDITS COMPLÈTS
                 </h1>
                 <p className="text-[11px] text-slate-500 font-medium max-w-xl">
-                  Synthèse contractuelle rédigée à l'attention des Maîtres d'ouvrage et Clients Partenaires. Archivé dans l'Espace Directeur HSE d'{renderTextWithHydroMines("HydroMines")}.
+                  Synthèse contractuelle rédigée à l'attention des Maîtres d'ouvrage et Clients Partenaires. Archivé dans l'Espace Directeur HSE d'{renderTextWithExcellence("Excellence")}.
                 </p>
               </div>
 
@@ -2622,7 +2629,7 @@ export function MonthlyReportsModule() {
                 <Sparkles className="w-4 h-4 text-amber-500 shrink-0" /> RAPPORT DES SUGGESTIONS DE MODIFICATIONS DE L'EXPERT HSE SENIOR
               </h3>
               <p className="text-[10px] text-slate-500 leading-relaxed font-bold">
-                Ci-dessous, les corrections systémiques validées par notre Direction HSE et l'Expert Senior d'{renderTextWithHydroMines("HydroMines")} pour éliminer les causes profondes d'incidents :
+                Ci-dessous, les corrections systémiques validées par notre Direction HSE et l'Expert Senior d'{renderTextWithExcellence("Excellence")} pour éliminer les causes profondes d'incidents :
               </p>
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 text-[11px] font-bold">
@@ -2650,7 +2657,7 @@ export function MonthlyReportsModule() {
               </div>
 
               <div className="flex flex-col gap-12 items-center">
-                <span className="text-slate-500 text-[10px] tracking-wider">Pour {renderTextWithHydroMines("HydroMines")} HSE : Yahya Ouzrirou</span>
+                <span className="text-slate-500 text-[10px] tracking-wider">Pour {renderTextWithExcellence("Excellence")} HSE : Yahya Ouzrirou</span>
                 <div className="w-32 h-0.5 border-t border-slate-300 border-dashed" />
                 <span className="text-slate-900 text-[10px] tracking-tight">Le Directeur Général (DG)</span>
               </div>

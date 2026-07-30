@@ -130,7 +130,7 @@ export interface Anomaly {
   description: string;
   photo?: string;
   zone: string;
-  categorie: 'Électricité' | 'Incendie' | 'Engins' | 'Chute de blocs' | 'Explosifs' | 'Ventilation' | 'Soutènement';
+  categorie: 'Électricité' | 'Incendie' | 'Engins' | 'Chute de blocs' | 'Explosifs' | 'Ventilation' | 'Soutènement' | 'Environnement' | 'ENV' | string;
   criticite: 'Faible' | 'Moyenne' | 'Haute' | 'CRITIQUE';
   responsable: string;
   actionCorrective: string;
@@ -138,6 +138,7 @@ export interface Anomaly {
   statut: 'A FAIRE' | 'EN COURS' | 'RESOLU';
   gps?: { lat: number; lng: number };
   synced: boolean;
+  planActionId?: string;
 }
 
 export interface EvenementLog {
@@ -154,7 +155,7 @@ export interface EvenementLog {
 
 export interface Evenement {
   id: string;
-  type: 'ACCIDENT' | 'INCIDENT' | 'QUASI ACCIDENT' | 'SOIN';
+  type: 'ACCIDENT' | 'INCIDENT' | 'QUASI ACCIDENT' | 'QUASI_ACCIDENT' | 'SOIN' | 'INCIDENT_ENV' | string;
   site: Site;
   nom: string;
   prenom: string;
@@ -165,6 +166,7 @@ export interface Evenement {
   equipement: string;
   causeDirecte: string;
   causeRacine: string;
+  description?: string;
   photo?: string;
   descriptionAudio?: string;
   temoins?: Witness[];
@@ -316,6 +318,8 @@ export interface EnvMonitoring {
   consommationGasoil: number; // L
   poussieres: number; // mg/m3
   dechetsProduits: number; // kg
+  conforme?: boolean;
+  synced?: boolean;
 }
 
 export interface LockedMonth {
@@ -417,9 +421,95 @@ export interface VLEP {
 export interface PlannedDay {
   id: string; // e.g., 'monday', 'tuesday' or 'Lundi', 'Mardi'
   dayName: string; // "Lundi", "Mardi", ...
-  site: Site | 'PARC_HYDROMINES' | 'PAS_DE_VISITE';
+  site: Site | 'PARC_EXCELLENCE' | 'PAS_DE_VISITE';
   secteur?: string;
   customZone?: string;
   note?: string;
   synced?: boolean;
 }
+
+export type IsoNorme = 'ISO_45001' | 'ISO_14001' | 'ISO_9001';
+export type IsoScoreStatus = 'CRITICAL' | 'WARNING' | 'GOOD' | 'EXCELLENT' | 'AUDIT_READY';
+
+export interface IsoClauseScore {
+  clauseId: string;
+  clause: string;
+  titre: string;
+  scoreObtenu: number;
+  pointsMax: number;
+  pourcentage: number;
+  status: IsoScoreStatus;
+  detail: string;
+  preuves: string[];
+}
+
+export interface IsoScoreResult {
+  site: Site | 'TOUS';
+  norme: IsoNorme;
+  scoreTotal: number;
+  pointsMax: number;
+  pourcentage: number;
+  status: IsoScoreStatus;
+  byClause: IsoClauseScore[];
+  calculatedAt: string;
+  period: string;
+  moisAnnee: string;
+}
+
+// HSE Analytics Types (Session 3)
+export type SignalNiveau = 'INFORMATION' | 'ATTENTION' | 'ALERTE' | 'CRITIQUE';
+export type SignalCategorie = 'GEOTECHNIQUE' | 'COMPORTEMENTAL' | 'CONFORMITE' | 'ENVIRONNEMENTAL' | 'PERFORMANCE';
+
+export interface HsePreuve {
+  source: string;       // Ex: "Visite terrain du 22/07/2026"
+  observation: string;  // Ce qui a été constaté textuellement
+  date: string;         // ISO date de l'observation
+  collection: string;   // Collection Firestore source
+  docId?: string;       // ID du document si disponible (pour le lien cliquable)
+  targetTab?: string;   // Onglet de la plateforme à ouvrir au clic
+}
+
+export interface HseSignal {
+  id: string;
+  chantier: Site | 'TOUS';
+  niveau: SignalNiveau;
+  categorie: SignalCategorie;
+  titre: string;
+  description: string;
+  preuves: HsePreuve[];     // MINIMUM 2 preuves obligatoires
+  recommendation: string;
+  generatedAt: string;
+}
+
+export interface HseTendance {
+  indicateur: string;       // Ex: "Anomalies signalées"
+  valeurActuelle: number;
+  valeurPrecedente: number;
+  unite: string;
+  tendance: 'HAUSSE' | 'BAISSE' | 'STABLE';
+  commentaire: string;
+}
+
+export interface HsePointPositif {
+  chantier: Site | 'TOUS';
+  titre: string;
+  detail: string;
+  valeur: string;
+}
+
+export interface HseWeeklyReport {
+  dateGeneration: string;        // ISO date
+  periodeDebut: string;          // ISO date début de la semaine analysée
+  periodeFin: string;            // ISO date fin de la semaine analysée
+  nbSaisiesAnalysees: number;    // Nb total de documents analysés
+  signaux: HseSignal[];          // Triés par niveau DESC (CRITIQUE en premier)
+  pointsPositifs: HsePointPositif[];
+  tendances: HseTendance[];
+  scoreIsoSemaine: {             // Snapshot des scores ISO du moment
+    iso45001: number;
+    iso14001: number;
+    iso9001: number;
+  } | null;
+  dataInsuffisante: boolean;     // true si moins de 5 documents trouvés au total
+}
+

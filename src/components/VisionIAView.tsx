@@ -88,12 +88,12 @@ export function VisionIAView({ teslaMode = false }: VisionIAViewProps) {
         tf2: 0,
         daysSinceLast: db.getDaysSinceLastAccident(s)
       }),
-      sensibs: db.getSensibilisations().filter(s => s.site === site && s.date.startsWith('2024-05')),
-      anomalies: db.getAnomalies().filter(a => a.site === site && a.date.startsWith('2024-05')),
-      events: db.getEvenements().filter(e => e.site === site && e.date.startsWith('2024-05')),
-      averts: db.getAvertissements().filter(a => a.site === site && a.date.startsWith('2024-05')),
+      sensibs: db.getSensibilisations().filter(s => s.site === site && s.date && s.date.startsWith('2024-05')),
+      anomalies: db.getAnomalies().filter(a => a.site === site && a.date && a.date.startsWith('2024-05')),
+      events: db.getEvenements().filter(e => e.site === site && e.date && e.date.startsWith('2024-05')),
+      averts: db.getAvertissements().filter(a => a.site === site && a.date && a.date.startsWith('2024-05')),
       plans: db.getPlanActions().filter(p => p.site === site),
-      audits: db.getAudits().filter(au => au.site === site && au.date.startsWith('2024-05'))
+      audits: db.getAudits().filter(au => au.site === site && au.date && au.date.startsWith('2024-05'))
     };
     await generateMonthlyHSEReport(month + " - " + site, data);
   };
@@ -108,12 +108,12 @@ export function VisionIAView({ teslaMode = false }: VisionIAViewProps) {
         tf2: 0,
         daysSinceLast: db.getDaysSinceLastAccident(s)
       }),
-      sensibs: db.getSensibilisations().filter(s => s.date.startsWith('2024-05')),
-      anomalies: db.getAnomalies().filter(a => a.date.startsWith('2024-05')),
-      events: db.getEvenements().filter(e => e.date.startsWith('2024-05')),
-      averts: db.getAvertissements().filter(a => a.date.startsWith('2024-05')),
+      sensibs: db.getSensibilisations().filter(s => s.date && s.date.startsWith('2024-05')),
+      anomalies: db.getAnomalies().filter(a => a.date && a.date.startsWith('2024-05')),
+      events: db.getEvenements().filter(e => e.date && e.date.startsWith('2024-05')),
+      averts: db.getAvertissements().filter(a => a.date && a.date.startsWith('2024-05')),
       plans: db.getPlanActions(),
-      audits: db.getAudits().filter(au => au.date.startsWith('2024-05'))
+      audits: db.getAudits().filter(au => au.date && au.date.startsWith('2024-05'))
     };
     await generateMonthlyHSEReport(month + " - GROUPE CONSOLIDÉ", data);
   };
@@ -152,7 +152,7 @@ export function VisionIAView({ teslaMode = false }: VisionIAViewProps) {
             IA <span className={teslaMode ? 'text-[#e82127]' : 'text-hydro'}>Sentinel</span>
           </h2>
           <p className="text-[14px] font-black text-slate-300 uppercase tracking-[0.5em] mb-10 max-w-2xl bg-black/40 px-6 py-2 rounded-full border border-white/5 backdrop-blur-md">
-            Surveillance & Analyse Prédictive Globale (5 SITES HYDROMINES)
+            Surveillance & Analyse Prédictive Globale (5 SITES EXCELLENCE)
           </p>
           
           <div className="flex flex-wrap justify-center gap-6">

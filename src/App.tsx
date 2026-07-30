@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef, cloneElement } from "react";
+import React, { useState, useEffect, useRef, cloneElement, useCallback } from "react";
 import {
   Shield,
   Home,
@@ -17,6 +17,7 @@ import {
   MapPin,
   Clock,
   ChevronRight,
+  ChevronLeft,
   ChevronDown,
   PlusCircle,
   Edit2,
@@ -88,21 +89,26 @@ import {
   Smartphone,
   Wifi,
   WifiOff,
+  RefreshCw,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   BarChart,
   Bar,
+  LineChart,
+  Line,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
   Cell,
+  ReferenceLine,
 } from "recharts";
 
 import { PDFDownloadLink } from "./components/PDFDownloadLink";
 import { ISO_DETAILS } from "./constants/isoData";
+import { ISO_CLAUSES_MAP, getIsoScoreStatus, getIsoScoreColor, getIsoScoreLabel } from "./constants/isoMapping";
 import { db, SecurityThreat, BannedUser } from "./lib/db";
 import { sanitizeInput, detectThreat, validateImageFile, buildThreatReport } from "./lib/security";
 import { auth, db as firestore } from "./lib/firebase";
@@ -154,7 +160,13 @@ import {
   HierarchyCategory,
   MessageOfficiel,
   MessageReponse,
+  IsoNorme,
+  IsoScoreStatus,
+  IsoClauseScore,
+  IsoScoreResult,
+  HseWeeklyReport,
 } from "./types";
+import { generateHseWeeklyReport } from "./lib/hseAnalytics";
 import { LAWS_DATA } from "./constants/laws";
 import { VLEP_DATA } from "./constants/vlep";
 import {
@@ -347,13 +359,13 @@ export default function App() {
     return () => window.removeEventListener("security-alert", handleGlobalAlert);
   }, []);
 
-  // --- TRAÇABILITÉ INTÉGRALE HYDROMINES HSE ---
+  // --- TRAÇABILITÉ INTÉGRALE EXCELLENCE HSE ---
   const trackActivity = (action: string, detail: string) => {
     if (!user || !user.id) return;
-    const email = (user as any).email || user.name || "agent_hydromines";
+    const email = (user as any).email || user.name || "agent_excellence";
     
     try {
-      const historyKey = "hydromines_trace_" + user.id;
+      const historyKey = "excellence_trace_" + user.id;
       const currentTraces = JSON.parse(localStorage.getItem(historyKey) || "[]");
       currentTraces.unshift({
         action,
@@ -397,7 +409,7 @@ export default function App() {
   useEffect(() => {
     if (!user || !user.id) return;
     
-    const timingKey = "hydromines_active_sec_" + user.id;
+    const timingKey = "excellence_active_sec_" + user.id;
     if (!localStorage.getItem(timingKey)) {
       localStorage.setItem(timingKey, "0");
     }
@@ -456,7 +468,7 @@ export default function App() {
       
       // Stockage de la saisie en cours d'écriture
       try {
-        const traceKey = "hydromines_typing_draft";
+        const traceKey = "excellence_typing_draft";
         const valTruncated = val.length > 120 ? val.substring(0, 120) + "..." : val;
         localStorage.setItem(traceKey, JSON.stringify({
           userId: user.id,
@@ -777,7 +789,7 @@ export default function App() {
           if (isRecipient && isNotReadYet && !notifiedIds.current.has(key)) {
             notifiedIds.current.add(key);
             if (Notification.permission === "granted") {
-              new Notification("⚠️ MESSAGE CRITIQUE HYDROMINES", {
+              new Notification("⚠️ MESSAGE CRITIQUE EXCELLENCE", {
                 body: msg.titre,
                 icon: "/logo.png",
               });
@@ -1140,6 +1152,15 @@ export default function App() {
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
+          <SidebarNavItem
+            active={activeTab === "iso"}
+            icon={<Award />}
+            label="Certification ISO"
+            onClick={() => setActiveTab("iso")}
+            iconColor="text-[#D4AF37]"
+            teslaMode={teslaMode}
+            sidebarOpen={sidebarOpen}
+          />
           {isSuperAdmin && (
             <SidebarNavItem
               active={activeTab === "settings"}
@@ -1325,6 +1346,7 @@ export default function App() {
               {activeTab === "settings" && "Paramètres"}
               {activeTab === "laws" && "Référentiel Légal"}
               {activeTab === "safety-culture" && "Safety Academy"}
+              {activeTab === "iso" && "Certification ISO 45001 • 14001 • 9001"}
             </h2>
           </div>
 
@@ -1645,6 +1667,7 @@ export default function App() {
             )}
             {activeTab === "laws" && <LawModule />}
             {activeTab === "safety-culture" && <SafetyCultureModule />}
+            {activeTab === "iso" && <CertificationIsoModule onNavigate={(tab) => setActiveTab(tab)} />}
 
           </AnimatePresence>
         </section>
@@ -2003,11 +2026,11 @@ export default function App() {
               exit={{ scale: 0.95, y: 20 }}
               className="bg-white text-slate-800 w-full max-w-lg rounded-[2.5rem] shadow-2xl relative overflow-hidden flex flex-col max-h-[90vh]"
             >
-              {/* Top HydroMines Logo Header */}
+              {/* Top Excellence Logo Header */}
               <div className="flex flex-col items-center justify-center pt-8 pb-4 border-b border-gray-100 bg-slate-50/50 animate-fade-in">
                 <div className="flex items-center gap-2">
                   <div className="w-3 h-3 rounded-full bg-[#E82127]" />
-                  <span className="font-extrabold text-sm tracking-widest text-slate-900 uppercase">هيدرومين / HYDROMINES</span>
+                  <span className="font-extrabold text-sm tracking-widest text-slate-900 uppercase">EXCELLENCE HSE</span>
                 </div>
                 <p className="text-[8px] font-black text-rose-600 uppercase tracking-widest mt-1 font-mono">SÉCURITÉ SANS ACCIDENT</p>
               </div>
@@ -2395,7 +2418,7 @@ function CAPAModule() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `EXPORT_PLAN_ACTIONS_CAPA_HYDROMINES_${todayStr}.csv`);
+    link.setAttribute("download", `EXPORT_PLAN_ACTIONS_CAPA_EXCELLENCE_${todayStr}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -2545,7 +2568,7 @@ function CAPAModule() {
           </h3>
         </div>
         <p className="text-xs text-gray-600 leading-relaxed">
-          Le plan d'actions centralisé (CAPA) d'HydroMines extrait automatiquement ses données en temps réel depuis les différents modules HSE du Registre Terrain :
+          Le plan d'actions centralisé (CAPA) d'Excellence extrait automatiquement ses données en temps réel depuis les différents modules HSE du Registre Terrain :
         </p>
          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-2">
           <div className="p-4 bg-red-50/50 rounded-2xl border border-red-100/50">
@@ -2964,7 +2987,7 @@ function CAPAModule() {
               {/* Site Selection */}
               <div className="space-y-1">
                 <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
-                  Site hydroMines concerné
+                  Site Excellence concerné
                 </label>
                 <select
                   value={newSite}
@@ -3422,7 +3445,7 @@ function AuditModule({
             .sort((a, b) =>
               subTab === "trash"
                 ? (b.deletedAt || "").localeCompare(a.deletedAt || "")
-                : b.date.localeCompare(a.date),
+                : (b.date || "").localeCompare(a.date || ""),
             )
             .map((a) => (
               <motion.div
@@ -3588,7 +3611,7 @@ function AuditModule({
                             setAuditToEdit(a);
                             setShowForm(true);
                           }}
-                          className="py-2.5 bg-sky-50 hover:bg-sky-100 border border-sky-100 text-sky-700 rounded-2xl text-[9px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95"
+                          className="py-2.5 bg-amber-50 hover:bg-amber-100 border border-amber-100 text-amber-700 rounded-2xl text-[9px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95"
                         >
                           <Edit className="w-3.5 h-3.5" /> Modifier la Visite
                         </button>
@@ -3702,8 +3725,8 @@ function AuditModule({
                   </span>
                   <p className="text-[12px] font-bold text-slate-800 leading-normal">
                     {user.role === "ADMIN_HSE"
-                      ? "هل تريد إرسال تقرير هيدرومين إلى سلة المهملات بأمان؟ الترجمة واسترجاع البيانات ممكنة دائما من طرف المشرف."
-                      : "سيتم إرسال طلب حذف هذا التقرير لمدير هيدرومين يحيى أوزريرو للموافقة."}
+                      ? "هل تريد إرسال تقرير EXCELLENCE إلى سلة المهملات بأمان؟ الترجمة واسترجاع البيانات ممكنة دائما من طرف المشرف."
+                      : "سيتم إرسال طلب حذف هذا التقرير لمدير EXCELLENCE يحيى أوزريرو للموافقة."}
                   </p>
                 </div>
 
@@ -3771,7 +3794,7 @@ function AuditModule({
                     Traduction de restauration
                   </span>
                   <p className="text-[12px] font-bold text-slate-800 leading-normal">
-                    هل تريد استرجاع تقرير هيدرومين النشط للموقع؟ سيعود التقرير فوراً للعمل.
+                    هل تريد استرجاع تقرير EXCELLENCE النشط للموقع؟ سيعود التقرير فوراً للعمل.
                   </p>
                 </div>
 
@@ -3888,7 +3911,7 @@ function AuditModule({
                           {SITES.map((s) => (
                             <option key={s} value={s}>{s}</option>
                           ))}
-                          <option value="PARC_HYDROMINES">🚜 PARC HYDROMINES</option>
+                          <option value="PARC_EXCELLENCE">🚜 PARC EXCELLENCE</option>
                           <option value="PAS_DE_VISITE">🏠 BUREAU / REPOS (PAS DE VISITE)</option>
                         </select>
                       </div>
@@ -3935,7 +3958,7 @@ function AuditModule({
                               />
                             )}
                           </div>
-                        ) : dayPlan.site === "PARC_HYDROMINES" ? (
+                        ) : dayPlan.site === "PARC_EXCELLENCE" ? (
                           <div>
                             <label className="block text-[7px] text-gray-400 font-black uppercase tracking-widest mb-1">
                               Secteur du Parc
@@ -4028,7 +4051,7 @@ function AuditDetailModal({
   const allAudits = db.getAudits();
   const sameChantierAudits = allAudits
     .filter((a) => a.site === audit.site && a.chantier === audit.chantier && !a.deleted)
-    .sort((a, b) => a.date.localeCompare(b.date)); // chronological order
+    .sort((a, b) => (a.date || "").localeCompare(b.date || "")); // chronological order
 
   const currentAuditIndex = sameChantierAudits.findIndex((a) => a.id === audit.id);
 
@@ -4166,7 +4189,7 @@ function AuditDetailModal({
               </div>
               <div className="text-right flex flex-col items-end">
                 <span className="text-[20px] font-black text-slate-800 tracking-tighter block font-sans">
-                  HYDROMINES
+                  EXCELLENCE
                 </span>
                 <span className="text-[7px] text-gray-400 font-bold tracking-widest uppercase">
                   Sécurité et Environnement
@@ -4225,7 +4248,7 @@ function AuditDetailModal({
                   <span className="text-gray-400 font-bold">
                     Poste de Travail :
                   </span>
-                  <span className="text-sky-700 font-black uppercase">
+                  <span className="text-amber-700 font-black uppercase">
                     {audit.poste || "Premier Poste"}
                   </span>
                 </div>
@@ -7003,7 +7026,7 @@ function SettingsModule({
             </button>
             <p className="text-[8px] text-slate-400 font-bold uppercase text-center italic">
               Priorité Sécurité & Excellence Opérationnelle -{" "}
-              <span className="text-sky-400">Hydro</span>
+              <span className="text-amber-400">Hydro</span>
               <span className="text-red-900">Mines</span> Group
             </p>
           </div>
@@ -7511,7 +7534,7 @@ function SettingsModule({
                 <div className="flex items-center gap-2">
                   <Shield className="w-5 h-5 text-red-500 animate-pulse" />
                   <h3 className="text-sm font-mono tracking-widest text-slate-100 font-black uppercase">
-                    HYDROMINES • CYBER SHIELD
+                    EXCELLENCE • CYBER SHIELD
                   </h3>
                 </div>
                 <p className="text-[10px] text-slate-400 uppercase font-mono">
@@ -7934,9 +7957,11 @@ function SettingsModule({
           {/* Quick Diagnostics Panel (KPI Dashboard for rapid reading) */}
           {(() => {
             const totalActiveMinutes = accounts.reduce((acc, current) => {
-              const timingKey = "hydromines_active_sec_" + current.uid;
-              const localSec = Number(localStorage.getItem(timingKey) || "0");
-              return acc + Math.max(current.activeMinutes || 0, Math.floor(localSec / 60));
+              const timingKey = "excellence_active_sec_" + current.uid;
+              const parsedSec = Number(localStorage.getItem(timingKey) || "0");
+              const safeSec = isNaN(parsedSec) ? 0 : parsedSec;
+              const safeDbMin = isNaN(current.activeMinutes) ? 0 : (current.activeMinutes || 0);
+              return acc + Math.max(safeDbMin, Math.floor(safeSec / 60));
             }, 0);
 
             const totalTracedActions = auditLogs.length;
@@ -8015,7 +8040,7 @@ function SettingsModule({
                     RAPPORT DES SUGGESTIONS DE MODIFICATIONS (AUDIT HSE IA SENIOR)
                   </h4>
                   <p className="text-[9px] font-bold text-slate-400 uppercase">
-                    Propositions d'actions immédiates par l'Expert HSE Senior d’هيدرومين (Focalisé sur la lecture rapide)
+                    Propositions d'actions immédiates par l'Expert HSE Senior d’EXCELLENCE (Focalisé sur la lecture rapide)
                   </p>
                 </div>
 
@@ -8067,7 +8092,7 @@ function SettingsModule({
                               <span className="text-indigo-600 font-bold">●</span>
                               <span>
                                 {siteName === "SMI" || siteName === "BOU-AZZER" 
-                                  ? <><strong>Risques d'éboulement</strong> : Exécuter systématiquement un <strong>contrôle de purge géoréférencé</strong> sous la supervision du <strong>Boutefeu d'هيدرومين</strong>.</>
+                                  ? <><strong>Risques d'éboulement</strong> : Exécuter systématiquement un <strong>contrôle de purge géoréférencé</strong> sous la supervision du <strong>Boutefeu d'EXCELLENCE</strong>.</>
                                   : <><strong>Risques mécaniques</strong> : Vérifier minutieusement l'état des <strong>EPI</strong> et le pointage d'habilitation horaire.</>
                                 }
                               </span>
@@ -8077,11 +8102,11 @@ function SettingsModule({
                           {/* Authentic Moroccan Arabic Darija translation block */}
                           <div className="bg-indigo-950/[0.03] p-4 rounded-xl border border-indigo-950/10 space-y-2 text-right" dir="rtl">
                             <h5 className="text-[10px] font-black text-indigo-900 uppercase tracking-wider text-right font-sans">
-                              ⚠️ تحذير وإرشاد السلامة العملياتية بالدريجة (لهجة المناجم فهيدرومين) :
+                              ⚠️ تحذير وإرشاد السلامة العملياتية بالدريجة (لهجة المناجم فEXCELLENCE) :
                             </h5>
                             
                             <div className="space-y-1.5 text-slate-700 text-xs font-sans">
-                              <p><strong className="text-indigo-950">1. الروح د السيكوريتي (R-ROU7 D S-SEKURITÉ) :</strong> الصحّة والسلامة هي اللولى فخدمتنا اليومية فهيدرومين.</p>
+                              <p><strong className="text-indigo-950">1. الروح د السيكوريتي (R-ROU7 D S-SEKURITÉ) :</strong> الصحّة والسلامة هي اللولى فخدمتنا اليومية فEXCELLENCE.</p>
                               <p><strong className="text-indigo-950">2. الخطر (L-KHATAR) :</strong> تساقط الأحجار كيهدد حياة الخدامة فالمناجم ولازم نردو ليه البال مزيان.</p>
                               <p><strong className="text-indigo-950">3. الوقاية (L-WI7TAYA) :</strong> لازم تركيب Soutènement صحيح ومراقبة مستمرة ديال البلاصة قبل ما يدخل حتى واحد للعمل.</p>
                               <p><strong className="text-indigo-950">4. يلا كان الخطر (ILA KAN L-KHATAR) :</strong> حبس الخدمة فالبلاصة، خرّج الخدامة للبرّا، وعلم البوتباف وإدارة السلامة فالحين.</p>
@@ -8105,7 +8130,7 @@ function SettingsModule({
                       CLASSEMENT D'ENGAGEMENT SÉCURITÉ (HEURES & CONTRIBUTIONS)
                     </h4>
                     <p className="text-[9px] font-bold text-slate-400 uppercase">
-                      Classement des profils d'هيدرومين les plus actifs dans la culture de sécurité
+                      Classement des profils d'EXCELLENCE les plus actifs dans la culture de sécurité
                     </p>
                   </div>
 
@@ -8180,10 +8205,11 @@ function SettingsModule({
                       {accounts
                         .filter((acc) => isUserAdmin || (acc.site || "SMI") === (user?.site || "SMI"))
                         .map((acc) => {
-                          const timingKey = "hydromines_active_sec_" + acc.uid;
-                          const localSec = Number(localStorage.getItem(timingKey) || "0");
-                          const dbMin = acc.activeMinutes || 0;
-                          const totalMin = Math.max(dbMin, Math.floor(localSec / 60));
+                          const timingKey = "excellence_active_sec_" + acc.uid;
+                          const parsedSec = Number(localStorage.getItem(timingKey) || "0");
+                          const safeSec = isNaN(parsedSec) ? 0 : parsedSec;
+                          const dbMin = isNaN(acc.activeMinutes) ? 0 : (acc.activeMinutes || 0);
+                          const totalMin = Math.max(dbMin, Math.floor(safeSec / 60));
 
                           const userLogs = auditLogs.filter(log => 
                             log.userId === acc.uid || 
@@ -8282,10 +8308,11 @@ function SettingsModule({
                   const selectedUserAcc = accounts.find(a => a.uid === selectedLeaderboardUser);
                   if (!selectedUserAcc) return null;
 
-                  const timingKey = "hydromines_active_sec_" + selectedUserAcc.uid;
-                  const localSec = Number(localStorage.getItem(timingKey) || "0");
-                  const dbMin = selectedUserAcc.activeMinutes || 0;
-                  const totalMin = Math.max(dbMin, Math.floor(localSec / 60));
+                  const timingKey = "excellence_active_sec_" + selectedUserAcc.uid;
+                  const parsedSec = Number(localStorage.getItem(timingKey) || "0");
+                  const safeSec = isNaN(parsedSec) ? 0 : parsedSec;
+                  const dbMin = isNaN(selectedUserAcc.activeMinutes) ? 0 : (selectedUserAcc.activeMinutes || 0);
+                  const totalMin = Math.max(dbMin, Math.floor(safeSec / 60));
 
                   const userLogs = auditLogs.filter(log => 
                     log.userId === selectedUserAcc.uid || 
@@ -8439,7 +8466,7 @@ function SettingsModule({
                         </p>
                         <p className="text-slate-600 leading-relaxed uppercase tracking-tight">
                           {userLogs.length >= 10
-                            ? `Collaborateur ${selectedUserAcc.name} est un maillon fort de l'arbre comportemental d'هيدرومين. Excellence observée.`
+                            ? `Collaborateur ${selectedUserAcc.name} est un maillon fort de l'arbre comportemental d'EXCELLENCE. Excellence observée.`
                             : `Preuve d'implication modérée. Encourager des interventions opérationnelles régulières sur le terrain (causeries).`
                           }
                         </p>
@@ -8553,7 +8580,7 @@ function SettingsModule({
                     {/* Check if we have recent draft typing stored locally */}
                     {(() => {
                       try {
-                        const item = localStorage.getItem("hydromines_typing_draft");
+                        const item = localStorage.getItem("excellence_typing_draft");
                         if (!item) {
                           return (
                             <p className="text-slate-500 font-mono text-[10px] italic text-center py-4">
@@ -8680,7 +8707,7 @@ function SensibilisationModule() {
   const filteredItems = items
     .filter((item) => filterSite === "TOUS" || item.site === filterSite)
     .filter((item) => item.theme.toLowerCase().includes(search.toLowerCase()))
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
   const updateStatus = (
     id: string,
@@ -8792,7 +8819,7 @@ function SensibilisationModule() {
                   >
                     {/* Continuous white/sky luminous sweep effect */}
                     <motion.div
-                      className="absolute inset-0 w-[200%] h-full bg-gradient-to-r from-transparent via-white/80 via-sky-100/40 via-white/80 to-transparent -skew-x-12"
+                      className="absolute inset-0 w-[200%] h-full bg-gradient-to-r from-transparent via-white/80 via-amber-100/40 via-white/80 to-transparent -skew-x-12"
                       initial={{ x: "-100%" }}
                       animate={{ x: "100%" }}
                       transition={{
@@ -8953,7 +8980,7 @@ function SensibilisationModule() {
                       Journal des Modifications • Dialogues de sécurité
                     </h3>
                     <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider mt-1">
-                      Registre des actions d'édition • Traçabilité HSE HYDROMINES
+                      Registre des actions d'édition • Traçabilité HSE EXCELLENCE
                     </p>
                   </div>
                 </div>
@@ -9054,7 +9081,7 @@ const THEME_PRESETS: Record<string, { risques: string[]; prevention: string[]; u
       "Arroser abondamment les parements avant la purge pour détecter les fissures masquées.",
       "Mettre en place un balisage rouge d'exclusion physique strict pour la zone."
     ],
-    urgence: "HydroMines exige un retrait instantané face à tout bruit suspect de la roche au front. Ne travaillez jamais seul ou sous une zone non purgée !"
+    urgence: "Excellence exige un retrait instantané face à tout bruit suspect de la roche au front. Ne travaillez jamais seul ou sous une zone non purgée !"
   },
   "Risques Gaz : CO, NO2 et méthane au fond": {
     risques: [
@@ -9106,7 +9133,7 @@ const THEME_PRESETS: Record<string, { risques: string[]; prevention: string[]; u
       "Réaliser systématiquement une vérification d'absence de tension (VAT) avant d'opérer.",
       "Suspendre et protéger tous les câbles d'alimentation pour éviter l'écrasement par engin."
     ],
-    urgence: "Chez HydroMines, pas de consignation, pas de travail ! Verrouiller les énergies à la source est notre absolue loi de sécurité active."
+    urgence: "Chez Excellence, pas de consignation, pas de travail ! Verrouiller les énergies à la source est notre absolue loi de sécurité active."
   },
   "Circulation des engins en rampe et galeries": {
     risques: [
@@ -9349,7 +9376,7 @@ function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () => void
     try {
       const all = db.getSensibilisations();
       if (all && all.length > 0) {
-        const sorted = [...all].sort((a, b) => b.date.localeCompare(a.date));
+        const sorted = [...all].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
         setLastTheme(sorted[0].theme);
       }
     } catch (e) {
@@ -9367,7 +9394,7 @@ function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () => void
     : "14H00";
 
   const defaultEsprit = `• CADRE & CONTEXTE DE LA SÉANCE :
-Dans le cadre de l'animation active de notre culture « Zéro Accident » chez HYDROMINES, nous avons tenu notre causerie hebdomadaire sur le thème prioritaire : « ${data.theme || ""} ». La séance du ${formattedDate} à ${formattedTime} GMT s'est déroulée de manière interactive et constructive pour un retour d'expérience optimal. Nous avons débuté par une récapitulation des engagements pris lors du thème précédent (« ${lastTheme} ») afin d'assurer un suivi continu et robuste de nos actions Sécurité sur le terrain.
+Dans le cadre de l'animation active de notre culture « Zéro Accident » chez EXCELLENCE, nous avons tenu notre causerie hebdomadaire sur le thème prioritaire : « ${data.theme || ""} ». La séance du ${formattedDate} à ${formattedTime} GMT s'est déroulée de manière interactive et constructive pour un retour d'expérience optimal. Nous avons débuté par une récapitulation des engagements pris lors du thème précédent (« ${lastTheme} ») afin d'assurer un suivi continu et robuste de nos actions Sécurité sur le terrain.
 
 • ANIMATION & ÉCHANGES PARTICIPATIFS :
 La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Les discussions ont favorisé une prise de parole libre et proactive de la part de l'ensemble de l'équipe. Chacun a pu contribuer activement en partageant ses observations opérationnelles directes et ses remarques pragmatiques sur les meilleures pratiques de terrain.`;
@@ -9584,7 +9611,7 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
         <div className="grid grid-cols-1 gap-4">
           <div className="space-y-1">
             <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">
-              Site HYDROMINES
+              Site EXCELLENCE
             </label>
             <select
               className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-4 font-semibold text-slate-800"
@@ -9800,7 +9827,7 @@ function LawModule() {
   const [complianceStates, setComplianceStates] = useState<
     Record<string, boolean>
   >(() => {
-    const saved = localStorage.getItem("hydromines_laws_compliance");
+    const saved = localStorage.getItem("excellence_laws_compliance");
     if (saved) {
       try {
         return JSON.parse(saved);
@@ -9818,7 +9845,7 @@ function LawModule() {
   const [checkedPoints, setCheckedPoints] = useState<
     Record<string, Record<number, boolean>>
   >(() => {
-    const saved = localStorage.getItem("hydromines_laws_points");
+    const saved = localStorage.getItem("excellence_laws_points");
     if (saved) {
       try {
         return JSON.parse(saved);
@@ -9832,7 +9859,7 @@ function LawModule() {
   const toggleCompliance = (id: string) => {
     const updated = { ...complianceStates, [id]: !complianceStates[id] };
     setComplianceStates(updated);
-    localStorage.setItem("hydromines_laws_compliance", JSON.stringify(updated));
+    localStorage.setItem("excellence_laws_compliance", JSON.stringify(updated));
   };
 
   const togglePoint = (lawId: string, idx: number) => {
@@ -9840,7 +9867,7 @@ function LawModule() {
     lawPoints[idx] = !lawPoints[idx];
     const updated = { ...checkedPoints, [lawId]: lawPoints };
     setCheckedPoints(updated);
-    localStorage.setItem("hydromines_laws_points", JSON.stringify(updated));
+    localStorage.setItem("excellence_laws_points", JSON.stringify(updated));
 
     // Si tous les points clés (4 points) sont cochés, on valide automatiquement la conformité
     const law = laws.find((l) => l.id === lawId);
@@ -9850,7 +9877,7 @@ function LawModule() {
         const nextCompliance = { ...complianceStates, [lawId]: true };
         setComplianceStates(nextCompliance);
         localStorage.setItem(
-          "hydromines_laws_compliance",
+          "excellence_laws_compliance",
           JSON.stringify(nextCompliance),
         );
       }
@@ -9914,7 +9941,7 @@ function LawModule() {
               <p className="text-slate-500 font-medium max-w-3xl text-sm mt-3 leading-relaxed">
                 La conformité réglementaire est le socle de la culture{" "}
                 <span className="font-bold text-mines">
-                  "Zéro Accident" de هيدرومين
+                  "Zéro Accident" de EXCELLENCE
                 </span>
                 . Ce portail interactif synthétise les textes majeurs de la
                 législation marocaine (Code Minier, Règlement des Mines, Lois
@@ -9963,7 +9990,7 @@ function LawModule() {
         >
           <div className="text-right space-y-1">
             <p className="text-xl font-extrabold text-slate-900 leading-tight">
-              المنصة القانونية والمطابقة التنظيمية - هيدرومين
+              المنصة القانونية والمطابقة التنظيمية - EXCELLENCE
             </p>
             <p className="text-xs font-bold text-slate-400">
               إدارة معايير السلامة المهنية، القوانين المائية والتحكم في مخاطر
@@ -9971,7 +9998,7 @@ function LawModule() {
             </p>
           </div>
           <div className="text-[10px] font-mono text-slate-400 tracking-wider font-semibold">
-            HYDROMINES HSE COMPLIANCE STANDARD v2.1
+            EXCELLENCE HSE COMPLIANCE STANDARD v2.1
           </div>
         </div>
       </div>
@@ -10127,11 +10154,11 @@ function LawModule() {
               </div>
 
               <div className="lg:col-span-2 flex flex-col justify-between gap-4">
-                <div className="bg-sky-50 p-6 rounded-[2rem] border border-sky-100/50 flex-1 relative">
+                <div className="bg-amber-50 p-6 rounded-[2rem] border border-amber-100/50 flex-1 relative">
                   <div className="absolute top-6 right-6 opacity-10">
-                    <HelpCircle className="w-12 h-12 text-sky-900" />
+                    <HelpCircle className="w-12 h-12 text-amber-900" />
                   </div>
-                  <p className="text-[10px] font-black text-sky-600 uppercase tracking-[0.2em] mb-4 italic font-tech">
+                  <p className="text-[10px] font-black text-amber-600 uppercase tracking-[0.2em] mb-4 italic font-tech">
                     Synthèse Décisionnelle
                   </p>
                   <p className="text-[13px] font-semibold text-slate-800 leading-relaxed italic relative z-10">
@@ -10196,12 +10223,12 @@ function LawModule() {
                 STATUT GÉNÉRAL DE SÉCURITÉ : CONFORMITÉ ABSOLUE
               </h4>
               <p className="text-xs text-slate-500 mt-2 max-w-xl mx-auto leading-relaxed font-sans">
-                Félicitations ! L'évaluation montre un alignement total des opérations de <strong>هيدرومين</strong> avec le cadre législatif marocain et les normes internationales.
+                Félicitations ! L'évaluation montre un alignement total des opérations de <strong>EXCELLENCE</strong> avec le cadre législatif marocain et les normes internationales.
               </p>
             </div>
             {/* Arabic RTL Banner */}
             <div dir="rtl" className="bg-emerald-50/50 p-4 rounded-2xl border border-emerald-100/50 max-w-xl mx-auto space-y-1">
-              <p className="text-sm font-extrabold text-[#10B981]">تحقيق المطابقة القانونية الكاملة - هيدرومين</p>
+              <p className="text-sm font-extrabold text-[#10B981]">تحقيق المطابقة القانونية الكاملة - EXCELLENCE</p>
               <p className="text-xs text-slate-600 font-semibold">
                 جميع تدابير السلامة، التهوية، ومقاومة تساقط الأحجار ومراقبة الآلات مطابقة لدفاتر التحملات والقوانين الجاري بها العمل.
               </p>
@@ -10216,7 +10243,7 @@ function LawModule() {
                   {laws.filter((l) => !complianceStates[l.id]).length} Diagnostic(s) critique(s) en suspens
                 </h4>
                 <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed font-sans">
-                  L'audit montre des écarts réglementaires actifs. En tant qu'<strong>Expert HSE Senior</strong>, je vous prescris les modifications et rectifications immédiates ci-dessous pour protéger juridiquement et techniquement le site minier de <strong>هيدرومين</strong>.
+                  L'audit montre des écarts réglementaires actifs. En tant qu'<strong>Expert HSE Senior</strong>, je vous prescris les modifications et rectifications immédiates ci-dessous pour protéger juridiquement et techniquement le site minier de <strong>EXCELLENCE</strong>.
                 </p>
               </div>
             </div>
@@ -10426,7 +10453,7 @@ function LawModule() {
       </div>
 
       {/* Expert Advice Section */}
-      <div className="bg-sky-900 p-12 rounded-[3.5rem] text-white relative overflow-hidden">
+      <div className="bg-amber-900 p-12 rounded-[3.5rem] text-white relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row items-center gap-10">
           <div className="space-y-6">
             <div className="flex items-center gap-3">
@@ -10437,7 +10464,7 @@ function LawModule() {
                 Conseil d'Expert : Préparer un audit DRE
               </h3>
             </div>
-            <div className="space-y-4 text-sky-100 font-medium leading-relaxed">
+            <div className="space-y-4 text-amber-100 font-medium leading-relaxed">
               <p>
                 Lors d'une visite de la Direction Régionale de l'Énergie (DRE),
                 l'animateur HSE doit avoir les documents suivants prêts et
@@ -10536,11 +10563,11 @@ function SafetyFlashCard({ flash }: { flash: SafetyFlash }) {
               {flash.action}
             </p>
           </div>
-          <div className="bg-sky-50/30 p-4 rounded-2xl border border-sky-100">
-            <p className="text-[8px] font-black text-sky-600 uppercase tracking-widest mb-1">
+          <div className="bg-amber-50/30 p-4 rounded-2xl border border-amber-100">
+            <p className="text-[8px] font-black text-amber-600 uppercase tracking-widest mb-1">
               Point de Contrôle
             </p>
-            <p className="text-[10px] font-bold text-sky-800 leading-tight italic">
+            <p className="text-[10px] font-bold text-amber-800 leading-tight italic">
               <span className="mr-2">🔍</span> {flash.controlPoint}
             </p>
           </div>
@@ -10658,8 +10685,8 @@ function ThemeDeepDive({
                         <div className="flex items-center justify-between">
                           <p className="text-[10px] font-black text-hydro uppercase tracking-[0.2em] mb-2">
                             {language === "FR"
-                              ? "Discours de l'Animateur HYDROMINES"
-                              : "خطاب منشط السلامة هيدرومين"}
+                              ? "Discours de l'Animateur EXCELLENCE"
+                              : "خطاب منشط السلامة EXCELLENCE"}
                           </p>
                           <div className="flex items-center gap-2">
                             <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -10856,16 +10883,16 @@ function ThemeDeepDive({
                 </div>
                 <div className="space-y-6">
                   <h4 className="text-2xl font-black text-slate-900 tracking-tighter uppercase italic flex items-center gap-3">
-                    <History className="w-6 h-6 text-sky-500" /> Méthodes de
+                    <History className="w-6 h-6 text-amber-500" /> Méthodes de
                     Travail
                   </h4>
                   <div className="space-y-4">
                     {theme.goldenRules.map((rule, idx) => (
                       <div
                         key={idx}
-                        className="p-6 bg-sky-50/50 rounded-[2rem] border border-sky-100 flex items-start gap-4"
+                        className="p-6 bg-amber-50/50 rounded-[2rem] border border-amber-100 flex items-start gap-4"
                       >
-                        <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center shrink-0 font-black text-sky-600 text-xs shadow-sm">
+                        <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center shrink-0 font-black text-amber-600 text-xs shadow-sm">
                           {idx + 1}
                         </div>
                         <p className="text-sm font-bold text-slate-700 leading-relaxed">
@@ -10900,7 +10927,7 @@ function ThemeDeepDive({
                       >
                         <div className="flex justify-between items-start mb-6">
                           <div className="space-y-1">
-                            <span className="text-[9px] font-black text-sky-600 uppercase tracking-widest">
+                            <span className="text-[9px] font-black text-amber-600 uppercase tracking-widest">
                               Base Légale
                             </span>
                             <h4 className="text-xl font-black text-slate-900">
@@ -10941,7 +10968,7 @@ function ThemeDeepDive({
           <p className="text-sm font-bold text-slate-400 italic">
             La vigilance est notre bouclier, la sécurité notre priorité absolue
             pour{" "}
-            <span className="text-sky-400 font-extrabold uppercase tracking-tighter">
+            <span className="text-amber-400 font-extrabold uppercase tracking-tighter">
               HYDRO
             </span>
             <span className="text-red-900 font-extrabold uppercase tracking-tighter">
@@ -11264,7 +11291,7 @@ function SafetyCultureModule() {
             La Mine de Savoir
           </h2>
           <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-2">
-            Portail d'Excellence & Formations Hydromines HSE
+            Portail Excellence · Formations HSE
           </p>
         </div>
 
@@ -11282,7 +11309,7 @@ function SafetyCultureModule() {
               onClick={() => setActiveSubTab(tab.id as any)}
               className={`px-5 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap ${
                 activeSubTab === tab.id
-                  ? "bg-gradient-to-r from-[#1a7abe] to-[#E82127] text-white shadow-md shadow-slate-200"
+                  ? "bg-gradient-to-r from-[#D4AF37] to-[#B8960C] text-white shadow-md shadow-slate-200"
                   : "bg-slate-50 text-slate-500 hover:bg-slate-100 border border-slate-100"
               }`}
             >
@@ -11316,19 +11343,19 @@ function SafetyCultureModule() {
           <div className="space-y-8 animate-fade-in text-left">
             {/* White Redesigned Banner with thin red/blue gradient bar */}
             <div className="bg-white border border-slate-100 p-8 rounded-[3rem] shadow-sm relative overflow-hidden group">
-              <div className="bg-gradient-to-r from-[#1a7abe] to-[#E82127] h-[4px] absolute top-0 left-0 right-0" />
+              <div className="bg-gradient-to-r from-[#D4AF37] to-[#B8960C] h-[4px] absolute top-0 left-0 right-0" />
               
               <div className="relative z-10 space-y-6">
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                   <div className="flex items-center gap-4">
-                    <div className="p-4 bg-sky-50 rounded-2xl border border-sky-100 shadow-sm">
-                      <Award className="w-8 h-8 text-[#1a7abe]" />
+                    <div className="p-4 bg-amber-50 rounded-2xl border border-amber-100 shadow-sm">
+                      <Award className="w-8 h-8 text-[#D4AF37]" />
                     </div>
                     <div>
                       <h3 className="text-2xl font-black tracking-tighter uppercase italic text-slate-900 leading-none">
                         {user.name}
                       </h3>
-                      <p className="text-[10px] font-black text-sky-600 uppercase tracking-widest mt-2">
+                      <p className="text-[10px] font-black text-amber-600 uppercase tracking-widest mt-2">
                         Mineur Engagé HydroMine · {user.site || "SMI"}
                       </p>
                     </div>
@@ -11345,7 +11372,7 @@ function SafetyCultureModule() {
 
                 <div className="border-t border-slate-100 pt-6">
                   <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4">
-                    Mes Badges de Compétences Hydromines
+                    Mes Badges de Compétences Excellence
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     {badges.map((badge) => (
@@ -11353,7 +11380,7 @@ function SafetyCultureModule() {
                         key={badge.id}
                         className={`p-5 rounded-3xl border transition-all flex flex-col gap-3 ${
                           badge.unlocked
-                            ? "bg-sky-50/50 border-sky-100 text-slate-900 shadow-sm"
+                            ? "bg-amber-50/50 border-amber-100 text-slate-900 shadow-sm"
                             : "bg-slate-50/50 border-slate-100 text-slate-400 opacity-60 animate-pulse"
                         }`}
                       >
@@ -11378,7 +11405,7 @@ function SafetyCultureModule() {
                   </div>
                 </div>
               </div>
-              <div className="absolute top-0 right-0 w-64 h-64 bg-sky-500/5 blur-[80px] rounded-full pointer-events-none" />
+              <div className="absolute top-0 right-0 w-64 h-64 bg-amber-500/5 blur-[80px] rounded-full pointer-events-none" />
             </div>
 
             {/* Sensibilisations Registered History */}
@@ -11396,7 +11423,7 @@ function SafetyCultureModule() {
                 <div className="text-center py-10 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
                   <Clock className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                   <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-4">
-                    Aucune sensibilisation de terrain enregistrée ce mois-ci sur le chantier ({user.site && user.site !== "TOUS" ? user.site : "HydroMines"})
+                    Aucune sensibilisation de terrain enregistrée ce mois-ci sur le chantier ({user.site && user.site !== "TOUS" ? user.site : "Excellence"})
                   </p>
                 </div>
               ) : (
@@ -11454,7 +11481,7 @@ function SafetyCultureModule() {
                     onClick={() => setSelectedFilterSite(siteName)}
                     className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
                       selectedFilterSite === siteName
-                        ? "bg-[#1a7abe] text-white shadow-md shadow-sky-100"
+                        ? "bg-[#D4AF37] text-white shadow-md shadow-amber-100"
                         : "bg-slate-50 text-slate-500 hover:bg-slate-100 border border-slate-100"
                     }`}
                   >
@@ -11477,14 +11504,14 @@ function SafetyCultureModule() {
                   <div className="space-y-4">
                     <div className="flex justify-between items-start">
                       <div className="flex gap-2">
-                        <span className="text-[9px] font-black text-white bg-[#1a7abe] uppercase tracking-widest px-3 py-1 rounded-full shadow-sm animate-pulse">
+                        <span className="text-[9px] font-black text-white bg-[#D4AF37] uppercase tracking-widest px-3 py-1 rounded-full shadow-sm animate-pulse">
                           {theme.id}
                         </span>
-                        <span className="text-[9px] font-black text-[#1a7abe] uppercase tracking-widest bg-sky-50 px-3 py-1 rounded-full border border-sky-100">
+                        <span className="text-[9px] font-black text-[#D4AF37] uppercase tracking-widest bg-amber-50 px-3 py-1 rounded-full border border-amber-100">
                           {theme.category}
                         </span>
                       </div>
-                      <ArrowRight className="w-5 h-5 text-slate-300 group-hover:text-[#1a7abe] group-hover:translate-x-1 transition-all" />
+                      <ArrowRight className="w-5 h-5 text-slate-300 group-hover:text-[#D4AF37] group-hover:translate-x-1 transition-all" />
                     </div>
                     <div>
                       <h4 className="text-xl font-black text-slate-950 tracking-tight leading-tight uppercase font-tech">
@@ -11508,7 +11535,7 @@ function SafetyCultureModule() {
                       ))}
                     </div>
                   </div>
-                  <div className="absolute -bottom-10 -right-10 w-32 h-32 bg-slate-50 rounded-full group-hover:bg-[#1a7abe]/5 transition-colors" />
+                  <div className="absolute -bottom-10 -right-10 w-32 h-32 bg-slate-50 rounded-full group-hover:bg-[#D4AF37]/5 transition-colors" />
                 </motion.div>
               ))}
             </div>
@@ -11583,7 +11610,7 @@ function SafetyCultureModule() {
                   >
                     <div className="space-y-4">
                       <div className="flex justify-between items-center">
-                        <span className="text-[10px] font-black bg-sky-50 text-[#1a7abe] px-3 py-1 rounded-full border border-sky-100">
+                        <span className="text-[10px] font-black bg-amber-50 text-[#D4AF37] px-3 py-1 rounded-full border border-amber-100">
                           {theme.id} · {theme.duree || 10} MIN
                         </span>
                         <span className="text-[8px] font-black text-slate-300 uppercase tracking-wide">
@@ -11613,7 +11640,7 @@ function SafetyCultureModule() {
                           setCurrentSlide(0);
                           setPresentationLanguage("FR");
                         }}
-                        className="flex-1 py-3 bg-[#1a7abe] text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-[#14639d] transition-all flex items-center justify-center gap-1.5 shadow-sm"
+                        className="flex-1 py-3 bg-[#D4AF37] text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-[#9A7A0A] transition-all flex items-center justify-center gap-1.5 shadow-sm"
                       >
                         <Play className="w-3 h-3" /> Lancer
                       </button>
@@ -11696,15 +11723,15 @@ function SafetyCultureModule() {
                       <div className="space-y-4">
                         <div className="w-12 h-12 bg-slate-955 rounded-2xl flex items-center justify-center">
                           {tool.type === "Take 5" ? (
-                            <Timer className="w-6 h-6 text-sky-400" />
+                            <Timer className="w-6 h-6 text-amber-400" />
                           ) : tool.type === "Toolbox Meeting" ? (
-                            <Users className="w-6 h-6 text-sky-400" />
+                            <Users className="w-6 h-6 text-amber-400" />
                           ) : (
-                            <ClipboardCheck className="w-6 h-6 text-sky-400" />
+                            <ClipboardCheck className="w-6 h-6 text-amber-400" />
                           )}
                         </div>
                         <div>
-                          <p className="text-[9px] font-black text-[#1a7abe] uppercase tracking-widest">
+                          <p className="text-[9px] font-black text-[#D4AF37] uppercase tracking-widest">
                             {tool.type}
                           </p>
                           <h4 className="text-md font-black text-slate-950 tracking-tight leading-tight mt-1 uppercase font-tech">
@@ -11766,10 +11793,10 @@ function SafetyCultureModule() {
       {registeringTheme && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
           <div className="bg-white rounded-[3rem] p-8 max-w-md w-full border border-slate-100 shadow-2xl space-y-6 relative overflow-hidden text-left">
-            <div className="bg-gradient-to-r from-[#1a7abe] to-[#E82127] h-[4px] absolute top-0 left-0 right-0" />
+            <div className="bg-gradient-to-r from-[#D4AF37] to-[#B8960C] h-[4px] absolute top-0 left-0 right-0" />
             
             <div>
-              <span className="text-[10px] font-black bg-sky-50 text-[#1a7abe] px-3 py-1 rounded-full border border-sky-100 uppercase tracking-widest">
+              <span className="text-[10px] font-black bg-amber-50 text-[#D4AF37] px-3 py-1 rounded-full border border-amber-100 uppercase tracking-widest">
                 Enregistrement de Briefing de Terrain
               </span>
               <h3 className="text-xl font-black text-slate-900 mt-2 uppercase font-tech leading-none">
@@ -11794,7 +11821,7 @@ function SafetyCultureModule() {
                     Chantier Minier
                   </label>
                   <select
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#1a7abe] disabled:opacity-75"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#D4AF37] disabled:opacity-75"
                     value={registerForm.site}
                     onChange={(e) => setRegisterForm({ ...registerForm, site: e.target.value })}
                     disabled={!isUserAdmin}
@@ -11821,7 +11848,7 @@ function SafetyCultureModule() {
                     <input
                       type="date"
                       required
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#1a7abe]"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#D4AF37]"
                       value={registerForm.date}
                       onChange={(e) => setRegisterForm({ ...registerForm, date: e.target.value })}
                     />
@@ -11835,7 +11862,7 @@ function SafetyCultureModule() {
                       required
                       min={1}
                       max={100}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#1a7abe]"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#D4AF37]"
                       value={registerForm.presents}
                       onChange={(e) => setRegisterForm({ ...registerForm, presents: parseInt(e.target.value) || 0 })}
                     />
@@ -11884,7 +11911,7 @@ function SafetyCultureModule() {
                 <button
                   onClick={() => setPresentationLanguage("FR")}
                   className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all ${
-                    presentationLanguage === "FR" ? "bg-[#1a7abe] text-white shadow animate-fade-in" : "text-slate-400 hover:text-white"
+                    presentationLanguage === "FR" ? "bg-[#D4AF37] text-white shadow animate-fade-in" : "text-slate-400 hover:text-white"
                   }`}
                 >
                   FR
@@ -11918,13 +11945,13 @@ function SafetyCultureModule() {
                 <div className="relative inline-block bg-white/5 p-6 rounded-[2rem] border border-white/10 shadow-lg">
                   <img
                     src="/logo.png"
-                    alt="Hydromines"
+                    alt="Excellence"
                     className="h-20 mx-auto object-contain brightness-0 invert"
                     referrerPolicy="no-referrer"
                   />
                 </div>
                 <div className="space-y-4">
-                  <span className="text-[10px] font-black text-sky-400 uppercase tracking-widest block font-tech">
+                  <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest block font-tech">
                     {selectedPresentationTheme.category}
                   </span>
                   <h1 className="text-4xl md:text-6xl font-black text-white tracking-tighter uppercase leading-none font-tech">
@@ -11950,11 +11977,11 @@ function SafetyCultureModule() {
                 <div className="bg-white/5 p-8 rounded-[2rem] border border-white/10 shadow-sm leading-relaxed">
                   {presentationLanguage === "AR" ? (
                     <div dir="rtl" className="text-right font-sans text-2xl md:text-4xl text-amber-400 leading-relaxed font-bold">
-                      {selectedPresentationTheme.fullSensitisation?.speechDarija?.split("\n\n")?.[1] || "روح السلامة في هيدرومين"}
+                      {selectedPresentationTheme.fullSensitisation?.speechDarija?.split("\n\n")?.[1] || "روح السلامة في EXCELLENCE"}
                     </div>
                   ) : (
                     <p className="text-2xl md:text-3xl text-slate-100 font-medium whitespace-pre-line leading-relaxed">
-                      {selectedPresentationTheme.fullSensitisation?.speech?.split("\n\n")?.[1] || "Esprit de sécurité Hydromines."}
+                      {selectedPresentationTheme.fullSensitisation?.speech?.split("\n\n")?.[1] || "Esprit de sécurité Excellence."}
                     </p>
                   )}
                 </div>
@@ -12062,7 +12089,7 @@ function SafetyCultureModule() {
                     Sensibilisation Terminée !
                   </h2>
                   <p className="text-sm text-slate-400 max-w-lg mx-auto font-sans">
-                    Le brief minute Hydromines a été exposé avec succès. Veillez à ce que l'Animateur de Poste enregistre de fait la participation.
+                    Le brief minute Excellence a été exposé avec succès. Veillez à ce que l'Animateur de Poste enregistre de fait la participation.
                   </p>
                 </div>
 
@@ -12099,7 +12126,7 @@ function SafetyCultureModule() {
                 <div
                   key={idx}
                   className={`h-2 rounded-full transition-all duration-300 ${
-                    currentSlide === idx ? "w-6 bg-[#1a7abe]" : "w-2 bg-white/20"
+                    currentSlide === idx ? "w-6 bg-[#D4AF37]" : "w-2 bg-white/20"
                   }`}
                 />
               ))}
@@ -12119,7 +12146,7 @@ function SafetyCultureModule() {
               {currentSlide < 5 ? (
                 <button
                   onClick={() => setCurrentSlide(prev => Math.min(5, prev + 1))}
-                  className="px-5 py-3 bg-[#1a7abe] hover:bg-sky-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all"
+                  className="px-5 py-3 bg-[#D4AF37] hover:bg-amber-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all"
                 >
                   Suivant
                 </button>
@@ -12145,7 +12172,7 @@ function SafetyCultureModule() {
           <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 animate-fade-in">
             <div className="bg-white rounded-[3rem] shadow-2xl w-full max-w-5xl max-h-[90vh] overflow-y-auto relative text-left">
               {/* Barre dégradée en haut */}
-              <div className="bg-gradient-to-r from-[#1a7abe] to-[#E82127] h-[4px] absolute top-0 left-0 right-0 w-full" />
+              <div className="bg-gradient-to-r from-[#D4AF37] to-[#B8960C] h-[4px] absolute top-0 left-0 right-0 w-full" />
               
               {/* Sticky Header Close Button & Main Meta */}
               <div className="sticky top-0 bg-white/95 backdrop-blur-sm shadow-sm border-b border-slate-100 px-8 py-6 flex justify-between items-start z-10">
@@ -12153,7 +12180,7 @@ function SafetyCultureModule() {
                   <div className="flex items-center gap-3">
                     <img 
                       src="/logo.png" 
-                      alt="Hydromines" 
+                      alt="Excellence" 
                       className="h-8 w-auto object-contain"
                     />
                     <span className={`text-[10px] font-black px-3 py-1 rounded-full ${selectedData.badgeColor}`}>
@@ -12180,7 +12207,7 @@ function SafetyCultureModule() {
               <div className="p-8 space-y-8">
                 {/* Section 1 - C'est quoi ? */}
                 <div className="space-y-3">
-                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#1a7abe] pl-3">
+                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#D4AF37] pl-3">
                     Section 1 — C'est quoi ?
                   </h4>
                   <p className="text-sm text-slate-600 font-bold leading-relaxed whitespace-pre-line">
@@ -12190,7 +12217,7 @@ function SafetyCultureModule() {
 
                 {/* Section 2 - Exigences chantiers */}
                 <div className="border-t border-slate-100 pt-8 space-y-4">
-                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#1a7abe] pl-3">
+                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#D4AF37] pl-3">
                     Section 2 — Ce que ça exige SUR NOS CHANTIERS
                   </h4>
                   <ul className="grid grid-cols-1 md:grid-cols-2 gap-3 pl-4 list-disc text-sm text-slate-600">
@@ -12204,7 +12231,7 @@ function SafetyCultureModule() {
 
                 {/* Section 3 - Par chantier */}
                 <div className="border-t border-slate-100 pt-8 space-y-4">
-                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#1a7abe] pl-3">
+                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#D4AF37] pl-3">
                     Section 3 — Par chantier (Détails 5 sites)
                   </h4>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
@@ -12242,13 +12269,13 @@ function SafetyCultureModule() {
 
                 {/* Section 4 - Documentations */}
                 <div className="border-t border-slate-100 pt-8 space-y-4">
-                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#1a7abe] pl-3">
+                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#D4AF37] pl-3">
                     Section 4 — Ce qu'on doit documenter
                   </h4>
                   <ul className="grid grid-cols-1 md:grid-cols-2 gap-3 pl-4 list-none text-sm text-slate-600">
                     {selectedData.documentations.map((docItem, i) => (
                       <li key={i} className="flex items-center gap-2">
-                        <CheckCircle className="w-4 h-4 text-[#1a7abe] shrink-0" />
+                        <CheckCircle className="w-4 h-4 text-[#D4AF37] shrink-0" />
                         <span className="font-semibold leading-relaxed">{docItem}</span>
                       </li>
                     ))}
@@ -12257,12 +12284,12 @@ function SafetyCultureModule() {
 
                 {/* Section 5 - KPIs */}
                 <div className="border-t border-slate-100 pt-8 space-y-4">
-                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#1a7abe] pl-3">
+                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#D4AF37] pl-3">
                     Section 5 — Indicateurs de conformité (KPIs)
                   </h4>
                   <div className="flex flex-wrap gap-2.5">
                     {selectedData.kpis.map((kpi, i) => (
-                      <span key={i} className="text-[10px] font-black px-3.5 py-1.5 rounded-full bg-sky-50 text-sky-700 border border-sky-100 uppercase tracking-wider animate-bounce-slow">
+                      <span key={i} className="text-[10px] font-black px-3.5 py-1.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100 uppercase tracking-wider animate-bounce-slow">
                         {kpi}
                       </span>
                     ))}
@@ -12271,7 +12298,7 @@ function SafetyCultureModule() {
 
                 {/* Section 6 - Modules Plateforme */}
                 <div className="border-t border-slate-100 pt-8 space-y-4">
-                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#1a7abe] pl-3">
+                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#D4AF37] pl-3">
                     Section 6 — Liens avec nos modules plateforme
                   </h4>
                   <div className="flex flex-wrap gap-2.5">
@@ -12529,11 +12556,14 @@ function EvenementModule() {
     let dateObj: Date;
     if (item.createdAt) {
       dateObj = new Date(item.createdAt);
-    } else {
+    } else if (item.date) {
       const [year, month, day] = item.date.split("-").map(Number);
       const [hours, minutes] = (item.heure || "12:00").split(":").map(Number);
       dateObj = new Date(year, month - 1, day, hours, minutes);
+    } else {
+      return 0;
     }
+    if (isNaN(dateObj.getTime())) return 0;
     const now = new Date().getTime();
     return (now - dateObj.getTime()) / (1000 * 60 * 60);
   };
@@ -12556,7 +12586,7 @@ function EvenementModule() {
         item.nom.toLowerCase().includes(search.toLowerCase()) ||
         item.type.toLowerCase().includes(search.toLowerCase()),
     )
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
   const toggleStatut = (id: string) => {
     const item = items.find((i) => i.id === id);
@@ -13159,6 +13189,7 @@ function EvenementForm({
   };
 
   const handleWorkerSelect = (fullName: string) => {
+    if (!fullName) return;
     const [prenom, ...rest] = fullName.split(" ");
     const nom = rest.join(" ");
     setData({ ...data, prenom, nom });
@@ -13794,7 +13825,7 @@ function EvenementForm({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-[8px] font-black text-sky-600 uppercase tracking-wider ml-1">
+                  <label className="block text-[8px] font-black text-amber-600 uppercase tracking-wider ml-1">
                     🛡️ MÉTHODE (Purge, règles de sécurité, consignation...)
                   </label>
                   <textarea
@@ -14033,7 +14064,7 @@ function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => void })
   });
 
   const groupedReportsList = Object.values(groupedReportsMap).sort(
-    (a, b) => b.date.localeCompare(a.date)
+    (a, b) => (b.date || "").localeCompare(a.date || "")
   );
 
   return (
@@ -14386,7 +14417,7 @@ function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => void })
                 <div className="mt-6 pt-4 border-t border-slate-50 flex justify-end">
                   <PDFDownloadLink
                     generateFn={() => generateDailyAnomalyPDF(r.site, r.date, r.anomalies, true)}
-                    filename={`Hydromines-CAA-${r.date.replace(/[\/\\?%*:|"<>]/g, '-')}-${r.site}.pdf`}
+                    filename={`Excellence-CAA-${r.date.replace(/[\/\\?%*:|"<>]/g, '-')}-${r.site}.pdf`}
                     className="flex items-center gap-2 text-[10px] font-black text-emerald-600 uppercase tracking-widest bg-emerald-50 hover:bg-emerald-100/80 px-4 py-2.5 rounded-xl transition-all shadow-sm cursor-pointer"
                   >
                     <FileDown className="w-3.5 h-3.5" /> Rapport Journalier (PDF)
@@ -14857,7 +14888,7 @@ function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => void; ge
                   setData({ ...data, responsable: "" });
                   setManualResponsable(!manualResponsable);
                 }}
-                className="text-[9px] font-black text-hydro uppercase tracking-wider underline hover:text-sky-600 transition-colors"
+                className="text-[9px] font-black text-hydro uppercase tracking-wider underline hover:text-amber-600 transition-colors"
               >
                 {manualResponsable ? "Sélection" : "Saisie Manuel"}
               </button>
@@ -15010,7 +15041,7 @@ function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => void; ge
           <button
             type="button"
             onClick={handleFinalSave}
-            className="py-5 bg-hydro text-white font-black rounded-3xl shadow-xl uppercase tracking-wider text-[11px] hover:bg-sky-600 active:scale-95 transition-all flex items-center justify-center gap-2"
+            className="py-5 bg-hydro text-white font-black rounded-3xl shadow-xl uppercase tracking-wider text-[11px] hover:bg-amber-600 active:scale-95 transition-all flex items-center justify-center gap-2"
           >
             <CheckCircle className="w-4 h-4" /> Enregistrer & Quitter ({sessionAnomalies.length + (data.description ? 1 : 0)})
           </button>
@@ -15097,7 +15128,7 @@ function AvertissementModule({ onViewWorkforce }: { onViewWorkforce: (name: stri
               </div>
             ) : (
               filtered
-                .sort((a, b) => b.date.localeCompare(a.date))
+                .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
                 .map((item) => {
                   const recidiveCount = items.filter(
                     (x) => x.nom.toLowerCase() === item.nom.toLowerCase()
@@ -15145,7 +15176,7 @@ function AvertissementModule({ onViewWorkforce }: { onViewWorkforce: (name: stri
                               ? "bg-rose-600 text-white shadow-sm"
                               : item.sanction.toLowerCase().includes("écrit")
                                 ? "bg-amber-100 text-amber-900 border border-amber-200"
-                                : "bg-sky-50 text-sky-800 border border-sky-100"
+                                : "bg-amber-50 text-amber-800 border border-amber-100"
                           }`}>
                             {item.sanction}
                           </span>
@@ -15560,7 +15591,7 @@ function ScoreSecuriteModule() {
     )}`;
     const downloadAnchor = document.createElement("a");
     downloadAnchor.setAttribute("href", jsonString);
-    downloadAnchor.setAttribute("download", `hydromines_scores_securite_${new Date().toISOString().slice(0, 10)}.json`);
+    downloadAnchor.setAttribute("download", `excellence_scores_securite_${new Date().toISOString().slice(0, 10)}.json`);
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
@@ -15599,7 +15630,7 @@ function ScoreSecuriteModule() {
             </h2>
             <p className="text-xs text-slate-500 font-medium leading-relaxed mt-2">
               Le système de pointage opérationnel d'évaluation d'esprit de sécurité terrain d'
-              <strong className="text-[#E82127]">HydroMines</strong> associe intrinsèquement la <strong>productivité utile</strong> à la 
+              <strong className="text-[#E82127]">Excellence</strong> associe intrinsèquement la <strong>productivité utile</strong> à la 
               <strong> préservation de la vie</strong>. Chaque interaction et audit donne lieu à une mise à jour directe du score individuel et collectif. Référentiel à exporter vers la plateforme de production en temps réel.
             </p>
           </div>
@@ -15607,9 +15638,9 @@ function ScoreSecuriteModule() {
           {/* RTL Arabic rule inclusion */}
           <div className="bg-slate-50/50 p-4 rounded-3xl border border-slate-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-3" dir="rtl">
             <div className="text-right">
-              <span className="text-[10px] text-[#E82127] font-extrabold uppercase bg-rose-50 px-2 py-0.5 rounded ml-2">ثقافة السلامة والإنتاج - هيدرومين</span>
+              <span className="text-[10px] text-[#E82127] font-extrabold uppercase bg-rose-50 px-2 py-0.5 rounded ml-2">ثقافة السلامة والإنتاج - EXCELLENCE</span>
               <p className="text-xs text-slate-600 font-bold mt-1.5 leading-relaxed">
-                رُوح السَّلامَة في <span className="text-[#E82127] font-black">هيدرومين</span> (R-ROU7 D S-SEKURITÉ) تضمن عدم فصل الأداء والإنتاجية عن الحفاظ على الأرواح ومقاومة تساقط الأحجار في المناجم.
+                رُوح السَّلامَة في <span className="text-[#E82127] font-black">EXCELLENCE</span> (R-ROU7 D S-SEKURITÉ) تضمن عدم فصل الأداء والإنتاجية عن الحفاظ على الأرواح ومقاومة تساقط الأحجار في المناجم.
               </p>
             </div>
           </div>
@@ -15623,7 +15654,7 @@ function ScoreSecuriteModule() {
           BARÈME DE POINTAGE TECHNIQUE (HSE & PRODUCTION)
         </h3>
         <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
-          Les animateurs de sécurité de la société d'exploitation minière <span className="text-[#E82127] font-black">HydroMines</span> appliquent rigoureusement le système de notation suivant pour chaque collaborateur ou chef rencontré lors des visites terrain :
+          Les animateurs de sécurité de la société d'exploitation minière <span className="text-[#E82127] font-black">Excellence</span> appliquent rigoureusement le système de notation suivant pour chaque collaborateur ou chef rencontré lors des visites terrain :
         </p>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <div className="p-3.5 bg-emerald-50/50 rounded-2xl border border-emerald-100 flex flex-col justify-between">
@@ -15721,7 +15752,7 @@ function ScoreSecuriteModule() {
             onClick={() => setActiveSubTab("leaderboard")}
             className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase transition-all tracking-wider flex items-center gap-2 relative ${
               activeSubTab === "leaderboard"
-                ? "bg-gold-hydromines-active text-white shadow-xl shadow-mines/30 scale-[1.02] border border-amber-400/60 shimmer-sweep-gold"
+                ? "bg-gold-excellence-active text-white shadow-xl shadow-mines/30 scale-[1.02] border border-amber-400/60 shimmer-sweep-gold"
                 : "bg-white text-slate-700 hover:text-mines hover:bg-amber-50/40 border border-transparent hover:border-amber-200/50"
             }`}
           >
@@ -15734,7 +15765,7 @@ function ScoreSecuriteModule() {
             onClick={() => setActiveSubTab("chefs")}
             className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase transition-all tracking-wider flex items-center gap-2 relative ${
               activeSubTab === "chefs"
-                ? "bg-gold-hydromines-active text-white shadow-xl shadow-mines/30 scale-[1.02] border border-amber-400/60 shimmer-sweep-gold"
+                ? "bg-gold-excellence-active text-white shadow-xl shadow-mines/30 scale-[1.02] border border-amber-400/60 shimmer-sweep-gold"
                 : "bg-white text-slate-700 hover:text-mines hover:bg-amber-50/40 border border-transparent hover:border-amber-200/50"
             }`}
           >
@@ -15747,7 +15778,7 @@ function ScoreSecuriteModule() {
             onClick={() => setActiveSubTab("feed")}
             className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase transition-all tracking-wider flex items-center gap-2 relative ${
               activeSubTab === "feed"
-                ? "bg-gold-hydromines-active text-white shadow-xl shadow-mines/30 scale-[1.02] border border-amber-400/60 shimmer-sweep-gold"
+                ? "bg-gold-excellence-active text-white shadow-xl shadow-mines/30 scale-[1.02] border border-amber-400/60 shimmer-sweep-gold"
                 : "bg-white text-slate-700 hover:text-mines hover:bg-amber-50/40 border border-transparent hover:border-amber-200/50"
             }`}
           >
@@ -15799,7 +15830,7 @@ function ScoreSecuriteModule() {
                 {leaderboard.length > 0 ? (
                   leaderboard.map((w, idx) => {
                     const sortedHistory = [...(w.pointsExplanations || [])].sort(
-                      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+                      (a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime()
                     );
                     return (
                       <div key={w.id} className="p-5 hover:bg-slate-50/50 transition-all space-y-3">
@@ -15912,7 +15943,7 @@ function ScoreSecuriteModule() {
                 {topChefs.length > 0 ? (
                   topChefs.map((w, idx) => {
                     const sortedHistory = [...(w.pointsExplanations || [])].sort(
-                      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+                      (a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime()
                     );
                     return (
                       <div key={w.id} className="p-5 hover:bg-slate-50/50 transition-all space-y-3">
@@ -16014,7 +16045,7 @@ function ScoreSecuriteModule() {
                     EXPORTER LES SCORES DE SÉCURITÉ CONJOINTS
                   </h4>
                   <p className="text-xs text-slate-400 leading-relaxed font-sans">
-                    Utilisez les formulaires d'extraction ci-dessous pour injecter directement le registre de pointage <strong className="text-[#E82127]">HydroMines (هيدرومين)</strong> dans votre module ERP ou outil d'analyse de performance globale.
+                    Utilisez les formulaires d'extraction ci-dessous pour injecter directement le registre de pointage <strong className="text-[#E82127]">Excellence (EXCELLENCE)</strong> dans votre module ERP ou outil d'analyse de performance globale.
                   </p>
                 </div>
                 <div className="flex gap-2 shrink-0">
@@ -16195,7 +16226,7 @@ function WorkforceModule({ initialSearch = "", onClearSearch }: { initialSearch?
           date: new Date().toISOString(),
           point: 5,
           rating: "Initial",
-          explanation: "Dotation initiale de points de sécurité d'intégration HydroMines",
+          explanation: "Dotation initiale de points de sécurité d'intégration Excellence",
           auditeur: "Yahya Ouzrirou",
         }
       ],
@@ -16221,7 +16252,7 @@ function WorkforceModule({ initialSearch = "", onClearSearch }: { initialSearch?
       actif: true,
       categoryId: "",
     });
-    alert("🟢 Personnel enregistré avec succès dans l'effectif site HydroMines !");
+    alert("🟢 Personnel enregistré avec succès dans l'effectif site Excellence !");
   };
 
   const handleUpdate = async () => {
@@ -16436,9 +16467,9 @@ function WorkforceModule({ initialSearch = "", onClearSearch }: { initialSearch?
 
     return (
       <div key={node.id} className="flex flex-col items-center">
-        {/* Category Node Card with the clean HydroMines styling */}
+        {/* Category Node Card with the clean Excellence styling */}
         <div className="bg-white border-2 border-slate-200/90 rounded-3xl p-5 w-72 shadow-xs hover:shadow-md hover:border-amber-500 transition-all duration-300 flex flex-col items-center relative group">
-          {/* HydroMines Subtle Highlight Accent */}
+          {/* Excellence Subtle Highlight Accent */}
           <div className="absolute top-0 left-1/2 -translate-x-1/2 w-16 h-1 bg-amber-500 rounded-b-full shadow-xs" />
 
           {/* Node Icon Avatar */}
@@ -16668,7 +16699,7 @@ function WorkforceModule({ initialSearch = "", onClearSearch }: { initialSearch?
       {/* Workers list container */}
       {viewMode === "TREE" ? (
         <div className="space-y-6">
-          {/* Pristine white sheet organigramme d'exploitation with HydroMines touch */}
+          {/* Pristine white sheet organigramme d'exploitation with Excellence touch */}
           <div className="bg-white rounded-[2.5rem] border border-slate-200/90 shadow-sm p-8 md:p-12 relative overflow-hidden">
             {/* Subtle high contrast slate title & stamp */}
             <div className="border-b border-slate-100 pb-5 mb-8 flex flex-wrap items-center justify-between gap-4">
@@ -16678,7 +16709,7 @@ function WorkforceModule({ initialSearch = "", onClearSearch }: { initialSearch?
                   <span>Organigramme d'Exploitation Officiel • {filterSite}</span>
                 </h3>
                 <p className="text-[9.5px] text-slate-400 font-extrabold uppercase mt-1 tracking-widest">
-                  Structure de commandement hiérarchique & de liaison de sécurité HydroMines
+                  Structure de commandement hiérarchique & de liaison de sécurité Excellence
                 </p>
               </div>
 
@@ -17469,7 +17500,7 @@ function WorkforceModule({ initialSearch = "", onClearSearch }: { initialSearch?
                     {/* Arabic display for Rule 4 */}
                     <div dir="rtl" className="text-right mt-1">
                       <p className="text-xs font-bold text-slate-400 font-mono">
-                        ملف السلامة والصحة المهنية - هيدرومين
+                        ملف السلامة والصحة المهنية - EXCELLENCE
                       </p>
                     </div>
 
@@ -17773,7 +17804,7 @@ function WorkforceModule({ initialSearch = "", onClearSearch }: { initialSearch?
                     Suppression Définitive
                   </h3>
                   <p className="text-xs text-slate-500 font-medium leading-relaxed">
-                    Êtes-vous sûr de vouloir supprimer définitivement le collaborateur <strong className="font-extrabold text-slate-900">{confirmDeleteWorker.prenom} {confirmDeleteWorker.nom}</strong> de l'effectif HydroMines ({confirmDeleteWorker.site}) ?
+                    Êtes-vous sûr de vouloir supprimer définitivement le collaborateur <strong className="font-extrabold text-slate-900">{confirmDeleteWorker.prenom} {confirmDeleteWorker.nom}</strong> de l'effectif Excellence ({confirmDeleteWorker.site}) ?
                   </p>
                   <p className="text-[10px] text-red-600 font-extrabold uppercase leading-none bg-red-50 py-2.5 rounded-xl border border-red-100 mt-2">
                     ⚠️ Cette opération supprimera l'historique associé et est irréversible.
@@ -17789,7 +17820,7 @@ function WorkforceModule({ initialSearch = "", onClearSearch }: { initialSearch?
                     ترجمة السلامة (الدارجة المغربية للمناجم)
                   </span>
                   <p className="text-[12px] font-bold text-slate-800 leading-normal">
-                    هل أنت متأكد من رغبتك في حذف هاد العامل نهائيا من لوائح هيدرومين؟ هاد العملية غاتمسح كاع نقاط السلامة والسجل ديالو بصفة نهائية.
+                    هل أنت متأكد من رغبتك في حذف هاد العامل نهائيا من لوائح EXCELLENCE؟ هاد العملية غاتمسح كاع نقاط السلامة والسجل ديالو بصفة نهائية.
                   </p>
                 </div>
 
@@ -18571,3 +18602,1364 @@ function VGPForm({ onSuccess }: { onSuccess: () => void }) {
     </div>
   );
 }
+
+/* ==========================================================================
+   CERTIFICATION ISO MODULE (SESSION 2)
+   ========================================================================== */
+
+function CircularGauge({
+  score,
+  status,
+  size = 160,
+  label,
+}: {
+  score: number;
+  status: IsoScoreStatus;
+  size?: number;
+  label?: string;
+}) {
+  const strokeWidth = 10;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const clampedScore = Math.min(100, Math.max(0, score));
+  const strokeDashoffset = circumference - (clampedScore / 100) * circumference;
+  const colorHex = getIsoScoreColor(status);
+
+  return (
+    <div className="relative flex flex-col items-center justify-center my-2">
+      <svg width={size} height={size} className="transform -rotate-90">
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          stroke="#334155"
+          strokeWidth={strokeWidth}
+          fill="transparent"
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          stroke={colorHex}
+          strokeWidth={strokeWidth}
+          strokeDasharray={circumference}
+          strokeDashoffset={strokeDashoffset}
+          strokeLinecap="round"
+          fill="transparent"
+          style={{ transition: "stroke-dashoffset 1.2s ease-out, stroke 0.5s ease" }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-4xl font-black text-white tracking-tighter">{score}</span>
+        <span className="text-xs text-slate-400 font-bold">/100</span>
+      </div>
+      {label && <p className="text-[10px] font-black uppercase text-slate-400 mt-2">{label}</p>}
+    </div>
+  );
+}
+
+function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => void }) {
+  const [activeSubTab, setActiveSubTab] = useState<'groupe' | 'chantier' | 'historique' | 'analyse'>('groupe');
+  const [selectedMois, setSelectedMois] = useState<string>(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  });
+  const [selectedSiteDetail, setSelectedSiteDetail] = useState<Site>('SMI');
+  const [scoresGroupe, setScoresGroupe] = useState<{
+    iso45001: IsoScoreResult;
+    iso14001: IsoScoreResult;
+    iso9001: IsoScoreResult;
+  } | null>(null);
+
+  const [scoresSites, setScoresSites] = useState<Partial<Record<Site, {
+    iso45001: IsoScoreResult;
+    iso14001: IsoScoreResult;
+    iso9001: IsoScoreResult;
+  }>>>({});
+
+  const [scoresHistory, setScoresHistory] = useState<{
+    moisAnnee: string;
+    iso45001: number;
+    iso14001: number;
+    iso9001: number;
+    statutGlobal: IsoScoreStatus;
+  }[]>([]);
+
+  const [loading, setLoading] = useState(true);
+  const [histoNbMois, setHistoNbMois] = useState<3 | 6 | 12>(6);
+  const [histoSite, setHistoSite] = useState<Site | 'TOUS'>('TOUS');
+
+  const [hseReport, setHseReport] = useState<HseWeeklyReport | null>(null);
+  const [reportLoading, setReportLoading] = useState(false);
+
+  const loadHseReport = useCallback(async () => {
+    setReportLoading(true);
+    try {
+      const sitesList: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
+      const audits = db.getAudits();
+      const anomalies = db.getAnomalies();
+      const evenements = db.getEvenements();
+      const sensibilisations = db.getSensibilisations();
+      const plan_actions = db.getPlanActions();
+      const dialogues = (db as any).getDialogues ? (db as any).getDialogues() : [];
+
+      let currentIso = scoresGroupe;
+      if (!currentIso) {
+        currentIso = await db.calculateAllIsoScores('TOUS', selectedMois);
+      }
+
+      const report = generateHseWeeklyReport({
+        audits,
+        anomalies,
+        evenements,
+        sensibilisations,
+        plan_actions,
+        dialogues,
+        isoScores: currentIso,
+        sites: sitesList,
+        periodeJours: 30
+      });
+
+      setHseReport(report);
+    } catch (err) {
+      console.error("Erreur lors de la génération du rapport HSE:", err);
+    } finally {
+      setReportLoading(false);
+    }
+  }, [scoresGroupe, selectedMois]);
+
+  useEffect(() => {
+    if (activeSubTab === 'analyse' && !hseReport) {
+      loadHseReport();
+    }
+  }, [activeSubTab, hseReport, loadHseReport]);
+
+  // Accordion state for Chantier sub-tab
+  const [expandedNorms, setExpandedNorms] = useState<Record<string, boolean>>({
+    ISO_45001: true,
+    ISO_14001: true,
+    ISO_9001: true,
+  });
+
+  // Fetch ISO scores for current month
+  useEffect(() => {
+    let isMounted = true;
+    async function loadIsoData() {
+      setLoading(true);
+      try {
+        const sites: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
+
+        const [grp, ...siteResults] = await Promise.all([
+          db.calculateAllIsoScores('TOUS', selectedMois),
+          ...sites.map(s => db.calculateAllIsoScores(s, selectedMois))
+        ]);
+
+        if (!isMounted) return;
+
+        setScoresGroupe(grp);
+
+        const sitesMap: Partial<Record<Site, {
+          iso45001: IsoScoreResult;
+          iso14001: IsoScoreResult;
+          iso9001: IsoScoreResult;
+        }>> = {};
+
+        sites.forEach((s, idx) => {
+          sitesMap[s] = siteResults[idx];
+        });
+
+        setScoresSites(sitesMap);
+      } catch (err) {
+        console.error("Erreur lors du calcul des scores ISO:", err);
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    }
+
+    loadIsoData();
+
+    return () => { isMounted = false; };
+  }, [selectedMois]);
+
+  // Fetch history when subtab, histoSite, or histoNbMois changes
+  useEffect(() => {
+    if (activeSubTab !== 'historique') return;
+
+    let isMounted = true;
+    async function loadHistory() {
+      try {
+        const [h45, h14, h9] = await Promise.all([
+          db.getIsoScoreHistory(histoSite, 'ISO_45001', histoNbMois),
+          db.getIsoScoreHistory(histoSite, 'ISO_14001', histoNbMois),
+          db.getIsoScoreHistory(histoSite, 'ISO_9001', histoNbMois),
+        ]);
+
+        if (!isMounted) return;
+
+        // Merge by month string
+        const monthsSet = new Set<string>();
+        h45.forEach(h => monthsSet.add(h.moisAnnee));
+        h14.forEach(h => monthsSet.add(h.moisAnnee));
+        h9.forEach(h => monthsSet.add(h.moisAnnee));
+
+        const sortedMonths = Array.from(monthsSet).sort();
+
+        const historyList = sortedMonths.map(m => {
+          const s45 = h45.find(x => x.moisAnnee === m)?.pourcentage ?? 0;
+          const s14 = h14.find(x => x.moisAnnee === m)?.pourcentage ?? 0;
+          const s9 = h9.find(x => x.moisAnnee === m)?.pourcentage ?? 0;
+          const minScore = Math.min(s45, s14, s9);
+
+          return {
+            moisAnnee: m,
+            iso45001: s45,
+            iso14001: s14,
+            iso9001: s9,
+            statutGlobal: getIsoScoreStatus(minScore),
+          };
+        });
+
+        setScoresHistory(historyList);
+      } catch (err) {
+        console.error("Erreur lors du chargement de l'historique ISO:", err);
+      }
+    }
+
+    loadHistory();
+    return () => { isMounted = false; };
+  }, [activeSubTab, histoSite, histoNbMois]);
+
+  // Month navigation helpers
+  const changeMonth = (delta: number) => {
+    const [y, m] = selectedMois.split("-").map(Number);
+    const d = new Date(y, m - 1 + delta, 1);
+    const ny = d.getFullYear();
+    const nm = String(d.getMonth() + 1).padStart(2, "0");
+    setSelectedMois(`${ny}-${nm}`);
+  };
+
+  const monthDisplayLabel = (() => {
+    try {
+      const [y, m] = selectedMois.split("-").map(Number);
+      const d = new Date(y, m - 1, 1);
+      return d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }).toUpperCase();
+    } catch {
+      return selectedMois;
+    }
+  })();
+
+  // Consolidated Group Score (50% 45001, 30% 14001, 20% 9001)
+  const consolidatedScore = scoresGroupe ? Math.round(
+    scoresGroupe.iso45001.pourcentage * 0.5 +
+    scoresGroupe.iso14001.pourcentage * 0.3 +
+    scoresGroupe.iso9001.pourcentage * 0.2
+  ) : 0;
+
+  // Clause link navigation mapping
+  const getClauseLinkTab = (clauseCode: string): { label: string; tab: string } | null => {
+    if (clauseCode.includes('7.2')) return { label: "→ Voir les sensibilisations", tab: "safety-culture" };
+    if (clauseCode.includes('7.4')) return { label: "→ Voir les dialogues", tab: "meeting" };
+    if (clauseCode.includes('9.2')) return { label: "→ Voir les audits", tab: "audit" };
+    if (clauseCode.includes('10.2') || clauseCode.includes('8.1') || clauseCode.includes('8.8')) return { label: "→ Voir le registre terrain", tab: "field-hub" };
+    if (clauseCode.includes('9.1')) return { label: "→ Voir les données environnement", tab: "monthly-reports" };
+    return null;
+  };
+
+  // Extract points forts (>=85) and axes d'amélioration (<70)
+  const allGroupClauses = scoresGroupe ? [
+    ...scoresGroupe.iso45001.byClause,
+    ...scoresGroupe.iso14001.byClause,
+    ...scoresGroupe.iso9001.byClause,
+  ] : [];
+
+  const pointsForts = allGroupClauses
+    .filter(c => c.pourcentage >= 85)
+    .slice(0, 4);
+
+  const axesAmelioration = allGroupClauses
+    .filter(c => c.pourcentage < 70)
+    .slice(0, 4);
+
+  // Recommendations for Chantier
+  const selectedSiteScores = scoresSites[selectedSiteDetail];
+  const siteRecommendations: string[] = [];
+
+  if (selectedSiteScores) {
+    const c45 = selectedSiteScores.iso45001.byClause;
+    const c14 = selectedSiteScores.iso14001.byClause;
+
+    const findClauseScore = (list: IsoClauseScore[], code: string) =>
+      list.find(c => c.clauseId === code || c.clause === code)?.pourcentage ?? 100;
+
+    if (findClauseScore(c45, '45001-7.2') < 70) {
+      siteRecommendations.push("Intensifier les sensibilisations HSE — objectif 4/mois minimum");
+    }
+    if (findClauseScore(c45, '45001-9.2') < 70) {
+      siteRecommendations.push("Planifier les audits terrain manquants avant fin de mois");
+    }
+    if (findClauseScore(c45, '45001-10.2') < 70) {
+      siteRecommendations.push("Associer un plan d'action à chaque anomalie signalée");
+    }
+    if (findClauseScore(c45, '45001-8.8') < 50) {
+      siteRecommendations.push("Encourager le signalement des quasi-accidents — zéro signalement ≠ zéro risque");
+    }
+    if (findClauseScore(c14, '14001-9.1') < 70) {
+      siteRecommendations.push("Renseigner les relevés environnementaux hebdomadaires");
+    }
+    if (selectedSiteDetail === 'BOU-AZZER' && findClauseScore(c14, '14001-9.1') < 80) {
+      siteRecommendations.push("⚠ Surveillance arsenic insuffisante — priorité absolue pour la conformité environnementale BOU-AZZER");
+    }
+  }
+
+  const SITES_LIST: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
+
+  return (
+    <div className="space-y-8 pb-12">
+      {/* Header & Subtabs */}
+      <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl flex flex-col md:flex-row justify-between items-center gap-6">
+        <div>
+          <div className="flex items-center gap-3">
+            <div className="p-3 bg-[#D4AF37]/10 text-[#D4AF37] border border-[#D4AF37]/30 rounded-2xl">
+              <Award className="w-6 h-6" />
+            </div>
+            <div>
+              <h2 className="text-2xl font-black text-white tracking-tighter uppercase italic">
+                MOTEUR DE CERTIFICATION <span className="text-[#D4AF37]">ISO</span>
+              </h2>
+              <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mt-0.5">
+                Auditabilité Continue • ISO 45001 • ISO 14001 • ISO 9001
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Navigation Sub-Tabs */}
+        <div className="flex bg-slate-900/80 p-1.5 rounded-2xl border border-slate-700/60 w-full md:w-auto">
+          <button
+            onClick={() => setActiveSubTab('groupe')}
+            className={`flex-1 md:flex-none px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer ${
+              activeSubTab === 'groupe'
+                ? "bg-gradient-to-r from-[#B8960C] to-[#D4AF37] text-slate-950 shadow-lg shadow-[#D4AF37]/20 font-black"
+                : "text-slate-400 hover:text-white"
+            }`}
+          >
+            VUE GROUPE
+          </button>
+          <button
+            onClick={() => setActiveSubTab('chantier')}
+            className={`flex-1 md:flex-none px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer ${
+              activeSubTab === 'chantier'
+                ? "bg-gradient-to-r from-[#B8960C] to-[#D4AF37] text-slate-950 shadow-lg shadow-[#D4AF37]/20 font-black"
+                : "text-slate-400 hover:text-white"
+            }`}
+          >
+            PAR CHANTIER
+          </button>
+          <button
+            onClick={() => setActiveSubTab('historique')}
+            className={`flex-1 md:flex-none px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer ${
+              activeSubTab === 'historique'
+                ? "bg-gradient-to-r from-[#B8960C] to-[#D4AF37] text-slate-950 shadow-lg shadow-[#D4AF37]/20 font-black"
+                : "text-slate-400 hover:text-white"
+            }`}
+          >
+            HISTORIQUE
+          </button>
+          <button
+            onClick={() => setActiveSubTab('analyse')}
+            className={`flex-1 md:flex-none px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer flex items-center justify-center gap-2 ${
+              activeSubTab === 'analyse'
+                ? "bg-gradient-to-r from-[#B8960C] to-[#D4AF37] text-slate-950 shadow-lg shadow-[#D4AF37]/20 font-black"
+                : "text-slate-400 hover:text-white"
+            }`}
+          >
+            <Activity className="w-4 h-4" />
+            ANALYSE HSE
+          </button>
+        </div>
+      </div>
+
+      {/* SOUS-ONGLET 1: VUE GROUPE */}
+      {activeSubTab === 'groupe' && (
+        <div className="space-y-8">
+          {/* SECTION A — Sélecteur de mois */}
+          <div className="bg-slate-800/40 p-4 rounded-3xl border border-slate-700/50 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => changeMonth(-1)}
+                className="p-2.5 rounded-xl bg-slate-700/50 text-slate-200 hover:bg-slate-600 transition-all cursor-pointer"
+                title="Mois précédent"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+              <div className="text-center px-4">
+                <span className="text-[10px] font-black uppercase text-[#D4AF37] tracking-widest block">
+                  PERIODE D'AUDIT
+                </span>
+                <span className="text-lg font-black text-white tracking-wider">
+                  {monthDisplayLabel}
+                </span>
+              </div>
+              <button
+                onClick={() => changeMonth(1)}
+                className="p-2.5 rounded-xl bg-slate-700/50 text-slate-200 hover:bg-slate-600 transition-all cursor-pointer"
+                title="Mois suivant"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            </div>
+
+            <button
+              onClick={() => {
+                const now = new Date();
+                setSelectedMois(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`);
+              }}
+              className="text-[9px] font-black uppercase tracking-widest px-4 py-2 bg-slate-700/40 hover:bg-slate-700 text-slate-300 rounded-xl border border-slate-600/40 transition-all cursor-pointer"
+            >
+              Mois Courant
+            </button>
+          </div>
+
+          {/* SKELETON LOADER IF LOADING */}
+          {loading ? (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {[1, 2, 3].map(i => (
+                <div key={i} className="bg-slate-800/40 p-8 rounded-[2.5rem] border border-slate-700/50 animate-pulse space-y-4 flex flex-col items-center">
+                  <div className="h-4 w-32 bg-slate-700 rounded-full" />
+                  <div className="w-36 h-36 rounded-full border-8 border-slate-700 my-4" />
+                  <div className="h-6 w-24 bg-slate-700 rounded-full" />
+                </div>
+              ))}
+            </div>
+          ) : scoresGroupe ? (
+            <>
+              {/* SECTION B — 3 Jauges ISO */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* ISO 45001 */}
+                <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl flex flex-col items-center text-center justify-between hover:border-[#D4AF37]/50 transition-all group">
+                  <div>
+                    <span className="px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest bg-[#D4AF37]/10 text-[#D4AF37] border border-[#D4AF37]/30">
+                      ISO 45001:2018
+                    </span>
+                    <h3 className="text-base font-black text-white uppercase tracking-wider mt-3">
+                      SANTÉ & SÉCURITÉ AU TRAVAIL
+                    </h3>
+                  </div>
+
+                  <CircularGauge
+                    score={scoresGroupe.iso45001.pourcentage}
+                    status={scoresGroupe.iso45001.status}
+                    label="Score Conformité"
+                  />
+
+                  <div className="w-full space-y-4">
+                    <div
+                      className="px-4 py-2.5 rounded-xl border text-center font-black text-[10px] uppercase tracking-wider"
+                      style={{
+                        color: getIsoScoreColor(scoresGroupe.iso45001.status),
+                        backgroundColor: `${getIsoScoreColor(scoresGroupe.iso45001.status)}15`,
+                        borderColor: `${getIsoScoreColor(scoresGroupe.iso45001.status)}40`,
+                      }}
+                    >
+                      STATUT : {getIsoScoreLabel(scoresGroupe.iso45001.status)}
+                    </div>
+
+                    <button
+                      onClick={() => setActiveSubTab('chantier')}
+                      className="w-full py-3 bg-slate-900/80 hover:bg-slate-900 text-slate-300 hover:text-white rounded-2xl text-[10px] font-black uppercase tracking-widest border border-slate-700/60 transition-all cursor-pointer flex items-center justify-center gap-2 group-hover:border-[#D4AF37]/40"
+                    >
+                      Détail par Clause <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* ISO 14001 */}
+                <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl flex flex-col items-center text-center justify-between hover:border-emerald-500/50 transition-all group">
+                  <div>
+                    <span className="px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                      ISO 14001:2015
+                    </span>
+                    <h3 className="text-base font-black text-white uppercase tracking-wider mt-3">
+                      MANAGEMENT ENVIRONNEMENTAL
+                    </h3>
+                  </div>
+
+                  <CircularGauge
+                    score={scoresGroupe.iso14001.pourcentage}
+                    status={scoresGroupe.iso14001.status}
+                    label="Score Conformité"
+                  />
+
+                  <div className="w-full space-y-4">
+                    <div
+                      className="px-4 py-2.5 rounded-xl border text-center font-black text-[10px] uppercase tracking-wider"
+                      style={{
+                        color: getIsoScoreColor(scoresGroupe.iso14001.status),
+                        backgroundColor: `${getIsoScoreColor(scoresGroupe.iso14001.status)}15`,
+                        borderColor: `${getIsoScoreColor(scoresGroupe.iso14001.status)}40`,
+                      }}
+                    >
+                      STATUT : {getIsoScoreLabel(scoresGroupe.iso14001.status)}
+                    </div>
+
+                    <button
+                      onClick={() => setActiveSubTab('chantier')}
+                      className="w-full py-3 bg-slate-900/80 hover:bg-slate-900 text-slate-300 hover:text-white rounded-2xl text-[10px] font-black uppercase tracking-widest border border-slate-700/60 transition-all cursor-pointer flex items-center justify-center gap-2 group-hover:border-emerald-500/40"
+                    >
+                      Détail par Clause <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* ISO 9001 */}
+                <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl flex flex-col items-center text-center justify-between hover:border-blue-500/50 transition-all group">
+                  <div>
+                    <span className="px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest bg-blue-500/10 text-blue-400 border border-blue-500/30">
+                      ISO 9001:2015
+                    </span>
+                    <h3 className="text-base font-black text-white uppercase tracking-wider mt-3">
+                      MANAGEMENT DE LA QUALITÉ
+                    </h3>
+                  </div>
+
+                  <CircularGauge
+                    score={scoresGroupe.iso9001.pourcentage}
+                    status={scoresGroupe.iso9001.status}
+                    label="Score Conformité"
+                  />
+
+                  <div className="w-full space-y-4">
+                    <div
+                      className="px-4 py-2.5 rounded-xl border text-center font-black text-[10px] uppercase tracking-wider"
+                      style={{
+                        color: getIsoScoreColor(scoresGroupe.iso9001.status),
+                        backgroundColor: `${getIsoScoreColor(scoresGroupe.iso9001.status)}15`,
+                        borderColor: `${getIsoScoreColor(scoresGroupe.iso9001.status)}40`,
+                      }}
+                    >
+                      STATUT : {getIsoScoreLabel(scoresGroupe.iso9001.status)}
+                    </div>
+
+                    <button
+                      onClick={() => setActiveSubTab('chantier')}
+                      className="w-full py-3 bg-slate-900/80 hover:bg-slate-900 text-slate-300 hover:text-white rounded-2xl text-[10px] font-black uppercase tracking-widest border border-slate-700/60 transition-all cursor-pointer flex items-center justify-center gap-2 group-hover:border-blue-500/40"
+                    >
+                      Détail par Clause <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* SECTION C — Tableau comparatif 5 chantiers */}
+              <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
+                    <BarChart3 className="w-4 h-4" /> TABLEAU COMPARATIF DES CHANTIERS
+                  </h3>
+                  <span className="text-[10px] font-bold text-slate-400">
+                    Calculé sur les données de {monthDisplayLabel}
+                  </span>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse min-w-[650px]">
+                    <thead>
+                      <tr className="border-b border-slate-700/60 text-[9px] font-black uppercase tracking-widest text-slate-400">
+                        <th className="py-3 px-4">CHANTIER</th>
+                        <th className="py-3 px-4 text-center">ISO 45001</th>
+                        <th className="py-3 px-4 text-center">ISO 14001</th>
+                        <th className="py-3 px-4 text-center">ISO 9001</th>
+                        <th className="py-3 px-4 text-center">STATUT GLOBAL</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-700/40 text-xs font-bold text-slate-200">
+                      {SITES_LIST.map(site => {
+                        const siteData = scoresSites[site];
+                        if (!siteData) return null;
+
+                        const s45 = siteData.iso45001.pourcentage;
+                        const s14 = siteData.iso14001.pourcentage;
+                        const s9 = siteData.iso9001.pourcentage;
+                        const minScore = Math.min(s45, s14, s9);
+                        const globalStat = getIsoScoreStatus(minScore);
+
+                        return (
+                          <tr key={site} className="hover:bg-slate-700/30 transition-all">
+                            <td className="py-3.5 px-4 font-black text-white flex items-center gap-2">
+                              <span className="w-2 h-2 rounded-full bg-[#D4AF37]" />
+                              {site}
+                            </td>
+                            <td className="py-3.5 px-4 text-center">
+                              <span
+                                className="px-3 py-1 rounded-full text-[10px] font-black"
+                                style={{
+                                  color: getIsoScoreColor(siteData.iso45001.status),
+                                  backgroundColor: `${getIsoScoreColor(siteData.iso45001.status)}18`,
+                                  border: `1px solid ${getIsoScoreColor(siteData.iso45001.status)}35`,
+                                }}
+                              >
+                                {s45}%
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4 text-center">
+                              <span
+                                className="px-3 py-1 rounded-full text-[10px] font-black"
+                                style={{
+                                  color: getIsoScoreColor(siteData.iso14001.status),
+                                  backgroundColor: `${getIsoScoreColor(siteData.iso14001.status)}18`,
+                                  border: `1px solid ${getIsoScoreColor(siteData.iso14001.status)}35`,
+                                }}
+                              >
+                                {s14}%
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4 text-center">
+                              <span
+                                className="px-3 py-1 rounded-full text-[10px] font-black"
+                                style={{
+                                  color: getIsoScoreColor(siteData.iso9001.status),
+                                  backgroundColor: `${getIsoScoreColor(siteData.iso9001.status)}18`,
+                                  border: `1px solid ${getIsoScoreColor(siteData.iso9001.status)}35`,
+                                }}
+                              >
+                                {s9}%
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4 text-center">
+                              <span
+                                className="px-3.5 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-wider"
+                                style={{
+                                  color: getIsoScoreColor(globalStat),
+                                  backgroundColor: `${getIsoScoreColor(globalStat)}20`,
+                                  border: `1px solid ${getIsoScoreColor(globalStat)}40`,
+                                }}
+                              >
+                                {getIsoScoreLabel(globalStat)}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+
+                      {/* GROUPE CONSOLIDÉ ROW */}
+                      <tr className="bg-[#D4AF37]/10 border-t-2 border-[#D4AF37]/40">
+                        <td className="py-4 px-4 font-black text-[#D4AF37] uppercase tracking-wider text-xs">
+                          GROUPE CONSOLIDÉ
+                        </td>
+                        <td className="py-4 px-4 text-center font-black text-[#D4AF37]">
+                          {scoresGroupe.iso45001.pourcentage}%
+                        </td>
+                        <td className="py-4 px-4 text-center font-black text-emerald-400">
+                          {scoresGroupe.iso14001.pourcentage}%
+                        </td>
+                        <td className="py-4 px-4 text-center font-black text-blue-400">
+                          {scoresGroupe.iso9001.pourcentage}%
+                        </td>
+                        <td className="py-4 px-4 text-center">
+                          <span
+                            className="px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest shadow-lg"
+                            style={{
+                              color: getIsoScoreColor(getIsoScoreStatus(consolidatedScore)),
+                              backgroundColor: `${getIsoScoreColor(getIsoScoreStatus(consolidatedScore))}25`,
+                              border: `1px solid ${getIsoScoreColor(getIsoScoreStatus(consolidatedScore))}50`,
+                            }}
+                          >
+                            {getIsoScoreLabel(getIsoScoreStatus(consolidatedScore))}
+                          </span>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* SECTION D — Résumé des points forts et axes d'amélioration */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Points forts */}
+                <div className="bg-emerald-950/30 border border-emerald-800/40 p-6 rounded-[2.5rem] space-y-4">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 bg-emerald-500/20 text-emerald-400 rounded-xl border border-emerald-500/30">
+                      <CheckCircle className="w-5 h-5" />
+                    </div>
+                    <h4 className="text-xs font-black uppercase tracking-widest text-emerald-400">
+                      POINTS FORTS CE MOIS (≥ 85%)
+                    </h4>
+                  </div>
+
+                  <div className="space-y-3">
+                    {pointsForts.length === 0 ? (
+                      <p className="text-xs text-slate-400 italic">Aucune clause ≥ 85% identifiée ce mois.</p>
+                    ) : (
+                      pointsForts.map(pf => (
+                        <div key={pf.clauseId} className="p-3 bg-emerald-900/20 rounded-2xl border border-emerald-800/30 flex items-center justify-between gap-3">
+                          <div className="space-y-0.5">
+                            <span className="text-[10px] font-black uppercase text-emerald-400">
+                              {pf.clauseId} • {pf.titre}
+                            </span>
+                            <p className="text-xs font-bold text-slate-200">
+                              {pf.preuves.slice(0, 1).join(" • ") || "Conformité exemplaire"}
+                            </p>
+                          </div>
+                          <span className="text-xs font-black text-emerald-400 bg-emerald-500/20 px-2.5 py-1 rounded-xl shrink-0">
+                            {pf.pourcentage}%
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                {/* Axes d'amélioration */}
+                <div className="bg-rose-950/30 border border-rose-800/40 p-6 rounded-[2.5rem] space-y-4">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 bg-rose-500/20 text-rose-400 rounded-xl border border-rose-500/30">
+                      <AlertTriangle className="w-5 h-5" />
+                    </div>
+                    <h4 className="text-xs font-black uppercase tracking-widest text-rose-400">
+                      AXES D'AMÉLIORATION (&lt; 70%)
+                    </h4>
+                  </div>
+
+                  <div className="space-y-3">
+                    {axesAmelioration.length === 0 ? (
+                      <p className="text-xs text-slate-400 italic">Toutes les clauses sont conformes (≥ 70%).</p>
+                    ) : (
+                      axesAmelioration.map(ax => (
+                        <div key={ax.clauseId} className="p-3 bg-rose-900/20 rounded-2xl border border-rose-800/30 flex items-center justify-between gap-3">
+                          <div className="space-y-0.5">
+                            <span className="text-[10px] font-black uppercase text-rose-400">
+                              {ax.clauseId} • {ax.titre}
+                            </span>
+                            <p className="text-xs font-bold text-slate-200">
+                              Action recommandée : Effectuer la saisie terrain manquante
+                            </p>
+                          </div>
+                          <span className="text-xs font-black text-rose-400 bg-rose-500/20 px-2.5 py-1 rounded-xl shrink-0">
+                            {ax.pourcentage}%
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* SECTION E — Score global groupe */}
+              <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-8 rounded-[2.5rem] border border-[#D4AF37]/40 shadow-2xl space-y-6 relative overflow-hidden">
+                <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-slate-700/60 pb-6">
+                  <div>
+                    <span className="text-[10px] font-black uppercase tracking-widest text-[#D4AF37] block">
+                      SYNTHÈSE STRATÉGIQUE HIERARCHIQUE
+                    </span>
+                    <h3 className="text-xl font-black text-white uppercase tracking-tight italic mt-1">
+                      SCORE DE CONFORMITÉ ISO — GROUPE EXCELLENCE HSE
+                    </h3>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <span className="text-4xl font-black text-[#D4AF37]">{consolidatedScore}%</span>
+                    {consolidatedScore >= 85 && (
+                      <span className="px-4 py-2 bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37] rounded-2xl text-[10px] font-black uppercase tracking-widest animate-pulse shadow-[0_0_20px_rgba(212,175,55,0.4)]">
+                        ✓ GROUPE PRÊT POUR AUDIT ISO
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Progress bar */}
+                <div className="space-y-2">
+                  <div className="w-full h-5 bg-slate-900 rounded-full overflow-hidden p-1 border border-slate-700/80">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#B8960C] via-[#D4AF37] to-amber-500 transition-all duration-1000 shadow-[0_0_15px_rgba(212,175,55,0.5)]"
+                      style={{ width: `${Math.min(100, consolidatedScore)}%` }}
+                    />
+                  </div>
+                  <div className="flex justify-between text-[10px] font-bold text-slate-400">
+                    <span>Pondération : 45001 (50%) • 14001 (30%) • 9001 (20%)</span>
+                    <span>Seuil Audit : 85%</span>
+                  </div>
+                </div>
+
+                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider text-center pt-2">
+                  Basé sur l'ensemble des données terrain synchronisées ce mois • Calculé le {new Date().toLocaleDateString('fr-FR')}
+                </p>
+              </div>
+            </>
+          ) : null}
+        </div>
+      )}
+
+      {/* SOUS-ONGLET 2: PAR CHANTIER */}
+      {activeSubTab === 'chantier' && (
+        <div className="space-y-8">
+          {/* Site Selector */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+            {SITES_LIST.map(site => (
+              <button
+                key={site}
+                onClick={() => setSelectedSiteDetail(site)}
+                className={`px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer whitespace-nowrap ${
+                  selectedSiteDetail === site
+                    ? "bg-[#D4AF37] text-slate-950 shadow-lg shadow-[#D4AF37]/20 font-black"
+                    : "bg-slate-800/60 text-slate-400 hover:text-white border border-slate-700/50"
+                }`}
+              >
+                CHANTIER : {site}
+              </button>
+            ))}
+          </div>
+
+          {loading ? (
+            <div className="p-8 bg-slate-800/40 rounded-[2.5rem] border border-slate-700/50 animate-pulse text-center text-slate-400">
+              Calcul des scores du chantier {selectedSiteDetail}...
+            </div>
+          ) : selectedSiteScores ? (
+            <>
+              {/* SECTION A — Score global du chantier */}
+              <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl grid grid-cols-1 md:grid-cols-4 gap-6 items-center">
+                <div className="space-y-1">
+                  <span className="text-[10px] font-black uppercase text-[#D4AF37] tracking-widest">
+                    EXPLOITATION TERRAIN
+                  </span>
+                  <h3 className="text-2xl font-black text-white uppercase italic">
+                    SITE {selectedSiteDetail}
+                  </h3>
+                  <p className="text-[10px] font-bold text-slate-400">
+                    Période d'évaluation : {monthDisplayLabel}
+                  </p>
+                </div>
+
+                <div className="p-4 bg-slate-900/60 rounded-2xl border border-slate-700/60 text-center">
+                  <span className="text-[9px] font-black uppercase text-slate-400 block mb-1">ISO 45001</span>
+                  <span className="text-2xl font-black text-[#D4AF37]">{selectedSiteScores.iso45001.pourcentage}%</span>
+                </div>
+
+                <div className="p-4 bg-slate-900/60 rounded-2xl border border-slate-700/60 text-center">
+                  <span className="text-[9px] font-black uppercase text-slate-400 block mb-1">ISO 14001</span>
+                  <span className="text-2xl font-black text-emerald-400">{selectedSiteScores.iso14001.pourcentage}%</span>
+                </div>
+
+                <div className="p-4 bg-slate-900/60 rounded-2xl border border-slate-700/60 text-center">
+                  <span className="text-[9px] font-black uppercase text-slate-400 block mb-1">ISO 9001</span>
+                  <span className="text-2xl font-black text-blue-400">{selectedSiteScores.iso9001.pourcentage}%</span>
+                </div>
+              </div>
+
+              {/* SECTION B — Détail clause par clause */}
+              <div className="space-y-6">
+                {[
+                  { title: "ISO 45001:2018 — SANTÉ & SÉCURITÉ AU TRAVAIL", key: "ISO_45001", data: selectedSiteScores.iso45001 },
+                  { title: "ISO 14001:2015 — MANAGEMENT ENVIRONNEMENTAL", key: "ISO_14001", data: selectedSiteScores.iso14001 },
+                  { title: "ISO 9001:2015 — MANAGEMENT DE LA QUALITÉ", key: "ISO_9001", data: selectedSiteScores.iso9001 },
+                ].map(norm => {
+                  const isExpanded = expandedNorms[norm.key] ?? true;
+
+                  return (
+                    <div key={norm.key} className="bg-slate-800/50 rounded-[2.5rem] border border-slate-700/50 overflow-hidden shadow-xl">
+                      <button
+                        onClick={() => setExpandedNorms(prev => ({ ...prev, [norm.key]: !prev[norm.key] }))}
+                        className="w-full p-6 flex items-center justify-between bg-slate-800/80 hover:bg-slate-800 transition-all text-left cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3">
+                          <Award className="w-5 h-5 text-[#D4AF37]" />
+                          <h3 className="text-sm font-black text-white uppercase tracking-wider">
+                            {norm.title}
+                          </h3>
+                        </div>
+                        <div className="flex items-center gap-4">
+                          <span
+                            className="px-3 py-1 rounded-full text-[10px] font-black"
+                            style={{
+                              color: getIsoScoreColor(norm.data.status),
+                              backgroundColor: `${getIsoScoreColor(norm.data.status)}20`,
+                            }}
+                          >
+                            Score : {norm.data.pourcentage}%
+                          </span>
+                          <ChevronDown className={`w-5 h-5 text-slate-400 transition-transform ${isExpanded ? "rotate-180" : ""}`} />
+                        </div>
+                      </button>
+
+                      {isExpanded && (
+                        <div className="p-6 space-y-4 border-t border-slate-700/50">
+                          {norm.data.byClause.map(clause => {
+                            const linkInfo = getClauseLinkTab(clause.clauseId || clause.clause);
+
+                            return (
+                              <div key={clause.clauseId} className="p-5 bg-slate-900/60 rounded-2xl border border-slate-700/60 space-y-3">
+                                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-2">
+                                  <div>
+                                    <span className="text-[10px] font-black uppercase text-[#D4AF37]">
+                                      {clause.clauseId}
+                                    </span>
+                                    <h4 className="text-sm font-black text-white">
+                                      {clause.titre}
+                                    </h4>
+                                  </div>
+
+                                  <div className="flex items-center gap-3">
+                                    <span className="text-xs font-black text-slate-300">
+                                      {clause.scoreObtenu} / {clause.pointsMax} pts
+                                    </span>
+                                    <span
+                                      className="px-3 py-1 rounded-xl text-[9px] font-black uppercase"
+                                      style={{
+                                        color: getIsoScoreColor(clause.status),
+                                        backgroundColor: `${getIsoScoreColor(clause.status)}20`,
+                                        border: `1px solid ${getIsoScoreColor(clause.status)}40`,
+                                      }}
+                                    >
+                                      {clause.status} ({clause.pourcentage}%)
+                                    </span>
+                                  </div>
+                                </div>
+
+                                {/* Progress Bar */}
+                                <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                                  <div
+                                    className="h-full rounded-full transition-all duration-700"
+                                    style={{
+                                      width: `${clause.pourcentage}%`,
+                                      backgroundColor: getIsoScoreColor(clause.status),
+                                    }}
+                                  />
+                                </div>
+
+                                {/* Preuves */}
+                                <div className="space-y-1 pt-1">
+                                  <p className="text-[9px] font-black uppercase text-slate-400">Preuves terrain enregistrées :</p>
+                                  <ul className="list-disc pl-4 text-xs text-slate-300 font-semibold space-y-0.5">
+                                    {clause.preuves.map((prv, pIdx) => (
+                                      <li key={pIdx}>{prv}</li>
+                                    ))}
+                                  </ul>
+                                </div>
+
+                                {/* Link to platform module */}
+                                {linkInfo && (
+                                  <div className="pt-2">
+                                    <button
+                                      onClick={() => onNavigate(linkInfo.tab)}
+                                      className="text-[10px] font-black text-[#D4AF37] hover:underline flex items-center gap-1 cursor-pointer"
+                                    >
+                                      {linkInfo.label}
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* SECTION C — Recommandations personnalisées */}
+              <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl space-y-4">
+                <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
+                  <Sparkles className="w-4 h-4" /> RECOMMANDATIONS D'ACTION POUR LE SITE {selectedSiteDetail}
+                </h3>
+
+                {siteRecommendations.length === 0 ? (
+                  <p className="text-xs text-slate-300 font-semibold italic">
+                    ✔ Aucune action prioritaire urgente : les indicateurs du site {selectedSiteDetail} respectent les exigences de conformité ISO.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {siteRecommendations.map((rec, rIdx) => (
+                      <div key={rIdx} className="p-3 bg-amber-950/20 border border-amber-800/30 rounded-2xl flex items-center gap-3 text-xs font-bold text-amber-200">
+                        <span className="text-amber-400 font-black">●</span>
+                        <span>{rec}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
+          ) : null}
+        </div>
+      )}
+
+      {/* SOUS-ONGLET 3: HISTORIQUE */}
+      {activeSubTab === 'historique' && (
+        <div className="space-y-8">
+          {/* Controls */}
+          <div className="bg-slate-800/40 p-4 rounded-3xl border border-slate-700/50 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Site :</span>
+              <select
+                value={histoSite}
+                onChange={(e) => setHistoSite(e.target.value as any)}
+                className="bg-slate-900 border border-slate-700 rounded-xl px-4 py-2 text-xs font-black text-white"
+              >
+                <option value="TOUS">TOUS LES CHANTIERS (GROUPE)</option>
+                {SITES_LIST.map(s => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Période :</span>
+              <div className="flex bg-slate-900 p-1 rounded-xl border border-slate-700">
+                {[3, 6, 12].map(nb => (
+                  <button
+                    key={nb}
+                    onClick={() => setHistoNbMois(nb as any)}
+                    className={`px-3 py-1.5 rounded-lg text-[10px] font-black cursor-pointer ${
+                      histoNbMois === nb
+                        ? "bg-[#D4AF37] text-slate-950 font-black"
+                        : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    {nb} mois
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* SECTION A — Graphique d'évolution */}
+          <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl space-y-4">
+            <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
+              <ChartArea className="w-4 h-4" /> ÉVOLUTION DES SCORES DE CONFORMITÉ ISO ({histoNbMois} DERNIERS MOIS)
+            </h3>
+
+            <div className="h-72 w-full pt-4">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={scoresHistory} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                  <XAxis dataKey="moisAnnee" stroke="#94a3b8" fontSize={10} tickLine={false} />
+                  <YAxis domain={[0, 100]} stroke="#94a3b8" fontSize={10} />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: "#0f172a", borderColor: "#334155", borderRadius: "1rem", color: "#fff" }}
+                  />
+                  <ReferenceLine y={85} stroke="#D4AF37" strokeDasharray="4 4" label={{ value: "Seuil Audit (85%)", fill: "#D4AF37", fontSize: 10, position: "top" }} />
+                  <Line type="monotone" dataKey="iso45001" name="ISO 45001" stroke="#D4AF37" strokeWidth={3} dot={{ r: 4 }} />
+                  <Line type="monotone" dataKey="iso14001" name="ISO 14001" stroke="#10B981" strokeWidth={3} dot={{ r: 4 }} />
+                  <Line type="monotone" dataKey="iso9001" name="ISO 9001" stroke="#3B82F6" strokeWidth={3} dot={{ r: 4 }} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* SECTION B — Tableau historique */}
+          <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl space-y-4">
+            <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
+              <History className="w-4 h-4" /> RELEVÉ HISTORIQUE MENSUEL
+            </h3>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[600px]">
+                <thead>
+                  <tr className="border-b border-slate-700/60 text-[9px] font-black uppercase tracking-widest text-slate-400">
+                    <th className="py-3 px-4">MOIS</th>
+                    <th className="py-3 px-4 text-center">ISO 45001</th>
+                    <th className="py-3 px-4 text-center">ISO 14001</th>
+                    <th className="py-3 px-4 text-center">ISO 9001</th>
+                    <th className="py-3 px-4 text-center">TENDANCE</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-700/40 text-xs font-bold text-slate-200">
+                  {scoresHistory.map((row, idx) => {
+                    const prevRow = scoresHistory[idx - 1]; // sorted ascending chronologically
+                    const currAvg = (row.iso45001 + row.iso14001 + row.iso9001) / 3;
+                    const prevAvg = prevRow ? (prevRow.iso45001 + prevRow.iso14001 + prevRow.iso9001) / 3 : currAvg;
+                    const diff = currAvg - prevAvg;
+
+                    let trendIcon = <span className="text-slate-400">→ Stable</span>;
+                    if (diff > 2) trendIcon = <span className="text-emerald-400 font-black">↑ Amélioration (+{Math.round(diff)} pts)</span>;
+                    else if (diff < -2) trendIcon = <span className="text-rose-400 font-black">↓ Baisse ({Math.round(diff)} pts)</span>;
+
+                    const isCurrentMonth = row.moisAnnee === selectedMois;
+
+                    return (
+                      <tr
+                        key={row.moisAnnee}
+                        className={`transition-all ${isCurrentMonth ? "bg-[#D4AF37]/15 border-[#D4AF37]/40" : "hover:bg-slate-700/30"}`}
+                      >
+                        <td className="py-3.5 px-4 font-black text-white">
+                          {row.moisAnnee} {isCurrentMonth && <span className="text-[9px] text-[#D4AF37] font-black uppercase ml-2">(Mois actif)</span>}
+                        </td>
+                        <td className="py-3.5 px-4 text-center font-black text-[#D4AF37]">{row.iso45001}%</td>
+                        <td className="py-3.5 px-4 text-center font-black text-emerald-400">{row.iso14001}%</td>
+                        <td className="py-3.5 px-4 text-center font-black text-blue-400">{row.iso9001}%</td>
+                        <td className="py-3.5 px-4 text-center">{trendIcon}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SOUS-ONGLET 4: ANALYSE HSE */}
+      {activeSubTab === 'analyse' && (
+        <div className="space-y-8">
+          {/* HEADER D'ANALYSE */}
+          <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <ShieldAlert className="w-5 h-5 text-[#D4AF37]" />
+                <h3 className="text-lg font-black text-white tracking-wider uppercase italic">
+                  RAPPORT D'ANALYSE HSE EXCELLENCE
+                </h3>
+              </div>
+              <p className="text-xs text-slate-300 font-bold">
+                Semaine du {hseReport ? new Date(hseReport.periodeDebut).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '...'} au {hseReport ? new Date(hseReport.periodeFin).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '...'}
+              </p>
+              <p className="text-[10px] text-slate-400 font-semibold">
+                Basé sur {hseReport?.nbSaisiesAnalysees ?? 0} saisies analysées • Généré le {hseReport ? new Date(hseReport.dateGeneration).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '...'}
+              </p>
+              {hseReport?.dataInsuffisante && (
+                <div className="inline-flex items-center gap-2 bg-amber-950/60 border border-amber-700/80 text-amber-300 px-3 py-1.5 rounded-xl text-xs font-bold mt-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>DONNÉES INSUFFISANTES — Continuez les saisies terrain pour activer l'analyse automatique approfondie.</span>
+                </div>
+              )}
+            </div>
+
+            <button
+              onClick={loadHseReport}
+              disabled={reportLoading}
+              className="px-4 py-2.5 bg-slate-700/60 hover:bg-slate-700 text-white text-xs font-black rounded-xl border border-slate-600/60 transition-all cursor-pointer flex items-center gap-2 shrink-0 disabled:opacity-50"
+            >
+              <RefreshCw className={`w-4 h-4 text-[#D4AF37] ${reportLoading ? "animate-spin" : ""}`} />
+              <span>Actualiser le Rapport</span>
+            </button>
+          </div>
+
+          {/* SKELETON LOADING STATE */}
+          {reportLoading && !hseReport ? (
+            <div className="space-y-4 animate-pulse">
+              <div className="h-48 bg-slate-800/40 rounded-[2.5rem] border border-slate-700/50" />
+              <div className="h-48 bg-slate-800/40 rounded-[2.5rem] border border-slate-700/50" />
+            </div>
+          ) : hseReport ? (
+            <>
+              {/* SECTION 1 — SIGNAUX DÉTECTÉS */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
+                    <ShieldAlert className="w-4 h-4" /> SIGNAUX DÉTECTÉS ({hseReport.signaux.length})
+                  </h3>
+                  <span className="text-[10px] text-slate-400 font-bold italic">
+                    Exigence minimale : 2 preuves datées par signal
+                  </span>
+                </div>
+
+                {hseReport.signaux.length === 0 ? (
+                  <div className="bg-emerald-950/30 border border-emerald-700/50 p-8 rounded-[2.5rem] text-center space-y-2">
+                    <CheckCircle className="w-10 h-10 text-emerald-400 mx-auto" />
+                    <h4 className="text-sm font-black text-emerald-300 uppercase">
+                      ✓ Aucun signal d'alerte détecté cette semaine
+                    </h4>
+                    <p className="text-xs text-slate-300">
+                      Toutes les observations terrain, anomalies et sensibilisations respectent les exigences de sécurité HSE. Continuez sur cette lancée !
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {hseReport.signaux.map((sig) => {
+                      let badgeStyle = "bg-blue-900/50 text-blue-400 border-blue-700";
+                      let cardBorder = "border-blue-800/40 bg-slate-800/50";
+                      if (sig.niveau === 'CRITIQUE') {
+                        badgeStyle = "bg-red-900/50 text-red-400 border-red-700 animate-pulse";
+                        cardBorder = "border-red-800/60 bg-red-950/15";
+                      } else if (sig.niveau === 'ALERTE') {
+                        badgeStyle = "bg-orange-900/50 text-orange-400 border-orange-700";
+                        cardBorder = "border-orange-800/60 bg-orange-950/15";
+                      } else if (sig.niveau === 'ATTENTION') {
+                        badgeStyle = "bg-amber-900/50 text-amber-400 border-amber-700";
+                        cardBorder = "border-amber-800/60 bg-amber-950/15";
+                      }
+
+                      return (
+                        <div
+                          key={sig.id}
+                          className={`p-6 rounded-[2.5rem] border ${cardBorder} backdrop-blur-md shadow-xl space-y-4 transition-all hover:border-[#D4AF37]/40`}
+                        >
+                          {/* Badges line */}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border ${badgeStyle}`}>
+                              {sig.niveau}
+                            </span>
+                            <span className="px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider bg-slate-700/60 text-slate-300 border border-slate-600/60">
+                              {sig.categorie}
+                            </span>
+                            <span className="px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37]/40">
+                              {sig.chantier}
+                            </span>
+                          </div>
+
+                          {/* Titre & Description */}
+                          <div>
+                            <h4 className="text-sm font-black text-white">{sig.titre}</h4>
+                            <p className="text-xs text-slate-300 mt-1 font-medium">{sig.description}</p>
+                          </div>
+
+                          {/* Preuves (Min 2) */}
+                          <div className="p-4 bg-slate-900/70 rounded-2xl border border-slate-700/60 space-y-2">
+                            <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">
+                              PREUVES ENREGISTRÉES ({sig.preuves.length}) :
+                            </span>
+                            <div className="space-y-1.5">
+                              {sig.preuves.map((prv, pIdx) => (
+                                <div key={pIdx} className="text-xs text-slate-300 font-medium flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-1.5 last:border-b-0 last:pb-0">
+                                  <div className="flex items-start gap-2 max-w-full">
+                                    <span className="text-[#D4AF37] font-black">●</span>
+                                    <span>
+                                      <strong className="text-slate-200">{prv.date}</strong> — {prv.source} : <em className="text-slate-400">"{prv.observation}"</em>
+                                    </span>
+                                  </div>
+                                  {prv.targetTab && (
+                                    <button
+                                      onClick={() => onNavigate(prv.targetTab!)}
+                                      className="text-[10px] font-black text-[#D4AF37] hover:underline cursor-pointer shrink-0 ml-auto"
+                                    >
+                                      → Voir dans la plateforme
+                                    </button>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Recommandations */}
+                          <div className="p-4 bg-emerald-950/20 border border-emerald-800/40 rounded-2xl space-y-1">
+                            <span className="text-[10px] font-black uppercase text-emerald-400 tracking-wider block">
+                              RECOMMANDATION D'ACTION :
+                            </span>
+                            <p className="text-xs text-emerald-200 font-bold">
+                              {sig.recommendation}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* SECTION 2 — POINTS POSITIFS */}
+              {hseReport.pointsPositifs.length > 0 && (
+                <div className="space-y-4">
+                  <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
+                    <CheckCircle className="w-4 h-4 text-emerald-400" /> POINTS POSITIFS CE MOIS ({hseReport.pointsPositifs.length})
+                  </h3>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {hseReport.pointsPositifs.map((pp, idx) => (
+                      <div key={idx} className="p-4 bg-emerald-950/20 border border-emerald-800/40 rounded-2xl flex items-start gap-3">
+                        <div className="p-2 bg-emerald-500/10 rounded-xl border border-emerald-500/30 text-[#D4AF37] shrink-0 font-black">
+                          ✓
+                        </div>
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <h4 className="text-xs font-black text-white">{pp.titre}</h4>
+                            <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-400 text-[9px] font-black rounded-lg shrink-0">
+                              {pp.valeur}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-300 font-medium">{pp.detail}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* SECTION 3 — TENDANCES 30 JOURS */}
+              {hseReport.tendances.length > 0 && (
+                <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl space-y-4">
+                  <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
+                    <TrendingUp className="w-4 h-4" /> TENDANCES 30 JOURS
+                  </h3>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse min-w-[500px]">
+                      <thead>
+                        <tr className="border-b border-slate-700/60 text-[9px] font-black uppercase tracking-widest text-slate-400">
+                          <th className="py-3 px-4">INDICATEUR</th>
+                          <th className="py-3 px-4 text-center">VALEUR ACTUELLE</th>
+                          <th className="py-3 px-4 text-center">VALEUR PRÉCÉDENTE</th>
+                          <th className="py-3 px-4 text-center">TENDANCE</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-700/40 text-xs font-bold text-slate-200">
+                        {hseReport.tendances.map((t, idx) => {
+                          const isAnomalies = t.indicateur.toLowerCase().includes('anomalie');
+                          let isGood = t.tendance === 'HAUSSE' && !isAnomalies;
+                          if (isAnomalies && t.tendance === 'BAISSE') isGood = true;
+                          if (isAnomalies && t.tendance === 'HAUSSE') isGood = false;
+
+                          let badgeColor = "text-slate-400 bg-slate-700/40";
+                          let symbol = "→";
+                          if (t.tendance === 'HAUSSE') {
+                            symbol = "↑";
+                            badgeColor = isGood ? "text-emerald-400 bg-emerald-500/20 border border-emerald-500/30" : "text-rose-400 bg-rose-500/20 border border-rose-500/30";
+                          } else if (t.tendance === 'BAISSE') {
+                            symbol = "↓";
+                            badgeColor = isGood ? "text-emerald-400 bg-emerald-500/20 border border-emerald-500/30" : "text-amber-400 bg-amber-500/20 border border-amber-500/30";
+                          }
+
+                          return (
+                            <tr key={idx} className="hover:bg-slate-700/30 transition-all">
+                              <td className="py-3.5 px-4 font-black text-white">
+                                {t.indicateur}
+                                <p className="text-[10px] text-slate-400 font-normal italic mt-0.5">{t.commentaire}</p>
+                              </td>
+                              <td className="py-3.5 px-4 text-center font-black text-[#D4AF37]">
+                                {t.valeurActuelle} {t.unite}
+                              </td>
+                              <td className="py-3.5 px-4 text-center font-medium text-slate-400">
+                                {t.valeurPrecedente} {t.unite}
+                              </td>
+                              <td className="py-3.5 px-4 text-center">
+                                <span className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase ${badgeColor}`}>
+                                  {symbol} {t.tendance}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* SECTION 4 — SNAPSHOT SCORES ISO */}
+              {hseReport.scoreIsoSemaine && (
+                <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl space-y-4">
+                  <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
+                    <Award className="w-4 h-4" /> SNAPSHOT CONFORMITÉ ISO SEMAINE
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="p-4 bg-slate-900/60 rounded-2xl border border-slate-700/60 text-center space-y-1">
+                      <span className="text-[9px] font-black uppercase text-slate-400 block">ISO 45001</span>
+                      <span className="text-2xl font-black text-[#D4AF37]">{hseReport.scoreIsoSemaine.iso45001}%</span>
+                    </div>
+                    <div className="p-4 bg-slate-900/60 rounded-2xl border border-slate-700/60 text-center space-y-1">
+                      <span className="text-[9px] font-black uppercase text-slate-400 block">ISO 14001</span>
+                      <span className="text-2xl font-black text-emerald-400">{hseReport.scoreIsoSemaine.iso14001}%</span>
+                    </div>
+                    <div className="p-4 bg-slate-900/60 rounded-2xl border border-slate-700/60 text-center space-y-1">
+                      <span className="text-[9px] font-black uppercase text-slate-400 block">ISO 9001</span>
+                      <span className="text-2xl font-black text-blue-400">{hseReport.scoreIsoSemaine.iso9001}%</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+}
+

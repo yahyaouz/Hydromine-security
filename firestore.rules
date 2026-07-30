@@ -225,5 +225,10 @@ service cloud.firestore {
       allow read: if isSignedIn(); // pour vérification à la connexion
       allow write: if isAdmin();
     }
+
+    match /iso_scores/{id} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
   }
 }

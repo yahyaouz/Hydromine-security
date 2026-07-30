@@ -68,7 +68,9 @@ export const PDFDownloadLink: React.FC<PDFDownloadLinkProps> = ({
       if (link.parentNode) {
         document.body.removeChild(link);
       }
-    }, 150);
+      // Clean up object URL after download is triggered
+      URL.revokeObjectURL(blobUrl);
+    }, 5000);
   };
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {

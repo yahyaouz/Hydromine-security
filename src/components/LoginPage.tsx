@@ -31,8 +31,18 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
     try {
       await db.login();
     } catch (err: any) {
-      console.error(err);
-      setErrMessage(err.message || "Échec de l'authentification Google.");
+      console.error("[Login Error]", err);
+      let friendlyMsg = err.message || "Échec de l'authentification Google.";
+      if (err.code === "auth/popup-closed-by-user" || err?.message?.includes("popup-closed")) {
+        friendlyMsg = "La fenêtre d'authentification a été fermée avant la finalisation de la connexion.";
+      } else if (err.code === "auth/unauthorized-domain" || err?.message?.includes("unauthorized-domain")) {
+        friendlyMsg = "Le domaine actuel n'est pas autorisé dans votre console Firebase (unauthorized-domain).";
+      } else if (err.code === "auth/network-request-failed" || err?.message?.includes("network")) {
+        friendlyMsg = "Erreur de connexion réseau. Veuillez vérifier votre accès Internet et réessayer.";
+      } else if (err.code === "auth/cancelled-popup-request") {
+        friendlyMsg = "Une autre requête d'authentification est déjà en cours.";
+      }
+      setErrMessage(friendlyMsg);
     } finally {
       setLoading(false);
     }

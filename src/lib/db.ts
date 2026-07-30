@@ -1,4 +1,5 @@
-import { Site, Sensibilisation, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse } from '../types';
+import { Site, Sensibilisation, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult } from '../types';
+import { ISO_CLAUSES_MAP, IsoClause, getIsoScoreStatus } from '../constants/isoMapping';
 import { db as firestore, auth } from './firebase';
 import { collection, doc, setDoc, getDocs, onSnapshot, updateDoc, deleteDoc, getDoc, query, where } from 'firebase/firestore';
 import { 
@@ -41,7 +42,7 @@ function handleFirestoreError(error: unknown, operationType: OperationType, path
 }
 
 class DB {
-  private prefix = 'hydromines_v3_';
+  private prefix = 'excellence_v1_';
   private listeners: (() => void)[] = [];
 
   constructor() {
@@ -76,7 +77,7 @@ class DB {
       const result = await signInWithPopup(auth, provider);
       if (result.user) {
         console.log("=== DIAGNOSTIC === Connexion Google réussie pour l'utilisateur UID:", result.user.uid, "Email:", result.user.email);
-        await this.syncAndOnboardUser(result.user, result.user.displayName || 'Agent HydroMines');
+        await this.syncAndOnboardUser(result.user, result.user.displayName || 'Agent Excellence');
         await this.logAuditEvent('CONNEXION_GOOGLE', result.user.email || 'inconnu');
       }
     } catch (e) {
@@ -203,10 +204,10 @@ class DB {
       }
 
       // Session tracking
-      let localSessionId = sessionStorage.getItem("hydromines_sec_session_id");
+      let localSessionId = sessionStorage.getItem("excellence_sec_session_id");
       if (!localSessionId) {
         localSessionId = crypto.randomUUID();
-        sessionStorage.setItem("hydromines_sec_session_id", localSessionId);
+        sessionStorage.setItem("excellence_sec_session_id", localSessionId);
       }
 
       // Suspicious activity checks
@@ -224,14 +225,14 @@ class DB {
       // Connection limit logins
       try {
         let loginTimestamps: number[] = [];
-        const stored = localStorage.getItem("hydromines_sec_logins");
+        const stored = localStorage.getItem("excellence_sec_logins");
         if (stored) {
           loginTimestamps = JSON.parse(stored);
         }
         const nowMs = Date.now();
         loginTimestamps = loginTimestamps.filter(t => nowMs - t < 5 * 60 * 1000); // 5 min window
         loginTimestamps.push(nowMs);
-        localStorage.setItem("hydromines_sec_logins", JSON.stringify(loginTimestamps));
+        localStorage.setItem("excellence_sec_logins", JSON.stringify(loginTimestamps));
 
         if (action === "CONNEXION" && loginTimestamps.length > 3) {
           suspiciousAlert = "HIGH";
@@ -295,7 +296,7 @@ class DB {
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
       'vehicle_checks', 'locked_months', 'emergency_alerts', 'env_monitoring',
-      'audit_schedules'
+      'audit_schedules', 'dialogues', 'iso_scores'
     ];
 
     if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') {
@@ -512,7 +513,18 @@ class DB {
       this.save('stats_heures', initialStats);
     }
 
-    if (!localStorage.getItem(this.prefix + 'audits') || JSON.parse(localStorage.getItem(this.prefix + 'audits') || '[]').length === 0) {
+    let hasAudits = false;
+    try {
+      const rawAudits = localStorage.getItem(this.prefix + 'audits');
+      if (rawAudits) {
+        const parsedAudits = JSON.parse(rawAudits);
+        hasAudits = Array.isArray(parsedAudits) && parsedAudits.length > 0;
+      }
+    } catch (e) {
+      hasAudits = false;
+    }
+
+    if (!hasAudits) {
       const initialAudits = [
         {
           id: 'audit-smi-17juillet2025',
@@ -688,7 +700,14 @@ class DB {
 
   private get<T>(key: string): T[] {
     const data = localStorage.getItem(this.prefix + key);
-    return data ? JSON.parse(data) : [];
+    if (!data) return [];
+    try {
+      const parsed = JSON.parse(data);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      console.warn(`[DB] Error parsing localStorage key ${key}:`, e);
+      return [];
+    }
   }
 
   private clean(obj: any): any {
@@ -1265,7 +1284,7 @@ class DB {
       const matchSite = site === 'TOUS' || e.site === site;
       let matchPeriod = true;
       if (periode && periode !== 'TOUS') {
-        matchPeriod = e.date.startsWith(periode);
+        matchPeriod = Boolean(e.date && e.date.startsWith(periode));
       }
       return matchSite && matchPeriod;
     });
@@ -1274,7 +1293,7 @@ class DB {
       const matchSite = !a.deleted && (site === 'TOUS' || a.site === site);
       let matchPeriod = true;
       if (periode && periode !== 'TOUS') {
-        matchPeriod = a.date.startsWith(periode);
+        matchPeriod = Boolean(a.date && a.date.startsWith(periode));
       }
       return matchSite && matchPeriod;
     });
@@ -1283,7 +1302,7 @@ class DB {
       const matchSite = site === 'TOUS' || s.site === site;
       let matchPeriod = true;
       if (periode && periode !== 'TOUS') {
-        matchPeriod = s.date.startsWith(periode);
+        matchPeriod = Boolean(s.date && s.date.startsWith(periode));
       }
       return matchSite && matchPeriod;
     });
@@ -1292,7 +1311,7 @@ class DB {
       const matchSite = site === 'TOUS' || a.site === site;
       let matchPeriod = true;
       if (periode && periode !== 'TOUS') {
-        matchPeriod = a.date.startsWith(periode);
+        matchPeriod = Boolean(a.date && a.date.startsWith(periode));
       }
       return matchSite && matchPeriod;
     });
@@ -1304,8 +1323,10 @@ class DB {
     score += bt.length * 3;
     
     if (audits.length > 0) {
-      const avgAudit = audits.reduce((acc, curr) => acc + curr.score, 0) / audits.length;
-      score = (score + avgAudit) / 2;
+      const avgAudit = audits.reduce((acc, curr) => acc + (curr.score || 0), 0) / audits.length;
+      if (!isNaN(avgAudit)) {
+        score = (score + avgAudit) / 2;
+      }
     }
 
     return Math.max(0, Math.min(100, Math.round(score)));
@@ -1359,23 +1380,30 @@ class DB {
       .filter(e => e.type === 'ACCIDENT')
       .filter(e => site === 'TOUS' || e.site === site);
     
-    allAccidents.sort((a,b) => b.date.localeCompare(a.date));
+    allAccidents.sort((a,b) => (b.date || "").localeCompare(a.date || ""));
     if (allAccidents.length === 0) return 365;
 
     // Filter by period if requested and accidents exist
     if (periode && periode !== 'TOUS') {
-      const filtered = allAccidents.filter(e => e.date.startsWith(periode));
-      if (filtered.length > 0) {
+      const filtered = allAccidents.filter(e => e.date && e.date.startsWith(periode));
+      if (filtered.length > 0 && filtered[0].date) {
         const last = new Date(filtered[0].date);
-        const diff = new Date().getTime() - last.getTime();
-        return Math.floor(diff / (1000 * 60 * 60 * 24));
+        if (!isNaN(last.getTime())) {
+          const diff = new Date().getTime() - last.getTime();
+          return Math.floor(diff / (1000 * 60 * 60 * 24));
+        }
       }
     }
     
     // Default to overall last accident
-    const last = new Date(allAccidents[0].date);
-    const diff = new Date().getTime() - last.getTime();
-    return Math.floor(diff / (1000 * 60 * 60 * 24));
+    if (allAccidents[0] && allAccidents[0].date) {
+      const last = new Date(allAccidents[0].date);
+      if (!isNaN(last.getTime())) {
+        const diff = new Date().getTime() - last.getTime();
+        return Math.floor(diff / (1000 * 60 * 60 * 24));
+      }
+    }
+    return 365;
   }
 
   getTF1(site: Site | 'TOUS', periode: string = 'TOUS'): number {
@@ -1383,7 +1411,7 @@ class DB {
       const matchSite = site === 'TOUS' || s.site === site;
       let matchPeriod = true;
       if (periode && periode !== 'TOUS') {
-        matchPeriod = s.periode === periode || s.periode.startsWith(periode);
+        matchPeriod = s.periode === periode || Boolean(s.periode && s.periode.startsWith(periode));
       }
       return matchSite && matchPeriod;
     });
@@ -1397,7 +1425,7 @@ class DB {
         const matchSite = site === 'TOUS' || e.site === site;
         let matchPeriod = true;
         if (periode && periode !== 'TOUS') {
-          matchPeriod = e.date.startsWith(periode);
+          matchPeriod = Boolean(e.date && e.date.startsWith(periode));
         }
         return matchSite && matchPeriod;
       })
@@ -1412,7 +1440,7 @@ class DB {
       const matchSite = site === 'TOUS' || s.site === site;
       let matchPeriod = true;
       if (periode && periode !== 'TOUS') {
-        matchPeriod = s.periode === periode || s.periode.startsWith(periode);
+        matchPeriod = s.periode === periode || Boolean(s.periode && s.periode.startsWith(periode));
       }
       return matchSite && matchPeriod;
     });
@@ -1426,7 +1454,7 @@ class DB {
         const matchSite = site === 'TOUS' || e.site === site;
         let matchPeriod = true;
         if (periode && periode !== 'TOUS') {
-          matchPeriod = e.date.startsWith(periode);
+          matchPeriod = Boolean(e.date && e.date.startsWith(periode));
         }
         return matchSite && matchPeriod;
       })
@@ -1441,7 +1469,7 @@ class DB {
       const matchSite = site === 'TOUS' || s.site === site;
       let matchPeriod = true;
       if (periode && periode !== 'TOUS') {
-        matchPeriod = s.periode === periode || s.periode.startsWith(periode);
+        matchPeriod = s.periode === periode || Boolean(s.periode && s.periode.startsWith(periode));
       }
       return matchSite && matchPeriod;
     });
@@ -1455,7 +1483,7 @@ class DB {
         const matchSite = site === 'TOUS' || e.site === site;
         let matchPeriod = true;
         if (periode && periode !== 'TOUS') {
-          matchPeriod = e.date.startsWith(periode);
+          matchPeriod = Boolean(e.date && e.date.startsWith(periode));
         }
         return matchSite && matchPeriod;
       })
@@ -1998,6 +2026,469 @@ class DB {
       topThreatType,
       topTargetedField
     };
+  }
+
+  // ─── ISO CERTIFICATION ENGINE ─────────────────────────
+  getDialogues(): any[] {
+    return this.get<any>('dialogues');
+  }
+
+  getIsoScores(): IsoScoreResult[] {
+    return this.get<IsoScoreResult>('iso_scores');
+  }
+
+  async calculateISO45001Score(site: Site | 'TOUS', mois: string): Promise<IsoScoreResult> {
+    const clauses = ISO_CLAUSES_MAP.filter(c => c.norme === 'ISO_45001');
+    const byClause: IsoClauseScore[] = [];
+
+    const isAllSites = site === 'TOUS';
+    const numSites = isAllSites ? 5 : 1;
+
+    for (const clause of clauses) {
+      let scoreObtenu = 0;
+      let detail = '';
+      let preuves: string[] = [];
+
+      if (clause.id === '45001-7.2') {
+        // Sensibilisations (FAIT / EFFECTUE)
+        const target = (clause.objectifMensuel?.parSite || 4) * numSites;
+        const items = this.getSensibilisations().filter(s => {
+          const matchSite = isAllSites || s.site === site;
+          const matchDate = Boolean(s.date && s.date.startsWith(mois));
+          const isDone = s.statut === 'FAIT' || (s as any).statut === 'EFFECTUE' || !s.statut;
+          return matchSite && matchDate && isDone;
+        });
+        const nbRealise = items.length;
+        const ratio = Math.min(nbRealise / Math.max(target, 1), 1);
+        scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
+        detail = `${nbRealise} sensibilisations réalisées sur ${target} attendues`;
+        const themes = Array.from(new Set(items.map(i => i.theme).filter(Boolean))).slice(0, 3);
+        preuves = [
+          `${nbRealise} sensibilisation(s) réalisée(s) sur ${target} attendue(s)`,
+          themes.length > 0 ? `Thèmes : ${themes.join(', ')}` : "Aucun thème enregistré"
+        ];
+      } else if (clause.id === '45001-7.4') {
+        // Dialogues de sécurité
+        const target = (clause.objectifMensuel?.parSite || 8) * numSites;
+        const items = this.getDialogues().filter(d => {
+          const matchSite = isAllSites || d.site === site;
+          const matchDate = Boolean(d.date && d.date.startsWith(mois));
+          return matchSite && matchDate;
+        });
+        const nbRealise = items.length;
+        const ratio = Math.min(nbRealise / Math.max(target, 1), 1);
+        scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
+        detail = `${nbRealise} dialogues réalisés sur ${target} attendus`;
+        preuves = [`${nbRealise} dialogue(s) réalisé(s) sur ${target} attendu(s)`];
+      } else if (clause.id === '45001-8.1') {
+        // Planification opérationnelle / CAPA
+        const items = this.getPlanActions().filter(p => {
+          const matchSite = isAllSites || p.site === site;
+          const matchDate = Boolean((p.createdAt && p.createdAt.startsWith(mois)) || (p.delai && p.delai.startsWith(mois)) || (p.clotureDate && p.clotureDate.startsWith(mois)));
+          return matchSite && matchDate;
+        });
+        const total = items.length;
+        const fermees = items.filter(p => p.statut === 'TERMINE' || (p as any).statut === 'RESOLU' || (p as any).statut === 'CLOTURE').length;
+        if (total === 0) {
+          scoreObtenu = clause.points;
+          detail = "Aucune CAPA créée ce mois (conformité totale)";
+          preuves = ["0 CAPA créée ce mois — conformité maintenue"];
+        } else {
+          const ratio = fermees / total;
+          scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
+          detail = `${fermees} CAPA sur ${total} fermées dans les délais`;
+          preuves = [`${fermees} CAPA sur ${total} fermées dans les délais`];
+        }
+      } else if (clause.id === '45001-9.1') {
+        // KPIs sécurité (stats_heures)
+        const stats = this.getStatsHeures().filter(s => {
+          const matchSite = isAllSites || s.site === site;
+          const matchPeriod = Boolean(s.periode && s.periode.startsWith(mois));
+          return matchSite && matchPeriod && (s.heures > 0 || (s as any).locked);
+        });
+        const sitesWithStatsCount = new Set(stats.map(s => s.site)).size;
+        const ratio = sitesWithStatsCount / numSites;
+        scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
+        detail = `Stats heures renseignées pour ${sitesWithStatsCount} site(s) sur ${numSites}`;
+        preuves = [`Stats heures saisies pour ${sitesWithStatsCount} site(s) sur ${numSites}`];
+      } else if (clause.id === '45001-9.2') {
+        // Audits internes
+        const target = (clause.objectifMensuel?.parSite || 2) * numSites;
+        const items = this.getAudits().filter(a => {
+          const matchSite = !a.deleted && (isAllSites || a.site === site);
+          const matchDate = Boolean(a.date && a.date.startsWith(mois));
+          return matchSite && matchDate;
+        });
+        const nbAudits = items.length;
+        const ratio = Math.min(nbAudits / Math.max(target, 1), 1);
+        scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
+        const avgScore = items.length > 0 ? Math.round(items.reduce((acc, curr) => acc + (curr.score || 0), 0) / items.length) : 0;
+        detail = `${nbAudits} audit(s) réalisé(s) sur ${target} planifié(s)`;
+        preuves = [
+          `${nbAudits} audit(s) réalisé(s) sur ${target} planifié(s)`,
+          items.length > 0 ? `Score moyen terrain : ${avgScore}%` : "Aucun audit réalisé ce mois"
+        ];
+      } else if (clause.id === '45001-10.2') {
+        // Non-conformités et CAPA
+        const items = this.getAnomalies().filter(a => {
+          const matchSite = isAllSites || a.site === site;
+          const matchDate = Boolean(a.date && a.date.startsWith(mois));
+          return matchSite && matchDate;
+        });
+        const total = items.length;
+        const avecCapa = items.filter(a => Boolean((a as any).planActionId || a.actionCorrective || a.statut === 'RESOLU' || a.statut === 'EN COURS')).length;
+        if (total === 0) {
+          scoreObtenu = clause.points;
+          detail = "0 anomalie signalée ce mois";
+          preuves = ["Aucune anomalie détectée ce mois"];
+        } else {
+          const ratio = avecCapa / total;
+          scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
+          detail = `${avecCapa} anomalies sur ${total} ont un plan d'action associé`;
+          preuves = [`${avecCapa} anomalie(s) sur ${total} ont un plan d'action associé`];
+        }
+      } else if (clause.id === '45001-8.8') {
+        // Quasi-accidents
+        const items = this.getEvenements().filter(e => {
+          const matchSite = isAllSites || e.site === site;
+          const matchDate = Boolean(e.date && e.date.startsWith(mois));
+          const matchType = e.type === 'QUASI_ACCIDENT' || e.type === 'INCIDENT';
+          return matchSite && matchDate && matchType;
+        });
+        const nb = items.length;
+        scoreObtenu = nb > 0 ? clause.points : 0;
+        detail = nb > 0 ? `${nb} quasi-accident(s) signalé(s)` : "0 quasi-accident signalé";
+        preuves = nb > 0 
+          ? [`${nb} quasi-accident(s) signalé(s) — culture de signalement active`] 
+          : ["Aucun quasi-accident signalé ce mois — vérifier la culture terrain"];
+      }
+
+      const pct = Math.round((scoreObtenu / clause.points) * 100);
+      byClause.push({
+        clauseId: clause.id,
+        clause: clause.clause,
+        titre: clause.titre,
+        scoreObtenu,
+        pointsMax: clause.points,
+        pourcentage: pct,
+        status: getIsoScoreStatus(pct),
+        detail,
+        preuves
+      });
+    }
+
+    const scoreTotal = Math.round(byClause.reduce((acc, c) => acc + c.scoreObtenu, 0) * 10) / 10;
+    const pointsMax = clauses.reduce((acc, c) => acc + c.points, 0);
+    const pourcentage = Math.round((scoreTotal / Math.max(pointsMax, 1)) * 100);
+
+    return {
+      site,
+      norme: 'ISO_45001',
+      scoreTotal,
+      pointsMax,
+      pourcentage,
+      status: getIsoScoreStatus(pourcentage),
+      byClause,
+      calculatedAt: new Date().toISOString(),
+      period: mois,
+      moisAnnee: mois
+    };
+  }
+
+  async calculateISO14001Score(site: Site | 'TOUS', mois: string): Promise<IsoScoreResult> {
+    const clauses = ISO_CLAUSES_MAP.filter(c => c.norme === 'ISO_14001');
+    const byClause: IsoClauseScore[] = [];
+
+    const isAllSites = site === 'TOUS';
+    const numSites = isAllSites ? 5 : 1;
+
+    for (const clause of clauses) {
+      let scoreObtenu = 0;
+      let detail = '';
+      let preuves: string[] = [];
+
+      if (clause.id === '14001-6.1') {
+        // Relevés environnementaux (min 2 par site)
+        const target = 2 * numSites;
+        const items = this.getEnvMonitoring().filter(m => {
+          const matchSite = isAllSites || m.site === site;
+          const matchDate = Boolean(m.date && m.date.startsWith(mois));
+          return matchSite && matchDate;
+        });
+        const nb = items.length;
+        const ratio = Math.min(nb / Math.max(target, 1), 1);
+        scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
+        detail = `${nb} relevés environnementaux enregistrés sur ${target} attendus`;
+        preuves = [`${nb} relevé(s) environnemental(aux) enregistré(s) sur ${target} attendu(s)`];
+      } else if (clause.id === '14001-8.1') {
+        // Anomalies environnementales traitées
+        const items = this.getAnomalies().filter(a => {
+          const matchSite = isAllSites || a.site === site;
+          const matchDate = Boolean(a.date && a.date.startsWith(mois));
+          const matchEnv = a.categorie === 'Environnement' || a.categorie === 'ENV' || (a as any).type === 'ENV' || (a.description && a.description.toLowerCase().includes('env'));
+          return matchSite && matchDate && matchEnv;
+        });
+        const total = items.length;
+        const traitees = items.filter(a => a.statut === 'RESOLU' || a.statut === 'EN COURS').length;
+        if (total === 0) {
+          scoreObtenu = clause.points;
+          detail = "Aucune anomalie environnementale ce mois (conformité)";
+          preuves = ["0 anomalie environnementale détectée ce mois"];
+        } else {
+          const ratio = traitees / total;
+          scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
+          detail = `${traitees} anomalies ENV traitées sur ${total} détectées`;
+          preuves = [`${traitees} anomalie(s) ENV traitée(s) sur ${total} détectée(s)`];
+        }
+      } else if (clause.id === '14001-9.1') {
+        // Conformité des relevés environnementaux
+        const items = this.getEnvMonitoring().filter(m => {
+          const matchSite = isAllSites || m.site === site;
+          const matchDate = Boolean(m.date && m.date.startsWith(mois));
+          return matchSite && matchDate;
+        });
+        const total = items.length;
+        const conformes = items.filter(m => m.conforme === true).length;
+        if (total === 0) {
+          scoreObtenu = clause.points;
+          detail = "Aucun relevé d'incertitude environnementale (100% conforme)";
+          preuves = ["Aucun dépassement de seuil environnemental enregistré"];
+        } else {
+          const ratio = conformes / total;
+          scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
+          detail = `${conformes} relevé(s) conforme(s) sur ${total} (${Math.round(ratio * 100)}% de conformité)`;
+          preuves = [`${conformes} relevé(s) conforme(s) sur ${total} (${Math.round(ratio * 100)}% de conformité)`];
+        }
+      } else if (clause.id === '14001-10.2') {
+        // Non-conformités et incidents ENV avec CAPA
+        const items = this.getEvenements().filter(e => {
+          const matchSite = isAllSites || e.site === site;
+          const matchDate = Boolean(e.date && e.date.startsWith(mois));
+          const matchEnv = e.type === 'INCIDENT_ENV' || (e.description && e.description.toLowerCase().includes('env')) || (e.causeDirecte && e.causeDirecte.toLowerCase().includes('env'));
+          return matchSite && matchDate && matchEnv;
+        });
+        const total = items.length;
+        const avecCapaFermee = items.filter(e => Boolean(e.planAction && (e.planAction.statut === 'TERMINE' || (e.planAction as any).statut === 'RESOLU')) || e.statut === 'CLOTURE').length;
+        if (total === 0) {
+          scoreObtenu = clause.points;
+          detail = "Aucun incident environnemental ce mois";
+          preuves = ["Aucun incident environnemental majeur ce mois"];
+        } else {
+          const ratio = avecCapaFermee / total;
+          scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
+          detail = `${avecCapaFermee} incident(s) ENV avec CAPA fermée sur ${total}`;
+          preuves = [`${avecCapaFermee} incident(s) ENV avec CAPA fermée sur ${total}`];
+        }
+      }
+
+      const pct = Math.round((scoreObtenu / clause.points) * 100);
+      byClause.push({
+        clauseId: clause.id,
+        clause: clause.clause,
+        titre: clause.titre,
+        scoreObtenu,
+        pointsMax: clause.points,
+        pourcentage: pct,
+        status: getIsoScoreStatus(pct),
+        detail,
+        preuves
+      });
+    }
+
+    const scoreTotal = Math.round(byClause.reduce((acc, c) => acc + c.scoreObtenu, 0) * 10) / 10;
+    const pointsMax = clauses.reduce((acc, c) => acc + c.points, 0);
+    const pourcentage = Math.round((scoreTotal / Math.max(pointsMax, 1)) * 100);
+
+    return {
+      site,
+      norme: 'ISO_14001',
+      scoreTotal,
+      pointsMax,
+      pourcentage,
+      status: getIsoScoreStatus(pourcentage),
+      byClause,
+      calculatedAt: new Date().toISOString(),
+      period: mois,
+      moisAnnee: mois
+    };
+  }
+
+  async calculateISO9001Score(site: Site | 'TOUS', mois: string): Promise<IsoScoreResult> {
+    const clauses = ISO_CLAUSES_MAP.filter(c => c.norme === 'ISO_9001');
+    const byClause: IsoClauseScore[] = [];
+
+    const isAllSites = site === 'TOUS';
+    const numSites = isAllSites ? 5 : 1;
+
+    for (const clause of clauses) {
+      let scoreObtenu = 0;
+      let detail = '';
+      let preuves: string[] = [];
+
+      if (clause.id === '9001-8.5') {
+        // Maîtrise de la production / Score des audits
+        const items = this.getAudits().filter(a => {
+          const matchSite = !a.deleted && (isAllSites || a.site === site);
+          const matchDate = Boolean(a.date && a.date.startsWith(mois));
+          return matchSite && matchDate;
+        });
+        if (items.length === 0) {
+          scoreObtenu = Math.round(0.85 * clause.points * 10) / 10;
+          detail = "Aucun audit ce mois — score estimé par défaut (85%)";
+          preuves = ["Aucun audit réalisé ce mois — score estimé par défaut (85%)"];
+        } else {
+          const avg = items.reduce((acc, a) => acc + (a.score || 0), 0) / items.length;
+          const ratio = Math.min(avg / 100, 1);
+          scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
+          detail = `Score moyen des audits : ${Math.round(avg)}% (${items.length} audit(s))`;
+          preuves = [`Score moyen des audits : ${Math.round(avg)}% (${items.length} audit(s))`];
+        }
+      } else if (clause.id === '9001-8.7') {
+        // Elements non-conformes
+        const items = this.getAnomalies().filter(a => {
+          const matchSite = isAllSites || a.site === site;
+          const matchDate = Boolean(a.date && a.date.startsWith(mois));
+          return matchSite && matchDate;
+        });
+        const total = items.length;
+        const resolues = items.filter(a => a.statut === 'RESOLU' || a.statut === 'EN COURS').length;
+        if (total === 0) {
+          scoreObtenu = clause.points;
+          detail = "Aucune anomalie détectée (qualité 100%)";
+          preuves = ["0 anomalie détectée ce mois"];
+        } else {
+          const ratio = resolues / total;
+          scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
+          detail = `${resolues} anomalie(s) traitée(s) sur ${total} détectée(s)`;
+          preuves = [`${resolues} anomalie(s) résolue(s) ou en cours sur ${total}`];
+        }
+      } else if (clause.id === '9001-9.1') {
+        // Performance mensuelle (stats_heures clôturées)
+        const stats = this.getStatsHeures().filter(s => {
+          const matchSite = isAllSites || s.site === site;
+          const matchPeriod = Boolean(s.periode && s.periode.startsWith(mois));
+          return matchSite && matchPeriod && (s.heures > 0 || (s as any).locked);
+        });
+        const sitesCount = new Set(stats.map(s => s.site)).size;
+        const ratio = sitesCount / numSites;
+        scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
+        detail = `Données de performance saisies pour ${sitesCount} site(s) sur ${numSites}`;
+        preuves = [`Données de performance renseignées pour ${sitesCount} site(s) sur ${numSites}`];
+      } else if (clause.id === '9001-10.3') {
+        // Amélioration continue / Plans d'action
+        const items = this.getPlanActions().filter(p => {
+          const matchSite = isAllSites || p.site === site;
+          const matchDate = Boolean((p.createdAt && p.createdAt.startsWith(mois)) || (p.delai && p.delai.startsWith(mois)) || (p.clotureDate && p.clotureDate.startsWith(mois)));
+          return matchSite && matchDate;
+        });
+        const total = items.length;
+        const termines = items.filter(p => p.statut === 'TERMINE' || (p as any).statut === 'RESOLU' || Boolean(p.clotureDate || p.commentaireCloture)).length;
+        if (total === 0) {
+          scoreObtenu = clause.points;
+          detail = "0 plan d'action ce mois";
+          preuves = ["Amélioration continue fluide (aucun plan en retard)"];
+        } else {
+          const ratio = termines / total;
+          scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
+          detail = `${termines} plan(s) d'action clôturé(s) sur ${total}`;
+          preuves = [`${termines} plan(s) d'action clôturé(s) sur ${total} créé(s) ce mois`];
+        }
+      }
+
+      const pct = Math.round((scoreObtenu / clause.points) * 100);
+      byClause.push({
+        clauseId: clause.id,
+        clause: clause.clause,
+        titre: clause.titre,
+        scoreObtenu,
+        pointsMax: clause.points,
+        pourcentage: pct,
+        status: getIsoScoreStatus(pct),
+        detail,
+        preuves
+      });
+    }
+
+    const scoreTotal = Math.round(byClause.reduce((acc, c) => acc + c.scoreObtenu, 0) * 10) / 10;
+    const pointsMax = clauses.reduce((acc, c) => acc + c.points, 0);
+    const pourcentage = Math.round((scoreTotal / Math.max(pointsMax, 1)) * 100);
+
+    return {
+      site,
+      norme: 'ISO_9001',
+      scoreTotal,
+      pointsMax,
+      pourcentage,
+      status: getIsoScoreStatus(pourcentage),
+      byClause,
+      calculatedAt: new Date().toISOString(),
+      period: mois,
+      moisAnnee: mois
+    };
+  }
+
+  async calculateAllIsoScores(site: Site | 'TOUS', mois: string): Promise<{
+    iso45001: IsoScoreResult;
+    iso14001: IsoScoreResult;
+    iso9001: IsoScoreResult;
+  }> {
+    const [iso45001, iso14001, iso9001] = await Promise.all([
+      this.calculateISO45001Score(site, mois),
+      this.calculateISO14001Score(site, mois),
+      this.calculateISO9001Score(site, mois)
+    ]);
+
+    return { iso45001, iso14001, iso9001 };
+  }
+
+  async saveIsoScores(scores: IsoScoreResult[]): Promise<void> {
+    const existing = this.getIsoScores();
+    const copy = [...existing];
+
+    for (const score of scores) {
+      const docId = `${score.site}_${score.norme}_${score.moisAnnee}`;
+      const idx = copy.findIndex(s => `${s.site}_${s.norme}_${s.moisAnnee}` === docId);
+      if (idx > -1) {
+        copy[idx] = score;
+      } else {
+        copy.push(score);
+      }
+      await this.pushToFirebase('iso_scores', { id: docId, ...score });
+    }
+
+    this.save('iso_scores', copy);
+  }
+
+  async getIsoScoreHistory(site: Site | 'TOUS', norme: IsoNorme, nbMois: number = 6): Promise<IsoScoreResult[]> {
+    const all = this.getIsoScores();
+    const filtered = all.filter(s => (site === 'TOUS' || s.site === site) && s.norme === norme);
+    
+    filtered.sort((a, b) => b.moisAnnee.localeCompare(a.moisAnnee));
+    
+    if (filtered.length < nbMois) {
+      const results: IsoScoreResult[] = [];
+      const now = new Date();
+      for (let i = 0; i < nbMois; i++) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const moisStr = `${yyyy}-${mm}`;
+        
+        const found = filtered.find(f => f.moisAnnee === moisStr);
+        if (found) {
+          results.push(found);
+        } else {
+          let calcRes: IsoScoreResult;
+          if (norme === 'ISO_45001') calcRes = await this.calculateISO45001Score(site, moisStr);
+          else if (norme === 'ISO_14001') calcRes = await this.calculateISO14001Score(site, moisStr);
+          else calcRes = await this.calculateISO9001Score(site, moisStr);
+          results.push(calcRes);
+        }
+      }
+      return results;
+    }
+
+    return filtered.slice(0, nbMois);
   }
 }
 

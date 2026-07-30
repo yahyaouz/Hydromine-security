@@ -31,18 +31,18 @@ export const ISO_DETAILS: IsoDetail[] = [
     subtitle: "Santé & Sécurité au Travail",
     desc: "Structure clé intégrée pour le management des risques géotechniques, foration sous eau et contrôle de l'empoussièrement en milieu confiné.",
     badgeColor: "bg-[#1a7abe] text-white",
-    sites: "Tous les chantiers Hydromines",
-    cestQuoi: "La norme internationale de référence pour le management de la santé et sécurité au travail. Elle remplace OHSAS 18001 depuis 2018. Elle impose une approche systématique : identifier les risques AVANT les accidents, pas après. Pour Hydromines sous-traitant minier, c'est notre certificat de sérieux — sans elle, pas d'accès aux grands donneurs d'ordre comme Managem, CMG, ou SMI.",
+    sites: "Tous les chantiers Excellence",
+    cestQuoi: "La norme internationale de référence pour le management de la santé et sécurité au travail. Elle remplace OHSAS 18001 depuis 2018. Elle impose une approche systématique : identifier les risques AVANT les accidents, pas après. Pour Excellence sous-traitant minier, c'est notre certificat de sérieux — sans elle, pas d'accès aux grands donneurs d'ordre comme Managem, CMG, ou SMI.",
     exigences: [
       "Identification et évaluation de TOUS les risques au fond avant chaque poste (Document d'Identification des Risques — DIR)",
-      "Plan de prévention signé par le donneur d'ordre et Hydromines avant démarrage des travaux",
+      "Plan de prévention signé par le donneur d'ordre et Excellence avant démarrage des travaux",
       "Revue de direction mensuelle avec les indicateurs TF1, TG, nombre d'accidents, quasi-accidents, audits",
       "Programme de formation obligatoire pour TOUS les nouveaux entrants (induction HSE ≥ 8h)",
       "Audit interne HSE minimum 1 fois par trimestre par chantier",
       "Procédures d'urgence affichées et connues de tous les agents (plan d'évacuation fond)",
       "Consultation et participation des travailleurs : le mineur doit pouvoir signaler un danger SANS CRAINTE",
       "Droit de retrait : tout travailleur peut quitter une zone dangereuse sans sanction — c'est un DROIT légal",
-      "Sous-traitants : Hydromines est responsable de la sécurité de ses propres agents même chez le donneur d'ordre"
+      "Sous-traitants : Excellence est responsable de la sécurité de ses propres agents même chez le donneur d'ordre"
     ],
     parChantier: {
       SMI: {
@@ -161,8 +161,8 @@ export const ISO_DETAILS: IsoDetail[] = [
     subtitle: "Gestion de la Qualité",
     desc: "Traçabilité rigoureuse des caractéristiques géologiques, des tonnages et de la conformité du minerai extrait au front d'abattage.",
     badgeColor: "bg-amber-600 text-white",
-    sites: "Tous les chantiers Hydromines",
-    cestQuoi: "La norme de gestion de la qualité des processus. En exploitation minière sous-traitée, elle garantit que nos opérations (forage, minage, boulonnage, chargement) sont réalisées de manière reproductible, traçable et conforme aux exigences du donneur d'ordre. C'est la norme qui répond à la question : \"Est-ce qu'Hydromines travaille toujours de la même façon, avec les mêmes standards, sur tous ses chantiers ?\"",
+    sites: "Tous les chantiers Excellence",
+    cestQuoi: "La norme de gestion de la qualité des processus. En exploitation minière sous-traitée, elle garantit que nos opérations (forage, minage, boulonnage, chargement) sont réalisées de manière reproductible, traçable et conforme aux exigences du donneur d'ordre. C'est la norme qui répond à la question : \"Est-ce qu'Excellence travaille toujours de la même façon, avec les mêmes standards, sur tous ses chantiers ?\"",
     exigences: [
       "Procédures opérationnelles standardisées pour chaque tâche critique (forage, minage, purge, boulonnage)",
       "Contrôle qualité des matériaux utilisés (explosifs, boulons Split Set, résine, EPI)",
@@ -220,10 +220,10 @@ export const ISO_DETAILS: IsoDetail[] = [
     subtitle: "Convention Internationale Minière",
     desc: "Code de loi de l'Organisation Internationale du Travail régissant les droits aux retraits d'urgence et à la double protection active au fond.",
     badgeColor: "bg-purple-600 text-white",
-    sites: "Tous les chantiers Hydromines",
+    sites: "Tous les chantiers Excellence",
     cestQuoi: "La convention internationale de l'Organisation Internationale du Travail spécifiquement dédiée aux mines. Ratifiée par le Maroc en 2013. C'est la loi internationale au-dessus de tout — elle définit les droits fondamentaux du mineur marocain. Contrairement aux normes ISO (volontaires), la C176 est un engagement d'État que le Maroc a signé. Tout employeur minier marocain est légalement tenu de la respecter.",
     exigences: [
-      "Droit de retrait : Tout mineur qui estime sa vie en danger peut quitter le front SANS SANCTION. Hydromines ne peut jamais pénaliser un agent qui a exercé ce droit. C'est ILLÉGAL.",
+      "Droit de retrait : Tout mineur qui estime sa vie en danger peut quitter le front SANS SANCTION. Excellence ne peut jamais pénaliser un agent qui a exercé ce droit. C'est ILLÉGAL.",
       "EPI obligatoires fournis GRATUITEMENT par l'employeur : casque, bottes, combinaison, gants, lunettes, bouchons, masque",
       "Formation obligatoire avant affectation : aucun nouveau mineur ne peut descendre au fond sans avoir reçu une formation HSE (induction minimale)",
       "Appareils respiratoires de sauvetage individuels dans toutes les mines souterraines (auto-sauveteurs CO)",

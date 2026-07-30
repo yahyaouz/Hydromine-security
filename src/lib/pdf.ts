@@ -224,7 +224,7 @@ const addHeader = (doc: jsPDF, title: string, isFirstPage: boolean = true) => {
     doc.setFont('helvetica', 'bolditalic');
     doc.setFontSize(7.5);
     doc.setTextColor(14, 165, 233); // Hydro Blue
-    const commitment = "La sécurité est le respect de soi et des autres, et la responsabilité de tous. L'engagement d'HydroMines envers le \"Zéro Accident\" guide chacune de nos actions de prévention au quotidien.";
+    const commitment = "La sécurité est le respect de soi et des autres, et la responsabilité de tous. L'engagement d'Excellence envers le \"Zéro Accident\" guide chacune de nos actions de prévention au quotidien.";
     doc.text(doc.splitTextToSize(commitment, 182), 14, 34);
     
     // Line underneath the slogans
@@ -329,7 +329,7 @@ const addAuditHeader = (doc: jsPDF, title: string, isFirstPage: boolean, isLands
     doc.setFont('helvetica', 'bolditalic');
     doc.setFontSize(7.5);
     doc.setTextColor(14, 165, 233); // Hydro Blue
-    const commitment = "La sécurité est le respect de soi et des autres, et la responsabilité de tous. L'engagement d'HydroMines envers le \"Zéro Accident\" guide chacune de nos actions de prévention au quotidien.";
+    const commitment = "La sécurité est le respect de soi et des autres, et la responsabilité de tous. L'engagement d'Excellence envers le \"Zéro Accident\" guide chacune de nos actions de prévention au quotidien.";
     doc.text(doc.splitTextToSize(commitment, pageWidth - 28), 14, 32);
     
     // Line underneath the slogans
@@ -371,7 +371,7 @@ const addAuditHeader = (doc: jsPDF, title: string, isFirstPage: boolean, isLands
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(100, 116, 139);
-    doc.text("Document de contrôle officiel d'inspection HSE - HydroMines Group", 14, 46);
+    doc.text("Document de contrôle officiel d'inspection HSE - Excellence Group", 14, 46);
   }
   
   // Decorative line below Document Title
@@ -404,7 +404,7 @@ const addAuditWatermark = (doc: jsPDF, isLandscape: boolean) => {
     doc.setFontSize(isLandscape ? 95 : 75);
     doc.setTextColor(148, 163, 184); // Perfect silver gray
     
-    doc.text('HYDROMINES', pageWidth / 2, pageHeight / 2, {
+    doc.text('EXCELLENCE', pageWidth / 2, pageHeight / 2, {
       align: 'center',
       angle: isLandscape ? 30 : 45
     });
@@ -430,7 +430,7 @@ const addAuditFooterAndPagination = (doc: jsPDF, rapportNo: string) => {
     doc.setTextColor(148, 163, 184); // Slate 400
     
     // Left
-    doc.text('HydroMines | Rapport de Visite Terrain', 14, pageHeight - 7);
+    doc.text('Excellence | Rapport de Visite Terrain', 14, pageHeight - 7);
     
     // Center
     doc.text(rapportNo, pageWidth / 2, pageHeight - 7, { align: 'center' });
@@ -475,7 +475,7 @@ export const generateMonthlyHSEReport = async (
   const textPrimary: [number, number, number] = [15, 23, 42]; // slate-900
   const textSecondary: [number, number, number] = [71, 85, 105]; // slate-600
 
-  // Header configs: Pure white headers for perfect HydroMines logo visibility
+  // Header configs: Pure white headers for perfect Excellence logo visibility
   const headerBg: [number, number, number] = [255, 255, 255]; // Pure white background
   const headerSubText: [number, number, number] = [71, 85, 105];
   const headerBadgeBg: [number, number, number] = [226, 232, 240];
@@ -561,7 +561,7 @@ export const generateMonthlyHSEReport = async (
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(footerText[0], footerText[1], footerText[2]);
-    doc.text("L'Esprit de Sécurité Permanent est Obligatoire – HYDROMINES HSE", 12, 198);
+    doc.text("L'Esprit de Sécurité Permanent est Obligatoire – EXCELLENCE HSE", 12, 198);
     doc.text(`Diapositive ${slideNum} sur ${totalSlides}`, 285, 198, { align: 'right' });
   };
 
@@ -598,11 +598,19 @@ export const generateMonthlyHSEReport = async (
   let tgAvg = 0.08;
   let daysSinceLastAcc = 142;
 
-  if (data.sites.length > 0) {
-    safetyScoreAvg = Math.round(data.sites.reduce((acc, s) => acc + (data.getSiteStats(s).score || 0), 0) / data.sites.length);
-    tf1Avg = Math.round((data.sites.reduce((acc, s) => acc + (data.getSiteStats(s).tf1 || 0), 0) / data.sites.length) * 10) / 10;
-    tgAvg = Math.round((data.sites.reduce((acc, s) => acc + (data.getSiteStats(s).tg || 0), 0) / data.sites.length) * 100) / 100;
-    daysSinceLastAcc = Math.max(...data.sites.map(s => data.getSiteStats(s).daysSinceLast || 0));
+  if (data.sites && data.sites.length > 0) {
+    const sites = data.sites;
+    const rawScoreAvg = sites.reduce((acc, s) => acc + (data.getSiteStats(s).score || 0), 0) / sites.length;
+    if (!isNaN(rawScoreAvg)) safetyScoreAvg = Math.round(rawScoreAvg);
+
+    const rawTf1Avg = sites.reduce((acc, s) => acc + (data.getSiteStats(s).tf1 || 0), 0) / sites.length;
+    if (!isNaN(rawTf1Avg)) tf1Avg = Math.round(rawTf1Avg * 10) / 10;
+
+    const rawTgAvg = sites.reduce((acc, s) => acc + (data.getSiteStats(s).tg || 0), 0) / sites.length;
+    if (!isNaN(rawTgAvg)) tgAvg = Math.round(rawTgAvg * 100) / 100;
+
+    const daysMap = sites.map(s => data.getSiteStats(s).daysSinceLast || 0);
+    if (daysMap.length > 0) daysSinceLastAcc = Math.max(...daysMap);
   }
 
   // ==========================================
@@ -718,7 +726,7 @@ export const generateMonthlyHSEReport = async (
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(71, 85, 105); // slate-600
-  doc.text('Mise en œuvre du standard "ZÉRO ACCIDENT" et plan de vigilance continue - HydroMines', 148.5, 143, { align: 'center' });
+  doc.text('Mise en œuvre du standard "ZÉRO ACCIDENT" et plan de vigilance continue - Excellence', 148.5, 143, { align: 'center' });
 
   // 6. Symmetrical bottom metadata cards (3 Columns)
   doc.setFillColor(250, 250, 250); // soft off-white
@@ -794,26 +802,26 @@ export const generateMonthlyHSEReport = async (
     topics.push({ num: '11', title: 'KOUDIA : Causeries HSE - Partie II', desc: 'Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Chantier KOUDIA (Deuxième partie).' });
     topics.push({ num: '12', title: 'BOU-AZZER : Causeries HSE - Partie I', desc: 'Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Chantier BOU-AZZER (Première partie).' });
     topics.push({ num: '13', title: 'BOU-AZZER : Causeries HSE - Partie II', desc: 'Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Chantier BOU-AZZER (Deuxième partie).' });
-    topics.push({ num: '14', title: 'L\'Iceberg de la Sécurité', desc: 'La vision d\'ensemble d\'HydroMines (base immergée de prévention vs pointe visible des accidents).' });
+    topics.push({ num: '14', title: 'L\'Iceberg de la Sécurité', desc: 'La vision d\'ensemble d\'Excellence (base immergée de prévention vs pointe visible des accidents).' });
     topics.push({ num: '15', title: 'Chasses aux Anomalies', desc: 'Traitement, résolutions et synthèse synoptique des fiches de Chasse aux Anomalies de terrain.' });
     topics.push({ num: '16', title: 'Détails Anomalies (Partie I)', desc: 'Actions correctives menées et anomalies clôturées des chantiers SMI, OUMEJRANE et OUANSIMI.' });
     topics.push({ num: '17', title: 'Détails Anomalies (Partie II)', desc: 'Actions correctives menées et anomalies clôturées des chantiers KOUDIA et BOU-AZZER.' });
     topics.push({ num: '18', title: 'Visites Sécurité & CAPA', desc: 'Scores d\'audits techniques, plans d\'action ordonnés et avancement des actions correctives.' });
     topics.push({ num: '19', title: 'Détails Conformité (Partie I)', desc: 'Rapports d\'audits et d\'écarts des inspecteurs HSE de SMI, OUMEJRANE et OUANSIMI.' });
     topics.push({ num: '20', title: 'Détails Conformité (Partie II)', desc: 'Rapports d\'audits et d\'écarts des inspecteurs HSE des chantiers KOUDIA et BOU-AZZER.' });
-    topics.push({ num: '21', title: 'Engagement de la Direction', desc: 'Clôture de la revue de gouvernance HSE, covenants de direction d\'HydroMines et charte.' });
+    topics.push({ num: '21', title: 'Engagement de la Direction', desc: 'Clôture de la revue de gouvernance HSE, covenants de direction d\'Excellence et charte.' });
   } else {
     topics.push({ num: '03', title: 'Stats d\'Accidentologie', desc: 'Suivi mensuel de l\'accidentologie : Taux de fréquence TF1, Taux de Gravité TG, Jours sans accident.' });
     topics.push({ num: '04', title: 'Sensibilisations (Partie I)', desc: 'Thématiques : Consolidation active du toit et risques de gaz de tir toxiques souterrains CO/NO2.' });
     topics.push({ num: '05', title: 'Sensibilisations (Partie II)', desc: 'Thématiques : Opérations de purge manuelle de fond de mine et règles d\'or du tir boutefeu.' });
-    topics.push({ num: '06', title: 'L\'Iceberg de la Sécurité', desc: 'La vision d\'ensemble d\'HydroMines (base immergée de prévention vs pointe visible des accidents).' });
+    topics.push({ num: '06', title: 'L\'Iceberg de la Sécurité', desc: 'La vision d\'ensemble d\'Excellence (base immergée de prévention vs pointe visible des accidents).' });
     topics.push({ num: '07', title: 'Chasses aux Anomalies', desc: 'Traitement, résolutions et synthèse synoptique des fiches de Chasse aux Anomalies de terrain.' });
     topics.push({ num: '08', title: 'Détails Anomalies (Partie I)', desc: 'Actions correctives menées et anomalies clôturées des chantiers SMI, OUMEJRANE et OUANSIMI.' });
     topics.push({ num: '09', title: 'Détails Anomalies (Partie II)', desc: 'Actions correctives menées et anomalies clôturées des chantiers KOUDIA et BOU-AZZER.' });
     topics.push({ num: '10', title: 'Visites Sécurité & CAPA', desc: 'Scores d\'audits techniques, plans d\'action ordonnés et avancement des actions correctives.' });
     topics.push({ num: '11', title: 'Détails Conformité (Partie I)', desc: 'Rapports d\'audits et d\'écarts des inspecteurs HSE de SMI, OUMEJRANE et OUANSIMI.' });
     topics.push({ num: '12', title: 'Détails Conformité (Partie II)', desc: 'Rapports d\'audits et d\'écarts des inspecteurs HSE des chantiers KOUDIA et BOU-AZZER.' });
-    topics.push({ num: '13', title: 'Engagement de la Direction', desc: 'Clôture de la revue de gouvernance HSE, covenants de direction d\'HydroMines et charte.' });
+    topics.push({ num: '13', title: 'Engagement de la Direction', desc: 'Clôture de la revue de gouvernance HSE, covenants de direction d\'Excellence et charte.' });
   }
 
   const cardH = isConsolidated ? 12 : 21;
@@ -922,7 +930,7 @@ export const generateMonthlyHSEReport = async (
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(textSecondary[0], textSecondary[1], textSecondary[2]);
     doc.text('La vigilance continue, la purge rigoureuse des chantiers et l\'esprit de sécurité permanent sont respectés.', 148, 135, { align: 'center' });
-    doc.text('Toutes les galeries et excavations souterraines d\'HydroMines témoignent d\'une conformité opérationnelle intégrale.', 148, 141, { align: 'center' });
+    doc.text('Toutes les galeries et excavations souterraines d\'Excellence témoignent d\'une conformité opérationnelle intégrale.', 148, 141, { align: 'center' });
   } else {
     const eventRows = data.events.map(ev => [
       ev.date + ' ' + (ev.heure || ''),
@@ -1105,7 +1113,7 @@ export const generateMonthlyHSEReport = async (
           date: monthName,
           presents: 0,
           duree: 0,
-          desc: `1. ESPRIT SÉCURITÉ : Rappel permanent de la culture "Zéro Accident" d'HydroMines sur l'exploitation Souterraine.\n2. LES RISQUES : Chutes de dalles de toit décollées, émanations gazeuses toxiques, non-port des masques, glissements.\n3. PRÉVENTION : Purge d'auscultation systématique mécanique et boulonnage rigoureux d'ancrage.\n4. CAS EXPOSITION : Repli immédiat ordonné de l'équipe vers la cellule d'exhaure ventilée.`,
+          desc: `1. ESPRIT SÉCURITÉ : Rappel permanent de la culture "Zéro Accident" d'Excellence sur l'exploitation Souterraine.\n2. LES RISQUES : Chutes de dalles de toit décollées, émanations gazeuses toxiques, non-port des masques, glissements.\n3. PRÉVENTION : Purge d'auscultation systématique mécanique et boulonnage rigoureux d'ancrage.\n4. CAS EXPOSITION : Repli immédiat ordonné de l'équipe vers la cellule d'exhaure ventilée.`,
           photo: null,
           isEmptyPlaceholder: true
         });
@@ -1206,7 +1214,7 @@ export const generateMonthlyHSEReport = async (
         const pLogoBase64 = getSidebarLogoBase64();
         if (pLogoBase64 && pLogoBase64.startsWith('data:image/')) {
           try {
-            // Draw HydroMines logo on clean white background
+            // Draw Excellence logo on clean white background
             doc.addImage(pLogoBase64, 'PNG', centerX - 12, centerY - 16, 24, 16);
           } catch (err) {
             console.warn("Failed to render logo on PDF placeholder, using fallback circle logo", err);
@@ -1402,7 +1410,7 @@ export const generateMonthlyHSEReport = async (
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(51, 65, 85);
-  const narrativeLine1 = "La pointe de l'iceberg représente les événements visibles (Accidents & Soins). Mais à HydroMines, l'essentiel de notre sécurité repose sous l'eau.";
+  const narrativeLine1 = "La pointe de l'iceberg représente les événements visibles (Accidents & Soins). Mais à Excellence, l'essentiel de notre sécurité repose sous l'eau.";
   const narrativeLine2 = "La base de l'iceberg est constituée de notre travail permanent de détection d'anomalies de fond, de causeries de sécurité active et de contrôles de conformité. C'est ce travail de prévention invisible qui empêche que la pointe visible ne se développe.";
   
   const splitNarrative1 = doc.splitTextToSize(narrativeLine1, 112);
@@ -1533,7 +1541,7 @@ export const generateMonthlyHSEReport = async (
   const resolvedPct = anomaliesCount > 0 ? Math.round((anomaliesResolved / anomaliesCount) * 100) : 100;
 
   const anomalyBlocks = [
-    { title: 'ANOMALIES CAPITALISÉES', val: `${anomaliesCount} Fiches`, desc: 'Remontées continues des équipes du fond d\'HydroMines', color: [220, 50, 50] },
+    { title: 'ANOMALIES CAPITALISÉES', val: `${anomaliesCount} Fiches`, desc: 'Remontées continues des équipes du fond d\'Excellence', color: [220, 50, 50] },
     { title: 'ANOMALIES CLÔTURÉES', val: `${anomaliesResolved} Résolues`, desc: `${resolvedPct}% de résolution de sécurité immédiate`, color: [16, 185, 129] },
     { title: 'FICHES EN ATTENTE (A_FAIRE)', val: `${anomaliesOpen} En cours`, desc: 'Sous protocoles correctifs de la Direction', color: [240, 140, 10] }
   ];
@@ -1585,7 +1593,7 @@ export const generateMonthlyHSEReport = async (
     doc.setFontSize(8);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(textSecondary[0], textSecondary[1], textSecondary[2]);
-    doc.text('La proactivity et l\'intégrité technique d\'HydroMines bloquent toute déviation critique de sécurité.', 148, 137, { align: 'center' });
+    doc.text('La proactivity et l\'intégrité technique d\'Excellence bloquent toute déviation critique de sécurité.', 148, 137, { align: 'center' });
   } else {
     const anomalyRows = data.anomalies.map(an => [
       an.criticite || 'CRITIQUE',
@@ -1829,7 +1837,7 @@ export const generateMonthlyHSEReport = async (
   doc.setFontSize(7.5);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(textSecondary[0], textSecondary[1], textSecondary[2]);
-  const textLeft = "Moyenne pondérée issue des grilles de visites sécurité de terrain réalisées ce mois-ci par notre Direction HSE et les chefs de taille d'HydroMines.";
+  const textLeft = "Moyenne pondérée issue des grilles de visites sécurité de terrain réalisées ce mois-ci par notre Direction HSE et les chefs de taille d'Excellence.";
   doc.text(doc.splitTextToSize(textLeft, 72), 66, 62);
 
   // Standard Target Badge
@@ -2096,7 +2104,7 @@ export const generateMonthlyHSEReport = async (
   drawSlideFooter(doc, 4 + chunkedCount + 6);
 
   // ==========================================
-  // SLIDE 9 : CONCLUSION & ENGAGEMENT HYDROMINES
+  // SLIDE 9 : CONCLUSION & ENGAGEMENT EXCELLENCE
   // ==========================================
   doc.addPage();
   doc.setFillColor(bgFill[0], bgFill[1], bgFill[2]);
@@ -2122,7 +2130,7 @@ export const generateMonthlyHSEReport = async (
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(textPrimary[0], textPrimary[1], textPrimary[2]);
-  const introTxt = "Pour HydroMines, la vie humaine et l'intégrité de nos collaborateurs prévalent inconditionnellement sur toute considération opérationnelle. Notre vision d'une mine 'Zéro Accident' s'incarne par une vigilance proactive et une amélioration permanente de nos cadres techniques d'intervention souterraine.";
+  const introTxt = "Pour Excellence, la vie humaine et l'intégrité de nos collaborateurs prévalent inconditionnellement sur toute considération opérationnelle. Notre vision d'une mine 'Zéro Accident' s'incarne par une vigilance proactive et une amélioration permanente de nos cadres techniques d'intervention souterraine.";
   const splitIntro = doc.splitTextToSize(introTxt, 158);
   doc.text(splitIntro, 26, 65);
 
@@ -2507,7 +2515,7 @@ export const generateAuditPDF = (data: Audit, returnDocOnly?: boolean): any => {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10);
     doc.setTextColor(14, 165, 233);
-    doc.text("II. POINTAGES DE SÉCURITÉ - CHALLENGE HOMME SÉCURITÉ (هيدرومين)", 14, nextY);
+    doc.text("II. POINTAGES DE SÉCURITÉ - CHALLENGE HOMME SÉCURITÉ (EXCELLENCE)", 14, nextY);
 
     const pointageHeaders = ['Collaborateur rencontré', 'Matricule', 'Secteur', 'Évaluation de l\'esprit de sécurité'];
     const pointageRows = data.pointages.map(pt => {
@@ -2704,7 +2712,7 @@ export const generateAnomalyPDF = async (dataInput: Anomaly, returnDocOnly?: boo
     doc.setFont('helvetica', 'italic');
     doc.setFontSize(7.5);
     doc.setTextColor(148, 163, 184); // Slate 400
-    doc.text('Généré de manière sécurisée par l\'application HydroMines HSE - Zéro Accident 2026', 14, endY + 5);
+    doc.text('Généré de manière sécurisée par l\'application Excellence HSE - Zéro Accident 2026', 14, endY + 5);
     
     // Optional photo attachment
     if (data.photo) {
@@ -2900,15 +2908,15 @@ export const generateDailyAnomalyPDF = async (site: Site, dateExact: string, ano
       doc.setTextColor(148, 163, 184);
       doc.text(`Page ${i} sur ${pageCount}`, pageWidth - 25, doc.internal.pageSize.getHeight() - 8);
       // Explicit branding requested by user
-      doc.text(`HydroMines Sécurité - Document CAA généré le ${new Date().toLocaleDateString()}`, 14, doc.internal.pageSize.getHeight() - 8);
+      doc.text(`Excellence Sécurité - Document CAA généré le ${new Date().toLocaleDateString()}`, 14, doc.internal.pageSize.getHeight() - 8);
     }
     
-    // EXACT file name format requested by user: Hydromines-CAA-date exact.-SMI ou chantier de rapport.pdf
+    // EXACT file name format requested by user: Excellence-CAA-date exact.-SMI ou chantier de rapport.pdf
     const safeDateStr = dateExact.replace(/[\/\\?%*:|"<>]/g, '-');
     if (returnDocOnly) {
       return doc;
     }
-    savePDFResiliently(doc, `Hydromines-CAA-${safeDateStr}-${site}.pdf`);
+    savePDFResiliently(doc, `Excellence-CAA-${safeDateStr}-${site}.pdf`);
     return doc;
   } catch (pdfError: any) {
     console.error("Critical error while generating daily CAA PDF, retrying without photos...", pdfError);
@@ -2960,7 +2968,7 @@ export const generateDailyAnomalyPDF = async (site: Site, dateExact: string, ano
     if (returnDocOnly) {
       return docWithNoPhotos;
     }
-    savePDFResiliently(docWithNoPhotos, `Hydromines-CAA-${safeDateStr}-${site}.pdf`);
+    savePDFResiliently(docWithNoPhotos, `Excellence-CAA-${safeDateStr}-${site}.pdf`);
     return docWithNoPhotos;
   }
 };
@@ -3059,7 +3067,7 @@ export const generateSensibilisationPDF = async (dataInput: Sensibilisation, ret
       let esprit = `Nous étions réunis le ${formattedDate} à ${formattedTime} en présence de ${data.presents ?? 0} agents de poste. La thématique principale abordée était : "${themeStr}". Lors de cette séance d'animation HSE terrain, nous avons également opéré un rappel constructif sur la thématique de la séance de sensibilisation précédente, à savoir : "${lastTheme}".`;
       let risques = "";
       let prevention = "";
-      let urgence = `Nous réaffirmons l'importance cruciale de cultiver un esprit de sécurité permanent et actif au quotidien. Ce dialogue de sécurité s'inscrit au cœur de notre crédo opérationnel chez HydroMines : éliminer méthodiquement tous les risques de blessures graves pour assurer le retour de chacun sain et sauf. Zéro Accident reste notre unique but commun !`;
+      let urgence = `Nous réaffirmons l'importance cruciale de cultiver un esprit de sécurité permanent et actif au quotidien. Ce dialogue de sécurité s'inscrit au cœur de notre crédo opérationnel chez Excellence : éliminer méthodiquement tous les risques de blessures graves pour assurer le retour de chacun sain et sauf. Zéro Accident reste notre unique but commun !`;
 
       if (data.details) {
         if (typeof data.details === 'string') {
@@ -3107,7 +3115,7 @@ export const generateSensibilisationPDF = async (dataInput: Sensibilisation, ret
 - [Silicose active] : Inhalation chronique de micro-poussières rocheuses menant à des maladies pulmonaires irréversibles faute de masque FFP3.`;
           }
           if (!prevention) {
-            prevention = `Exigences requises de la politique EPI d'HydroMines :
+            prevention = `Exigences requises de la politique EPI d'Excellence :
 - [Inspection d'embauche de poste] : Chaque agent doit vérifier l'intégrité intégrale de ses équipements personnels (casque exempt de fissure, lampe chargée).
 - [Maintien rigoureux] : Ne jamais enlever ses lunettes, ses bouchons antibruit ou son masque de protection en chantier actif.
 - [Remplacement immédiat] : Tout équipement détérioré ou en fin de cycle de vie doit être rapporté immédiatement pour un échange sans délai au magasin.`;
@@ -3221,7 +3229,7 @@ export const generateSensibilisationPDF = async (dataInput: Sensibilisation, ret
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(148, 163, 184);
-    doc.text(`HydroMines Sécurité - Document de Dialogue HSE Terrain généré le ${new Date().toLocaleDateString('fr-FR')}`, 14, cardStartY + 7);
+    doc.text(`Excellence Sécurité - Document de Dialogue HSE Terrain généré le ${new Date().toLocaleDateString('fr-FR')}`, 14, cardStartY + 7);
 
     // Signature boxes
     doc.setFont('helvetica', 'bold');
@@ -3463,6 +3471,6 @@ export const generateLegalAuditPDF = (laws: LegalReference[], complianceStates: 
   if (returnDocOnly) {
     return doc;
   }
-  savePDFResiliently(doc, `Audit_Conformite_Legale_Hydromines_${new Date().toISOString().slice(0,10)}.pdf`);
+  savePDFResiliently(doc, `Audit_Conformite_Legale_Excellence_${new Date().toISOString().slice(0,10)}.pdf`);
   return doc;
 };

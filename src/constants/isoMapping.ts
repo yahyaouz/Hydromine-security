@@ -1,0 +1,245 @@
+export type IsoNorme = 'ISO_45001' | 'ISO_14001' | 'ISO_9001';
+export type IsoScoreStatus = 'CRITICAL' | 'WARNING' | 'GOOD' | 'EXCELLENT' | 'AUDIT_READY';
+export type Site = 'SMI' | 'OUMEJRANE' | 'KOUDIA' | 'OUANSIMI' | 'BOU-AZZER';
+
+export interface IsoClause {
+  id: string;
+  norme: IsoNorme;
+  clause: string;
+  titre: string;
+  description: string;
+  points: number;
+  collection: string;
+  calcDescription: string;
+  threshold: {
+    excellent: number;
+    acceptable: number;
+    critique: number;
+  };
+  applicableSites: Site[] | 'ALL';
+  objectifMensuel?: {
+    parSite: number;
+    unite: string;
+  };
+}
+
+export const ISO_CLAUSES_MAP: IsoClause[] = [
+
+  // ─── ISO 45001:2018 ─────────────────────────
+  {
+    id: '45001-7.2',
+    norme: 'ISO_45001',
+    clause: '7.2',
+    titre: 'Compétences',
+    description: 'Formation et sensibilisation des agents aux risques de leur poste',
+    points: 15,
+    collection: 'sensibilisations',
+    calcDescription: 'Ratio sensibilisations réalisées (statut FAIT) vs objectif 4/site/mois',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL',
+    objectifMensuel: { parSite: 4, unite: 'sensibilisations' }
+  },
+  {
+    id: '45001-7.4',
+    norme: 'ISO_45001',
+    clause: '7.4',
+    titre: 'Communication',
+    description: 'Dialogues de sécurité et communication terrain',
+    points: 10,
+    collection: 'dialogues',
+    calcDescription: 'Ratio dialogues réalisés vs objectif 8/site/mois',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL',
+    objectifMensuel: { parSite: 8, unite: 'dialogues' }
+  },
+  {
+    id: '45001-8.1',
+    norme: 'ISO_45001',
+    clause: '8.1',
+    titre: 'Planification opérationnelle et maîtrise',
+    description: 'Plans d\'action correctifs et préventifs (CAPA)',
+    points: 15,
+    collection: 'plan_actions',
+    calcDescription: 'Ratio CAPA fermées dans délai vs total CAPA créées ce mois',
+    threshold: { excellent: 85, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '45001-9.1',
+    norme: 'ISO_45001',
+    clause: '9.1',
+    titre: 'Surveillance, mesure, analyse et évaluation',
+    description: 'KPIs sécurité renseignés : heures travaillées, TF1, TG',
+    points: 10,
+    collection: 'stats_heures',
+    calcDescription: '10 pts si les stats heures du mois en cours sont complètes pour tous les sites',
+    threshold: { excellent: 100, acceptable: 80, critique: 60 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '45001-9.2',
+    norme: 'ISO_45001',
+    clause: '9.2',
+    titre: 'Audit interne',
+    description: 'Réalisation des audits terrain internes',
+    points: 20,
+    collection: 'audits',
+    calcDescription: 'Ratio audits réalisés ce mois vs objectif 2/site/mois minimum',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL',
+    objectifMensuel: { parSite: 2, unite: 'audits' }
+  },
+  {
+    id: '45001-10.2',
+    norme: 'ISO_45001',
+    clause: '10.2',
+    titre: 'Non-conformités et actions correctives',
+    description: 'Anomalies avec plan d\'action associé et clos',
+    points: 20,
+    collection: 'anomalies',
+    calcDescription: 'Ratio anomalies avec planActionId renseigné vs total anomalies du mois',
+    threshold: { excellent: 85, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '45001-8.8',
+    norme: 'ISO_45001',
+    clause: '8.8',
+    titre: 'Signalement des quasi-accidents',
+    description: 'Culture du signalement volontaire - indicateur de maturité HSE',
+    points: 10,
+    collection: 'evenements',
+    calcDescription: 'Au moins 1 quasi-accident signalé par site ce mois = 10 pts. 0 signalement = 0 pt (absence de signalement ≠ absence de risque)',
+    threshold: { excellent: 100, acceptable: 60, critique: 0 },
+    applicableSites: 'ALL'
+  },
+
+  // ─── ISO 14001:2015 ─────────────────────────
+  {
+    id: '14001-6.1',
+    norme: 'ISO_14001',
+    clause: '6.1',
+    titre: 'Actions face aux risques et opportunités environnementaux',
+    description: 'Aspects environnementaux documentés et suivis',
+    points: 20,
+    collection: 'env_monitoring',
+    calcDescription: 'Présence d\'au moins 2 relevés environnementaux ce mois par site',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '14001-8.1',
+    norme: 'ISO_14001',
+    clause: '8.1',
+    titre: 'Maîtrise opérationnelle environnementale',
+    description: 'Anomalies environnementales traitées',
+    points: 25,
+    collection: 'anomalies',
+    calcDescription: 'Ratio anomalies type ENV traitées vs total anomalies ENV ce mois',
+    threshold: { excellent: 90, acceptable: 75, critique: 60 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '14001-9.1',
+    norme: 'ISO_14001',
+    clause: '9.1',
+    titre: 'Surveillance et mesure environnementale',
+    description: 'Relevés réguliers des indicateurs environnementaux',
+    points: 25,
+    collection: 'env_monitoring',
+    calcDescription: 'Score moyen de conformité des relevés (champ conforme === true) ce mois',
+    threshold: { excellent: 95, acceptable: 80, critique: 60 },
+    applicableSites: 'ALL',
+    objectifMensuel: { parSite: 4, unite: 'relevés' }
+  },
+  {
+    id: '14001-10.2',
+    norme: 'ISO_14001',
+    clause: '10.2',
+    titre: 'Non-conformités environnementales',
+    description: 'Incidents environnementaux avec CAPA fermée',
+    points: 30,
+    collection: 'evenements',
+    calcDescription: 'Ratio incidents INCIDENT_ENV avec CAPA associée et fermée vs total incidents ENV',
+    threshold: { excellent: 90, acceptable: 75, critique: 50 },
+    applicableSites: 'ALL'
+  },
+
+  // ─── ISO 9001:2015 ─────────────────────────
+  {
+    id: '9001-8.5',
+    norme: 'ISO_9001',
+    clause: '8.5',
+    titre: 'Maîtrise de la production',
+    description: 'Qualité des opérations terrain - score des audits',
+    points: 30,
+    collection: 'audits',
+    calcDescription: 'Moyenne des scores d\'audits terrain ce mois / 100 × 30',
+    threshold: { excellent: 85, acceptable: 70, critique: 55 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '9001-8.7',
+    norme: 'ISO_9001',
+    clause: '8.7',
+    titre: 'Maîtrise des éléments de sortie non conformes',
+    description: 'Anomalies opérationnelles détectées et traitées',
+    points: 25,
+    collection: 'anomalies',
+    calcDescription: 'Ratio anomalies avec statut RESOLU vs total anomalies ce mois',
+    threshold: { excellent: 85, acceptable: 70, critique: 55 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '9001-9.1',
+    norme: 'ISO_9001',
+    clause: '9.1',
+    titre: 'Surveillance des performances',
+    description: 'Données de performance mensuelles complètes',
+    points: 25,
+    collection: 'stats_heures',
+    calcDescription: 'Données de stats heures complètes et clôturées (locked: true) pour le mois en cours',
+    threshold: { excellent: 100, acceptable: 80, critique: 60 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '9001-10.3',
+    norme: 'ISO_9001',
+    clause: '10.3',
+    titre: 'Amélioration continue',
+    description: 'Plans d\'action avec amélioration documentée et clôturée',
+    points: 20,
+    collection: 'plan_actions',
+    calcDescription: 'Ratio plans d\'action avec statut TERMINE et dateClôture renseignée vs total plans ce mois',
+    threshold: { excellent: 85, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  }
+];
+
+export function getIsoScoreStatus(score: number): IsoScoreStatus {
+  if (score >= 90) return 'AUDIT_READY';
+  if (score >= 80) return 'EXCELLENT';
+  if (score >= 70) return 'GOOD';
+  if (score >= 55) return 'WARNING';
+  return 'CRITICAL';
+}
+
+export function getIsoScoreColor(status: IsoScoreStatus): string {
+  switch(status) {
+    case 'AUDIT_READY': return '#D4AF37';
+    case 'EXCELLENT':   return '#10B981';
+    case 'GOOD':        return '#3B82F6';
+    case 'WARNING':     return '#F59E0B';
+    case 'CRITICAL':    return '#EF4444';
+  }
+}
+
+export function getIsoScoreLabel(status: IsoScoreStatus): string {
+  switch(status) {
+    case 'AUDIT_READY': return 'PRÊT POUR AUDIT ✓';
+    case 'EXCELLENT':   return 'EXCELLENT';
+    case 'GOOD':        return 'BON';
+    case 'WARNING':     return 'À AMÉLIORER';
+    case 'CRITICAL':    return 'CRITIQUE';
+  }
+}

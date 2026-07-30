@@ -64,7 +64,7 @@ export function OnboardingPage({ fbUser, onComplete, onCancel }: OnboardingPageP
           <div className="w-20 h-20 mb-4 select-none flex items-center justify-center p-1 bg-slate-50 rounded-2xl border border-slate-100/80">
             <img 
               src="/logo.png" 
-              alt="HydroMines Corporate Logo" 
+              alt="Excellence Corporate Logo" 
               className="w-full h-full object-contain"
             />
           </div>

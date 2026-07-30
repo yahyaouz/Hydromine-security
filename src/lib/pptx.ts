@@ -8,7 +8,7 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
   // ==========================================
   // BRAND COLOR PALETTE DEFINITIONS (HEX)
   // ==========================================
-  const RED_MINES = "991B1B";       // HydroMines deep dark red
+  const GOLD_MINES = "B8960C";       // Excellence gold
   const SLATE_DARK = "0F172A";      // Slate 900
   const SLATE_LIGHT = "F1F5F9";     // Slate 100
   const TEXT_PRIMARY = "1E293B";    // Slate 800
@@ -61,22 +61,25 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
   let daysSinceLastAcc = 142;
 
   if (data.sites && data.sites.length > 0) {
-    safetyScoreAvg = Math.round(data.sites.reduce((acc: number, s: any) => {
+    const rawSafety = data.sites.reduce((acc: number, s: any) => {
       const stats = data.getSiteStats ? data.getSiteStats(s) : null;
       return acc + (stats ? (stats.score || 0) : 0);
-    }, 0) / data.sites.length);
+    }, 0) / data.sites.length;
+    if (!isNaN(rawSafety)) safetyScoreAvg = Math.round(rawSafety);
     
-    tf1Avg = Math.round((data.sites.reduce((acc: number, s: any) => {
+    const rawTf1 = data.sites.reduce((acc: number, s: any) => {
       const stats = data.getSiteStats ? data.getSiteStats(s) : null;
       return acc + (stats ? (stats.tf1 || 0) : 0);
-    }, 0) / data.sites.length) * 10) / 10;
+    }, 0) / data.sites.length;
+    if (!isNaN(rawTf1)) tf1Avg = Math.round(rawTf1 * 10) / 10;
     
-    tgAvg = Math.round((data.sites.reduce((acc: number, s: any) => {
+    const rawTg = data.sites.reduce((acc: number, s: any) => {
       const stats = data.getSiteStats ? data.getSiteStats(s) : null;
       return acc + (stats ? (stats.tg || 0) : 0);
-    }, 0) / data.sites.length) * 100) / 100;
+    }, 0) / data.sites.length;
+    if (!isNaN(rawTg)) tgAvg = Math.round(rawTg * 100) / 100;
     
-    const daysArr = data.sites.map((s: any) => {
+    const daysArr = (data.sites || []).map((s: any) => {
       const stats = data.getSiteStats ? data.getSiteStats(s) : null;
       return stats ? (stats.daysSinceLast || 0) : 0;
     });
@@ -90,13 +93,13 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
 
     // Top Header Banner
     slide.addShape(pptx.ShapeType.rect, { x: 0.5, y: 0.4, w: 12.33, h: 0.7, fill: { color: "E2E8F0" } });
-    slide.addShape(pptx.ShapeType.rect, { x: 0.5, y: 0.4, w: 0.8, h: 0.7, fill: { color: RED_MINES } });
+    slide.addShape(pptx.ShapeType.rect, { x: 0.5, y: 0.4, w: 0.8, h: 0.7, fill: { color: GOLD_MINES } });
     slide.addText(slideIndexStr, { x: 0.5, y: 0.4, w: 0.8, h: 0.7, align: "center", fontSize: 18, color: WHITE, bold: true, fontFace: "Arial" });
     slide.addText(slideTitle.toUpperCase(), { x: 1.5, y: 0.4, w: 11.0, h: 0.7, fontSize: 16, color: SLATE_DARK, bold: true, fontFace: "Georgia" });
 
     // Bottom Footer Banner
-    slide.addShape(pptx.ShapeType.rect, { x: 0.5, y: 6.8, w: 12.33, h: 0.04, fill: { color: RED_MINES } });
-    slide.addText("L'Esprit de Sécurité Permanent est Obligatoire – HYDROMINES HSE", { x: 0.5, y: 6.9, w: 8.0, h: 0.3, fontSize: 9, color: "64748B", fontFace: "Arial" });
+    slide.addShape(pptx.ShapeType.rect, { x: 0.5, y: 6.8, w: 12.33, h: 0.04, fill: { color: GOLD_MINES } });
+    slide.addText("L'Esprit de Sécurité Permanent est Obligatoire – EXCELLENCE HSE", { x: 0.5, y: 6.9, w: 8.0, h: 0.3, fontSize: 9, color: "64748B", fontFace: "Arial" });
     slide.addText(`Diapositive ${parseInt(slideIndexStr) + 1} sur ${totalSlides}`, { x: 9.8, y: 6.9, w: 3.0, h: 0.3, align: "right", fontSize: 9, color: "64748B", fontFace: "Arial" });
   };
 
@@ -107,29 +110,29 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
   s1.background = { fill: SLATE_DARK };
 
   // Decorative Left accent pillar
-  s1.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 0.4, h: 7.5, fill: { color: RED_MINES } });
+  s1.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 0.4, h: 7.5, fill: { color: GOLD_MINES } });
 
   const isConsolidated = data.sites && data.sites.length > 1;
   const scopeLabel = isConsolidated ? "GOUVERNANCE GROUPE CONSOLIDÉ" : `CHANTIER MINIERS : ${data.sites[0]}`;
 
-  s1.addText("HYDROMINES S.A. • SÉCURITÉ D'ABORD", { x: 1.2, y: 1.8, w: 10.0, h: 0.4, fontSize: 14, color: RED_MINES, bold: true, fontFace: "Georgia" });
+  s1.addText("EXCELLENCE S.A. • SÉCURITÉ D'ABORD", { x: 1.2, y: 1.8, w: 10.0, h: 0.4, fontSize: 14, color: GOLD_MINES, bold: true, fontFace: "Georgia" });
   s1.addText("REVUE DE SÉCURITÉ MENSUELLE", { x: 1.2, y: 2.3, w: 11.0, h: 1.0, fontSize: 34, color: WHITE, bold: true, fontFace: "Georgia" });
   s1.addText(`Gouvernance HSE Centrale • ${scopeLabel}`, { x: 1.2, y: 3.3, w: 10.0, h: 0.5, fontSize: 18, color: "94A3B8", fontFace: "Arial" });
 
-  s1.addShape(pptx.ShapeType.rect, { x: 1.2, y: 4.1, w: 6.0, h: 0.04, fill: { color: RED_MINES } });
+  s1.addShape(pptx.ShapeType.rect, { x: 1.2, y: 4.1, w: 6.0, h: 0.04, fill: { color: GOLD_MINES } });
 
   const presenter = data.presenterName || "Yahya Ouzrirou";
 
   s1.addText(`PÉRIODE CALENDAIRE : ${filename.split(" - ")[0]}`, { x: 1.2, y: 4.4, w: 8.0, h: 0.4, fontSize: 11, color: "94A3B8", fontFace: "Arial", bold: true });
   s1.addText(`RAPPORTEUR HSE : ${presenter}`, { x: 1.2, y: 4.8, w: 8.0, h: 0.4, fontSize: 12, color: "E2E8F0", fontFace: "Arial", bold: true });
-  s1.addText(`ORGANISATION : Direction Générale HydroMines (Expert Senior)`, { x: 1.2, y: 5.2, w: 8.0, h: 0.4, fontSize: 11, color: "E2E8F0", fontFace: "Arial" });
+  s1.addText(`ORGANISATION : Direction Générale Excellence (Expert Senior)`, { x: 1.2, y: 5.2, w: 8.0, h: 0.4, fontSize: 11, color: "E2E8F0", fontFace: "Arial" });
 
   // Standard stamp watermark
-  s1.addShape(pptx.ShapeType.ellipse, { x: 10.2, y: 2.3, w: 2.2, h: 2.2, line: { color: RED_MINES, width: 4 } });
-  s1.addText("VALIDÉ\nDIRECTION GENERAL", { x: 10.2, y: 3.0, w: 2.2, h: 1.0, align: "center", fontSize: 11, color: RED_MINES, bold: true, fontFace: "Arial" });
+  s1.addShape(pptx.ShapeType.ellipse, { x: 10.2, y: 2.3, w: 2.2, h: 2.2, line: { color: GOLD_MINES, width: 4 } });
+  s1.addText("VALIDÉ\nDIRECTION GENERAL", { x: 10.2, y: 3.0, w: 2.2, h: 1.0, align: "center", fontSize: 11, color: GOLD_MINES, bold: true, fontFace: "Arial" });
 
   // Bottom dark banner
-  s1.addShape(pptx.ShapeType.rect, { x: 0.4, y: 6.75, w: 12.93, h: 0.75, fill: { color: RED_MINES } });
+  s1.addShape(pptx.ShapeType.rect, { x: 0.4, y: 6.75, w: 12.93, h: 0.75, fill: { color: GOLD_MINES } });
   s1.addText("★ CULTURE ZERO ACCIDENT : SEULE LA COOPÉRATION ACTIVE PRÉVIENT LE TOIT DE TOMBER ★", { x: 0.4, y: 6.95, w: 12.93, h: 0.4, align: "center", fontSize: 10.5, color: WHITE, bold: true, fontFace: "Arial" });
 
   // ==========================================
@@ -169,7 +172,7 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
     { 
       num: "06", 
       title: "Conclusion & Engagement Direction", 
-      desc: `Charte d'excellence HydroMines approuvée solennellement par la direction (Slide ${4 + sensibSlideCount + 3}).` 
+      desc: `Charte d'excellence Excellence approuvée solennellement par la direction (Slide ${4 + sensibSlideCount + 3}).` 
     }
   ];
 
@@ -184,10 +187,10 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
     // Card background
     s2.addShape(pptx.ShapeType.rect, { x: cx, y: cy, w: cw, h: ch, fill: { color: WHITE }, line: { color: BORDER_COLOR, width: 1 } });
     // Left blood accent
-    s2.addShape(pptx.ShapeType.rect, { x: cx, y: cy, w: 0.15, h: ch, fill: { color: RED_MINES } });
+    s2.addShape(pptx.ShapeType.rect, { x: cx, y: cy, w: 0.15, h: ch, fill: { color: GOLD_MINES } });
 
     // Number
-    s2.addText(topic.num, { x: cx + 0.3, y: cy + 0.1, w: 0.8, h: 0.5, fontSize: 18, color: RED_MINES, bold: true, fontFace: "Arial" });
+    s2.addText(topic.num, { x: cx + 0.3, y: cy + 0.1, w: 0.8, h: 0.5, fontSize: 18, color: GOLD_MINES, bold: true, fontFace: "Arial" });
     // Title
     s2.addText(topic.title.toUpperCase(), { x: cx + 1.2, y: cy + 0.15, w: 4.4, h: 0.4, fontSize: 10.5, color: SLATE_DARK, bold: true, fontFace: "Arial" });
     // Desc
@@ -204,7 +207,7 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
     { title: "SANS ACCIDENT", val: `${daysSinceLastAcc} J`, desc: "Jours consécutifs d'exploitation", col: EMERALD },
     { title: "TAUX TF1 (MOYEN)", val: tf1Avg.toString(), desc: "Taux de fréquence consolidé LTA", col: SLATE_DARK },
     { title: "TAUX DE GRAVITÉ TG", val: tgAvg.toString(), desc: "Intensité consolidée des chocs", col: SLATE_DARK },
-    { title: "ÉVÉNEMENTS DU MOIS", val: `${ltaCount} LTA / ${soinCount} S`, desc: ltaCount > 0 ? "Surveillance renforcée" : "Excellence Sûreté", col: ltaCount > 0 ? RED_MINES : EMERALD }
+    { title: "ÉVÉNEMENTS DU MOIS", val: `${ltaCount} LTA / ${soinCount} S`, desc: ltaCount > 0 ? "Surveillance renforcée" : "Excellence Sûreté", col: ltaCount > 0 ? GOLD_MINES : EMERALD }
   ];
 
   statsRow.forEach((blk, idx) => {
@@ -230,7 +233,7 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
   // Generate table rows dynamically
   if (!data.events || data.events.length === 0) {
     s3.addText("COMPLIANCE PARFAITE : ZÉRO INCIDENT OU ACCIDENT DÉPOSITÉ CE MOIS-CI !", { x: 1.0, y: 4.2, w: 11.33, h: 0.6, align: "center", fontSize: 14, color: EMERALD, bold: true, fontFace: "Arial" });
-    s3.addText("La politique active d'esprit SAA d'HydroMines préserve l'intégralité technique des opérateurs.", { x: 1.0, y: 4.8, w: 11.33, h: 0.4, align: "center", fontSize: 11, color: TEXT_SECONDARY, fontFace: "Arial" });
+    s3.addText("La politique active d'esprit SAA d'Excellence préserve l'intégralité technique des opérateurs.", { x: 1.0, y: 4.8, w: 11.33, h: 0.4, align: "center", fontSize: 11, color: TEXT_SECONDARY, fontFace: "Arial" });
   } else {
     // Generate headers
     const headers = ["DATE", "SITE", "GRAVITÉ", "CONSTAT DE L'INCIDENT / DÉVIATION", "MESURE DE SÉCURITÉ CORRECTIVE"];
@@ -333,14 +336,14 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
 
     // Card frame
     slide.addShape(pptx.ShapeType.rect, { x: cx, y: cy, w: cw, h: ch, fill: { color: WHITE }, line: { color: BORDER_COLOR, width: 1 } });
-    slide.addShape(pptx.ShapeType.rect, { x: cx, y: cy, w: cw, h: 0.15, fill: { color: RED_MINES } });
+    slide.addShape(pptx.ShapeType.rect, { x: cx, y: cy, w: cw, h: 0.15, fill: { color: GOLD_MINES } });
 
     // Title
     slide.addText(item.theme.toUpperCase(), { x: cx + 0.2, y: cy + 0.3, w: cw - 0.4, h: 0.5, fontSize: 11, color: SLATE_DARK, bold: true, fontFace: "Georgia" });
 
     // Meta Badge line
     slide.addShape(pptx.ShapeType.rect, { x: cx + 0.2, y: cy + 0.85, w: cw - 0.4, h: 0.4, fill: { color: "F8FAFC" } });
-    slide.addText(`🗓️ DATE: ${item.date}    |    👥 PRÉSENTS: ${item.presents} AGENTS`, { x: cx + 0.3, y: cy + 0.9, w: cw - 0.6, h: 0.3, fontSize: 8.5, color: RED_MINES, bold: true, fontFace: "Arial" });
+    slide.addText(`🗓️ DATE: ${item.date}    |    👥 PRÉSENTS: ${item.presents} AGENTS`, { x: cx + 0.3, y: cy + 0.9, w: cw - 0.6, h: 0.3, fontSize: 8.5, color: GOLD_MINES, bold: true, fontFace: "Arial" });
 
     // Steps list
     const stepY = cy + 1.4;
@@ -390,7 +393,7 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
             date: data.monthSelected || "Mois en cours",
             presents: 0,
             duree: 0,
-            desc: `Rappel permanent du référentiel "Zéro Accident" d'HydroMines sur l'exploitation Souterraine.`,
+            desc: `Rappel permanent du référentiel "Zéro Accident" d'Excellence sur l'exploitation Souterraine.`,
             photo: null,
             isEmptyPlaceholder: true
           });
@@ -404,7 +407,7 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
 
           // Card frame
           s_causerie.addShape(pptx.ShapeType.rect, { x: cardX, y: cardY, w: cardW, h: cardH, fill: { color: WHITE }, line: { color: BORDER_COLOR, width: 1 } });
-          s_causerie.addShape(pptx.ShapeType.rect, { x: cardX, y: cardY, w: cardW, h: 0.12, fill: { color: RED_MINES } });
+          s_causerie.addShape(pptx.ShapeType.rect, { x: cardX, y: cardY, w: cardW, h: 0.12, fill: { color: GOLD_MINES } });
 
           // Picture position
           const photoX = cardX + 0.3;
@@ -417,7 +420,7 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
           } else {
             s_causerie.addShape(pptx.ShapeType.rect, { x: photoX, y: photoY, w: photoW, h: photoH, fill: { color: SLATE_LIGHT } });
             s_causerie.addText("IMAGE NON CONFORME OU ABSENTE", { x: photoX + 0.1, y: photoY + 0.9, w: photoW - 0.2, h: 0.6, align: "center", fontSize: 9, color: "475569", bold: true, fontFace: "Arial" });
-            s_causerie.addText("[ HYDRO-MINES S.A. ]", { x: photoX + 0.1, y: photoY + 1.5, w: photoW - 0.2, h: 0.3, align: "center", fontSize: 8, color: RED_MINES, bold: true, fontFace: "Arial" });
+            s_causerie.addText("[ EXCELLENCE S.A. ]", { x: photoX + 0.1, y: photoY + 1.5, w: photoW - 0.2, h: 0.3, align: "center", fontSize: 8, color: GOLD_MINES, bold: true, fontFace: "Arial" });
           }
 
           // Details box position
@@ -427,7 +430,7 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
 
           s_causerie.addText(se.theme.toUpperCase(), { x: detailsX, y: detailsY, w: detailsW, h: 0.6, fontSize: 10, bold: true, color: SLATE_DARK, fontFace: "Georgia", valign: "top" });
           s_causerie.addText(`🗓️ DATE: ${se.date || "Revue"}   |   ⏳ DURÉE HSE: ${se.duree || 15} Min`, { x: detailsX, y: detailsY + 0.7, w: detailsW, h: 0.25, fontSize: 8.5, color: TEXT_SECONDARY, fontFace: "Arial" });
-          s_causerie.addText(`👥 PARTICIPANTS: ${se.presents || 15} AGENTS INDUITS`, { x: detailsX, y: detailsY + 1.0, w: detailsW, h: 0.25, fontSize: 8.5, color: RED_MINES, bold: true, fontFace: "Arial" });
+          s_causerie.addText(`👥 PARTICIPANTS: ${se.presents || 15} AGENTS INDUITS`, { x: detailsX, y: detailsY + 1.0, w: detailsW, h: 0.25, fontSize: 8.5, color: GOLD_MINES, bold: true, fontFace: "Arial" });
 
           // Summary guidelines
           const summaryTxt = se.desc || `1. ESPRIT SÉCURITÉ: Viser le zéro accident.\n2. LES RISQUES: Chute de toit, intoxication gaz, purge incorrecte.\n3. PRÉVENTION: Purge continue et port d'EPI.\n4. URGENCE: Repli instantané vers la zone ventilée.`;
@@ -529,7 +532,7 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
 
   // Descriptive paragraphs
   s6.addText("La pointe de l'iceberg représente les accidents corporels visibles déclarés (LTA) & Soins de surface. C'est l'événement de choc malheureux que nous voyons tous.", { x: rX + 0.3, y: rY + 1.15, w: 5.4, h: 0.85, fontSize: 9, color: TEXT_SECONDARY, fontFace: "Arial" });
-  s6.addText("À HydroMines, la sécurité effective réside sous l'eau : notre travail de fond invisible de détection systématique d'anomalies, d'audits quotidiens et de rituels de sensibilisation évite au sommet des accidents de se matérialiser.", { x: rX + 0.3, y: rY + 2.05, w: 5.4, h: 0.85, fontSize: 9, color: TEXT_SECONDARY, fontFace: "Arial" });
+  s6.addText("Chez Excellence, la sécurité effective réside sous l'eau : notre travail de fond invisible de détection systématique d'anomalies, d'audits quotidiens et de rituels de sensibilisation évite au sommet des accidents de se matérialiser.", { x: rX + 0.3, y: rY + 2.05, w: 5.4, h: 0.85, fontSize: 9, color: TEXT_SECONDARY, fontFace: "Arial" });
 
   s6.addShape(pptx.ShapeType.rect, { x: rX + 0.3, y: rY + 3.0, w: 5.4, h: 0.03, fill: { color: "E2E8F0" } });
 
@@ -836,7 +839,7 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
     const h = 4.8;
 
     s7c.addShape(pptx.ShapeType.rect, { x, y, w, h, fill: { color: WHITE }, line: { color: BORDER_COLOR, width: 1 } });
-    s7c.addShape(pptx.ShapeType.rect, { x, y, w, h: 0.12, fill: { color: RED_MINES } });
+    s7c.addShape(pptx.ShapeType.rect, { x, y, w, h: 0.12, fill: { color: GOLD_MINES } });
 
     s7c.addText(`CHANTIER ${site}`, { x: x + 0.3, y: y + 0.2, w: w - 0.6, h: 0.3, fontSize: 13, bold: true, color: SLATE_DARK, fontFace: "Georgia" });
     s7c.addText("5 ANOMALIES SÉCURISÉES CLÔTURÉES CE MOIS-CI", { x: x + 0.3, y: y + 0.5, w: w - 0.6, h: 0.25, fontSize: 8, color: EMERALD, bold: true, fontFace: "Arial" });
@@ -869,7 +872,7 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
   s8.addShape(pptx.ShapeType.rect, { x: 0.5, y: 1.4, w: 5.9, h: 1.9, fill: { color: WHITE }, line: { color: BORDER_COLOR, width: 1 } });
 
   // Conformity circular progress mimic
-  s8.addShape(pptx.ShapeType.ellipse, { x: 0.8, y: 1.6, w: 1.5, h: 1.5, line: { color: RED_MINES, width: 6 } });
+  s8.addShape(pptx.ShapeType.ellipse, { x: 0.8, y: 1.6, w: 1.5, h: 1.5, line: { color: GOLD_MINES, width: 6 } });
   s8.addText(`${safetyScoreAvg}%`, { x: 0.8, y: 1.95, w: 1.5, h: 0.6, align: "center", fontSize: 20, color: SLATE_DARK, bold: true, fontFace: "Georgia" });
 
   s8.addText("SCORE MOYEN DE SÉCURITÉ DES TAILLES", { x: 2.5, y: 1.6, w: 3.7, h: 0.35, fontSize: 10, color: SLATE_DARK, bold: true, fontFace: "Arial" });
@@ -886,7 +889,7 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
   const slots = [
     { num: (data.audits ? data.audits.length : data.plans.length).toString(), label: "Audits", col: "0EA5E9" },
     { num: `${Math.round(safetyScoreAvg * 0.94)}%`, label: "Taux CAPA", col: EMERALD },
-    { num: ltaCount > 0 ? "0%" : "100%", label: "Accès Sûr", col: RED_MINES }
+    { num: ltaCount > 0 ? "0%" : "100%", label: "Accès Sûr", col: GOLD_MINES }
   ];
 
   slots.forEach((slot, idx) => {
@@ -1075,7 +1078,7 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
     const h = 4.8;
 
     s8c.addShape(pptx.ShapeType.rect, { x, y, w, h, fill: { color: WHITE }, line: { color: BORDER_COLOR, width: 1 } });
-    s8c.addShape(pptx.ShapeType.rect, { x, y, w, h: 0.12, fill: { color: RED_MINES } });
+    s8c.addShape(pptx.ShapeType.rect, { x, y, w, h: 0.12, fill: { color: GOLD_MINES } });
 
     const audits = getPptxAuditsForSite(site);
     const score = audits[0]?.score || 85;
@@ -1108,14 +1111,14 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
 
   // Left card: long text commitments
   s9.addShape(pptx.ShapeType.rect, { x: 0.5, y: 1.4, w: 7.9, h: 5.1, fill: { color: WHITE }, line: { color: BORDER_COLOR, width: 1 } });
-  s9.addText("ENGAGEMENT INALIÉNABLE ENVERS LA SÉCURITÉ DE NOTRE PERSONNEL S.A.", { x: 0.8, y: 1.7, w: 7.3, h: 0.45, fontSize: 11, color: RED_MINES, bold: true, fontFace: "Georgia" });
-  s9.addShape(pptx.ShapeType.rect, { x: 0.8, y: 2.15, w: 4.0, h: 0.04, fill: { color: RED_MINES } });
+  s9.addText("ENGAGEMENT INALIÉNABLE ENVERS LA SÉCURITÉ DE NOTRE PERSONNEL S.A.", { x: 0.8, y: 1.7, w: 7.3, h: 0.45, fontSize: 11, color: GOLD_MINES, bold: true, fontFace: "Georgia" });
+  s9.addShape(pptx.ShapeType.rect, { x: 0.8, y: 2.15, w: 4.0, h: 0.04, fill: { color: GOLD_MINES } });
 
   const bullets = [
     "1. L'intégrité avant tout tonnage : L'obligation d'arrêt de travail en cas de suspicion d'éboulement ou d'insuffisance de purge reste constitutionnelle et non négociable.",
     "2. Rituels d'animations HSE consolidés : Chaque chef de secteur doit impérativement animer au moins deux causeries par mois, avec contrôle systématique de la participation active.",
     "3. Sévérité critique des anomalies : Tout manquement d'isolation critique d'un câble d'énergie dénudé ou d'un ventilateur défaillant entraîne l'interdiction de minage immédiate.",
-    "4. Vigilance collégiale SAA : Nous n'opérons pas seuls. L'obligation d'assistance réciproque est gravée au frontispice de la charte d'excellence HydroMines."
+    "4. Vigilance collégiale SAA : Nous n'opérons pas seuls. L'obligation d'assistance réciproque est gravée au frontispice de la charte d'excellence Excellence."
   ];
 
   bullets.forEach((bull, bIdx) => {

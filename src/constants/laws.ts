@@ -44,7 +44,7 @@ export const LAWS_DATA: LegalReference[] = [
       'Suivi et décantation des rejets d\'eaux d\'infiltration et eaux industrielles de mine avant exfiltration',
       'Implantation de piézomètres réguliers pour le contrôle des niveaux et de la qualité hydrogéologique'
     ],
-    decisionSummary: 'La gestion piézométrique et de l\'exhaure est un pilier de la charte de durabilité HydroMines. Une surveillance quotidienne du pH, des sulfates et métaux est requise pour préserver la nappe phréatique.',
+    decisionSummary: 'La gestion piézométrique et de l\'exhaure est un pilier de la charte de durabilité Excellence. Une surveillance quotidienne du pH, des sulfates et métaux est requise pour préserver la nappe phréatique.',
     isCompliant: true
   },
   {
@@ -194,7 +194,7 @@ export const LAWS_DATA: LegalReference[] = [
       'Mise à disposition du public d\'un registre numérique transparent permettant de consigner les avis de la communauté locale',
       'Sanctions administratives renforcées en cas de dépassement des seuils ou d\'absence d\'attestation de conformité'
     ],
-    decisionSummary: 'La loi 49-17 modernise l\'ancienne loi 12-03. Elle oblige HydroMines à réaliser des simulations sismiques et sonores pour chaque campagne de tirs afin de respecter l\'intégrité des villages avoisinants.',
+    decisionSummary: 'La loi 49-17 modernise l\'ancienne loi 12-03. Elle oblige Excellence à réaliser des simulations sismiques et sonores pour chaque campagne de tirs afin de respecter l\'intégrité des villages avoisinants.',
     isCompliant: true
   },
   {
