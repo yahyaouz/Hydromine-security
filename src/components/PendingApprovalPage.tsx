@@ -1,6 +1,7 @@
 import React from "react";
 import { Clock, LogOut, ShieldAlert, CheckCircle2 } from "lucide-react";
 import { motion } from "motion/react";
+import bannerExcellence from "../assets/images/Banner excellence.jpg";
 
 interface PendingApprovalPageProps {
   accountDetails: any;
@@ -26,22 +27,30 @@ export function PendingApprovalPage({ accountDetails, onCancel }: PendingApprova
         {/* Top visual Amber/Red Warning strip */}
         <div className={`absolute top-0 inset-x-0 h-2.5 bg-gradient-to-r ${isRejected ? 'from-red-500 via-red-600 to-rose-700' : 'from-amber-400 via-amber-500 to-[#E82127]'}`} />
 
-        {/* Corporate Seal Badge Logo */}
-        <div className={`w-24 h-24 mx-auto mb-6 select-none flex items-center justify-center p-2 ${isRejected ? 'bg-red-50/50' : 'bg-amber-50/50'} rounded-3xl border ${isRejected ? 'border-red-100' : 'border-amber-100'} relative`}>
-          <img 
-            src="/logo.png" 
-            alt="Excellence Corporate Logo" 
-            className="w-full h-full object-contain"
-          />
-          <div className={`absolute -bottom-1 -right-1 p-1 ${isRejected ? 'bg-red-600' : 'bg-[#E82127]'} rounded-lg shadow text-white`}>
-            <Clock className="w-3.5 h-3.5 animate-pulse" />
+        {/* Corporate Seal Badge Logo Header Banner */}
+        <div 
+          className="flex flex-col items-center text-center -mx-8 -mt-8 md:-mx-10 md:-mt-10 p-8 pb-6 border-b border-slate-700/50 relative overflow-hidden text-white rounded-t-[2.5rem] mb-6"
+          style={{
+            backgroundImage: `linear-gradient(to bottom, rgba(15, 23, 42, 0.85), rgba(30, 41, 59, 0.92)), url(${bannerExcellence})`,
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+          }}
+        >
+          <div className={`w-20 h-20 mx-auto mb-3 select-none flex items-center justify-center p-2 ${isRejected ? 'bg-red-950/60' : 'bg-amber-950/60'} rounded-3xl border ${isRejected ? 'border-red-500/30' : 'border-amber-500/30'} relative backdrop-blur-sm`}>
+            <img 
+              src="/logo.png" 
+              alt="Excellence Corporate Logo" 
+              className="w-full h-full object-contain"
+            />
+            <div className={`absolute -bottom-1 -right-1 p-1 ${isRejected ? 'bg-red-600' : 'bg-[#E82127]'} rounded-lg shadow text-white`}>
+              <Clock className="w-3.5 h-3.5 animate-pulse" />
+            </div>
           </div>
-        </div>
 
-        {/* Header Alert Notification */}
-        <h2 className="text-[15px] font-black uppercase tracking-widest text-[#E82127] mb-1">
-          HYDROHMINES HSE
-        </h2>
+          <h2 className="text-[15px] font-black uppercase tracking-widest text-[#E82127] mb-1">
+            HYDROMINES HSE
+          </h2>
+        </div>
         
         {isRejected ? (
           <span className="inline-block px-3 py-1 bg-red-50 text-red-800 rounded-full text-[9px] font-mono font-black uppercase tracking-wider mb-5 border border-red-100">

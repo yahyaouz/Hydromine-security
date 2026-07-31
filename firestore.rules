@@ -226,9 +226,16 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    match /dialogues/{id} {
+      allow read: if isHseAgent() || isSignedIn();
+      allow create, update: if isHseAgent();
+      allow delete: if isAdmin();
+    }
+
     match /iso_scores/{id} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin();
+      allow read: if isHseAgent() || isSignedIn();
+      allow create, update: if isHseAgent();
+      allow delete: if isAdmin();
     }
   }
 }

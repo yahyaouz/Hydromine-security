@@ -10,6 +10,7 @@ import {
   Filter
 } from 'lucide-react';
 import { motion } from 'motion/react';
+import bannerExcellence from '../assets/images/Banner excellence.jpg';
 
 interface FieldRecordsHubProps {
   currentTab: string;
@@ -31,12 +32,19 @@ export function FieldRecordsHub({ renderModule, currentTab, onTabChange }: Field
   return (
     <div className="flex flex-col gap-6 pb-20">
       {/* Tab Bar Container */}
-      <div className="bg-white rounded-[2.5rem] p-3 shadow-xl border border-slate-100 flex items-center gap-2 overflow-x-auto scrollbar-hide">
-        <div className="flex items-center gap-3 px-6 border-r border-slate-100 mr-2 shrink-0">
-          <div className={`p-2 ${activeTabInfo.bg} rounded-xl`}>
-            <FileText className={`w-5 h-5 ${activeTabInfo.color}`} />
+      <div 
+        className="rounded-[2.5rem] p-3 shadow-xl border border-slate-700/50 flex items-center gap-2 overflow-x-auto scrollbar-hide relative overflow-hidden"
+        style={{
+          backgroundImage: `linear-gradient(to right, rgba(15, 23, 42, 0.88), rgba(30, 41, 59, 0.92)), url(${bannerExcellence})`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }}
+      >
+        <div className="flex items-center gap-3 px-6 border-r border-slate-700/60 mr-2 shrink-0">
+          <div className="p-2 bg-[#D4AF37]/20 border border-[#D4AF37]/40 rounded-xl">
+            <FileText className="w-5 h-5 text-[#D4AF37]" />
           </div>
-          <h2 className="text-sm font-black text-slate-900 uppercase tracking-tighter italic">Registre Terrain</h2>
+          <h2 className="text-sm font-black text-white uppercase tracking-tighter italic">Registre Terrain</h2>
         </div>
         
         {tabs.map((tab) => (

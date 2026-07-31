@@ -1,6 +1,7 @@
 import jsPDFDefault, { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { Sensibilisation, Evenement, Site, Avertissement, Audit, Anomaly, StatsHeures, PlanAction, LegalReference } from '../types';
+import { Sensibilisation, Evenement, Site, Avertissement, Audit, Anomaly, StatsHeures, PlanAction, LegalReference, IsoScoreResult, IsoClauseScore, IsoScoreStatus } from '../types';
+import { ISO_CLAUSES_MAP } from '../constants/isoMapping';
 import { db } from './db';
 
 const getSafejsPDFConstructor = (): any => {
@@ -3473,4 +3474,554 @@ export const generateLegalAuditPDF = (laws: LegalReference[], complianceStates: 
   }
   savePDFResiliently(doc, `Audit_Conformite_Legale_Excellence_${new Date().toISOString().slice(0,10)}.pdf`);
   return doc;
+};
+
+export interface GenerateIsoAuditPdfOptions {
+  site: Site | 'TOUS';
+  selectedMois: string;
+  scoresGroupe: {
+    iso45001: IsoScoreResult;
+    iso14001: IsoScoreResult;
+    iso9001: IsoScoreResult;
+  };
+  scoresHistory?: {
+    moisAnnee: string;
+    iso45001: number;
+    iso14001: number;
+    iso9001: number;
+    statutGlobal: IsoScoreStatus;
+  }[];
+}
+
+export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) => {
+  const { site, selectedMois, scoresGroupe, scoresHistory } = options;
+  const doc = new ResolvedjsPDF('portrait', 'mm', 'a4');
+
+  const iso45001 = scoresGroupe.iso45001;
+  const iso14001 = scoresGroupe.iso14001;
+  const iso9001 = scoresGroupe.iso9001;
+
+  const consolidatedScore = Math.round(iso45001.pourcentage * 0.5 + iso14001.pourcentage * 0.3 + iso9001.pourcentage * 0.2);
+  const isAuditReady = consolidatedScore >= 85;
+  const dateStr = new Date().toLocaleDateString('fr-FR');
+  const siteLabel = site === 'TOUS' ? 'Groupe Consolidé' : site;
+
+  // -------------------------------------------------------------
+  // PAGE 1 — PAGE DE GARDE (Cover Page)
+  // -------------------------------------------------------------
+  // Header banner & gold line
+  doc.setFillColor(26, 26, 46); // #1A1A2E
+  doc.rect(0, 0, 210, 52, 'F');
+
+  // Gold accent bar
+  doc.setFillColor(212, 175, 55); // #D4AF37
+  doc.rect(0, 48, 210, 4, 'F');
+
+  // Logo Base64 or elegant text
+  const logoBase64 = getSidebarLogoBase64();
+  if (logoBase64 && logoBase64.startsWith('data:image/')) {
+    try {
+      doc.addImage(logoBase64, 'PNG', 14, 10, 30, 20);
+    } catch (e) {
+      console.warn("Could not render logo image in cover page", e);
+    }
+  }
+
+  // Brand title in header banner
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(18);
+  doc.setTextColor(212, 175, 55);
+  doc.text('EXCELLENCE HSE', 48, 24);
+
+  doc.setFontSize(9.5);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(255, 255, 255);
+  doc.text('PLATEFORME INTELLIGENTE DE MANAGEMENT SMI & CONFORMITÉ ISO', 48, 32);
+
+  // Main Cover Title
+  doc.setFontSize(24);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("DOSSIER DE CERTIFICATION ISO", 14, 76);
+
+  doc.setFontSize(13);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Excellence HSE · ${siteLabel}`, 14, 86);
+
+  // Decorative Golden Line
+  doc.setDrawColor(212, 175, 55);
+  doc.setLineWidth(1.2);
+  doc.line(14, 93, 196, 93);
+
+  // Metadata Card Box
+  doc.setFillColor(248, 249, 250);
+  doc.roundedRect(14, 104, 182, 112, 4, 4, 'FD');
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.5);
+  doc.roundedRect(14, 104, 182, 112, 4, 4, 'D');
+
+  doc.setFontSize(11);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("INFORMATIONS DU DOSSIER D'AUDIT", 22, 118);
+
+  doc.setDrawColor(212, 175, 55);
+  doc.setLineWidth(0.4);
+  doc.line(22, 122, 186, 122);
+
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+
+  doc.text("Période couverte :", 22, 133);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text(`${selectedMois}`, 85, 133);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text("Date de génération :", 22, 143);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text(`${dateStr}`, 85, 143);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text("Périmètre de l'évaluation :", 22, 153);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text(`${siteLabel}`, 85, 153);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text("Référentiels normatifs :", 22, 163);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("ISO 45001:2018 | ISO 14001:2015 | ISO 9001:2015", 85, 163);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text("Score de conformité global :", 22, 178);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(16);
+  doc.setTextColor(212, 175, 55);
+  doc.text(`${consolidatedScore} / 100`, 85, 179);
+
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text("Statut de préparation :", 22, 194);
+
+  doc.setFontSize(11);
+  doc.setFont('helvetica', 'bold');
+  if (isAuditReady) {
+    doc.setTextColor(16, 185, 129);
+    doc.text("PRÊT POUR AUDIT ✓", 85, 194);
+  } else {
+    doc.setTextColor(245, 158, 11);
+    doc.text("EN COURS DE PRÉPARATION", 85, 194);
+  }
+
+  // Bottom Notice
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'italic');
+  doc.setTextColor(100, 116, 139);
+  doc.text("Ce document constitue le dossier officiel de preuves d'auditabilité généré automatiquement.", 14, 258);
+  doc.text("Il consolide l'ensemble des enregistrements terrain conformément aux exigences normatives ISO.", 14, 264);
+
+  // -------------------------------------------------------------
+  // PAGE 2 — SOMMAIRE EXÉCUTIF
+  // -------------------------------------------------------------
+  doc.addPage();
+
+  doc.setFontSize(15);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("SOMMAIRE EXÉCUTIF — SYNTHÈSE DE CONFORMITÉ", 14, 20);
+
+  doc.setDrawColor(212, 175, 55);
+  doc.setLineWidth(0.8);
+  doc.line(14, 24, 196, 24);
+
+  // Summary Table
+  autoTable(doc, {
+    startY: 30,
+    head: [['RÉFÉRENTIEL ISO', 'DOMAINE D\'EXIGENCE', 'SCORE OBTENU', 'STATUT AUDIT']],
+    body: [
+      ['ISO 45001:2018', 'Santé & Sécurité au Travail (SST)', `${iso45001.pourcentage}% (${iso45001.scoreTotal}/${iso45001.pointsMax} pts)`, iso45001.pourcentage >= 85 ? 'EXCELLENT' : (iso45001.pourcentage >= 70 ? 'BON' : 'À AMÉLIORER')],
+      ['ISO 14001:2015', 'Management Environnemental (ENV)', `${iso14001.pourcentage}% (${iso14001.scoreTotal}/${iso14001.pointsMax} pts)`, iso14001.pourcentage >= 85 ? 'EXCELLENT' : (iso14001.pourcentage >= 70 ? 'BON' : 'À AMÉLIORER')],
+      ['ISO 9001:2015', 'Management de la Qualité (SMQ)', `${iso9001.pourcentage}% (${iso9001.scoreTotal}/${iso9001.pointsMax} pts)`, iso9001.pourcentage >= 85 ? 'EXCELLENT' : (iso9001.pourcentage >= 70 ? 'BON' : 'À AMÉLIORER')],
+      ['SCORE GLOBAL CONSOLIDÉ', 'Référentiels SMI ISO', `${consolidatedScore}%`, isAuditReady ? 'PRÊT POUR AUDIT ✓' : 'EN COURS DE PRÉPARATION']
+    ],
+    theme: 'grid',
+    headStyles: { fillColor: [26, 26, 46], textColor: [212, 175, 55], fontStyle: 'bold' },
+    styles: { fontSize: 9, cellPadding: 3.5 }
+  });
+
+  let currentY = (doc as any).lastAutoTable.finalY + 10;
+
+  // Clause collection
+  const allClauses: IsoClauseScore[] = [
+    ...iso45001.byClause,
+    ...iso14001.byClause,
+    ...iso9001.byClause
+  ];
+
+  const pointsForts = allClauses.filter(c => c.pourcentage >= 85).sort((a, b) => b.pourcentage - a.pourcentage);
+  const axesAmelioration = allClauses.filter(c => c.pourcentage < 70).sort((a, b) => a.pourcentage - b.pourcentage);
+
+  doc.setFontSize(11);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(16, 185, 129);
+  doc.text("POINTS FORTS (SCORE ≥ 85%)", 14, currentY);
+  currentY += 5;
+
+  if (pointsForts.length === 0) {
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'italic');
+    doc.setTextColor(100, 116, 139);
+    doc.text("Aucune clause ≥ 85% enregistrée sur ce mois.", 14, currentY);
+    currentY += 8;
+  } else {
+    const pfRows = pointsForts.slice(0, 3).map(c => [
+      `Clause ${c.clause}`,
+      c.titre,
+      `${c.pourcentage}%`,
+      c.preuves[0] || 'Conformité exemplaire et enregistrements au niveau attendu'
+    ]);
+    autoTable(doc, {
+      startY: currentY,
+      head: [['CLAUSE', 'TITRE', 'SCORE', 'PREUVE PRINCIPALE']],
+      body: pfRows,
+      theme: 'striped',
+      headStyles: { fillColor: [16, 185, 129], textColor: [255, 255, 255] },
+      styles: { fontSize: 8 }
+    });
+    currentY = (doc as any).lastAutoTable.finalY + 8;
+  }
+
+  // Axes d'amélioration
+  doc.setFontSize(11);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(239, 68, 68);
+  doc.text("AXES D'AMÉLIORATION (< 70%)", 14, currentY);
+  currentY += 5;
+
+  if (axesAmelioration.length === 0) {
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'italic');
+    doc.setTextColor(100, 116, 139);
+    doc.text("Toutes les clauses sont conformes (≥ 70%).", 14, currentY);
+    currentY += 8;
+  } else {
+    const axRows = axesAmelioration.map(c => [
+      `Clause ${c.clause}`,
+      c.titre,
+      `${c.pourcentage}%`,
+      c.detail || 'Effectuer la saisie terrain manquante pour valider l\'exigence'
+    ]);
+    autoTable(doc, {
+      startY: currentY,
+      head: [['CLAUSE', 'TITRE', 'SCORE', 'RECOMMANDATION COURTE']],
+      body: axRows,
+      theme: 'striped',
+      headStyles: { fillColor: [239, 68, 68], textColor: [255, 255, 255] },
+      styles: { fontSize: 8 }
+    });
+    currentY = (doc as any).lastAutoTable.finalY + 8;
+  }
+
+  // Footnote page 2
+  doc.setFontSize(8);
+  doc.setFont('helvetica', 'italic');
+  doc.setTextColor(100, 116, 139);
+  doc.text("Ce dossier est généré automatiquement par Excellence HSE à partir des données saisies sur le terrain.", 14, 274);
+
+  // -------------------------------------------------------------
+  // HELPER FOR RENDERING NORME SECTIONS
+  // -------------------------------------------------------------
+  const renderNormeSection = (normeTitle: string, normeScoreResult: IsoScoreResult, color: [number, number, number]) => {
+    doc.addPage();
+
+    doc.setFontSize(13);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(color[0], color[1], color[2]);
+    doc.text(normeTitle, 14, 20);
+
+    doc.setFontSize(9.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(100, 116, 139);
+    const statusLabel = normeScoreResult.pourcentage >= 85 ? 'BON / EXCELLENT' : (normeScoreResult.pourcentage >= 70 ? 'BON' : 'À AMÉLIORER');
+    doc.text(`Score global : ${normeScoreResult.pourcentage}% (${normeScoreResult.scoreTotal}/${normeScoreResult.pointsMax} pts) — Statut : ${statusLabel}`, 14, 26);
+
+    doc.setDrawColor(color[0], color[1], color[2]);
+    doc.setLineWidth(0.8);
+    doc.line(14, 29, 196, 29);
+
+    let y = 35;
+
+    for (const clause of normeScoreResult.byClause) {
+      if (y > 230) {
+        doc.addPage();
+        y = 20;
+      }
+
+      const clauseStatutLabel = clause.pourcentage >= 85 ? 'EXCELLENT' : (clause.pourcentage >= 70 ? 'BON' : 'À AMÉLIORER');
+      const clauseStatutColor = clause.pourcentage >= 85 ? [16, 185, 129] : (clause.pourcentage >= 70 ? [245, 158, 11] : [239, 68, 68]);
+
+      // Box
+      doc.setFillColor(248, 249, 250);
+      doc.roundedRect(14, y, 182, 38, 3, 3, 'FD');
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.4);
+      doc.roundedRect(14, y, 182, 38, 3, 3, 'D');
+
+      // Clause Number & Title
+      doc.setFontSize(9.5);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(26, 26, 46);
+      doc.text(`Clause ${clause.clause} : ${clause.titre}`, 18, y + 7);
+
+      // Score badge
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(clauseStatutColor[0], clauseStatutColor[1], clauseStatutColor[2]);
+      doc.text(`${clause.scoreObtenu}/${clause.pointsMax} pts (${clause.pourcentage}%) — ${clauseStatutLabel}`, 135, y + 7);
+
+      // Exigence description
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(100, 116, 139);
+      const matchedClauseDef = ISO_CLAUSES_MAP.find(c => c.clause === clause.clause);
+      const desc = matchedClauseDef ? matchedClauseDef.description : clause.detail;
+      doc.text(doc.splitTextToSize(`Exigence : ${desc}`, 174), 18, y + 13);
+
+      // Preuves list
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(26, 26, 46);
+      doc.text("Preuves :", 18, y + 23);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(71, 85, 105);
+      const preuveText = clause.preuves && clause.preuves.length > 0
+        ? clause.preuves.slice(0, 2).map(p => `• ${p}`).join("  ")
+        : "• Enregistrements de la plateforme";
+      doc.text(doc.splitTextToSize(preuveText, 150), 32, y + 23);
+
+      // Recommendation if under 70%
+      if (clause.pourcentage < 70) {
+        doc.setFont('helvetica', 'bolditalic');
+        doc.setTextColor(239, 68, 68);
+        doc.text("Recommandation : Compléter la saisie des enregistrements terrain requis.", 18, y + 33);
+      }
+
+      y += 42;
+    }
+  };
+
+  // Render Section 45001 (7 clauses: 7.2, 7.4, 8.1, 9.1, 9.2, 10.2, 8.8)
+  renderNormeSection("SECTION ISO 45001:2018 — SANTÉ ET SÉCURITÉ AU TRAVAIL", iso45001, [212, 175, 55]);
+
+  // Render Section 14001 (4 clauses: 6.1, 8.1, 9.1, 10.2)
+  renderNormeSection("SECTION ISO 14001:2015 — MANAGEMENT ENVIRONNEMENTAL", iso14001, [16, 185, 129]);
+
+  // Render Section 9001 (4 clauses: 8.5, 8.7, 9.1, 10.3)
+  renderNormeSection("SECTION ISO 9001:2015 — MANAGEMENT DE LA QUALITÉ", iso9001, [59, 130, 246]);
+
+  // -------------------------------------------------------------
+  // ANNEXES — Database Data Extraction
+  // -------------------------------------------------------------
+  const sensibilisations = db.getSensibilisations().filter(s => s.date?.startsWith(selectedMois)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const audits = db.getAudits().filter(a => a.date?.startsWith(selectedMois)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const anomalies = db.getAnomalies().filter(a => a.date?.startsWith(selectedMois)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+  // ANNEXE A — Registre des sensibilisations
+  doc.addPage();
+  doc.setFontSize(13);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("ANNEXE A — REGISTRE DES SENSIBILISATIONS", 14, 20);
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Preuves de sensibilisation enregistrées pour le mois ${selectedMois} (${sensibilisations.length} entrée(s))`, 14, 25);
+  doc.line(14, 28, 196, 28);
+
+  const sensiRows = sensibilisations.slice(0, 50).map(s => [
+    s.date || '',
+    s.theme || '',
+    s.site || '',
+    String(s.presents || 0),
+    s.statut || 'REALISE'
+  ]);
+
+  autoTable(doc, {
+    startY: 32,
+    head: [['DATE', 'THÈME', 'SITE', 'NB PRÉSENTS', 'STATUT']],
+    body: sensiRows.length > 0 ? sensiRows : [['-', 'Aucune sensibilisation ce mois', '-', '-', '-']],
+    theme: 'striped',
+    headStyles: { fillColor: [212, 175, 55], textColor: [26, 26, 46], fontStyle: 'bold' },
+    styles: { fontSize: 8, cellPadding: 2.5 }
+  });
+
+  if (sensibilisations.length > 50) {
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'italic');
+    doc.setTextColor(100, 116, 139);
+    doc.text("Liste complète disponible sur la plateforme (50 premières entrées affichées).", 14, (doc as any).lastAutoTable.finalY + 6);
+  }
+
+  // ANNEXE B — Registre des audits terrain
+  doc.addPage();
+  doc.setFontSize(13);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("ANNEXE B — REGISTRE DES AUDITS TERRAIN", 14, 20);
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Audits terrain et visites réalisés en ${selectedMois} (${audits.length} entrée(s))`, 14, 25);
+  doc.line(14, 28, 196, 28);
+
+  const auditRows = audits.slice(0, 30).map((a: any) => [
+    a.date || '',
+    a.site || a.chantier || '',
+    a.secteur || a.type || 'Audit Terrain',
+    `${a.score != null ? a.score : 100}%`,
+    a.statut || 'VALIDE'
+  ]);
+
+  autoTable(doc, {
+    startY: 32,
+    head: [['DATE', 'SITE', 'SECTEUR', 'SCORE', 'STATUT']],
+    body: auditRows.length > 0 ? auditRows : [['-', 'Aucun audit ce mois', '-', '-', '-']],
+    theme: 'striped',
+    headStyles: { fillColor: [16, 185, 129], textColor: [255, 255, 255] },
+    styles: { fontSize: 8, cellPadding: 2.5 }
+  });
+
+  if (audits.length > 30) {
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'italic');
+    doc.setTextColor(100, 116, 139);
+    doc.text("Liste complète disponible sur la plateforme (30 premières entrées affichées).", 14, (doc as any).lastAutoTable.finalY + 6);
+  }
+
+  // ANNEXE C — Registre des anomalies et CAPA
+  doc.addPage();
+  doc.setFontSize(13);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("ANNEXE C — REGISTRE DES ANOMALIES ET CAPA", 14, 20);
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Anomalies et plans d'action associés pour ${selectedMois} (${anomalies.length} entrée(s))`, 14, 25);
+  doc.line(14, 28, 196, 28);
+
+  const anomalyRows = anomalies.slice(0, 30).map(an => {
+    const desc = an.description || '';
+    const descTrunc = desc.length > 60 ? desc.substring(0, 57) + '...' : desc;
+    return [
+      an.date || '',
+      an.site || '',
+      an.categorie || 'ANOMALIE',
+      descTrunc,
+      an.planActionId ? 'CAPA liée' : 'Pas de CAPA',
+      an.statut || 'EN_COURS'
+    ];
+  });
+
+  autoTable(doc, {
+    startY: 32,
+    head: [['DATE', 'SITE', 'TYPE', 'DESCRIPTION', 'PLAN D\'ACTION', 'STATUT']],
+    body: anomalyRows.length > 0 ? anomalyRows : [['-', 'Aucune anomalie ce mois', '-', '-', '-', '-']],
+    theme: 'striped',
+    headStyles: { fillColor: [239, 68, 68], textColor: [255, 255, 255] },
+    styles: { fontSize: 8, cellPadding: 2.5 },
+    columnStyles: {
+      3: { cellWidth: 55 }
+    }
+  });
+
+  if (anomalies.length > 30) {
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'italic');
+    doc.setTextColor(100, 116, 139);
+    doc.text("Liste complète disponible sur la plateforme (30 premières entrées affichées).", 14, (doc as any).lastAutoTable.finalY + 6);
+  }
+
+  // ANNEXE D — Indicateurs clés sur 6 mois
+  doc.addPage();
+  doc.setFontSize(13);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("ANNEXE D — INDICATEURS CLÉS SUR 6 MOIS", 14, 20);
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text("Historique comparatif des 6 derniers mois d'évaluation ISO", 14, 25);
+  doc.line(14, 28, 196, 28);
+
+  const historyRows = (scoresHistory && scoresHistory.length > 0 ? scoresHistory : [
+    { moisAnnee: selectedMois, iso45001: iso45001.pourcentage, iso14001: iso14001.pourcentage, iso9001: iso9001.pourcentage, statutGlobal: 'GOOD' }
+  ]).map(h => {
+    const scoreMoyen = Math.round(h.iso45001 * 0.5 + h.iso14001 * 0.3 + h.iso9001 * 0.2);
+    const trend = scoreMoyen >= 85 ? '↗ Conforme' : '→ En cours';
+    return [
+      h.moisAnnee,
+      `${h.iso45001}%`,
+      `${h.iso14001}%`,
+      `${h.iso9001}%`,
+      trend
+    ];
+  });
+
+  autoTable(doc, {
+    startY: 32,
+    head: [['MOIS', 'ISO 45001', 'ISO 14001', 'ISO 9001', 'TENDANCE']],
+    body: historyRows,
+    theme: 'grid',
+    headStyles: { fillColor: [26, 26, 46], textColor: [212, 175, 55], fontStyle: 'bold' },
+    styles: { fontSize: 8.5, cellPadding: 3 }
+  });
+
+  // -------------------------------------------------------------
+  // FOOTER & PAGE NUMBERS ON EVERY PAGE
+  // -------------------------------------------------------------
+  const pageCount = (doc as any).internal.getNumberOfPages();
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+
+    // Header bar on pages 2+
+    if (i > 1) {
+      doc.setFontSize(7.5);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(100, 116, 139);
+      doc.text("EXCELLENCE HSE · DOSSIER D'AUDIT CERTIFICATION ISO", 14, 10);
+      doc.setFont('helvetica', 'normal');
+      doc.text(`${siteLabel} · ${selectedMois}`, 196, 10, { align: 'right' });
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.3);
+      doc.line(14, 12, 196, 12);
+    }
+
+    // Footer on all pages
+    doc.setFontSize(7.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(100, 116, 139);
+    doc.text(`Excellence HSE · Dossier d'Audit ISO · ${dateStr}`, 14, 287);
+    doc.text(`Page ${i}/${pageCount}`, 196, 287, { align: 'right' });
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.3);
+    doc.line(14, 283, 196, 283);
+  }
+
+  // Save filename strictly matching rule: Excellence_HSE_Dossier_Audit_ISO_[SITE]_[MOIS].pdf
+  const cleanSiteName = site.replace(/[^a-zA-Z0-9_-]/g, '_');
+  const cleanMoisName = selectedMois.replace(/[^a-zA-Z0-9_-]/g, '_');
+  const fileName = `Excellence_HSE_Dossier_Audit_ISO_${cleanSiteName}_${cleanMoisName}.pdf`;
+
+  savePDFResiliently(doc, fileName);
 };

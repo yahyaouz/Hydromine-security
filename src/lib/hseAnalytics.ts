@@ -65,7 +65,7 @@ export function generateHseWeeklyReport(data: {
   const dialogues = data.dialogues || [];
   const sites = data.sites && data.sites.length > 0
     ? data.sites
-    : ['DRAA SFAR', 'BOU-AZZER', 'BLEIDA', 'GANNTOUR', 'YOUSSOUFIA'];
+    : ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'];
 
   const nbSaisiesAnalysees =
     audits.length +
@@ -159,7 +159,7 @@ export function generateHseWeeklyReport(data: {
     });
 
     Object.entries(byType).forEach(([typeAnomalie, list]) => {
-      if (list.length >= 3) {
+      if (list.length >= 2) {
         const preuves: HsePreuve[] = list.map(an => ({
           source: `Signalement anomalie (${typeAnomalie})`,
           observation: (an.description || an.titre || 'Anomalie non résolue').substring(0, 160),

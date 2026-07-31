@@ -33,6 +33,7 @@ import {
 import { db } from '../lib/db';
 import { generateMonthlyHSEReport } from '../lib/pdf';
 import { SafetyLeaderboard } from './SafetyLeaderboard';
+import bannerExcellence from '../assets/images/Banner excellence.jpg';
 
 interface PilotageDashboardProps {
   teslaMode?: boolean;
@@ -96,18 +97,27 @@ export function PilotageDashboard({ teslaMode = false }: PilotageDashboardProps)
   return (
     <div className="space-y-8 pb-20">
       {/* Dynamic Period Filter Bar */}
-      <div className={`p-5 rounded-[2rem] border backdrop-blur-md flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300 ${
-        teslaMode 
-          ? 'bg-zinc-950/40 border-zinc-850/45 text-white shadow-[0_8px_32px_rgba(0,0,0,0.37)]' 
-          : 'bg-white/70 border-slate-200/50 shadow-sm'
-      }`}>
+      <div 
+        className={`p-6 rounded-[2rem] border backdrop-blur-md flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300 relative overflow-hidden shadow-xl ${
+          teslaMode 
+            ? 'bg-zinc-950/80 border-zinc-850/45 text-white' 
+            : 'bg-slate-900/80 border-slate-700/50 text-white'
+        }`}
+        style={{
+          backgroundImage: `linear-gradient(to right, ${
+            teslaMode ? "rgba(7, 7, 9, 0.85), rgba(10, 10, 12, 0.90)" : "rgba(15, 23, 42, 0.82), rgba(30, 41, 59, 0.88)"
+          }), url(${bannerExcellence})`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }}
+      >
         <div className="flex items-center gap-3">
-          <div className={`p-2.5 rounded-xl transition-colors duration-500 ${teslaMode ? 'bg-[#e82127]/20 text-[#e82127]' : 'bg-slate-100 text-slate-800'}`}>
+          <div className="p-2.5 rounded-xl bg-[#e82127]/20 text-[#D4AF37] border border-[#D4AF37]/30">
             <Calendar className="w-4 h-4 font-bold" />
           </div>
           <div>
-            <h4 className={`text-[12px] font-black uppercase tracking-widest ${teslaMode ? 'text-white' : 'text-slate-900'}`}>Filtrage des Indicateurs HSE</h4>
-            <p className={`text-[10px] font-bold uppercase tracking-wider ${teslaMode ? 'text-zinc-400' : 'text-slate-500'}`}>Performance de la Mine sur le mois ou l'année isolée</p>
+            <h4 className="text-[12px] font-black uppercase tracking-widest text-white">Filtrage des Indicateurs HSE</h4>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-300">Performance de la Mine sur le mois ou l'année isolée</p>
           </div>
         </div>
 

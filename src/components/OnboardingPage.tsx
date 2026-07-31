@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { User, Briefcase, MapPin, Loader2, LogOut } from "lucide-react";
 import { motion } from "motion/react";
+import bannerExcellence from "../assets/images/Banner excellence.jpg";
 
 interface OnboardingPageProps {
   fbUser: any;
@@ -60,8 +61,15 @@ export function OnboardingPage({ fbUser, onComplete, onCancel }: OnboardingPageP
         <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-bl from-sky-500/10 to-transparent pointer-events-none rounded-bl-3xl" />
         
         {/* Header Segment with Logo */}
-        <div className="flex flex-col items-center text-center pb-8 border-b border-slate-100">
-          <div className="w-20 h-20 mb-4 select-none flex items-center justify-center p-1 bg-slate-50 rounded-2xl border border-slate-100/80">
+        <div 
+          className="flex flex-col items-center text-center -mx-8 -mt-8 md:-mx-10 md:-mt-10 p-8 pb-8 border-b border-slate-700/50 relative overflow-hidden text-white"
+          style={{
+            backgroundImage: `linear-gradient(to bottom, rgba(15, 23, 42, 0.85), rgba(30, 41, 59, 0.92)), url(${bannerExcellence})`,
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+          }}
+        >
+          <div className="w-20 h-20 mb-4 select-none flex items-center justify-center p-1 bg-white/90 backdrop-blur-sm rounded-2xl border border-white/20 shadow-lg">
             <img 
               src="/logo.png" 
               alt="Excellence Corporate Logo" 
@@ -69,12 +77,12 @@ export function OnboardingPage({ fbUser, onComplete, onCancel }: OnboardingPageP
             />
           </div>
           <h2 className="text-[14px] font-black uppercase tracking-widest text-[#E82127]">
-            HYDRO<span className="text-amber-500">MINES</span>
+            HYDRO<span className="text-amber-400">MINES</span>
           </h2>
-          <span className="text-[9px] uppercase tracking-[0.25em] font-mono text-slate-400 font-bold mt-1">
+          <span className="text-[9px] uppercase tracking-[0.25em] font-mono text-slate-200 font-bold mt-1">
             Finaliser votre inscription
           </span>
-          <p className="text-xs text-slate-500 mt-3 max-w-xs font-semibold">
+          <p className="text-xs text-slate-200 mt-3 max-w-xs font-semibold">
             Veuillez renseigner les informations de votre profil HSE pour soumettre votre demande d'habilitation.
           </p>
         </div>

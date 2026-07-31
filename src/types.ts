@@ -513,3 +513,28 @@ export interface HseWeeklyReport {
   dataInsuffisante: boolean;     // true si moins de 5 documents trouvés au total
 }
 
+export type ObligationFrequence = 'MENSUELLE' | 'TRIMESTRIELLE' | 'SEMESTRIELLE' | 'ANNUELLE';
+export type ObligationStatut = 'A_VENIR' | 'URGENT' | 'EN_RETARD' | 'REALISE';
+
+export interface IsoObligation {
+  id: string;
+  norme: string;           // "ISO 45001" / "ISO 14001" / "ISO 9001"
+  clause: string;          // "7.2" / "9.2" etc.
+  titre: string;
+  description: string;
+  frequence: ObligationFrequence;
+  moduleExcellence: string;  // Quel module génère la preuve
+  targetTab: string;         // Onglet à ouvrir au clic
+}
+
+export interface ObligationEcheance {
+  obligation: IsoObligation;
+  site: Site | 'TOUS';
+  statut: ObligationStatut;
+  prochainEcheance: string;   // ISO date
+  dernierRealise: string | null;  // ISO date ou null
+  joursRestants: number;          // Négatif si en retard
+  detail: string;                 // Ex: "2 audits réalisés sur 2 ce mois"
+}
+
+

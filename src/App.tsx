@@ -125,6 +125,7 @@ import {
   generateDailyAnomalyPDF,
   generateMonthlyHSEReport,
   generateLegalAuditPDF,
+  generateIsoAuditPdf,
 } from "./lib/pdf";
 import {
   Site,
@@ -165,6 +166,10 @@ import {
   IsoClauseScore,
   IsoScoreResult,
   HseWeeklyReport,
+  IsoObligation,
+  ObligationFrequence,
+  ObligationStatut,
+  ObligationEcheance,
 } from "./types";
 import { generateHseWeeklyReport } from "./lib/hseAnalytics";
 import { LAWS_DATA } from "./constants/laws";
@@ -182,6 +187,7 @@ import { MonthlyReportsModule } from "./components/MonthlyReportsModule";
 import { OnboardingPage } from "./components/OnboardingPage";
 import { PendingApprovalPage } from "./components/PendingApprovalPage";
 import arrierePlan from "./assets/images/arriere_plan.webp";
+import bannerExcellence from "./assets/images/Banner excellence.jpg";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 const THEMES = [
@@ -1248,11 +1254,18 @@ export default function App() {
         className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${sidebarOpen ? "lg:pl-64" : "lg:pl-20 pl-0"}`}
       >
         <header
-          className={`dashboard-header h-24 backdrop-blur-md border-b flex items-center justify-between px-8 sticky top-0 z-40 transition-all duration-500 ${
+          className={`dashboard-header h-24 backdrop-blur-md border-b flex items-center justify-between px-8 sticky top-0 z-40 transition-all duration-500 overflow-hidden relative ${
             teslaMode
-              ? "bg-zinc-950/20 border-zinc-900/30 text-white"
-              : "bg-white/20 border-slate-200/30 text-slate-900"
+              ? "bg-zinc-950/80 border-zinc-900/30 text-white"
+              : "bg-slate-900/80 border-slate-200/30 text-white"
           }`}
+          style={{
+            backgroundImage: `linear-gradient(to right, ${
+              teslaMode ? "rgba(7, 7, 9, 0.85), rgba(10, 10, 12, 0.90)" : "rgba(15, 23, 42, 0.82), rgba(30, 41, 59, 0.88)"
+            }), url(${bannerExcellence})`,
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+          }}
         >
           <div className="flex items-center gap-6">
             {!sidebarOpen ? (
@@ -1319,28 +1332,7 @@ export default function App() {
               </div>
             )}
 
-            <h2
-              className={`text-sm font-black uppercase tracking-tighter italic border-l pl-6 ml-2 hidden xl:block transition-all duration-500 ${
-                teslaMode
-                  ? "text-white border-zinc-800"
-                  : "text-slate-900 border-slate-100"
-              }`}
-            >
-              {activeTab === "home" && "ESPACE HSE - PILOTAGE DE DIRECTION"}
-              {activeTab === "monthly-reports" && "Présentations"}
-              {activeTab === "meeting" && "Dialogues de sécurité"}
-              {activeTab === "audit" && "HSE Audits"}
-              {(activeTab === "field-hub" ||
-                ["anomaly", "event", "capa", "vgp", "warnings"].includes(
-                  activeTab,
-                )) &&
-                "Registre Terrain"}
-              {activeTab === "workforce" && "Effectifs"}
-              {activeTab === "settings" && "Paramètres"}
-              {activeTab === "laws" && "Référentiel Légal"}
-              {activeTab === "safety-culture" && "Safety Academy"}
-              {activeTab === "iso" && "Certification ISO 45001 • 14001 • 9001"}
-            </h2>
+
           </div>
 
           <div className="flex items-center gap-4">
@@ -1660,7 +1652,7 @@ export default function App() {
             )}
             {activeTab === "laws" && <LawModule />}
             {activeTab === "safety-culture" && <SafetyCultureModule />}
-            {activeTab === "iso" && <CertificationIsoModule onNavigate={(tab) => setActiveTab(tab)} />}
+            {activeTab === "iso" && <CertificationIsoModule onNavigate={(tab) => setActiveTab(tab)} teslaMode={teslaMode} />}
 
           </AnimatePresence>
         </section>
@@ -18605,11 +18597,13 @@ function CircularGauge({
   status,
   size = 160,
   label,
+  teslaMode = false,
 }: {
   score: number;
   status: IsoScoreStatus;
   size?: number;
   label?: string;
+  teslaMode?: boolean;
 }) {
   const strokeWidth = 10;
   const radius = (size - strokeWidth) / 2;
@@ -18625,7 +18619,7 @@ function CircularGauge({
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke="#334155"
+          stroke={teslaMode ? "#334155" : "#e2e8f0"}
           strokeWidth={strokeWidth}
           fill="transparent"
         />
@@ -18643,16 +18637,99 @@ function CircularGauge({
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-4xl font-black text-white tracking-tighter">{score}</span>
-        <span className="text-xs text-slate-400 font-bold">/100</span>
+        <span className={`text-4xl font-black tracking-tighter ${teslaMode ? "text-white" : "text-slate-900"}`}>{score}</span>
+        <span className={`text-xs font-bold ${teslaMode ? "text-slate-400" : "text-gray-400"}`}>/100</span>
       </div>
-      {label && <p className="text-[10px] font-black uppercase text-slate-400 mt-2">{label}</p>}
+      {label && <p className={`text-[10px] font-black uppercase mt-2 ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>{label}</p>}
     </div>
   );
 }
 
-function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => void }) {
-  const [activeSubTab, setActiveSubTab] = useState<'groupe' | 'chantier' | 'historique' | 'analyse'>('groupe');
+const ISO_OBLIGATIONS: IsoObligation[] = [
+  {
+    id: 'sensi-mensuelle',
+    norme: 'ISO 45001',
+    clause: '7.2',
+    titre: 'Sensibilisations HSE',
+    description: 'Minimum 4 sensibilisations par chantier par mois',
+    frequence: 'MENSUELLE',
+    moduleExcellence: 'Culture & Formations',
+    targetTab: 'safety-culture'
+  },
+  {
+    id: 'audit-mensuel',
+    norme: 'ISO 45001',
+    clause: '9.2',
+    titre: 'Audit terrain interne',
+    description: 'Minimum 2 audits terrain par chantier par mois',
+    frequence: 'MENSUELLE',
+    moduleExcellence: 'Audits HSE',
+    targetTab: 'audits'
+  },
+  {
+    id: 'dialogue-mensuel',
+    norme: 'ISO 45001',
+    clause: '7.4',
+    titre: 'Dialogues de sécurité',
+    description: 'Minimum 8 dialogues par chantier par mois',
+    frequence: 'MENSUELLE',
+    moduleExcellence: 'Dialogues Sécurité',
+    targetTab: 'dialogues'
+  },
+  {
+    id: 'kpis-mensuels',
+    norme: 'ISO 45001',
+    clause: '9.1',
+    titre: 'Saisie des KPIs sécurité',
+    description: 'Heures travaillées et indicateurs TF1/TG à saisir chaque mois',
+    frequence: 'MENSUELLE',
+    moduleExcellence: 'Pilotage Stratégique',
+    targetTab: 'home'
+  },
+  {
+    id: 'releve-env-mensuel',
+    norme: 'ISO 14001',
+    clause: '9.1',
+    titre: 'Relevés environnementaux',
+    description: 'Minimum 4 relevés environnementaux par chantier par mois',
+    frequence: 'MENSUELLE',
+    moduleExcellence: 'Environnement',
+    targetTab: 'field-records'
+  },
+  {
+    id: 'capa-suivi',
+    norme: 'ISO 45001',
+    clause: '8.1',
+    titre: 'Clôture des plans d\'action',
+    description: 'Les CAPA priorité HAUTE doivent être fermées sous 15 jours',
+    frequence: 'MENSUELLE',
+    moduleExcellence: 'Plans d\'Actions',
+    targetTab: 'field-records'
+  },
+  {
+    id: 'revue-direction',
+    norme: 'ISO 45001',
+    clause: '9.3',
+    titre: 'Revue de direction',
+    description: 'Revue de direction ISO formalisée annuellement minimum',
+    frequence: 'ANNUELLE',
+    moduleExcellence: 'Présentations Mensuelles',
+    targetTab: 'presentations'
+  },
+  {
+    id: 'reevaluation-risques',
+    norme: 'ISO 45001',
+    clause: '6.1',
+    titre: 'Réévaluation des risques',
+    description: 'Réévaluation annuelle des risques par chantier',
+    frequence: 'ANNUELLE',
+    moduleExcellence: 'Audits HSE',
+    targetTab: 'audits'
+  }
+];
+
+function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNavigate: (tab: string) => void; teslaMode?: boolean }) {
+  const [activeSubTab, setActiveSubTab] = useState<'groupe' | 'chantier' | 'historique' | 'analyse' | 'planning'>('groupe');
   const [selectedMois, setSelectedMois] = useState<string>(() => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -18684,6 +18761,252 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
 
   const [hseReport, setHseReport] = useState<HseWeeklyReport | null>(null);
   const [reportLoading, setReportLoading] = useState(false);
+
+  const [planningSite, setPlanningSite] = useState<Site | 'TOUS'>('TOUS');
+  const [planningEcheances, setPlanningEcheances] = useState<ObligationEcheance[]>([]);
+  const [pdfLoading, setPdfLoading] = useState(false);
+
+  async function generateAuditPdf() {
+    setPdfLoading(true);
+    try {
+      let currentScores = scoresGroupe;
+      if (!currentScores) {
+        currentScores = await db.calculateAllIsoScores('TOUS', selectedMois);
+        setScoresGroupe(currentScores);
+      }
+
+      if (!currentScores) {
+        alert("Calculez d'abord les scores ISO avant de générer le dossier.");
+        return;
+      }
+
+      await generateIsoAuditPdf({
+        site: 'TOUS',
+        selectedMois,
+        scoresGroupe: currentScores,
+        scoresHistory
+      });
+    } catch (error) {
+      console.error("Erreur lors de la génération du PDF d'audit ISO:", error);
+    } finally {
+      setPdfLoading(false);
+    }
+  }
+
+  const computeObligationEcheances = useCallback((site: Site | 'TOUS'): ObligationEcheance[] => {
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = `${currentYear}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const dayOfMonth = now.getDate();
+    const lastDayOfMonthDate = new Date(currentYear, now.getMonth() + 1, 0);
+    const totalDaysInMonth = lastDayOfMonthDate.getDate();
+    const lastDayOfMonthStr = lastDayOfMonthDate.toISOString().split('T')[0];
+    const endOfYearStr = `${currentYear}-12-31`;
+
+    const daysRemainingInMonth = Math.ceil((lastDayOfMonthDate.getTime() - now.getTime()) / (1000 * 3600 * 24));
+
+    const allSites: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
+    const numSites = site === 'TOUS' ? allSites.length : 1;
+
+    const sensibilisations = db.getSensibilisations();
+    const audits = db.getAudits();
+    const dialogues = (db as any).getDialogues ? (db as any).getDialogues() : [];
+    const statsHeures = db.getStatsHeures();
+    const envRecords = db.getEnvMonitoring();
+    const planActions = db.getPlanActions();
+
+    const matchesSite = (itemSite?: string, itemChantier?: string) => {
+      if (site === 'TOUS') return true;
+      const s = itemSite || itemChantier;
+      return s === site;
+    };
+
+    const inCurrentMonth = (dateStr?: string) => {
+      if (!dateStr) return false;
+      return dateStr.startsWith(currentMonth);
+    };
+
+    const inCurrentYear = (dateStr?: string) => {
+      if (!dateStr) return false;
+      return dateStr.startsWith(String(currentYear));
+    };
+
+    const results: ObligationEcheance[] = [];
+
+    for (const ob of ISO_OBLIGATIONS) {
+      let statut: ObligationStatut = 'A_VENIR';
+      let dernierRealise: string | null = null;
+      let detail = '';
+      let prochainEcheance = lastDayOfMonthStr;
+      let joursRestants = daysRemainingInMonth;
+
+      if (ob.id === 'sensi-mensuelle') {
+        const target = 4 * numSites;
+        const count = sensibilisations.filter((s: any) => matchesSite(s.site, s.chantier) && inCurrentMonth(s.date) && s.statut === 'FAIT').length;
+        const dates = sensibilisations.filter((s: any) => matchesSite(s.site, s.chantier) && s.statut === 'FAIT').map(s => s.date).sort();
+        dernierRealise = dates.length > 0 ? dates[dates.length - 1] : null;
+
+        detail = `${count} sensibilisation(s) réalisée(s) sur ${target} attendue(s) ce mois`;
+        if (count >= target) {
+          statut = 'REALISE';
+        } else if (dayOfMonth >= totalDaysInMonth) {
+          statut = 'EN_RETARD';
+        } else if (dayOfMonth >= 20 || ((count / target) < 0.5 && dayOfMonth > 15)) {
+          statut = 'URGENT';
+        } else {
+          statut = 'A_VENIR';
+        }
+      } else if (ob.id === 'audit-mensuel') {
+        const target = 2 * numSites;
+        const count = audits.filter(a => matchesSite(a.site, a.chantier) && inCurrentMonth(a.date)).length;
+        const dates = audits.filter(a => matchesSite(a.site, a.chantier)).map(a => a.date).sort();
+        dernierRealise = dates.length > 0 ? dates[dates.length - 1] : null;
+
+        detail = `${count} audit(s) réalisé(s) sur ${target} attendu(s) ce mois`;
+        if (count >= target) {
+          statut = 'REALISE';
+        } else if (dayOfMonth >= totalDaysInMonth) {
+          statut = 'EN_RETARD';
+        } else if (dayOfMonth >= 20) {
+          statut = 'URGENT';
+        } else {
+          statut = 'A_VENIR';
+        }
+      } else if (ob.id === 'dialogue-mensuel') {
+        const target = 8 * numSites;
+        const count = dialogues.filter((d: any) => matchesSite(d.site, d.chantier) && inCurrentMonth(d.date)).length;
+        const dates = dialogues.filter((d: any) => matchesSite(d.site, d.chantier)).map((d: any) => d.date).sort();
+        dernierRealise = dates.length > 0 ? dates[dates.length - 1] : null;
+
+        detail = `${count} dialogue(s) réalisé(s) sur ${target} attendu(s) ce mois`;
+        if (count >= target) {
+          statut = 'REALISE';
+        } else if (dayOfMonth >= totalDaysInMonth) {
+          statut = 'EN_RETARD';
+        } else if (dayOfMonth >= 20) {
+          statut = 'URGENT';
+        } else {
+          statut = 'A_VENIR';
+        }
+      } else if (ob.id === 'kpis-mensuels') {
+        const target = numSites;
+        const count = statsHeures.filter(h => matchesSite(h.site) && h.periode === currentMonth).length;
+        const dates = statsHeures.filter(h => matchesSite(h.site)).map(h => h.periode).sort();
+        dernierRealise = dates.length > 0 ? dates[dates.length - 1] : null;
+
+        detail = `${count} site(s) avec KPIs saisis sur ${target} attendu(s) ce mois`;
+        if (count >= target) {
+          statut = 'REALISE';
+        } else if (dayOfMonth >= totalDaysInMonth) {
+          statut = 'EN_RETARD';
+        } else if (dayOfMonth >= 20) {
+          statut = 'URGENT';
+        } else {
+          statut = 'A_VENIR';
+        }
+      } else if (ob.id === 'releve-env-mensuel') {
+        const target = 4 * numSites;
+        const count = envRecords.filter(e => matchesSite(e.site) && inCurrentMonth(e.date)).length;
+        const dates = envRecords.filter(e => matchesSite(e.site)).map(e => e.date).sort();
+        dernierRealise = dates.length > 0 ? dates[dates.length - 1] : null;
+
+        detail = `${count} relevé(s) environnemental(aux) réalisé(s) sur ${target} attendu(s) ce mois`;
+        if (count >= target) {
+          statut = 'REALISE';
+        } else if (dayOfMonth >= totalDaysInMonth) {
+          statut = 'EN_RETARD';
+        } else if (dayOfMonth >= 20) {
+          statut = 'URGENT';
+        } else {
+          statut = 'A_VENIR';
+        }
+      } else if (ob.id === 'capa-suivi') {
+        const highCapa = planActions.filter((p: any) => matchesSite(p.site, p.chantier) && (p.priorite === 'HAUTE' || p.priorite === 'CRITIQUE' || p.originType === 'AUDIT' || p.originType === 'INCIDENT'));
+        const overdueHighCapa = highCapa.filter((p: any) => p.statut !== 'TERMINE' && (p.dateEcheance || p.delai) && new Date(p.dateEcheance || p.delai) < now);
+        const closedHighCapa = highCapa.filter((p: any) => p.statut === 'TERMINE');
+
+        const dates = closedHighCapa.map((p: any) => p.createdAt || p.clotureDate || p.delai).filter(Boolean).sort();
+        dernierRealise = dates.length > 0 ? dates[dates.length - 1] : null;
+
+        if (overdueHighCapa.length > 0) {
+          statut = 'EN_RETARD';
+          detail = `${overdueHighCapa.length} action(s) CAPA priorité Haute en retard de clôture`;
+        } else if (highCapa.length > 0 && closedHighCapa.length < highCapa.length) {
+          statut = 'URGENT';
+          detail = `${highCapa.length - closedHighCapa.length} action(s) CAPA Haute en cours`;
+        } else {
+          statut = 'REALISE';
+          detail = `Toutes les actions CAPA priorité Haute sont clôturées`;
+        }
+      } else if (ob.id === 'revue-direction') {
+        prochainEcheance = endOfYearStr;
+        const endOfYearDate = new Date(currentYear, 11, 31);
+        joursRestants = Math.ceil((endOfYearDate.getTime() - now.getTime()) / (1000 * 3600 * 24));
+
+        const yearlyAudits = audits.filter((a: any) => matchesSite(a.site, a.chantier) && inCurrentYear(a.date) && (a.titre?.toLowerCase().includes('revue') || a.type?.toLowerCase().includes('direction') || a.objetVisite?.toLowerCase().includes('revue')));
+        dernierRealise = yearlyAudits.length > 0 ? yearlyAudits[0].date : null;
+
+        if (yearlyAudits.length > 0) {
+          statut = 'REALISE';
+          detail = `Revue de direction formalisée pour ${currentYear}`;
+        } else if (now.getMonth() === 11) {
+          statut = 'URGENT';
+          detail = `Revue de direction non enregistrée pour ${currentYear}`;
+        } else {
+          statut = 'A_VENIR';
+          detail = `Obligation annuelle à réaliser avant le 31/12/${currentYear}`;
+        }
+      } else if (ob.id === 'reevaluation-risques') {
+        prochainEcheance = endOfYearStr;
+        const endOfYearDate = new Date(currentYear, 11, 31);
+        joursRestants = Math.ceil((endOfYearDate.getTime() - now.getTime()) / (1000 * 3600 * 24));
+
+        const target = numSites;
+        const yearlyRiskAudits = audits.filter(a => matchesSite(a.site, a.chantier) && inCurrentYear(a.date));
+        const dates = yearlyRiskAudits.map(a => a.date).sort();
+        dernierRealise = dates.length > 0 ? dates[dates.length - 1] : null;
+
+        if (yearlyRiskAudits.length >= target) {
+          statut = 'REALISE';
+          detail = `Réévaluation des risques effectuée sur tous les sites pour ${currentYear}`;
+        } else if (now.getMonth() === 11) {
+          statut = 'URGENT';
+          detail = `${yearlyRiskAudits.length}/${target} réévaluation(s) effectuée(s) pour ${currentYear}`;
+        } else {
+          statut = 'A_VENIR';
+          detail = `${yearlyRiskAudits.length}/${target} réévaluation(s) effectuée(s) pour ${currentYear}`;
+        }
+      }
+
+      results.push({
+        obligation: ob,
+        site,
+        statut,
+        prochainEcheance,
+        dernierRealise,
+        joursRestants,
+        detail
+      });
+    }
+
+    const orderMap: Record<ObligationStatut, number> = {
+      EN_RETARD: 1,
+      URGENT: 2,
+      A_VENIR: 3,
+      REALISE: 4
+    };
+
+    results.sort((a, b) => orderMap[a.statut] - orderMap[b.statut]);
+
+    return results;
+  }, []);
+
+  useEffect(() => {
+    if (activeSubTab === 'planning') {
+      const ech = computeObligationEcheances(planningSite);
+      setPlanningEcheances(ech);
+    }
+  }, [activeSubTab, planningSite, computeObligationEcheances]);
 
   const loadHseReport = useCallback(async () => {
     setReportLoading(true);
@@ -18909,17 +19232,21 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
   return (
     <div className="space-y-8 pb-12">
       {/* Header & Subtabs */}
-      <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl flex flex-col md:flex-row justify-between items-center gap-6">
+      <div className={`p-6 rounded-[2.5rem] border backdrop-blur-md shadow-xl flex flex-col md:flex-row justify-between items-center gap-6 ${
+        teslaMode
+          ? "bg-slate-800/50 border-slate-700/50"
+          : "bg-white border-gray-100/80 shadow-sm"
+      }`}>
         <div>
           <div className="flex items-center gap-3">
             <div className="p-3 bg-[#D4AF37]/10 text-[#D4AF37] border border-[#D4AF37]/30 rounded-2xl">
               <Award className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="text-2xl font-black text-white tracking-tighter uppercase italic">
+              <h2 className={`text-2xl font-black tracking-tighter uppercase italic ${teslaMode ? "text-white" : "text-slate-900"}`}>
                 MOTEUR DE CERTIFICATION <span className="text-[#D4AF37]">ISO</span>
               </h2>
-              <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mt-0.5">
+              <p className={`text-[10px] font-black uppercase tracking-widest mt-0.5 ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>
                 Auditabilité Continue • ISO 45001 • ISO 14001 • ISO 9001
               </p>
             </div>
@@ -18927,13 +19254,15 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
         </div>
 
         {/* Navigation Sub-Tabs */}
-        <div className="flex bg-slate-900/80 p-1.5 rounded-2xl border border-slate-700/60 w-full md:w-auto">
+        <div className={`flex p-1.5 rounded-2xl border w-full md:w-auto ${
+          teslaMode ? "bg-slate-900/80 border-slate-700/60" : "bg-gray-100 border-gray-200"
+        }`}>
           <button
             onClick={() => setActiveSubTab('groupe')}
             className={`flex-1 md:flex-none px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer ${
               activeSubTab === 'groupe'
                 ? "bg-gradient-to-r from-[#B8960C] to-[#D4AF37] text-slate-950 shadow-lg shadow-[#D4AF37]/20 font-black"
-                : "text-slate-400 hover:text-white"
+                : teslaMode ? "text-slate-400 hover:text-white" : "text-gray-600 hover:text-slate-900"
             }`}
           >
             VUE GROUPE
@@ -18943,7 +19272,7 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
             className={`flex-1 md:flex-none px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer ${
               activeSubTab === 'chantier'
                 ? "bg-gradient-to-r from-[#B8960C] to-[#D4AF37] text-slate-950 shadow-lg shadow-[#D4AF37]/20 font-black"
-                : "text-slate-400 hover:text-white"
+                : teslaMode ? "text-slate-400 hover:text-white" : "text-gray-600 hover:text-slate-900"
             }`}
           >
             PAR CHANTIER
@@ -18953,7 +19282,7 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
             className={`flex-1 md:flex-none px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer ${
               activeSubTab === 'historique'
                 ? "bg-gradient-to-r from-[#B8960C] to-[#D4AF37] text-slate-950 shadow-lg shadow-[#D4AF37]/20 font-black"
-                : "text-slate-400 hover:text-white"
+                : teslaMode ? "text-slate-400 hover:text-white" : "text-gray-600 hover:text-slate-900"
             }`}
           >
             HISTORIQUE
@@ -18963,11 +19292,22 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
             className={`flex-1 md:flex-none px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer flex items-center justify-center gap-2 ${
               activeSubTab === 'analyse'
                 ? "bg-gradient-to-r from-[#B8960C] to-[#D4AF37] text-slate-950 shadow-lg shadow-[#D4AF37]/20 font-black"
-                : "text-slate-400 hover:text-white"
+                : teslaMode ? "text-slate-400 hover:text-white" : "text-gray-600 hover:text-slate-900"
             }`}
           >
             <Activity className="w-4 h-4" />
             ANALYSE HSE
+          </button>
+          <button
+            onClick={() => setActiveSubTab('planning')}
+            className={`flex-1 md:flex-none px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer flex items-center justify-center gap-2 ${
+              activeSubTab === 'planning'
+                ? "bg-gradient-to-r from-[#B8960C] to-[#D4AF37] text-slate-950 shadow-lg shadow-[#D4AF37]/20 font-black"
+                : teslaMode ? "text-slate-400 hover:text-white" : "text-gray-600 hover:text-slate-900"
+            }`}
+          >
+            <Calendar className="w-4 h-4" />
+            PLANNING
           </button>
         </div>
       </div>
@@ -18976,11 +19316,15 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
       {activeSubTab === 'groupe' && (
         <div className="space-y-8">
           {/* SECTION A — Sélecteur de mois */}
-          <div className="bg-slate-800/40 p-4 rounded-3xl border border-slate-700/50 flex items-center justify-between">
+          <div className={`p-4 rounded-3xl border flex items-center justify-between ${
+            teslaMode ? "bg-slate-800/40 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
+          }`}>
             <div className="flex items-center gap-3">
               <button
                 onClick={() => changeMonth(-1)}
-                className="p-2.5 rounded-xl bg-slate-700/50 text-slate-200 hover:bg-slate-600 transition-all cursor-pointer"
+                className={`p-2.5 rounded-xl transition-all cursor-pointer ${
+                  teslaMode ? "bg-slate-700/50 text-slate-200 hover:bg-slate-600" : "bg-gray-100 text-slate-700 hover:bg-gray-200"
+                }`}
                 title="Mois précédent"
               >
                 <ChevronLeft className="w-5 h-5" />
@@ -18989,13 +19333,15 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
                 <span className="text-[10px] font-black uppercase text-[#D4AF37] tracking-widest block">
                   PERIODE D'AUDIT
                 </span>
-                <span className="text-lg font-black text-white tracking-wider">
+                <span className={`text-lg font-black tracking-wider ${teslaMode ? "text-white" : "text-slate-900"}`}>
                   {monthDisplayLabel}
                 </span>
               </div>
               <button
                 onClick={() => changeMonth(1)}
-                className="p-2.5 rounded-xl bg-slate-700/50 text-slate-200 hover:bg-slate-600 transition-all cursor-pointer"
+                className={`p-2.5 rounded-xl transition-all cursor-pointer ${
+                  teslaMode ? "bg-slate-700/50 text-slate-200 hover:bg-slate-600" : "bg-gray-100 text-slate-700 hover:bg-gray-200"
+                }`}
                 title="Mois suivant"
               >
                 <ChevronRight className="w-5 h-5" />
@@ -19007,7 +19353,11 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
                 const now = new Date();
                 setSelectedMois(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`);
               }}
-              className="text-[9px] font-black uppercase tracking-widest px-4 py-2 bg-slate-700/40 hover:bg-slate-700 text-slate-300 rounded-xl border border-slate-600/40 transition-all cursor-pointer"
+              className={`text-[9px] font-black uppercase tracking-widest px-4 py-2 rounded-xl border transition-all cursor-pointer ${
+                teslaMode
+                  ? "bg-slate-700/40 hover:bg-slate-700 text-slate-300 border-slate-600/40"
+                  : "bg-gray-100 hover:bg-gray-200 text-slate-700 border-gray-200"
+              }`}
             >
               Mois Courant
             </button>
@@ -19017,10 +19367,12 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
           {loading ? (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {[1, 2, 3].map(i => (
-                <div key={i} className="bg-slate-800/40 p-8 rounded-[2.5rem] border border-slate-700/50 animate-pulse space-y-4 flex flex-col items-center">
-                  <div className="h-4 w-32 bg-slate-700 rounded-full" />
-                  <div className="w-36 h-36 rounded-full border-8 border-slate-700 my-4" />
-                  <div className="h-6 w-24 bg-slate-700 rounded-full" />
+                <div key={i} className={`p-8 rounded-[2.5rem] border animate-pulse space-y-4 flex flex-col items-center ${
+                  teslaMode ? "bg-slate-800/40 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
+                }`}>
+                  <div className={`h-4 w-32 rounded-full ${teslaMode ? "bg-slate-700" : "bg-gray-200"}`} />
+                  <div className={`w-36 h-36 rounded-full border-8 my-4 ${teslaMode ? "border-slate-700" : "border-gray-200"}`} />
+                  <div className={`h-6 w-24 rounded-full ${teslaMode ? "bg-slate-700" : "bg-gray-200"}`} />
                 </div>
               ))}
             </div>
@@ -19029,12 +19381,16 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
               {/* SECTION B — 3 Jauges ISO */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* ISO 45001 */}
-                <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl flex flex-col items-center text-center justify-between hover:border-[#D4AF37]/50 transition-all group">
+                <div className={`p-6 rounded-[2.5rem] border backdrop-blur-md shadow-xl flex flex-col items-center text-center justify-between transition-all group ${
+                  teslaMode
+                    ? "bg-slate-800/50 border-slate-700/50 hover:border-[#D4AF37]/50"
+                    : "bg-white border-gray-100/80 hover:border-[#D4AF37]/50 shadow-sm"
+                }`}>
                   <div>
                     <span className="px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest bg-[#D4AF37]/10 text-[#D4AF37] border border-[#D4AF37]/30">
                       ISO 45001:2018
                     </span>
-                    <h3 className="text-base font-black text-white uppercase tracking-wider mt-3">
+                    <h3 className={`text-base font-black uppercase tracking-wider mt-3 ${teslaMode ? "text-white" : "text-slate-900"}`}>
                       SANTÉ & SÉCURITÉ AU TRAVAIL
                     </h3>
                   </div>
@@ -19043,6 +19399,7 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
                     score={scoresGroupe.iso45001.pourcentage}
                     status={scoresGroupe.iso45001.status}
                     label="Score Conformité"
+                    teslaMode={teslaMode}
                   />
 
                   <div className="w-full space-y-4">
@@ -19059,7 +19416,11 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
 
                     <button
                       onClick={() => setActiveSubTab('chantier')}
-                      className="w-full py-3 bg-slate-900/80 hover:bg-slate-900 text-slate-300 hover:text-white rounded-2xl text-[10px] font-black uppercase tracking-widest border border-slate-700/60 transition-all cursor-pointer flex items-center justify-center gap-2 group-hover:border-[#D4AF37]/40"
+                      className={`w-full py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest border transition-all cursor-pointer flex items-center justify-center gap-2 group-hover:border-[#D4AF37]/40 ${
+                        teslaMode
+                          ? "bg-slate-900/80 hover:bg-slate-900 text-slate-300 hover:text-white border-slate-700/60"
+                          : "bg-gray-50 hover:bg-gray-100 text-slate-700 border-gray-200"
+                      }`}
                     >
                       Détail par Clause <ArrowRight className="w-3.5 h-3.5" />
                     </button>
@@ -19067,12 +19428,16 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
                 </div>
 
                 {/* ISO 14001 */}
-                <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl flex flex-col items-center text-center justify-between hover:border-emerald-500/50 transition-all group">
+                <div className={`p-6 rounded-[2.5rem] border backdrop-blur-md shadow-xl flex flex-col items-center text-center justify-between transition-all group ${
+                  teslaMode
+                    ? "bg-slate-800/50 border-slate-700/50 hover:border-emerald-500/50"
+                    : "bg-white border-gray-100/80 hover:border-emerald-500/50 shadow-sm"
+                }`}>
                   <div>
                     <span className="px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
                       ISO 14001:2015
                     </span>
-                    <h3 className="text-base font-black text-white uppercase tracking-wider mt-3">
+                    <h3 className={`text-base font-black uppercase tracking-wider mt-3 ${teslaMode ? "text-white" : "text-slate-900"}`}>
                       MANAGEMENT ENVIRONNEMENTAL
                     </h3>
                   </div>
@@ -19081,6 +19446,7 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
                     score={scoresGroupe.iso14001.pourcentage}
                     status={scoresGroupe.iso14001.status}
                     label="Score Conformité"
+                    teslaMode={teslaMode}
                   />
 
                   <div className="w-full space-y-4">
@@ -19097,7 +19463,11 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
 
                     <button
                       onClick={() => setActiveSubTab('chantier')}
-                      className="w-full py-3 bg-slate-900/80 hover:bg-slate-900 text-slate-300 hover:text-white rounded-2xl text-[10px] font-black uppercase tracking-widest border border-slate-700/60 transition-all cursor-pointer flex items-center justify-center gap-2 group-hover:border-emerald-500/40"
+                      className={`w-full py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest border transition-all cursor-pointer flex items-center justify-center gap-2 group-hover:border-emerald-500/40 ${
+                        teslaMode
+                          ? "bg-slate-900/80 hover:bg-slate-900 text-slate-300 hover:text-white border-slate-700/60"
+                          : "bg-gray-50 hover:bg-gray-100 text-slate-700 border-gray-200"
+                      }`}
                     >
                       Détail par Clause <ArrowRight className="w-3.5 h-3.5" />
                     </button>
@@ -19105,12 +19475,16 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
                 </div>
 
                 {/* ISO 9001 */}
-                <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl flex flex-col items-center text-center justify-between hover:border-blue-500/50 transition-all group">
+                <div className={`p-6 rounded-[2.5rem] border backdrop-blur-md shadow-xl flex flex-col items-center text-center justify-between transition-all group ${
+                  teslaMode
+                    ? "bg-slate-800/50 border-slate-700/50 hover:border-blue-500/50"
+                    : "bg-white border-gray-100/80 hover:border-blue-500/50 shadow-sm"
+                }`}>
                   <div>
                     <span className="px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest bg-blue-500/10 text-blue-400 border border-blue-500/30">
                       ISO 9001:2015
                     </span>
-                    <h3 className="text-base font-black text-white uppercase tracking-wider mt-3">
+                    <h3 className={`text-base font-black uppercase tracking-wider mt-3 ${teslaMode ? "text-white" : "text-slate-900"}`}>
                       MANAGEMENT DE LA QUALITÉ
                     </h3>
                   </div>
@@ -19119,6 +19493,7 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
                     score={scoresGroupe.iso9001.pourcentage}
                     status={scoresGroupe.iso9001.status}
                     label="Score Conformité"
+                    teslaMode={teslaMode}
                   />
 
                   <div className="w-full space-y-4">
@@ -19135,7 +19510,11 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
 
                     <button
                       onClick={() => setActiveSubTab('chantier')}
-                      className="w-full py-3 bg-slate-900/80 hover:bg-slate-900 text-slate-300 hover:text-white rounded-2xl text-[10px] font-black uppercase tracking-widest border border-slate-700/60 transition-all cursor-pointer flex items-center justify-center gap-2 group-hover:border-blue-500/40"
+                      className={`w-full py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest border transition-all cursor-pointer flex items-center justify-center gap-2 group-hover:border-blue-500/40 ${
+                        teslaMode
+                          ? "bg-slate-900/80 hover:bg-slate-900 text-slate-300 hover:text-white border-slate-700/60"
+                          : "bg-gray-50 hover:bg-gray-100 text-slate-700 border-gray-200"
+                      }`}
                     >
                       Détail par Clause <ArrowRight className="w-3.5 h-3.5" />
                     </button>
@@ -19144,12 +19523,14 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
               </div>
 
               {/* SECTION C — Tableau comparatif 5 chantiers */}
-              <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl space-y-4">
+              <div className={`p-6 rounded-[2.5rem] border backdrop-blur-md shadow-xl space-y-4 ${
+                teslaMode ? "bg-slate-800/50 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
+              }`}>
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
                     <BarChart3 className="w-4 h-4" /> TABLEAU COMPARATIF DES CHANTIERS
                   </h3>
-                  <span className="text-[10px] font-bold text-slate-400">
+                  <span className={`text-[10px] font-bold ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>
                     Calculé sur les données de {monthDisplayLabel}
                   </span>
                 </div>
@@ -19157,7 +19538,9 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse min-w-[650px]">
                     <thead>
-                      <tr className="border-b border-slate-700/60 text-[9px] font-black uppercase tracking-widest text-slate-400">
+                      <tr className={`border-b text-[9px] font-black uppercase tracking-widest ${
+                        teslaMode ? "border-slate-700/60 text-slate-400" : "border-gray-200 text-gray-500"
+                      }`}>
                         <th className="py-3 px-4">CHANTIER</th>
                         <th className="py-3 px-4 text-center">ISO 45001</th>
                         <th className="py-3 px-4 text-center">ISO 14001</th>
@@ -19165,7 +19548,9 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
                         <th className="py-3 px-4 text-center">STATUT GLOBAL</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-700/40 text-xs font-bold text-slate-200">
+                    <tbody className={`divide-y text-xs font-bold ${
+                      teslaMode ? "divide-slate-700/40 text-slate-200" : "divide-gray-100 text-slate-800"
+                    }`}>
                       {SITES_LIST.map(site => {
                         const siteData = scoresSites[site];
                         if (!siteData) return null;
@@ -19177,8 +19562,8 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
                         const globalStat = getIsoScoreStatus(minScore);
 
                         return (
-                          <tr key={site} className="hover:bg-slate-700/30 transition-all">
-                            <td className="py-3.5 px-4 font-black text-white flex items-center gap-2">
+                          <tr key={site} className={`transition-all ${teslaMode ? "hover:bg-slate-700/30" : "hover:bg-slate-50"}`}>
+                            <td className={`py-3.5 px-4 font-black flex items-center gap-2 ${teslaMode ? "text-white" : "text-slate-900"}`}>
                               <span className="w-2 h-2 rounded-full bg-[#D4AF37]" />
                               {site}
                             </td>
@@ -19269,7 +19654,9 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
               {/* SECTION D — Résumé des points forts et axes d'amélioration */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Points forts */}
-                <div className="bg-emerald-950/30 border border-emerald-800/40 p-6 rounded-[2.5rem] space-y-4">
+                <div className={`p-6 rounded-[2.5rem] space-y-4 border ${
+                  teslaMode ? "bg-emerald-950/30 border-emerald-800/40" : "bg-emerald-50/60 border-emerald-200"
+                }`}>
                   <div className="flex items-center gap-3">
                     <div className="p-2 bg-emerald-500/20 text-emerald-400 rounded-xl border border-emerald-500/30">
                       <CheckCircle className="w-5 h-5" />
@@ -19281,15 +19668,17 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
 
                   <div className="space-y-3">
                     {pointsForts.length === 0 ? (
-                      <p className="text-xs text-slate-400 italic">Aucune clause ≥ 85% identifiée ce mois.</p>
+                      <p className={`text-xs italic ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>Aucune clause ≥ 85% identifiée ce mois.</p>
                     ) : (
                       pointsForts.map(pf => (
-                        <div key={pf.clauseId} className="p-3 bg-emerald-900/20 rounded-2xl border border-emerald-800/30 flex items-center justify-between gap-3">
+                        <div key={pf.clauseId} className={`p-3 rounded-2xl border flex items-center justify-between gap-3 ${
+                          teslaMode ? "bg-emerald-900/20 border-emerald-800/30" : "bg-white border-emerald-200/60"
+                        }`}>
                           <div className="space-y-0.5">
                             <span className="text-[10px] font-black uppercase text-emerald-400">
                               {pf.clauseId} • {pf.titre}
                             </span>
-                            <p className="text-xs font-bold text-slate-200">
+                            <p className={`text-xs font-bold ${teslaMode ? "text-slate-200" : "text-slate-800"}`}>
                               {pf.preuves.slice(0, 1).join(" • ") || "Conformité exemplaire"}
                             </p>
                           </div>
@@ -19303,7 +19692,9 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
                 </div>
 
                 {/* Axes d'amélioration */}
-                <div className="bg-rose-950/30 border border-rose-800/40 p-6 rounded-[2.5rem] space-y-4">
+                <div className={`p-6 rounded-[2.5rem] space-y-4 border ${
+                  teslaMode ? "bg-rose-950/30 border-rose-800/40" : "bg-rose-50/60 border-rose-200"
+                }`}>
                   <div className="flex items-center gap-3">
                     <div className="p-2 bg-rose-500/20 text-rose-400 rounded-xl border border-rose-500/30">
                       <AlertTriangle className="w-5 h-5" />
@@ -19315,15 +19706,17 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
 
                   <div className="space-y-3">
                     {axesAmelioration.length === 0 ? (
-                      <p className="text-xs text-slate-400 italic">Toutes les clauses sont conformes (≥ 70%).</p>
+                      <p className={`text-xs italic ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>Toutes les clauses sont conformes (≥ 70%).</p>
                     ) : (
                       axesAmelioration.map(ax => (
-                        <div key={ax.clauseId} className="p-3 bg-rose-900/20 rounded-2xl border border-rose-800/30 flex items-center justify-between gap-3">
+                        <div key={ax.clauseId} className={`p-3 rounded-2xl border flex items-center justify-between gap-3 ${
+                          teslaMode ? "bg-rose-900/20 border-rose-800/30" : "bg-white border-rose-200/60"
+                        }`}>
                           <div className="space-y-0.5">
                             <span className="text-[10px] font-black uppercase text-rose-400">
                               {ax.clauseId} • {ax.titre}
                             </span>
-                            <p className="text-xs font-bold text-slate-200">
+                            <p className={`text-xs font-bold ${teslaMode ? "text-slate-200" : "text-slate-800"}`}>
                               Action recommandée : Effectuer la saisie terrain manquante
                             </p>
                           </div>
@@ -19338,13 +19731,19 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
               </div>
 
               {/* SECTION E — Score global groupe */}
-              <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-8 rounded-[2.5rem] border border-[#D4AF37]/40 shadow-2xl space-y-6 relative overflow-hidden">
-                <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-slate-700/60 pb-6">
+              <div className={`p-8 rounded-[2.5rem] border shadow-2xl space-y-6 relative overflow-hidden ${
+                teslaMode
+                  ? "bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 border-[#D4AF37]/40"
+                  : "bg-gradient-to-br from-amber-500/10 via-white to-amber-50 border-[#D4AF37]/30 shadow-md"
+              }`}>
+                <div className={`flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b pb-6 ${
+                  teslaMode ? "border-slate-700/60" : "border-gray-200"
+                }`}>
                   <div>
                     <span className="text-[10px] font-black uppercase tracking-widest text-[#D4AF37] block">
                       SYNTHÈSE STRATÉGIQUE HIERARCHIQUE
                     </span>
-                    <h3 className="text-xl font-black text-white uppercase tracking-tight italic mt-1">
+                    <h3 className={`text-xl font-black uppercase tracking-tight italic mt-1 ${teslaMode ? "text-white" : "text-slate-900"}`}>
                       SCORE DE CONFORMITÉ ISO — GROUPE EXCELLENCE HSE
                     </h3>
                   </div>
@@ -19361,21 +19760,55 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
 
                 {/* Progress bar */}
                 <div className="space-y-2">
-                  <div className="w-full h-5 bg-slate-900 rounded-full overflow-hidden p-1 border border-slate-700/80">
+                  <div className={`w-full h-5 rounded-full overflow-hidden p-1 border ${
+                    teslaMode ? "bg-slate-900 border-slate-700/80" : "bg-gray-100 border-gray-200"
+                  }`}>
                     <div
                       className="h-full rounded-full bg-gradient-to-r from-[#B8960C] via-[#D4AF37] to-amber-500 transition-all duration-1000 shadow-[0_0_15px_rgba(212,175,55,0.5)]"
                       style={{ width: `${Math.min(100, consolidatedScore)}%` }}
                     />
                   </div>
-                  <div className="flex justify-between text-[10px] font-bold text-slate-400">
+                  <div className={`flex justify-between text-[10px] font-bold ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>
                     <span>Pondération : 45001 (50%) • 14001 (30%) • 9001 (20%)</span>
                     <span>Seuil Audit : 85%</span>
                   </div>
                 </div>
 
-                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider text-center pt-2">
+                <p className={`text-[10px] font-bold uppercase tracking-wider text-center pt-2 ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>
                   Basé sur l'ensemble des données terrain synchronisées ce mois • Calculé le {new Date().toLocaleDateString('fr-FR')}
                 </p>
+
+                {/* Bouton de génération du Dossier d'Audit ISO */}
+                <div className={`pt-4 border-t flex flex-col sm:flex-row items-center justify-between gap-4 ${
+                  teslaMode ? "border-slate-700/60" : "border-gray-200"
+                }`}>
+                  <div className="text-left space-y-0.5">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-[#D4AF37] block">
+                      DOSSIER DE PREUVES POUR AUDITEUR CERTIFIÉ
+                    </span>
+                    <p className={`text-xs font-medium ${teslaMode ? "text-slate-300" : "text-gray-600"}`}>
+                      Générez le dossier PDF officiel structuré par clause ISO avec toutes les preuves terrain et registres.
+                    </p>
+                  </div>
+
+                  <button
+                    onClick={generateAuditPdf}
+                    disabled={pdfLoading}
+                    className="w-full sm:w-auto px-6 py-3.5 bg-gradient-to-r from-[#B8960C] via-[#D4AF37] to-amber-500 hover:from-[#D4AF37] hover:to-amber-400 text-slate-950 font-black rounded-2xl text-xs uppercase tracking-widest shadow-xl hover:shadow-[#D4AF37]/30 transition-all cursor-pointer flex items-center justify-center gap-2 shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {pdfLoading ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin text-slate-950" />
+                        <span>GÉNÉRATION EN COURS...</span>
+                      </>
+                    ) : (
+                      <>
+                        <FileDown className="w-4 h-4 text-slate-950" />
+                        <span>📄 GÉNÉRER LE DOSSIER D'AUDIT ISO</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             </>
           ) : null}
@@ -19394,7 +19827,9 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
                 className={`px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer whitespace-nowrap ${
                   selectedSiteDetail === site
                     ? "bg-[#D4AF37] text-slate-950 shadow-lg shadow-[#D4AF37]/20 font-black"
-                    : "bg-slate-800/60 text-slate-400 hover:text-white border border-slate-700/50"
+                    : teslaMode
+                      ? "bg-slate-800/60 text-slate-400 hover:text-white border border-slate-700/50"
+                      : "bg-white text-gray-600 hover:text-slate-900 border border-gray-200"
                 }`}
               >
                 CHANTIER : {site}
@@ -19403,37 +19838,47 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
           </div>
 
           {loading ? (
-            <div className="p-8 bg-slate-800/40 rounded-[2.5rem] border border-slate-700/50 animate-pulse text-center text-slate-400">
+            <div className={`p-8 rounded-[2.5rem] border animate-pulse text-center ${
+              teslaMode ? "bg-slate-800/40 border-slate-700/50 text-slate-400" : "bg-white border-gray-100 text-gray-500 shadow-sm"
+            }`}>
               Calcul des scores du chantier {selectedSiteDetail}...
             </div>
           ) : selectedSiteScores ? (
             <>
               {/* SECTION A — Score global du chantier */}
-              <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl grid grid-cols-1 md:grid-cols-4 gap-6 items-center">
+              <div className={`p-6 rounded-[2.5rem] border backdrop-blur-md shadow-xl grid grid-cols-1 md:grid-cols-4 gap-6 items-center ${
+                teslaMode ? "bg-slate-800/50 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
+              }`}>
                 <div className="space-y-1">
                   <span className="text-[10px] font-black uppercase text-[#D4AF37] tracking-widest">
                     EXPLOITATION TERRAIN
                   </span>
-                  <h3 className="text-2xl font-black text-white uppercase italic">
+                  <h3 className={`text-2xl font-black uppercase italic ${teslaMode ? "text-white" : "text-slate-900"}`}>
                     SITE {selectedSiteDetail}
                   </h3>
-                  <p className="text-[10px] font-bold text-slate-400">
+                  <p className={`text-[10px] font-bold ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>
                     Période d'évaluation : {monthDisplayLabel}
                   </p>
                 </div>
 
-                <div className="p-4 bg-slate-900/60 rounded-2xl border border-slate-700/60 text-center">
-                  <span className="text-[9px] font-black uppercase text-slate-400 block mb-1">ISO 45001</span>
+                <div className={`p-4 rounded-2xl border text-center ${
+                  teslaMode ? "bg-slate-900/60 border-slate-700/60" : "bg-gray-50 border-gray-200"
+                }`}>
+                  <span className={`text-[9px] font-black uppercase block mb-1 ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>ISO 45001</span>
                   <span className="text-2xl font-black text-[#D4AF37]">{selectedSiteScores.iso45001.pourcentage}%</span>
                 </div>
 
-                <div className="p-4 bg-slate-900/60 rounded-2xl border border-slate-700/60 text-center">
-                  <span className="text-[9px] font-black uppercase text-slate-400 block mb-1">ISO 14001</span>
+                <div className={`p-4 rounded-2xl border text-center ${
+                  teslaMode ? "bg-slate-900/60 border-slate-700/60" : "bg-gray-50 border-gray-200"
+                }`}>
+                  <span className={`text-[9px] font-black uppercase block mb-1 ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>ISO 14001</span>
                   <span className="text-2xl font-black text-emerald-400">{selectedSiteScores.iso14001.pourcentage}%</span>
                 </div>
 
-                <div className="p-4 bg-slate-900/60 rounded-2xl border border-slate-700/60 text-center">
-                  <span className="text-[9px] font-black uppercase text-slate-400 block mb-1">ISO 9001</span>
+                <div className={`p-4 rounded-2xl border text-center ${
+                  teslaMode ? "bg-slate-900/60 border-slate-700/60" : "bg-gray-50 border-gray-200"
+                }`}>
+                  <span className={`text-[9px] font-black uppercase block mb-1 ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>ISO 9001</span>
                   <span className="text-2xl font-black text-blue-400">{selectedSiteScores.iso9001.pourcentage}%</span>
                 </div>
               </div>
@@ -19448,14 +19893,18 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
                   const isExpanded = expandedNorms[norm.key] ?? true;
 
                   return (
-                    <div key={norm.key} className="bg-slate-800/50 rounded-[2.5rem] border border-slate-700/50 overflow-hidden shadow-xl">
+                    <div key={norm.key} className={`rounded-[2.5rem] border overflow-hidden shadow-xl ${
+                      teslaMode ? "bg-slate-800/50 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
+                    }`}>
                       <button
                         onClick={() => setExpandedNorms(prev => ({ ...prev, [norm.key]: !prev[norm.key] }))}
-                        className="w-full p-6 flex items-center justify-between bg-slate-800/80 hover:bg-slate-800 transition-all text-left cursor-pointer"
+                        className={`w-full p-6 flex items-center justify-between transition-all text-left cursor-pointer ${
+                          teslaMode ? "bg-slate-800/80 hover:bg-slate-800" : "bg-gray-50 hover:bg-gray-100/80"
+                        }`}
                       >
                         <div className="flex items-center gap-3">
                           <Award className="w-5 h-5 text-[#D4AF37]" />
-                          <h3 className="text-sm font-black text-white uppercase tracking-wider">
+                          <h3 className={`text-sm font-black uppercase tracking-wider ${teslaMode ? "text-white" : "text-slate-900"}`}>
                             {norm.title}
                           </h3>
                         </div>
@@ -19474,24 +19923,26 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
                       </button>
 
                       {isExpanded && (
-                        <div className="p-6 space-y-4 border-t border-slate-700/50">
+                        <div className={`p-6 space-y-4 border-t ${teslaMode ? "border-slate-700/50" : "border-gray-100"}`}>
                           {norm.data.byClause.map(clause => {
                             const linkInfo = getClauseLinkTab(clause.clauseId || clause.clause);
 
                             return (
-                              <div key={clause.clauseId} className="p-5 bg-slate-900/60 rounded-2xl border border-slate-700/60 space-y-3">
+                              <div key={clause.clauseId} className={`p-5 rounded-2xl border space-y-3 ${
+                                teslaMode ? "bg-slate-900/60 border-slate-700/60" : "bg-gray-50/80 border-gray-200/80"
+                              }`}>
                                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-2">
                                   <div>
                                     <span className="text-[10px] font-black uppercase text-[#D4AF37]">
                                       {clause.clauseId}
                                     </span>
-                                    <h4 className="text-sm font-black text-white">
+                                    <h4 className={`text-sm font-black ${teslaMode ? "text-white" : "text-slate-900"}`}>
                                       {clause.titre}
                                     </h4>
                                   </div>
 
                                   <div className="flex items-center gap-3">
-                                    <span className="text-xs font-black text-slate-300">
+                                    <span className={`text-xs font-black ${teslaMode ? "text-slate-300" : "text-slate-700"}`}>
                                       {clause.scoreObtenu} / {clause.pointsMax} pts
                                     </span>
                                     <span
@@ -19508,7 +19959,7 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
                                 </div>
 
                                 {/* Progress Bar */}
-                                <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                                <div className={`w-full h-2 rounded-full overflow-hidden ${teslaMode ? "bg-slate-800" : "bg-gray-200"}`}>
                                   <div
                                     className="h-full rounded-full transition-all duration-700"
                                     style={{
@@ -19520,8 +19971,8 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
 
                                 {/* Preuves */}
                                 <div className="space-y-1 pt-1">
-                                  <p className="text-[9px] font-black uppercase text-slate-400">Preuves terrain enregistrées :</p>
-                                  <ul className="list-disc pl-4 text-xs text-slate-300 font-semibold space-y-0.5">
+                                  <p className={`text-[9px] font-black uppercase ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>Preuves terrain enregistrées :</p>
+                                  <ul className={`list-disc pl-4 text-xs font-semibold space-y-0.5 ${teslaMode ? "text-slate-300" : "text-slate-700"}`}>
                                     {clause.preuves.map((prv, pIdx) => (
                                       <li key={pIdx}>{prv}</li>
                                     ))}
@@ -19550,20 +20001,26 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
               </div>
 
               {/* SECTION C — Recommandations personnalisées */}
-              <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl space-y-4">
+              <div className={`p-6 rounded-[2.5rem] border backdrop-blur-md shadow-xl space-y-4 ${
+                teslaMode ? "bg-slate-800/50 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
+              }`}>
                 <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
                   <Sparkles className="w-4 h-4" /> RECOMMANDATIONS D'ACTION POUR LE SITE {selectedSiteDetail}
                 </h3>
 
                 {siteRecommendations.length === 0 ? (
-                  <p className="text-xs text-slate-300 font-semibold italic">
+                  <p className={`text-xs font-semibold italic ${teslaMode ? "text-slate-300" : "text-slate-700"}`}>
                     ✔ Aucune action prioritaire urgente : les indicateurs du site {selectedSiteDetail} respectent les exigences de conformité ISO.
                   </p>
                 ) : (
                   <div className="space-y-2">
                     {siteRecommendations.map((rec, rIdx) => (
-                      <div key={rIdx} className="p-3 bg-amber-950/20 border border-amber-800/30 rounded-2xl flex items-center gap-3 text-xs font-bold text-amber-200">
-                        <span className="text-amber-400 font-black">●</span>
+                      <div key={rIdx} className={`p-3 border rounded-2xl flex items-center gap-3 text-xs font-bold ${
+                        teslaMode
+                          ? "bg-amber-950/20 border-amber-800/30 text-amber-200"
+                          : "bg-amber-50 border-amber-200 text-amber-900"
+                      }`}>
+                        <span className="text-amber-500 font-black">●</span>
                         <span>{rec}</span>
                       </div>
                     ))}
@@ -19579,13 +20036,17 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
       {activeSubTab === 'historique' && (
         <div className="space-y-8">
           {/* Controls */}
-          <div className="bg-slate-800/40 p-4 rounded-3xl border border-slate-700/50 flex flex-wrap items-center justify-between gap-4">
+          <div className={`p-4 rounded-3xl border flex flex-wrap items-center justify-between gap-4 ${
+            teslaMode ? "bg-slate-800/40 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
+          }`}>
             <div className="flex items-center gap-3">
-              <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Site :</span>
+              <span className={`text-[10px] font-black uppercase tracking-wider ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>Site :</span>
               <select
                 value={histoSite}
                 onChange={(e) => setHistoSite(e.target.value as any)}
-                className="bg-slate-900 border border-slate-700 rounded-xl px-4 py-2 text-xs font-black text-white"
+                className={`border rounded-xl px-4 py-2 text-xs font-black ${
+                  teslaMode ? "bg-slate-900 border-slate-700 text-white" : "bg-gray-50 border-gray-200 text-slate-900"
+                }`}
               >
                 <option value="TOUS">TOUS LES CHANTIERS (GROUPE)</option>
                 {SITES_LIST.map(s => (
@@ -19595,8 +20056,10 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
             </div>
 
             <div className="flex items-center gap-3">
-              <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Période :</span>
-              <div className="flex bg-slate-900 p-1 rounded-xl border border-slate-700">
+              <span className={`text-[10px] font-black uppercase tracking-wider ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>Période :</span>
+              <div className={`flex p-1 rounded-xl border ${
+                teslaMode ? "bg-slate-900 border-slate-700" : "bg-gray-100 border-gray-200"
+              }`}>
                 {[3, 6, 12].map(nb => (
                   <button
                     key={nb}
@@ -19604,7 +20067,7 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
                     className={`px-3 py-1.5 rounded-lg text-[10px] font-black cursor-pointer ${
                       histoNbMois === nb
                         ? "bg-[#D4AF37] text-slate-950 font-black"
-                        : "text-slate-400 hover:text-white"
+                        : teslaMode ? "text-slate-400 hover:text-white" : "text-gray-600 hover:text-slate-900"
                     }`}
                   >
                     {nb} mois
@@ -19615,7 +20078,9 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
           </div>
 
           {/* SECTION A — Graphique d'évolution */}
-          <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl space-y-4">
+          <div className={`p-6 rounded-[2.5rem] border backdrop-blur-md shadow-xl space-y-4 ${
+            teslaMode ? "bg-slate-800/50 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
+          }`}>
             <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
               <ChartArea className="w-4 h-4" /> ÉVOLUTION DES SCORES DE CONFORMITÉ ISO ({histoNbMois} DERNIERS MOIS)
             </h3>
@@ -19623,11 +20088,16 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
             <div className="h-72 w-full pt-4">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={scoresHistory} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                  <XAxis dataKey="moisAnnee" stroke="#94a3b8" fontSize={10} tickLine={false} />
-                  <YAxis domain={[0, 100]} stroke="#94a3b8" fontSize={10} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={teslaMode ? "#334155" : "#e2e8f0"} />
+                  <XAxis dataKey="moisAnnee" stroke={teslaMode ? "#94a3b8" : "#64748b"} fontSize={10} tickLine={false} />
+                  <YAxis domain={[0, 100]} stroke={teslaMode ? "#94a3b8" : "#64748b"} fontSize={10} />
                   <Tooltip
-                    contentStyle={{ backgroundColor: "#0f172a", borderColor: "#334155", borderRadius: "1rem", color: "#fff" }}
+                    contentStyle={{
+                      backgroundColor: teslaMode ? "#0f172a" : "#ffffff",
+                      borderColor: teslaMode ? "#334155" : "#e2e8f0",
+                      borderRadius: "1rem",
+                      color: teslaMode ? "#fff" : "#0f172a"
+                    }}
                   />
                   <ReferenceLine y={85} stroke="#D4AF37" strokeDasharray="4 4" label={{ value: "Seuil Audit (85%)", fill: "#D4AF37", fontSize: 10, position: "top" }} />
                   <Line type="monotone" dataKey="iso45001" name="ISO 45001" stroke="#D4AF37" strokeWidth={3} dot={{ r: 4 }} />
@@ -19639,7 +20109,9 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
           </div>
 
           {/* SECTION B — Tableau historique */}
-          <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl space-y-4">
+          <div className={`p-6 rounded-[2.5rem] border backdrop-blur-md shadow-xl space-y-4 ${
+            teslaMode ? "bg-slate-800/50 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
+          }`}>
             <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
               <History className="w-4 h-4" /> RELEVÉ HISTORIQUE MENSUEL
             </h3>
@@ -19647,7 +20119,9 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[600px]">
                 <thead>
-                  <tr className="border-b border-slate-700/60 text-[9px] font-black uppercase tracking-widest text-slate-400">
+                  <tr className={`border-b text-[9px] font-black uppercase tracking-widest ${
+                    teslaMode ? "border-slate-700/60 text-slate-400" : "border-gray-200 text-gray-500"
+                  }`}>
                     <th className="py-3 px-4">MOIS</th>
                     <th className="py-3 px-4 text-center">ISO 45001</th>
                     <th className="py-3 px-4 text-center">ISO 14001</th>
@@ -19655,30 +20129,36 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
                     <th className="py-3 px-4 text-center">TENDANCE</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-700/40 text-xs font-bold text-slate-200">
+                <tbody className={`divide-y text-xs font-bold ${
+                  teslaMode ? "divide-slate-700/40 text-slate-200" : "divide-gray-100 text-slate-800"
+                }`}>
                   {scoresHistory.map((row, idx) => {
                     const prevRow = scoresHistory[idx - 1]; // sorted ascending chronologically
                     const currAvg = (row.iso45001 + row.iso14001 + row.iso9001) / 3;
                     const prevAvg = prevRow ? (prevRow.iso45001 + prevRow.iso14001 + prevRow.iso9001) / 3 : currAvg;
                     const diff = currAvg - prevAvg;
 
-                    let trendIcon = <span className="text-slate-400">→ Stable</span>;
-                    if (diff > 2) trendIcon = <span className="text-emerald-400 font-black">↑ Amélioration (+{Math.round(diff)} pts)</span>;
-                    else if (diff < -2) trendIcon = <span className="text-rose-400 font-black">↓ Baisse ({Math.round(diff)} pts)</span>;
+                    let trendIcon = <span className={teslaMode ? "text-slate-400" : "text-gray-500"}>→ Stable</span>;
+                    if (diff > 2) trendIcon = <span className="text-emerald-500 font-black">↑ Amélioration (+{Math.round(diff)} pts)</span>;
+                    else if (diff < -2) trendIcon = <span className="text-rose-500 font-black">↓ Baisse ({Math.round(diff)} pts)</span>;
 
                     const isCurrentMonth = row.moisAnnee === selectedMois;
 
                     return (
                       <tr
                         key={row.moisAnnee}
-                        className={`transition-all ${isCurrentMonth ? "bg-[#D4AF37]/15 border-[#D4AF37]/40" : "hover:bg-slate-700/30"}`}
+                        className={`transition-all ${
+                          isCurrentMonth
+                            ? "bg-[#D4AF37]/15 border-[#D4AF37]/40"
+                            : teslaMode ? "hover:bg-slate-700/30" : "hover:bg-slate-50"
+                        }`}
                       >
-                        <td className="py-3.5 px-4 font-black text-white">
+                        <td className={`py-3.5 px-4 font-black ${teslaMode ? "text-white" : "text-slate-900"}`}>
                           {row.moisAnnee} {isCurrentMonth && <span className="text-[9px] text-[#D4AF37] font-black uppercase ml-2">(Mois actif)</span>}
                         </td>
                         <td className="py-3.5 px-4 text-center font-black text-[#D4AF37]">{row.iso45001}%</td>
-                        <td className="py-3.5 px-4 text-center font-black text-emerald-400">{row.iso14001}%</td>
-                        <td className="py-3.5 px-4 text-center font-black text-blue-400">{row.iso9001}%</td>
+                        <td className="py-3.5 px-4 text-center font-black text-emerald-500">{row.iso14001}%</td>
+                        <td className="py-3.5 px-4 text-center font-black text-blue-500">{row.iso9001}%</td>
                         <td className="py-3.5 px-4 text-center">{trendIcon}</td>
                       </tr>
                     );
@@ -19694,18 +20174,20 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
       {activeSubTab === 'analyse' && (
         <div className="space-y-8">
           {/* HEADER D'ANALYSE */}
-          <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <div className={`p-6 rounded-[2.5rem] border backdrop-blur-md shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4 ${
+            teslaMode ? "bg-slate-800/50 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
+          }`}>
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <ShieldAlert className="w-5 h-5 text-[#D4AF37]" />
-                <h3 className="text-lg font-black text-white tracking-wider uppercase italic">
+                <h3 className={`text-lg font-black tracking-wider uppercase italic ${teslaMode ? "text-white" : "text-slate-900"}`}>
                   RAPPORT D'ANALYSE HSE EXCELLENCE
                 </h3>
               </div>
-              <p className="text-xs text-slate-300 font-bold">
+              <p className={`text-xs font-bold ${teslaMode ? "text-slate-300" : "text-slate-700"}`}>
                 Semaine du {hseReport ? new Date(hseReport.periodeDebut).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '...'} au {hseReport ? new Date(hseReport.periodeFin).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '...'}
               </p>
-              <p className="text-[10px] text-slate-400 font-semibold">
+              <p className={`text-[10px] font-semibold ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>
                 Basé sur {hseReport?.nbSaisiesAnalysees ?? 0} saisies analysées • Généré le {hseReport ? new Date(hseReport.dateGeneration).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '...'}
               </p>
               {hseReport?.dataInsuffisante && (
@@ -19719,7 +20201,11 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
             <button
               onClick={loadHseReport}
               disabled={reportLoading}
-              className="px-4 py-2.5 bg-slate-700/60 hover:bg-slate-700 text-white text-xs font-black rounded-xl border border-slate-600/60 transition-all cursor-pointer flex items-center gap-2 shrink-0 disabled:opacity-50"
+              className={`px-4 py-2.5 text-xs font-black rounded-xl border transition-all cursor-pointer flex items-center gap-2 shrink-0 disabled:opacity-50 ${
+                teslaMode
+                  ? "bg-slate-700/60 hover:bg-slate-700 text-white border-slate-600/60"
+                  : "bg-gray-100 hover:bg-gray-200 text-slate-800 border-gray-200"
+              }`}
             >
               <RefreshCw className={`w-4 h-4 text-[#D4AF37] ${reportLoading ? "animate-spin" : ""}`} />
               <span>Actualiser le Rapport</span>
@@ -19729,8 +20215,8 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
           {/* SKELETON LOADING STATE */}
           {reportLoading && !hseReport ? (
             <div className="space-y-4 animate-pulse">
-              <div className="h-48 bg-slate-800/40 rounded-[2.5rem] border border-slate-700/50" />
-              <div className="h-48 bg-slate-800/40 rounded-[2.5rem] border border-slate-700/50" />
+              <div className={`h-48 rounded-[2.5rem] border ${teslaMode ? "bg-slate-800/40 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"}`} />
+              <div className={`h-48 rounded-[2.5rem] border ${teslaMode ? "bg-slate-800/40 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"}`} />
             </div>
           ) : hseReport ? (
             <>
@@ -19740,18 +20226,20 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
                   <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
                     <ShieldAlert className="w-4 h-4" /> SIGNAUX DÉTECTÉS ({hseReport.signaux.length})
                   </h3>
-                  <span className="text-[10px] text-slate-400 font-bold italic">
+                  <span className={`text-[10px] font-bold italic ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>
                     Exigence minimale : 2 preuves datées par signal
                   </span>
                 </div>
 
                 {hseReport.signaux.length === 0 ? (
-                  <div className="bg-emerald-950/30 border border-emerald-700/50 p-8 rounded-[2.5rem] text-center space-y-2">
-                    <CheckCircle className="w-10 h-10 text-emerald-400 mx-auto" />
-                    <h4 className="text-sm font-black text-emerald-300 uppercase">
+                  <div className={`p-8 rounded-[2.5rem] border text-center space-y-2 ${
+                    teslaMode ? "bg-emerald-950/30 border-emerald-700/50" : "bg-emerald-50 border-emerald-200"
+                  }`}>
+                    <CheckCircle className="w-10 h-10 text-emerald-500 mx-auto" />
+                    <h4 className="text-sm font-black text-emerald-600 uppercase">
                       ✓ Aucun signal d'alerte détecté cette semaine
                     </h4>
-                    <p className="text-xs text-slate-300">
+                    <p className={`text-xs ${teslaMode ? "text-slate-300" : "text-slate-700"}`}>
                       Toutes les observations terrain, anomalies et sensibilisations respectent les exigences de sécurité HSE. Continuez sur cette lancée !
                     </p>
                   </div>
@@ -19759,16 +20247,16 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
                   <div className="space-y-4">
                     {hseReport.signaux.map((sig) => {
                       let badgeStyle = "bg-blue-900/50 text-blue-400 border-blue-700";
-                      let cardBorder = "border-blue-800/40 bg-slate-800/50";
+                      let cardBorder = teslaMode ? "border-blue-800/40 bg-slate-800/50" : "border-blue-200 bg-blue-50/30";
                       if (sig.niveau === 'CRITIQUE') {
                         badgeStyle = "bg-red-900/50 text-red-400 border-red-700 animate-pulse";
-                        cardBorder = "border-red-800/60 bg-red-950/15";
+                        cardBorder = teslaMode ? "border-red-800/60 bg-red-950/15" : "border-red-200 bg-red-50/50";
                       } else if (sig.niveau === 'ALERTE') {
                         badgeStyle = "bg-orange-900/50 text-orange-400 border-orange-700";
-                        cardBorder = "border-orange-800/60 bg-orange-950/15";
+                        cardBorder = teslaMode ? "border-orange-800/60 bg-orange-950/15" : "border-orange-200 bg-orange-50/50";
                       } else if (sig.niveau === 'ATTENTION') {
                         badgeStyle = "bg-amber-900/50 text-amber-400 border-amber-700";
-                        cardBorder = "border-amber-800/60 bg-amber-950/15";
+                        cardBorder = teslaMode ? "border-amber-800/60 bg-amber-950/15" : "border-amber-200 bg-amber-50/50";
                       }
 
                       return (
@@ -19781,7 +20269,11 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
                             <span className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border ${badgeStyle}`}>
                               {sig.niveau}
                             </span>
-                            <span className="px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider bg-slate-700/60 text-slate-300 border border-slate-600/60">
+                            <span className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border ${
+                              teslaMode
+                                ? "bg-slate-700/60 text-slate-300 border-slate-600/60"
+                                : "bg-gray-100 text-slate-700 border-gray-200"
+                            }`}>
                               {sig.categorie}
                             </span>
                             <span className="px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37]/40">
@@ -19791,22 +20283,26 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
 
                           {/* Titre & Description */}
                           <div>
-                            <h4 className="text-sm font-black text-white">{sig.titre}</h4>
-                            <p className="text-xs text-slate-300 mt-1 font-medium">{sig.description}</p>
+                            <h4 className={`text-sm font-black ${teslaMode ? "text-white" : "text-slate-900"}`}>{sig.titre}</h4>
+                            <p className={`text-xs mt-1 font-medium ${teslaMode ? "text-slate-300" : "text-slate-700"}`}>{sig.description}</p>
                           </div>
 
                           {/* Preuves (Min 2) */}
-                          <div className="p-4 bg-slate-900/70 rounded-2xl border border-slate-700/60 space-y-2">
-                            <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">
+                          <div className={`p-4 rounded-2xl border space-y-2 ${
+                            teslaMode ? "bg-slate-900/70 border-slate-700/60" : "bg-white border-gray-200"
+                          }`}>
+                            <span className={`text-[10px] font-black uppercase tracking-wider block ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>
                               PREUVES ENREGISTRÉES ({sig.preuves.length}) :
                             </span>
                             <div className="space-y-1.5">
                               {sig.preuves.map((prv, pIdx) => (
-                                <div key={pIdx} className="text-xs text-slate-300 font-medium flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-1.5 last:border-b-0 last:pb-0">
+                                <div key={pIdx} className={`text-xs font-medium flex flex-wrap items-center justify-between gap-2 border-b pb-1.5 last:border-b-0 last:pb-0 ${
+                                  teslaMode ? "border-slate-800 text-slate-300" : "border-gray-100 text-slate-700"
+                                }`}>
                                   <div className="flex items-start gap-2 max-w-full">
                                     <span className="text-[#D4AF37] font-black">●</span>
                                     <span>
-                                      <strong className="text-slate-200">{prv.date}</strong> — {prv.source} : <em className="text-slate-400">"{prv.observation}"</em>
+                                      <strong className={teslaMode ? "text-slate-200" : "text-slate-900"}>{prv.date}</strong> — {prv.source} : <em className={teslaMode ? "text-slate-400" : "text-gray-500"}>"{prv.observation}"</em>
                                     </span>
                                   </div>
                                   {prv.targetTab && (
@@ -19823,11 +20319,13 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
                           </div>
 
                           {/* Recommandations */}
-                          <div className="p-4 bg-emerald-950/20 border border-emerald-800/40 rounded-2xl space-y-1">
-                            <span className="text-[10px] font-black uppercase text-emerald-400 tracking-wider block">
+                          <div className={`p-4 border rounded-2xl space-y-1 ${
+                            teslaMode ? "bg-emerald-950/20 border-emerald-800/40 text-emerald-200" : "bg-emerald-50 border-emerald-200 text-emerald-900"
+                          }`}>
+                            <span className="text-[10px] font-black uppercase text-emerald-500 tracking-wider block">
                               RECOMMANDATION D'ACTION :
                             </span>
-                            <p className="text-xs text-emerald-200 font-bold">
+                            <p className="text-xs font-bold">
                               {sig.recommendation}
                             </p>
                           </div>
@@ -19842,23 +20340,25 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
               {hseReport.pointsPositifs.length > 0 && (
                 <div className="space-y-4">
                   <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
-                    <CheckCircle className="w-4 h-4 text-emerald-400" /> POINTS POSITIFS CE MOIS ({hseReport.pointsPositifs.length})
+                    <CheckCircle className="w-4 h-4 text-emerald-500" /> POINTS POSITIFS CE MOIS ({hseReport.pointsPositifs.length})
                   </h3>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {hseReport.pointsPositifs.map((pp, idx) => (
-                      <div key={idx} className="p-4 bg-emerald-950/20 border border-emerald-800/40 rounded-2xl flex items-start gap-3">
+                      <div key={idx} className={`p-4 border rounded-2xl flex items-start gap-3 ${
+                        teslaMode ? "bg-emerald-950/20 border-emerald-800/40" : "bg-emerald-50/60 border-emerald-200"
+                      }`}>
                         <div className="p-2 bg-emerald-500/10 rounded-xl border border-emerald-500/30 text-[#D4AF37] shrink-0 font-black">
                           ✓
                         </div>
                         <div className="space-y-1">
                           <div className="flex items-center justify-between gap-2">
-                            <h4 className="text-xs font-black text-white">{pp.titre}</h4>
-                            <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-400 text-[9px] font-black rounded-lg shrink-0">
+                            <h4 className={`text-xs font-black ${teslaMode ? "text-white" : "text-slate-900"}`}>{pp.titre}</h4>
+                            <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-500 text-[9px] font-black rounded-lg shrink-0">
                               {pp.valeur}
                             </span>
                           </div>
-                          <p className="text-[11px] text-slate-300 font-medium">{pp.detail}</p>
+                          <p className={`text-[11px] font-medium ${teslaMode ? "text-slate-300" : "text-slate-700"}`}>{pp.detail}</p>
                         </div>
                       </div>
                     ))}
@@ -19868,7 +20368,9 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
 
               {/* SECTION 3 — TENDANCES 30 JOURS */}
               {hseReport.tendances.length > 0 && (
-                <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl space-y-4">
+                <div className={`p-6 rounded-[2.5rem] border backdrop-blur-md shadow-xl space-y-4 ${
+                  teslaMode ? "bg-slate-800/50 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
+                }`}>
                   <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
                     <TrendingUp className="w-4 h-4" /> TENDANCES 30 JOURS
                   </h3>
@@ -19876,40 +20378,44 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse min-w-[500px]">
                       <thead>
-                        <tr className="border-b border-slate-700/60 text-[9px] font-black uppercase tracking-widest text-slate-400">
+                        <tr className={`border-b text-[9px] font-black uppercase tracking-widest ${
+                          teslaMode ? "border-slate-700/60 text-slate-400" : "border-gray-200 text-gray-500"
+                        }`}>
                           <th className="py-3 px-4">INDICATEUR</th>
                           <th className="py-3 px-4 text-center">VALEUR ACTUELLE</th>
                           <th className="py-3 px-4 text-center">VALEUR PRÉCÉDENTE</th>
                           <th className="py-3 px-4 text-center">TENDANCE</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-700/40 text-xs font-bold text-slate-200">
+                      <tbody className={`divide-y text-xs font-bold ${
+                        teslaMode ? "divide-slate-700/40 text-slate-200" : "divide-gray-100 text-slate-800"
+                      }`}>
                         {hseReport.tendances.map((t, idx) => {
                           const isAnomalies = t.indicateur.toLowerCase().includes('anomalie');
                           let isGood = t.tendance === 'HAUSSE' && !isAnomalies;
                           if (isAnomalies && t.tendance === 'BAISSE') isGood = true;
                           if (isAnomalies && t.tendance === 'HAUSSE') isGood = false;
 
-                          let badgeColor = "text-slate-400 bg-slate-700/40";
+                          let badgeColor = teslaMode ? "text-slate-400 bg-slate-700/40" : "text-gray-600 bg-gray-100";
                           let symbol = "→";
                           if (t.tendance === 'HAUSSE') {
                             symbol = "↑";
-                            badgeColor = isGood ? "text-emerald-400 bg-emerald-500/20 border border-emerald-500/30" : "text-rose-400 bg-rose-500/20 border border-rose-500/30";
+                            badgeColor = isGood ? "text-emerald-500 bg-emerald-500/20 border border-emerald-500/30" : "text-rose-500 bg-rose-500/20 border border-rose-500/30";
                           } else if (t.tendance === 'BAISSE') {
                             symbol = "↓";
-                            badgeColor = isGood ? "text-emerald-400 bg-emerald-500/20 border border-emerald-500/30" : "text-amber-400 bg-amber-500/20 border border-amber-500/30";
+                            badgeColor = isGood ? "text-emerald-500 bg-emerald-500/20 border border-emerald-500/30" : "text-amber-500 bg-amber-500/20 border border-amber-500/30";
                           }
 
                           return (
-                            <tr key={idx} className="hover:bg-slate-700/30 transition-all">
-                              <td className="py-3.5 px-4 font-black text-white">
+                            <tr key={idx} className={`transition-all ${teslaMode ? "hover:bg-slate-700/30" : "hover:bg-slate-50"}`}>
+                              <td className={`py-3.5 px-4 font-black ${teslaMode ? "text-white" : "text-slate-900"}`}>
                                 {t.indicateur}
-                                <p className="text-[10px] text-slate-400 font-normal italic mt-0.5">{t.commentaire}</p>
+                                <p className={`text-[10px] font-normal italic mt-0.5 ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>{t.commentaire}</p>
                               </td>
                               <td className="py-3.5 px-4 text-center font-black text-[#D4AF37]">
                                 {t.valeurActuelle} {t.unite}
                               </td>
-                              <td className="py-3.5 px-4 text-center font-medium text-slate-400">
+                              <td className={`py-3.5 px-4 text-center font-medium ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>
                                 {t.valeurPrecedente} {t.unite}
                               </td>
                               <td className="py-3.5 px-4 text-center">
@@ -19928,22 +20434,30 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
 
               {/* SECTION 4 — SNAPSHOT SCORES ISO */}
               {hseReport.scoreIsoSemaine && (
-                <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl space-y-4">
+                <div className={`p-6 rounded-[2.5rem] border backdrop-blur-md shadow-xl space-y-4 ${
+                  teslaMode ? "bg-slate-800/50 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
+                }`}>
                   <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
                     <Award className="w-4 h-4" /> SNAPSHOT CONFORMITÉ ISO SEMAINE
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="p-4 bg-slate-900/60 rounded-2xl border border-slate-700/60 text-center space-y-1">
-                      <span className="text-[9px] font-black uppercase text-slate-400 block">ISO 45001</span>
+                    <div className={`p-4 rounded-2xl border text-center space-y-1 ${
+                      teslaMode ? "bg-slate-900/60 border-slate-700/60" : "bg-gray-50 border-gray-200"
+                    }`}>
+                      <span className={`text-[9px] font-black uppercase block ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>ISO 45001</span>
                       <span className="text-2xl font-black text-[#D4AF37]">{hseReport.scoreIsoSemaine.iso45001}%</span>
                     </div>
-                    <div className="p-4 bg-slate-900/60 rounded-2xl border border-slate-700/60 text-center space-y-1">
-                      <span className="text-[9px] font-black uppercase text-slate-400 block">ISO 14001</span>
-                      <span className="text-2xl font-black text-emerald-400">{hseReport.scoreIsoSemaine.iso14001}%</span>
+                    <div className={`p-4 rounded-2xl border text-center space-y-1 ${
+                      teslaMode ? "bg-slate-900/60 border-slate-700/60" : "bg-gray-50 border-gray-200"
+                    }`}>
+                      <span className={`text-[9px] font-black uppercase block ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>ISO 14001</span>
+                      <span className="text-2xl font-black text-emerald-500">{hseReport.scoreIsoSemaine.iso14001}%</span>
                     </div>
-                    <div className="p-4 bg-slate-900/60 rounded-2xl border border-slate-700/60 text-center space-y-1">
-                      <span className="text-[9px] font-black uppercase text-slate-400 block">ISO 9001</span>
-                      <span className="text-2xl font-black text-blue-400">{hseReport.scoreIsoSemaine.iso9001}%</span>
+                    <div className={`p-4 rounded-2xl border text-center space-y-1 ${
+                      teslaMode ? "bg-slate-900/60 border-slate-700/60" : "bg-gray-50 border-gray-200"
+                    }`}>
+                      <span className={`text-[9px] font-black uppercase block ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>ISO 9001</span>
+                      <span className="text-2xl font-black text-blue-500">{hseReport.scoreIsoSemaine.iso9001}%</span>
                     </div>
                   </div>
                 </div>
@@ -19952,6 +20466,277 @@ function CertificationIsoModule({ onNavigate }: { onNavigate: (tab: string) => v
           ) : null}
         </div>
       )}
+
+      {/* SOUS-ONGLET 5: PLANNING DE MAINTIEN ISO */}
+      {activeSubTab === 'planning' && (
+        <div className="space-y-8 animate-fadeIn">
+          {/* SECTION A — Sélecteur de site */}
+          <div className={`p-4 rounded-3xl border flex flex-col md:flex-row items-center justify-between gap-4 ${
+            teslaMode ? "bg-slate-800/40 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
+          }`}>
+            <div className="flex items-center gap-2">
+              <Calendar className="w-5 h-5 text-[#D4AF37]" />
+              <h3 className={`text-sm font-black uppercase tracking-wider ${teslaMode ? "text-white" : "text-slate-900"}`}>
+                CALENDRIER DES OBLIGATIONS ET ÉCHÉANCES ISO
+              </h3>
+            </div>
+            <div className={`flex p-1.5 rounded-2xl border flex-wrap justify-center gap-1 ${
+              teslaMode ? "bg-slate-900/80 border-slate-700/60" : "bg-gray-100 border-gray-200"
+            }`}>
+              {(['TOUS', ...SITES_LIST] as (Site | 'TOUS')[]).map((st) => (
+                <button
+                  key={st}
+                  onClick={() => setPlanningSite(st)}
+                  className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                    planningSite === st
+                      ? "bg-gradient-to-r from-[#B8960C] to-[#D4AF37] text-slate-950 font-black shadow-lg"
+                      : teslaMode ? "text-slate-400 hover:text-white" : "text-gray-600 hover:text-slate-900"
+                  }`}
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* SECTION B — Résumé en 4 cartes */}
+          {(() => {
+            const countEnRetard = planningEcheances.filter(e => e.statut === 'EN_RETARD').length;
+            const countUrgent = planningEcheances.filter(e => e.statut === 'URGENT').length;
+            const countAVenir = planningEcheances.filter(e => e.statut === 'A_VENIR').length;
+            const countRealise = planningEcheances.filter(e => e.statut === 'REALISE').length;
+
+            return (
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className={`p-5 rounded-3xl border backdrop-blur-md flex items-center justify-between ${
+                  teslaMode ? "bg-rose-950/30 border-rose-800/50" : "bg-rose-50 border-rose-200"
+                }`}>
+                  <div>
+                    <span className="text-[9px] font-black uppercase text-rose-500 tracking-widest block">EN RETARD</span>
+                    <span className={`text-3xl font-black mt-1 block ${teslaMode ? "text-rose-300" : "text-rose-700"}`}>{countEnRetard}</span>
+                  </div>
+                  <div className="p-3 bg-rose-500/10 rounded-2xl border border-rose-500/20 text-rose-500 font-black">
+                    🔴
+                  </div>
+                </div>
+
+                <div className={`p-5 rounded-3xl border backdrop-blur-md flex items-center justify-between ${
+                  countUrgent > 0
+                    ? teslaMode ? "bg-amber-950/40 border-amber-800/60 animate-pulse" : "bg-amber-100 border-amber-300 animate-pulse"
+                    : teslaMode ? "bg-amber-950/20 border-amber-800/40" : "bg-amber-50 border-amber-200"
+                }`}>
+                  <div>
+                    <span className="text-[9px] font-black uppercase text-amber-500 tracking-widest block">URGENT</span>
+                    <span className={`text-3xl font-black mt-1 block ${teslaMode ? "text-amber-300" : "text-amber-800"}`}>{countUrgent}</span>
+                  </div>
+                  <div className="p-3 bg-amber-500/10 rounded-2xl border border-amber-500/20 text-amber-500 font-black">
+                    ⚠️
+                  </div>
+                </div>
+
+                <div className={`p-5 rounded-3xl border backdrop-blur-md flex items-center justify-between ${
+                  teslaMode ? "bg-slate-800/50 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
+                }`}>
+                  <div>
+                    <span className={`text-[9px] font-black uppercase tracking-widest block ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>À VENIR</span>
+                    <span className={`text-3xl font-black mt-1 block ${teslaMode ? "text-slate-200" : "text-slate-800"}`}>{countAVenir}</span>
+                  </div>
+                  <div className={`p-3 rounded-2xl border font-black ${
+                    teslaMode ? "bg-slate-700/30 border-slate-600/30 text-slate-400" : "bg-gray-100 border-gray-200 text-gray-500"
+                  }`}>
+                    ⏱️
+                  </div>
+                </div>
+
+                <div className={`p-5 rounded-3xl border backdrop-blur-md flex items-center justify-between ${
+                  teslaMode ? "bg-emerald-950/30 border-emerald-800/50" : "bg-emerald-50 border-emerald-200"
+                }`}>
+                  <div>
+                    <span className="text-[9px] font-black uppercase text-emerald-500 tracking-widest block">RÉALISÉ</span>
+                    <span className={`text-3xl font-black mt-1 block ${teslaMode ? "text-emerald-300" : "text-emerald-800"}`}>{countRealise}</span>
+                  </div>
+                  <div className="p-3 bg-emerald-500/10 rounded-2xl border border-emerald-500/20 text-emerald-500 font-black">
+                    ✓
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* SECTION C — Liste des obligations */}
+          <div className="space-y-4">
+            <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
+              <ClipboardCheck className="w-4 h-4" /> OBLIGATIONS D'AUDITABILITÉ CONTINU ({planningEcheances.length})
+            </h3>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {planningEcheances.map((ech) => {
+                const ob = ech.obligation;
+
+                let statutBadge = teslaMode ? "bg-slate-700/50 text-slate-300 border-slate-600" : "bg-gray-100 text-slate-700 border-gray-200";
+                let statutLabel = "⏱️ À VENIR";
+                if (ech.statut === 'EN_RETARD') {
+                  statutBadge = "bg-red-900/50 text-red-400 border-red-700 animate-pulse";
+                  statutLabel = "🔴 EN RETARD";
+                } else if (ech.statut === 'URGENT') {
+                  statutBadge = "bg-amber-900/50 text-amber-400 border-amber-700";
+                  statutLabel = "⚠️ URGENT";
+                } else if (ech.statut === 'REALISE') {
+                  statutBadge = "bg-emerald-900/50 text-emerald-400 border-emerald-700";
+                  statutLabel = "✓ RÉALISÉ";
+                }
+
+                return (
+                  <div
+                    key={ob.id}
+                    className={`p-6 rounded-[2rem] border backdrop-blur-md flex flex-col justify-between space-y-4 transition-all shadow-lg ${
+                      teslaMode
+                        ? "bg-slate-800/50 border-slate-700/50 hover:border-slate-600/60"
+                        : "bg-white border-gray-100 hover:border-gray-300 shadow-sm"
+                    }`}
+                  >
+                    <div className="space-y-3">
+                      {/* Badges norm & clause & freq */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="px-2.5 py-1 bg-[#D4AF37]/10 text-[#D4AF37] border border-[#D4AF37]/30 rounded-xl text-[10px] font-black uppercase">
+                            {ob.norme}
+                          </span>
+                          <span className={`px-2.5 py-1 border rounded-xl text-[10px] font-black uppercase ${
+                            teslaMode ? "bg-slate-700/60 text-slate-300 border-slate-600/60" : "bg-gray-100 text-slate-700 border-gray-200"
+                          }`}>
+                            Clause {ob.clause}
+                          </span>
+                          <span className={`px-2.5 py-1 border rounded-xl text-[10px] font-black uppercase ${
+                            teslaMode ? "bg-indigo-950/50 text-indigo-300 border-indigo-700/50" : "bg-indigo-50 text-indigo-700 border-indigo-200"
+                          }`}>
+                            {ob.frequence}
+                          </span>
+                        </div>
+                        <span className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase border ${statutBadge}`}>
+                          {statutLabel}
+                        </span>
+                      </div>
+
+                      {/* Title & Description */}
+                      <div>
+                        <h4 className={`text-base font-black tracking-tight ${teslaMode ? "text-white" : "text-slate-900"}`}>{ob.titre}</h4>
+                        <p className={`text-xs font-medium mt-1 ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>{ob.description}</p>
+                      </div>
+
+                      {/* Echéance & Details */}
+                      <div className={`p-3.5 rounded-2xl border space-y-1.5 text-xs ${
+                        teslaMode ? "bg-slate-900/70 border-slate-700/60" : "bg-gray-50 border-gray-200"
+                      }`}>
+                        <div className="flex justify-between items-center">
+                          <span className={`font-bold ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>Prochaine Échéance :</span>
+                          <span className={`font-black ${teslaMode ? "text-white" : "text-slate-900"}`}>{ech.prochainEcheance} <span className={`text-[10px] font-normal ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>({ech.joursRestants}j)</span></span>
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <span className={`font-bold ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>Dernière Réalisation :</span>
+                          <span className={`font-medium ${teslaMode ? "text-slate-300" : "text-slate-700"}`}>{ech.dernierRealise || 'Aucune donnée enregistrée'}</span>
+                        </div>
+                        <div className={`border-t pt-1.5 text-[11px] font-bold text-[#D4AF37] ${
+                          teslaMode ? "border-slate-800" : "border-gray-200"
+                        }`}>
+                          ● {ech.detail}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Bottom Module Badge & Link Button */}
+                    <div className={`pt-2 border-t flex items-center justify-between gap-2 ${
+                      teslaMode ? "border-slate-700/40" : "border-gray-100"
+                    }`}>
+                      <span className={`text-[10px] font-black uppercase flex items-center gap-1.5 ${
+                        teslaMode ? "text-slate-400" : "text-gray-500"
+                      }`}>
+                        <span className="text-[#D4AF37]">Preuve :</span> {ob.moduleExcellence}
+                      </span>
+                      <button
+                        onClick={() => onNavigate(ob.targetTab)}
+                        className="px-3 py-1.5 bg-[#D4AF37]/10 hover:bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37]/30 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1 shrink-0"
+                      >
+                        → Aller au module
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* SECTION D — Ligne du temps annuelle */}
+          <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl space-y-4">
+            <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
+              <Clock className="w-4 h-4" /> CALENDRIER ANNUEL SUIVI ET CONFORMITÉ ISO ({new Date().getFullYear()})
+            </h3>
+            <p className="text-xs text-slate-400">
+              Statuts mensuels recalculés en continu sur les 12 mois de l'année. Le mois en cours est entouré d'un anneau doré.
+            </p>
+
+            {(() => {
+              const now = new Date();
+              const currentYear = now.getFullYear();
+              const currentMonthIdx = now.getMonth();
+              const monthNames = ["JAN", "FÉV", "MAR", "AVR", "MAI", "JUIN", "JUIL", "AOÛT", "SEP", "OCT", "NOV", "DÉC"];
+
+              const auditsAll = db.getAudits();
+              const sensibilisationsAll = db.getSensibilisations();
+              const envMonitoringAll = db.getEnvMonitoring();
+
+              return (
+                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-12 gap-3 pt-2">
+                  {monthNames.map((mName, idx) => {
+                    const isCurrent = idx === currentMonthIdx;
+                    const isFuture = idx > currentMonthIdx;
+                    const mKey = `${currentYear}-${String(idx + 1).padStart(2, '0')}`;
+
+                    let statusColor = "bg-slate-700 text-slate-400";
+                    let statusLabel = "À venir";
+
+                    if (!isFuture) {
+                      const mAudits = auditsAll.filter((a: any) => (planningSite === 'TOUS' || a.site === planningSite || a.chantier === planningSite) && a.date?.startsWith(mKey)).length;
+                      const mSensib = sensibilisationsAll.filter((s: any) => (planningSite === 'TOUS' || s.site === planningSite || s.chantier === planningSite) && s.date?.startsWith(mKey)).length;
+                      const mEnv = envMonitoringAll.filter(e => (planningSite === 'TOUS' || e.site === planningSite) && e.date?.startsWith(mKey)).length;
+
+                      const totalActs = mAudits + mSensib + mEnv;
+                      if (totalActs >= 6) {
+                        statusColor = "bg-emerald-500 text-slate-950 font-black";
+                        statusLabel = "Conforme";
+                      } else if (totalActs >= 2) {
+                        statusColor = "bg-amber-500 text-slate-950 font-black";
+                        statusLabel = "Partiel";
+                      } else {
+                        statusColor = "bg-rose-500 text-white font-black";
+                        statusLabel = "Insuffisant";
+                      }
+                    }
+
+                    return (
+                      <div
+                        key={idx}
+                        className={`p-3 rounded-2xl bg-slate-900/60 border border-slate-700/60 flex flex-col items-center justify-between gap-2 text-center transition-all ${
+                          isCurrent ? "ring-2 ring-[#D4AF37] ring-offset-2 ring-offset-slate-900 bg-slate-800/90" : ""
+                        }`}
+                      >
+                        <span className={`text-[10px] font-black uppercase ${isCurrent ? "text-[#D4AF37]" : "text-slate-300"}`}>
+                          {mName}
+                        </span>
+                        <div className={`w-3.5 h-3.5 rounded-full ${statusColor} shadow-md`} />
+                        <span className="text-[8px] font-bold text-slate-400 uppercase tracking-tighter">
+                          {isFuture ? "À venir" : statusLabel}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

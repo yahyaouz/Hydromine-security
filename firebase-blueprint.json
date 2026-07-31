@@ -234,6 +234,30 @@
         "contenu": { "type": "string" },
         "dateReponse": { "type": "string" }
       }
+    },
+    "Dialogue": {
+      "title": "Dialogue",
+      "description": "Safety dialogue record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "site": { "type": "string" },
+        "date": { "type": "string" },
+        "theme": { "type": "string" }
+      }
+    },
+    "IsoScore": {
+      "title": "IsoScore",
+      "description": "Calculated ISO norm scores",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "site": { "type": "string" },
+        "norme": { "type": "string" },
+        "scoreTotal": { "type": "number" },
+        "pourcentage": { "type": "number" },
+        "moisAnnee": { "type": "string" }
+      }
     }
   },
   "firestore": {
@@ -254,6 +278,8 @@
     "/env_monitoring/{id}": { "schema": "EnvMonitoring", "description": "Env monitoring" },
     "/audit_schedules/{id}": { "schema": "PlannedDay", "description": "Audit planning calendar days" },
     "/messages_officiels/{id}": { "schema": "MessageOfficiel", "description": "Official admin communications" },
-    "/messages_reponses/{id}": { "schema": "MessageReponse", "description": "User message responses to administration" }
+    "/messages_reponses/{id}": { "schema": "MessageReponse", "description": "User message responses to administration" },
+    "/dialogues/{id}": { "schema": "Dialogue", "description": "Safety dialogues" },
+    "/iso_scores/{id}": { "schema": "IsoScore", "description": "ISO score history" }
   }
 }
