@@ -213,6 +213,42 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     calcDescription: 'Ratio plans d\'action avec statut TERMINE et dateClôture renseignée vs total plans ce mois',
     threshold: { excellent: 85, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
+  },
+  {
+    id: '45001-7.5',
+    norme: 'ISO_45001',
+    clause: '7.5',
+    titre: 'Informations documentées',
+    description: 'Maintien des documents requis par la norme (politiques, procédures, plans d\'urgence, DIR)',
+    points: 10,
+    collection: 'documents_iso',
+    calcDescription: 'Ratio documents EN_VIGUEUR / total documents ISO 45001 enregistrés',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '14001-7.5',
+    norme: 'ISO_14001',
+    clause: '7.5',
+    titre: 'Informations documentées',
+    description: 'Documents environnementaux requis (aspects env., procédures déchets, plan urgence env.)',
+    points: 10,
+    collection: 'documents_iso',
+    calcDescription: 'Ratio documents EN_VIGUEUR / total documents ISO 14001 enregistrés',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '9001-7.5',
+    norme: 'ISO_9001',
+    clause: '7.5',
+    titre: 'Informations documentées',
+    description: 'Documents qualité requis (politique qualité, procédures opérationnelles, fiches NC)',
+    points: 10,
+    collection: 'documents_iso',
+    calcDescription: 'Ratio documents EN_VIGUEUR / total documents ISO 9001 enregistrés',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
   }
 ];
 

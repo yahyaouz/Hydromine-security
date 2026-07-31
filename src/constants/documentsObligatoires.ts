@@ -1,0 +1,283 @@
+import { DocumentIso, DocCategorie } from '../types';
+
+// Type partiel — sans id, dates, statut, fichier (générés dynamiquement)
+export type DocumentTemplate = Omit<DocumentIso,
+  'id' | 'statut' | 'dateCreation' | 'dateDerniereRevision' |
+  'fichierUrl' | 'fichierNom' | 'synced'
+> & {
+  delaiRevisionMois: number; // Délai standard de révision en mois
+};
+
+export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
+
+  // ─── ISO 45001:2018 ───────────────────────────────────────
+
+  {
+    titre: 'Politique HSE de l\'entreprise',
+    categorie: 'POLITIQUE',
+    normeLabel: 'ISO 45001:2018 — Clause 5.2',
+    clauseId: '45001-7.2',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',   // Sera calculée à l'initialisation
+    responsable: 'Direction Générale',
+    description: 'Engagement écrit de la direction sur la politique HSE. Doit être signée, datée, diffusée à tous les agents et affichée sur les chantiers.',
+    obligatoire: true,
+    delaiRevisionMois: 12
+  },
+  {
+    titre: 'Document d\'Identification des Risques (DIR) — SMI',
+    categorie: 'DIR',
+    normeLabel: 'ISO 45001:2018 — Clause 8.1',
+    clauseId: '45001-8.1',
+    site: 'SMI',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'Identification et évaluation de tous les risques professionnels spécifiques au chantier SMI : purge, boulonnage, explosifs, LHD, espaces confinés, circulation. À mettre à jour après chaque accident ou changement de méthode.',
+    obligatoire: true,
+    delaiRevisionMois: 12
+  },
+  {
+    titre: 'Document d\'Identification des Risques (DIR) — OUMEJRANE',
+    categorie: 'DIR',
+    normeLabel: 'ISO 45001:2018 — Clause 8.1',
+    clauseId: '45001-8.1',
+    site: 'OUMEJRANE',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'DIR spécifique au chantier OUMEJRANE : forage, minage, chargement, premiers secours prioritaires.',
+    obligatoire: true,
+    delaiRevisionMois: 12
+  },
+  {
+    titre: 'Document d\'Identification des Risques (DIR) — KOUDIA',
+    categorie: 'DIR',
+    normeLabel: 'ISO 45001:2018 — Clause 8.1',
+    clauseId: '45001-8.1',
+    site: 'KOUDIA',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'DIR spécifique au chantier KOUDIA : extraction tonnage, LHD, stabilité des fronts.',
+    obligatoire: true,
+    delaiRevisionMois: 12
+  },
+  {
+    titre: 'Document d\'Identification des Risques (DIR) — BOU-AZZER',
+    categorie: 'DIR',
+    normeLabel: 'ISO 45001:2018 — Clause 8.1',
+    clauseId: '45001-8.1',
+    site: 'BOU-AZZER',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'DIR critique BOU-AZZER : risque arsenic, foration sous eau obligatoire, décontamination, masques P3/FFP3, exhaure.',
+    obligatoire: true,
+    delaiRevisionMois: 6   // Révision semestrielle pour BOU-AZZER (arsenic)
+  },
+  {
+    titre: 'Document d\'Identification des Risques (DIR) — OUANSIMI',
+    categorie: 'DIR',
+    normeLabel: 'ISO 45001:2018 — Clause 8.1',
+    clauseId: '45001-8.1',
+    site: 'OUANSIMI',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'DIR spécifique OUANSIMI : exhaure, soutènement, circulation engins.',
+    obligatoire: true,
+    delaiRevisionMois: 12
+  },
+  {
+    titre: 'Procédure de purge et soutènement',
+    categorie: 'PROCEDURE',
+    normeLabel: 'ISO 45001:2018 — Clause 8.1',
+    clauseId: '45001-8.1',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'Procédure détaillée de purge obligatoire avant toute reprise de chantier : techniques de purge à la pince (bec TYPE 2), zones à risque, EPI requis, interdictions absolues.',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
+    titre: 'Procédure de manipulation des explosifs et tir',
+    categorie: 'PROCEDURE',
+    normeLabel: 'ISO 45001:2018 — Clause 8.1',
+    clauseId: '45001-8.1',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'Procédure complète pour la manipulation, le transport, la mise en place et le tir des explosifs. Inclut les distances de sécurité, les délais d\'attente post-tir, les vérifications de ratés.',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
+    titre: 'Plan d\'urgence et d\'évacuation — SMI',
+    categorie: 'PLAN_URGENCE',
+    normeLabel: 'ISO 45001:2018 — Clause 8.2',
+    clauseId: '45001-8.1',
+    site: 'SMI',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'Plan d\'urgence fond SMI : itinéraires d\'évacuation (Imiter 1/2/Est), points de rassemblement, numéros d\'urgence, rôles de chaque personne, procédure d\'appel des secours.',
+    obligatoire: true,
+    delaiRevisionMois: 12
+  },
+  {
+    titre: 'Plan d\'urgence et d\'évacuation — OUMEJRANE',
+    categorie: 'PLAN_URGENCE',
+    normeLabel: 'ISO 45001:2018 — Clause 8.2',
+    clauseId: '45001-8.1',
+    site: 'OUMEJRANE',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'Plan d\'urgence fond OUMEJRANE : évacuation, premiers secours, contacts d\'urgence.',
+    obligatoire: true,
+    delaiRevisionMois: 12
+  },
+  {
+    titre: 'Plan d\'urgence et d\'évacuation — BOU-AZZER',
+    categorie: 'PLAN_URGENCE',
+    normeLabel: 'ISO 45001:2018 — Clause 8.2',
+    clauseId: '45001-8.1',
+    site: 'BOU-AZZER',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'Plan d\'urgence BOU-AZZER incluant procédure de décontamination arsenic d\'urgence, douche de décontamination, référents médicaux.',
+    obligatoire: true,
+    delaiRevisionMois: 12
+  },
+  {
+    titre: 'Procédure de premiers secours en galerie',
+    categorie: 'PROCEDURE',
+    normeLabel: 'ISO 45001:2018 — Clause 8.2',
+    clauseId: '45001-8.1',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'Procédure de premiers secours adaptée au milieu souterrain : immobilisation blessé vertébral, brancardage en galerie étroite, protocole radio d\'appel des secours, gestes interdits.',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
+    titre: 'Plan de prévention — SMI / Donneur d\'ordre',
+    categorie: 'PLAN_PREVENTION',
+    normeLabel: 'ISO 45001:2018 — Clause 8.1',
+    clauseId: '45001-8.1',
+    site: 'SMI',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Direction Générale',
+    description: 'Plan de prévention cosigné entre Excellence HSE et le donneur d\'ordre SMI. Document légalement obligatoire pour tout sous-traitant. Définit les responsabilités HSE de chaque partie.',
+    obligatoire: true,
+    delaiRevisionMois: 12
+  },
+  {
+    titre: 'Procédure de gestion de l\'arsenic — BOU-AZZER',
+    categorie: 'PROCEDURE',
+    normeLabel: 'ISO 14001:2015 — Clause 8.1 / ISO 45001 — Clause 8.1',
+    clauseId: '14001-8.1',
+    site: 'BOU-AZZER',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'Procédure spécifique BOU-AZZER : foration obligatoirement sous eau, port masque P3/FFP3, douche décontamination obligatoire à la remontée, interdiction manger/boire sans lavage mains. Valeur limite arsenic air : 0,01 mg/m³.',
+    obligatoire: true,
+    delaiRevisionMois: 12
+  },
+  {
+    titre: 'Registre des aspects environnementaux',
+    categorie: 'REGISTRE',
+    normeLabel: 'ISO 14001:2015 — Clause 6.1',
+    clauseId: '14001-6.1',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'Identification de tous les aspects environnementaux significatifs des activités minières : eaux d\'exhaure, poussières, déchets huiles/batteries/explosifs, bruit. Évaluation de leur impact.',
+    obligatoire: true,
+    delaiRevisionMois: 12
+  },
+  {
+    titre: 'Procédure de gestion des déchets dangereux',
+    categorie: 'PROCEDURE',
+    normeLabel: 'ISO 14001:2015 — Clause 8.1',
+    clauseId: '14001-8.1',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'Procédure de collecte, stockage et élimination des déchets dangereux : huiles usées, batteries de lampes frontales, emballages explosifs, eau arsenicale BOU-AZZER.',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
+    titre: 'Politique Qualité',
+    categorie: 'POLITIQUE',
+    normeLabel: 'ISO 9001:2015 — Clause 5.2',
+    clauseId: '9001-8.5',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Direction Générale',
+    description: 'Politique qualité signée par la direction : engagements sur la qualité des opérations minières, objectifs de rendement sécurisé, amélioration continue.',
+    obligatoire: true,
+    delaiRevisionMois: 12
+  },
+  {
+    titre: 'Procédure de gestion des non-conformités',
+    categorie: 'PROCEDURE',
+    normeLabel: 'ISO 9001:2015 — Clause 8.7',
+    clauseId: '9001-8.7',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'Procédure de traitement des non-conformités opérationnelles : détection, enregistrement, analyse des causes, actions correctives, clôture et vérification d\'efficacité.',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  }
+];
+
+// Fonction utilitaire : calculer la date de prochaine révision
+export function calculerDateRevision(dateBase: string, delaiMois: number): string {
+  const date = new Date(dateBase);
+  date.setMonth(date.getMonth() + delaiMois);
+  return date.toISOString().split('T')[0];
+}
+
+// Fonction utilitaire : retourner les documents manquants pour un site donné
+// (documents obligatoires qui ne sont pas encore dans la base de données)
+export function getDocumentsManquants(
+  docsExistants: { clauseId: string; site: string; statut: string }[],
+  site: string
+): DocumentTemplate[] {
+  return DOCUMENTS_OBLIGATOIRES.filter(template => {
+    // Le template concerne ce site ou tous les sites
+    if (template.site !== 'TOUS' && template.site !== site) return false;
+    // Vérifier s'il existe un document correspondant dans la base
+    const existe = docsExistants.some(d =>
+      d.clauseId === template.clauseId &&
+      (d.site === site || d.site === 'TOUS') &&
+      d.statut !== 'MANQUANT' &&
+      d.statut !== 'OBSOLETE'
+    );
+    return !existe;
+  });
+}
+
+// Nombre total de documents obligatoires par site
+export function getNbDocumentsObligatoires(site: string): number {
+  return DOCUMENTS_OBLIGATOIRES.filter(d =>
+    d.obligatoire && (d.site === 'TOUS' || d.site === site)
+  ).length;
+}

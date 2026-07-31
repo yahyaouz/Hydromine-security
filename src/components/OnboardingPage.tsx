@@ -62,9 +62,9 @@ export function OnboardingPage({ fbUser, onComplete, onCancel }: OnboardingPageP
         
         {/* Header Segment with Logo */}
         <div 
-          className="flex flex-col items-center text-center -mx-8 -mt-8 md:-mx-10 md:-mt-10 p-8 pb-8 border-b border-slate-700/50 relative overflow-hidden text-white"
+          className="flex flex-col items-center text-center -mx-8 -mt-8 md:-mx-10 md:-mt-10 p-8 pb-8 border-b border-amber-500/40 relative overflow-hidden text-white"
           style={{
-            backgroundImage: `linear-gradient(to bottom, rgba(15, 23, 42, 0.85), rgba(30, 41, 59, 0.92)), url(${bannerExcellence})`,
+            backgroundImage: `url(${bannerExcellence})`,
             backgroundSize: "cover",
             backgroundPosition: "center",
           }}

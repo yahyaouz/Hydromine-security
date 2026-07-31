@@ -1,4 +1,4 @@
-import { Site, Sensibilisation, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult } from '../types';
+import { Site, Sensibilisation, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, DocumentIso } from '../types';
 import { ISO_CLAUSES_MAP, IsoClause, getIsoScoreStatus } from '../constants/isoMapping';
 import { db as firestore, auth } from './firebase';
 import { collection, doc, setDoc, getDocs, onSnapshot, updateDoc, deleteDoc, getDoc, query, where } from 'firebase/firestore';
@@ -296,7 +296,7 @@ class DB {
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
       'vehicle_checks', 'locked_months', 'emergency_alerts', 'env_monitoring',
-      'audit_schedules', 'dialogues', 'iso_scores'
+      'audit_schedules', 'dialogues', 'iso_scores', 'documents_iso'
     ];
 
     if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') {
@@ -306,7 +306,7 @@ class DB {
     const siteFilteredCollections = [
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
-      'vehicle_checks', 'env_monitoring'
+      'vehicle_checks', 'env_monitoring', 'documents_iso'
     ];
 
     collections.forEach(col => {
@@ -1542,7 +1542,7 @@ class DB {
     const collections = [
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
-      'vehicle_checks', 'env_monitoring', 'emergency_alerts'
+      'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso'
     ];
     let count = 0;
     collections.forEach(col => {
@@ -1563,7 +1563,7 @@ class DB {
     const collections = [
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
-      'vehicle_checks', 'env_monitoring', 'emergency_alerts'
+      'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso'
     ];
     
     let totalSynced = 0;
@@ -2037,6 +2037,50 @@ class DB {
     return this.get<IsoScoreResult>('iso_scores');
   }
 
+  private calculateDocumentScore(
+    site: Site | 'TOUS',
+    normePrefix: '45001' | '14001' | '9001',
+    pointsMax: number
+  ): { score: number; detail: string; preuves: string[] } {
+    const docs = this.getDocumentsIso(site === 'TOUS' ? undefined : site);
+
+    // Filtrer les documents pertinents pour cette norme
+    const docsNorme = docs.filter(d => d.clauseId.startsWith(normePrefix));
+
+    if (docsNorme.length === 0) {
+      // Aucun document enregistré pour cette norme
+      return {
+        score: 0,
+        detail: 'Aucun document ISO enregistré pour cette norme',
+        preuves: ['Aucun document trouvé dans le module Gestion Documentaire']
+      };
+    }
+
+    const enVigueur = docsNorme.filter(d => d.statut === 'EN_VIGUEUR');
+    const obsoletes = docsNorme.filter(d => d.statut === 'OBSOLETE');
+    const manquants = docsNorme.filter(d => d.statut === 'MANQUANT');
+
+    // Score = (docs EN_VIGUEUR / total docs de cette norme) × pointsMax
+    const ratio = enVigueur.length / docsNorme.length;
+    const score = Math.round(ratio * pointsMax);
+
+    const preuves: string[] = [
+      `${enVigueur.length} document(s) EN VIGUEUR sur ${docsNorme.length} enregistrés`
+    ];
+    if (obsoletes.length > 0) {
+      preuves.push(`${obsoletes.length} document(s) OBSOLÈTE(S) — révision requise`);
+    }
+    if (manquants.length > 0) {
+      preuves.push(`${manquants.length} document(s) MANQUANT(S) — à créer`);
+    }
+
+    return {
+      score,
+      detail: `Conformité documentaire : ${enVigueur.length}/${docsNorme.length} documents en vigueur`,
+      preuves
+    };
+  }
+
   async calculateISO45001Score(site: Site | 'TOUS', mois: string): Promise<IsoScoreResult> {
     const clauses = ISO_CLAUSES_MAP.filter(c => c.norme === 'ISO_45001');
     const byClause: IsoClauseScore[] = [];
@@ -2161,6 +2205,11 @@ class DB {
         preuves = nb > 0 
           ? [`${nb} quasi-accident(s) signalé(s) — culture de signalement active`] 
           : ["Aucun quasi-accident signalé ce mois — vérifier la culture terrain"];
+      } else if (clause.id === '45001-7.5') {
+        const docResult = this.calculateDocumentScore(site, '45001', clause.points);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
       }
 
       const pct = Math.round((scoreObtenu / clause.points) * 100);
@@ -2279,6 +2328,11 @@ class DB {
           detail = `${avecCapaFermee} incident(s) ENV avec CAPA fermée sur ${total}`;
           preuves = [`${avecCapaFermee} incident(s) ENV avec CAPA fermée sur ${total}`];
         }
+      } else if (clause.id === '14001-7.5') {
+        const docResult = this.calculateDocumentScore(site, '14001', clause.points);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
       }
 
       const pct = Math.round((scoreObtenu / clause.points) * 100);
@@ -2393,6 +2447,11 @@ class DB {
           detail = `${termines} plan(s) d'action clôturé(s) sur ${total}`;
           preuves = [`${termines} plan(s) d'action clôturé(s) sur ${total} créé(s) ce mois`];
         }
+      } else if (clause.id === '9001-7.5') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
       }
 
       const pct = Math.round((scoreObtenu / clause.points) * 100);
@@ -2489,6 +2548,91 @@ class DB {
     }
 
     return filtered.slice(0, nbMois);
+  }
+
+  // ==========================================
+  // GESTION DOCUMENTAIRE ISO
+  // ==========================================
+
+  // Récupère tous les documents ISO (avec filtre optionnel par site)
+  getDocumentsIso(site?: Site | 'TOUS'): DocumentIso[] {
+    const all = this.get<DocumentIso>('documents_iso') || [];
+    if (!site || site === 'TOUS') return all;
+    return all.filter(d => d.site === site || d.site === 'TOUS');
+  }
+
+  // Récupère les documents par clauseId (pour l'intégration ISO scoring)
+  getDocumentsByClause(clauseId: string, site?: Site | 'TOUS'): DocumentIso[] {
+    return this.getDocumentsIso(site).filter(d => d.clauseId === clauseId);
+  }
+
+  // Récupère les documents manquants ou obsolètes (pour le score ISO)
+  getDocumentsNonConformes(site?: Site | 'TOUS'): DocumentIso[] {
+    return this.getDocumentsIso(site).filter(d =>
+      d.statut === 'MANQUANT' || d.statut === 'OBSOLETE'
+    );
+  }
+
+  // Ajoute un nouveau document ISO
+  async addDocumentIso(docData: Omit<DocumentIso, 'id' | 'synced'>): Promise<DocumentIso> {
+    const id = crypto.randomUUID();
+    const newDoc: DocumentIso = { ...docData, id, synced: false };
+    const current = this.get<DocumentIso>('documents_iso') || [];
+    this.save('documents_iso', [...current, newDoc]);
+    const success = await this.pushToFirebase('documents_iso', newDoc);
+    if (success) {
+      const updated = this.get<DocumentIso>('documents_iso').map(d => d.id === id ? { ...d, synced: true } : d);
+      this.save('documents_iso', updated);
+    }
+    return newDoc;
+  }
+
+  // Met à jour un document existant
+  async updateDocumentIso(id: string, updates: Partial<Omit<DocumentIso, 'id'>>): Promise<void> {
+    const current = this.get<DocumentIso>('documents_iso') || [];
+    const updated = current.map(d => d.id === id ? { ...d, ...updates, synced: false } : d);
+    this.save('documents_iso', updated);
+    try {
+      await updateDoc(doc(firestore, 'documents_iso', id), updates as any);
+      const syncedUpdated = this.get<DocumentIso>('documents_iso').map(d => d.id === id ? { ...d, synced: true } : d);
+      this.save('documents_iso', syncedUpdated);
+    } catch (e) {
+      console.warn("Failed to update document ISO in Firestore", e);
+    }
+  }
+
+  // Supprime un document
+  async deleteDocumentIso(id: string): Promise<void> {
+    const current = this.get<DocumentIso>('documents_iso') || [];
+    this.save('documents_iso', current.filter(d => d.id !== id));
+    try {
+      await deleteDoc(doc(firestore, 'documents_iso', id));
+    } catch (e) {
+      console.warn("Failed to delete document ISO from Firestore", e);
+    }
+  }
+
+  // Statistiques pour les cartes du dashboard
+  getDocumentsIsoStats(site?: Site | 'TOUS'): {
+    enVigueur: number;
+    aReviser: number;    // date dépassée mais statut EN_VIGUEUR
+    manquants: number;   // statut MANQUANT
+    total: number;
+    tauxCompletude: number; // % docs EN_VIGUEUR / total obligatoires
+  } {
+    const docs = this.getDocumentsIso(site);
+    const now = new Date().toISOString().split('T')[0];
+    const enVigueur = docs.filter(d => d.statut === 'EN_VIGUEUR').length;
+    const aReviser = docs.filter(d =>
+      d.statut === 'EN_VIGUEUR' && d.dateProchRevision && d.dateProchRevision < now
+    ).length;
+    const manquants = docs.filter(d => d.statut === 'MANQUANT').length;
+    const obligatoires = docs.filter(d => d.obligatoire);
+    const obligatoiresEnVigueur = obligatoires.filter(d => d.statut === 'EN_VIGUEUR').length;
+    const tauxCompletude = obligatoires.length > 0
+      ? Math.round((obligatoiresEnVigueur / obligatoires.length) * 100)
+      : 100;
+    return { enVigueur, aReviser, manquants, total: docs.length, tauxCompletude };
   }
 }
 

@@ -537,4 +537,40 @@ export interface ObligationEcheance {
   detail: string;                 // Ex: "2 audits réalisés sur 2 ce mois"
 }
 
+export type DocCategorie =
+  | 'POLITIQUE'
+  | 'PROCEDURE'
+  | 'PLAN_URGENCE'
+  | 'DIR'
+  | 'REGISTRE'
+  | 'PLAN_PREVENTION'
+  | 'FICHE_POSTE'
+  | 'AUTRE';
+
+export type DocStatut =
+  | 'EN_VIGUEUR'
+  | 'OBSOLETE'
+  | 'EN_REVISION'
+  | 'MANQUANT';
+
+export interface DocumentIso {
+  id: string;
+  titre: string;
+  categorie: DocCategorie;
+  normeLabel: string;        // Texte lisible ex: "ISO 45001:2018 — Clause 7.5"
+  clauseId: string;          // Lien vers ISO_CLAUSES_MAP ex: "45001-7.5"
+  site: Site | 'TOUS';
+  version: string;           // ex: "v1.0", "v2.3"
+  statut: DocStatut;
+  dateCreation: string;      // ISO date string
+  dateDerniereRevision: string | null;
+  dateProchRevision: string; // ISO date string — date limite de révision
+  responsable: string;       // Nom du responsable du document
+  fichierUrl: string | null; // URL Firebase Storage
+  fichierNom: string | null; // Nom original du fichier uploadé
+  description: string;
+  obligatoire: boolean;      // true = exigé par la norme ISO
+  synced: boolean;
+}
+
 

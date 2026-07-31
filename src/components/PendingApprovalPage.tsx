@@ -29,9 +29,9 @@ export function PendingApprovalPage({ accountDetails, onCancel }: PendingApprova
 
         {/* Corporate Seal Badge Logo Header Banner */}
         <div 
-          className="flex flex-col items-center text-center -mx-8 -mt-8 md:-mx-10 md:-mt-10 p-8 pb-6 border-b border-slate-700/50 relative overflow-hidden text-white rounded-t-[2.5rem] mb-6"
+          className="flex flex-col items-center text-center -mx-8 -mt-8 md:-mx-10 md:-mt-10 p-8 pb-6 border-b border-amber-500/40 relative overflow-hidden text-white rounded-t-[2.5rem] mb-6"
           style={{
-            backgroundImage: `linear-gradient(to bottom, rgba(15, 23, 42, 0.85), rgba(30, 41, 59, 0.92)), url(${bannerExcellence})`,
+            backgroundImage: `url(${bannerExcellence})`,
             backgroundSize: "cover",
             backgroundPosition: "center",
           }}

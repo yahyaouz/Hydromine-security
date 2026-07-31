@@ -98,26 +98,20 @@ export function PilotageDashboard({ teslaMode = false }: PilotageDashboardProps)
     <div className="space-y-8 pb-20">
       {/* Dynamic Period Filter Bar */}
       <div 
-        className={`p-6 rounded-[2rem] border backdrop-blur-md flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300 relative overflow-hidden shadow-xl ${
-          teslaMode 
-            ? 'bg-zinc-950/80 border-zinc-850/45 text-white' 
-            : 'bg-slate-900/80 border-slate-700/50 text-white'
-        }`}
+        className="p-6 rounded-[2rem] border border-amber-500/40 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300 relative overflow-hidden shadow-xl text-white"
         style={{
-          backgroundImage: `linear-gradient(to right, ${
-            teslaMode ? "rgba(7, 7, 9, 0.85), rgba(10, 10, 12, 0.90)" : "rgba(15, 23, 42, 0.82), rgba(30, 41, 59, 0.88)"
-          }), url(${bannerExcellence})`,
+          backgroundImage: `url(${bannerExcellence})`,
           backgroundSize: "cover",
           backgroundPosition: "center",
         }}
       >
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-[#e82127]/20 text-[#D4AF37] border border-[#D4AF37]/30">
+        <div className="flex items-center gap-3 bg-slate-900/60 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-white/10">
+          <div className="p-2.5 rounded-xl bg-[#e82127]/30 text-[#D4AF37] border border-[#D4AF37]/40 shadow-sm">
             <Calendar className="w-4 h-4 font-bold" />
           </div>
           <div>
-            <h4 className="text-[12px] font-black uppercase tracking-widest text-white">Filtrage des Indicateurs HSE</h4>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-300">Performance de la Mine sur le mois ou l'année isolée</p>
+            <h4 className="text-[12px] font-black uppercase tracking-widest text-white [text-shadow:_0_2px_8px_rgba(0,0,0,0.8)]">Filtrage des Indicateurs HSE</h4>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-amber-200/90 [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">Performance de la Mine sur le mois ou l'année isolée</p>
           </div>
         </div>
 

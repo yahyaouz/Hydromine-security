@@ -237,5 +237,13 @@ service cloud.firestore {
       allow create, update: if isHseAgent();
       allow delete: if isAdmin();
     }
+
+    match /documents_iso/{docId} {
+      // Tous les agents peuvent lire les documents (pour accès terrain)
+      allow read: if isSignedIn();
+      // Seul l'admin peut créer, modifier, supprimer
+      allow create, update: if isAdmin();
+      allow delete: if isAdmin();
+    }
   }
 }
