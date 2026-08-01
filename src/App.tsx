@@ -20924,20 +20924,20 @@ function DocumentFormModal({ editingDoc, template, onClose, onSaved }: DocumentF
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
-      <div className="bg-slate-900 rounded-[2rem] max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-slate-800 shadow-2xl relative text-white my-auto flex flex-col">
+    <div className="fixed inset-0 z-[9999] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+      <div className="bg-white rounded-[2rem] max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 shadow-2xl relative text-slate-900 my-auto flex flex-col">
         {/* Top gradient accent line */}
         <div className="h-1.5 w-full bg-gradient-to-r from-[#D4AF37] to-[#B8960C] shrink-0" />
 
         {/* Modal Header */}
-        <div className="p-6 border-b border-slate-800 flex items-center justify-between gap-4 shrink-0">
+        <div className="p-6 border-b border-slate-100 flex items-center justify-between gap-4 shrink-0">
           <div>
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37]/40 text-[10px] font-black uppercase tracking-wider">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#D4AF37]/20 text-[#B8960C] border border-[#D4AF37]/40 text-[10px] font-black uppercase tracking-wider">
                 {isEditing ? 'Édition ISO' : template ? 'Depuis Modèle ISO' : 'Création ISO'}
               </span>
             </div>
-            <h3 className="text-xl font-black uppercase tracking-tight text-white mt-1 flex items-center gap-2">
+            <h3 className="text-xl font-black uppercase tracking-tight text-slate-900 mt-1 flex items-center gap-2">
               <FolderOpen className="w-5 h-5 text-[#D4AF37]" />
               {isEditing
                 ? 'Modifier le Document ISO'
@@ -20949,7 +20949,7 @@ function DocumentFormModal({ editingDoc, template, onClose, onSaved }: DocumentF
           <button
             onClick={onClose}
             disabled={formLoading}
-            className="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700 transition-all cursor-pointer"
+            className="p-2 rounded-xl bg-slate-100 text-slate-500 hover:text-slate-900 hover:bg-slate-200 transition-all cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -20958,16 +20958,16 @@ function DocumentFormModal({ editingDoc, template, onClose, onSaved }: DocumentF
         {/* Modal Body / Form */}
         <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto flex-1">
           {formError && (
-            <div className="p-4 rounded-2xl bg-red-950/80 border border-red-500/50 text-red-200 text-xs font-semibold flex items-center gap-3">
-              <AlertTriangle className="w-5 h-5 text-red-400 shrink-0" />
+            <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-3">
+              <AlertTriangle className="w-5 h-5 text-red-500 shrink-0" />
               <span>{formError}</span>
             </div>
           )}
 
           {/* 1. Titre */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block">
-              Titre du document <span className="text-amber-400">*</span>
+            <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+              Titre du document <span className="text-amber-500">*</span>
             </label>
             <input
               type="text"
@@ -20975,7 +20975,7 @@ function DocumentFormModal({ editingDoc, template, onClose, onSaved }: DocumentF
               value={formData.titre}
               onChange={(e) => setFormData({ ...formData, titre: e.target.value })}
               placeholder="ex: Procédure de purge et soutènement"
-              className="w-full px-4 py-3 rounded-xl bg-slate-800/80 border border-slate-700 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-[#D4AF37] transition-all"
+              className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:border-[#D4AF37] focus:bg-white transition-all"
             />
           </div>
 
@@ -20983,13 +20983,13 @@ function DocumentFormModal({ editingDoc, template, onClose, onSaved }: DocumentF
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Catégorie */}
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block">
-                Catégorie <span className="text-amber-400">*</span>
+              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                Catégorie <span className="text-amber-500">*</span>
               </label>
               <select
                 value={formData.categorie}
                 onChange={(e) => setFormData({ ...formData, categorie: e.target.value as DocCategorie })}
-                className="w-full px-4 py-3 rounded-xl bg-slate-800/80 border border-slate-700 text-white text-sm focus:outline-none focus:border-[#D4AF37] transition-all cursor-pointer"
+                className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-[#D4AF37] focus:bg-white transition-all cursor-pointer"
               >
                 <option value="POLITIQUE">POLITIQUE</option>
                 <option value="PROCEDURE">PROCÉDURE</option>
@@ -21004,13 +21004,13 @@ function DocumentFormModal({ editingDoc, template, onClose, onSaved }: DocumentF
 
             {/* Site */}
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block">
-                Site concerné <span className="text-amber-400">*</span>
+              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                Site concerné <span className="text-amber-500">*</span>
               </label>
               <select
                 value={formData.site}
                 onChange={(e) => setFormData({ ...formData, site: e.target.value as Site | 'TOUS' })}
-                className="w-full px-4 py-3 rounded-xl bg-slate-800/80 border border-slate-700 text-white text-sm focus:outline-none focus:border-[#D4AF37] transition-all cursor-pointer"
+                className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-[#D4AF37] focus:bg-white transition-all cursor-pointer"
               >
                 <option value="TOUS">TOUS LES SITES</option>
                 <option value="SMI">SMI</option>
@@ -21024,8 +21024,8 @@ function DocumentFormModal({ editingDoc, template, onClose, onSaved }: DocumentF
 
           {/* Clause ISO Select */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block">
-              Clause ISO associée <span className="text-amber-400">*</span>
+            <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+              Clause ISO associée <span className="text-amber-500">*</span>
             </label>
             <select
               value={formData.clauseId}
@@ -21038,7 +21038,7 @@ function DocumentFormModal({ editingDoc, template, onClose, onSaved }: DocumentF
                   normeLabel: opt ? opt.normeLabel : formData.normeLabel
                 });
               }}
-              className="w-full px-4 py-3 rounded-xl bg-slate-800/80 border border-slate-700 text-white text-sm focus:outline-none focus:border-[#D4AF37] transition-all cursor-pointer"
+              className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-[#D4AF37] focus:bg-white transition-all cursor-pointer"
             >
               <option value="">-- Sélectionner une clause ISO --</option>
               {clauseOptions.map(opt => (
@@ -21052,28 +21052,28 @@ function DocumentFormModal({ editingDoc, template, onClose, onSaved }: DocumentF
           {/* 4 & 5. Version & Responsable */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block">
-                Version <span className="text-amber-400">*</span>
+              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                Version <span className="text-amber-500">*</span>
               </label>
               <input
                 type="text"
                 value={formData.version}
                 onChange={(e) => setFormData({ ...formData, version: e.target.value })}
                 placeholder="v1.0"
-                className="w-full px-4 py-3 rounded-xl bg-slate-800/80 border border-slate-700 text-white text-sm focus:outline-none focus:border-[#D4AF37] transition-all"
+                className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-[#D4AF37] focus:bg-white transition-all"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block">
-                Responsable du document <span className="text-amber-400">*</span>
+              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                Responsable du document <span className="text-amber-500">*</span>
               </label>
               <input
                 type="text"
                 value={formData.responsable}
                 onChange={(e) => setFormData({ ...formData, responsable: e.target.value })}
                 placeholder="ex: Responsable HSE"
-                className="w-full px-4 py-3 rounded-xl bg-slate-800/80 border border-slate-700 text-white text-sm focus:outline-none focus:border-[#D4AF37] transition-all"
+                className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-[#D4AF37] focus:bg-white transition-all"
               />
             </div>
           </div>
@@ -21081,13 +21081,13 @@ function DocumentFormModal({ editingDoc, template, onClose, onSaved }: DocumentF
           {/* 6 & 7. Statut & Date révision */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block">
-                Statut du document <span className="text-amber-400">*</span>
+              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                Statut du document <span className="text-amber-500">*</span>
               </label>
               <select
                 value={formData.statut}
                 onChange={(e) => setFormData({ ...formData, statut: e.target.value as DocStatut })}
-                className="w-full px-4 py-3 rounded-xl bg-slate-800/80 border border-slate-700 text-white text-sm focus:outline-none focus:border-[#D4AF37] transition-all cursor-pointer"
+                className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-[#D4AF37] focus:bg-white transition-all cursor-pointer"
               >
                 <option value="EN_VIGUEUR">EN VIGUEUR</option>
                 <option value="EN_REVISION">EN RÉVISION</option>
@@ -21097,21 +21097,21 @@ function DocumentFormModal({ editingDoc, template, onClose, onSaved }: DocumentF
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block">
-                Prochaine révision <span className="text-amber-400">*</span>
+              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                Prochaine révision <span className="text-amber-500">*</span>
               </label>
               <input
                 type="date"
                 value={formData.dateProchRevision}
                 onChange={(e) => setFormData({ ...formData, dateProchRevision: e.target.value })}
-                className="w-full px-4 py-3 rounded-xl bg-slate-800/80 border border-slate-700 text-white text-sm focus:outline-none focus:border-[#D4AF37] transition-all"
+                className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-[#D4AF37] focus:bg-white transition-all"
               />
             </div>
           </div>
 
           {/* Description */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block">
+            <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
               Description / Périmètre
             </label>
             <textarea
@@ -21120,41 +21120,41 @@ function DocumentFormModal({ editingDoc, template, onClose, onSaved }: DocumentF
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               placeholder="Description synthétique des exigences du document..."
-              className="w-full px-4 py-3 rounded-xl bg-slate-800/80 border border-slate-700 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-[#D4AF37] transition-all resize-none"
+              className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:border-[#D4AF37] focus:bg-white transition-all resize-none"
             />
           </div>
 
           {/* Document obligatoire checkbox */}
-          <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-800/50 border border-slate-700/60">
+          <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
             <input
               type="checkbox"
               id="obligatoireCheck"
               checked={formData.obligatoire}
               onChange={(e) => setFormData({ ...formData, obligatoire: e.target.checked })}
-              className="w-4 h-4 rounded text-[#D4AF37] focus:ring-[#D4AF37] bg-slate-900 border-slate-700 cursor-pointer"
+              className="w-4 h-4 rounded text-[#D4AF37] focus:ring-[#D4AF37] bg-white border-slate-300 cursor-pointer"
             />
-            <label htmlFor="obligatoireCheck" className="text-xs font-bold text-slate-200 cursor-pointer">
+            <label htmlFor="obligatoireCheck" className="text-xs font-bold text-slate-700 cursor-pointer">
               Ce document est obligatoire pour la certification ISO / conformité réglementaire
             </label>
           </div>
 
           {/* File Upload Section */}
-          <div className="space-y-2 p-4 rounded-2xl bg-slate-950/60 border border-slate-800">
-            <label className="text-xs font-bold text-[#D4AF37] uppercase tracking-wider flex items-center gap-2">
+          <div className="space-y-2 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+            <label className="text-xs font-bold text-[#B8960C] uppercase tracking-wider flex items-center gap-2">
               <Paperclip className="w-4 h-4" />
               Fichier attaché (PDF ou Word - Max 10 MB)
             </label>
 
             {fichierUrl && !fichierFile && (
-              <div className="flex items-center justify-between p-3 rounded-xl bg-blue-950/50 border border-blue-800 text-xs text-blue-200">
+              <div className="flex items-center justify-between p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900">
                 <div className="flex items-center gap-2 truncate">
-                  <FileText className="w-4 h-4 text-blue-400 shrink-0" />
+                  <FileText className="w-4 h-4 text-blue-600 shrink-0" />
                   <span className="truncate font-semibold">{fichierNom || 'Document joint'}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => window.open(fichierUrl, '_blank')}
-                  className="px-3 py-1 rounded-lg bg-blue-900/80 hover:bg-blue-800 text-white font-bold text-[11px] shrink-0"
+                  className="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] shrink-0"
                 >
                   Consulter
                 </button>
@@ -21169,12 +21169,12 @@ function DocumentFormModal({ editingDoc, template, onClose, onSaved }: DocumentF
                   const file = e.target.files?.[0] || null;
                   setFichierFile(file);
                 }}
-                className="w-full text-xs text-slate-400 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#D4AF37]/20 file:text-[#D4AF37] hover:file:bg-[#D4AF37]/30 file:cursor-pointer cursor-pointer"
+                className="w-full text-xs text-slate-500 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#D4AF37]/20 file:text-[#B8960C] hover:file:bg-[#D4AF37]/30 file:cursor-pointer cursor-pointer"
               />
             </div>
 
             {fichierFile && (
-              <div className="text-xs text-emerald-400 font-semibold flex items-center gap-2">
+              <div className="text-xs text-emerald-600 font-semibold flex items-center gap-2">
                 <CheckCircle className="w-4 h-4" />
                 Fichier sélectionné : {fichierFile.name} ({(fichierFile.size / (1024 * 1024)).toFixed(2)} MB)
               </div>
@@ -21182,11 +21182,11 @@ function DocumentFormModal({ editingDoc, template, onClose, onSaved }: DocumentF
 
             {uploadProgress !== null && (
               <div className="space-y-1">
-                <div className="flex justify-between text-xs text-amber-300 font-bold">
+                <div className="flex justify-between text-xs text-amber-700 font-bold">
                   <span>Envoi du fichier vers le cloud Storage...</span>
                   <span>{uploadProgress}%</span>
                 </div>
-                <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden border border-amber-500/30">
+                <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden border border-amber-500/30">
                   <div
                     className="bg-gradient-to-r from-[#B8960C] to-[#D4AF37] h-full transition-all duration-300"
                     style={{ width: `${uploadProgress}%` }}
@@ -21197,12 +21197,12 @@ function DocumentFormModal({ editingDoc, template, onClose, onSaved }: DocumentF
           </div>
 
           {/* Action Buttons */}
-          <div className="pt-4 border-t border-slate-800 flex items-center justify-end gap-3 shrink-0">
+          <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3 shrink-0">
             <button
               type="button"
               onClick={onClose}
               disabled={formLoading}
-              className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition-all cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all cursor-pointer"
             >
               Annuler
             </button>
@@ -21337,7 +21337,7 @@ function DocumentsModule() {
 
     if (isOverdue) {
       return (
-        <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[#3a200a] text-amber-400 border border-amber-600">
+        <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
           À RÉVISER
         </span>
       );
@@ -21346,25 +21346,25 @@ function DocumentsModule() {
     switch (doc.statut) {
       case 'EN_VIGUEUR':
         return (
-          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[#0a2e1c] text-emerald-400 border border-emerald-600">
+          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
             EN VIGUEUR
           </span>
         );
       case 'OBSOLETE':
         return (
-          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[#3b0a0a] text-red-400 border border-red-700">
+          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-red-800 border border-red-200">
             OBSOLÈTE
           </span>
         );
       case 'EN_REVISION':
         return (
-          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[#3a200a] text-amber-400 border border-amber-600">
+          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
             EN RÉVISION
           </span>
         );
       case 'MANQUANT':
         return (
-          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-400 border border-slate-600 border-dashed">
+          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-300 border-dashed">
             MANQUANT
           </span>
         );
@@ -21376,22 +21376,29 @@ function DocumentsModule() {
   return (
     <div className="space-y-6 pb-12">
       {/* Top Header Banner */}
-      <div className="relative overflow-hidden rounded-[2.5rem] bg-slate-900 border border-[#D4AF37]/30 p-8 text-white shadow-2xl">
+      <div
+        className="p-8 rounded-[2.5rem] border border-amber-500/40 shadow-xl relative overflow-hidden text-slate-900"
+        style={{
+          backgroundImage: `url(${bannerExcellence})`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }}
+      >
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <span className="px-3 py-1 rounded-full bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37]/40 text-[10px] font-black uppercase tracking-widest">
+              <span className="px-3 py-1 rounded-full bg-[#D4AF37]/20 text-[#B8960C] border border-[#D4AF37]/40 text-[10px] font-black uppercase tracking-widest backdrop-blur-md">
                 Module ISO Standard
               </span>
-              <span className="px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/40 text-[10px] font-bold uppercase tracking-widest">
+              <span className="px-3 py-1 rounded-full bg-blue-500/20 text-blue-900 border border-blue-500/40 text-[10px] font-bold uppercase tracking-widest backdrop-blur-md">
                 {filterSite === 'TOUS' ? 'Tous les sites' : filterSite}
               </span>
             </div>
-            <h1 className="text-3xl font-black uppercase tracking-tight text-white flex items-center gap-3">
+            <h1 className="text-3xl font-black uppercase tracking-tight text-slate-900 flex items-center gap-3">
               <FolderOpen className="w-8 h-8 text-[#D4AF37]" />
               GESTION DOCUMENTAIRE ISO
             </h1>
-            <p className="text-sm text-slate-300">
+            <p className="text-sm font-semibold text-slate-700">
               Documents réglementaires · Excellence HSE
             </p>
           </div>
@@ -21428,13 +21435,13 @@ function DocumentsModule() {
 
       {/* Internal navigation (Tableau de bord / Documents manquants) */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3 p-1.5 bg-slate-900/80 border border-slate-800 rounded-2xl">
+        <div className="flex items-center gap-3 p-1.5 bg-white border border-slate-200 rounded-2xl shadow-sm">
           <button
             onClick={() => setActiveView('dashboard')}
             className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer ${
               activeView === 'dashboard'
-                ? 'bg-[#D4AF37] text-slate-950 shadow-lg font-extrabold'
-                : 'bg-slate-800/60 text-slate-400 hover:text-white'
+                ? 'bg-[#D4AF37] text-slate-950 shadow-md font-extrabold'
+                : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200'
             }`}
           >
             <FileText className="w-4 h-4" />
@@ -21445,8 +21452,8 @@ function DocumentsModule() {
             onClick={() => setActiveView('manquants')}
             className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer ${
               activeView === 'manquants'
-                ? 'bg-[#D4AF37] text-slate-950 shadow-lg font-extrabold'
-                : 'bg-slate-800/60 text-slate-400 hover:text-white'
+                ? 'bg-[#D4AF37] text-slate-950 shadow-md font-extrabold'
+                : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200'
             }`}
           >
             <AlertTriangle className="w-4 h-4" />
@@ -21463,7 +21470,7 @@ function DocumentsModule() {
               className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                 filterSite === s
                   ? 'bg-[#D4AF37] text-slate-950 shadow-md'
-                  : 'bg-slate-900/80 border border-slate-800 text-slate-300 hover:border-amber-500/40'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:border-amber-500/40 shadow-sm'
               }`}
             >
               {s === 'TOUS' ? 'TOUS LES SITES' : s}
@@ -21478,58 +21485,58 @@ function DocumentsModule() {
           {/* SECTION A — 4 CARTE STATS */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {/* Card 1: EN VIGUEUR */}
-            <div className="p-5 rounded-3xl bg-emerald-950/40 border border-emerald-500/40 text-emerald-100 flex flex-col justify-between shadow-xl">
+            <div className="p-5 rounded-3xl bg-emerald-50 border border-emerald-200 text-emerald-950 flex flex-col justify-between shadow-sm">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Conformes</span>
-                <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">Conformes</span>
+                <div className="p-2 rounded-xl bg-emerald-100 text-emerald-700 border border-emerald-300">
                   <CheckCircle className="w-5 h-5" />
                 </div>
               </div>
               <div className="mt-4">
-                <div className="text-3xl font-black text-white">{stats?.enVigueur ?? 0}</div>
-                <p className="text-xs text-emerald-300/80 mt-1">Documents conformes</p>
+                <div className="text-3xl font-black text-emerald-950">{stats?.enVigueur ?? 0}</div>
+                <p className="text-xs text-emerald-700/90 mt-1 font-medium">Documents conformes</p>
               </div>
             </div>
 
             {/* Card 2: À RÉVISER */}
-            <div className={`p-5 rounded-3xl bg-amber-950/40 border border-amber-500/40 text-amber-100 flex flex-col justify-between shadow-xl ${(stats?.aReviser ?? 0) > 0 ? 'animate-pulse' : ''}`}>
+            <div className={`p-5 rounded-3xl bg-amber-50 border border-amber-200 text-amber-950 flex flex-col justify-between shadow-sm ${(stats?.aReviser ?? 0) > 0 ? 'animate-pulse' : ''}`}>
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-300">À Réviser</span>
-                <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800">À Réviser</span>
+                <div className="p-2 rounded-xl bg-amber-100 text-amber-700 border border-amber-300">
                   <Clock className="w-5 h-5" />
                 </div>
               </div>
               <div className="mt-4">
-                <div className="text-3xl font-black text-white">{stats?.aReviser ?? 0}</div>
-                <p className="text-xs text-amber-300/80 mt-1">Révision dépassée</p>
+                <div className="text-3xl font-black text-amber-950">{stats?.aReviser ?? 0}</div>
+                <p className="text-xs text-amber-700/90 mt-1 font-medium">Révision dépassée</p>
               </div>
             </div>
 
             {/* Card 3: MANQUANTS */}
-            <div className="p-5 rounded-3xl bg-red-950/40 border border-red-500/40 text-red-100 flex flex-col justify-between shadow-xl">
+            <div className="p-5 rounded-3xl bg-red-50 border border-red-200 text-red-950 flex flex-col justify-between shadow-sm">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-red-300">Manquants</span>
-                <div className="p-2 rounded-xl bg-red-500/20 text-red-400 border border-red-500/30">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-red-800">Manquants</span>
+                <div className="p-2 rounded-xl bg-red-100 text-red-700 border border-red-300">
                   <AlertTriangle className="w-5 h-5" />
                 </div>
               </div>
               <div className="mt-4">
-                <div className="text-3xl font-black text-white">{stats?.manquants ?? 0}</div>
-                <p className="text-xs text-red-300/80 mt-1">Documents manquants</p>
+                <div className="text-3xl font-black text-red-950">{stats?.manquants ?? 0}</div>
+                <p className="text-xs text-red-700/90 mt-1 font-medium">Documents manquants</p>
               </div>
             </div>
 
             {/* Card 4: COMPLÉTUDE */}
-            <div className="p-5 rounded-3xl bg-slate-900/80 border border-[#D4AF37]/50 text-amber-100 flex flex-col justify-between shadow-xl">
+            <div className="p-5 rounded-3xl bg-white border border-slate-200 text-slate-900 flex flex-col justify-between shadow-sm">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#D4AF37]">Complétude ISO</span>
-                <div className="p-2 rounded-xl bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37]/30">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#B8960C]">Complétude ISO</span>
+                <div className="p-2 rounded-xl bg-[#D4AF37]/20 text-[#B8960C] border border-[#D4AF37]/30">
                   <Award className="w-5 h-5" />
                 </div>
               </div>
               <div className="mt-4 space-y-2">
-                <div className="text-3xl font-black text-white">{(stats?.tauxCompletude ?? 100)}%</div>
-                <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden border border-white/10">
+                <div className="text-3xl font-black text-slate-900">{(stats?.tauxCompletude ?? 100)}%</div>
+                <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden border border-slate-200">
                   <div
                     className={`h-full rounded-full transition-all duration-500 ${
                       (stats?.tauxCompletude ?? 100) < 60
@@ -21541,7 +21548,7 @@ function DocumentsModule() {
                     style={{ width: `${stats?.tauxCompletude ?? 100}%` }}
                   />
                 </div>
-                <p className="text-xs text-slate-400">Taux de complétude ISO</p>
+                <p className="text-xs text-slate-500 font-medium">Taux de complétude ISO</p>
               </div>
             </div>
           </div>
@@ -21549,10 +21556,10 @@ function DocumentsModule() {
           {/* SECTION B — FILTRES + LISTE */}
           <div className="space-y-4">
             {/* Filter bar */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 rounded-2xl bg-slate-900/80 border border-slate-800">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 rounded-2xl bg-white border border-slate-200 shadow-sm">
               {/* Norme filter */}
               <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0 custom-scrollbar">
-                <span className="text-xs text-slate-400 font-bold uppercase tracking-wider mr-1">Norme:</span>
+                <span className="text-xs text-slate-500 font-bold uppercase tracking-wider mr-1">Norme:</span>
                 {[
                   { id: 'TOUS', label: 'Toutes' },
                   { id: 'ISO_45001', label: 'ISO 45001' },
@@ -21564,8 +21571,8 @@ function DocumentsModule() {
                     onClick={() => setFilterNorme(n.id as any)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
                       filterNorme === n.id
-                        ? 'bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37]/50'
-                        : 'bg-slate-800/80 text-slate-400 hover:text-slate-200'
+                        ? 'bg-[#D4AF37]/20 text-[#B8960C] border border-[#D4AF37]/50 font-bold'
+                        : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200'
                     }`}
                   >
                     {n.label}
@@ -21575,7 +21582,7 @@ function DocumentsModule() {
 
               {/* Statut filter */}
               <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0 custom-scrollbar">
-                <span className="text-xs text-slate-400 font-bold uppercase tracking-wider mr-1">Statut:</span>
+                <span className="text-xs text-slate-500 font-bold uppercase tracking-wider mr-1">Statut:</span>
                 {[
                   { id: 'TOUS', label: 'Tous' },
                   { id: 'EN_VIGUEUR', label: 'En vigueur' },
@@ -21589,8 +21596,8 @@ function DocumentsModule() {
                     onClick={() => setFilterStatut(s.id as any)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
                       filterStatut === s.id
-                        ? 'bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37]/50'
-                        : 'bg-slate-800/80 text-slate-400 hover:text-slate-200'
+                        ? 'bg-[#D4AF37]/20 text-[#B8960C] border border-[#D4AF37]/50 font-bold'
+                        : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200'
                     }`}
                   >
                     {s.label}
@@ -21601,13 +21608,13 @@ function DocumentsModule() {
 
             {/* Document Cards List */}
             {loading ? (
-              <div className="p-12 text-center rounded-3xl bg-slate-900/40 border border-slate-800 text-slate-400 animate-pulse">
+              <div className="p-12 text-center rounded-3xl bg-white border border-slate-200 text-slate-500 shadow-sm animate-pulse">
                 Chargement des documents...
               </div>
             ) : sortedDocuments.length === 0 ? (
-              <div className="p-12 text-center rounded-3xl bg-slate-900/40 border border-slate-800 text-slate-400 space-y-2">
-                <FileText className="w-12 h-12 mx-auto text-slate-600 mb-2" />
-                <p className="font-bold text-base text-slate-300">Aucun document trouvé avec ces critères</p>
+              <div className="p-12 text-center rounded-3xl bg-white border border-slate-200 text-slate-500 space-y-2 shadow-sm">
+                <FileText className="w-12 h-12 mx-auto text-slate-400 mb-2" />
+                <p className="font-bold text-base text-slate-800">Aucun document trouvé avec ces critères</p>
                 <p className="text-xs text-slate-500">Essayez de modifier les filtres de site, de norme ou de statut.</p>
               </div>
             ) : (
@@ -21617,38 +21624,38 @@ function DocumentsModule() {
                   return (
                     <div
                       key={doc.id}
-                      className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 hover:border-amber-500/40 transition-all flex flex-col justify-between space-y-4 shadow-xl group relative overflow-hidden"
+                      className="p-6 rounded-3xl bg-white border border-slate-200 hover:border-amber-500/50 transition-all flex flex-col justify-between space-y-4 shadow-sm hover:shadow-md group relative overflow-hidden"
                     >
                       <div className="space-y-3">
                         {/* Badges row */}
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="px-2.5 py-1 rounded-lg text-[10px] font-black tracking-wider uppercase bg-[#D4AF37]/10 text-[#D4AF37] border border-[#D4AF37]/30">
+                          <span className="px-2.5 py-1 rounded-lg text-[10px] font-black tracking-wider uppercase bg-[#D4AF37]/15 text-[#B8960C] border border-[#D4AF37]/30">
                             {doc.normeLabel}
                           </span>
-                          <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold tracking-wider uppercase bg-slate-800 text-slate-300 border border-slate-700">
+                          <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold tracking-wider uppercase bg-slate-100 text-slate-700 border border-slate-200">
                             {doc.categorie}
                           </span>
-                          <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold tracking-wider uppercase bg-blue-950/80 text-blue-300 border border-blue-700/50">
+                          <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold tracking-wider uppercase bg-blue-50 text-blue-700 border border-blue-200">
                             {doc.site === 'TOUS' ? 'TOUS LES SITES' : doc.site}
                           </span>
                         </div>
 
                         {/* Document Title */}
-                        <h3 className="text-base font-black text-white group-hover:text-[#D4AF37] transition-colors leading-snug">
+                        <h3 className="text-base font-black text-slate-900 group-hover:text-[#B8960C] transition-colors leading-snug">
                           {doc.titre}
                         </h3>
 
                         {/* Short description */}
-                        <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
+                        <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
                           {doc.description}
                         </p>
                       </div>
 
-                      <div className="space-y-3 pt-3 border-t border-slate-800/80 text-xs">
+                      <div className="space-y-3 pt-3 border-t border-slate-100 text-xs">
                         {/* Version & Responsable */}
-                        <div className="flex items-center justify-between text-slate-400">
-                          <span>Version : <strong className="text-slate-200">{doc.version}</strong></span>
-                          <span>Responsable : <strong className="text-slate-200">{doc.responsable}</strong></span>
+                        <div className="flex items-center justify-between text-slate-600">
+                          <span>Version : <strong className="text-slate-900">{doc.version}</strong></span>
+                          <span>Responsable : <strong className="text-slate-900">{doc.responsable}</strong></span>
                         </div>
 
                         {/* Statut & Date/Days remaining */}
@@ -21658,17 +21665,17 @@ function DocumentsModule() {
                             {doc.dateProchRevision && (
                               <div className="text-[11px]">
                                 <span className="text-slate-500">Révision : </span>
-                                <span className="text-slate-300 font-mono">{doc.dateProchRevision}</span>
+                                <span className="text-slate-800 font-mono font-semibold">{doc.dateProchRevision}</span>
                               </div>
                             )}
                             {jours !== null && (
                               <div className="text-[11px] font-bold mt-0.5">
                                 {jours < 0 ? (
-                                  <span className="text-red-400">⚠ {Math.abs(jours)} jours de retard</span>
+                                  <span className="text-red-600">⚠ {Math.abs(jours)} jours de retard</span>
                                 ) : jours <= 30 ? (
-                                  <span className="text-amber-400">{jours} jours restants</span>
+                                  <span className="text-amber-600">{jours} jours restants</span>
                                 ) : (
-                                  <span className="text-slate-400">{jours} jours restants</span>
+                                  <span className="text-slate-500">{jours} jours restants</span>
                                 )}
                               </div>
                             )}
@@ -21676,11 +21683,11 @@ function DocumentsModule() {
                         </div>
 
                         {/* Actions */}
-                        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800/40">
+                        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
                           {doc.fichierUrl && (
                             <button
                               onClick={() => window.open(doc.fichierUrl!, '_blank')}
-                              className="px-3 py-1.5 rounded-xl bg-blue-900/40 text-blue-300 hover:bg-blue-900/70 border border-blue-700/50 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+                              className="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
                             >
                               <Paperclip className="w-3.5 h-3.5" />
                               Voir le fichier
@@ -21692,7 +21699,7 @@ function DocumentsModule() {
                               setSelectedTemplate(null);
                               setShowForm(true);
                             }}
-                            className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+                            className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
                           >
                             <Edit className="w-3.5 h-3.5" />
                             Modifier
@@ -21700,7 +21707,7 @@ function DocumentsModule() {
                           {isUserAdmin && (
                             <button
                               onClick={() => handleDeleteDoc(doc)}
-                              className="px-3 py-1.5 rounded-xl bg-red-950/60 hover:bg-red-900 text-red-300 border border-red-800/60 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+                              className="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                               Supprimer
@@ -21720,27 +21727,27 @@ function DocumentsModule() {
       {/* Content View 2: DOCUMENTS MANQUANTS */}
       {activeView === 'manquants' && (
         <div className="space-y-6">
-          <div className="p-6 rounded-3xl bg-slate-900/80 border border-red-500/30 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
+          <div className="p-6 rounded-3xl bg-red-50 border border-red-200 text-slate-900 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
             <div>
-              <h2 className="text-lg font-black uppercase text-red-400 tracking-tight flex items-center gap-2">
+              <h2 className="text-lg font-black uppercase text-red-700 tracking-tight flex items-center gap-2">
                 <AlertTriangle className="w-5 h-5" />
                 DOCUMENTS MANQUANTS · Action requise
               </h2>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="text-xs text-slate-600 mt-1">
                 Documents obligatoires selon la matrice d'exigence des normes ISO et réglementaires pour le site {filterSite === 'TOUS' ? 'Tous les sites' : filterSite}.
               </p>
             </div>
-            <span className="px-3 py-1.5 rounded-xl bg-red-950 text-red-400 border border-red-800 font-bold text-xs shrink-0">
+            <span className="px-3 py-1.5 rounded-xl bg-red-100 text-red-800 border border-red-200 font-bold text-xs shrink-0">
               {manquantsTemplates.length} document(s) à créer
             </span>
           </div>
 
           {manquantsTemplates.length === 0 ? (
-            <div className="p-8 rounded-3xl bg-emerald-950/40 border border-emerald-500/40 text-emerald-200 flex items-center gap-4 shadow-xl">
-              <CheckCircle className="w-8 h-8 text-emerald-400 shrink-0" />
+            <div className="p-8 rounded-3xl bg-emerald-50 border border-emerald-200 text-emerald-900 flex items-center gap-4 shadow-sm">
+              <CheckCircle className="w-8 h-8 text-emerald-600 shrink-0" />
               <div>
-                <h4 className="font-bold text-base text-white">✓ Tous les documents obligatoires sont présents</h4>
-                <p className="text-xs text-emerald-300/80 mt-1">
+                <h4 className="font-bold text-base text-emerald-950">✓ Tous les documents obligatoires sont présents</h4>
+                <p className="text-xs text-emerald-800 mt-1">
                   Tous les documents réglementaires et clauses ISO sont dûment répertoriés pour le filtre site sélectionné ({filterSite === 'TOUS' ? 'Tous les sites' : filterSite}).
                 </p>
               </div>
@@ -21757,12 +21764,12 @@ function DocumentsModule() {
 
                 return (
                   <div key={normeItem.key} className="space-y-3">
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-800">
-                      <h3 className="text-sm font-black text-[#D4AF37] uppercase tracking-wider flex items-center gap-2">
+                    <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+                      <h3 className="text-sm font-black text-[#B8960C] uppercase tracking-wider flex items-center gap-2">
                         <Award className="w-4 h-4" />
                         {normeItem.key}
                       </h3>
-                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-950 text-red-400 border border-red-800">
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700 border border-red-200">
                         {templates.length} document(s) manquant(s)
                       </span>
                     </div>
@@ -21771,34 +21778,34 @@ function DocumentsModule() {
                       {templates.map((tmpl, idx) => (
                         <div
                           key={idx}
-                          className="p-6 rounded-3xl bg-slate-900/90 border border-red-500/30 flex flex-col justify-between space-y-4 shadow-xl"
+                          className="p-6 rounded-3xl bg-white border border-red-200 flex flex-col justify-between space-y-4 shadow-sm"
                         >
                           <div className="space-y-3">
                             <div className="flex items-center justify-between">
-                              <span className="text-xs font-bold text-red-400 uppercase tracking-wider flex items-center gap-1.5">
+                              <span className="text-xs font-bold text-red-600 uppercase tracking-wider flex items-center gap-1.5">
                                 <AlertTriangle className="w-4 h-4" />
                                 Document manquant
                               </span>
-                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-950 text-blue-300 border border-blue-800">
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
                                 Site : {tmpl.site}
                               </span>
                             </div>
 
-                            <h4 className="text-base font-black text-white">{tmpl.titre}</h4>
+                            <h4 className="text-base font-black text-slate-900">{tmpl.titre}</h4>
 
-                            <p className="text-xs text-slate-400 leading-relaxed">{tmpl.description}</p>
+                            <p className="text-xs text-slate-600 leading-relaxed">{tmpl.description}</p>
 
-                            <div className="flex flex-wrap gap-2 text-[11px] text-slate-300">
-                              <span className="px-2 py-1 bg-slate-800 rounded border border-slate-700">
+                            <div className="flex flex-wrap gap-2 text-[11px] text-slate-700">
+                              <span className="px-2 py-1 bg-slate-100 rounded border border-slate-200">
                                 Clause : <strong>{tmpl.normeLabel}</strong>
                               </span>
-                              <span className="px-2 py-1 bg-slate-800 rounded border border-slate-700">
+                              <span className="px-2 py-1 bg-slate-100 rounded border border-slate-200">
                                 Délai révision : <strong>tous les {tmpl.delaiRevisionMois} mois</strong>
                               </span>
                             </div>
                           </div>
 
-                          <div className="pt-3 border-t border-slate-800 flex justify-end">
+                          <div className="pt-3 border-t border-slate-100 flex justify-end">
                             <button
                               onClick={() => {
                                 setEditingDoc(null);

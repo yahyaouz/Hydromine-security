@@ -3811,9 +3811,25 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
 
       // Recommendation if under 70%
       if (clause.pourcentage < 70) {
+        const clauseRecommendations: Record<string, string> = {
+          '7.2': 'Intensifier les sensibilisations HSE — objectif minimum 4 par site par mois. Saisir chaque session dans le module Culture & Formations.',
+          '7.4': 'Planifier et enregistrer les dialogues sécurité manquants — objectif 8 par site par mois.',
+          '7.5': 'Compléter le registre documentaire ISO — vérifier les documents manquants ou obsolètes dans le module Gestion Documentaire.',
+          '8.1': 'Associer un plan d\'action correctif à chaque anomalie signalée. Vérifier les CAPA en retard dans le module Plans d\'Actions.',
+          '8.8': 'Encourager le signalement des quasi-accidents — zéro signalement ne signifie pas zéro risque. Rappeler aux équipes que c\'est un acte de responsabilité.',
+          '9.1': 'Saisir les heures travaillées et les indicateurs TF1/TG dans le module Pilotage pour le mois en cours.',
+          '9.2': 'Planifier les audits terrain manquants — objectif minimum 2 audits par site par mois. Enregistrer dans le module Audits HSE.',
+          '10.2': 'Chaque anomalie signalée doit avoir un plan d\'action associé. Ouvrir les CAPA manquantes dans le module Plans d\'Actions.',
+          '6.1': 'Saisir les relevés environnementaux manquants — minimum 2 relevés par site par mois dans le module Environnement.',
+          '8.7': 'Enregistrer et clôturer les anomalies opérationnelles dans le module Field Records.',
+          '9.3': 'Effectuer la revue de direction annuelle et l\'enregistrer dans la plateforme.',
+          '10.3': 'Clôturer les plans d\'action ouverts avec une date de résolution et documenter l\'amélioration obtenue.',
+        };
+        const recommendation = clauseRecommendations[clause.clause] || 'Compléter la saisie des enregistrements terrain requis pour cette clause.';
         doc.setFont('helvetica', 'bolditalic');
+        doc.setFontSize(7.5);
         doc.setTextColor(239, 68, 68);
-        doc.text("Recommandation : Compléter la saisie des enregistrements terrain requis.", 18, y + 33);
+        doc.text(doc.splitTextToSize(`Recommandation : ${recommendation}`, 174), 18, y + 33);
       }
 
       y += 42;
@@ -3952,12 +3968,98 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
     doc.text("Liste complète disponible sur la plateforme (30 premières entrées affichées).", 14, (doc as any).lastAutoTable.finalY + 6);
   }
 
-  // ANNEXE D — Indicateurs clés sur 6 mois
+  // ANNEXE D — REGISTRE DOCUMENTAIRE ISO
   doc.addPage();
   doc.setFontSize(13);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(26, 26, 46);
-  doc.text("ANNEXE D — INDICATEURS CLÉS SUR 6 MOIS", 14, 20);
+  doc.text("ANNEXE D — REGISTRE DOCUMENTAIRE ISO", 14, 20);
+
+  const docsIso = db.getDocumentsIso();
+  const docsStats = db.getDocumentsIsoStats();
+
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text(
+    `${docsIso.length} document(s) enregistré(s) · Taux de complétude : ${docsStats.tauxCompletude}% · En vigueur : ${docsStats.enVigueur} · Manquants : ${docsStats.manquants}`,
+    14, 26
+  );
+  doc.setDrawColor(212, 175, 55);
+  doc.setLineWidth(0.6);
+  doc.line(14, 29, 196, 29);
+
+  if (docsIso.length === 0) {
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'italic');
+    doc.setTextColor(100, 116, 139);
+    doc.text("Aucun document ISO enregistré. Utiliser le module Gestion Documentaire pour ajouter les documents requis.", 14, 40);
+  } else {
+    const docRows = docsIso.slice(0, 30).map(d => [
+      d.titre?.substring(0, 45) || '',
+      d.normeLabel?.replace('ISO ', '').substring(0, 25) || '',
+      d.site || 'TOUS',
+      d.responsable?.substring(0, 20) || '',
+      d.statut || '',
+      d.dateProchRevision || ''
+    ]);
+
+    autoTable(doc, {
+      startY: 34,
+      head: [['TITRE DU DOCUMENT', 'NORME / CLAUSE', 'SITE', 'RESPONSABLE', 'STATUT', 'RÉVISION']],
+      body: docRows,
+      theme: 'striped',
+      headStyles: {
+        fillColor: [212, 175, 55],
+        textColor: [26, 26, 46],
+        fontStyle: 'bold',
+        fontSize: 7.5
+      },
+      styles: { fontSize: 7, cellPadding: 2 },
+      columnStyles: {
+        0: { cellWidth: 55 },
+        1: { cellWidth: 35 },
+        2: { cellWidth: 20 },
+        3: { cellWidth: 30 },
+        4: { cellWidth: 22 },
+        5: { cellWidth: 22 }
+      },
+      didDrawCell: (data: any) => {
+        // Colorier les cellules statut
+        if (data.column.index === 4 && data.section === 'body') {
+          const statut = data.cell.raw as string;
+          if (statut === 'EN_VIGUEUR') {
+            doc.setTextColor(16, 185, 129);
+          } else if (statut === 'MANQUANT' || statut === 'OBSOLETE') {
+            doc.setTextColor(239, 68, 68);
+          } else if (statut === 'EN_REVISION') {
+            doc.setTextColor(245, 158, 11);
+          }
+          doc.setFontSize(7);
+          doc.setFont('helvetica', 'bold');
+          doc.text(statut, data.cell.x + 2, data.cell.y + 4);
+        }
+      }
+    });
+
+    if (docsIso.length > 30) {
+      const finalY = (doc as any).lastAutoTable.finalY + 5;
+      doc.setFontSize(7.5);
+      doc.setFont('helvetica', 'italic');
+      doc.setTextColor(100, 116, 139);
+      doc.text(
+        `Liste partielle — ${docsIso.length - 30} document(s) supplémentaire(s) disponibles dans le module Gestion Documentaire.`,
+        14, finalY
+      );
+    }
+  }
+
+  // ANNEXE E — Indicateurs clés sur 6 mois
+  doc.addPage();
+  doc.setFontSize(13);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("ANNEXE E — INDICATEURS CLÉS SUR 6 MOIS", 14, 20);
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);
