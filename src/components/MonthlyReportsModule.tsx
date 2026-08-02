@@ -38,6 +38,8 @@ import { db } from '../lib/db';
 import { Evenement, Anomaly, Audit, Sensibilisation, Site, PlanAction } from '../types';
 import { generateMonthlyHSEReport } from '../lib/pdf';
 import { generateMonthlyHSEPTTX } from '../lib/pptx';
+import bannerExcellence from '../assets/images/Banner excellence.jpg';
+import excellenceLogo from '../assets/images/excellence_logo.webp';
 
 // Available safety months for selector
 const SAFETY_MONTHS = [
@@ -51,19 +53,16 @@ const SAFETY_MONTHS = [
 
 const renderTextWithExcellence = (text: string) => {
   if (!text) return "";
-  const parts = text.split(/(excellence|hydromine)/gi);
+  const parts = text.split(/(excellence|hydromine|hydromines)/gi);
   return (
     <>
       {parts.map((part, index) => {
         const lower = part.toLowerCase();
-        if (lower === 'excellence' || lower === 'hydromine') {
-          const hydroPart = part.slice(0, 5);
-          const minesPart = part.slice(5);
+        if (lower === 'excellence' || lower === 'hydromine' || lower === 'hydromines') {
           return (
-            <React.Fragment key={index}>
-              <span className="text-hydro font-bold">{hydroPart}</span>
-              <span className="text-mines font-bold">{minesPart}</span>
-            </React.Fragment>
+            <span key={index} className="text-[#B8960C] font-black">
+              EXCELLENCE
+            </span>
           );
         }
         return part;
@@ -247,9 +246,9 @@ export function MonthlyReportsModule() {
         <div className="absolute inset-0 opacity-[0.03] pointer-events-none">
           <div className="w-full h-full bg-[linear-gradient(to_right,#808080_1px,transparent_1px),linear-gradient(to_bottom,#808080_1px,transparent_1px)] bg-[size:4px_4px]" />
         </div>
-        <Shield className="w-4 h-4 text-[#0EA5E9] mb-0.5 shrink-0" />
+        <Shield className="w-4 h-4 text-[#B8960C] mb-0.5 shrink-0" />
         <span className="font-extrabold text-[8px] text-slate-800 uppercase leading-none tracking-tight block">
-          <span className="text-[#0EA5E9]">HYDRO</span><span className="text-[#991B1B]">MINES</span>
+          <span className="text-[#B8960C]">EXCELLENCE</span>
         </span>
         <span className="text-[5px] font-black text-amber-600 uppercase tracking-tight mt-0.5 leading-none block">
           NON DISPONIBLE
@@ -269,12 +268,12 @@ export function MonthlyReportsModule() {
         </div>
         
         <div className="w-16 h-16 rounded-full bg-slate-50/50 border border-slate-200 flex items-center justify-center shadow-inner relative mb-2">
-          <Shield className="w-8 h-8 text-[#0EA5E9]" />
-          <span className="absolute text-[8px] font-black font-sans uppercase text-[#991B1B] bottom-2 tracking-tighter">HSE</span>
+          <Shield className="w-8 h-8 text-[#B8960C]" />
+          <span className="absolute text-[8px] font-black font-sans uppercase text-[#B8960C] bottom-2 tracking-tighter">HSE</span>
         </div>
         
         <h4 className="font-extrabold text-xs tracking-tight text-slate-850 uppercase leading-none">
-          GOUVERNANCE <span className="text-[#0EA5E9]">HYDRO</span><span className="text-[#991B1B]">MINES</span>
+          GOUVERNANCE <span className="text-[#B8960C]">EXCELLENCE</span>
         </h4>
         <span className="text-[10px] font-black text-slate-400 mt-1 block uppercase">IMAGE NON FOURNIE OU CAUSERIE NON EXÉCUTÉE</span>
 
@@ -996,36 +995,43 @@ export function MonthlyReportsModule() {
   return (
     <div className="w-full space-y-6 max-w-7xl mx-auto px-1 print:px-0 print:space-y-0">
       {/* Page Header (Hidden in Print Mode) */}
-      <div className="bg-white border border-slate-100 rounded-[2rem] p-6 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4 print:hidden">
-        <div>
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="text-[10px] bg-sky-100 text-sky-700 px-3 py-1 rounded-full border border-sky-200 font-extrabold uppercase tracking-wider flex items-center gap-1">
-              <Presentation className="w-3.5 h-3.5" /> Pilotage Stratégique Clients
+      <div 
+        className="rounded-[2rem] border border-[#D4AF37]/40 p-6 shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4 print:hidden relative overflow-hidden text-slate-900 transition-all duration-300"
+        style={{
+          backgroundImage: `url(${bannerExcellence})`,
+          backgroundSize: "cover",
+          backgroundPosition: "left center",
+        }}
+      >
+        <div className="relative z-10">
+          <div className="flex flex-wrap items-center gap-2 mb-2">
+            <span className="text-[10px] bg-white/90 text-slate-900 px-3 py-1 rounded-full border border-[#D4AF37]/40 font-extrabold uppercase tracking-wider flex items-center gap-1 shadow-sm backdrop-blur-md">
+              <Presentation className="w-3.5 h-3.5 text-[#B8960C]" /> Pilotage Stratégique Clients
             </span>
-            <span className="text-[10px] bg-red-100 text-red-700 px-3 py-1 rounded-full border border-red-200 font-extrabold uppercase tracking-wider">
+            <span className="text-[10px] bg-slate-900/60 text-amber-200 px-3 py-1 rounded-full border border-[#D4AF37]/50 font-extrabold uppercase tracking-wider backdrop-blur-sm">
               Direction Générale • {renderTextWithExcellence("Excellence")} HSE
             </span>
           </div>
-          <h2 className="text-2xl font-black text-slate-900 tracking-tighter uppercase leading-none">
-            Présentations
+          <h2 className="text-2xl font-black text-white tracking-wider uppercase leading-none [text-shadow:_0_2px_8px_rgba(0,0,0,0.85)]">
+            Présentations & Rapports Mensuels
           </h2>
-          <p className="text-xs text-slate-500 font-medium leading-relaxed max-w-2xl mt-1">
+          <p className="text-xs text-slate-900 font-black leading-relaxed max-w-2xl mt-1.5 bg-white/80 backdrop-blur-md px-3 py-1.5 rounded-xl border border-[#D4AF37]/30 shadow-sm">
             Espace de gouvernance de la Direction d'{renderTextWithExcellence("Excellence")} pour animer les comités de sécurité clients et diffuser la performance HSE "Zéro Accident".
           </p>
         </div>
 
         {/* Global Selectors */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 relative z-10">
           {/* Month Custom Selector */}
-          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 p-1.5 px-3 rounded-xl">
-            <Calendar className="w-4 h-4 text-slate-500" />
+          <div className="flex items-center gap-1.5 bg-white/90 border border-[#D4AF37]/40 p-1.5 px-3 rounded-xl backdrop-blur-md shadow-sm">
+            <Calendar className="w-4 h-4 text-[#B8960C]" />
             <select
               value={selectedMonth}
               onChange={(e) => {
                 setSelectedMonth(e.target.value);
                 setActiveSlide(0); // reset slide on month change
               }}
-              className="bg-transparent text-xs font-black text-slate-800 uppercase tracking-wide outline-none border-none cursor-pointer"
+              className="bg-transparent text-xs font-black text-slate-900 uppercase tracking-wide outline-none border-none cursor-pointer"
             >
               {SAFETY_MONTHS.map(m => (
                 <option key={m.value} value={m.value}>{m.label}</option>
@@ -1034,15 +1040,15 @@ export function MonthlyReportsModule() {
           </div>
 
           {/* Site Selector */}
-          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 p-1.5 px-3 rounded-xl">
-            <MapPin className="w-4 h-4 text-slate-500" />
+          <div className="flex items-center gap-1.5 bg-white/90 border border-[#D4AF37]/40 p-1.5 px-3 rounded-xl backdrop-blur-md shadow-sm">
+            <MapPin className="w-4 h-4 text-[#B8960C]" />
             <select
               value={selectedSite}
               onChange={(e) => {
                 setSelectedSite(e.target.value as any);
                 setActiveSlide(0); // reset slide on site change
               }}
-              className="bg-transparent text-xs font-black text-slate-800 uppercase tracking-wide outline-none border-none cursor-pointer"
+              className="bg-transparent text-xs font-black text-slate-900 uppercase tracking-wide outline-none border-none cursor-pointer"
             >
               <option value="TOUS">Tous les sites</option>
               <option value="SMI">Site SMI</option>
@@ -1115,7 +1121,7 @@ export function MonthlyReportsModule() {
         {/* Group validation or brief */}
         <div className="hidden md:flex flex-col text-right pr-2">
           <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none">Statut de Gouvernance</span>
-          <span className="text-[10px] font-extrabold text-[#961a1a] uppercase mt-0.5">
+          <span className="text-[10px] font-extrabold text-[#B8960C] uppercase mt-0.5">
             {selectedSite === 'TOUS' 
               ? "Revue Intégrale de Performance - Groupe EXCELLENCE S.A." 
               : `Focus Opérationnel sur le Chantier : Site ${selectedSite}`}
@@ -1143,7 +1149,7 @@ export function MonthlyReportsModule() {
                     <button
                       key={slide.id}
                       onClick={() => setActiveSlide(idx)}
-                      className={`w-full text-left p-3 rounded-2xl text-[11px] font-bold tracking-tight transition-all flex items-center justify-between group ${currentSlideIdx === idx ? 'bg-mines text-white scale-[1.02] shadow-md shadow-mines/20' : 'bg-slate-50 border border-slate-100 text-slate-700 hover:bg-slate-100'}`}
+                      className={`w-full text-left p-3 rounded-2xl text-[11px] font-bold tracking-tight transition-all flex items-center justify-between group ${currentSlideIdx === idx ? 'bg-[#B8960C] text-white scale-[1.02] shadow-md shadow-[#D4AF37]/20' : 'bg-slate-50 border border-slate-100 text-slate-700 hover:bg-slate-100'}`}
                     >
                       <span className="truncate">{slide.title}</span>
                       {currentSlideIdx === idx && <ArrowRight className="w-3.5 h-3.5 shrink-0" />}
@@ -1161,7 +1167,7 @@ export function MonthlyReportsModule() {
                   </button>
                   <button
                     onClick={triggerExportPPTX}
-                    className="w-full p-2.5 bg-mines hover:bg-red-800 text-white rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all"
+                    className="w-full p-2.5 bg-[#B8960C] hover:bg-[#99790a] text-white rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all"
                     title="Télécharger la présentation complète au format PowerPoint (.pptx)"
                   >
                     <FileSpreadsheet className="w-3.5 h-3.5" /> PPTX / Télécharger Diapos
@@ -1173,7 +1179,7 @@ export function MonthlyReportsModule() {
               <div className="bg-slate-900 border border-slate-950 text-slate-300 p-5 rounded-3xl shadow-md space-y-3">
                 <div className="flex items-center justify-between border-b border-white/10 pb-2">
                   <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
-                    <Mic className="w-3.5 h-3.5 text-mines animate-pulse" /> Notes de Présentation du DG
+                    <Mic className="w-3.5 h-3.5 text-[#D4AF37] animate-pulse" /> Notes de Présentation du DG
                   </span>
                   <button
                     onClick={handleSaveNote}
@@ -1186,7 +1192,7 @@ export function MonthlyReportsModule() {
                   value={currentNoteText}
                   onChange={(e) => setCurrentNoteText(e.target.value)}
                   placeholder="Écrivez vos notes de parole pour ce slide..."
-                  className="w-full min-h-[90px] bg-slate-950/80 border border-white/5 rounded-2xl p-3 text-[11px] font-medium text-slate-100 outline-none resize-none focus:border-mines/40"
+                  className="w-full min-h-[90px] bg-slate-950/80 border border-white/5 rounded-2xl p-3 text-[11px] font-medium text-slate-100 outline-none resize-none focus:border-[#D4AF37]/40"
                 />
                 <span className="text-[8px] text-slate-500 font-bold uppercase tracking-wider block text-right">Notes stockées localement via l'Espace DG</span>
               </div>
@@ -1203,9 +1209,8 @@ export function MonthlyReportsModule() {
                 {/* Slide Decorative Header */}
                 <div className="flex items-center justify-between border-b border-dashed border-slate-200 pb-4">
                   <div className="flex items-center gap-3">
-                    <span className="text-xs font-black tracking-tighter uppercase">
-                      <span className="text-hydro">HYDRO</span>
-                      <span className="text-mines">MINES</span>
+                    <span className="text-sm font-black tracking-wider uppercase text-[#B8960C]">
+                      EXCELLENCE
                     </span>
                     <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
                       Revue de Performance HSE • Clients & Partenaires
@@ -1247,30 +1252,30 @@ export function MonthlyReportsModule() {
                           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full border border-dashed border-slate-100/50 pointer-events-none z-0" />
 
                           {/* Premium Professional Insignia Container (Le Logo de Première Page, Centré & Sublimé) */}
-                          <div className="flex flex-col items-center justify-center bg-white border border-slate-200 p-8 rounded-[2rem] max-w-xl shadow-[0_12px_40px_rgba(0,0,0,0.03)] border-b-[4px] border-b-mines/35 w-full mx-auto relative z-10 overflow-hidden">
+                          <div className="flex flex-col items-center justify-center bg-white border border-[#D4AF37]/30 p-8 rounded-[2rem] max-w-xl shadow-[0_12px_40px_rgba(0,0,0,0.06)] border-b-[4px] border-b-[#D4AF37] w-full mx-auto relative z-10 overflow-hidden">
                             {/* Inner architectural grid drawing effect (ultra-discrete) */}
-                            <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-hydro via-slate-200 to-mines" />
+                            <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#B8960C] via-[#D4AF37] to-amber-500" />
                             <div className="absolute inset-0 bg-[linear-gradient(to_right,#0ea5e902_1px,transparent_1px),linear-gradient(to_bottom,#0ea5e902_1px,transparent_1px)] bg-[size:10px_10px] pointer-events-none" />
 
-                            <div className="w-56 h-36 md:w-60 md:h-40 bg-white border border-slate-200 rounded-[1.75rem] p-4 shrink-0 flex items-center justify-center overflow-hidden shadow-[inset_0_2px_8px_rgba(0,0,0,0.03)] font-sans mb-5 relative group transition-transform duration-300 hover:scale-[1.02]">
-                              <div className="absolute inset-1 border border-double border-slate-200/60 rounded-[1.5rem]" />
+                            <div className="w-64 h-40 md:w-72 md:h-44 bg-white border border-[#D4AF37]/40 rounded-[1.75rem] p-3 shrink-0 flex items-center justify-center overflow-hidden shadow-md font-sans mb-5 relative group transition-transform duration-300 hover:scale-[1.02]">
+                              <div className="absolute inset-1 border border-double border-[#D4AF37]/30 rounded-[1.5rem]" />
                               <img
-                                src="/logo.png"
+                                src={excellenceLogo}
                                 alt="Excellence Logo"
-                                className="w-full h-full object-contain scale-110 relative z-10 filter drop-shadow-[0_4px_6px_rgba(0,0,0,0.04)]"
+                                className="w-full h-full object-contain scale-110 relative z-10 filter drop-shadow-[0_4px_10px_rgba(212,175,55,0.25)]"
                                 referrerPolicy="no-referrer"
                               />
                             </div>
                             
                             <div className="space-y-3.5 text-center relative z-10 w-full">
-                              <p className="text-3xl md:text-4xl font-extrabold uppercase tracking-wide text-slate-900 leading-none">
-                                <span className="text-hydro">Hydro</span><span className="text-mines">Mines</span> HSE
+                              <p className="text-3xl md:text-4xl font-black uppercase tracking-wider text-slate-900 leading-none">
+                                <span className="text-[#B8960C]">EXCELLENCE</span> HSE
                               </p>
 
                               {/* Subtitle */}
 
                               <div className="space-y-1">
-                                <p className="text-[10px] text-mines font-black uppercase tracking-[0.2em] leading-none">
+                                <p className="text-[10px] text-[#B8960C] font-black uppercase tracking-[0.2em] leading-none">
                                   Sécurité Souterraine & Protection Active
                                 </p>
                               </div>
@@ -1279,15 +1284,15 @@ export function MonthlyReportsModule() {
 
                           {/* Beautifully balanced Title Section */}
                           <div className="space-y-3.5 text-center mx-auto relative z-10">
-                            <span className="inline-flex items-center gap-2 text-[9px] bg-mines/5 text-mines border border-mines/10 px-4 py-1.5 rounded-full uppercase font-black tracking-[0.2em] shadow-sm">
-                              <span className="w-2 h-2 rounded-full bg-mines animate-ping" />
+                            <span className="inline-flex items-center gap-2 text-[9px] bg-amber-500/10 text-[#B8960C] border border-[#D4AF37]/30 px-4 py-1.5 rounded-full uppercase font-black tracking-[0.2em] shadow-sm">
+                              <span className="w-2 h-2 rounded-full bg-[#D4AF37] animate-ping" />
                               🛡️ Comité de Sécurité & Performance
                             </span>
                             <h1 className="text-3xl md:text-5xl font-black uppercase tracking-tight leading-tight max-w-4xl text-slate-900 mx-auto">
-                              BILAN DE SÉCURITÉ DU MOIS DE <span className="text-mines font-extrabold">{monthLabel ? monthLabel.toUpperCase() : ''}</span>
+                              BILAN DE SÉCURITÉ DU MOIS DE <span className="text-[#B8960C] font-extrabold">{monthLabel ? monthLabel.toUpperCase() : ''}</span>
                             </h1>
                             <p className="text-xs md:text-sm font-bold text-slate-500 uppercase tracking-widest max-w-3xl leading-relaxed mx-auto">
-                              Mise en œuvre du standard <strong className="text-mines">"ZÉRO ACCIDENT"</strong> et plan de vigilance continue - <span className="text-hydro">Hydro</span><span className="text-mines">Mines</span>
+                              Mise en œuvre du standard <strong className="text-[#B8960C]">"ZÉRO ACCIDENT"</strong> et plan de vigilance continue - <span className="text-[#B8960C] font-black">EXCELLENCE</span>
                             </p>
                           </div>
                           
@@ -1295,7 +1300,7 @@ export function MonthlyReportsModule() {
                           <div className="pt-6 border-t border-dashed border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-bold uppercase w-full max-w-3xl mx-auto relative z-10">
                             <div className="p-3.5 rounded-2xl bg-white border border-slate-200 text-center shadow-sm transition-all hover:bg-slate-50/50">
                               <p className="text-[8px] text-slate-400 tracking-widest font-black">ENTREPRISE OPERATRICE</p>
-                              <p className="text-slate-800 mt-1 font-black text-[11px]">SOCIÉTÉ <span className="text-hydro">HYDRO</span><span className="text-mines">MINES</span></p>
+                              <p className="text-slate-800 mt-1 font-black text-[11px]">SOCIÉTÉ <span className="text-[#B8960C]">EXCELLENCE</span></p>
                             </div>
                             <div className="p-3.5 rounded-2xl bg-white border border-slate-200 text-center shadow-sm transition-all hover:bg-slate-50/50">
                               <p className="text-[8px] text-slate-400 tracking-widest font-black">PRÉSENTATEUR HSE</p>
@@ -1314,7 +1319,7 @@ export function MonthlyReportsModule() {
                       {currentSlide.id === 'plan' && (
                         /* SLIDE 2 : TABLE OF CONTENTS */
                         <div className="space-y-4">
-                          <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-mines">
+                          <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-[#B8960C]">
                             02. Plan stratégique de la Réunion de Performance
                           </h3>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">
@@ -1346,7 +1351,7 @@ export function MonthlyReportsModule() {
 
                               return (
                                 <div key={i} className={`flex gap-3 p-2 rounded-xl bg-slate-50 border border-slate-100 hover:bg-slate-100 transition-all ${isGroupConsolidated ? 'py-1 py-2' : 'py-2.5 px-3.5'}`}>
-                                  <span className="text-xs font-black text-mines/80 font-mono tracking-tighter shrink-0">{numStr}</span>
+                                  <span className="text-xs font-black text-[#B8960C]/80 font-mono tracking-tighter shrink-0">{numStr}</span>
                                   <div className="space-y-0.5">
                                     <p className={`font-black text-slate-900 uppercase leading-none ${isGroupConsolidated ? 'text-[10px]' : 'text-xs'}`}>{slide.title.replace(/^\d+\.\s+/, '')}</p>
                                     <p className="text-[9px] text-slate-500 font-bold leading-tight line-clamp-1">{renderTextWithExcellence(desc)}</p>
@@ -1361,7 +1366,7 @@ export function MonthlyReportsModule() {
                       {currentSlide.id === 'stats' && (
                         /* SLIDE 3 : SAFETY STATISTICS & ACCIDENTS AND SOINS RECAP */
                         <div className="space-y-4">
-                          <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-mines">
+                          <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-[#B8960C]">
                             03. Indicateurs de Rentabilité Sécuritaire & Accidentologie
                           </h3>
 
@@ -1454,21 +1459,21 @@ export function MonthlyReportsModule() {
                         <div className="space-y-4">
                           <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-slate-100 pb-2">
                             <div>
-                              <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-mines">
+                              <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-[#B8960C]">
                                 04. Sensibilisations HSE (Partie I : Toit & Atmosphère)
                               </h3>
                               <div className="flex gap-2 mt-1.5">
                                 <button
                                   type="button"
                                   onClick={() => setSensibMode('standard')}
-                                  className={`px-3 py-1 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all ${sensibMode === 'standard' ? 'bg-mines text-white shadow-sm' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+                                  className={`px-3 py-1 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all ${sensibMode === 'standard' ? 'bg-[#B8960C] text-white shadow-sm' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
                                 >
                                   📋 Thématiques Standards
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setSensibMode('terrain')}
-                                  className={`px-3 py-1 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${sensibMode === 'terrain' ? 'bg-mines text-white shadow-sm' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+                                  className={`px-3 py-1 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${sensibMode === 'terrain' ? 'bg-[#B8960C] text-white shadow-sm' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
                                 >
                                   📸 Réalité Terrain ({filteredSensibilisations.length} Sessions)
                                 </button>
@@ -1576,21 +1581,21 @@ export function MonthlyReportsModule() {
                         <div className="space-y-4">
                           <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-slate-100 pb-2">
                             <div>
-                              <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-mines">
+                              <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-[#B8960C]">
                                 05. Sensibilisations HSE (Partie II : Purge & Explosifs)
                               </h3>
                               <div className="flex gap-2 mt-1.5">
                                 <button
                                   type="button"
                                   onClick={() => setSensibMode('standard')}
-                                  className={`px-3 py-1 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all ${sensibMode === 'standard' ? 'bg-mines text-white shadow-sm' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+                                  className={`px-3 py-1 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all ${sensibMode === 'standard' ? 'bg-[#B8960C] text-white shadow-sm' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
                                 >
                                   📋 Thématiques Standards
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setSensibMode('terrain')}
-                                  className={`px-3 py-1 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${sensibMode === 'terrain' ? 'bg-mines text-white shadow-sm' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+                                  className={`px-3 py-1 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 ${sensibMode === 'terrain' ? 'bg-[#B8960C] text-white shadow-sm' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
                                 >
                                   📸 Réalité Terrain ({filteredSensibilisations.length} Sessions)
                                 </button>
@@ -1697,7 +1702,7 @@ export function MonthlyReportsModule() {
                       {currentSlide.id === 'sensib_empty' && (
                         /* SLIDE 4 : DYNAMIC EMPTY SENSIBILISATIONS */
                         <div className="space-y-4">
-                          <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-mines">
+                          <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-[#B8960C]">
                             04. Sensibilisations & Causeries de Sécurité
                           </h3>
                           <div className="p-8 text-center bg-slate-50 border border-dashed border-slate-200 rounded-3xl h-[260px] flex flex-col justify-center items-center">
@@ -1746,7 +1751,7 @@ export function MonthlyReportsModule() {
                           <div className="space-y-4">
                             <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-slate-100 pb-2">
                               <div>
-                                <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-mines">
+                                <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-[#B8960C]">
                                   Causeries & Sensibilisations Terrain : Chantier {activeSite} ({isPart2 ? "Partie II" : "Partie I"})
                                 </h3>
                                 <p className="text-[10px] text-slate-500 font-bold uppercase mt-1">
@@ -1771,9 +1776,9 @@ export function MonthlyReportsModule() {
                                     </div>
                                     <div className="flex-1 flex flex-col justify-between py-1">
                                       <div>
-                                        <div className="flex items-center justify-between text-[8px] font-black uppercase tracking-widest text-[#0EA5E9]">
+                                        <div className="flex items-center justify-between text-[8px] font-black uppercase tracking-widest text-[#B8960C]">
                                           <span>📅 {se.date || "Revue"}</span>
-                                          <span className="bg-cyan-50 text-cyan-700 px-2 rounded-full font-mono text-[8.5px] border border-cyan-100">{se.site}</span>
+                                          <span className="bg-amber-50 text-amber-800 px-2 rounded-full font-mono text-[8.5px] border border-amber-200">{se.site}</span>
                                         </div>
                                         <h4 className="font-extrabold text-slate-900 mt-1.5 text-[11px] uppercase leading-tight line-clamp-2">{se.themeName || se.theme || "Echange sécurité"}</h4>
                                         {se.isPlaceholder && (
@@ -1811,7 +1816,7 @@ export function MonthlyReportsModule() {
                         return (
                           /* SLIDE 6 : ICEBERG DE LA SÉCURITÉ */
                           <div className="space-y-4">
-                            <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-mines">
+                            <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-[#B8960C]">
                               06. L'Iceberg de la Sécurité — Ce que l'on voit et ce que l'on prévient
                             </h3>
 
@@ -1873,7 +1878,7 @@ export function MonthlyReportsModule() {
                                 <div className="bg-slate-100/75 rounded-2xl p-3 border border-slate-200 space-y-2">
                                   <div className="flex items-center justify-between border-b border-slate-200/60 pb-1">
                                     <span className="text-[8px] font-black text-slate-700 uppercase tracking-wider">📍 Répartition par Chantier</span>
-                                    <span className="bg-mines/10 text-mines px-2 py-0.5 rounded text-[7px] font-black font-mono">STATUT CONSOLIDÉ</span>
+                                    <span className="bg-[#B8960C]/10 text-[#B8960C] px-2 py-0.5 rounded text-[7px] font-black font-mono">STATUT CONSOLIDÉ</span>
                                   </div>
                                   <div className="grid grid-cols-1 divide-y divide-slate-200/50 text-[10px] font-bold text-slate-600">
                                     {siteBreakdowns.map(({ siteId, sensibCount, caaCount }) => (
@@ -1915,7 +1920,7 @@ export function MonthlyReportsModule() {
                       {currentSlide.id === 'anomalies' && (
                         /* SLIDE 7 : CHASSE AUX ANOMALIES & MAÎTRISE DES RISQUES CRITIQUES */
                         <div className="space-y-4">
-                          <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-mines">
+                          <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-[#B8960C]">
                             07. Tableau de Chasse aux Anomalies de Sécurité
                           </h3>
 
@@ -1968,7 +1973,7 @@ export function MonthlyReportsModule() {
                                   <div key={idx} className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-start justify-between text-xs gap-3 shadow-sm">
                                     <div className="space-y-0.5">
                                       <p className="font-bold text-slate-900 uppercase flex items-center gap-1.5">
-                                        <AlertTriangle className="w-3.5 h-3.5 text-mines shrink-0" /> {an.typeRisque || "Anomalie Technique"}
+                                        <AlertTriangle className="w-3.5 h-3.5 text-[#B8960C] shrink-0" /> {an.typeRisque || "Anomalie Technique"}
                                       </p>
                                       <p className="text-[9px] text-slate-600 italic font-medium leading-relaxed">"{an.description}"</p>
                                       <p className="text-[8px] font-bold text-slate-500 uppercase">Site : {an.site} • Lieu : {an.localisation} • Action : {an.actionImm || "Sécurisation immédiate"}</p>
@@ -1990,14 +1995,14 @@ export function MonthlyReportsModule() {
                           <div className="space-y-3">
                             <div className="flex justify-between items-center border-b border-slate-100 pb-1.5 animate-fade-in">
                               <div>
-                                <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-mines">
+                                <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-[#B8960C]">
                                    Chasses aux Anomalies Terrains — Détails (SMI, Oumejrane, Ouansimi)
                                 </h3>
                                 <p className="text-[10px] text-slate-500 font-bold uppercase mt-1">
                                   Registre détaillé des déviations critiques éliminées ce mois
                                 </p>
                               </div>
-                              <span className="text-[9px] font-black bg-[#0EA5E9]/10 text-[#0EA5E9] px-2.5 py-0.5 rounded-full border border-[#0EA5E9]/20 uppercase">
+                              <span className="text-[9px] font-black bg-[#B8960C]/10 text-[#B8960C] px-2.5 py-0.5 rounded-full border border-[#B8960C]/20 uppercase">
                                 Partie I
                               </span>
                             </div>
@@ -2008,7 +2013,7 @@ export function MonthlyReportsModule() {
                                 return (
                                   <div key={site} className="p-3 bg-white border border-slate-200 rounded-2xl flex flex-col justify-between shadow-sm">
                                     <div>
-                                      <h4 className="font-black text-xs text-slate-800 uppercase tracking-tight border-b-2 border-[#0EA5E9]/20 pb-1 mb-1.5 flex justify-between items-center">
+                                      <h4 className="font-black text-xs text-slate-800 uppercase tracking-tight border-b-2 border-[#B8960C]/20 pb-1 mb-1.5 flex justify-between items-center">
                                         <span>Chantier {site}</span>
                                         <span className="text-[9px] font-extrabold text-emerald-600 uppercase">⚡ 5 Clôturées</span>
                                       </h4>
@@ -2031,7 +2036,7 @@ export function MonthlyReportsModule() {
 
                             <div className="mt-1 pt-1 border-t border-slate-100 flex justify-center items-center gap-1.5 text-[9px] font-black uppercase text-slate-500">
                               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                              <span>Les autres CAA sont dans le rapport consolidé des chasses aux anomalies <span className="text-[#0EA5E9] font-black">HYDRO</span><span className="text-[#991B1B] font-black">MINES</span></span>
+                              <span>Les autres CAA sont dans le rapport consolidé des chasses aux anomalies <span className="text-[#B8960C] font-black">EXCELLENCE</span></span>
                             </div>
                           </div>
                         );
@@ -2043,14 +2048,14 @@ export function MonthlyReportsModule() {
                           <div className="space-y-3">
                             <div className="flex justify-between items-center border-b border-slate-100 pb-1.5 animate-fade-in">
                               <div>
-                                <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-mines">
+                                <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-[#B8960C]">
                                    Chasses aux Anomalies Terrains — Détails (Koudia, Bou-Azzer)
                                 </h3>
                                 <p className="text-[10px] text-slate-500 font-bold uppercase mt-1">
                                   Registre détaillé des déviations critiques éliminées ce mois
                                 </p>
                               </div>
-                              <span className="text-[9px] font-black bg-[#991B1B]/10 text-[#991B1B] px-2.5 py-0.5 rounded-full border border-[#991B1B]/20 uppercase">
+                              <span className="text-[9px] font-black bg-[#B8960C]/10 text-[#B8960C] px-2.5 py-0.5 rounded-full border border-[#B8960C]/20 uppercase">
                                 Partie II
                               </span>
                             </div>
@@ -2061,7 +2066,7 @@ export function MonthlyReportsModule() {
                                 return (
                                   <div key={site} className="p-3 bg-white border border-slate-200 rounded-2xl flex flex-col justify-between shadow-sm">
                                     <div>
-                                      <h4 className="font-black text-xs text-slate-800 uppercase tracking-tight border-b-2 border-[#991B1B]/20 pb-1 mb-1.5 flex justify-between items-center">
+                                      <h4 className="font-black text-xs text-slate-800 uppercase tracking-tight border-b-2 border-[#B8960C]/20 pb-1 mb-1.5 flex justify-between items-center">
                                         <span>Chantier {site}</span>
                                         <span className="text-[9px] font-extrabold text-emerald-600 uppercase">⚡ 5 Clôturées</span>
                                       </h4>
@@ -2084,7 +2089,7 @@ export function MonthlyReportsModule() {
 
                             <div className="mt-1 pt-1 border-t border-slate-100 flex justify-center items-center gap-1.5 text-[9px] font-black uppercase text-slate-500">
                               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                              <span>Les autres CAA sont dans le rapport consolidé des chasses aux anomalies <span className="text-[#0EA5E9] font-black">HYDRO</span><span className="text-[#991B1B] font-black">MINES</span></span>
+                              <span>Les autres CAA sont dans le rapport consolidé des chasses aux anomalies <span className="text-[#B8960C] font-black">EXCELLENCE</span></span>
                             </div>
                           </div>
                         );
@@ -2093,14 +2098,14 @@ export function MonthlyReportsModule() {
                       {currentSlide.id === 'conformite' && (
                         /* SLIDE 8 : VISITES TERRAIN & CONFORMITÉ DES CHANTIERS */
                         <div className="space-y-4">
-                          <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-mines">
+                          <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-[#B8960C]">
                             08. Audits de Conformité, Visites Sécurité & CAPA
                           </h3>
 
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
                             {/* Interactive conformite dial wheel */}
                             <div className="p-4 bg-slate-50 border border-slate-200 rounded-3xl flex items-center gap-6 shadow-sm">
-                              <div className="relative w-24 h-24 shrink-0 flex items-center justify-center rounded-full border-4 border-dashed border-mines">
+                              <div className="relative w-24 h-24 shrink-0 flex items-center justify-center rounded-full border-4 border-dashed border-[#B8960C]">
                                 <div className="text-center">
                                   <p className="text-2xl font-black text-slate-900 font-mono tracking-tighter leading-none">{stats.avgConformity}%</p>
                                   <p className="text-[7px] text-slate-500 font-bold uppercase tracking-wider mt-1">Conformité</p>
@@ -2180,14 +2185,14 @@ export function MonthlyReportsModule() {
                           <div className="space-y-3">
                             <div className="flex justify-between items-center border-b border-slate-100 pb-1.5 animate-fade-in">
                               <div>
-                                <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-mines">
+                                <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-[#B8960C]">
                                    Audits de Conformité Terrains — Détails (SMI, Oumejrane, Ouansimi)
                                 </h3>
                                 <p className="text-[10px] text-slate-500 font-bold uppercase mt-1">
                                   Registre détaillé des visites sécurité de terrain et scores de conformité
                                 </p>
                               </div>
-                              <span className="text-[9px] font-black bg-[#0EA5E9]/10 text-[#0EA5E9] px-2.5 py-0.5 rounded-full border border-[#0EA5E9]/20 uppercase">
+                              <span className="text-[9px] font-black bg-[#B8960C]/10 text-[#B8960C] px-2.5 py-0.5 rounded-full border border-[#B8960C]/20 uppercase">
                                 Partie I
                               </span>
                             </div>
@@ -2199,7 +2204,7 @@ export function MonthlyReportsModule() {
                                 return (
                                   <div key={site} className="p-3 bg-white border border-slate-200 rounded-2xl flex flex-col justify-between shadow-sm">
                                     <div>
-                                      <h4 className="font-black text-xs text-slate-800 uppercase tracking-tight border-b-2 border-[#0EA5E9]/20 pb-1 mb-1.5 flex justify-between items-center">
+                                      <h4 className="font-black text-xs text-slate-800 uppercase tracking-tight border-b-2 border-[#B8960C]/20 pb-1 mb-1.5 flex justify-between items-center">
                                         <span>Chantier {site}</span>
                                         <span className="text-[9px] font-black bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-100 font-mono">{siteScore}% Conformité</span>
                                       </h4>
@@ -2221,8 +2226,8 @@ export function MonthlyReportsModule() {
                             </div>
 
                             <div className="mt-1 pt-1 border-t border-slate-100 flex justify-center items-center gap-1.5 text-[9px] font-black uppercase text-slate-500">
-                              <ShieldCheck className="w-3.5 h-3.5 text-[#0EA5E9]" />
-                              <span>Les autres audits de conformité de terrain sont dans le rapport consolidé des visites sécurité <span className="text-[#0EA5E9] font-black">HYDRO</span><span className="text-[#991B1B] font-black">MINES</span></span>
+                              <ShieldCheck className="w-3.5 h-3.5 text-[#B8960C]" />
+                              <span>Les autres audits de conformité de terrain sont dans le rapport consolidé des visites sécurité <span className="text-[#B8960C] font-black">EXCELLENCE</span></span>
                             </div>
                           </div>
                         );
@@ -2234,14 +2239,14 @@ export function MonthlyReportsModule() {
                           <div className="space-y-3">
                             <div className="flex justify-between items-center border-b border-slate-100 pb-1.5 animate-fade-in">
                               <div>
-                                <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-mines">
+                                <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-[#B8960C]">
                                    Audits de Conformité Terrains — Détails (Koudia, Bou-Azzer)
                                 </h3>
                                 <p className="text-[10px] text-slate-500 font-bold uppercase mt-1">
                                   Registre détaillé des visites sécurité de terrain et scores de conformité
                                 </p>
                               </div>
-                              <span className="text-[9px] font-black bg-[#991B1B]/10 text-[#991B1B] px-2.5 py-0.5 rounded-full border border-[#991B1B]/20 uppercase">
+                              <span className="text-[9px] font-black bg-[#B8960C]/10 text-[#B8960C] px-2.5 py-0.5 rounded-full border border-[#B8960C]/20 uppercase">
                                 Partie II
                               </span>
                             </div>
@@ -2275,8 +2280,8 @@ export function MonthlyReportsModule() {
                             </div>
 
                             <div className="mt-1 pt-1 border-t border-slate-100 flex justify-center items-center gap-1.5 text-[9px] font-black uppercase text-slate-500">
-                              <ShieldCheck className="w-3.5 h-3.5 text-[#0EA5E9]" />
-                              <span>Les autres audits de conformité de terrain sont dans le rapport consolidé des visites sécurité <span className="text-[#0EA5E9] font-black">HYDRO</span><span className="text-[#991B1B] font-black">MINES</span></span>
+                              <ShieldCheck className="w-3.5 h-3.5 text-[#B8960C]" />
+                              <span>Les autres audits de conformité de terrain sont dans le rapport consolidé des visites sécurité <span className="text-[#B8960C] font-black">EXCELLENCE</span></span>
                             </div>
                           </div>
                         );
@@ -2435,7 +2440,7 @@ export function MonthlyReportsModule() {
             <div className="flex flex-col md:flex-row justify-between items-start border-b border-slate-200 pb-6 gap-6">
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
-                  <span className="font-extrabold text-[12px] uppercase text-sky-800 tracking-widest">SOCIÉTÉ <span className="text-hydro">HYDRO</span><span className="text-mines">MINES</span> HSE S.A.</span>
+                  <span className="font-extrabold text-[12px] uppercase text-[#B8960C] tracking-widest">SOCIÉTÉ <span className="text-[#B8960C]">EXCELLENCE</span> HSE S.A.</span>
                   <span className="text-[12px] text-slate-300 font-bold">|</span>
                   <span className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">DIRECTION DES OPÉRATIONS</span>
                 </div>

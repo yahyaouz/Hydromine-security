@@ -1024,7 +1024,6 @@ export default function App() {
           }}
         >
           <div className="absolute inset-0 bg-white/20 backdrop-blur-[0.5px] z-0" />
-          <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-[#B8960C] via-[#D4AF37] to-amber-500 z-10" />
 
           <div
             onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -1290,7 +1289,6 @@ export default function App() {
           }}
         >
           <div className="absolute inset-0 bg-white/20 backdrop-blur-[0.5px] z-0 pointer-events-none" />
-          <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-[#B8960C] via-[#D4AF37] to-amber-500 z-10 pointer-events-none" />
           <div className="flex items-center gap-6 relative z-10">
             {!sidebarOpen ? (
               <button
@@ -6137,13 +6135,27 @@ function SettingsModule({
 
   return (
     <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
-      <div className="flex items-center gap-3">
-        <div className="p-3 bg-slate-900 rounded-xl text-white shadow-lg">
-          <Settings className="w-5 h-5" />
+      <div 
+        className="p-6 rounded-[2rem] border border-[#D4AF37]/40 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300 relative overflow-hidden shadow-md text-slate-900"
+        style={{
+          backgroundImage: `url(${bannerExcellence})`,
+          backgroundSize: "cover",
+          backgroundPosition: "left center",
+        }}
+      >
+        <div className="flex items-center gap-3.5 relative z-10">
+          <div className="p-3 rounded-2xl bg-black/30 border border-[#D4AF37]/60 text-[#D4AF37] shadow-sm backdrop-blur-md">
+            <Settings className="w-6 h-6 font-bold" />
+          </div>
+          <div>
+            <h2 className="text-xl font-black text-white uppercase tracking-wider [text-shadow:_0_2px_8px_rgba(0,0,0,0.85)]">
+              Administration Système & Sécurité HSE
+            </h2>
+            <p className="text-[11px] font-bold uppercase tracking-widest text-amber-200/90 [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
+              Gouvernance, comptes utilisateurs, cyber-protection & configuration
+            </p>
+          </div>
         </div>
-        <h2 className="text-2xl font-black text-slate-900 tracking-tighter uppercase leading-none">
-          Administration Système HSE
-        </h2>
       </div>
 
       {/* Sub-tabs bar - Scrollable and responsive */}
@@ -8744,17 +8756,34 @@ function SensibilisationModule() {
 
   return (
     <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
-      <div className="flex items-center justify-between">
-        <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase font-tech leading-none">
-          Dialogues de sécurité
-        </h2>
-        <div className="flex items-center gap-3">
+      <div 
+        className="p-6 rounded-[2rem] border border-[#D4AF37]/40 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300 relative overflow-hidden shadow-md text-slate-900"
+        style={{
+          backgroundImage: `url(${bannerExcellence})`,
+          backgroundSize: "cover",
+          backgroundPosition: "left center",
+        }}
+      >
+        <div className="flex items-center gap-3.5 relative z-10">
+          <div className="p-3 rounded-2xl bg-black/30 border border-[#D4AF37]/60 text-[#D4AF37] shadow-sm backdrop-blur-md">
+            <Users className="w-6 h-6 font-bold" />
+          </div>
+          <div>
+            <h2 className="text-xl font-black text-white uppercase tracking-wider [text-shadow:_0_2px_8px_rgba(0,0,0,0.85)]">
+              Dialogues de Sécurité & Causeries
+            </h2>
+            <p className="text-[11px] font-bold uppercase tracking-widest text-amber-200/90 [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
+              Sensibilisations terrain & rituels HSE
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3 relative z-10">
           <button
             onClick={() => setShowJournal(true)}
-            className="flex items-center gap-2 px-4 py-3 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-2xl font-black text-[10px] uppercase tracking-wider shadow-sm transition-all cursor-pointer active:scale-95 shrink-0"
+            className="flex items-center gap-2 px-4 py-3 bg-white/90 hover:bg-white text-slate-900 border border-[#D4AF37]/40 rounded-xl font-black text-[10px] uppercase tracking-wider shadow-sm transition-all cursor-pointer active:scale-95 shrink-0 backdrop-blur-md"
             title="Journal des modifications"
           >
-            <History className="w-4 h-4 text-amber-600" />
+            <History className="w-4 h-4 text-[#B8960C]" />
             <span>Journal des Modifs ({historyLogs.length})</span>
           </button>
           <button
@@ -8762,9 +8791,10 @@ function SensibilisationModule() {
               setEditingItem(null);
               setShowForm(true);
             }}
-            className="w-14 h-14 bg-mines text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all cursor-pointer"
+            className="w-12 h-12 bg-mines text-white rounded-xl flex items-center justify-center shadow-md active:scale-95 transition-all cursor-pointer border border-[#D4AF37]/50"
+            title="Nouvelle sensibilisation"
           >
-            <Plus className="w-8 h-8 font-black" />
+            <Plus className="w-6 h-6 font-black" />
           </button>
         </div>
       </div>
@@ -9943,86 +9973,82 @@ function LawModule() {
 
   return (
     <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
-      {/* 1. Header Section - 100% White Background with Sky Blue & Red Touches */}
-      <div className="bg-white border-t-8 border-t-hydro rounded-[2.5rem] p-8 shadow-sm space-y-6 relative overflow-hidden">
-        {/* Top brand line representing sky blue (hydro) & deep red (mines) */}
-        <div className="absolute top-0 left-0 w-2/3 h-1 bg-hydro" />
-        <div className="absolute top-0 right-0 w-1/3 h-1 bg-mines" />
+      {/* 1. Header Section - Excellence Banner */}
+      <div 
+        className="rounded-[2.5rem] p-8 border border-[#D4AF37]/40 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative overflow-hidden text-slate-900 transition-all duration-300"
+        style={{
+          backgroundImage: `url(${bannerExcellence})`,
+          backgroundSize: "cover",
+          backgroundPosition: "left center",
+        }}
+      >
+        <div className="space-y-3 relative z-10">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-[9px] font-black bg-slate-900/60 text-amber-200 px-3.5 py-1.5 rounded-full uppercase tracking-widest backdrop-blur-sm border border-[#D4AF37]/50">
+              Standard Haute Sécurité d'Hydromine
+            </span>
+            <span className="text-[9px] font-black bg-white/90 text-slate-900 px-3.5 py-1.5 rounded-full uppercase tracking-widest border border-[#D4AF37]/40 backdrop-blur-md shadow-sm">
+              Plateforme Juridique Active
+            </span>
+          </div>
+          <div>
+            <h2 className="text-2xl sm:text-3xl font-black text-white tracking-wider uppercase leading-none flex items-center gap-3.5 [text-shadow:_0_2px_8px_rgba(0,0,0,0.85)]">
+              <div className="p-2.5 rounded-2xl bg-black/30 border border-[#D4AF37]/60 text-[#D4AF37] shadow-sm backdrop-blur-md inline-flex">
+                <Scale className="w-7 h-7" />
+              </div>
+              <span>Référentiel Légal & Veille</span>
+            </h2>
+            <p className="text-amber-100/90 font-bold max-w-3xl text-xs sm:text-sm mt-3 leading-relaxed [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
+              La conformité réglementaire est le socle de la culture "Zéro Accident" d'Excellence.
+              Ce portail interactif synthétise la législation marocaine (Code Minier, Règlement des Mines) et vos grilles d'audit.
+            </p>
+          </div>
+        </div>
 
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-3">
-            <div className="flex items-center gap-3">
-              <span className="text-[9px] font-black bg-mines/10 text-mines px-3.5 py-1.5 rounded-full uppercase tracking-widest font-tech">
-                Standard Haute Sécurité d'Hydromine
-              </span>
-              <span className="text-[9px] font-black bg-hydro/10 text-hydro px-3.5 py-1.5 rounded-full uppercase tracking-widest font-tech">
-                Plateforme Juridique Active
-              </span>
+        {/* Dynamic score card in header */}
+        <div className="flex flex-col sm:flex-row items-stretch gap-4 shrink-0 relative z-10">
+          <div className="p-4 bg-white/90 backdrop-blur-md rounded-2xl border border-[#D4AF37]/40 flex items-center gap-4 shadow-sm">
+            <div
+              className={`w-12 h-12 rounded-xl flex items-center justify-center font-black text-lg shadow-sm ${complianceScore >= 80 ? "bg-emerald-500 text-white" : "bg-amber-500 text-white"}`}
+            >
+              {Math.round(complianceScore)}%
             </div>
             <div>
-              <h2 className="text-4xl font-extrabold text-slate-900 tracking-tighter uppercase font-tech leading-none flex items-center gap-4">
-                <Scale className="w-9 h-9 text-hydro" /> Référentiel Légal
-              </h2>
-              <p className="text-slate-500 font-medium max-w-3xl text-sm mt-3 leading-relaxed">
-                La conformité réglementaire est le socle de la culture{" "}
-                <span className="font-bold text-mines">
-                  "Zéro Accident" de EXCELLENCE
-                </span>
-                . Ce portail interactif synthétise les textes majeurs de la
-                législation marocaine (Code Minier, Règlement des Mines, Lois
-                sur l'Eau) et offre des outils d'audit terrain en temps réel.
+              <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest leading-none">
+                Taux de Conformité
+              </p>
+              <p className="text-xs font-bold text-slate-900 mt-1">
+                {compliantCount} / {totalCount} Textes Validés
               </p>
             </div>
           </div>
 
-          {/* Dynamic score card in header */}
-          <div className="flex flex-col sm:flex-row items-stretch gap-4 shrink-0">
-            <div className="p-5 bg-slate-50 rounded-3xl border border-slate-100 flex items-center gap-4">
-              <div
-                className={`w-14 h-14 rounded-2xl flex items-center justify-center font-tech font-black text-xl shadow-inner ${complianceScore >= 80 ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}
-              >
-                {Math.round(complianceScore)}%
-              </div>
-              <div>
-                <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none">
-                  Taux de Conformité
-                </p>
-                <p className="text-xs font-bold text-slate-800 mt-1">
-                  {compliantCount} / {totalCount} Textes Validés
-                </p>
-                <p className="text-[9px] text-slate-400 font-medium">
-                  Auto-évaluation interactive
-                </p>
-              </div>
-            </div>
-
-            <button
-              onClick={() =>
-                generateLegalAuditPDF(laws, complianceStates, complianceScore)
-              }
-              className="px-6 py-4 bg-slate-950 text-white font-black rounded-3xl shadow-xl shadow-slate-900/10 hover:bg-mines hover:shadow-mines/10 active:scale-95 transition-all text-xs uppercase tracking-widest flex items-center justify-center gap-2 border-b-4 border-b-slate-950 shrink-0"
-            >
-              <FileDown className="w-5 h-5 text-hydro animate-pulse" />
-              <span>Générer Bilan (PDF)</span>
-            </button>
-          </div>
+          <button
+            onClick={() =>
+              generateLegalAuditPDF(laws, complianceStates, complianceScore)
+            }
+            className="px-4 py-3 bg-slate-900 hover:bg-slate-800 text-white border border-[#D4AF37]/50 rounded-2xl font-black text-[10px] uppercase tracking-wider shadow-md transition-all cursor-pointer flex items-center justify-center gap-2"
+          >
+            <FileDown className="w-4 h-4 text-[#D4AF37]" />
+            <span>Rapport PDF</span>
+          </button>
         </div>
 
         {/* Bilingual Arabic Rule 4 inclusion in header */}
         <div
-          className="border-t border-slate-100 pt-5 flex flex-col md:flex-row items-center justify-between gap-4"
+          className="border-t border-[#D4AF37]/30 pt-4 mt-2 flex flex-col md:flex-row items-center justify-between gap-4 relative z-10"
           dir="rtl"
         >
           <div className="text-right space-y-1">
-            <p className="text-xl font-extrabold text-slate-900 leading-tight">
+            <p className="text-lg font-black text-white leading-tight [text-shadow:_0_2px_6px_rgba(0,0,0,0.85)]">
               المنصة القانونية والمطابقة التنظيمية - EXCELLENCE
             </p>
-            <p className="text-xs font-bold text-slate-400">
+            <p className="text-xs font-bold text-amber-100/90 [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
               إدارة معايير السلامة المهنية، القوانين المائية والتحكم في مخاطر
               تساقط الأحجار بالوسط المنجمي
             </p>
           </div>
-          <div className="text-[10px] font-mono text-slate-400 tracking-wider font-semibold">
+          <div className="text-[10px] font-mono text-amber-200/80 tracking-wider font-extrabold bg-slate-900/60 px-3 py-1 rounded-full border border-[#D4AF37]/40 backdrop-blur-sm">
             EXCELLENCE HSE COMPLIANCE STANDARD v2.1
           </div>
         </div>
@@ -11310,18 +11336,30 @@ function SafetyCultureModule() {
   return (
     <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24 font-sans">
       {/* Search and Navigation Tabs Row */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-6 bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm text-left">
-        <div>
-          <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase font-tech leading-none">
-            La Mine de Savoir
-          </h2>
-          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-2">
-            Portail Excellence · Formations HSE
-          </p>
+      <div 
+        className="flex flex-col xl:flex-row xl:items-center justify-between gap-6 p-6 rounded-[2.5rem] border border-[#D4AF37]/40 shadow-md text-left relative overflow-hidden transition-all duration-300"
+        style={{
+          backgroundImage: `url(${bannerExcellence})`,
+          backgroundSize: "cover",
+          backgroundPosition: "left center",
+        }}
+      >
+        <div className="flex items-center gap-3.5 relative z-10">
+          <div className="p-3 rounded-2xl bg-black/30 border border-[#D4AF37]/60 text-[#D4AF37] shadow-sm backdrop-blur-md">
+            <BookOpen className="w-6 h-6 font-bold" />
+          </div>
+          <div>
+            <h2 className="text-xl font-black text-white uppercase tracking-wider [text-shadow:_0_2px_8px_rgba(0,0,0,0.85)]">
+              La Mine de Savoir & Culture HSE
+            </h2>
+            <p className="text-[11px] font-bold uppercase tracking-widest text-amber-200/90 [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
+              Portail Excellence · Formations & Rituels HSE
+            </p>
+          </div>
         </div>
 
         {/* Tab Selector - scrollable horizontally */}
-        <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
+        <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1 relative z-10">
           {[
             { id: "PASSPORT", label: "Passeport" },
             { id: "EXPERTISE", label: "Modules Expertise" },
@@ -11332,10 +11370,10 @@ function SafetyCultureModule() {
             <button
               key={tab.id}
               onClick={() => setActiveSubTab(tab.id as any)}
-              className={`px-5 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap ${
+              className={`px-4 py-2.5 rounded-xl font-black text-[10px] uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer ${
                 activeSubTab === tab.id
-                  ? "bg-gradient-to-r from-[#D4AF37] to-[#B8960C] text-white shadow-md shadow-slate-200"
-                  : "bg-slate-50 text-slate-500 hover:bg-slate-100 border border-slate-100"
+                  ? "bg-slate-900 text-white shadow-sm border border-slate-700"
+                  : "bg-white/90 text-slate-700 hover:bg-white hover:text-slate-900 border border-[#D4AF37]/30 backdrop-blur-md shadow-sm"
               }`}
             >
               {tab.label}
@@ -15645,34 +15683,41 @@ function ScoreSecuriteModule() {
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto pb-16 px-4">
-      {/* Pristine White Header - "arrière plan blanche" */}
-      <div className="bg-white rounded-[2.5rem] p-8 text-slate-800 relative overflow-hidden shadow-sm border border-slate-100 space-y-6">
+      {/* Banner Header with Excellence Background */}
+      <div 
+        className="rounded-[2.5rem] p-8 text-slate-900 relative overflow-hidden shadow-md border border-[#D4AF37]/40 space-y-6 transition-all duration-300"
+        style={{
+          backgroundImage: `url(${bannerExcellence})`,
+          backgroundSize: "cover",
+          backgroundPosition: "left center",
+        }}
+      >
         <div className="relative z-10 space-y-4">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="bg-rose-50 text-[#E82127] text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-rose-100">
+            <span className="bg-slate-900/60 text-amber-200 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-[#D4AF37]/50 backdrop-blur-sm">
               CONTRÔLE INTERNE HSE
             </span>
-            <span className="bg-slate-50 text-slate-700 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-slate-200">
+            <span className="bg-white/90 text-slate-900 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-[#D4AF37]/40 backdrop-blur-md shadow-sm">
               ALIGNEMENT PERFORMANCE & SÉCURITÉ
             </span>
           </div>
           <div>
-            <h2 className="text-3xl font-black tracking-tight text-slate-900 uppercase">
+            <h2 className="text-2xl sm:text-3xl font-black tracking-wider text-white uppercase [text-shadow:_0_2px_8px_rgba(0,0,0,0.85)]">
               SUIVI HISTORIQUE & SCORES SÉCURITÉ
             </h2>
-            <p className="text-xs text-slate-500 font-medium leading-relaxed mt-2">
+            <p className="text-xs sm:text-sm text-amber-100/90 font-bold leading-relaxed mt-2 [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
               Le système de pointage opérationnel d'évaluation d'esprit de sécurité terrain d'
-              <strong className="text-[#E82127]">Excellence</strong> associe intrinsèquement la <strong>productivité utile</strong> à la 
+              <strong className="text-[#D4AF37]">Excellence</strong> associe intrinsèquement la <strong>productivité utile</strong> à la 
               <strong> préservation de la vie</strong>. Chaque interaction et audit donne lieu à une mise à jour directe du score individuel et collectif. Référentiel à exporter vers la plateforme de production en temps réel.
             </p>
           </div>
           
           {/* RTL Arabic rule inclusion */}
-          <div className="bg-slate-50/50 p-4 rounded-3xl border border-slate-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-3" dir="rtl">
+          <div className="bg-slate-900/60 p-4 rounded-3xl border border-[#D4AF37]/40 backdrop-blur-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-3" dir="rtl">
             <div className="text-right">
-              <span className="text-[10px] text-[#E82127] font-extrabold uppercase bg-rose-50 px-2 py-0.5 rounded ml-2">ثقافة السلامة والإنتاج - EXCELLENCE</span>
-              <p className="text-xs text-slate-600 font-bold mt-1.5 leading-relaxed">
-                رُوح السَّلامَة في <span className="text-[#E82127] font-black">EXCELLENCE</span> (R-ROU7 D S-SEKURITÉ) تضمن عدم فصل الأداء والإنتاجية عن الحفاظ على الأرواح ومقاومة تساقط الأحجار في المناجم.
+              <span className="text-[10px] text-[#D4AF37] font-extrabold uppercase bg-slate-900/80 px-2 py-0.5 rounded ml-2 border border-[#D4AF37]/30">ثقافة السلامة والإنتاج - EXCELLENCE</span>
+              <p className="text-xs text-amber-100/90 font-bold mt-1.5 leading-relaxed [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
+                رُوح السَّلامَة في <span className="text-[#D4AF37] font-black">EXCELLENCE</span> (R-ROU7 D S-SEKURITÉ) تضمن عدم فصل الأداء والإنتاجية عن الحفاظ على الأرواح ومقاومة تساقط الأحجار في المناجم.
               </p>
             </div>
           </div>
@@ -15682,11 +15727,11 @@ function ScoreSecuriteModule() {
       {/* Official Penalty & Warning system visual layout */}
       <div className="bg-white p-6 rounded-[2rem] border border-slate-150/80 shadow-sm space-y-4">
         <h3 className="text-xs font-black text-slate-800 uppercase tracking-widest flex items-center gap-2">
-          <Scale className="w-4 h-4 text-[#E82127]" />
+          <Scale className="w-4 h-4 text-[#D4AF37]" />
           BARÈME DE POINTAGE TECHNIQUE (HSE & PRODUCTION)
         </h3>
         <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
-          Les animateurs de sécurité de la société d'exploitation minière <span className="text-[#E82127] font-black">Excellence</span> appliquent rigoureusement le système de notation suivant pour chaque collaborateur ou chef rencontré lors des visites terrain :
+          Les animateurs de sécurité de la société d'exploitation minière <span className="text-[#B8960C] font-black">Excellence</span> appliquent rigoureusement le système de notation suivant pour chaque collaborateur ou chef rencontré lors des visites terrain :
         </p>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <div className="p-3.5 bg-emerald-50/50 rounded-2xl border border-emerald-100 flex flex-col justify-between">
@@ -15751,18 +15796,18 @@ function ScoreSecuriteModule() {
 
         {/* Top Active HSE Animator */}
         <div className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm flex items-center gap-4 hover:shadow-md transition-all">
-          <div className="p-4 bg-rose-50 rounded-2xl text-[#E82127]">
+          <div className="p-4 bg-amber-50 rounded-2xl text-[#B8960C]">
             <Award className="w-8 h-8" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[9px] font-black text-rose-700 uppercase tracking-widest font-mono">Animateur HSE le plus Actif</p>
+            <p className="text-[9px] font-black text-[#B8960C] uppercase tracking-widest font-mono">Animateur HSE le plus Actif</p>
             {bestAnimator ? (
               <>
                 <p className="text-base font-black text-slate-800 uppercase truncate mt-0.5">
                   {bestAnimator[0]}
                 </p>
                 <div className="flex items-center gap-2 mt-1">
-                  <span className="bg-[#E82127]/10 text-[#E82127] text-[10px] font-black px-2 py-0.5 rounded-full">
+                  <span className="bg-[#D4AF37]/15 text-[#B8960C] text-[10px] font-black px-2 py-0.5 rounded-full">
                     {bestAnimator[1]} Audits Terrain
                   </span>
                   <span className="text-[10px] text-slate-400 font-extrabold uppercase">
@@ -16622,14 +16667,26 @@ function WorkforceModule({ initialSearch = "", onClearSearch }: { initialSearch?
   return (
     <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
       {/* Upper header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase leading-none">
-            Gestion Effectifs
-          </h2>
-          <p className="text-[10px] text-slate-400 font-bold uppercase mt-1.5 tracking-wider">
-            Suivi RH, Score de Sécurité Individuel & Dossier 360° HSE
-          </p>
+      <div 
+        className="p-6 rounded-[2rem] border border-[#D4AF37]/40 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300 relative overflow-hidden shadow-md text-slate-900"
+        style={{
+          backgroundImage: `url(${bannerExcellence})`,
+          backgroundSize: "cover",
+          backgroundPosition: "left center",
+        }}
+      >
+        <div className="flex items-center gap-3.5 relative z-10">
+          <div className="p-3 rounded-2xl bg-black/30 border border-[#D4AF37]/60 text-[#D4AF37] shadow-sm backdrop-blur-md">
+            <Users className="w-6 h-6 font-bold" />
+          </div>
+          <div>
+            <h2 className="text-xl font-black text-white uppercase tracking-wider [text-shadow:_0_2px_8px_rgba(0,0,0,0.85)]">
+              Gestion des Effectifs & RH
+            </h2>
+            <p className="text-[11px] font-bold uppercase tracking-widest text-amber-200/90 [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
+              Suivi RH, Score de Sécurité Individuel & Dossier 360° HSE
+            </p>
+          </div>
         </div>
         <button
           onClick={() => {
@@ -16644,9 +16701,10 @@ function WorkforceModule({ initialSearch = "", onClearSearch }: { initialSearch?
             });
             setShowAdd(true);
           }}
-          className="w-14 h-14 bg-mines text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all shadow-amber-600/25"
+          className="flex items-center gap-2 px-5 py-3 bg-white/90 hover:bg-white text-slate-900 border border-[#D4AF37]/40 rounded-xl font-black text-[10px] uppercase tracking-wider shadow-sm transition-all cursor-pointer active:scale-95 shrink-0 backdrop-blur-md relative z-10"
         >
-          <Plus className="w-8 h-8" />
+          <UserPlus className="w-4 h-4 text-[#B8960C]" />
+          <span>Nouveau Collaborateur</span>
         </button>
       </div>
 
@@ -17946,19 +18004,31 @@ function DashboardView() {
 
   return (
     <div className="p-6 space-y-8 bg-slate-50 pb-24 min-h-screen">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <div className="p-4 bg-slate-900 rounded-2xl text-white shadow-xl">
-            <BarChart3 className="w-8 h-8" />
+      <div 
+        className="p-6 rounded-[2rem] border border-[#D4AF37]/40 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300 relative overflow-hidden shadow-md text-slate-900"
+        style={{
+          backgroundImage: `url(${bannerExcellence})`,
+          backgroundSize: "cover",
+          backgroundPosition: "left center",
+        }}
+      >
+        <div className="flex items-center gap-3.5 relative z-10">
+          <div className="p-3 rounded-2xl bg-black/30 border border-[#D4AF37]/60 text-[#D4AF37] shadow-sm backdrop-blur-md">
+            <BarChart3 className="w-6 h-6 font-bold" />
           </div>
-          <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase leading-none">
-            Pilotage Stratégique HSE
-          </h2>
+          <div>
+            <h2 className="text-xl font-black text-white uppercase tracking-wider [text-shadow:_0_2px_8px_rgba(0,0,0,0.85)]">
+              Pilotage Stratégique HSE
+            </h2>
+            <p className="text-[11px] font-bold uppercase tracking-widest text-amber-200/90 [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
+              Tableau de bord exécutif & métriques d'Excellence
+            </p>
+          </div>
         </div>
         <select
           value={filterSite}
           onChange={(e) => setFilterSite(e.target.value)}
-          className="bg-white border border-slate-100 rounded-xl text-[10px] font-black px-6 py-3 shadow-sm focus:border-hydro transition-all"
+          className="bg-white/90 backdrop-blur-md border border-[#D4AF37]/40 text-slate-900 rounded-xl text-[10px] font-black uppercase px-5 py-2.5 shadow-sm outline-none cursor-pointer relative z-10"
         >
           <option value="TOUS">VUE GLOBALE</option>
           {SITES.map((s) => (
@@ -19289,15 +19359,15 @@ function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNavigate:
         }}
       >
         <div>
-          <div className="flex items-center gap-3">
-            <div className="p-3 bg-[#D4AF37]/10 text-[#D4AF37] border border-[#D4AF37]/30 rounded-2xl">
-              <Award className="w-6 h-6" />
+          <div className="flex items-center gap-3.5 relative z-10">
+            <div className="p-3 bg-black/30 border border-[#D4AF37]/60 text-[#D4AF37] rounded-2xl backdrop-blur-md shadow-sm">
+              <Award className="w-6 h-6 font-bold" />
             </div>
             <div>
-              <h2 className={`text-2xl font-black tracking-tighter uppercase italic ${teslaMode ? "text-white" : "text-slate-900"}`}>
+              <h2 className="text-xl sm:text-2xl font-black tracking-wider uppercase text-white [text-shadow:_0_2px_8px_rgba(0,0,0,0.85)]">
                 MOTEUR DE CERTIFICATION <span className="text-[#D4AF37]">ISO</span>
               </h2>
-              <p className={`text-[10px] font-black uppercase tracking-widest mt-0.5 ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>
+              <p className="text-[11px] font-bold uppercase tracking-widest mt-0.5 text-amber-200/90 [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
                 Auditabilité Continue • ISO 45001 • ISO 14001 • ISO 9001
               </p>
             </div>
@@ -21401,19 +21471,21 @@ function DocumentsModule() {
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <span className="px-3 py-1 rounded-full bg-[#D4AF37]/20 text-[#B8960C] border border-[#D4AF37]/40 text-[10px] font-black uppercase tracking-widest backdrop-blur-md">
+              <span className="px-3 py-1 rounded-full bg-slate-900/60 text-amber-200 border border-[#D4AF37]/50 text-[10px] font-black uppercase tracking-widest backdrop-blur-sm">
                 Module ISO Standard
               </span>
-              <span className="px-3 py-1 rounded-full bg-blue-500/20 text-blue-900 border border-blue-500/40 text-[10px] font-bold uppercase tracking-widest backdrop-blur-md">
+              <span className="px-3 py-1 rounded-full bg-white/90 text-slate-900 border border-[#D4AF37]/40 text-[10px] font-black uppercase tracking-widest backdrop-blur-md shadow-sm">
                 {filterSite === 'TOUS' ? 'Tous les sites' : filterSite}
               </span>
             </div>
-            <h1 className="text-3xl font-black uppercase tracking-tight text-slate-900 flex items-center gap-3">
-              <FolderOpen className="w-8 h-8 text-[#D4AF37]" />
-              GESTION DOCUMENTAIRE ISO
+            <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-wider text-white flex items-center gap-3.5 [text-shadow:_0_2px_8px_rgba(0,0,0,0.85)]">
+              <div className="p-2.5 rounded-2xl bg-black/30 border border-[#D4AF37]/60 text-[#D4AF37] shadow-sm backdrop-blur-md inline-flex">
+                <FolderOpen className="w-7 h-7" />
+              </div>
+              <span>GESTION DOCUMENTAIRE ISO</span>
             </h1>
-            <p className="text-sm font-semibold text-slate-700">
-              Documents réglementaires · Excellence HSE
+            <p className="text-xs sm:text-sm font-bold text-amber-100/90 [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
+              Gouvernance documentaire, fiches & procédures d'Excellence HSE
             </p>
           </div>
 

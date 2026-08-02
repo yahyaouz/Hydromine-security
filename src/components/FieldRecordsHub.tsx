@@ -33,32 +33,34 @@ export function FieldRecordsHub({ renderModule, currentTab, onTabChange }: Field
     <div className="flex flex-col gap-6 pb-20">
       {/* Tab Bar Container */}
       <div 
-        className="rounded-[2.5rem] p-3 shadow-xl border border-amber-500/40 flex items-center gap-2 overflow-x-auto scrollbar-hide relative overflow-hidden text-white"
+        className="rounded-[2.5rem] p-3 shadow-md border border-[#D4AF37]/40 flex items-center gap-3 overflow-x-auto scrollbar-hide relative overflow-hidden text-slate-900"
         style={{
           backgroundImage: `url(${bannerExcellence})`,
           backgroundSize: "cover",
-          backgroundPosition: "center",
+          backgroundPosition: "left center",
         }}
       >
-        <div className="flex items-center gap-3 px-6 border-r border-white/20 mr-2 shrink-0 bg-slate-900/60 backdrop-blur-md py-2 rounded-2xl">
-          <div className="p-2 bg-[#D4AF37]/30 border border-[#D4AF37]/50 rounded-xl shadow-sm">
-            <FileText className="w-5 h-5 text-[#D4AF37]" />
+        <div className="flex items-center gap-3.5 px-4 py-2 border-r border-[#D4AF37]/40 mr-1 shrink-0 relative z-10">
+          <div className="p-2.5 rounded-xl bg-black/30 border border-[#D4AF37]/60 text-[#D4AF37] shadow-sm backdrop-blur-md">
+            <FileText className="w-5 h-5 font-bold" />
           </div>
-          <h2 className="text-sm font-black text-white uppercase tracking-tighter italic [text-shadow:_0_2px_8px_rgba(0,0,0,0.8)]">Registre Terrain</h2>
+          <div>
+            <h2 className="text-xs sm:text-sm font-black text-white uppercase tracking-widest [text-shadow:_0_2px_8px_rgba(0,0,0,0.85)]">Registre Terrain</h2>
+          </div>
         </div>
         
         {tabs.map((tab) => (
           <button
             key={tab.id}
             onClick={() => onTabChange(tab.id)}
-            className={`flex items-center gap-3 px-6 py-4 rounded-3xl transition-all shrink-0 ${
+            className={`flex items-center gap-2.5 px-5 py-3 rounded-2xl transition-all shrink-0 ${
               currentTab === tab.id 
-                ? 'bg-slate-900 text-white shadow-xl scale-105' 
-                : 'text-slate-400 hover:bg-slate-50 hover:text-slate-600'
+                ? 'bg-slate-900 text-white shadow-md scale-102 border border-slate-800' 
+                : 'bg-white/80 text-slate-700 hover:bg-white hover:text-slate-900 border border-[#D4AF37]/30 backdrop-blur-md shadow-sm'
             }`}
           >
-            <tab.icon className={`w-4 h-4 ${currentTab === tab.id ? 'text-white' : tab.color}`} />
-            <span className="text-[10px] font-black uppercase tracking-widest">{tab.label}</span>
+            <tab.icon className={`w-4 h-4 ${currentTab === tab.id ? 'text-[#D4AF37]' : tab.color}`} />
+            <span className="text-[11px] font-black uppercase tracking-wider">{tab.label}</span>
           </button>
         ))}
       </div>

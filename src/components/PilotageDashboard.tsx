@@ -98,26 +98,26 @@ export function PilotageDashboard({ teslaMode = false }: PilotageDashboardProps)
     <div className="space-y-8 pb-20">
       {/* Dynamic Period Filter Bar */}
       <div 
-        className="p-6 rounded-[2rem] border border-amber-500/40 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300 relative overflow-hidden shadow-xl text-white"
+        className="p-6 rounded-[2rem] border border-[#D4AF37]/40 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300 relative overflow-hidden shadow-md text-slate-900"
         style={{
           backgroundImage: `url(${bannerExcellence})`,
           backgroundSize: "cover",
           backgroundPosition: "center",
         }}
       >
-        <div className="flex items-center gap-3 bg-slate-900/60 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-white/10">
-          <div className="p-2.5 rounded-xl bg-[#e82127]/30 text-[#D4AF37] border border-[#D4AF37]/40 shadow-sm">
-            <Calendar className="w-4 h-4 font-bold" />
+        <div className="flex items-center gap-3.5 relative z-10">
+          <div className="p-2.5 rounded-xl bg-white/80 text-[#B8960C] border border-[#D4AF37]/40 shadow-sm backdrop-blur-sm">
+            <Calendar className="w-5 h-5 font-bold" />
           </div>
           <div>
-            <h4 className="text-[12px] font-black uppercase tracking-widest text-white [text-shadow:_0_2px_8px_rgba(0,0,0,0.8)]">Filtrage des Indicateurs HSE</h4>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-amber-200/90 [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">Performance de la Mine sur le mois ou l'année isolée</p>
+            <h4 className="text-[13px] font-black uppercase tracking-widest text-slate-900">Filtrage des Indicateurs HSE</h4>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-700">Performance de la Mine sur le mois ou l'année isolée</p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 relative z-10">
           {/* Period type selector */}
-          <div className="flex bg-slate-100/80 p-1 rounded-xl border border-slate-200/50">
+          <div className="flex bg-white/80 backdrop-blur-md p-1 rounded-xl border border-[#D4AF37]/30 shadow-sm">
             {[
               { id: 'ALL', label: 'Tout-Temps' },
               { id: 'YEAR', label: 'Par Année' },
@@ -129,7 +129,7 @@ export function PilotageDashboard({ teslaMode = false }: PilotageDashboardProps)
                 className={`px-4 py-1.5 text-[9px] font-black uppercase tracking-widest rounded-lg transition-all ${
                   periodType === p.id 
                     ? 'bg-slate-900 text-white shadow-sm' 
-                    : 'text-slate-500 hover:text-slate-800'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 {p.label}
@@ -142,7 +142,7 @@ export function PilotageDashboard({ teslaMode = false }: PilotageDashboardProps)
             <select
               value={selectedYear}
               onChange={(e) => setSelectedYear(e.target.value)}
-              className="bg-slate-50 border border-slate-200 text-slate-900 rounded-lg px-3 py-1.5 text-[10px] font-black uppercase outline-none"
+              className="bg-white/90 backdrop-blur-md border border-[#D4AF37]/40 text-slate-900 rounded-xl px-3 py-1.5 text-[10px] font-black uppercase outline-none shadow-sm"
             >
               <option value="2026">Année 2026</option>
               <option value="2025">Année 2025</option>
@@ -155,7 +155,7 @@ export function PilotageDashboard({ teslaMode = false }: PilotageDashboardProps)
               type="month"
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}
-              className="bg-slate-50 border border-slate-200 text-slate-800 rounded-lg px-3 py-1 text-[10px] font-black outline-none"
+              className="bg-white/90 backdrop-blur-md border border-[#D4AF37]/40 text-slate-900 rounded-xl px-3 py-1 text-[10px] font-black outline-none shadow-sm"
             />
           )}
 
