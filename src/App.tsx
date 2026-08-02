@@ -10,6 +10,7 @@ import {
   BookOpen,
   AlertTriangle,
   Slash,
+  BarChart2,
   BarChart3,
   CheckCircle,
   RefreshCcw,
@@ -734,6 +735,13 @@ export default function App() {
 
   const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
   const isSuperAdmin = !!(user && ((user as any).actualRole === "SUPER_ADMIN" || (user.role as string) === "SUPER_ADMIN" || (user as any).email === "yahyaouzrirou@gmail.com" || user.name === "Ouzrirou Yahya"));
+  const isDirectionAllowed = isSuperAdmin || !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "ADMIN_HSE"));
+
+  useEffect(() => {
+    if (activeTab === "direction" && !isDirectionAllowed) {
+      setActiveTab("home");
+    }
+  }, [activeTab, isDirectionAllowed]);
 
   // Real-time listener for pending_requests
   useEffect(() => {
@@ -1008,41 +1016,33 @@ export default function App() {
         }`}
       >
         <div
-          className={`p-4 flex items-center gap-1.5 relative overflow-hidden transition-all duration-300 ${
-            sidebarOpen ? "pr-12" : "justify-center pr-0"
-          }`}
+          className={`h-24 px-4 flex items-center justify-center relative overflow-hidden transition-all duration-300 border-b border-[#D4AF37]/30 w-[calc(100%+1px)] -mr-px z-30`}
           style={{
-            background:
-              "linear-gradient(135deg, rgba(255, 255, 255, 1) 0%, rgba(255, 255, 255, 0.98) 60%, rgba(255, 255, 255, 0.4) 85%, rgba(255, 255, 255, 0) 100%)",
+            backgroundImage: `url(${bannerExcellence})`,
+            backgroundSize: "cover",
+            backgroundPosition: "left center",
           }}
         >
+          <div className="absolute inset-0 bg-white/20 backdrop-blur-[0.5px] z-0" />
+          <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-[#B8960C] via-[#D4AF37] to-amber-500 z-10" />
+
           <div
             onClick={() => setSidebarOpen(!sidebarOpen)}
             title={sidebarOpen ? "Masquer le menu" : "Afficher le menu"}
-            className={`shrink-0 flex items-center justify-center overflow-hidden rounded-2xl transition-all cursor-pointer hover:opacity-85 active:scale-95 ${
-              sidebarOpen ? "w-20 h-20" : "w-12 h-12"
-            }`}
+            className="flex items-center justify-center overflow-hidden transition-all cursor-pointer hover:opacity-90 active:scale-95 h-16 w-full z-10 relative"
           >
             <img
               src={excellenceLogo}
               alt="Excellence Logo"
-              className="w-32 h-32 max-w-none object-contain logo-cinematic transition-all"
-              style={{ transform: sidebarOpen ? "scale(1.5)" : "scale(1.1)" }}
+              className="h-14 max-h-full w-auto object-contain logo-cinematic transition-all filter drop-shadow-md"
             />
           </div>
-          {sidebarOpen && (
-            <div className="flex-1 flex flex-col justify-center items-center text-center min-w-0 pr-2 animate-fadeIn">
-              <h1 className="text-[14px] font-black tracking-tighter uppercase leading-none title-shining-pulse whitespace-nowrap overflow-visible text-center">
-                <span className="text-[#D4AF37]">EXCELLENCE HSE</span>
-              </h1>
-            </div>
-          )}
 
           {sidebarOpen && (
             <button
               onClick={() => setSidebarOpen(false)}
               title="Masquer le menu"
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-xl transition-all active:scale-95 z-10 cursor-pointer flex items-center justify-center bg-[#FFFDF6] hover:bg-[#F5EFE0] text-slate-700 hover:text-slate-900 border border-[#E8E0CE] shadow-sm"
+              className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-xl transition-all active:scale-95 z-20 cursor-pointer flex items-center justify-center bg-white/85 hover:bg-white text-slate-700 hover:text-slate-900 border border-[#D4AF37]/40 shadow-sm backdrop-blur-md"
             >
               <PanelLeftClose className="w-4.5 h-4.5" />
             </button>
@@ -1054,6 +1054,17 @@ export default function App() {
             <p className="sidebar-category">PILOTAGE & STRATÉGIE</p>
           ) : (
             <div className="mx-4 my-2 border-t border-white/10" />
+          )}
+          {isDirectionAllowed && (
+            <SidebarNavItem
+              active={activeTab === "direction"}
+              icon={<BarChart2 />}
+              label="Direction"
+              onClick={() => setActiveTab("direction")}
+              iconColor="text-[#D4AF37]"
+              teslaMode={teslaMode}
+              sidebarOpen={sidebarOpen}
+            />
           )}
           <SidebarNavItem
             active={activeTab === "home"}
@@ -1271,14 +1282,16 @@ export default function App() {
         className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${sidebarOpen ? "lg:pl-64" : "lg:pl-20 pl-0"}`}
       >
         <header
-          className="dashboard-header h-24 border-b flex items-center justify-between px-8 sticky top-0 z-40 transition-all duration-500 overflow-hidden relative shadow-lg text-white border-amber-500/30"
+          className="dashboard-header h-24 border-b flex items-center justify-between px-8 sticky top-0 z-40 transition-all duration-500 overflow-hidden relative text-white border-[#D4AF37]/30"
           style={{
             backgroundImage: `url(${bannerExcellence})`,
             backgroundSize: "cover",
-            backgroundPosition: "center",
+            backgroundPosition: "left center",
           }}
         >
-          <div className="flex items-center gap-6">
+          <div className="absolute inset-0 bg-white/20 backdrop-blur-[0.5px] z-0 pointer-events-none" />
+          <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-[#B8960C] via-[#D4AF37] to-amber-500 z-10 pointer-events-none" />
+          <div className="flex items-center gap-6 relative z-10">
             {!sidebarOpen ? (
               <button
                 onClick={() => setSidebarOpen(true)}
@@ -1665,6 +1678,7 @@ export default function App() {
             {activeTab === "safety-culture" && <SafetyCultureModule />}
             {activeTab === "iso" && <CertificationIsoModule onNavigate={(tab) => setActiveTab(tab)} teslaMode={teslaMode} />}
             {activeTab === "documents" && <DocumentsModule />}
+            {activeTab === "direction" && isDirectionAllowed && <DirectionDashboard user={user} />}
 
           </AnimatePresence>
         </section>
@@ -21828,6 +21842,546 @@ function DocumentsModule() {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+function DirectionDashboard({ user }: { user: any }) {
+  const SITES: Site[] = ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'];
+  const currentMonth = new Date().toISOString().slice(0, 7);
+
+  const [isoGroupe, setIsoGroupe] = useState<{
+    iso45001: IsoScoreResult;
+    iso14001: IsoScoreResult;
+    iso9001: IsoScoreResult;
+  } | null>(null);
+
+  const [isoHistory, setIsoHistory] = useState<{
+    mois: string;
+    score45001: number;
+    score14001: number;
+    score9001: number;
+  }[]>([]);
+
+  const [loading, setLoading] = useState(true);
+  const [pageLoadTime] = useState(new Date());
+  const [currentTime, setCurrentTime] = useState(new Date());
+
+  const fusionnerHistorique = (
+    h45001: IsoScoreResult[],
+    h14001: IsoScoreResult[],
+    h9001: IsoScoreResult[]
+  ) => {
+    const moisMap: Record<string, { score45001: number; score14001: number; score9001: number }> = {};
+
+    const registerItem = (item: IsoScoreResult, key: 'score45001' | 'score14001' | 'score9001') => {
+      if (!item) return;
+      const m = item.moisAnnee || item.period || item.calculatedAt?.slice(0, 7) || currentMonth;
+      if (!moisMap[m]) {
+        moisMap[m] = { score45001: 0, score14001: 0, score9001: 0 };
+      }
+      moisMap[m][key] = Math.round(item.pourcentage || 0);
+    };
+
+    (h45001 || []).forEach(item => registerItem(item, 'score45001'));
+    (h14001 || []).forEach(item => registerItem(item, 'score14001'));
+    (h9001 || []).forEach(item => registerItem(item, 'score9001'));
+
+    return Object.keys(moisMap)
+      .sort()
+      .map(m => ({
+        mois: m,
+        score45001: moisMap[m].score45001,
+        score14001: moisMap[m].score14001,
+        score9001: moisMap[m].score9001,
+      }));
+  };
+
+  const loadIsoScores = useCallback(async () => {
+    try {
+      const [scores, hist45001, hist14001, hist9001] = await Promise.all([
+        db.calculateAllIsoScores('TOUS', currentMonth),
+        db.getIsoScoreHistory('TOUS', 'ISO_45001', 3),
+        db.getIsoScoreHistory('TOUS', 'ISO_14001', 3),
+        db.getIsoScoreHistory('TOUS', 'ISO_9001', 3),
+      ]);
+      setIsoGroupe(scores);
+      setIsoHistory(fusionnerHistorique(hist45001 || [], hist14001 || [], hist9001 || []));
+    } catch (err) {
+      console.error("Erreur chargement scores ISO Direction:", err);
+    }
+  }, [currentMonth]);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    loadIsoScores().finally(() => {
+      if (active) setLoading(false);
+    });
+
+    const timerClock = setInterval(() => {
+      setCurrentTime(new Date());
+    }, 60 * 1000);
+
+    const timerIso = setInterval(() => {
+      loadIsoScores();
+    }, 5 * 60 * 1000);
+
+    return () => {
+      active = false;
+      clearInterval(timerClock);
+      clearInterval(timerIso);
+    };
+  }, [loadIsoScores]);
+
+  // Synchronous calculations for Bloc 1 and Bloc 3
+  const sitesData = SITES.map(site => {
+    const score = db.getSafetyScore(site);
+    const tf1 = db.getTF1(site);
+    const tg = db.getTG(site);
+    const jours = db.getDaysSinceLastAccident(site);
+    const anomaliesOuvertes = db.getAnomalies()
+      .filter(a => a.site === site && a.statut !== 'RESOLU').length;
+    const evenementsSite = db.getEvenements()
+      .filter(e => e.site === site)
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const dernierEvenement = evenementsSite[0] || null;
+
+    const hasSufficientData = score > 0 || anomaliesOuvertes > 0 ||
+      db.getSensibilisations().some(s => s.site === site);
+
+    let status: 'VERT' | 'AMBER' | 'ROUGE' | 'EN_ATTENTE' = 'VERT';
+    if (!hasSufficientData) {
+      status = 'EN_ATTENTE';
+    } else if (score < 60 || tf1 > 10 || anomaliesOuvertes > 5) {
+      status = 'ROUGE';
+    } else if (score < 75 || tf1 > 5 || anomaliesOuvertes > 2) {
+      status = 'AMBER';
+    }
+
+    return { site, score, tf1, tg, jours, anomaliesOuvertes, dernierEvenement, hasSufficientData, status };
+  });
+
+  // Alertes pour Bloc 3
+  const alertes: { niveau: 'CRITIQUE' | 'URGENT' | 'ATTENTION'; texte: string }[] = [];
+
+  const accidentsMois = db.getEvenements().filter(e =>
+    e.type === 'ACCIDENT' && e.date?.startsWith(currentMonth)
+  );
+  if (accidentsMois.length > 0) {
+    alertes.push({
+      niveau: 'CRITIQUE',
+      texte: `${accidentsMois.length} accident(s) ce mois — action immédiate requise`
+    });
+  }
+
+  const capaEnRetard = db.getPlanActions().filter(p => {
+    if (p.statut === 'TERMINE') return false;
+    if (!p.delai) return false;
+    const delaiTime = new Date(p.delai).getTime();
+    if (isNaN(delaiTime)) return false;
+    const joursDepasse = Math.floor((Date.now() - delaiTime) / 86400000);
+    return joursDepasse > 15;
+  });
+  if (capaEnRetard.length > 0) {
+    alertes.push({
+      niveau: 'URGENT',
+      texte: `${capaEnRetard.length} plan(s) d'action en retard de plus de 15 jours`
+    });
+  }
+
+  const docsStats = db.getDocumentsIsoStats();
+  if (docsStats.manquants > 0) {
+    alertes.push({
+      niveau: 'ATTENTION',
+      texte: `${docsStats.manquants} document(s) ISO manquant(s) — compléter le registre documentaire`
+    });
+  }
+  if (docsStats.aReviser > 0) {
+    alertes.push({
+      niveau: 'ATTENTION',
+      texte: `${docsStats.aReviser} document(s) avec date de révision dépassée`
+    });
+  }
+
+  if (isoGroupe && isoGroupe.iso45001.pourcentage < 70) {
+    alertes.push({
+      niveau: 'ATTENTION',
+      texte: `Conformité ISO 45001 insuffisante : ${isoGroupe.iso45001.pourcentage}%`
+    });
+  }
+
+  const priorityMap = { CRITIQUE: 1, URGENT: 2, ATTENTION: 3 };
+  alertes.sort((a, b) => priorityMap[a.niveau] - priorityMap[b.niveau]);
+  const displayedAlerts = alertes.slice(0, 5);
+
+  const isAllIsoReady = isoGroupe &&
+    isoGroupe.iso45001.pourcentage >= 85 &&
+    isoGroupe.iso14001.pourcentage >= 85 &&
+    isoGroupe.iso9001.pourcentage >= 85;
+
+  if (loading) {
+    return (
+      <div className="space-y-6 pb-12 bg-white text-slate-900 p-6 rounded-3xl min-h-screen border border-slate-200">
+        <div className="h-28 bg-slate-100 rounded-3xl border border-slate-200 animate-pulse" />
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+          {[1, 2, 3, 4, 5].map(i => (
+            <div key={i} className="h-48 bg-slate-100 rounded-3xl border border-slate-200 animate-pulse" />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="h-64 bg-slate-100 rounded-3xl border border-slate-200 animate-pulse" />
+          <div className="h-64 bg-slate-100 rounded-3xl border border-slate-200 animate-pulse" />
+        </div>
+        <div className="h-64 bg-slate-100 rounded-3xl border border-slate-200 animate-pulse" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8 pb-12 bg-slate-50/50 text-slate-900 p-2 sm:p-4 rounded-3xl min-h-screen">
+      {/* HEADER BANNER - IDENTIQUE AUX AUTRES MODULES DE LA PLATEFORME */}
+      <div
+        className="p-6 sm:p-8 rounded-[2.5rem] border border-[#D4AF37]/40 shadow-lg relative overflow-hidden text-slate-900 flex flex-col md:flex-row md:items-center justify-between gap-6"
+        style={{
+          backgroundImage: `url(${bannerExcellence})`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }}
+      >
+        <div className="space-y-2 relative z-10">
+          <div className="flex items-center gap-3">
+            <img src={excellenceLogo} alt="Excellence Logo" className="h-9 object-contain" />
+            <span className="px-3 py-1 rounded-full bg-[#D4AF37]/20 text-[#B8960C] border border-[#D4AF37]/40 text-[10px] font-black uppercase tracking-widest backdrop-blur-md">
+              EXCELLENCE HSE
+            </span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-slate-900 flex items-center gap-3">
+            <BarChart2 className="w-8 h-8 text-[#B8960C]" />
+            TABLEAU DE BORD DIRECTION
+          </h1>
+          <p className="text-slate-700 text-sm font-semibold">
+            Bonjour, <span className="text-slate-900 font-bold">{user?.name || 'Directeur'}</span> · Pilotage stratégique groupe
+          </p>
+        </div>
+
+        <div className="text-right space-y-1 relative z-10 self-start md:self-auto bg-white/85 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div className="text-xs text-slate-600 font-mono capitalize">
+            {currentTime.toLocaleDateString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+          </div>
+          <div className="text-2xl font-black text-[#B8960C] font-mono">
+            {currentTime.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+          </div>
+        </div>
+
+        <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-[#B8960C] via-[#D4AF37] to-amber-500" />
+      </div>
+
+      {/* BLOC 1 — STATUT DES 5 CHANTIERS */}
+      <div className="space-y-4">
+        <h2 className="text-sm font-black uppercase tracking-wider text-[#B8960C] flex items-center gap-2">
+          <Activity className="w-4 h-4" />
+          ÉTAT DES CHANTIERS · MOIS EN COURS
+        </h2>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 overflow-x-auto pb-2">
+          {sitesData.map((item) => {
+            if (item.status === 'EN_ATTENTE') {
+              return (
+                <div
+                  key={item.site}
+                  className="p-5 rounded-3xl bg-white border border-slate-200 text-slate-600 flex flex-col justify-between space-y-4 shadow-sm hover:shadow-md transition-all"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="w-3 h-3 rounded-full bg-slate-300 shrink-0" />
+                      <span className="text-xs font-black uppercase text-slate-700">{item.site}</span>
+                    </div>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200">
+                      EN ATTENTE
+                    </span>
+                  </div>
+                  <div className="py-6 text-center">
+                    <p className="text-xs text-slate-400 font-medium italic">
+                      En attente de données terrain
+                    </p>
+                  </div>
+                  <div className="pt-2 border-t border-slate-100 text-[10px] text-slate-400 text-center">
+                    Chantier inactif
+                  </div>
+                </div>
+              );
+            }
+
+            const badgeStyle = item.status === 'ROUGE'
+              ? 'bg-red-50 text-red-800 border-red-200'
+              : item.status === 'AMBER'
+              ? 'bg-amber-50 text-amber-800 border-amber-200'
+              : 'bg-emerald-50 text-emerald-800 border-emerald-200';
+
+            const dotBg = item.status === 'ROUGE'
+              ? 'bg-red-500'
+              : item.status === 'AMBER'
+              ? 'bg-amber-500'
+              : 'bg-emerald-500';
+
+            const borderClass = item.status === 'ROUGE'
+              ? 'border-red-300 shadow-red-100'
+              : item.status === 'AMBER'
+              ? 'border-amber-300 shadow-amber-100'
+              : 'border-slate-200 hover:border-emerald-300';
+
+            const progressBarBg = item.score >= 75
+              ? 'bg-emerald-500'
+              : item.score >= 60
+              ? 'bg-amber-500'
+              : 'bg-red-500';
+
+            return (
+              <div
+                key={item.site}
+                className={`p-5 rounded-3xl bg-white border ${borderClass} flex flex-col justify-between space-y-4 shadow-sm hover:shadow-md transition-all`}
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className={`w-3 h-3 rounded-full ${dotBg} shrink-0`} />
+                      <span className="text-xs font-black uppercase text-slate-900 tracking-wider">{item.site}</span>
+                    </div>
+                    <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${badgeStyle}`}>
+                      {item.status}
+                    </span>
+                  </div>
+
+                  {/* Score Sécurité */}
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-500 text-[11px] font-medium">Score Sécurité</span>
+                      <span className="font-black text-slate-900">{item.score}/100</span>
+                    </div>
+                    <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden border border-slate-200/80">
+                      <div className={`h-full ${progressBarBg} transition-all duration-500`} style={{ width: `${item.score}%` }} />
+                    </div>
+                  </div>
+
+                  {/* Metrics */}
+                  <div className="grid grid-cols-2 gap-2 text-[11px] pt-1.5 border-t border-slate-100">
+                    <div>
+                      <span className="text-slate-400 block text-[10px] font-semibold">TF1</span>
+                      <strong className="text-slate-800 font-mono text-xs">{item.tf1.toFixed(1)}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block text-[10px] font-semibold">TG</span>
+                      <strong className="text-slate-800 font-mono text-xs">{item.tg.toFixed(1)}</strong>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1 text-[11px] pt-1.5 border-t border-slate-100">
+                    <div className="flex justify-between text-slate-700">
+                      <span className="text-slate-500 font-medium">Sans accident :</span>
+                      <span className="font-bold font-mono text-emerald-700">{item.jours}j</span>
+                    </div>
+                    <div className="flex justify-between text-slate-700">
+                      <span className="text-slate-500 font-medium">Anomalies ouvertes :</span>
+                      <span className={`font-bold font-mono ${item.anomaliesOuvertes > 2 ? 'text-amber-700' : 'text-slate-800'}`}>
+                        {item.anomaliesOuvertes}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Dernier événement */}
+                <div className="pt-2 border-t border-slate-100 text-[10px] text-slate-500 truncate">
+                  <span className="text-slate-400 block font-semibold uppercase">Dernier événement :</span>
+                  {item.dernierEvenement ? (
+                    <span className="text-slate-700 font-semibold">
+                      {item.dernierEvenement.type} ({item.dernierEvenement.date})
+                    </span>
+                  ) : (
+                    <span className="text-slate-400 italic">Aucun</span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* BLOC 2 — CONFORMITÉ ISO GROUPE */}
+      <div className="space-y-4">
+        <h2 className="text-sm font-black uppercase tracking-wider text-[#B8960C] flex items-center gap-2">
+          <Award className="w-4 h-4" />
+          CONFORMITÉ ISO · GROUPE CONSOLIDÉ
+        </h2>
+
+        <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-6">
+          {!isoGroupe ? (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-center">
+              {[1, 2, 3].map(i => (
+                <div key={i} className="flex flex-col items-center justify-center p-6 space-y-3 animate-pulse">
+                  <div className="w-24 h-24 rounded-full border-4 border-slate-200 bg-slate-100" />
+                  <div className="h-4 w-20 bg-slate-200 rounded" />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {[
+                { norme: 'ISO 45001', score: isoGroupe.iso45001 },
+                { norme: 'ISO 14001', score: isoGroupe.iso14001 },
+                { norme: 'ISO 9001', score: isoGroupe.iso9001 },
+              ].map(({ norme, score }) => {
+                const pct = Math.round(score.pourcentage || 0);
+                const strokeColor = pct >= 85 ? '#D4AF37' : pct >= 70 ? '#F59E0B' : '#EF4444';
+                const circumference = 2 * Math.PI * 40;
+                const dashoffset = circumference * (1 - pct / 100);
+
+                return (
+                  <div key={norme} className="flex flex-col items-center justify-center p-5 bg-slate-50/70 rounded-2xl border border-slate-200/80">
+                    <div className="relative w-28 h-28 flex items-center justify-center">
+                      <svg width={112} height={112} className="transform -rotate-90">
+                        <circle cx={56} cy={56} r={40} stroke="#e2e8f0" strokeWidth={10} fill="transparent" />
+                        <circle
+                          cx={56}
+                          cy={56}
+                          r={40}
+                          stroke={strokeColor}
+                          strokeWidth={10}
+                          fill="transparent"
+                          strokeDasharray={circumference}
+                          strokeDashoffset={dashoffset}
+                          strokeLinecap="round"
+                          className="transition-all duration-1000 ease-out"
+                        />
+                      </svg>
+                      <div className="absolute inset-0 flex flex-col items-center justify-center">
+                        <span className="text-2xl font-black text-slate-900">{pct}%</span>
+                      </div>
+                    </div>
+                    <h3 className="mt-3 text-xs font-black uppercase text-[#B8960C] tracking-wider">{norme}</h3>
+                    <p className="text-[11px] text-slate-500 font-medium mt-0.5">{score.scoreTotal} / {score.pointsMax} pts</p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Banner Audit Status */}
+          <div className="pt-4 border-t border-slate-100 text-center">
+            {isAllIsoReady ? (
+              <span className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#D4AF37]/15 text-[#B8960C] border border-[#D4AF37]/40 font-black text-xs uppercase tracking-wider shadow-sm animate-pulse">
+                <CheckCircle className="w-4 h-4 text-[#B8960C]" />
+                ✓ GROUPE PRÊT POUR AUDIT ISO
+              </span>
+            ) : (
+              <span className="text-xs text-slate-600 font-semibold tracking-wide">
+                Seuil pour audit : <strong className="text-[#B8960C]">85/100</strong> sur l'ensemble des 3 normes
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* BLOC 3 — POINTS D'ATTENTION */}
+      <div className="space-y-4">
+        <h2 className="text-sm font-black uppercase tracking-wider text-[#B8960C] flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4" />
+          POINTS D'ATTENTION
+        </h2>
+
+        {displayedAlerts.length === 0 ? (
+          <div className="p-6 rounded-3xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-bold text-sm flex items-center gap-3 shadow-sm">
+            <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
+            <span>✓ Aucun point d'attention — Situation sous contrôle</span>
+          </div>
+        ) : (
+          <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-3">
+            {displayedAlerts.map((alt, idx) => {
+              const badgeClass = alt.niveau === 'CRITIQUE'
+                ? 'bg-red-100 text-red-800 border-red-200'
+                : alt.niveau === 'URGENT'
+                ? 'bg-amber-100 text-amber-800 border-amber-200'
+                : 'bg-slate-100 text-slate-800 border-slate-200';
+
+              return (
+                <div key={idx} className="flex items-center gap-4 p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200/80">
+                  <span className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border shrink-0 ${badgeClass}`}>
+                    {alt.niveau}
+                  </span>
+                  <span className="text-sm font-semibold text-slate-800 leading-snug">
+                    {alt.texte}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* BLOC 4 — TENDANCE ISO 3 MOIS */}
+      <div className="space-y-4">
+        <h2 className="text-sm font-black uppercase tracking-wider text-[#B8960C] flex items-center gap-2">
+          <TrendingUp className="w-4 h-4" />
+          ÉVOLUTION DE LA CONFORMITÉ ISO · 3 DERNIERS MOIS
+        </h2>
+
+        {isoHistory.length < 2 ? (
+          <div className="p-8 rounded-3xl bg-white border border-slate-200 text-center space-y-2 shadow-sm">
+            <p className="text-sm font-semibold text-slate-700">
+              Le graphique s'activera à partir du 2ème mois de données.
+            </p>
+            <p className="text-xs text-slate-500 font-mono">
+              Mois actuel : {new Date().toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
+            </p>
+          </div>
+        ) : (
+          <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-2">
+            <ResponsiveContainer width="100%" height={220}>
+              <LineChart data={isoHistory} margin={{ top: 15, right: 20, left: 0, bottom: 5 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" opacity={0.8} />
+                <XAxis
+                  dataKey="mois"
+                  stroke="#64748b"
+                  fontSize={11}
+                  tickFormatter={(m) => {
+                    const parts = m.split('-');
+                    if (parts.length === 2) {
+                      const date = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, 1);
+                      return date.toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' });
+                    }
+                    return m;
+                  }}
+                />
+                <YAxis domain={[0, 100]} stroke="#64748b" fontSize={11} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#ffffff',
+                    borderColor: '#e2e8f0',
+                    borderRadius: '1rem',
+                    color: '#0f172a',
+                    fontSize: '12px',
+                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+                  }}
+                />
+                <ReferenceLine
+                  y={85}
+                  stroke="#B8960C"
+                  strokeDasharray="4 2"
+                  label={{ value: 'Seuil audit (85%)', fill: '#B8960C', fontSize: 10, position: 'top' }}
+                />
+                <Line type="monotone" dataKey="score45001" name="ISO 45001" stroke="#D4AF37" strokeWidth={3} dot={{ r: 4 }} />
+                <Line type="monotone" dataKey="score14001" name="ISO 14001" stroke="#10B981" strokeWidth={2} dot={{ r: 4 }} />
+                <Line type="monotone" dataKey="score9001" name="ISO 9001" stroke="#3B82F6" strokeWidth={2} dot={{ r: 4 }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </div>
+
+      {/* FOOTER */}
+      <div className="pt-6 border-t border-slate-200 text-center text-xs text-slate-500 font-medium">
+        Données chargées à {pageLoadTime.toLocaleTimeString('fr-FR')} · Excellence HSE · Confidentiel Direction
+      </div>
     </div>
   );
 }
