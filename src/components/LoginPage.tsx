@@ -140,25 +140,14 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
           }
         `}} />
 
-        {/* 1. Logo Excellence (avec effet d'exposition solaire et éclat doré) */}
-        <div className="w-[224px] h-[224px] select-none flex items-center justify-center relative group">
-          {/* Halo d'exposition solaire / halo doré en arrière-plan */}
-          <div className="absolute inset-2 rounded-full bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-amber-300/40 via-amber-400/15 to-transparent blur-2xl animate-pulse pointer-events-none" />
-          
-          {/* Éclats de rayons solaires doux (accent doré) */}
-          <div className="absolute inset-0 rounded-full bg-[radial-gradient(circle_at_30%_30%,_rgba(255,248,220,0.6)_0%,_transparent_60%)] pointer-events-none" />
-
+        {/* 1. Logo Excellence (net, sans aucune ombre ni halo) */}
+        <div className="w-[224px] h-[224px] select-none flex items-center justify-center relative">
           {/* Image du logo Excellence */}
           <img 
             src={excellenceLogo} 
             alt="Excellence Corporate Logo" 
-            className="w-full h-full object-contain relative z-10 drop-shadow-[0_4px_12px_rgba(212,175,55,0.25)]"
+            className="w-full h-full object-contain relative z-10"
           />
-
-          {/* Balayage lumineux type reflet de soleil / diamant */}
-          <div className="absolute inset-0 overflow-hidden rounded-full pointer-events-none z-20">
-            <div className="w-12 h-[250%] bg-gradient-to-r from-transparent via-white/40 to-transparent absolute -top-[50%] left-0 sun-flare-effect" />
-          </div>
         </div>
 
         {/* 2 & 3. Titre "ESPACE SÉCURITÉ" & Sous-titre */}

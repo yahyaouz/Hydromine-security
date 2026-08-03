@@ -2290,7 +2290,7 @@ export function MonthlyReportsModule() {
                       {currentSlide.id === 'engagement' && (
                         /* SLIDE 9 : CONCLUSION AND ENGAGEMENT EXCELLENCE */
                         <div className="space-y-4">
-                          <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-mines">
+                          <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-[#B8960C]">
                             09. Conclusion & Engagement de la Direction Générale
                           </h3>
                           
@@ -2298,7 +2298,7 @@ export function MonthlyReportsModule() {
                             {/* Left Box */}
                             <div className="p-4 bg-slate-50 border border-slate-200 rounded-3xl flex flex-col justify-between shadow-sm">
                               <div className="space-y-3">
-                                <span className="inline-block text-[8px] bg-mines/10 text-mines border border-mines/20 px-2.5 py-1 rounded-full uppercase font-black">
+                                <span className="inline-block text-[8px] bg-[#B8960C]/10 text-[#B8960C] border border-[#B8960C]/20 px-2.5 py-1 rounded-full uppercase font-black">
                                   Manifeste Direction
                                 </span>
                                 <h4 className="text-xs font-black text-slate-900 uppercase">
@@ -2357,7 +2357,7 @@ export function MonthlyReportsModule() {
                     
                     <button
                       onClick={() => setIsPlaying(prev => !prev)}
-                      className={`h-10 px-4 rounded-xl flex items-center gap-2 font-black uppercase text-[10px] tracking-wider text-white transition-all ${isPlaying ? 'bg-amber-500/20 border border-amber-500/30 text-amber-400' : 'bg-mines hover:bg-rose-600 shadow-md shadow-mines/20 lg:min-w-[120px]'}`}
+                      className={`h-10 px-4 rounded-xl flex items-center gap-2 font-black uppercase text-[10px] tracking-wider text-white transition-all ${isPlaying ? 'bg-amber-500/20 border border-amber-500/30 text-amber-400' : 'bg-[#B8960C] hover:bg-[#99790a] shadow-md shadow-[#D4AF37]/20 lg:min-w-[120px]'}`}
                     >
                       {isPlaying ? (
                         <>
@@ -2385,7 +2385,7 @@ export function MonthlyReportsModule() {
                         initial={{ width: "0%" }}
                         animate={{ width: "100%" }}
                         transition={{ duration: 6, ease: "linear", repeat: Infinity }}
-                        className="h-full bg-mines rounded-full"
+                        className="h-full bg-[#B8960C] rounded-full"
                       />
                     </div>
                   )}
