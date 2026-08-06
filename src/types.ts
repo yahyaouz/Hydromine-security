@@ -392,6 +392,8 @@ export interface EnrichedSafetyTheme {
   criticalRisks: { title: string; description: string }[];
   goldenRules: string[];
   didYouKnow: string;
+  motsCles?: string[];
+  conclusion?: string;
   legalBaseIds: string[];
   quiz: SafetyQuizQuestion[];
   sites?: Site[];
