@@ -460,7 +460,7 @@ export function EvenementReportModal({
                           className="max-h-64 object-contain"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-4">
-                          <p className="text-[9px] font-black uppercase text-white tracking-widest">Hydromine Photo HSE</p>
+                          <p className="text-[9px] font-black uppercase text-white tracking-widest">Excellence Photo HSE</p>
                         </div>
                       </div>
                     ) : (
@@ -658,7 +658,7 @@ export function EvenementReportModal({
                           1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ)
                         </p>
                         <p className="text-[10px] text-slate-600 leading-relaxed">
-                          La culture "Zéro Accident" d'Hydromine impose une rigueur opérationnelle intégrale. Aucun compromis n'est toléré sur la sécurité d'un agent.
+                          La culture "Zéro Accident" d'Excellence impose une rigueur opérationnelle intégrale. Aucun compromis n'est toléré sur la sécurité d'un agent.
                         </p>
                       </div>
 

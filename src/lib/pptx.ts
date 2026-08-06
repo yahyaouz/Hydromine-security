@@ -660,7 +660,7 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
     y: 3.1,
     w: 5.5,
     h: 3.2,
-    chartColors: ["991B1B", "10B981"],
+    chartColors: ["B8960C", "10B981"],
     showLegend: true,
     legendPos: "b",
     valAxisLabelFontSize: 8,
@@ -714,7 +714,7 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
         w: 5.6,
         h: 0.8,
         fontSize: 7.5,
-        color: "991B1B",
+        color: "B8960C",
         fontFace: "Arial"
       });
     }
@@ -818,8 +818,8 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
   s7b.addText(
     [
       { text: "Les autres CAA sont dans le rapport consolidé des chasses aux anomalies " },
-      { text: "HYDRO ", options: { color: "0EA5E9", bold: true } },
-      { text: "MINES", options: { color: "991B1B", bold: true } }
+      { text: "EXCELLENCE ", options: { color: "B8960C", bold: true } },
+      { text: "S.A.", options: { color: "B8960C", bold: true } }
     ],
     { x: 0.5, y: 6.3, w: 12.3, h: 0.3, align: "center", fontSize: 8.5, color: "475569", bold: true }
   );
@@ -855,8 +855,8 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
   s7c.addText(
     [
       { text: "Les autres CAA sont dans le rapport consolidé des chasses aux anomalies " },
-      { text: "HYDRO ", options: { color: "0EA5E9", bold: true } },
-      { text: "MINES", options: { color: "991B1B", bold: true } }
+      { text: "EXCELLENCE ", options: { color: "B8960C", bold: true } },
+      { text: "S.A.", options: { color: "B8960C", bold: true } }
     ],
     { x: 0.5, y: 6.3, w: 12.3, h: 0.3, align: "center", fontSize: 8.5, color: "475569", bold: true }
   );
@@ -1057,8 +1057,8 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
   s8b.addText(
     [
       { text: "Les autres audits de conformité de terrain sont dans le rapport consolidé des visites sécurité " },
-      { text: "HYDRO ", options: { color: "0EA5E9", bold: true } },
-      { text: "MINES", options: { color: "991B1B", bold: true } }
+      { text: "EXCELLENCE ", options: { color: "B8960C", bold: true } },
+      { text: "S.A.", options: { color: "B8960C", bold: true } }
     ],
     { x: 0.5, y: 6.3, w: 12.3, h: 0.3, align: "center", fontSize: 8.5, color: "475569", bold: true }
   );
@@ -1096,8 +1096,8 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
   s8c.addText(
     [
       { text: "Les autres audits de conformité de terrain sont dans le rapport consolidé des visites sécurité " },
-      { text: "HYDRO ", options: { color: "0EA5E9", bold: true } },
-      { text: "MINES", options: { color: "991B1B", bold: true } }
+      { text: "EXCELLENCE ", options: { color: "B8960C", bold: true } },
+      { text: "S.A.", options: { color: "B8960C", bold: true } }
     ],
     { x: 0.5, y: 6.3, w: 12.3, h: 0.3, align: "center", fontSize: 8.5, color: "475569", bold: true }
   );

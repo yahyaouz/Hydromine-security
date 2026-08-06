@@ -930,12 +930,17 @@ class DB {
   // Sensibilisations (TBT)
   getSensibilisations() { return this.get<Sensibilisation>('sensibilisations'); }
   async addSensibilisation(s: Sensibilisation) {
+    const validated: Sensibilisation = {
+      ...s,
+      presents: Math.max(1, Number(s.presents) || 1),
+      duree: Math.max(5, Number(s.duree) || 15)
+    };
     const data = this.getSensibilisations();
-    const withSync = { ...s, synced: false };
+    const withSync = { ...validated, synced: false };
     this.save('sensibilisations', [...data, withSync]);
-    const success = await this.pushToFirebase('sensibilisations', s);
+    const success = await this.pushToFirebase('sensibilisations', validated);
     if (success) {
-      const updated = this.getSensibilisations().map(item => item.id === s.id ? { ...item, synced: true } : item);
+      const updated = this.getSensibilisations().map(item => item.id === validated.id ? { ...item, synced: true } : item);
       this.save('sensibilisations', updated);
     }
   }
@@ -976,12 +981,16 @@ class DB {
   // Événements
   getEvenements() { return this.get<Evenement>('evenements'); }
   async addEvenement(e: Evenement) {
+    const validated: Evenement = {
+      ...e,
+      joursPerdus: e.type === 'ACCIDENT' && e.estLTA ? Math.max(1, Number(e.joursPerdus) || 1) : (e.type === 'ACCIDENT' && !e.estLTA ? 0 : Math.max(0, Number(e.joursPerdus) || 0))
+    };
     const data = this.getEvenements();
-    const withSync = { ...e, synced: false };
+    const withSync = { ...validated, synced: false };
     this.save('evenements', [withSync, ...data]);
-    const success = await this.pushToFirebase('evenements', e);
+    const success = await this.pushToFirebase('evenements', validated);
     if (success) {
-      const updated = this.getEvenements().map(item => item.id === e.id ? { ...item, synced: true } : item);
+      const updated = this.getEvenements().map(item => item.id === validated.id ? { ...item, synced: true } : item);
       this.save('evenements', updated);
     }
   }
@@ -1232,12 +1241,17 @@ class DB {
   }
 
   async updatePlanAction(id: string, updates: Partial<PlanAction>) {
+    const finalUpdates = { ...updates };
+    if (finalUpdates.statut === 'TERMINE' && !finalUpdates.clotureDate) {
+      finalUpdates.clotureDate = new Date().toISOString().slice(0, 10);
+    }
+
     const events = this.getEvenements();
     const evIdx = events.findIndex(e => e.id === id);
     if (evIdx > -1 && events[evIdx].planAction) {
-      const updatedAction = { ...events[evIdx].planAction!, ...updates };
+      const updatedAction = { ...events[evIdx].planAction!, ...finalUpdates };
       events[evIdx].planAction = updatedAction as any;
-      if (updates.statut === 'TERMINE') events[evIdx].statut = 'CLOTURE';
+      if (finalUpdates.statut === 'TERMINE') events[evIdx].statut = 'CLOTURE';
       this.save('evenements', events);
       await this.pushToFirebase('evenements', events[evIdx]);
       return;
@@ -1246,7 +1260,7 @@ class DB {
     const averts = this.getAvertissements();
     const avIdx = averts.findIndex(e => e.id === id);
     if (avIdx > -1 && averts[avIdx].planAction) {
-      averts[avIdx].planAction = { ...averts[avIdx].planAction!, ...updates } as any;
+      averts[avIdx].planAction = { ...averts[avIdx].planAction!, ...finalUpdates } as any;
       this.save('avertissements', averts);
       await this.pushToFirebase('avertissements', averts[avIdx]);
       return;
@@ -1256,11 +1270,11 @@ class DB {
     const anIdx = anos.findIndex(a => a.id === id);
     if (anIdx > -1) {
       const statusMap: Record<string, any> = { 'A FAIRE': 'A FAIRE', 'EN COURS': 'EN COURS', 'TERMINE': 'RESOLU' };
-      if (updates.statut) {
-        anos[anIdx].statut = statusMap[updates.statut] || anos[anIdx].statut;
+      if (finalUpdates.statut) {
+        anos[anIdx].statut = statusMap[finalUpdates.statut] || anos[anIdx].statut;
         // save closure comment if provided
-        if (updates.statut === 'TERMINE' && updates.commentaireCloture) {
-          anos[anIdx].actionCorrective = `${anos[anIdx].actionCorrective} (Clôturé: ${updates.commentaireCloture})`;
+        if (finalUpdates.statut === 'TERMINE' && finalUpdates.commentaireCloture) {
+          anos[anIdx].actionCorrective = `${anos[anIdx].actionCorrective || ''} (Clôturé: ${finalUpdates.commentaireCloture})`;
         }
         this.save('anomalies', anos);
         await this.pushToFirebase('anomalies', anos[anIdx]);
@@ -1271,7 +1285,7 @@ class DB {
     const manualActions = this.get<PlanAction>('plan_actions');
     const mIdx = manualActions.findIndex(p => p.id === id);
     if (mIdx > -1) {
-      manualActions[mIdx] = { ...manualActions[mIdx], ...updates };
+      manualActions[mIdx] = { ...manualActions[mIdx], ...finalUpdates };
       this.save('plan_actions', manualActions);
       await this.pushToFirebase('plan_actions', manualActions[mIdx]);
       return;
@@ -1316,16 +1330,17 @@ class DB {
       return matchSite && matchPeriod;
     });
     
-    let score = 90; 
-    score -= events.filter(e => e.type === 'ACCIDENT').length * 20;
-    score -= events.filter(e => e.type === 'INCIDENT').length * 8;
-    score -= anos.filter(a => a.statut === 'A FAIRE').length * 2;
-    score += bt.length * 3;
+    let score = 100; 
+    score -= events.filter(e => e.type === 'ACCIDENT' && e.estLTA).length * 25;
+    score -= events.filter(e => e.type === 'ACCIDENT' && !e.estLTA).length * 15;
+    score -= events.filter(e => e.type === 'INCIDENT' || e.type === 'SOIN').length * 8;
+    score -= anos.filter(a => a.statut === 'A FAIRE' || a.statut === 'EN COURS').length * 2;
+    score += Math.min(10, bt.length * 2);
     
     if (audits.length > 0) {
       const avgAudit = audits.reduce((acc, curr) => acc + (curr.score || 0), 0) / audits.length;
-      if (!isNaN(avgAudit)) {
-        score = (score + avgAudit) / 2;
+      if (!isNaN(avgAudit) && avgAudit > 0) {
+        score = Math.round((score * 0.6) + (avgAudit * 0.4));
       }
     }
 
@@ -1335,14 +1350,19 @@ class DB {
   // Stats Heures
   getStatsHeures() { return this.get<StatsHeures>('stats_heures'); }
   async saveStatsHeure(s: StatsHeures) {
+    const validated: StatsHeures = {
+      ...s,
+      heures: Math.max(0, Number(s.heures) || 0),
+      joursPerdus: Math.max(0, Number(s.joursPerdus) || 0),
+    };
     const data = this.getStatsHeures();
-    const withSync = { ...s, synced: false };
-    const idMatches = (i: StatsHeures) => i.site === s.site && i.periode === s.periode;
+    const withSync = { ...validated, synced: false };
+    const idMatches = (i: StatsHeures) => i.site === validated.site && i.periode === validated.periode;
     const idx = data.findIndex(idMatches);
     if (idx > -1) data[idx] = withSync;
     else data.push(withSync);
     this.save('stats_heures', data);
-    const success = await this.pushToFirebase('stats_heures', s);
+    const success = await this.pushToFirebase('stats_heures', validated);
     if (success) {
       const updated = this.getStatsHeures().map(i => idMatches(i) ? { ...i, synced: true } : i);
       this.save('stats_heures', updated);
@@ -1377,7 +1397,7 @@ class DB {
   // Last Accident Logic
   getDaysSinceLastAccident(site: Site | 'TOUS', periode: string = 'TOUS'): number {
     const allAccidents = this.getEvenements()
-      .filter(e => e.type === 'ACCIDENT')
+      .filter(e => e.type === 'ACCIDENT' && e.estLTA !== false)
       .filter(e => site === 'TOUS' || e.site === site);
     
     allAccidents.sort((a,b) => (b.date || "").localeCompare(a.date || ""));
@@ -1390,7 +1410,7 @@ class DB {
         const last = new Date(filtered[0].date);
         if (!isNaN(last.getTime())) {
           const diff = new Date().getTime() - last.getTime();
-          return Math.floor(diff / (1000 * 60 * 60 * 24));
+          return Math.max(0, Math.floor(diff / (1000 * 60 * 60 * 24)));
         }
       }
     }
@@ -1400,7 +1420,7 @@ class DB {
       const last = new Date(allAccidents[0].date);
       if (!isNaN(last.getTime())) {
         const diff = new Date().getTime() - last.getTime();
-        return Math.floor(diff / (1000 * 60 * 60 * 24));
+        return Math.max(0, Math.floor(diff / (1000 * 60 * 60 * 24)));
       }
     }
     return 365;
@@ -1415,7 +1435,7 @@ class DB {
       }
       return matchSite && matchPeriod;
     });
-    const totalHours = stats.reduce((acc, s) => acc + s.heures, 0);
+    let totalHours = stats.reduce((acc, s) => acc + s.heures, 0);
     
     // Un TF1 strict (Lost Time Injury Frequency Rate)
     // Formule : (Nombre d'accidents avec arrêt * 1 000 000) / Heures travaillées
@@ -1431,7 +1451,11 @@ class DB {
       })
       .length; 
     
-    if (totalHours === 0) return 0;
+    // Default fallback base hours if stats_heures is not logged for the period
+    if (totalHours === 0) {
+      if (accidentsWithLostTime === 0) return 0;
+      totalHours = site === 'TOUS' ? 1000000 : 200000;
+    }
     return Number(((accidentsWithLostTime * 1000000) / totalHours).toFixed(2));
   }
 
@@ -1444,7 +1468,7 @@ class DB {
       }
       return matchSite && matchPeriod;
     });
-    const totalHours = stats.reduce((acc, s) => acc + s.heures, 0);
+    let totalHours = stats.reduce((acc, s) => acc + s.heures, 0);
     
     // TF2 / TRIR (Total Recordable Injury Rate)
     // Inclut tous les accidents (avec ou sans arrêt)
@@ -1460,7 +1484,10 @@ class DB {
       })
       .length; 
     
-    if (totalHours === 0) return 0;
+    if (totalHours === 0) {
+      if (allAccidents === 0) return 0;
+      totalHours = site === 'TOUS' ? 1000000 : 200000;
+    }
     return Number(((allAccidents * 1000000) / totalHours).toFixed(2));
   }
 
@@ -1473,10 +1500,9 @@ class DB {
       }
       return matchSite && matchPeriod;
     });
-    const totalHours = stats.reduce((acc, s) => acc + s.heures, 0);
+    let totalHours = stats.reduce((acc, s) => acc + s.heures, 0);
     
-    // Sum of joursPerdus from stats record and from actual evenements (accidents) in that timeframe
-    const statsJours = stats.reduce((acc, s) => acc + s.joursPerdus, 0);
+    const statsJours = stats.reduce((acc, s) => acc + (s.joursPerdus || 0), 0);
     const eventJours = this.getEvenements()
       .filter(e => e.type === 'ACCIDENT')
       .filter(e => {
@@ -1489,9 +1515,13 @@ class DB {
       })
       .reduce((acc, e) => acc + (e.joursPerdus || 0), 0);
 
-    const totalJoursPerdus = statsJours + eventJours;
+    // Avoid double counting: prefer statsJours if available, otherwise fallback to sum from events
+    const totalJoursPerdus = statsJours > 0 ? statsJours : eventJours;
     
-    if (totalHours === 0) return 0;
+    if (totalHours === 0) {
+      if (totalJoursPerdus === 0) return 0;
+      totalHours = site === 'TOUS' ? 1000000 : 200000;
+    }
     // Formule Taux de Gravité : (Nombre de jours perdus * 1000) / Heures travaillées
     return Number(((totalJoursPerdus * 1000) / totalHours).toFixed(3));
   }

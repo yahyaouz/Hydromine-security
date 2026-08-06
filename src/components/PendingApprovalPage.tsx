@@ -47,8 +47,8 @@ export function PendingApprovalPage({ accountDetails, onCancel }: PendingApprova
             </div>
           </div>
 
-          <h2 className="text-[15px] font-black uppercase tracking-widest text-[#E82127] mb-1">
-            HYDROMINES HSE
+          <h2 className="text-[15px] font-black uppercase tracking-widest text-[#B8960C] mb-1">
+            EXCELLENCE HSE
           </h2>
         </div>
         

@@ -9562,6 +9562,21 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
       return;
     }
 
+    if (data.date && new Date(data.date) > new Date()) {
+      alert("ERREUR : La date de la causerie ne peut pas être située dans le futur.");
+      return;
+    }
+
+    if (!data.presents || data.presents < 1) {
+      alert("ERREUR : Le nombre de participants présents doit être d'au moins 1 personne.");
+      return;
+    }
+
+    if (!data.duree || data.duree < 5) {
+      alert("ERREUR : La durée de la sensibilisation doit être d'au moins 5 minutes.");
+      return;
+    }
+
     if (!data.photo) {
       alert("ERREUR CRITIQUE : Une photo preuve terrain est obligatoire (OBLIGATOIRE) pour enregistrer la causerie de sécurité.");
       return;
@@ -9761,7 +9776,7 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
           />
         </div>
 
-        {/* Plan en 4 étapes Hydromine */}
+        {/* Plan en 4 étapes Excellence */}
         <div className="space-y-4 pt-4 border-t border-gray-50">
           <p className="text-[10px] font-black text-hydro uppercase tracking-widest leading-none">
             Standard de Sensibilisation en 4 Étapes
@@ -9985,7 +10000,7 @@ function LawModule() {
         <div className="space-y-3 relative z-10">
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-[9px] font-black bg-slate-900/60 text-amber-200 px-3.5 py-1.5 rounded-full uppercase tracking-widest backdrop-blur-sm border border-[#D4AF37]/50">
-              Standard Haute Sécurité d'Hydromine
+              Standard Haute Sécurité d'Excellence
             </span>
             <span className="text-[9px] font-black bg-white/90 text-slate-900 px-3.5 py-1.5 rounded-full uppercase tracking-widest border border-[#D4AF37]/40 backdrop-blur-md shadow-sm">
               Plateforme Juridique Active
@@ -11293,6 +11308,17 @@ function SafetyCultureModule() {
     e.preventDefault();
     if (!registeringTheme) return;
 
+    if (registerForm.date && new Date(registerForm.date) > new Date()) {
+      alert("ERREUR : La date de la causerie ne peut pas être dans le futur.");
+      return;
+    }
+
+    const presentsCount = Number(registerForm.presents) || 0;
+    if (presentsCount < 1) {
+      alert("ERREUR : Le nombre de participants présents doit être d'au moins 1 personne.");
+      return;
+    }
+
     const newSensi: Sensibilisation = {
       id: "sensi_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
       site: registerForm.site as any,
@@ -11426,7 +11452,7 @@ function SafetyCultureModule() {
                         {user.name}
                       </h3>
                       <p className="text-[10px] font-black text-amber-600 uppercase tracking-widest mt-2">
-                        Mineur Engagé HydroMine · {user.site || "SMI"}
+                        Mineur Engagé Excellence · {user.site || "SMI"}
                       </p>
                     </div>
                   </div>
@@ -14400,7 +14426,12 @@ function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => void })
                         <select
                           value={a.statut}
                           onChange={(e) => {
-                            db.updateAnomaly(a.id, { statut: e.target.value as any });
+                            const newStatut = e.target.value as any;
+                            if (newStatut === "RESOLU" && !a.actionImmediate && !a.actionCorrective) {
+                              alert("Pour marquer une anomalie comme RÉSOLU, une action immédiate ou une action corrective doit être renseignée dans la fiche.");
+                              return;
+                            }
+                            db.updateAnomaly(a.id, { statut: newStatut });
                             setItems(db.getAnomalies());
                           }}
                           className={`w-full py-4 text-[10px] font-black uppercase rounded-2xl border-transparent ${
@@ -14697,6 +14728,10 @@ function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => void })
                 </button>
                 <button
                   onClick={async () => {
+                    if (editingAnomaly.statut === "RESOLU" && !editingAnomaly.actionImmediate && !editingAnomaly.actionCorrective) {
+                      alert("Impossible de marquer l'anomalie comme RÉSOLU sans préciser une action immédiate ou une action corrective.");
+                      return;
+                    }
                     await db.updateAnomaly(editingAnomaly.id, editingAnomaly);
                     setEditingAnomaly(null);
                     refresh();
@@ -15309,8 +15344,23 @@ function AvertissementForm({ onSuccess }: { onSuccess: () => void }) {
       finalSanction = customSanc || "Autre Sanction";
     }
 
-    if (!data.nom || !finalSanction) {
-      alert("Veuillez sélectionner un salarié et spécifier une sanction.");
+    if (!data.nom || !data.manquement || !data.site || !data.date) {
+      alert("Veuillez remplir tous les champs obligatoires (Salarié, Site, Manquement, Date).");
+      return;
+    }
+
+    if (new Date(data.date) > new Date()) {
+      alert("La date de l'avertissement ne peut pas être située dans le futur.");
+      return;
+    }
+
+    if (sanctionType === "mise à pied" && (!mapDays || mapDays < 1)) {
+      alert("Veuillez indiquer un nombre de jours de mise à pied valide (au moins 1 jour).");
+      return;
+    }
+
+    if (!finalSanction) {
+      alert("Veuillez sélectionner et spécifier une sanction valide.");
       return;
     }
 
@@ -15503,7 +15553,7 @@ function AvertissementForm({ onSuccess }: { onSuccess: () => void }) {
                 </span>
               </div>
               <p className="text-[9px] font-bold text-rose-650 italic leading-snug">
-                * Note administrative : Conformément à la législation du secteur minier et d'Hydromine HSE, la suspension ne peut excéder 8 jours.
+                * Note administrative : Conformément à la législation du secteur minier et d'Excellence HSE, la suspension ne peut excéder 8 jours.
               </p>
             </div>
           )}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { 
   FileText, 
   Presentation, 
@@ -52,7 +52,7 @@ const SAFETY_MONTHS = [
 ];
 
 const renderTextWithExcellence = (text: string) => {
-  if (!text) return "";
+  if (!text || typeof text !== 'string') return text || "";
   const parts = text.split(/(excellence|hydromine|hydromines)/gi);
   return (
     <>
@@ -285,16 +285,17 @@ export function MonthlyReportsModule() {
         <p className="text-[9.5px] text-slate-500 font-bold uppercase max-w-sm leading-relaxed">
           Chantier {site} • La causerie mensuelle de postes n'a pas été enregistrée par épreuve photographique. La direction HSE confirme le maintien strict du référentiel "Zéro Accident" sur le front de taille.
         </p>
-        <p className="text-[9px] text-[#991B1B] font-bold uppercase mt-1">
+        <p className="text-[9px] text-[#B8960C] font-bold uppercase mt-1">
           SUIVI OPERATIONNEL ASSURÉ pour le Chantier {site} • Excellence S.A.
         </p>
       </div>
     );
   };
 
-  const getCorrectedAnomaliesForSite = (siteName: string): any[] => {
+  const getCorrectedAnomaliesForSite = (siteName: string) => {
+    const validSite = siteName || "SMI";
     // Find actual closed/resolved anomalies first from filtered list
-    const actuals = filteredAnomalies.filter(an => an.site === siteName && (an.statut === 'CLOTURE' || an.statut === 'RESOLU'));
+    const actuals = filteredAnomalies.filter(an => an && an.site === validSite && (an.statut === 'CLOTURE' || an.statut === 'RESOLU'));
     
     let fallbackPool = [
       { typeRisque: "Soutènement des Toits", description: "Dalle de toit décollée repérée après tir de volée.", actionImm: "Purge active immédiate et pose de 3 boulons d'ancrage." },
@@ -304,7 +305,7 @@ export function MonthlyReportsModule() {
       { typeRisque: "Protection Électrique", description: "Coffret d'alimentation de pompe de fond présentant un jeu de câble.", actionImm: "Consignation électrique immédiate et réfection de la boîte à bornes." }
     ];
 
-    if (siteName === "BOU-AZZER") {
+    if (validSite === "BOU-AZZER") {
       fallbackPool = [
         { typeRisque: "Exhaure & Pompage", description: "Pompe d'exhaure principale obstruée par présence de boues au niveau -250m.", actionImm: "Nettoyage de la crépine d'aspiration et relance de la pompe de secours." },
         { typeRisque: "Sécurité Exhaure", description: "Infiltration d'eau excessive constatée au toit de la descenderie active.", actionImm: "Mise en place d'un réseau de drainage provisoire vers le puisard collecteur." },
@@ -312,7 +313,7 @@ export function MonthlyReportsModule() {
         { typeRisque: "Tuyauterie Souterraine", description: "Fuite sur la conduite de refoulement d'eau d'exhaure principale (DN150).", actionImm: "Pose d'un collier de serrage rapide et renforcement de l'ancrage de la colonne de refoulement." },
         { typeRisque: "Pompage de Fond", description: "Pompe de puisard secondaire désamorcée empêchant l'évacuation des eaux de forage.", actionImm: "Ré-amorçage manuel immédiat par l'équipe d'entretien de poste." }
       ];
-    } else if (siteName === "KOUDIA") {
+    } else if (validSite === "KOUDIA") {
       fallbackPool = [
         { typeRisque: "Sécurité d'Extraction", description: "Bloc de minerai instable bloquant le couloir d'extraction principal.", actionImm: "Soudage de blindage de protection et évacuation sécurisée du bloc." },
         { typeRisque: "Treuil d'Extraction", description: "Câble de treuil d'extraction de minerai présentant des fils cassés.", actionImm: "Changement immédiat du câble et contrôle magnétoscopique réglementaire." },
@@ -326,20 +327,21 @@ export function MonthlyReportsModule() {
     while (results.length < 5) {
       const fallbackItem = fallbackPool[results.length % fallbackPool.length];
       results.push({
-        id: `f-${siteName}-${results.length}`,
-        site: siteName,
+        id: `f-${validSite}-${results.length}`,
+        site: validSite,
         typeRisque: fallbackItem.typeRisque,
         description: fallbackItem.description,
         actionImm: fallbackItem.actionImm,
         localisation: "Zone Fond",
         statut: 'CLOTURE'
-      });
+      } as any);
     }
     return results.slice(0, 5);
   };
 
-  const getAuditsForSite = (siteName: string): any[] => {
-    const actuals = db.getAudits().filter(au => au.site === siteName);
+  const getAuditsForSite = (siteName: string) => {
+    const validSite = siteName || "SMI";
+    const actuals = (db.getAudits() || []).filter(au => au && au.site === validSite);
     
     const fallbackPool = [
       { score: 95, auditeur: "Directeur HSE", secteur: "Taille principal", objetVisite: "Contrôle réglementaire des outillages de purge manuelle." },
@@ -349,18 +351,18 @@ export function MonthlyReportsModule() {
       { score: 90, auditeur: "Superviseur Sécurité", secteur: "Front de découpage", objetVisite: "Contrôle des masques auto-sauveteurs individuels." }
     ];
     
-    const results = [...actuals] as any[];
+    const results = [...actuals];
     while (results.length < 5) {
       const fallbackItem = fallbackPool[results.length % fallbackPool.length];
       results.push({
-        id: `a-${siteName}-${results.length}`,
-        site: siteName as any,
+        id: `a-${validSite}-${results.length}`,
+        site: validSite as any,
         score: fallbackItem.score,
         auditeur: fallbackItem.auditeur,
         secteur: fallbackItem.secteur,
         objetVisite: fallbackItem.objetVisite,
         date: selectedMonth
-      });
+      } as any);
     }
     return results.slice(0, 5);
   };
@@ -566,13 +568,14 @@ export function MonthlyReportsModule() {
   };
 
   const handleStartEditStandard = (key: string) => {
-    const ses = standardSessions[key];
+    const ses = standardSessions ? standardSessions[key] : null;
+    if (!ses) return;
     setEditingSession({
       isStandard: true,
       key,
-      theme: ses.theme,
+      theme: ses.theme || '',
     });
-    setEditTheme(ses.theme);
+    setEditTheme(ses.theme || '');
     setEditDefinition(ses.definition || '');
     setEditDanger(ses.danger || '');
     setEditCauses(ses.causes || '');
@@ -586,9 +589,10 @@ export function MonthlyReportsModule() {
   };
 
   const handleStartEditTerrain = (se: any) => {
+    if (!se) return;
     setEditingSession(se);
     setEditTheme(se.themeName || se.theme || '');
-    setEditDate(se.date || selectedMonth + '-15');
+    setEditDate(se.date || (selectedMonth ? selectedMonth + '-15' : ''));
     setEditPresents(se.presents || se.participantsCount || 10);
     setEditDuree(se.duree || 15);
     setEditPhoto(se.photo || '');
@@ -749,32 +753,36 @@ export function MonthlyReportsModule() {
   }, []);
 
   // Filter live data based on month and site
-  const filteredEvents = allEvents.filter(ev => {
+  const filteredEvents = useMemo(() => (allEvents || []).filter(ev => {
+    if (!ev) return false;
     const matchSite = selectedSite === 'TOUS' || ev.site === selectedSite;
     const matchMonth = ev.date && ev.date.startsWith(selectedMonth);
     return matchSite && matchMonth;
-  });
+  }), [allEvents, selectedSite, selectedMonth]);
 
-  const filteredAnomalies = allAnomalies.filter(an => {
+  const filteredAnomalies = useMemo(() => (allAnomalies || []).filter(an => {
+    if (!an) return false;
     const matchSite = selectedSite === 'TOUS' || an.site === selectedSite;
     const matchMonth = an.date && an.date.startsWith(selectedMonth);
     return matchSite && matchMonth;
-  });
+  }), [allAnomalies, selectedSite, selectedMonth]);
 
-  const filteredAudits = allAudits.filter(au => {
+  const filteredAudits = useMemo(() => (allAudits || []).filter(au => {
+    if (!au) return false;
     const matchSite = selectedSite === 'TOUS' || au.site === selectedSite;
     const matchMonth = au.date && au.date.startsWith(selectedMonth);
     return matchSite && matchMonth;
-  });
+  }), [allAudits, selectedSite, selectedMonth]);
 
-  const filteredSensibilisations = allSensibilisations.filter(se => {
+  const filteredSensibilisations = useMemo(() => (allSensibilisations || []).filter(se => {
+    if (!se) return false;
     const matchSite = selectedSite === 'TOUS' || se.site === selectedSite;
     const matchMonth = se.date && se.date.startsWith(selectedMonth);
     return matchSite && matchMonth;
-  });
+  }), [allSensibilisations, selectedSite, selectedMonth]);
 
   // Calculate live safety indicators
-  const stats = {
+  const stats = useMemo(() => ({
     ltaCount: filteredEvents.filter(ev => ev.type === 'ACCIDENT' && ev.estLTA).length,
     soinCount: filteredEvents.filter(ev => ev.type === 'SOIN' || ev.type === 'INCIDENT').length,
     nearMissCount: filteredEvents.filter(ev => ev.type === 'QUASI ACCIDENT').length,
@@ -792,51 +800,55 @@ export function MonthlyReportsModule() {
     tf1: Math.round(db.getTF1(selectedSite, selectedMonth) * 10) / 10,
     tf2: Math.round(db.getTF2(selectedSite, selectedMonth) * 10) / 10,
     tg: Math.round(db.getTG(selectedSite, selectedMonth) * 100) / 100,
-  };
+  }), [filteredEvents, filteredAnomalies, filteredAudits, filteredSensibilisations, selectedSite, selectedMonth]);
 
   // Filter only those registered sessions of the month that have photos to showcase as illustration of the month!
-  const realPhotos = filteredSensibilisations.map(s => s.photo).filter(Boolean) as string[];
+  const realPhotos = useMemo(() => filteredSensibilisations.map(s => s.photo).filter(Boolean) as string[], [filteredSensibilisations]);
 
   const isGroupConsolidated = selectedSite === 'TOUS';
-  const activeSensibSites = Array.from(new Set(filteredSensibilisations.map(s => s.site).filter(Boolean))) as string[];
+  const activeSensibSites = useMemo(() => Array.from(new Set(filteredSensibilisations.map(s => s.site).filter(Boolean))) as string[], [filteredSensibilisations]);
 
-  const slideList: { id: string; title: string }[] = [
-    { id: 'cover', title: "01. Page de Garde" },
-    { id: 'plan', title: "02. Plan de la Réunion" },
-    { id: 'stats', title: "03. Indicateurs & Stats HSE" },
-  ];
+  const slideList = useMemo<{ id: string; title: string }[]>(() => {
+    const list: { id: string; title: string }[] = [
+      { id: 'cover', title: "01. Page de Garde" },
+      { id: 'plan', title: "02. Plan de la Réunion" },
+      { id: 'stats', title: "03. Indicateurs & Stats HSE" },
+    ];
 
-  if (isGroupConsolidated) {
-    const defaultSites = ["SMI", "OUMEJRANE", "OUANSIMI", "KOUDIA", "BOU-AZZER"];
-    let slideNum = 4;
-    defaultSites.forEach((site) => {
-      slideList.push({ 
-        id: `sensib_site_${site}_p1`, 
-        title: `${slideNum < 10 ? '0' + slideNum : slideNum}. Causeries Partie I : ${site}` 
+    if (isGroupConsolidated) {
+      const defaultSites = ["SMI", "OUMEJRANE", "OUANSIMI", "KOUDIA", "BOU-AZZER"];
+      let slideNum = 4;
+      defaultSites.forEach((site) => {
+        list.push({ 
+          id: `sensib_site_${site}_p1`, 
+          title: `${slideNum < 10 ? '0' + slideNum : slideNum}. Causeries Partie I : ${site}` 
+        });
+        slideNum++;
+        list.push({ 
+          id: `sensib_site_${site}_p2`, 
+          title: `${slideNum < 10 ? '0' + slideNum : slideNum}. Causeries Partie II : ${site}` 
+        });
+        slideNum++;
       });
-      slideNum++;
-      slideList.push({ 
-        id: `sensib_site_${site}_p2`, 
-        title: `${slideNum < 10 ? '0' + slideNum : slideNum}. Causeries Partie II : ${site}` 
-      });
-      slideNum++;
-    });
-  } else {
-    slideList.push({ id: 'sensib_p1', title: "04. Sensibilisations (Partie I)" });
-    slideList.push({ id: 'sensib_p2', title: "05. Sensibilisations (Partie II)" });
-  }
+    } else {
+      list.push({ id: 'sensib_p1', title: "04. Sensibilisations (Partie I)" });
+      list.push({ id: 'sensib_p2', title: "05. Sensibilisations (Partie II)" });
+    }
 
-  const baseNum = slideList.length + 1;
-  const formatNum = (num: number) => num < 10 ? `0${num}` : `${num}`;
+    const baseNum = list.length + 1;
+    const formatNum = (num: number) => num < 10 ? `0${num}` : `${num}`;
 
-  slideList.push({ id: 'iceberg', title: `${formatNum(baseNum)}. L'Iceberg de la Sécurité` });
-  slideList.push({ id: 'anomalies', title: `${formatNum(baseNum + 1)}. Chasse aux Anomalies` });
-  slideList.push({ id: 'anomalies_details_1', title: `${formatNum(baseNum + 2)}. Détails Anomalies (Partie I)` });
-  slideList.push({ id: 'anomalies_details_2', title: `${formatNum(baseNum + 3)}. Détails Anomalies (Partie II)` });
-  slideList.push({ id: 'conformite', title: `${formatNum(baseNum + 4)}. HSE Conformité & CAPA` });
-  slideList.push({ id: 'conformite_details_1', title: `${formatNum(baseNum + 5)}. Détails Conformité (Partie I)` });
-  slideList.push({ id: 'conformite_details_2', title: `${formatNum(baseNum + 6)}. Détails Conformité (Partie II)` });
-  slideList.push({ id: 'engagement', title: `${formatNum(baseNum + 7)}. Engagement & Conclusion` });
+    list.push({ id: 'iceberg', title: `${formatNum(baseNum)}. L'Iceberg de la Sécurité` });
+    list.push({ id: 'anomalies', title: `${formatNum(baseNum + 1)}. Chasse aux Anomalies` });
+    list.push({ id: 'anomalies_details_1', title: `${formatNum(baseNum + 2)}. Détails Anomalies (Partie I)` });
+    list.push({ id: 'anomalies_details_2', title: `${formatNum(baseNum + 3)}. Détails Anomalies (Partie II)` });
+    list.push({ id: 'conformite', title: `${formatNum(baseNum + 4)}. HSE Conformité & CAPA` });
+    list.push({ id: 'conformite_details_1', title: `${formatNum(baseNum + 5)}. Détails Conformité (Partie I)` });
+    list.push({ id: 'conformite_details_2', title: `${formatNum(baseNum + 6)}. Détails Conformité (Partie II)` });
+    list.push({ id: 'engagement', title: `${formatNum(baseNum + 7)}. Engagement & Conclusion` });
+
+    return list;
+  }, [isGroupConsolidated]);
 
   const currentSlideIdx = Math.min(activeSlide, slideList.length - 1);
   const currentSlide = slideList[currentSlideIdx] || { id: 'cover' };
@@ -860,7 +872,7 @@ export function MonthlyReportsModule() {
   const prevSlide = () => setActiveSlide(prev => (prev <= 0 ? slideList.length - 1 : prev - 1));
 
   // Print monthly summary triggers browser print window and downloads PDF report
-  const triggerPrintReport = async () => {
+  const triggerPrintReport = useCallback(async () => {
     try {
       const monthObj = SAFETY_MONTHS.find(m => m.value === selectedMonth);
       const monthLabel = monthObj ? monthObj.label : selectedMonth;
@@ -871,7 +883,7 @@ export function MonthlyReportsModule() {
 
       const data = {
         sites: sitesToPass,
-        getSiteStats: (s: any) => ({
+        getSiteStats: (s: Site) => ({
           score: db.getSafetyScore(s, selectedMonth),
           tf1: db.getTF1(s, selectedMonth),
           tf2: db.getTF2(s, selectedMonth),
@@ -902,10 +914,10 @@ export function MonthlyReportsModule() {
     } catch (e) {
       console.warn("window.print failed or was blocked by browser context:", e);
     }
-  };
+  }, [selectedMonth, selectedSite, filteredSensibilisations, filteredAnomalies, filteredEvents, filteredAudits, presenterName, themeMode]);
 
   // Export PPTX triggers slides PowerPoint download
-  const triggerExportPPTX = () => {
+  const triggerExportPPTX = useCallback(() => {
     try {
       const monthObj = SAFETY_MONTHS.find(m => m.value === selectedMonth);
       const monthLabel = monthObj ? monthObj.label : selectedMonth;
@@ -940,7 +952,7 @@ export function MonthlyReportsModule() {
 
       const data = {
         sites: sitesToPass,
-        getSiteStats: (s: any) => ({
+        getSiteStats: (s: Site) => ({
           score: db.getSafetyScore(s, selectedMonth),
           tf1: db.getTF1(s, selectedMonth),
           tf2: db.getTF2(s, selectedMonth),
@@ -961,10 +973,10 @@ export function MonthlyReportsModule() {
     } catch (err) {
       console.error("Erreur lors de la génération du PPTX :", err);
     }
-  };
+  }, [selectedMonth, selectedSite, filteredSensibilisations, filteredAnomalies, filteredEvents, filteredAudits, presenterName]);
 
   // Generate dynamic strategic advice points from the HSE Expert Senior AI Agent
-  const getExpertSeniorSuggestions = () => {
+  const expertSeniorSuggestions = useMemo(() => {
     const list: string[] = [];
     if (stats.ltaCount > 0) {
       list.push("URGENT : Stopper les chantiers concernés pour un audit approfondi de Purge de Sécurité suite à l'accident avec arrêt (LTA) déclaré ce mois-ci.");
@@ -990,7 +1002,7 @@ export function MonthlyReportsModule() {
     list.push("Rappel de la charte Excellence : L'Esprit de Sécurité permanent est obligatoire avant toute pénétration de galerie souterraine.");
     
     return list;
-  };
+  }, [stats]);
 
   return (
     <div className="w-full space-y-6 max-w-7xl mx-auto px-1 print:px-0 print:space-y-0">
@@ -2258,7 +2270,7 @@ export function MonthlyReportsModule() {
                                 return (
                                   <div key={site} className="p-3 bg-white border border-slate-200 rounded-2xl flex flex-col justify-between shadow-sm">
                                     <div>
-                                      <h4 className="font-black text-xs text-slate-800 uppercase tracking-tight border-b-2 border-[#991B1B]/20 pb-1 mb-1.5 flex justify-between items-center">
+                                      <h4 className="font-black text-xs text-slate-800 uppercase tracking-tight border-b-2 border-[#B8960C]/20 pb-1 mb-1.5 flex justify-between items-center">
                                         <span>Chantier {site}</span>
                                         <span className="text-[9px] font-black bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-100 font-mono">{siteScore}% Conformité</span>
                                       </h4>
@@ -2638,7 +2650,7 @@ export function MonthlyReportsModule() {
               </p>
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 text-[11px] font-bold">
-                {getExpertSeniorSuggestions().map((sugg, i) => (
+                {expertSeniorSuggestions.map((sugg, i) => (
                   <div key={i} className="flex gap-2 items-start text-slate-700 leading-normal">
                     <span className="w-1.5 h-1.5 bg-slate-900 rounded-full shrink-0 mt-1.5" />
                     <span>{sugg}</span>
@@ -2678,7 +2690,7 @@ export function MonthlyReportsModule() {
               </button>
               <button
                 onClick={triggerExportPPTX}
-                className="flex items-center gap-1.5 px-6 py-4 bg-mines text-white rounded-2xl text-[10px] font-black uppercase tracking-wider outline-none active:scale-95 transition-all shadow-md hover:bg-red-700"
+                className="flex items-center gap-1.5 px-6 py-4 bg-[#B8960C] text-white rounded-2xl text-[10px] font-black uppercase tracking-wider outline-none active:scale-95 transition-all shadow-md hover:bg-[#99790a]"
               >
                 <FileSpreadsheet className="w-4 h-4" /> Télécharger Diaporama (.PPTX)
               </button>
