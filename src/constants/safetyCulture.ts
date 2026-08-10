@@ -87,6 +87,8 @@ Si un bruit d'éboulement ou de craquement rocheux retentit, ou si vous observez
       'Utiliser une barre à mine de longueur adaptée.'
     ],
     didYouKnow: 'Le Règlement de Police des Mines (Maroc) impose un contrôle quotidien de l\'état du toit par le chef de poste avant toute reprise de travail.',
+    motsCles: ['Purge du toit', 'Sauterelle de purge', 'Triage du toit', 'Purgeur qualifié', 'Zéro accident'],
+    conclusion: 'Chez EXCELLENCE, la purge du toit n\'est pas une option : un toit vérifié et purgé dans les règles garantit la vie de l\'équipe.',
     legalBaseIds: ['L1', 'L2'],
     quiz: [
       { question: 'Quel outil utilise-t-on pour la purge chez EXCELLENCE ?', options: ['Purger mécanique', 'Pinces à purger et becs type 2', 'Un marteau piqueur'], correctAnswer: 1 },
@@ -195,6 +197,8 @@ Si un raté de tir (trou non explosé) est détecté lors du marinage, ARRÊTEZ 
       'Ne jamais reprendre un travail on un raté sans procédure spécifique.'
     ],
     didYouKnow: 'Le boutefeu est le seul responsable légal du périmètre de tir lors du dynamitage.',
+    motsCles: ['Tir de mine', 'Boutefeu', 'Périmètre de tir', 'Explosifs', 'Purger les gaz'],
+    conclusion: 'En matière d\'explosifs, le doute n\'a pas sa place : périmètre verrouillé et gaz purgés préservent des drames.',
     legalBaseIds: ['L1', 'L3'],
     quiz: [
       { question: 'Qui peut manipuler les explosifs ?', options: ['Tout mineur', 'Boutefeu habilité uniquement', 'Le mécanicien'], correctAnswer: 1 },
@@ -303,6 +307,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Contrôler le sens et le débit d\'air périodiquement.'
     ],
     didYouKnow: 'La réglementation marocaine fixe un débit d\'air frais minimum par travailleur et par engin diesel présent au fond.',
+    motsCles: ['Soutènement', 'Boulonnage', 'Cintres métalliques', 'Split Set', 'Contrôle du toit'],
+    conclusion: 'Un terrain soutenu selon les règles est le bouclier invisible qui permet à chaque mineur de travailler sereinement.',
     legalBaseIds: ['L2', 'L4'],
     quiz: [
       { question: 'Quelle est la fonction principale du ventilateur secondaire ?', options: ['Extraire l\'air', 'Pousser l\'air frais au front', 'Chauffer la mine'], correctAnswer: 1 },
@@ -365,6 +371,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Prêter une attention particulière après les tirs ou en zone hydrothermale.'
     ],
     didYouKnow: 'Le Monoxyde de Carbone (CO) est le gaz le plus fréquent après tir, il est incolore, inodore et mortel à faible dose.',
+    motsCles: ['Roulage', 'Engins lourds', 'Priorité piéton', 'Angle mort', 'Klaxon'],
+    conclusion: 'Aux commandes d\'un engin lourd ou à pied dans la galerie, la vigilance sur le roulage ne pardonne aucune distraction.',
     legalBaseIds: ['L4', 'L7'],
     quiz: [
       { question: 'Quel gaz est inodore et incolore issu des tirs ?', options: ['NO2', 'CO', 'H2S'], correctAnswer: 1 },
@@ -427,6 +435,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Port de masque FFP3 conforme dans les zones empoussiérées.'
     ],
     didYouKnow: 'L\'arrosage correct peut réduire de plus de 80% l\'empoussiérage d\'une galerie.',
+    motsCles: ['Aérage', 'Ventilation', 'Canard d\'aérage', 'Monoxyde de carbone', 'Air frais'],
+    conclusion: 'Un aérage conforme est le souffle vital de la mine : respirez en sécurité grâce à un débit d\'air maîtrisé.',
     legalBaseIds: ['L3', 'L4'],
     quiz: [
       { question: 'Comment appelle-t-on le forage sans eau ?', options: ['Forage efficace', 'Forage à sec (interdit)', 'Forage pneumatique'], correctAnswer: 1 },
@@ -489,6 +499,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Respecter les zones d\'exclusion et les refuges pietons.'
     ],
     didYouKnow: 'Un conducteur de LHD (chargeur) a une visibilité quasi nulle sur son côté droit et derrière lui lorsqu\'il charge.',
+    motsCles: ['Travail en hauteur', 'Harnais de sécurité', 'Ligne de vie', 'Échafaudage', 'Anti-chute'],
+    conclusion: 'Attaché à 100% lors des travaux en hauteur, chaque intervenant transforme le risque de chute en certitude de sécurité.',
     legalBaseIds: ['L2', 'L7'],
     quiz: [
       { question: 'Quels engins de transport utilise EXCELLENCE au fond ?', options: ['Vélos', 'ST2D, ST2G, ST7', 'Chars à bœufs'], correctAnswer: 1 },
@@ -551,6 +563,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Ne jamais confier son cadenas à un tiers.'
     ],
     didYouKnow: 'Plus de 10% des accidents graves en industrie sont liés à une mauvaise consignation des énergies.',
+    motsCles: ['Produits chimiques', 'FDS', 'Pictogrammes', 'Rétention', 'EPI chimiques'],
+    conclusion: 'Connaître les FDS et manipuler les produits dangereux avec les EPI adaptés préserve votre santé durablement.',
     legalBaseIds: ['L3', 'L7'],
     quiz: [
       { question: 'Qui doit retirer le cadenas de consignation ?', options: ['Le chef', 'La personne qui l\'a posé', 'L\'électricien'], correctAnswer: 1 },
@@ -613,6 +627,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Respecter les distances de sécurité autour des postes de transformation.'
     ],
     didYouKnow: 'Les installations électriques minières doivent respecter la norme NM 06.1.100 pour garantir l\'étanchéité et la mise à la terre.',
+    motsCles: ['Consignation LOTO', 'Cadenas de sécurité', 'Séparation des énergies', 'VAT', 'Mise à zéro'],
+    conclusion: 'Un cadenas LOTO posé à votre nom est le seul garant absolu qu\'aucune énergie résiduelle ne vous surprendra.',
     legalBaseIds: ['L7'],
     quiz: [
       { question: 'Quel est l\'IP minimum conseillé au fond (humidité) ?', options: ['IP20', 'IP65', 'IP44'], correctAnswer: 1 },
@@ -675,6 +691,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Signaler tout début d\'incendie ou fuite d\'huile sur engin chaud.'
     ],
     didYouKnow: 'L\'Arrêté 1512-14 impose des plans de secours actualisés et des exercices d\'évacuation réguliers au Maroc.',
+    motsCles: ['Risque électrique', 'Mise à la terre', 'Coffrets IP65', 'Basse tension', 'Habilitation électrique'],
+    conclusion: 'L\'électricité au fond exige un respect absolu : matériel étanche et contrôle de l\'isolement protègent des chocs électriques.',
     legalBaseIds: ['L5'],
     quiz: [
       { question: 'Première action en cas de fumée suspecte ?', options: ['Continuer', 'Mettre autosauveteur et évacuer', 'Chercher source'], correctAnswer: 1 },
@@ -737,6 +755,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Zone d\'exclusion balisée en bas de la cheminée.'
     ],
     didYouKnow: 'La signalisation entre le préposé aux signaux et le machiniste du treuil est codifiée et obligatoire (cloches ou signaux lumineux).',
+    motsCles: ['Prévention incendie', 'Chambres de refuge', 'Autosauveteur', 'Extincteurs', 'Plan d\'évacuation'],
+    conclusion: 'Face à la menace du feu au fond, la connaissance de votre autosauveteur et des refuges est votre assurance vie.',
     legalBaseIds: ['L2'],
     quiz: [
       { question: 'Quelle est la protection maximale contre les chutes d\'objets en puits ?', options: ['Un chapeau de fer', 'Balisage et fermeture des accès inférieurs lors des travaux', 'Crier fort'], correctAnswer: 1 },
@@ -799,6 +819,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Réaliser la check-list "Prise de Poste" scrupuleusement.'
     ],
     didYouKnow: 'Au Maroc, les appareils de levage et les compresseurs doivent subir une inspection officielle par un organisme agréé tous les ans.',
+    motsCles: ['Puits de mine', 'Cheminées', 'Ligne de vie verticale', 'Filets de sécurité', 'Arrêt de chute'],
+    conclusion: 'En puits et cheminées, le risque vertical impose un harnais double longe verrouillé à chaque étape de la progression.',
     legalBaseIds: ['L1', 'L3'],
     quiz: [
       { question: 'Que signifie VGP ?', options: ['Vitesse Grande Précision', 'Vérification Générale Périodique', 'Volume Gaz Pur'], correctAnswer: 1 },
@@ -861,6 +883,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Maintenir les pompes de secours en état de marche.'
     ],
     didYouKnow: 'Les mines marocaines utilisent souvent des systèmes de décantation pour rejeter des eaux propres dans le milieu naturel conforme aux normes.',
+    motsCles: ['VGP', 'Visite périodique', 'Maintenance critique', 'Freinage engin', 'Check-list de prise'],
+    conclusion: 'Une VGP rigoureuse et une check-list de prise en main éliminent les défaillances mécaniques avant le démarrage.',
     legalBaseIds: ['L1', 'L3'],
     quiz: [
       { question: 'Pourquoi forer un trou pilote devant une avancée suspecte ?', options: ['Tester dureté', 'Détecter poche d\'eau pressurisée', 'Fun'], correctAnswer: 1 },
@@ -923,6 +947,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Vérifier l\'état des élingues et manilles avant chaque levage.'
     ],
     didYouKnow: 'Le Code du travail marocain limite le poids des charges portées par les travailleurs.',
+    motsCles: ['Exhaure', 'Pompage des eaux', 'Nappe phréatique', 'Digue de rétention', 'Clapet anti-retour'],
+    conclusion: 'La maîtrise de l\'exhaure garde nos galeries praticables et protège nos installations de l\'ennoyage.',
     legalBaseIds: ['L3', 'L4'],
     quiz: [
       { question: 'Comment porter un carton lourd ?', options: ['Dos rond', 'Dos droit, jambes pliées', 'Avec un bras'], correctAnswer: 1 },
@@ -985,6 +1011,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Porter les EPI spécifiques (gants nitriles, lunettes).'
     ],
     didYouKnow: 'Le stockage de carburant au fond de la mine est soumis à des règles de protection incendie très strictes (murs coupe-feu).',
+    motsCles: ['Manutention manuelle', 'Ergonomie', 'Postures de levage', 'Levage mécanique', 'Elingage'],
+    conclusion: 'Préservez votre corps : privilégiez les aides mécaniques et adoptez les bonnes postures pour chaque soulèvement.',
     legalBaseIds: ['L1', 'L3'],
     quiz: [
       { question: 'À quoi sert la FDS ?', options: ['Publicité', 'Indique risques et secours', 'Prix'], correctAnswer: 1 },
@@ -1045,6 +1073,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Passer l\'alerte de manière calme en précisant les informations clés.'
     ],
     didYouKnow: 'Les chambres de refuge autonomes d\'EXCELLENCE d\'Oumejrane disposent d\'une réserve d\'oxygène et d\'eau pour tenir 36 heures.',
+    motsCles: ['Stockage produits chimiques', 'Bacs de rétention', 'Zone ventilée', 'Absorbants', 'Incompatibilités'],
+    conclusion: 'Un stockage chimique ordonné et isolé dans des rétentions étanches élimine le risque de déversement ou de réaction.',
     legalBaseIds: ['L5'],
     quiz: [
       { question: 'Que devez-vous faire immédiatement en détectant de la fumée ?', options: ['Attendre les ordres', 'Déclencher l\'autosauveteur, se baisser et évacuer vers le refuge', 'Courir au puits principal sans protection'], correctAnswer: 1 },
@@ -1163,6 +1193,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Isolation physique absolue et condamnation des accès non autorisés.'
     ],
     didYouKnow: 'La majeure partie des décès en espace confiné concerne les sauveteurs improvisés qui pénètrent précipitamment pour aider un compagnon sans équipement de protection adéquat.',
+    motsCles: ['Espace confiné', 'Détecteur 4 gaz', 'Permis de pénétrer', 'Surveillant d\'accès', 'Ventilation forcée'],
+    conclusion: 'Espace confiné : pas de pénétration sans contrôle préalable de l\'atmosphère et présence d\'un surveillant qualifié à l\'extérieur.',
     legalBaseIds: ['L1', 'L3'],
     quiz: [
       { question: 'Quelle est la première action obligatoire avant de pénétrer dans un espace confiné ?', options: ['Mesurer l\'atmosphère avec un détecteur multigaz', 'Entrer rapidement pour inspecter', 'Allumer une lampe torche'], correctAnswer: 0 },
@@ -1216,6 +1248,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Arrêt de sécurité obligatoire lors des coups de barre dans le dernier tiers du poste.'
     ],
     didYouKnow: 'Plus de 60% des accidents imputables à la fatigue au fond surviennent durant la fin du poste (les deux dernières heures), où le relâchement et la baisse d\'attention sont les plus critiques.',
+    motsCles: ['Gestion de la fatigue', 'Vigilance postée', 'Sommeil du mineur', 'Microsommeil', 'Hygiène de vie'],
+    conclusion: 'Au fond, un esprit fatigué met en péril toute l\'équipe : sachez détecter vos baisses de vigilance et alerter le chef de poste.',
     legalBaseIds: ['L1', 'L3'],
     quiz: [
       { question: 'À quel moment du poste surviennent statistiquement plus de 60% des accidents liés à la fatigue ?', options: ['Durant la première heure de poste', 'Pendant le repas', 'Durant le dernier tiers du poste (les deux dernières heures)'], correctAnswer: 2 },
@@ -1274,6 +1308,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Déclenchement instantané du protocole appel secours fond avec indications géologiques précises.'
     ],
     didYouKnow: 'Plus de la moitié des complications traumatiques au fond sont évitées par une simple immobilisation de l’axe de la colonne et l’usage de brancards souples type SKED de sauvetage dès les premières secondes.',
+    motsCles: ['Premiers secours', 'Secouriste SST', 'Brancard SKED', 'Alerte radio', 'Trousse de secours'],
+    conclusion: 'En cas d\'accident, gardez votre calme : alerte claire, gestes de secours maîtrisés et brancardage sécurisé sauvent des vies.',
     legalBaseIds: ['L1', 'L3'],
     quiz: [
       { question: 'En cas de traumatisme grave au fond de la mine, quel geste est obligatoire avant tout brancardage ?', options: ['L\'immobilisation stricte de l\'axe tête-cou-tronc', 'Le massage cardiaque immédiat', 'Faire marcher le blessé'], correctAnswer: 0 },
@@ -1330,6 +1366,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Lien radio obligatoire constant et validé entre l\'opérateur au fond de Koudia et le poste de surface.'
     ],
     didYouKnow: 'Le front d’abattage est la zone la plus mouvante de la mine. Le respect des protocoles de stabilité du front et l\'interdiction des forations à sec ont permis de diviser par dix les incidents géotechniques majeurs.',
+    motsCles: ['Chargement LHD', 'Maintien du front', 'Sûreté d\'extraction', 'Stabilité des dalles', 'Tonnage sécurisé'],
+    conclusion: 'Au front de taille, le respect méthodique des procédures de purge et de chargement garantit une extraction rentable et sûre.',
     legalBaseIds: ['L2', 'L7'],
     quiz: [
       { question: 'Quel arbitrage doit toujours être appliqué par les superviseurs d\'Excellence face au tonnage ?', options: ['La priorité absolue à la sécurité géotechnique sur le rendement d\'extraction', 'Augmenter le rendement même si le front n\'est pas tout à fait stable', 'Ignorer les règles de purge en fin de poste pour atteindre le quota'], correctAnswer: 0 },
@@ -1388,6 +1426,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Douche corporelle intégrale obligatoire au vestiaire avant de quitter le chantier de Bou-Azzer.'
     ],
     didYouKnow: 'L\'arsenic de Bou-Azzer est un cancérigène du groupe 1 (CIRC). Effectuer la foration sous eau permet d\'abattre plus de 98% des particules de cobalt dans les boues, évitant ainsi l\'apparition de l\'arsenicose.',
+    motsCles: ['Risque Arsenic', 'Foration sous eau', 'Masque FFP3', 'Hygiène vestiaire', 'Poussières de Cobalt'],
+    conclusion: 'Contre l\'arsenic et le cobalt, la foration sous eau et le port rigoureux du masque FFP3 préservent durablement vos poumons.',
     legalBaseIds: ['L3', 'L5'],
     quiz: [
       { question: 'Dans quelle classe de danger le CIRC classe-t-il l\'arsenic présent à Bou-Azzer ?', options: ['Cancérogène d\'origine professionnelle du Groupe 1 (CIRC)', 'Matière explosive légère', 'Substance non nocive pour la santé de l\'homme'], correctAnswer: 0 },
@@ -1443,6 +1483,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Positionnement de sécurité obligatoire décalé hors de l\'axe du forage.'
     ],
     didYouKnow: 'Le boulonnage par Split Set s\'impose par friction sur toute la longueur du trou, tandis que les boulons à résine lient l\'acier à la roche par réaction chimique. Un simple test acoustique (marteau) permet de valider leur pleine efficacité.',
+    motsCles: ['Boulonnage Split Set', 'Boulons Résine', 'Test acoustique marteau', 'Soutènement actif', 'Maille de boulonnage'],
+    conclusion: 'Un boulon correctement posé et contrôlé au marteau est la garantie d\'un toit ancré qui protège chaque passage.',
     legalBaseIds: ['L2', 'L7'],
     quiz: [
       { question: 'Où le mineur doit-il se positionner par rapport à l\'axe du trou lors du boulonnage en toit ?', options: ['Toujours légèrement décalé par rapport à l\'axe (jamais directement dessous)', 'Directement sous le trou de forage', 'Peu importe la position'], correctAnswer: 0 },
@@ -1500,6 +1542,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Vérification de l\'absence complète d\'usure ou de hernie sur les gaines souples.'
     ],
     didYouKnow: 'Un flexible de 32 mm sous 6 bars accumule une énergie cinétique équivalente à l\'impact direct d\'une masse métallique en pleine course. L\'élingue de sécurité est le seul écran permettant d\'inhiber ce réflexe fouetteur mortel.',
+    motsCles: ['Air comprimé', 'Flexible pneumatique', 'Élingue anti-fouet', 'Purge de pression', 'Vanne d\'isolement'],
+    conclusion: 'L\'air comprimé sous pression exige des raccords sécurisés par élingue anti-fouet et une purge systematic avant intervention.',
     legalBaseIds: ['L1', 'L3'],
     quiz: [
       { question: 'Quel est l\'impact potentiel du flexible Ø32mm qui éclate sous 6 bars sans élingue de sécurité ?', options: ['Un léger coup de vent', 'Un effet fouet (coup de fouet) de vitesse mortelle qui peut briser un membre ou tuer instantanément', 'Aucun dommage'], correctAnswer: 1 },
@@ -1557,6 +1601,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Contrôle audiométrique semestriel pour tous les mineurs exposés au fond.'
     ],
     didYouKnow: 'La surdité professionnelle détruit de manière définitive les cellules ciliées de l\'oreille interne. Une fois abîmées, ces cellules ne se régénèrent jamais, d\'où le caractère irréversible de cette pathologie.',
+    motsCles: ['Protection auditive', 'Bouchons Earsoft', 'Casque anti-bruit', 'Prévention surdité', 'Niveau sonore dB'],
+    conclusion: 'Votre capital auditif est irremplaçable : portez systématiquement vos bouchons et casques anti-bruit au fond.',
     legalBaseIds: ['L1', 'L3'],
     quiz: [
       { question: 'Quel est le niveau sonore moyen atteint sous couronne lors de la foration pneumatique au fond ?', options: ['Environ 60dB (bruit d\'un bureau)', 'Environ 85dB', 'Plus de 115dB, hautement destructeur pour l\'audition'], correctAnswer: 2 },
