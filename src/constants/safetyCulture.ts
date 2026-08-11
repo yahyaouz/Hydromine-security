@@ -307,8 +307,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Contrôler le sens et le débit d\'air périodiquement.'
     ],
     didYouKnow: 'La réglementation marocaine fixe un débit d\'air frais minimum par travailleur et par engin diesel présent au fond.',
-    motsCles: ['Soutènement', 'Boulonnage', 'Cintres métalliques', 'Split Set', 'Contrôle du toit'],
-    conclusion: 'Un terrain soutenu selon les règles est le bouclier invisible qui permet à chaque mineur de travailler sereinement.',
+    motsCles: ['Aérage', 'Ventilation', 'Canard d\'aérage', 'Monoxyde de carbone', 'Air frais'],
+    conclusion: 'Un aérage conforme est le souffle vital de la mine : respirez en sécurité grâce à un débit d\'air maîtrisé.',
     legalBaseIds: ['L2', 'L4'],
     quiz: [
       { question: 'Quelle est la fonction principale du ventilateur secondaire ?', options: ['Extraire l\'air', 'Pousser l\'air frais au front', 'Chauffer la mine'], correctAnswer: 1 },
@@ -371,8 +371,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Prêter une attention particulière après les tirs ou en zone hydrothermale.'
     ],
     didYouKnow: 'Le Monoxyde de Carbone (CO) est le gaz le plus fréquent après tir, il est incolore, inodore et mortel à faible dose.',
-    motsCles: ['Roulage', 'Engins lourds', 'Priorité piéton', 'Angle mort', 'Klaxon'],
-    conclusion: 'Aux commandes d\'un engin lourd ou à pied dans la galerie, la vigilance sur le roulage ne pardonne aucune distraction.',
+    motsCles: ['Gaz de mine', 'Détecteur 4 gaz', 'Monoxyde de carbone', 'Bump Test', 'Seuil d\'alerte'],
+    conclusion: 'Le gaz ne prévient pas mais votre détecteur si : au moindre bip d\'alarme, l\'évacuation immédiate est une règle absolue.',
     legalBaseIds: ['L4', 'L7'],
     quiz: [
       { question: 'Quel gaz est inodore et incolore issu des tirs ?', options: ['NO2', 'CO', 'H2S'], correctAnswer: 1 },
@@ -435,8 +435,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Port de masque FFP3 conforme dans les zones empoussiérées.'
     ],
     didYouKnow: 'L\'arrosage correct peut réduire de plus de 80% l\'empoussiérage d\'une galerie.',
-    motsCles: ['Aérage', 'Ventilation', 'Canard d\'aérage', 'Monoxyde de carbone', 'Air frais'],
-    conclusion: 'Un aérage conforme est le souffle vital de la mine : respirez en sécurité grâce à un débit d\'air maîtrisé.',
+    motsCles: ['Poussières de silice', 'Silicose', 'Forage humide', 'Masque FFP3', 'Arrosage du marinage'],
+    conclusion: 'Pas d\'eau, pas de travail : l\'humidification systématique de la roche préserve durablement vos poumons.',
     legalBaseIds: ['L3', 'L4'],
     quiz: [
       { question: 'Comment appelle-t-on le forage sans eau ?', options: ['Forage efficace', 'Forage à sec (interdit)', 'Forage pneumatique'], correctAnswer: 1 },
@@ -499,8 +499,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Respecter les zones d\'exclusion et les refuges pietons.'
     ],
     didYouKnow: 'Un conducteur de LHD (chargeur) a une visibilité quasi nulle sur son côté droit et derrière lui lorsqu\'il charge.',
-    motsCles: ['Travail en hauteur', 'Harnais de sécurité', 'Ligne de vie', 'Échafaudage', 'Anti-chute'],
-    conclusion: 'Attaché à 100% lors des travaux en hauteur, chaque intervenant transforme le risque de chute en certitude de sécurité.',
+    motsCles: ['Roulage', 'Engins lourds', 'Priorité piéton', 'Angles morts', 'Refuges piétons', 'Contact radio'],
+    conclusion: 'En galerie, la vigilance sur le roulage ne pardonne aucune distraction : faites-vous voir avant de vous engager.',
     legalBaseIds: ['L2', 'L7'],
     quiz: [
       { question: 'Quels engins de transport utilise EXCELLENCE au fond ?', options: ['Vélos', 'ST2D, ST2G, ST7', 'Chars à bœufs'], correctAnswer: 1 },
@@ -563,8 +563,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Ne jamais confier son cadenas à un tiers.'
     ],
     didYouKnow: 'Plus de 10% des accidents graves en industrie sont liés à une mauvaise consignation des énergies.',
-    motsCles: ['Produits chimiques', 'FDS', 'Pictogrammes', 'Rétention', 'EPI chimiques'],
-    conclusion: 'Connaître les FDS et manipuler les produits dangereux avec les EPI adaptés préserve votre santé durablement.',
+    motsCles: ['Consignation LOTO', 'Cadenas de sécurité', 'Séparation des énergies', 'VAT', 'Mise à zéro'],
+    conclusion: 'Un cadenas LOTO posé à votre nom est le seul garant absolu qu\'aucune énergie résiduelle ne vous surprendra.',
     legalBaseIds: ['L3', 'L7'],
     quiz: [
       { question: 'Qui doit retirer le cadenas de consignation ?', options: ['Le chef', 'La personne qui l\'a posé', 'L\'électricien'], correctAnswer: 1 },
@@ -627,8 +627,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Respecter les distances de sécurité autour des postes de transformation.'
     ],
     didYouKnow: 'Les installations électriques minières doivent respecter la norme NM 06.1.100 pour garantir l\'étanchéité et la mise à la terre.',
-    motsCles: ['Consignation LOTO', 'Cadenas de sécurité', 'Séparation des énergies', 'VAT', 'Mise à zéro'],
-    conclusion: 'Un cadenas LOTO posé à votre nom est le seul garant absolu qu\'aucune énergie résiduelle ne vous surprendra.',
+    motsCles: ['Risque électrique', 'Mise à la terre', 'Coffrets IP65', 'Basse tension', 'Habilitation électrique'],
+    conclusion: 'L\'électricité au fond exige un respect absolu : matériel étanche et contrôle de l\'isolement protègent des chocs électriques.',
     legalBaseIds: ['L7'],
     quiz: [
       { question: 'Quel est l\'IP minimum conseillé au fond (humidité) ?', options: ['IP20', 'IP65', 'IP44'], correctAnswer: 1 },
@@ -691,8 +691,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Signaler tout début d\'incendie ou fuite d\'huile sur engin chaud.'
     ],
     didYouKnow: 'L\'Arrêté 1512-14 impose des plans de secours actualisés et des exercices d\'évacuation réguliers au Maroc.',
-    motsCles: ['Risque électrique', 'Mise à la terre', 'Coffrets IP65', 'Basse tension', 'Habilitation électrique'],
-    conclusion: 'L\'électricité au fond exige un respect absolu : matériel étanche et contrôle de l\'isolement protègent des chocs électriques.',
+    motsCles: ['Prévention incendie', 'Chambres de refuge', 'Autosauveteur', 'Extincteurs', 'Plan d\'évacuation'],
+    conclusion: 'Face à la menace du feu au fond, la connaissance de votre autosauveteur et des refuges est votre assurance vie.',
     legalBaseIds: ['L5'],
     quiz: [
       { question: 'Première action en cas de fumée suspecte ?', options: ['Continuer', 'Mettre autosauveteur et évacuer', 'Chercher source'], correctAnswer: 1 },
@@ -755,8 +755,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Zone d\'exclusion balisée en bas de la cheminée.'
     ],
     didYouKnow: 'La signalisation entre le préposé aux signaux et le machiniste du treuil est codifiée et obligatoire (cloches ou signaux lumineux).',
-    motsCles: ['Prévention incendie', 'Chambres de refuge', 'Autosauveteur', 'Extincteurs', 'Plan d\'évacuation'],
-    conclusion: 'Face à la menace du feu au fond, la connaissance de votre autosauveteur et des refuges est votre assurance vie.',
+    motsCles: ['Puits de mine', 'Cheminées', 'Ligne de vie verticale', 'Harnais antichute', 'Signalisation treuilliste'],
+    conclusion: 'En puits et cheminées, le risque vertical impose un harnais double longe verrouillé à chaque étape de la progression.',
     legalBaseIds: ['L2'],
     quiz: [
       { question: 'Quelle est la protection maximale contre les chutes d\'objets en puits ?', options: ['Un chapeau de fer', 'Balisage et fermeture des accès inférieurs lors des travaux', 'Crier fort'], correctAnswer: 1 },
@@ -819,8 +819,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Réaliser la check-list "Prise de Poste" scrupuleusement.'
     ],
     didYouKnow: 'Au Maroc, les appareils de levage et les compresseurs doivent subir une inspection officielle par un organisme agréé tous les ans.',
-    motsCles: ['Puits de mine', 'Cheminées', 'Ligne de vie verticale', 'Filets de sécurité', 'Arrêt de chute'],
-    conclusion: 'En puits et cheminées, le risque vertical impose un harnais double longe verrouillé à chaque étape de la progression.',
+    motsCles: ['VGP', 'Visite périodique', 'Maintenance critique', 'Freinage engin', 'Check-list de prise'],
+    conclusion: 'Une VGP rigoureuse et une check-list de prise en main éliminent les défaillances mécaniques avant le démarrage.',
     legalBaseIds: ['L1', 'L3'],
     quiz: [
       { question: 'Que signifie VGP ?', options: ['Vitesse Grande Précision', 'Vérification Générale Périodique', 'Volume Gaz Pur'], correctAnswer: 1 },
@@ -883,8 +883,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Maintenir les pompes de secours en état de marche.'
     ],
     didYouKnow: 'Les mines marocaines utilisent souvent des systèmes de décantation pour rejeter des eaux propres dans le milieu naturel conforme aux normes.',
-    motsCles: ['VGP', 'Visite périodique', 'Maintenance critique', 'Freinage engin', 'Check-list de prise'],
-    conclusion: 'Une VGP rigoureuse et une check-list de prise en main éliminent les défaillances mécaniques avant le démarrage.',
+    motsCles: ['Exhaure', 'Pompage des eaux', 'Forage pilote', 'Puisards', 'Règlement des rejets'],
+    conclusion: 'La maîtrise de l\'exhaure garde nos galeries praticables et protège nos installations de l\'ennoyage.',
     legalBaseIds: ['L1', 'L3'],
     quiz: [
       { question: 'Pourquoi forer un trou pilote devant une avancée suspecte ?', options: ['Tester dureté', 'Détecter poche d\'eau pressurisée', 'Fun'], correctAnswer: 1 },
@@ -947,8 +947,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Vérifier l\'état des élingues et manilles avant chaque levage.'
     ],
     didYouKnow: 'Le Code du travail marocain limite le poids des charges portées par les travailleurs.',
-    motsCles: ['Exhaure', 'Pompage des eaux', 'Nappe phréatique', 'Digue de rétention', 'Clapet anti-retour'],
-    conclusion: 'La maîtrise de l\'exhaure garde nos galeries praticables et protège nos installations de l\'ennoyage.',
+    motsCles: ['Manutention manuelle', 'Ergonomie', 'Postures de levage', 'Levage mécanique', 'Élingage'],
+    conclusion: 'Préservez votre corps : privilégiez les aides mécaniques et adoptez les bonnes postures pour chaque soulèvement.',
     legalBaseIds: ['L3', 'L4'],
     quiz: [
       { question: 'Comment porter un carton lourd ?', options: ['Dos rond', 'Dos droit, jambes pliées', 'Avec un bras'], correctAnswer: 1 },
@@ -1011,8 +1011,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Porter les EPI spécifiques (gants nitriles, lunettes).'
     ],
     didYouKnow: 'Le stockage de carburant au fond de la mine est soumis à des règles de protection incendie très strictes (murs coupe-feu).',
-    motsCles: ['Manutention manuelle', 'Ergonomie', 'Postures de levage', 'Levage mécanique', 'Elingage'],
-    conclusion: 'Préservez votre corps : privilégiez les aides mécaniques et adoptez les bonnes postures pour chaque soulèvement.',
+    motsCles: ['Stockage produits chimiques', 'Bacs de rétention', 'FDS', 'EPI chimiques', 'Rince-œil'],
+    conclusion: 'Un stockage chimique ordonné et isolé dans des rétentions étanches élimine le risque de déversement ou de réaction.',
     legalBaseIds: ['L1', 'L3'],
     quiz: [
       { question: 'À quoi sert la FDS ?', options: ['Publicité', 'Indique risques et secours', 'Prix'], correctAnswer: 1 },
@@ -1073,8 +1073,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Passer l\'alerte de manière calme en précisant les informations clés.'
     ],
     didYouKnow: 'Les chambres de refuge autonomes d\'EXCELLENCE d\'Oumejrane disposent d\'une réserve d\'oxygène et d\'eau pour tenir 36 heures.',
-    motsCles: ['Stockage produits chimiques', 'Bacs de rétention', 'Zone ventilée', 'Absorbants', 'Incompatibilités'],
-    conclusion: 'Un stockage chimique ordonné et isolé dans des rétentions étanches élimine le risque de déversement ou de réaction.',
+    motsCles: ['Plan d\'urgence', 'Sauvetage minier', 'Chambre de refuge', 'Autosauveteur', 'Alerte PC Secours'],
+    conclusion: 'En situation de crise, le sang-froid, la maîtrise de l\'autosauveteur et l\'alerte structurée sauvent l\'équipe.',
     legalBaseIds: ['L5'],
     quiz: [
       { question: 'Que devez-vous faire immédiatement en détectant de la fumée ?', options: ['Attendre les ordres', 'Déclencher l\'autosauveteur, se baisser et évacuer vers le refuge', 'Courir au puits principal sans protection'], correctAnswer: 1 },
