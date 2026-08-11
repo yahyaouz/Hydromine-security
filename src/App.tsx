@@ -12176,8 +12176,51 @@ function SafetyCultureModule() {
               </div>
             )}
 
-            {/* Slide 6 : Quiz performance checking & end */}
+            {/* Slide 6 : Mots-Clés & Conclusion */}
             {currentSlide === 5 && (
+              <div className="text-left space-y-6 animate-fade-in">
+                <div className="flex items-center gap-3">
+                  <span className="text-3xl font-tech text-[#D4AF37]">05.</span>
+                  <h2 className="text-3xl md:text-5xl font-black uppercase tracking-tight text-white font-tech">
+                    Mots-Clés & Conclusion
+                  </h2>
+                </div>
+
+                {/* Section Mots-clés */}
+                {selectedPresentationTheme.motsCles && selectedPresentationTheme.motsCles.length > 0 && (
+                  <div className="space-y-3">
+                    <h3 className="text-xs font-black text-[#D4AF37] uppercase tracking-widest font-tech">
+                      Mots-Clés Majeurs du Thème :
+                    </h3>
+                    <div className="flex flex-wrap gap-2.5">
+                      {selectedPresentationTheme.motsCles.map((keyword, index) => (
+                        <span
+                          key={index}
+                          className="px-4 py-2 rounded-full bg-[#D4AF37]/10 border border-[#D4AF37]/30 text-[#D4AF37] font-black text-xs uppercase tracking-widest shadow-sm"
+                        >
+                          {keyword}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Section Conclusion */}
+                {selectedPresentationTheme.conclusion && (
+                  <div className="bg-slate-800/50 p-8 rounded-[2.5rem] border border-slate-700/50 text-center space-y-3">
+                    <h3 className="text-xs font-black text-emerald-400 uppercase tracking-widest font-tech">
+                      Conclusion Excellence :
+                    </h3>
+                    <p className="text-xl md:text-3xl text-slate-100 font-bold leading-relaxed italic max-w-4xl mx-auto">
+                      « {selectedPresentationTheme.conclusion} »
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Slide 7 : Quiz performance checking & end */}
+            {currentSlide === 6 && (
               <div className="space-y-6 animate-fade-in text-center py-12">
                 <CheckCircle className="w-20 h-20 text-emerald-500 mx-auto shadow-2xl animate-bounce" />
                 <div className="space-y-2">
@@ -12213,12 +12256,12 @@ function SafetyCultureModule() {
           {/* Slide Navigation Foot Controller bar */}
           <div className="flex justify-between items-center border-t border-white/10 pt-4">
             <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest font-tech">
-              DIAPOSITIVE {currentSlide + 1} / 6
+              DIAPOSITIVE {currentSlide + 1} / 7
             </span>
 
             {/* Pagination Bullet Indicators */}
             <div className="flex gap-1.5">
-              {Array.from({ length: 6 }).map((_, idx) => (
+              {Array.from({ length: 7 }).map((_, idx) => (
                 <div
                   key={idx}
                   className={`h-2 rounded-full transition-all duration-300 ${
@@ -12239,9 +12282,9 @@ function SafetyCultureModule() {
                 Précédent
               </button>
               
-              {currentSlide < 5 ? (
+              {currentSlide < 6 ? (
                 <button
-                  onClick={() => setCurrentSlide(prev => Math.min(5, prev + 1))}
+                  onClick={() => setCurrentSlide(prev => Math.min(6, prev + 1))}
                   className="px-5 py-3 bg-[#D4AF37] hover:bg-amber-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all"
                 >
                   Suivant
