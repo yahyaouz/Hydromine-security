@@ -1,5 +1,6 @@
 import { Site, Sensibilisation, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, DocumentIso } from '../types';
 import { ISO_CLAUSES_MAP, IsoClause, getIsoScoreStatus } from '../constants/isoMapping';
+import { DOCUMENTS_OBLIGATOIRES, DocumentTemplate } from '../constants/documentsObligatoires';
 import { db as firestore, auth } from './firebase';
 import { collection, doc, setDoc, getDocs, onSnapshot, updateDoc, deleteDoc, getDoc, query, where } from 'firebase/firestore';
 import { 
@@ -2072,41 +2073,78 @@ class DB {
     normePrefix: '45001' | '14001' | '9001',
     pointsMax: number
   ): { score: number; detail: string; preuves: string[] } {
-    const docs = this.getDocumentsIso(site === 'TOUS' ? undefined : site);
+    // 1. Récupérer la liste des templates obligatoires applicables pour cette norme et ce site
+    const templatesObligatoires = DOCUMENTS_OBLIGATOIRES.filter(t =>
+      t.obligatoire !== false &&
+      t.clauseId.startsWith(normePrefix) &&
+      (site === 'TOUS' || t.site === 'TOUS' || t.site === site)
+    );
 
-    // Filtrer les documents pertinents pour cette norme
-    const docsNorme = docs.filter(d => d.clauseId.startsWith(normePrefix));
+    const total = templatesObligatoires.length;
 
-    if (docsNorme.length === 0) {
-      // Aucun document enregistré pour cette norme
+    if (total === 0) {
       return {
         score: 0,
-        detail: 'Aucun document ISO enregistré pour cette norme',
-        preuves: ['Aucun document trouvé dans le module Gestion Documentaire']
+        detail: 'Aucun document ISO obligatoire défini pour cette norme',
+        preuves: ['Aucun modèle documentaire obligatoire configuré']
       };
     }
 
-    const enVigueur = docsNorme.filter(d => d.statut === 'EN_VIGUEUR');
-    const obsoletes = docsNorme.filter(d => d.statut === 'OBSOLETE');
-    const manquants = docsNorme.filter(d => d.statut === 'MANQUANT');
+    // 2. Récupérer les documents enregistrés en base pour ce site
+    const docs = this.getDocumentsIso(site === 'TOUS' ? undefined : site);
 
-    // Score = (docs EN_VIGUEUR / total docs de cette norme) × pointsMax
-    const ratio = enVigueur.length / docsNorme.length;
-    const score = Math.round(ratio * pointsMax);
+    // 3. Vérifier pour chaque template obligatoire s'il existe un document conforme (statut EN_VIGUEUR)
+    const templatesConformes: DocumentTemplate[] = [];
+    const templatesManquants: DocumentTemplate[] = [];
 
-    const preuves: string[] = [
-      `${enVigueur.length} document(s) EN VIGUEUR sur ${docsNorme.length} enregistrés`
-    ];
-    if (obsoletes.length > 0) {
-      preuves.push(`${obsoletes.length} document(s) OBSOLÈTE(S) — révision requise`);
+    for (const template of templatesObligatoires) {
+      const clauseTemplates = DOCUMENTS_OBLIGATOIRES.filter(t => t.clauseId === template.clauseId);
+      const isSingleClauseTemplate = clauseTemplates.length === 1;
+
+      const matchDoc = docs.find(d => {
+        if (d.statut !== 'EN_VIGUEUR') return false;
+        if (d.clauseId !== template.clauseId) return false;
+        const siteMatch = d.site === template.site || d.site === 'TOUS' || template.site === 'TOUS' || (site !== 'TOUS' && d.site === site);
+        if (!siteMatch) return false;
+
+        if (isSingleClauseTemplate) return true;
+
+        const dTitre = (d.titre || '').trim().toLowerCase();
+        const tTitre = (template.titre || '').trim().toLowerCase();
+        return dTitre === tTitre || dTitre.includes(tTitre) || tTitre.includes(dTitre);
+      });
+
+      if (matchDoc) {
+        templatesConformes.push(template);
+      } else {
+        templatesManquants.push(template);
+      }
     }
-    if (manquants.length > 0) {
-      preuves.push(`${manquants.length} document(s) MANQUANT(S) — à créer`);
+
+    const conformesCount = templatesConformes.length;
+
+    // 4. Calcul du score sur la base des documents réellement obligatoires
+    const ratio = conformesCount / total;
+    const score = Math.round(ratio * pointsMax * 10) / 10;
+
+    // 5. Informations de preuves et détails
+    const preuves: string[] = [
+      `${conformesCount} document(s) obligatoire(s) EN VIGUEUR sur ${total} requis pour la norme ISO ${normePrefix}`
+    ];
+
+    if (templatesManquants.length > 0) {
+      const titresManquants = templatesManquants.map(t => t.titre).join(', ');
+      preuves.push(`${templatesManquants.length} document(s) manquant(s) ou non conforme(s) : ${titresManquants}`);
+    }
+
+    const obsoletes = docs.filter(d => d.clauseId.startsWith(normePrefix) && d.statut === 'OBSOLETE');
+    if (obsoletes.length > 0) {
+      preuves.push(`${obsoletes.length} document(s) OBSOLÈTE(S) en base — révision requise`);
     }
 
     return {
       score,
-      detail: `Conformité documentaire : ${enVigueur.length}/${docsNorme.length} documents en vigueur`,
+      detail: `Conformité documentaire : ${conformesCount}/${total} document(s) en vigueur`,
       preuves
     };
   }
@@ -2164,9 +2202,9 @@ class DB {
         const total = items.length;
         const fermees = items.filter(p => p.statut === 'TERMINE' || (p as any).statut === 'RESOLU' || (p as any).statut === 'CLOTURE').length;
         if (total === 0) {
-          scoreObtenu = clause.points;
-          detail = "Aucune CAPA créée ce mois (conformité totale)";
-          preuves = ["0 CAPA créée ce mois — conformité maintenue"];
+          scoreObtenu = Math.round(0.70 * clause.points * 10) / 10;
+          detail = "0 CAPA créée ce mois — score neutre, donnée insuffisante pour conclure à une conformité totale";
+          preuves = ["0 CAPA créée ce mois — données insuffisantes pour valider l'efficacité"];
         } else {
           const ratio = fermees / total;
           scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
@@ -2212,9 +2250,9 @@ class DB {
         const total = items.length;
         const avecCapa = items.filter(a => Boolean((a as any).planActionId || a.actionCorrective || a.statut === 'RESOLU' || a.statut === 'EN COURS')).length;
         if (total === 0) {
-          scoreObtenu = clause.points;
-          detail = "0 anomalie signalée ce mois";
-          preuves = ["Aucune anomalie détectée ce mois"];
+          scoreObtenu = Math.round(0.70 * clause.points * 10) / 10;
+          detail = "0 anomalie signalée ce mois — score neutre, donnée insuffisante pour conclure à une conformité totale";
+          preuves = ["0 anomalie signalée ce mois — donnée insuffisante pour évaluation"];
         } else {
           const ratio = avecCapa / total;
           scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
@@ -2310,9 +2348,9 @@ class DB {
         const total = items.length;
         const traitees = items.filter(a => a.statut === 'RESOLU' || a.statut === 'EN COURS').length;
         if (total === 0) {
-          scoreObtenu = clause.points;
-          detail = "Aucune anomalie environnementale ce mois (conformité)";
-          preuves = ["0 anomalie environnementale détectée ce mois"];
+          scoreObtenu = Math.round(0.70 * clause.points * 10) / 10;
+          detail = "0 anomalie environnementale ce mois — score neutre, donnée insuffisante pour conclure à une conformité totale";
+          preuves = ["0 anomalie environnementale signalée ce mois — évaluation incomplète"];
         } else {
           const ratio = traitees / total;
           scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
@@ -2349,9 +2387,9 @@ class DB {
         const total = items.length;
         const avecCapaFermee = items.filter(e => Boolean(e.planAction && (e.planAction.statut === 'TERMINE' || (e.planAction as any).statut === 'RESOLU')) || e.statut === 'CLOTURE').length;
         if (total === 0) {
-          scoreObtenu = clause.points;
-          detail = "Aucun incident environnemental ce mois";
-          preuves = ["Aucun incident environnemental majeur ce mois"];
+          scoreObtenu = Math.round(0.70 * clause.points * 10) / 10;
+          detail = "0 incident environnemental ce mois — score neutre, donnée insuffisante pour conclure à une conformité totale";
+          preuves = ["0 incident environnemental signalé ce mois — données insuffisantes pour évaluation"];
         } else {
           const ratio = avecCapaFermee / total;
           scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
@@ -2417,9 +2455,9 @@ class DB {
           return matchSite && matchDate;
         });
         if (items.length === 0) {
-          scoreObtenu = Math.round(0.85 * clause.points * 10) / 10;
-          detail = "Aucun audit ce mois — score estimé par défaut (85%)";
-          preuves = ["Aucun audit réalisé ce mois — score estimé par défaut (85%)"];
+          scoreObtenu = 0;
+          detail = "Aucun audit réalisé ce mois — non-conformité (preuve documentée requise)";
+          preuves = ["0 audit réalisé ce mois — obligation ISO 9.2.2 non satisfaite"];
         } else {
           const avg = items.reduce((acc, a) => acc + (a.score || 0), 0) / items.length;
           const ratio = Math.min(avg / 100, 1);
@@ -2437,9 +2475,9 @@ class DB {
         const total = items.length;
         const resolues = items.filter(a => a.statut === 'RESOLU' || a.statut === 'EN COURS').length;
         if (total === 0) {
-          scoreObtenu = clause.points;
-          detail = "Aucune anomalie détectée (qualité 100%)";
-          preuves = ["0 anomalie détectée ce mois"];
+          scoreObtenu = Math.round(0.70 * clause.points * 10) / 10;
+          detail = "0 anomalie qualité détectée ce mois — score neutre, donnée insuffisante pour conclure à une conformité totale";
+          preuves = ["0 anomalie qualité détectée ce mois — données insuffisantes pour évaluation"];
         } else {
           const ratio = resolues / total;
           scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
@@ -2468,9 +2506,9 @@ class DB {
         const total = items.length;
         const termines = items.filter(p => p.statut === 'TERMINE' || (p as any).statut === 'RESOLU' || Boolean(p.clotureDate || p.commentaireCloture)).length;
         if (total === 0) {
-          scoreObtenu = clause.points;
-          detail = "0 plan d'action ce mois";
-          preuves = ["Amélioration continue fluide (aucun plan en retard)"];
+          scoreObtenu = Math.round(0.70 * clause.points * 10) / 10;
+          detail = "0 plan d'action ce mois — score neutre, donnée insuffisante pour conclure à une conformité totale";
+          preuves = ["0 plan d'action créé ce mois — évaluation incomplète"];
         } else {
           const ratio = termines / total;
           scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
