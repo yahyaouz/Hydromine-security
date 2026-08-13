@@ -227,6 +227,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     applicableSites: 'ALL'
   },
   {
+    id: '45001-9.3',
+    norme: 'ISO_45001',
+    clause: '9.3',
+    titre: 'Revue de direction',
+    description: 'Revue périodique du système de management par la direction',
+    points: 15,
+    collection: 'revues_direction',
+    calcDescription: 'Présence d\'une revue de direction réalisée dans les 12 derniers mois avec décisions suivies',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
     id: '14001-7.5',
     norme: 'ISO_14001',
     clause: '7.5',
@@ -239,6 +251,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     applicableSites: 'ALL'
   },
   {
+    id: '14001-9.3',
+    norme: 'ISO_14001',
+    clause: '9.3',
+    titre: 'Revue de direction',
+    description: 'Revue périodique du système de management par la direction',
+    points: 15,
+    collection: 'revues_direction',
+    calcDescription: 'Présence d\'une revue de direction réalisée dans les 12 derniers mois avec décisions suivies',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
     id: '9001-7.5',
     norme: 'ISO_9001',
     clause: '7.5',
@@ -247,6 +271,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     points: 10,
     collection: 'documents_iso',
     calcDescription: 'Ratio documents EN_VIGUEUR / total documents ISO 9001 enregistrés',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '9001-9.3',
+    norme: 'ISO_9001',
+    clause: '9.3',
+    titre: 'Revue de direction',
+    description: 'Revue périodique du système de management par la direction',
+    points: 15,
+    collection: 'revues_direction',
+    calcDescription: 'Présence d\'une revue de direction réalisée dans les 12 derniers mois avec décisions suivies',
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
   }

@@ -575,4 +575,33 @@ export interface DocumentIso {
   synced: boolean;
 }
 
+export interface DecisionRevueDirection {
+  texte: string;
+  responsable: string;
+  delai: string;
+  statut: 'EN_COURS' | 'TERMINE';
+}
 
+export interface RevueDirection {
+  id: string;
+  site: Site | 'TOUS';
+  periode: string;
+  dateRevue: string;
+  participants: string[];
+  suiviActionsRevuePrecedente: string;
+  changementsContexteInterneExterne: string;
+  performanceIndicateurs: string;
+  resultatsAudits: string;
+  satisfactionPartiesInteressees: string;
+  adequationRessources: string;
+  decisions: DecisionRevueDirection[];
+  opportunitesAmelioration: string;
+  besoinsChangementSMQSE: string;
+  responsable: string;
+  statut: 'PLANIFIEE' | 'REALISEE' | 'CLOTUREE';
+  fichierCompteRenduUrl: string | null;
+  fichierCompteRenduNom: string | null;
+  clauseIds: string[];
+  createdAt: string;
+  synced?: boolean;
+}

@@ -1,4 +1,4 @@
-import { Site, Sensibilisation, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, DocumentIso } from '../types';
+import { Site, Sensibilisation, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, DocumentIso, RevueDirection } from '../types';
 import { ISO_CLAUSES_MAP, IsoClause, getIsoScoreStatus } from '../constants/isoMapping';
 import { DOCUMENTS_OBLIGATOIRES, DocumentTemplate } from '../constants/documentsObligatoires';
 import { db as firestore, auth } from './firebase';
@@ -297,7 +297,7 @@ class DB {
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
       'vehicle_checks', 'locked_months', 'emergency_alerts', 'env_monitoring',
-      'audit_schedules', 'dialogues', 'iso_scores', 'documents_iso'
+      'audit_schedules', 'dialogues', 'iso_scores', 'documents_iso', 'revues_direction'
     ];
 
     if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') {
@@ -307,7 +307,7 @@ class DB {
     const siteFilteredCollections = [
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
-      'vehicle_checks', 'env_monitoring', 'documents_iso'
+      'vehicle_checks', 'env_monitoring', 'documents_iso', 'revues_direction'
     ];
 
     collections.forEach(col => {
@@ -1573,7 +1573,7 @@ class DB {
     const collections = [
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
-      'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso'
+      'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 'revues_direction'
     ];
     let count = 0;
     collections.forEach(col => {
@@ -1594,7 +1594,7 @@ class DB {
     const collections = [
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
-      'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso'
+      'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 'revues_direction'
     ];
     
     let totalSynced = 0;
@@ -2273,6 +2273,34 @@ class DB {
         preuves = nb > 0 
           ? [`${nb} quasi-accident(s) signalé(s) — culture de signalement active`] 
           : ["Aucun quasi-accident signalé ce mois — vérifier la culture terrain"];
+      } else if (clause.id === '45001-9.3') {
+        const targetEnd = new Date(`${mois}-28T23:59:59`);
+        const targetStart = new Date(targetEnd);
+        targetStart.setMonth(targetStart.getMonth() - 12);
+
+        const revues = this.getRevuesDirection(site === 'TOUS' ? undefined : site).filter(r => {
+          if (r.statut !== 'REALISEE' && r.statut !== 'CLOTUREE') return false;
+          if (!r.dateRevue) return false;
+          const d = new Date(r.dateRevue);
+          return d >= targetStart && d <= targetEnd;
+        });
+
+        if (revues.length === 0) {
+          scoreObtenu = 0;
+          detail = "Aucune revue de direction réalisée depuis 12 mois — non-conformité (clause 9.3 exige une revue périodique documentée)";
+          preuves = ["Aucune revue de direction réalisée (statut RÉALISÉE ou CLÔTURÉE) dans les 12 derniers mois"];
+        } else {
+          const recent = revues.sort((a, b) => new Date(b.dateRevue).getTime() - new Date(a.dateRevue).getTime())[0];
+          const totalDecisions = recent.decisions ? recent.decisions.length : 0;
+          const terminesDecisions = recent.decisions ? recent.decisions.filter(d => d.statut === 'TERMINE').length : 0;
+          const ratio = totalDecisions > 0 ? terminesDecisions / totalDecisions : 1;
+          scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
+          detail = `Dernière revue le ${recent.dateRevue} : ${terminesDecisions}/${totalDecisions} décision(s) terminée(s) (${Math.round(ratio * 100)}%)`;
+          preuves = [
+            `Dernière revue réalisée le ${recent.dateRevue} (Période: ${recent.periode || 'N/A'})`,
+            `Taux de suivi des décisions : ${terminesDecisions}/${totalDecisions} (${Math.round(ratio * 100)}%)`
+          ];
+        }
       } else if (clause.id === '45001-7.5') {
         const docResult = this.calculateDocumentScore(site, '45001', clause.points);
         scoreObtenu = docResult.score;
@@ -2396,6 +2424,34 @@ class DB {
           detail = `${avecCapaFermee} incident(s) ENV avec CAPA fermée sur ${total}`;
           preuves = [`${avecCapaFermee} incident(s) ENV avec CAPA fermée sur ${total}`];
         }
+      } else if (clause.id === '14001-9.3') {
+        const targetEnd = new Date(`${mois}-28T23:59:59`);
+        const targetStart = new Date(targetEnd);
+        targetStart.setMonth(targetStart.getMonth() - 12);
+
+        const revues = this.getRevuesDirection(site === 'TOUS' ? undefined : site).filter(r => {
+          if (r.statut !== 'REALISEE' && r.statut !== 'CLOTUREE') return false;
+          if (!r.dateRevue) return false;
+          const d = new Date(r.dateRevue);
+          return d >= targetStart && d <= targetEnd;
+        });
+
+        if (revues.length === 0) {
+          scoreObtenu = 0;
+          detail = "Aucune revue de direction réalisée depuis 12 mois — non-conformité (clause 9.3 exige une revue périodique documentée)";
+          preuves = ["Aucune revue de direction réalisée (statut RÉALISÉE ou CLÔTURÉE) dans les 12 derniers mois"];
+        } else {
+          const recent = revues.sort((a, b) => new Date(b.dateRevue).getTime() - new Date(a.dateRevue).getTime())[0];
+          const totalDecisions = recent.decisions ? recent.decisions.length : 0;
+          const terminesDecisions = recent.decisions ? recent.decisions.filter(d => d.statut === 'TERMINE').length : 0;
+          const ratio = totalDecisions > 0 ? terminesDecisions / totalDecisions : 1;
+          scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
+          detail = `Dernière revue le ${recent.dateRevue} : ${terminesDecisions}/${totalDecisions} décision(s) terminée(s) (${Math.round(ratio * 100)}%)`;
+          preuves = [
+            `Dernière revue réalisée le ${recent.dateRevue} (Période: ${recent.periode || 'N/A'})`,
+            `Taux de suivi des décisions : ${terminesDecisions}/${totalDecisions} (${Math.round(ratio * 100)}%)`
+          ];
+        }
       } else if (clause.id === '14001-7.5') {
         const docResult = this.calculateDocumentScore(site, '14001', clause.points);
         scoreObtenu = docResult.score;
@@ -2514,6 +2570,34 @@ class DB {
           scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
           detail = `${termines} plan(s) d'action clôturé(s) sur ${total}`;
           preuves = [`${termines} plan(s) d'action clôturé(s) sur ${total} créé(s) ce mois`];
+        }
+      } else if (clause.id === '9001-9.3') {
+        const targetEnd = new Date(`${mois}-28T23:59:59`);
+        const targetStart = new Date(targetEnd);
+        targetStart.setMonth(targetStart.getMonth() - 12);
+
+        const revues = this.getRevuesDirection(site === 'TOUS' ? undefined : site).filter(r => {
+          if (r.statut !== 'REALISEE' && r.statut !== 'CLOTUREE') return false;
+          if (!r.dateRevue) return false;
+          const d = new Date(r.dateRevue);
+          return d >= targetStart && d <= targetEnd;
+        });
+
+        if (revues.length === 0) {
+          scoreObtenu = 0;
+          detail = "Aucune revue de direction réalisée depuis 12 mois — non-conformité (clause 9.3 exige une revue périodique documentée)";
+          preuves = ["Aucune revue de direction réalisée (statut RÉALISÉE ou CLÔTURÉE) dans les 12 derniers mois"];
+        } else {
+          const recent = revues.sort((a, b) => new Date(b.dateRevue).getTime() - new Date(a.dateRevue).getTime())[0];
+          const totalDecisions = recent.decisions ? recent.decisions.length : 0;
+          const terminesDecisions = recent.decisions ? recent.decisions.filter(d => d.statut === 'TERMINE').length : 0;
+          const ratio = totalDecisions > 0 ? terminesDecisions / totalDecisions : 1;
+          scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
+          detail = `Dernière revue le ${recent.dateRevue} : ${terminesDecisions}/${totalDecisions} décision(s) terminée(s) (${Math.round(ratio * 100)}%)`;
+          preuves = [
+            `Dernière revue réalisée le ${recent.dateRevue} (Période: ${recent.periode || 'N/A'})`,
+            `Taux de suivi des décisions : ${terminesDecisions}/${totalDecisions} (${Math.round(ratio * 100)}%)`
+          ];
         }
       } else if (clause.id === '9001-7.5') {
         const docResult = this.calculateDocumentScore(site, '9001', clause.points);
@@ -2701,6 +2785,50 @@ class DB {
       ? Math.round((obligatoiresEnVigueur / obligatoires.length) * 100)
       : 100;
     return { enVigueur, aReviser, manquants, total: docs.length, tauxCompletude };
+  }
+
+  // ==========================================
+  // REVUE DE DIRECTION (ISO Clause 9.3)
+  // ==========================================
+
+  getRevuesDirection(site?: Site | 'TOUS'): RevueDirection[] {
+    const all = this.get<RevueDirection>('revues_direction') || [];
+    if (!site || site === 'TOUS') return all;
+    return all.filter(r => r.site === site || r.site === 'TOUS');
+  }
+
+  async createRevueDirection(data: Omit<RevueDirection, 'createdAt'> & { createdAt?: string }) {
+    const current = this.get<RevueDirection>('revues_direction') || [];
+    const newDoc: RevueDirection = {
+      ...data,
+      createdAt: data.createdAt || new Date().toISOString(),
+    };
+    this.save('revues_direction', [newDoc, ...current]);
+    const success = await this.pushToFirebase('revues_direction', newDoc);
+    if (success) {
+      const updated = this.get<RevueDirection>('revues_direction').map(d => d.id === newDoc.id ? { ...d, synced: true } : d);
+      this.save('revues_direction', updated);
+    }
+    return newDoc;
+  }
+
+  async updateRevueDirection(id: string, updates: Partial<RevueDirection>) {
+    const current = this.get<RevueDirection>('revues_direction') || [];
+    const updated = current.map(d => d.id === id ? { ...d, ...updates } : d);
+    this.save('revues_direction', updated);
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+      await updateDoc(doc(firestore, 'revues_direction', id), updates as any);
+      const syncedUpdated = this.get<RevueDirection>('revues_direction').map(d => d.id === id ? { ...d, synced: true } : d);
+      this.save('revues_direction', syncedUpdated);
+    }
+  }
+
+  async deleteRevueDirection(id: string) {
+    const current = this.get<RevueDirection>('revues_direction') || [];
+    this.save('revues_direction', current.filter(d => d.id !== id));
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+      await deleteDoc(doc(firestore, 'revues_direction', id));
+    }
   }
 }
 

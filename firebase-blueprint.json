@@ -258,6 +258,19 @@
         "pourcentage": { "type": "number" },
         "moisAnnee": { "type": "string" }
       }
+    },
+    "RevueDirection": {
+      "title": "RevueDirection",
+      "description": "ISO Clause 9.3 Management Review record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "site": { "type": "string" },
+        "periode": { "type": "string" },
+        "dateRevue": { "type": "string" },
+        "responsable": { "type": "string" },
+        "statut": { "type": "string", "enum": ["PLANIFIEE", "REALISEE", "CLOTUREE"] }
+      }
     }
   },
   "firestore": {
@@ -280,6 +293,7 @@
     "/messages_officiels/{id}": { "schema": "MessageOfficiel", "description": "Official admin communications" },
     "/messages_reponses/{id}": { "schema": "MessageReponse", "description": "User message responses to administration" },
     "/dialogues/{id}": { "schema": "Dialogue", "description": "Safety dialogues" },
-    "/iso_scores/{id}": { "schema": "IsoScore", "description": "ISO score history" }
+    "/iso_scores/{id}": { "schema": "IsoScore", "description": "ISO score history" },
+    "/revues_direction/{id}": { "schema": "RevueDirection", "description": "ISO Clause 9.3 Management Reviews" }
   }
 }
