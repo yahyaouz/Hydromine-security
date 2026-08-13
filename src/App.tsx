@@ -19157,15 +19157,26 @@ function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNavigate:
         const endOfYearDate = new Date(currentYear, 11, 31);
         joursRestants = Math.ceil((endOfYearDate.getTime() - now.getTime()) / (1000 * 3600 * 24));
 
-        const yearlyAudits = audits.filter((a: any) => matchesSite(a.site, a.chantier) && inCurrentYear(a.date) && (a.titre?.toLowerCase().includes('revue') || a.type?.toLowerCase().includes('direction') || a.objetVisite?.toLowerCase().includes('revue')));
-        dernierRealise = yearlyAudits.length > 0 ? yearlyAudits[0].date : null;
+        const targetEnd = new Date();
+        const targetStart = new Date();
+        targetStart.setMonth(targetStart.getMonth() - 12);
 
-        if (yearlyAudits.length > 0) {
+        const revues = db.getRevuesDirection(site === 'TOUS' ? undefined : site).filter(r => {
+          if (r.statut !== 'REALISEE' && r.statut !== 'CLOTUREE') return false;
+          if (!r.dateRevue) return false;
+          const d = new Date(r.dateRevue);
+          return d >= targetStart && d <= targetEnd;
+        });
+
+        const sortedRevues = [...revues].sort((a, b) => new Date(b.dateRevue).getTime() - new Date(a.dateRevue).getTime());
+        dernierRealise = sortedRevues.length > 0 ? sortedRevues[0].dateRevue : null;
+
+        if (sortedRevues.length > 0) {
           statut = 'REALISE';
-          detail = `Revue de direction formalisée pour ${currentYear}`;
+          detail = `Revue de direction réalisée et validée (${dernierRealise})`;
         } else if (now.getMonth() === 11) {
           statut = 'URGENT';
-          detail = `Revue de direction non enregistrée pour ${currentYear}`;
+          detail = `Aucune revue de direction enregistrée dans les 12 derniers mois`;
         } else {
           statut = 'A_VENIR';
           detail = `Obligation annuelle à réaliser avant le 31/12/${currentYear}`;

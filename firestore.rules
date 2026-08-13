@@ -150,9 +150,10 @@ service cloud.firestore {
     }
 
     match /revues_direction/{id} {
-      allow read: if isHseAgent() || isSignedIn();
-      allow create, update: if isHseAgent() || isSignedIn();
-      allow delete: if isAdmin();
+      allow get: if canAccessSite(existing().site);
+      allow list: if isHseAgent() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create, update: if canAccessSite(incoming().site);
+      allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /audits/{id} {
