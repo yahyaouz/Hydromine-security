@@ -1,4 +1,4 @@
-import { Site, Sensibilisation, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, DocumentIso, RevueDirection, RisqueRegistre, NiveauProbabilite, NiveauGravite } from '../types';
+import { Site, Sensibilisation, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, DocumentIso, RevueDirection, RisqueRegistre, ObjectifCible, NiveauProbabilite, NiveauGravite } from '../types';
 import { ISO_CLAUSES_MAP, IsoClause, getIsoScoreStatus } from '../constants/isoMapping';
 import { DOCUMENTS_OBLIGATOIRES, DocumentTemplate } from '../constants/documentsObligatoires';
 import { db as firestore, auth } from './firebase';
@@ -297,7 +297,7 @@ class DB {
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
       'vehicle_checks', 'locked_months', 'emergency_alerts', 'env_monitoring',
-      'audit_schedules', 'dialogues', 'iso_scores', 'documents_iso', 'revues_direction', 'registre_risques'
+      'audit_schedules', 'dialogues', 'iso_scores', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles'
     ];
 
     if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') {
@@ -2308,6 +2308,54 @@ class DB {
             `${nbCritiqueNonCouverts} risque(s) résiduel(s) critique(s) non couvert(s)`
           ];
         }
+      } else if (clause.id === '45001-6.2') {
+        const today = new Date();
+        const threeMonthsAgo = new Date(today);
+        threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
+        const threeMonthsAgoStr = threeMonthsAgo.toISOString().slice(0, 10);
+
+        const allObjectifs = this.getObjectifsCibles(site === 'TOUS' ? undefined : site);
+
+        if (allObjectifs.length === 0) {
+          scoreObtenu = 0;
+          detail = "Aucun objectif SSE défini pour ce site — non-conformité (clause 6.2 exige des objectifs mesurables)";
+          preuves = ["0 objectif SSE enregistré pour ce site"];
+        } else {
+          // Composante A : Vivacité (mises à jour récentes dans les 3 derniers mois)
+          const enCoursList = allObjectifs.filter(o => o.statut === 'EN_COURS');
+          let ratioA = 1;
+          let nbEnRetardMaj = 0;
+          if (enCoursList.length > 0) {
+            const aJourList = enCoursList.filter(o => {
+              const dateRef = (o.dateDerniereMaj || o.createdAt || '').slice(0, 10);
+              return Boolean(dateRef && dateRef >= threeMonthsAgoStr);
+            });
+            ratioA = aJourList.length / enCoursList.length;
+            nbEnRetardMaj = enCoursList.length - aJourList.length;
+          }
+
+          // Composante B : Atteinte des objectifs
+          const atteintsList = allObjectifs.filter(o => o.statut === 'ATTEINT');
+          const nonAtteintsList = allObjectifs.filter(o => o.statut === 'NON_ATTEINT');
+          const abandonnesList = allObjectifs.filter(o => o.statut === 'ABANDONNE');
+          const statusFinalTotal = atteintsList.length + nonAtteintsList.length + abandonnesList.length;
+
+          let ratioB = 1;
+          if (statusFinalTotal > 0) {
+            ratioB = atteintsList.length / statusFinalTotal;
+          }
+
+          const combinedRatio = (ratioA + ratioB) / 2;
+          scoreObtenu = Math.round(combinedRatio * clause.points * 10) / 10;
+          detail = `${Math.round(ratioA * 100)}% des objectifs en cours suivis récemment (<3 mois), ${statusFinalTotal > 0 ? `${Math.round(ratioB * 100)}% des objectifs clôturés atteints` : "100% des objectifs en cours sans échec"}`;
+
+          preuves = [
+            `${allObjectifs.length} objectif(s) SSE au total`,
+            `${enCoursList.length} en cours (${nbEnRetardMaj} en retard de mise à jour > 3 mois)`,
+            `${atteintsList.length} atteint(s)`,
+            `${nonAtteintsList.length} non atteint(s) / ${abandonnesList.length} abandonné(s)`
+          ];
+        }
       } else if (clause.id === '45001-9.3') {
         const targetEnd = new Date(`${mois}-28T23:59:59`);
         const targetStart = new Date(targetEnd);
@@ -2928,6 +2976,61 @@ class DB {
     this.save('registre_risques', current.filter(d => d.id !== id));
     if (typeof navigator !== 'undefined' && navigator.onLine) {
       await deleteDoc(doc(firestore, 'registre_risques', id));
+    }
+  }
+
+  // Objectifs & Cibles (ISO 45001 Clause 6.2)
+  getObjectifsCibles(site?: Site | 'TOUS'): ObjectifCible[] {
+    const all = this.get<ObjectifCible>('objectifs_cibles') || [];
+    if (!site || (site as string) === 'TOUS') return all;
+    return all.filter(o => o.site === site || o.site === 'TOUS');
+  }
+
+  async createObjectifCible(data: Omit<ObjectifCible, 'id' | 'createdAt' | 'synced'> & { id?: string }) {
+    const current = this.get<ObjectifCible>('objectifs_cibles') || [];
+    const id = data.id || Date.now().toString();
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const newDoc: ObjectifCible = {
+      ...data,
+      id,
+      createdAt: new Date().toISOString(),
+      dateDerniereMaj: data.dateDerniereMaj || todayStr,
+      synced: false
+    };
+    this.save('objectifs_cibles', [newDoc, ...current]);
+    const success = await this.pushToFirebase('objectifs_cibles', newDoc);
+    if (success) {
+      const updated = this.get<ObjectifCible>('objectifs_cibles').map(d => d.id === newDoc.id ? { ...d, synced: true } : d);
+      this.save('objectifs_cibles', updated);
+    }
+    return newDoc;
+  }
+
+  async updateObjectifCible(id: string, updates: Partial<ObjectifCible>) {
+    const current = this.get<ObjectifCible>('objectifs_cibles') || [];
+    const existing = current.find(d => d.id === id);
+    if (!existing) return;
+
+    const fullUpdates = { ...updates };
+    // Si la valeur actuelle ou le statut change, mettre à jour automatiquement dateDerniereMaj
+    if (updates.valeurActuelle !== undefined || updates.statut !== undefined) {
+      fullUpdates.dateDerniereMaj = new Date().toISOString().slice(0, 10);
+    }
+
+    const updated = current.map(d => d.id === id ? { ...d, ...fullUpdates } : d);
+    this.save('objectifs_cibles', updated);
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+      await updateDoc(doc(firestore, 'objectifs_cibles', id), fullUpdates as any);
+      const syncedUpdated = this.get<ObjectifCible>('objectifs_cibles').map(d => d.id === id ? { ...d, synced: true } : d);
+      this.save('objectifs_cibles', syncedUpdated);
+    }
+  }
+
+  async deleteObjectifCible(id: string) {
+    const current = this.get<ObjectifCible>('objectifs_cibles') || [];
+    this.save('objectifs_cibles', current.filter(d => d.id !== id));
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+      await deleteDoc(doc(firestore, 'objectifs_cibles', id));
     }
   }
 }

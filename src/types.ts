@@ -632,3 +632,23 @@ export interface RisqueRegistre {
   createdAt: string;
   synced?: boolean;
 }
+
+export interface ObjectifCible {
+  id: string;
+  site: Site | 'TOUS';
+  intitule: string;
+  clauseLiee: string;
+  indicateur: string;
+  valeurCible: number;
+  uniteCible: string;
+  valeurActuelle: number;
+  dateDebut: string;
+  dateEcheance: string;
+  planActionIds: string[];
+  responsable: string;
+  statut: 'EN_COURS' | 'ATTEINT' | 'NON_ATTEINT' | 'ABANDONNE';
+  createdAt: string;
+  dateDerniereMaj?: string;
+  synced?: boolean;
+}
+

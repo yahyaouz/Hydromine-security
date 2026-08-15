@@ -308,6 +308,7 @@
     "/dialogues/{id}": { "schema": "Dialogue", "description": "Safety dialogues" },
     "/iso_scores/{id}": { "schema": "IsoScore", "description": "ISO score history" },
     "/revues_direction/{id}": { "schema": "RevueDirection", "description": "ISO Clause 9.3 Management Reviews" },
-    "/registre_risques/{id}": { "schema": "RisqueRegistre", "description": "ISO Clause 6.1.2 Risk Register" }
+    "/registre_risques/{id}": { "schema": "RisqueRegistre", "description": "ISO Clause 6.1.2 Risk Register" },
+    "/objectifs_cibles/{id}": { "schema": "ObjectifCible", "description": "ISO Clause 6.2 Objectives and targets" }
   }
 }

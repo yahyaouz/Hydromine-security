@@ -39,6 +39,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     applicableSites: 'ALL'
   },
   {
+    id: '45001-6.2',
+    norme: 'ISO_45001',
+    clause: '6.2',
+    titre: 'Objectifs et planification',
+    description: 'Objectifs SSE mesurables par site, avec suivi de progression et plans d\'action associés',
+    points: 15,
+    collection: 'objectifs_cibles',
+    calcDescription: 'Ratio d\'objectifs actifs mis à jour récemment (3 mois) et taux d\'objectifs atteints ou en bonne voie',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
     id: '45001-7.2',
     norme: 'ISO_45001',
     clause: '7.2',

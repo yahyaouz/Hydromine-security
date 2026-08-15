@@ -96,6 +96,7 @@ import {
   ChevronUp,
   Upload,
   X,
+  Target,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -159,6 +160,7 @@ import {
   SafetyQuizQuestion,
   Witness,
   RisqueRegistre,
+  ObjectifCible,
   NiveauProbabilite,
   NiveauGravite,
   VLEP,
@@ -1203,6 +1205,15 @@ export default function App() {
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
+          <SidebarNavItem
+            active={activeTab === "objectifs"}
+            icon={<Target />}
+            label="Objectifs & Cibles"
+            onClick={() => setActiveTab("objectifs")}
+            iconColor="text-sky-400"
+            teslaMode={teslaMode}
+            sidebarOpen={sidebarOpen}
+          />
           {isSuperAdmin && (
             <SidebarNavItem
               active={activeTab === "settings"}
@@ -1693,6 +1704,7 @@ export default function App() {
             {activeTab === "iso" && <CertificationIsoModule onNavigate={(tab) => setActiveTab(tab)} teslaMode={teslaMode} />}
             {activeTab === "documents" && <DocumentsModule />}
             {activeTab === "risks" && <RegistreRisquesModule />}
+            {activeTab === "objectifs" && <ObjectifsCiblesModule />}
             {activeTab === "direction" && isDirectionAllowed && <DirectionDashboard user={user} />}
 
           </AnimatePresence>
@@ -23890,7 +23902,7 @@ function RegistreRisquesModule() {
                       className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
                     >
                       <option value="">Aucun plan d'action lié</option>
-                      {allCapas.map((capa) => (
+                      {allCapas.filter(capa => capa.site === formSite).map((capa) => (
                         <option key={capa.id} value={capa.id}>
                           [{capa.site}] {capa.description.slice(0, 45)}...
                         </option>
@@ -24008,5 +24020,675 @@ function RegistreRisquesModule() {
     </div>
   );
 }
+
+// ==========================================
+// MODULE: OBJECTIFS & CIBLES (ISO 45001 - CLAUSE 6.2)
+// ==========================================
+function ObjectifsCiblesModule() {
+  const [filterSite, setFilterSite] = useState<string>('TOUS');
+  const [objectifs, setObjectifs] = useState<ObjectifCible[]>([]);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingObjectif, setEditingObjectif] = useState<ObjectifCible | null>(null);
+
+  // Quick progress update modal
+  const [quickTarget, setQuickTarget] = useState<ObjectifCible | null>(null);
+  const [quickValeur, setQuickValeur] = useState<number>(0);
+  const [quickStatut, setQuickStatut] = useState<'EN_COURS' | 'ATTEINT' | 'NON_ATTEINT' | 'ABANDONNE'>('EN_COURS');
+
+  // Form states
+  const [formSite, setFormSite] = useState<Site>('SMI');
+  const [formIntitule, setFormIntitule] = useState('');
+  const [formClauseLiee, setFormClauseLiee] = useState('6.2');
+  const [formIndicateur, setFormIndicateur] = useState('');
+  const [formValeurCible, setFormValeurCible] = useState<number>(100);
+  const [formUniteCible, setFormUniteCible] = useState('%');
+  const [formValeurActuelle, setFormValeurActuelle] = useState<number>(0);
+  const [formDateDebut, setFormDateDebut] = useState('');
+  const [formDateEcheance, setFormDateEcheance] = useState('');
+  const [formPlanActionIds, setFormPlanActionIds] = useState<string[]>([]);
+  const [formResponsable, setFormResponsable] = useState('');
+  const [formStatut, setFormStatut] = useState<'EN_COURS' | 'ATTEINT' | 'NON_ATTEINT' | 'ABANDONNE'>('EN_COURS');
+
+  const loadData = useCallback(() => {
+    const data = db.getObjectifsCibles(filterSite === 'TOUS' ? undefined : (filterSite as Site));
+    setObjectifs(data);
+  }, [filterSite]);
+
+  useEffect(() => {
+    loadData();
+    const handleDbChange = () => loadData();
+    window.addEventListener('db-change', handleDbChange);
+    return () => window.removeEventListener('db-change', handleDbChange);
+  }, [loadData]);
+
+  const allCapas = db.getPlanActions();
+  const currentUser = db.getCurrentUser();
+
+  const handleOpenCreate = () => {
+    setEditingObjectif(null);
+    const initialSite: Site = filterSite === 'TOUS' ? (currentUser?.site !== 'TOUS' ? (currentUser?.site as Site) || 'SMI' : 'SMI') : (filterSite as Site);
+    setFormSite(initialSite);
+    setFormIntitule('');
+    setFormClauseLiee('6.2');
+    setFormIndicateur('');
+    setFormValeurCible(100);
+    setFormUniteCible('%');
+    setFormValeurActuelle(0);
+    setFormDateDebut(new Date().toISOString().slice(0, 10));
+    const endOfYear = new Date();
+    endOfYear.setMonth(11, 31);
+    setFormDateEcheance(endOfYear.toISOString().slice(0, 10));
+    setFormPlanActionIds([]);
+    setFormResponsable(currentUser?.name || 'Responsable HSE');
+    setFormStatut('EN_COURS');
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEdit = (obj: ObjectifCible) => {
+    setEditingObjectif(obj);
+    setFormSite(obj.site === 'TOUS' ? 'SMI' : obj.site);
+    setFormIntitule(obj.intitule);
+    setFormClauseLiee(obj.clauseLiee || '6.2');
+    setFormIndicateur(obj.indicateur);
+    setFormValeurCible(obj.valeurCible);
+    setFormUniteCible(obj.uniteCible);
+    setFormValeurActuelle(obj.valeurActuelle);
+    setFormDateDebut(obj.dateDebut);
+    setFormDateEcheance(obj.dateEcheance);
+    setFormPlanActionIds(obj.planActionIds || []);
+    setFormResponsable(obj.responsable);
+    setFormStatut(obj.statut);
+    setIsModalOpen(true);
+  };
+
+  const handleOpenQuickUpdate = (obj: ObjectifCible) => {
+    setQuickTarget(obj);
+    setQuickValeur(obj.valeurActuelle);
+    setQuickStatut(obj.statut);
+  };
+
+  const handleQuickSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quickTarget) return;
+    await db.updateObjectifCible(quickTarget.id, {
+      valeurActuelle: Number(quickValeur),
+      statut: quickStatut
+    });
+    setQuickTarget(null);
+    loadData();
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formIntitule.trim()) return;
+
+    if (editingObjectif) {
+      await db.updateObjectifCible(editingObjectif.id, {
+        site: formSite,
+        intitule: formIntitule.trim(),
+        clauseLiee: formClauseLiee.trim(),
+        indicateur: formIndicateur.trim(),
+        valeurCible: Number(formValeurCible),
+        uniteCible: formUniteCible.trim(),
+        valeurActuelle: Number(formValeurActuelle),
+        dateDebut: formDateDebut,
+        dateEcheance: formDateEcheance,
+        planActionIds: formPlanActionIds,
+        responsable: formResponsable.trim(),
+        statut: formStatut
+      });
+    } else {
+      await db.createObjectifCible({
+        site: formSite,
+        intitule: formIntitule.trim(),
+        clauseLiee: formClauseLiee.trim(),
+        indicateur: formIndicateur.trim(),
+        valeurCible: Number(formValeurCible),
+        uniteCible: formUniteCible.trim(),
+        valeurActuelle: Number(formValeurActuelle),
+        dateDebut: formDateDebut,
+        dateEcheance: formDateEcheance,
+        planActionIds: formPlanActionIds,
+        responsable: formResponsable.trim(),
+        statut: formStatut
+      });
+    }
+    setIsModalOpen(false);
+    loadData();
+  };
+
+  const handleDelete = async (id: string) => {
+    if (window.confirm("Êtes-vous sûr de vouloir supprimer cet objectif SSE ?")) {
+      await db.deleteObjectifCible(id);
+      loadData();
+    }
+  };
+
+  const getStatusBadge = (statut: ObjectifCible['statut']) => {
+    switch (statut) {
+      case 'EN_COURS':
+        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-sky-500/20 text-sky-400 border border-sky-500/30">EN COURS</span>;
+      case 'ATTEINT':
+        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">ATTEINT</span>;
+      case 'NON_ATTEINT':
+        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30">NON ATTEINT</span>;
+      case 'ABANDONNE':
+        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-700/50 text-slate-400 border border-slate-600">ABANDONNÉ</span>;
+    }
+  };
+
+  const calculateProgress = (actuelle: number, cible: number) => {
+    if (cible === 0) return 0;
+    const p = Math.round((actuelle / cible) * 100);
+    return Math.max(0, Math.min(100, p));
+  };
+
+  // KPIs
+  const totalObj = objectifs.length;
+  const enCoursObj = objectifs.filter(o => o.statut === 'EN_COURS').length;
+  const atteintsObj = objectifs.filter(o => o.statut === 'ATTEINT').length;
+  
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const threeMonthsAgo = new Date();
+  threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
+  const threeMonthsAgoStr = threeMonthsAgo.toISOString().slice(0, 10);
+  
+  const enRetardMaj = objectifs.filter(o => {
+    if (o.statut !== 'EN_COURS') return false;
+    const dateRef = (o.dateDerniereMaj || o.createdAt || '').slice(0, 10);
+    return !dateRef || dateRef < threeMonthsAgoStr;
+  }).length;
+
+  return (
+    <div className="space-y-6">
+      {/* HEADER SECTION */}
+      <div className="bg-slate-900/60 backdrop-blur-md rounded-2xl border border-slate-800 p-6 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center space-x-3">
+            <div className="p-2.5 rounded-xl bg-sky-500/20 border border-sky-500/30 text-sky-400">
+              <Target className="w-6 h-6" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-black text-white tracking-wide">Objectifs & Cibles SSE</h1>
+              <p className="text-xs text-slate-400">ISO 45001 Clause 6.2 — Planification des actions pour atteindre les objectifs SSE</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <select
+            value={filterSite}
+            onChange={(e) => setFilterSite(e.target.value)}
+            className="bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-sm text-slate-200 font-semibold focus:outline-none focus:border-sky-500 cursor-pointer"
+          >
+            <option value="TOUS">Tous les chantiers</option>
+            <option value="SMI">SMI</option>
+            <option value="OUMEJRANE">Oumejrane</option>
+            <option value="KOUDIA">Koudia</option>
+            <option value="OUANSIMI">Ouansimi</option>
+            <option value="BOU-AZZER">Bou-Azzer</option>
+          </select>
+
+          <button
+            onClick={handleOpenCreate}
+            className="flex items-center space-x-2 bg-sky-600 hover:bg-sky-500 text-white px-4 py-2 rounded-xl font-bold text-sm shadow-lg shadow-sky-950 transition cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Nouvel Objectif SSE</span>
+          </button>
+        </div>
+      </div>
+
+      {/* STATS OVERVIEW */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
+          <div className="text-xs text-slate-400 font-bold uppercase tracking-wider">Total Objectifs</div>
+          <div className="text-2xl font-black text-white mt-1">{totalObj}</div>
+        </div>
+        <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
+          <div className="text-xs text-sky-400 font-bold uppercase tracking-wider">En Cours</div>
+          <div className="text-2xl font-black text-sky-400 mt-1">{enCoursObj}</div>
+        </div>
+        <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
+          <div className="text-xs text-emerald-400 font-bold uppercase tracking-wider">Atteints</div>
+          <div className="text-2xl font-black text-emerald-400 mt-1">{atteintsObj}</div>
+        </div>
+        <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
+          <div className="text-xs text-amber-400 font-bold uppercase tracking-wider">Suivi Inactif (&gt;3 mois)</div>
+          <div className="text-2xl font-black text-amber-400 mt-1">{enRetardMaj}</div>
+        </div>
+      </div>
+
+      {/* MAIN LIST / CARDS */}
+      <div className="bg-slate-900/60 backdrop-blur-md rounded-2xl border border-slate-800 overflow-hidden shadow-xl">
+        <div className="p-4 border-b border-slate-800/80 flex items-center justify-between">
+          <h2 className="font-bold text-white text-sm uppercase tracking-wider">Liste des Objectifs & Progression</h2>
+          <span className="text-xs text-slate-400">{objectifs.length} objectif(s) affiché(s)</span>
+        </div>
+
+        {objectifs.length === 0 ? (
+          <div className="p-12 text-center text-slate-400">
+            <Target className="w-12 h-12 mx-auto mb-3 text-slate-600 opacity-60" />
+            <p className="text-base font-semibold text-slate-300">Aucun objectif SSE enregistré pour ce chantier.</p>
+            <p className="text-xs text-slate-500 mt-1">Cliquez sur &quot;Nouvel Objectif SSE&quot; pour définir une cible mesurable.</p>
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-800/60">
+            {objectifs.map((obj) => {
+              const progress = calculateProgress(obj.valeurActuelle, obj.valeurCible);
+              const isOverdue = obj.statut === 'EN_COURS' && obj.dateEcheance < todayStr;
+              const isLaggingMaj = obj.statut === 'EN_COURS' && (!obj.dateDerniereMaj || obj.dateDerniereMaj < threeMonthsAgoStr);
+
+              return (
+                <div key={obj.id} className="p-5 hover:bg-slate-800/30 transition">
+                  <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+                    <div className="space-y-2 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="px-2.5 py-0.5 rounded-lg text-xs font-black bg-slate-800 text-slate-200 border border-slate-700">
+                          {obj.site}
+                        </span>
+                        <span className="text-xs font-semibold text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded">
+                          Clause {obj.clauseLiee || '6.2'}
+                        </span>
+                        {getStatusBadge(obj.statut)}
+                        {isOverdue && (
+                          <span className="px-2 py-0.5 rounded text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30">
+                            Échéance dépassée
+                          </span>
+                        )}
+                        {isLaggingMaj && (
+                          <span className="px-2 py-0.5 rounded text-xs font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                            Non révisé &gt; 3 mois
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className="text-lg font-bold text-white">{obj.intitule}</h3>
+
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs text-slate-400">
+                        <div>
+                          <span className="text-slate-500">Indicateur:</span> <span className="text-slate-200 font-semibold">{obj.indicateur}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Responsable:</span> <span className="text-slate-200 font-semibold">{obj.responsable}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Échéance:</span> <span className="text-slate-200 font-semibold">{obj.dateEcheance}</span>
+                        </div>
+                      </div>
+
+                      {/* CAPA liés */}
+                      {obj.planActionIds && obj.planActionIds.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                          <span className="text-xs text-slate-500 font-semibold">Plans d&apos;actions liés:</span>
+                          {obj.planActionIds.map(capaId => {
+                            const found = allCapas.find(c => c.id === capaId);
+                            return (
+                              <span key={capaId} className="px-2 py-0.5 rounded text-xs bg-slate-800 text-slate-300 border border-slate-700">
+                                {found ? `[${found.site}] ${found.description.slice(0, 30)}...` : capaId}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* PROGRESS BAR & ACTIONS */}
+                    <div className="w-full lg:w-72 flex flex-col justify-between gap-3 bg-slate-950/60 p-4 rounded-xl border border-slate-800">
+                      <div>
+                        <div className="flex items-center justify-between text-xs mb-1.5">
+                          <span className="text-slate-400 font-semibold">Progression</span>
+                          <span className="text-white font-black">{obj.valeurActuelle} / {obj.valeurCible} {obj.uniteCible} ({progress}%)</span>
+                        </div>
+                        <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
+                          <div
+                            className={`h-full transition-all duration-500 ${
+                              obj.statut === 'ATTEINT'
+                                ? 'bg-emerald-500'
+                                : obj.statut === 'NON_ATTEINT'
+                                ? 'bg-rose-500'
+                                : obj.statut === 'ABANDONNE'
+                                ? 'bg-slate-600'
+                                : 'bg-sky-500'
+                            }`}
+                            style={{ width: `${progress}%` }}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1">
+                          <span>Début: {obj.dateDebut}</span>
+                          <span>Màj: {obj.dateDerniereMaj || obj.createdAt.slice(0, 10)}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+                        <button
+                          onClick={() => handleOpenQuickUpdate(obj)}
+                          className="px-2.5 py-1 text-xs font-bold rounded-lg bg-sky-500/20 text-sky-400 hover:bg-sky-500/30 border border-sky-500/30 transition cursor-pointer"
+                          title="Mise à jour rapide de la valeur et statut"
+                        >
+                          Progression
+                        </button>
+                        <button
+                          onClick={() => handleOpenEdit(obj)}
+                          className="p-1 text-slate-400 hover:text-white transition cursor-pointer"
+                          title="Modifier"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(obj.id)}
+                          className="p-1 text-slate-400 hover:text-rose-400 transition cursor-pointer"
+                          title="Supprimer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* QUICK UPDATE PROGRESS MODAL */}
+      {quickTarget && (
+        <div className="fixed inset-0 z-[120] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div>
+                <h3 className="text-lg font-bold text-white">Mise à jour progression</h3>
+                <p className="text-xs text-slate-400">{quickTarget.intitule}</p>
+              </div>
+              <button
+                onClick={() => setQuickTarget(null)}
+                className="p-1 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleQuickSave} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-400 uppercase mb-1">
+                  Valeur Actuelle (Cible : {quickTarget.valeurCible} {quickTarget.uniteCible})
+                </label>
+                <input
+                  type="number"
+                  step="any"
+                  required
+                  value={quickValeur}
+                  onChange={(e) => setQuickValeur(Number(e.target.value))}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white font-bold text-lg focus:outline-none focus:border-sky-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-400 uppercase mb-1">Statut</label>
+                <select
+                  value={quickStatut}
+                  onChange={(e) => setQuickStatut(e.target.value as any)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white font-semibold focus:outline-none focus:border-sky-500"
+                >
+                  <option value="EN_COURS">EN COURS</option>
+                  <option value="ATTEINT">ATTEINT</option>
+                  <option value="NON_ATTEINT">NON ATTEINT</option>
+                  <option value="ABANDONNE">ABANDONNÉ</option>
+                </select>
+              </div>
+
+              <div className="pt-3 border-t border-slate-800 flex items-center justify-end space-x-3">
+                <button
+                  type="button"
+                  onClick={() => setQuickTarget(null)}
+                  className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-semibold cursor-pointer hover:bg-slate-700 text-sm"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm shadow-lg shadow-sky-950 cursor-pointer"
+                >
+                  Enregistrer
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* FULL CREATE / EDIT MODAL */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-[120] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-2xl w-full p-6 shadow-2xl my-8">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-5">
+              <div className="flex items-center space-x-3">
+                <div className="p-2 bg-sky-500/20 text-sky-400 rounded-xl">
+                  <Target className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold text-white">
+                    {editingObjectif ? 'Modifier l\'Objectif SSE' : 'Créer un Objectif SSE'}
+                  </h3>
+                  <p className="text-xs text-slate-400">Clause ISO 45001 - 6.2 Planification des objectifs mesurables</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsModalOpen(false)}
+                className="p-1.5 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4 text-sm">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Chantier / Site *</label>
+                  <select
+                    value={formSite}
+                    onChange={(e) => {
+                      const newSite = e.target.value as Site;
+                      setFormSite(newSite);
+                      // Filtrer les CAPA sélectionnés si le site change
+                      setFormPlanActionIds(prev => prev.filter(id => {
+                        const capa = allCapas.find(c => c.id === id);
+                        return capa && capa.site === newSite;
+                      }));
+                    }}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
+                  >
+                    <option value="SMI">SMI</option>
+                    <option value="OUMEJRANE">Oumejrane</option>
+                    <option value="KOUDIA">Koudia</option>
+                    <option value="OUANSIMI">Ouansimi</option>
+                    <option value="BOU-AZZER">Bou-Azzer</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Clause ISO liée</label>
+                  <input
+                    type="text"
+                    value={formClauseLiee}
+                    onChange={(e) => setFormClauseLiee(e.target.value)}
+                    placeholder="Ex: 6.2, 8.1, 7.2"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-400 font-semibold mb-1">Intitulé de l&apos;Objectif *</label>
+                <input
+                  type="text"
+                  required
+                  value={formIntitule}
+                  onChange={(e) => setFormIntitule(e.target.value)}
+                  placeholder="Ex: Réduire le taux de fréquence des accidents avec arrêt à zéro"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-400 font-semibold mb-1">Indicateur de mesure *</label>
+                <input
+                  type="text"
+                  required
+                  value={formIndicateur}
+                  onChange={(e) => setFormIndicateur(e.target.value)}
+                  placeholder="Ex: Taux de Fréquence TF, Nombre de sensibilisations, Taux de conformité VGP"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Valeur Cible *</label>
+                  <input
+                    type="number"
+                    step="any"
+                    required
+                    value={formValeurCible}
+                    onChange={(e) => setFormValeurCible(Number(e.target.value))}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Unité Cible *</label>
+                  <input
+                    type="text"
+                    required
+                    value={formUniteCible}
+                    onChange={(e) => setFormUniteCible(e.target.value)}
+                    placeholder="%, h, ppm, accidents"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Valeur Actuelle *</label>
+                  <input
+                    type="number"
+                    step="any"
+                    required
+                    value={formValeurActuelle}
+                    onChange={(e) => setFormValeurActuelle(Number(e.target.value))}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Date de début *</label>
+                  <input
+                    type="date"
+                    required
+                    value={formDateDebut}
+                    onChange={(e) => setFormDateDebut(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Date d&apos;échéance cible *</label>
+                  <input
+                    type="date"
+                    required
+                    value={formDateEcheance}
+                    onChange={(e) => setFormDateEcheance(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Responsable *</label>
+                  <input
+                    type="text"
+                    required
+                    value={formResponsable}
+                    onChange={(e) => setFormResponsable(e.target.value)}
+                    placeholder="Ex: Yahya O. (Directeur HSE)"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Statut *</label>
+                  <select
+                    value={formStatut}
+                    onChange={(e) => setFormStatut(e.target.value as any)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
+                  >
+                    <option value="EN_COURS">EN COURS</option>
+                    <option value="ATTEINT">ATTEINT</option>
+                    <option value="NON_ATTEINT">NON ATTEINT</option>
+                    <option value="ABANDONNE">ABANDONNÉ</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* SÉLECTION MULTIPLE DE PLANS D'ACTIONS CAPA (FILTRÉS STRICTEMENT PAR SITE) */}
+              <div>
+                <label className="block text-slate-400 font-semibold mb-1">
+                  Plans d&apos;action CAPA associés (Filtrés sur le site {formSite})
+                </label>
+                <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 max-h-36 overflow-y-auto space-y-2">
+                  {allCapas.filter(c => c.site === formSite).length === 0 ? (
+                    <div className="text-xs text-slate-500">Aucun plan d&apos;action CAPA disponible pour le site {formSite}.</div>
+                  ) : (
+                    allCapas.filter(c => c.site === formSite).map((capa) => {
+                      const isChecked = formPlanActionIds.includes(capa.id);
+                      return (
+                        <label key={capa.id} className="flex items-center space-x-2 text-xs text-slate-300 hover:text-white cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setFormPlanActionIds([...formPlanActionIds, capa.id]);
+                              } else {
+                                setFormPlanActionIds(formPlanActionIds.filter(id => id !== capa.id));
+                              }
+                            }}
+                            className="rounded bg-slate-900 border-slate-700 text-sky-500 focus:ring-0 cursor-pointer"
+                          />
+                          <span>[{capa.site}] {capa.description.slice(0, 55)}...</span>
+                        </label>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+
+              {/* FOOTER ACTIONS */}
+              <div className="pt-4 border-t border-slate-800 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 font-semibold cursor-pointer hover:bg-slate-700"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  className="px-6 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-sky-950 cursor-pointer"
+                >
+                  {editingObjectif ? 'Enregistrer les modifications' : 'Créer l\'objectif SSE'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 
 
