@@ -140,6 +140,30 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
 
   // ─── ISO 14001:2015 ─────────────────────────
   {
+    id: '14001-6.1.2',
+    norme: 'ISO_14001',
+    clause: '6.1.2',
+    titre: 'Identification des risques environnementaux',
+    description: 'Registre structuré des aspects et impacts environnementaux par site, avec évaluation initiale et résiduelle',
+    points: 15,
+    collection: 'registre_risques',
+    calcDescription: 'Ratio de risques environnementaux à jour (révision non dépassée) et couverture des risques critiques par un plan d\'action',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '14001-6.2',
+    norme: 'ISO_14001',
+    clause: '6.2',
+    titre: 'Objectifs environnementaux',
+    description: 'Objectifs environnementaux mesurables par site, avec suivi de progression et plans d\'action associés',
+    points: 15,
+    collection: 'objectifs_cibles',
+    calcDescription: 'Ratio d\'objectifs environnementaux actifs mis à jour récemment (3 mois) et taux d\'objectifs atteints ou en bonne voie',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
     id: '14001-6.1',
     norme: 'ISO_14001',
     clause: '6.1',
@@ -190,6 +214,30 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
   },
 
   // ─── ISO 9001:2015 ─────────────────────────
+  {
+    id: '9001-6.1',
+    norme: 'ISO_9001',
+    clause: '6.1',
+    titre: 'Identification des risques qualité',
+    description: 'Registre structuré des risques et opportunités qualité par site, avec évaluation initiale et résiduelle',
+    points: 15,
+    collection: 'registre_risques',
+    calcDescription: 'Ratio de risques qualité à jour (révision non dépassée) et couverture des risques critiques par un plan d\'action',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '9001-6.2',
+    norme: 'ISO_9001',
+    clause: '6.2',
+    titre: 'Objectifs qualité',
+    description: 'Objectifs qualité mesurables par site, avec suivi de progression et plans d\'action associés',
+    points: 15,
+    collection: 'objectifs_cibles',
+    calcDescription: 'Ratio d\'objectifs qualité actifs mis à jour récemment (3 mois) et taux d\'objectifs atteints ou en bonne voie',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
   {
     id: '9001-8.5',
     norme: 'ISO_9001',

@@ -23397,6 +23397,7 @@ function DirectionDashboard({ user }: { user: any }) {
 
 function RegistreRisquesModule() {
   const [filterSite, setFilterSite] = useState<Site | 'TOUS'>('TOUS');
+  const [filterType, setFilterType] = useState<'TOUS' | 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE'>('TOUS');
   const [risques, setRisques] = useState<RisqueRegistre[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -23404,6 +23405,7 @@ function RegistreRisquesModule() {
 
   // Form states
   const [formSite, setFormSite] = useState<Site>('SMI');
+  const [formTypeRisque, setFormTypeRisque] = useState<'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE'>('SECURITE');
   const [formCategorie, setFormCategorie] = useState<string>('Soutènement / Purge');
   const [formActivite, setFormActivite] = useState<string>('');
   const [formDanger, setFormDanger] = useState<string>('');
@@ -23429,11 +23431,14 @@ function RegistreRisquesModule() {
 
   const loadData = useCallback(() => {
     setLoading(true);
-    const data = db.getRegistreRisques(filterSite === 'TOUS' ? undefined : filterSite);
+    let data = db.getRegistreRisques(filterSite === 'TOUS' ? undefined : filterSite);
+    if (filterType !== 'TOUS') {
+      data = data.filter(r => (r.typeRisque || 'SECURITE') === filterType);
+    }
     data.sort((a, b) => (b.criticiteResiduelle ?? (b.probabiliteResiduelle * b.graviteResiduelle)) - (a.criticiteResiduelle ?? (a.probabiliteResiduelle * a.graviteResiduelle)));
     setRisques(data);
     setLoading(false);
-  }, [filterSite]);
+  }, [filterSite, filterType]);
 
   useEffect(() => {
     loadData();
@@ -23444,6 +23449,7 @@ function RegistreRisquesModule() {
   const resetForm = () => {
     setEditingRisque(null);
     setFormSite(filterSite === 'TOUS' ? 'SMI' : filterSite);
+    setFormTypeRisque(filterType !== 'TOUS' ? filterType : 'SECURITE');
     setFormCategorie('Soutènement / Purge');
     setFormActivite('');
     setFormDanger('');
@@ -23471,6 +23477,7 @@ function RegistreRisquesModule() {
   const handleOpenEdit = (r: RisqueRegistre) => {
     setEditingRisque(r);
     setFormSite(r.site);
+    setFormTypeRisque(r.typeRisque || 'SECURITE');
     setFormCategorie(r.categorie || 'Soutènement / Purge');
     setFormActivite(r.activiteConcernee || '');
     setFormDanger(r.dangerIdentifie || '');
@@ -23504,6 +23511,7 @@ function RegistreRisquesModule() {
 
     const payload = {
       site: formSite,
+      typeRisque: formTypeRisque,
       categorie: formCategorie,
       activiteConcernee: formActivite,
       dangerIdentifie: formDanger,
@@ -23558,6 +23566,29 @@ function RegistreRisquesModule() {
     );
   };
 
+  const getTypeRisqueBadge = (type?: 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE') => {
+    const t = type || 'SECURITE';
+    if (t === 'ENVIRONNEMENT') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+          ENVIRONNEMENT (14001)
+        </span>
+      );
+    }
+    if (t === 'QUALITE') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
+          QUALITÉ (9001)
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500/20 text-rose-300 border border-rose-500/40">
+        SÉCURITÉ (45001)
+      </span>
+    );
+  };
+
   const todayStr = new Date().toISOString().slice(0, 10);
 
   return (
@@ -23567,15 +23598,15 @@ function RegistreRisquesModule() {
         <div className="space-y-2 relative z-10">
           <div className="flex items-center gap-2">
             <span className="px-3 py-1 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30 text-[10px] font-black uppercase tracking-widest">
-              ISO 45001 · Clause 6.1.2
+              ISO 45001 (6.1.2) · ISO 14001 (6.1.2) · ISO 9001 (6.1)
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white flex items-center gap-3">
             <ShieldAlert className="w-8 h-8 text-rose-500" />
-            REGISTRE DES RISQUES PROFESSIONNELS
+            REGISTRE DES RISQUES & ASPECTS QHSE
           </h1>
           <p className="text-slate-400 text-xs sm:text-sm max-w-2xl">
-            Identification des dangers, évaluation des risques initiaux et résiduels, et suivi des mesures de maîtrise par chantier minier.
+            Identification des dangers, évaluation des risques et aspects environnementaux/qualité, et suivi des mesures de maîtrise par chantier minier.
           </p>
         </div>
 
@@ -23589,22 +23620,38 @@ function RegistreRisquesModule() {
       </div>
 
       {/* FILTRES ET STATISTIQUES RAPIDES */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900/80 p-4 rounded-2xl border border-slate-800">
-        <div className="flex items-center gap-3">
-          <Filter className="w-4 h-4 text-rose-400" />
-          <span className="text-xs font-bold uppercase text-slate-400">Filtrer par site :</span>
-          <select
-            value={filterSite}
-            onChange={(e) => setFilterSite(e.target.value as any)}
-            className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white font-semibold focus:outline-none focus:border-rose-500"
-          >
-            <option value="TOUS">Tous les sites HydroMines</option>
-            <option value="SMI">SMI</option>
-            <option value="OUMEJRANE">Oumejrane</option>
-            <option value="KOUDIA">Koudia</option>
-            <option value="OUANSIMI">Ouansimi</option>
-            <option value="BOU-AZZER">Bou-Azzer</option>
-          </select>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900/80 p-4 rounded-2xl border border-slate-800">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <Filter className="w-4 h-4 text-rose-400" />
+            <span className="text-xs font-bold uppercase text-slate-400">Site :</span>
+            <select
+              value={filterSite}
+              onChange={(e) => setFilterSite(e.target.value as any)}
+              className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white font-semibold focus:outline-none focus:border-rose-500"
+            >
+              <option value="TOUS">Tous les sites</option>
+              <option value="SMI">SMI</option>
+              <option value="OUMEJRANE">Oumejrane</option>
+              <option value="KOUDIA">Koudia</option>
+              <option value="OUANSIMI">Ouansimi</option>
+              <option value="BOU-AZZER">Bou-Azzer</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold uppercase text-slate-400">Type :</span>
+            <select
+              value={filterType}
+              onChange={(e) => setFilterType(e.target.value as any)}
+              className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white font-semibold focus:outline-none focus:border-rose-500"
+            >
+              <option value="TOUS">Tous types (QHSE)</option>
+              <option value="SECURITE">Sécurité (ISO 45001)</option>
+              <option value="ENVIRONNEMENT">Environnement (ISO 14001)</option>
+              <option value="QUALITE">Qualité (ISO 9001)</option>
+            </select>
+          </div>
         </div>
 
         <div className="flex items-center gap-4 text-xs font-semibold">
@@ -23644,7 +23691,7 @@ function RegistreRisquesModule() {
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-950 text-slate-400 font-bold uppercase tracking-wider text-[10px] border-b border-slate-800">
                 <tr>
-                  <th className="p-4">Site & Catégorie</th>
+                  <th className="p-4">Site, Type & Catégorie</th>
                   <th className="p-4">Danger & Activité</th>
                   <th className="p-4 text-center">Criticité Initiale</th>
                   <th className="p-4">Mesures de Maîtrise</th>
@@ -23663,9 +23710,12 @@ function RegistreRisquesModule() {
                   return (
                     <tr key={r.id} className="hover:bg-slate-800/40 transition-colors">
                       <td className="p-4 space-y-1 align-top">
-                        <span className="inline-block px-2 py-0.5 rounded bg-slate-800 text-[#D4AF37] font-black uppercase text-[10px]">
-                          {r.site}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="inline-block px-2 py-0.5 rounded bg-slate-800 text-[#D4AF37] font-black uppercase text-[10px]">
+                            {r.site}
+                          </span>
+                          {getTypeRisqueBadge(r.typeRisque)}
+                        </div>
                         <p className="font-bold text-white block">{r.categorie}</p>
                         {r.documentDirLie && (
                           <p className="text-[10px] text-slate-400 italic">DIR: {r.documentDirLie}</p>
@@ -23757,9 +23807,9 @@ function RegistreRisquesModule() {
                 <ShieldAlert className="w-6 h-6 text-rose-500" />
                 <div>
                   <h3 className="text-base font-black uppercase tracking-wider text-rose-400">
-                    {editingRisque ? 'Éditer le Risque du Registre' : 'Identifier un Nouveau Risque (Clause 6.1.2)'}
+                    {editingRisque ? 'Éditer le Risque / Aspect QHSE' : 'Identifier un Nouveau Risque / Aspect (ISO 45001 / 14001 / 9001)'}
                   </h3>
-                  <p className="text-xs text-slate-400">Évaluation matricielle des risques HydroMines</p>
+                  <p className="text-xs text-slate-400">Évaluation matricielle des risques et opportunités HydroMines</p>
                 </div>
               </div>
               <button
@@ -23771,8 +23821,8 @@ function RegistreRisquesModule() {
             </div>
 
             <form onSubmit={handleSubmit} className="p-6 space-y-6 overflow-y-auto flex-1 text-xs">
-              {/* Ligne 1: Site & Catégorie */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Ligne 1: Site, Type de Risque & Catégorie */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-slate-400 font-semibold mb-1">Site *</label>
                   <select
@@ -23789,13 +23839,26 @@ function RegistreRisquesModule() {
                 </div>
 
                 <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Type de risque *</label>
+                  <select
+                    value={formTypeRisque}
+                    onChange={(e) => setFormTypeRisque(e.target.value as any)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
+                  >
+                    <option value="SECURITE">Sécurité (ISO 45001)</option>
+                    <option value="ENVIRONNEMENT">Environnement (ISO 14001)</option>
+                    <option value="QUALITE">Qualité (ISO 9001)</option>
+                  </select>
+                </div>
+
+                <div>
                   <label className="block text-slate-400 font-semibold mb-1">Catégorie de risque *</label>
                   <input
                     type="text"
                     required
                     value={formCategorie}
                     onChange={(e) => setFormCategorie(e.target.value)}
-                    placeholder="Ex: Soutènement / Purge, Tir & Boutefeutage, Aérage..."
+                    placeholder="Ex: Soutènement / Purge, Rejets hydriques, Contrôle qualité..."
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
                   />
                 </div>
@@ -24022,10 +24085,11 @@ function RegistreRisquesModule() {
 }
 
 // ==========================================
-// MODULE: OBJECTIFS & CIBLES (ISO 45001 - CLAUSE 6.2)
+// MODULE: OBJECTIFS & CIBLES (ISO 45001 / 14001 / 9001 - CLAUSE 6.2)
 // ==========================================
 function ObjectifsCiblesModule() {
   const [filterSite, setFilterSite] = useState<string>('TOUS');
+  const [filterType, setFilterType] = useState<'TOUS' | 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE'>('TOUS');
   const [objectifs, setObjectifs] = useState<ObjectifCible[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingObjectif, setEditingObjectif] = useState<ObjectifCible | null>(null);
@@ -24037,6 +24101,7 @@ function ObjectifsCiblesModule() {
 
   // Form states
   const [formSite, setFormSite] = useState<Site>('SMI');
+  const [formTypeRisque, setFormTypeRisque] = useState<'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE'>('SECURITE');
   const [formIntitule, setFormIntitule] = useState('');
   const [formClauseLiee, setFormClauseLiee] = useState('6.2');
   const [formIndicateur, setFormIndicateur] = useState('');
@@ -24050,9 +24115,12 @@ function ObjectifsCiblesModule() {
   const [formStatut, setFormStatut] = useState<'EN_COURS' | 'ATTEINT' | 'NON_ATTEINT' | 'ABANDONNE'>('EN_COURS');
 
   const loadData = useCallback(() => {
-    const data = db.getObjectifsCibles(filterSite === 'TOUS' ? undefined : (filterSite as Site));
+    let data = db.getObjectifsCibles(filterSite === 'TOUS' ? undefined : (filterSite as Site));
+    if (filterType !== 'TOUS') {
+      data = data.filter(o => (o.typeRisque || 'SECURITE') === filterType);
+    }
     setObjectifs(data);
-  }, [filterSite]);
+  }, [filterSite, filterType]);
 
   useEffect(() => {
     loadData();
@@ -24068,6 +24136,7 @@ function ObjectifsCiblesModule() {
     setEditingObjectif(null);
     const initialSite: Site = filterSite === 'TOUS' ? (currentUser?.site !== 'TOUS' ? (currentUser?.site as Site) || 'SMI' : 'SMI') : (filterSite as Site);
     setFormSite(initialSite);
+    setFormTypeRisque(filterType !== 'TOUS' ? filterType : 'SECURITE');
     setFormIntitule('');
     setFormClauseLiee('6.2');
     setFormIndicateur('');
@@ -24087,6 +24156,7 @@ function ObjectifsCiblesModule() {
   const handleOpenEdit = (obj: ObjectifCible) => {
     setEditingObjectif(obj);
     setFormSite(obj.site === 'TOUS' ? 'SMI' : obj.site);
+    setFormTypeRisque(obj.typeRisque || 'SECURITE');
     setFormIntitule(obj.intitule);
     setFormClauseLiee(obj.clauseLiee || '6.2');
     setFormIndicateur(obj.indicateur);
@@ -24125,6 +24195,7 @@ function ObjectifsCiblesModule() {
     if (editingObjectif) {
       await db.updateObjectifCible(editingObjectif.id, {
         site: formSite,
+        typeRisque: formTypeRisque,
         intitule: formIntitule.trim(),
         clauseLiee: formClauseLiee.trim(),
         indicateur: formIndicateur.trim(),
@@ -24140,6 +24211,7 @@ function ObjectifsCiblesModule() {
     } else {
       await db.createObjectifCible({
         site: formSite,
+        typeRisque: formTypeRisque,
         intitule: formIntitule.trim(),
         clauseLiee: formClauseLiee.trim(),
         indicateur: formIndicateur.trim(),
@@ -24177,6 +24249,29 @@ function ObjectifsCiblesModule() {
     }
   };
 
+  const getTypeRisqueBadge = (type?: 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE') => {
+    const t = type || 'SECURITE';
+    if (t === 'ENVIRONNEMENT') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+          ENVIRONNEMENT (14001)
+        </span>
+      );
+    }
+    if (t === 'QUALITE') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
+          QUALITÉ (9001)
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500/20 text-rose-300 border border-rose-500/40">
+        SÉCURITÉ (45001)
+      </span>
+    );
+  };
+
   const calculateProgress = (actuelle: number, cible: number) => {
     if (cible === 0) return 0;
     const p = Math.round((actuelle / cible) * 100);
@@ -24209,8 +24304,8 @@ function ObjectifsCiblesModule() {
               <Target className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-2xl font-black text-white tracking-wide">Objectifs & Cibles SSE</h1>
-              <p className="text-xs text-slate-400">ISO 45001 Clause 6.2 — Planification des actions pour atteindre les objectifs SSE</p>
+              <h1 className="text-2xl font-black text-white tracking-wide">Objectifs & Cibles QHSE</h1>
+              <p className="text-xs text-slate-400">ISO 45001 / ISO 14001 / ISO 9001 Clause 6.2 — Planification des actions pour atteindre les objectifs QHSE</p>
             </div>
           </div>
         </div>
@@ -24229,12 +24324,23 @@ function ObjectifsCiblesModule() {
             <option value="BOU-AZZER">Bou-Azzer</option>
           </select>
 
+          <select
+            value={filterType}
+            onChange={(e) => setFilterType(e.target.value as any)}
+            className="bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-sm text-slate-200 font-semibold focus:outline-none focus:border-sky-500 cursor-pointer"
+          >
+            <option value="TOUS">Tous types (QHSE)</option>
+            <option value="SECURITE">Sécurité (ISO 45001)</option>
+            <option value="ENVIRONNEMENT">Environnement (ISO 14001)</option>
+            <option value="QUALITE">Qualité (ISO 9001)</option>
+          </select>
+
           <button
             onClick={handleOpenCreate}
             className="flex items-center space-x-2 bg-sky-600 hover:bg-sky-500 text-white px-4 py-2 rounded-xl font-bold text-sm shadow-lg shadow-sky-950 transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>Nouvel Objectif SSE</span>
+            <span>Nouvel Objectif QHSE</span>
           </button>
         </div>
       </div>
@@ -24269,8 +24375,8 @@ function ObjectifsCiblesModule() {
         {objectifs.length === 0 ? (
           <div className="p-12 text-center text-slate-400">
             <Target className="w-12 h-12 mx-auto mb-3 text-slate-600 opacity-60" />
-            <p className="text-base font-semibold text-slate-300">Aucun objectif SSE enregistré pour ce chantier.</p>
-            <p className="text-xs text-slate-500 mt-1">Cliquez sur &quot;Nouvel Objectif SSE&quot; pour définir une cible mesurable.</p>
+            <p className="text-base font-semibold text-slate-300">Aucun objectif QHSE enregistré pour ce filtre.</p>
+            <p className="text-xs text-slate-500 mt-1">Cliquez sur &quot;Nouvel Objectif QHSE&quot; pour définir une cible mesurable.</p>
           </div>
         ) : (
           <div className="divide-y divide-slate-800/60">
@@ -24287,6 +24393,7 @@ function ObjectifsCiblesModule() {
                         <span className="px-2.5 py-0.5 rounded-lg text-xs font-black bg-slate-800 text-slate-200 border border-slate-700">
                           {obj.site}
                         </span>
+                        {getTypeRisqueBadge(obj.typeRisque)}
                         <span className="text-xs font-semibold text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded">
                           Clause {obj.clauseLiee || '6.2'}
                         </span>
@@ -24469,9 +24576,9 @@ function ObjectifsCiblesModule() {
                 </div>
                 <div>
                   <h3 className="text-xl font-bold text-white">
-                    {editingObjectif ? 'Modifier l\'Objectif SSE' : 'Créer un Objectif SSE'}
+                    {editingObjectif ? 'Modifier l\'Objectif QHSE' : 'Créer un Objectif QHSE'}
                   </h3>
-                  <p className="text-xs text-slate-400">Clause ISO 45001 - 6.2 Planification des objectifs mesurables</p>
+                  <p className="text-xs text-slate-400">Clause ISO 45001 / ISO 14001 / ISO 9001 - 6.2 Planification des objectifs mesurables</p>
                 </div>
               </div>
               <button
@@ -24483,7 +24590,7 @@ function ObjectifsCiblesModule() {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4 text-sm">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-slate-400 font-semibold mb-1">Chantier / Site *</label>
                   <select
@@ -24504,6 +24611,19 @@ function ObjectifsCiblesModule() {
                     <option value="KOUDIA">Koudia</option>
                     <option value="OUANSIMI">Ouansimi</option>
                     <option value="BOU-AZZER">Bou-Azzer</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Type d&apos;objectif *</label>
+                  <select
+                    value={formTypeRisque}
+                    onChange={(e) => setFormTypeRisque(e.target.value as any)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
+                  >
+                    <option value="SECURITE">Sécurité (ISO 45001)</option>
+                    <option value="ENVIRONNEMENT">Environnement (ISO 14001)</option>
+                    <option value="QUALITE">Qualité (ISO 9001)</option>
                   </select>
                 </div>
 

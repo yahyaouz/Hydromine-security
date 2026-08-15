@@ -2276,8 +2276,8 @@ class DB {
           ? [`${nb} quasi-accident(s) signalé(s) — culture de signalement active`] 
           : ["Aucun quasi-accident signalé ce mois — vérifier la culture terrain"];
       } else if (clause.id === '45001-6.1.2') {
-        const todayStr = new Date().toISOString().slice(0, 10);
-        const allRisks = this.getRegistreRisques(site === 'TOUS' ? undefined : site);
+        const todayStr = `${mois}-28`;
+        const allRisks = this.getRegistreRisques(site === 'TOUS' ? undefined : site).filter(r => r.typeRisque === 'SECURITE' || !r.typeRisque);
         const activeRisks = allRisks.filter(r => r.statut === 'ACTIF' || r.statut === 'MAITRISE');
 
         if (activeRisks.length === 0) {
@@ -2303,18 +2303,18 @@ class DB {
           const nbCritiqueNonCouverts = criticalRisks.filter(r => !r.planActionId || !r.planActionId.trim()).length;
 
           preuves = [
-            `${activeRisks.length} risque(s) enregistré(s)`,
+            `${activeRisks.length} risque(s) de sécurité enregistré(s)`,
             `${nbRetard} risque(s) en retard de révision`,
             `${nbCritiqueNonCouverts} risque(s) résiduel(s) critique(s) non couvert(s)`
           ];
         }
       } else if (clause.id === '45001-6.2') {
-        const today = new Date();
+        const today = new Date(`${mois}-28T23:59:59`);
         const threeMonthsAgo = new Date(today);
         threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
         const threeMonthsAgoStr = threeMonthsAgo.toISOString().slice(0, 10);
 
-        const allObjectifs = this.getObjectifsCibles(site === 'TOUS' ? undefined : site);
+        const allObjectifs = this.getObjectifsCibles(site === 'TOUS' ? undefined : site).filter(o => o.typeRisque === 'SECURITE' || !o.typeRisque);
 
         if (allObjectifs.length === 0) {
           scoreObtenu = 0;
@@ -2435,7 +2435,88 @@ class DB {
       let detail = '';
       let preuves: string[] = [];
 
-      if (clause.id === '14001-6.1') {
+      if (clause.id === '14001-6.1.2') {
+        const todayStr = `${mois}-28`;
+        const allRisks = this.getRegistreRisques(site === 'TOUS' ? undefined : site).filter(r => r.typeRisque === 'ENVIRONNEMENT');
+        const activeRisks = allRisks.filter(r => r.statut === 'ACTIF' || r.statut === 'MAITRISE');
+
+        if (activeRisks.length === 0) {
+          scoreObtenu = 0;
+          detail = "Aucun risque environnemental enregistré pour ce site — registre des aspects env. absent (non-conformité clause 6.1.2)";
+          preuves = ["0 aspect/risque environnemental enregistré — obligation non satisfaite"];
+        } else {
+          const aJour = activeRisks.filter(r => r.dateProchaineRevision && r.dateProchaineRevision >= todayStr);
+          const ratioA = aJour.length / activeRisks.length;
+
+          const criticalRisks = activeRisks.filter(r => (r.criticiteResiduelle ?? (r.probabiliteResiduelle * r.graviteResiduelle)) >= 9);
+          let ratioB = 1;
+          if (criticalRisks.length > 0) {
+            const couverts = criticalRisks.filter(r => Boolean(r.planActionId && r.planActionId.trim()));
+            ratioB = couverts.length / criticalRisks.length;
+          }
+
+          const combinedRatio = (ratioA + ratioB) / 2;
+          scoreObtenu = Math.round(combinedRatio * clause.points * 10) / 10;
+          detail = `${Math.round(ratioA * 100)}% des risques env. à jour, ${Math.round(ratioB * 100)}% des risques résiduels critiques couverts par un plan d'action`;
+
+          const nbRetard = activeRisks.filter(r => !r.dateProchaineRevision || r.dateProchaineRevision < todayStr).length;
+          const nbCritiqueNonCouverts = criticalRisks.filter(r => !r.planActionId || !r.planActionId.trim()).length;
+
+          preuves = [
+            `${activeRisks.length} aspect(s)/risque(s) environnemental(aux) enregistré(s)`,
+            `${nbRetard} risque(s) en retard de révision`,
+            `${nbCritiqueNonCouverts} risque(s) résiduel(s) critique(s) non couvert(s)`
+          ];
+        }
+      } else if (clause.id === '14001-6.2') {
+        const today = new Date(`${mois}-28T23:59:59`);
+        const threeMonthsAgo = new Date(today);
+        threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
+        const threeMonthsAgoStr = threeMonthsAgo.toISOString().slice(0, 10);
+
+        const allObjectifs = this.getObjectifsCibles(site === 'TOUS' ? undefined : site).filter(o => o.typeRisque === 'ENVIRONNEMENT');
+
+        if (allObjectifs.length === 0) {
+          scoreObtenu = 0;
+          detail = "Aucun objectif environnemental défini pour ce site — non-conformité (clause 6.2)";
+          preuves = ["0 objectif environnemental enregistré pour ce site"];
+        } else {
+          // Composante A : Vivacité (mises à jour récentes dans les 3 derniers mois)
+          const enCoursList = allObjectifs.filter(o => o.statut === 'EN_COURS');
+          let ratioA = 1;
+          let nbEnRetardMaj = 0;
+          if (enCoursList.length > 0) {
+            const aJourList = enCoursList.filter(o => {
+              const dateRef = (o.dateDerniereMaj || o.createdAt || '').slice(0, 10);
+              return Boolean(dateRef && dateRef >= threeMonthsAgoStr);
+            });
+            ratioA = aJourList.length / enCoursList.length;
+            nbEnRetardMaj = enCoursList.length - aJourList.length;
+          }
+
+          // Composante B : Atteinte des objectifs
+          const atteintsList = allObjectifs.filter(o => o.statut === 'ATTEINT');
+          const nonAtteintsList = allObjectifs.filter(o => o.statut === 'NON_ATTEINT');
+          const abandonnesList = allObjectifs.filter(o => o.statut === 'ABANDONNE');
+          const statusFinalTotal = atteintsList.length + nonAtteintsList.length + abandonnesList.length;
+
+          let ratioB = 1;
+          if (statusFinalTotal > 0) {
+            ratioB = atteintsList.length / statusFinalTotal;
+          }
+
+          const combinedRatio = (ratioA + ratioB) / 2;
+          scoreObtenu = Math.round(combinedRatio * clause.points * 10) / 10;
+          detail = `${Math.round(ratioA * 100)}% des objectifs env. en cours suivis récemment (<3 mois), ${statusFinalTotal > 0 ? `${Math.round(ratioB * 100)}% des objectifs clôturés atteints` : "100% des objectifs en cours sans échec"}`;
+
+          preuves = [
+            `${allObjectifs.length} objectif(s) environnemental(aux) au total`,
+            `${enCoursList.length} en cours (${nbEnRetardMaj} en retard de mise à jour > 3 mois)`,
+            `${atteintsList.length} atteint(s)`,
+            `${nonAtteintsList.length} non atteint(s) / ${abandonnesList.length} abandonné(s)`
+          ];
+        }
+      } else if (clause.id === '14001-6.1') {
         // Relevés environnementaux (min 2 par site)
         const target = 2 * numSites;
         const items = this.getEnvMonitoring().filter(m => {
@@ -2588,7 +2669,88 @@ class DB {
       let detail = '';
       let preuves: string[] = [];
 
-      if (clause.id === '9001-8.5') {
+      if (clause.id === '9001-6.1') {
+        const todayStr = `${mois}-28`;
+        const allRisks = this.getRegistreRisques(site === 'TOUS' ? undefined : site).filter(r => r.typeRisque === 'QUALITE');
+        const activeRisks = allRisks.filter(r => r.statut === 'ACTIF' || r.statut === 'MAITRISE');
+
+        if (activeRisks.length === 0) {
+          scoreObtenu = 0;
+          detail = "Aucun risque qualité enregistré pour ce site — registre des risques qualité absent (non-conformité clause 6.1)";
+          preuves = ["0 risque qualité enregistré — obligation d'analyse des risques non satisfaite"];
+        } else {
+          const aJour = activeRisks.filter(r => r.dateProchaineRevision && r.dateProchaineRevision >= todayStr);
+          const ratioA = aJour.length / activeRisks.length;
+
+          const criticalRisks = activeRisks.filter(r => (r.criticiteResiduelle ?? (r.probabiliteResiduelle * r.graviteResiduelle)) >= 9);
+          let ratioB = 1;
+          if (criticalRisks.length > 0) {
+            const couverts = criticalRisks.filter(r => Boolean(r.planActionId && r.planActionId.trim()));
+            ratioB = couverts.length / criticalRisks.length;
+          }
+
+          const combinedRatio = (ratioA + ratioB) / 2;
+          scoreObtenu = Math.round(combinedRatio * clause.points * 10) / 10;
+          detail = `${Math.round(ratioA * 100)}% des risques qualité à jour, ${Math.round(ratioB * 100)}% des risques résiduels critiques couverts par un plan d'action`;
+
+          const nbRetard = activeRisks.filter(r => !r.dateProchaineRevision || r.dateProchaineRevision < todayStr).length;
+          const nbCritiqueNonCouverts = criticalRisks.filter(r => !r.planActionId || !r.planActionId.trim()).length;
+
+          preuves = [
+            `${activeRisks.length} risque(s) qualité enregistré(s)`,
+            `${nbRetard} risque(s) en retard de révision`,
+            `${nbCritiqueNonCouverts} risque(s) résiduel(s) critique(s) non couvert(s)`
+          ];
+        }
+      } else if (clause.id === '9001-6.2') {
+        const today = new Date(`${mois}-28T23:59:59`);
+        const threeMonthsAgo = new Date(today);
+        threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
+        const threeMonthsAgoStr = threeMonthsAgo.toISOString().slice(0, 10);
+
+        const allObjectifs = this.getObjectifsCibles(site === 'TOUS' ? undefined : site).filter(o => o.typeRisque === 'QUALITE');
+
+        if (allObjectifs.length === 0) {
+          scoreObtenu = 0;
+          detail = "Aucun objectif qualité défini pour ce site — non-conformité (clause 6.2)";
+          preuves = ["0 objectif qualité enregistré pour ce site"];
+        } else {
+          // Composante A : Vivacité (mises à jour récentes dans les 3 derniers mois)
+          const enCoursList = allObjectifs.filter(o => o.statut === 'EN_COURS');
+          let ratioA = 1;
+          let nbEnRetardMaj = 0;
+          if (enCoursList.length > 0) {
+            const aJourList = enCoursList.filter(o => {
+              const dateRef = (o.dateDerniereMaj || o.createdAt || '').slice(0, 10);
+              return Boolean(dateRef && dateRef >= threeMonthsAgoStr);
+            });
+            ratioA = aJourList.length / enCoursList.length;
+            nbEnRetardMaj = enCoursList.length - aJourList.length;
+          }
+
+          // Composante B : Atteinte des objectifs
+          const atteintsList = allObjectifs.filter(o => o.statut === 'ATTEINT');
+          const nonAtteintsList = allObjectifs.filter(o => o.statut === 'NON_ATTEINT');
+          const abandonnesList = allObjectifs.filter(o => o.statut === 'ABANDONNE');
+          const statusFinalTotal = atteintsList.length + nonAtteintsList.length + abandonnesList.length;
+
+          let ratioB = 1;
+          if (statusFinalTotal > 0) {
+            ratioB = atteintsList.length / statusFinalTotal;
+          }
+
+          const combinedRatio = (ratioA + ratioB) / 2;
+          scoreObtenu = Math.round(combinedRatio * clause.points * 10) / 10;
+          detail = `${Math.round(ratioA * 100)}% des objectifs qualité en cours suivis récemment (<3 mois), ${statusFinalTotal > 0 ? `${Math.round(ratioB * 100)}% des objectifs clôturés atteints` : "100% des objectifs en cours sans échec"}`;
+
+          preuves = [
+            `${allObjectifs.length} objectif(s) qualité au total`,
+            `${enCoursList.length} en cours (${nbEnRetardMaj} en retard de mise à jour > 3 mois)`,
+            `${atteintsList.length} atteint(s)`,
+            `${nonAtteintsList.length} non atteint(s) / ${abandonnesList.length} abandonné(s)`
+          ];
+        }
+      } else if (clause.id === '9001-8.5') {
         // Maîtrise de la production / Score des audits
         const items = this.getAudits().filter(a => {
           const matchSite = !a.deleted && (isAllSites || a.site === site);

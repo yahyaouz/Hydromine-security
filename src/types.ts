@@ -612,6 +612,7 @@ export type NiveauGravite = 1 | 2 | 3 | 4;
 export interface RisqueRegistre {
   id: string;
   site: Site;
+  typeRisque: 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE';
   categorie: string;
   activiteConcernee: string;
   dangerIdentifie: string;
@@ -636,6 +637,7 @@ export interface RisqueRegistre {
 export interface ObjectifCible {
   id: string;
   site: Site | 'TOUS';
+  typeRisque: 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE';
   intitule: string;
   clauseLiee: string;
   indicateur: string;
