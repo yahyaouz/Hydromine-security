@@ -271,6 +271,19 @@
         "responsable": { "type": "string" },
         "statut": { "type": "string", "enum": ["PLANIFIEE", "REALISEE", "CLOTUREE"] }
       }
+    },
+    "RisqueRegistre": {
+      "title": "RisqueRegistre",
+      "description": "ISO Clause 6.1.2 Risk Register record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "site": { "type": "string" },
+        "dangerIdentifie": { "type": "string" },
+        "criticiteInitiale": { "type": "number" },
+        "criticiteResiduelle": { "type": "number" },
+        "statut": { "type": "string", "enum": ["ACTIF", "MAITRISE", "OBSOLETE"] }
+      }
     }
   },
   "firestore": {
@@ -294,6 +307,7 @@
     "/messages_reponses/{id}": { "schema": "MessageReponse", "description": "User message responses to administration" },
     "/dialogues/{id}": { "schema": "Dialogue", "description": "Safety dialogues" },
     "/iso_scores/{id}": { "schema": "IsoScore", "description": "ISO score history" },
-    "/revues_direction/{id}": { "schema": "RevueDirection", "description": "ISO Clause 9.3 Management Reviews" }
+    "/revues_direction/{id}": { "schema": "RevueDirection", "description": "ISO Clause 9.3 Management Reviews" },
+    "/registre_risques/{id}": { "schema": "RisqueRegistre", "description": "ISO Clause 6.1.2 Risk Register" }
   }
 }

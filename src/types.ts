@@ -605,3 +605,30 @@ export interface RevueDirection {
   createdAt: string;
   synced?: boolean;
 }
+
+export type NiveauProbabilite = 1 | 2 | 3 | 4;
+export type NiveauGravite = 1 | 2 | 3 | 4;
+
+export interface RisqueRegistre {
+  id: string;
+  site: Site;
+  categorie: string;
+  activiteConcernee: string;
+  dangerIdentifie: string;
+  consequencePotentielle: string;
+  probabiliteInitiale: NiveauProbabilite;
+  graviteInitiale: NiveauGravite;
+  criticiteInitiale: number;
+  mesuresMaitrise: string[];
+  planActionId?: string;
+  probabiliteResiduelle: NiveauProbabilite;
+  graviteResiduelle: NiveauGravite;
+  criticiteResiduelle: number;
+  responsable: string;
+  dateEvaluation: string;
+  dateProchaineRevision: string;
+  statut: 'ACTIF' | 'MAITRISE' | 'OBSOLETE';
+  documentDirLie?: string;
+  createdAt: string;
+  synced?: boolean;
+}

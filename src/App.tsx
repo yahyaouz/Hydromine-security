@@ -158,6 +158,9 @@ import {
   EnrichedSafetyTheme,
   SafetyQuizQuestion,
   Witness,
+  RisqueRegistre,
+  NiveauProbabilite,
+  NiveauGravite,
   VLEP,
   SiteConfig,
   ChecklistItemConfig,
@@ -1191,6 +1194,15 @@ export default function App() {
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
+          <SidebarNavItem
+            active={activeTab === "risks"}
+            icon={<ShieldAlert />}
+            label="Registre des Risques"
+            onClick={() => setActiveTab("risks")}
+            iconColor="text-rose-500"
+            teslaMode={teslaMode}
+            sidebarOpen={sidebarOpen}
+          />
           {isSuperAdmin && (
             <SidebarNavItem
               active={activeTab === "settings"}
@@ -1680,6 +1692,7 @@ export default function App() {
             {activeTab === "safety-culture" && <SafetyCultureModule />}
             {activeTab === "iso" && <CertificationIsoModule onNavigate={(tab) => setActiveTab(tab)} teslaMode={teslaMode} />}
             {activeTab === "documents" && <DocumentsModule />}
+            {activeTab === "risks" && <RegistreRisquesModule />}
             {activeTab === "direction" && isDirectionAllowed && <DirectionDashboard user={user} />}
 
           </AnimatePresence>
@@ -23369,4 +23382,631 @@ function DirectionDashboard({ user }: { user: any }) {
     </div>
   );
 }
+
+function RegistreRisquesModule() {
+  const [filterSite, setFilterSite] = useState<Site | 'TOUS'>('TOUS');
+  const [risques, setRisques] = useState<RisqueRegistre[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingRisque, setEditingRisque] = useState<RisqueRegistre | null>(null);
+
+  // Form states
+  const [formSite, setFormSite] = useState<Site>('SMI');
+  const [formCategorie, setFormCategorie] = useState<string>('Soutènement / Purge');
+  const [formActivite, setFormActivite] = useState<string>('');
+  const [formDanger, setFormDanger] = useState<string>('');
+  const [formConsequence, setFormConsequence] = useState<string>('');
+  const [formProbaInit, setFormProbaInit] = useState<NiveauProbabilite>(3);
+  const [formGravInit, setFormGravInit] = useState<NiveauGravite>(3);
+  const [formMesuresText, setFormMesuresText] = useState<string>('');
+  const [formPlanActionId, setFormPlanActionId] = useState<string>('');
+  const [formProbaRes, setFormProbaRes] = useState<NiveauProbabilite>(2);
+  const [formGravRes, setFormGravRes] = useState<NiveauGravite>(2);
+  const [formResponsable, setFormResponsable] = useState<string>('');
+  const [formDateEval, setFormDateEval] = useState<string>(new Date().toISOString().slice(0, 10));
+  const [formDateRevision, setFormDateRevision] = useState<string>(() => {
+    const d = new Date();
+    d.setFullYear(d.getFullYear() + 1);
+    return d.toISOString().slice(0, 10);
+  });
+  const [formStatut, setFormStatut] = useState<'ACTIF' | 'MAITRISE' | 'OBSOLETE'>('ACTIF');
+  const [formDocumentDir, setFormDocumentDir] = useState<string>('');
+
+  const currentUser = db.getCurrentUser();
+  const isAdmin = !!(currentUser && (currentUser.role === 'ADMIN_HSE' || (currentUser as any).actualRole === 'SUPER_ADMIN' || (currentUser as any).actualRole === 'ADMIN' || (currentUser as any).role === 'SUPER_ADMIN'));
+
+  const loadData = useCallback(() => {
+    setLoading(true);
+    const data = db.getRegistreRisques(filterSite === 'TOUS' ? undefined : filterSite);
+    data.sort((a, b) => (b.criticiteResiduelle ?? (b.probabiliteResiduelle * b.graviteResiduelle)) - (a.criticiteResiduelle ?? (a.probabiliteResiduelle * a.graviteResiduelle)));
+    setRisques(data);
+    setLoading(false);
+  }, [filterSite]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const allCapas = db.getPlanActions();
+
+  const resetForm = () => {
+    setEditingRisque(null);
+    setFormSite(filterSite === 'TOUS' ? 'SMI' : filterSite);
+    setFormCategorie('Soutènement / Purge');
+    setFormActivite('');
+    setFormDanger('');
+    setFormConsequence('');
+    setFormProbaInit(3);
+    setFormGravInit(3);
+    setFormMesuresText('');
+    setFormPlanActionId('');
+    setFormProbaRes(2);
+    setFormGravRes(2);
+    setFormResponsable(currentUser?.name || 'Agent HSE');
+    setFormDateEval(new Date().toISOString().slice(0, 10));
+    const d = new Date();
+    d.setFullYear(d.getFullYear() + 1);
+    setFormDateRevision(d.toISOString().slice(0, 10));
+    setFormStatut('ACTIF');
+    setFormDocumentDir('');
+  };
+
+  const handleOpenNew = () => {
+    resetForm();
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEdit = (r: RisqueRegistre) => {
+    setEditingRisque(r);
+    setFormSite(r.site);
+    setFormCategorie(r.categorie || 'Soutènement / Purge');
+    setFormActivite(r.activiteConcernee || '');
+    setFormDanger(r.dangerIdentifie || '');
+    setFormConsequence(r.consequencePotentielle || '');
+    setFormProbaInit(r.probabiliteInitiale || 3);
+    setFormGravInit(r.graviteInitiale || 3);
+    setFormMesuresText(Array.isArray(r.mesuresMaitrise) ? r.mesuresMaitrise.join('\n') : (r.mesuresMaitrise || ''));
+    setFormPlanActionId(r.planActionId || '');
+    setFormProbaRes(r.probabiliteResiduelle || 2);
+    setFormGravRes(r.graviteResiduelle || 2);
+    setFormResponsable(r.responsable || '');
+    setFormDateEval(r.dateEvaluation || new Date().toISOString().slice(0, 10));
+    setFormDateRevision(r.dateProchaineRevision || '');
+    setFormStatut(r.statut || 'ACTIF');
+    setFormDocumentDir(r.documentDirLie || '');
+    setIsModalOpen(true);
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!window.confirm("Êtes-vous sûr de vouloir supprimer ce risque du registre ?")) return;
+    await db.deleteRisqueRegistre(id);
+    loadData();
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const mesuresArray = formMesuresText
+      .split('\n')
+      .map(s => s.trim())
+      .filter(Boolean);
+
+    const payload = {
+      site: formSite,
+      categorie: formCategorie,
+      activiteConcernee: formActivite,
+      dangerIdentifie: formDanger,
+      consequencePotentielle: formConsequence,
+      probabiliteInitiale: Number(formProbaInit) as NiveauProbabilite,
+      graviteInitiale: Number(formGravInit) as NiveauGravite,
+      mesuresMaitrise: mesuresArray,
+      planActionId: formPlanActionId || undefined,
+      probabiliteResiduelle: Number(formProbaRes) as NiveauProbabilite,
+      graviteResiduelle: Number(formGravRes) as NiveauGravite,
+      responsable: formResponsable,
+      dateEvaluation: formDateEval,
+      dateProchaineRevision: formDateRevision,
+      statut: formStatut,
+      documentDirLie: formDocumentDir || undefined
+    };
+
+    if (editingRisque) {
+      await db.updateRisqueRegistre(editingRisque.id, payload);
+    } else {
+      await db.createRisqueRegistre(payload);
+    }
+    setIsModalOpen(false);
+    loadData();
+  };
+
+  const liveCritInit = Number(formProbaInit) * Number(formGravInit);
+  const liveCritRes = Number(formProbaRes) * Number(formGravRes);
+
+  const getCriticiteBadge = (crit: number) => {
+    if (crit >= 9) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-rose-500/20 text-rose-400 border border-rose-500/40">
+          <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+          CRITIQUE ({crit})
+        </span>
+      );
+    }
+    if (crit >= 5) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-amber-500/20 text-amber-400 border border-amber-500/40">
+          <span className="w-2 h-2 rounded-full bg-amber-500" />
+          MOYEN ({crit})
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">
+        <span className="w-2 h-2 rounded-full bg-emerald-500" />
+        FAIBLE ({crit})
+      </span>
+    );
+  };
+
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  return (
+    <div className="space-y-6 pb-12 text-slate-100">
+      {/* HEADER BANNER */}
+      <div className="p-6 sm:p-8 rounded-[2.5rem] bg-gradient-to-r from-slate-900 via-slate-900 to-rose-950/40 border border-rose-500/30 shadow-2xl relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="space-y-2 relative z-10">
+          <div className="flex items-center gap-2">
+            <span className="px-3 py-1 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30 text-[10px] font-black uppercase tracking-widest">
+              ISO 45001 · Clause 6.1.2
+            </span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white flex items-center gap-3">
+            <ShieldAlert className="w-8 h-8 text-rose-500" />
+            REGISTRE DES RISQUES PROFESSIONNELS
+          </h1>
+          <p className="text-slate-400 text-xs sm:text-sm max-w-2xl">
+            Identification des dangers, évaluation des risques initiaux et résiduels, et suivi des mesures de maîtrise par chantier minier.
+          </p>
+        </div>
+
+        <button
+          onClick={handleOpenNew}
+          className="flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-rose-900/30 transition-all cursor-pointer self-start md:self-auto shrink-0"
+        >
+          <Plus className="w-4 h-4" />
+          Nouveau Risque Identifié
+        </button>
+      </div>
+
+      {/* FILTRES ET STATISTIQUES RAPIDES */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900/80 p-4 rounded-2xl border border-slate-800">
+        <div className="flex items-center gap-3">
+          <Filter className="w-4 h-4 text-rose-400" />
+          <span className="text-xs font-bold uppercase text-slate-400">Filtrer par site :</span>
+          <select
+            value={filterSite}
+            onChange={(e) => setFilterSite(e.target.value as any)}
+            className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white font-semibold focus:outline-none focus:border-rose-500"
+          >
+            <option value="TOUS">Tous les sites HydroMines</option>
+            <option value="SMI">SMI</option>
+            <option value="OUMEJRANE">Oumejrane</option>
+            <option value="KOUDIA">Koudia</option>
+            <option value="OUANSIMI">Ouansimi</option>
+            <option value="BOU-AZZER">Bou-Azzer</option>
+          </select>
+        </div>
+
+        <div className="flex items-center gap-4 text-xs font-semibold">
+          <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-950 border border-slate-800">
+            <span className="text-slate-400">Total :</span>
+            <strong className="text-white font-mono">{risques.length}</strong>
+          </div>
+          <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-rose-950/40 border border-rose-800/50">
+            <span className="text-rose-400">Critiques (≥ 9) :</span>
+            <strong className="text-rose-300 font-mono">
+              {risques.filter(r => (r.criticiteResiduelle ?? (r.probabiliteResiduelle * r.graviteResiduelle)) >= 9).length}
+            </strong>
+          </div>
+        </div>
+      </div>
+
+      {/* TABLEAU DES RISQUES */}
+      {loading ? (
+        <div className="p-12 text-center text-slate-500 bg-slate-900/40 rounded-3xl border border-slate-800 animate-pulse">
+          Chargement du registre des risques...
+        </div>
+      ) : risques.length === 0 ? (
+        <div className="p-12 text-center bg-slate-900/40 rounded-3xl border border-slate-800 space-y-3">
+          <ShieldAlert className="w-12 h-12 text-slate-600 mx-auto" />
+          <p className="text-slate-400 text-sm font-semibold">Aucun risque enregistré pour ce filtre.</p>
+          <button
+            onClick={handleOpenNew}
+            className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-500 transition-all cursor-pointer inline-flex items-center gap-1.5"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Ajouter un premier risque
+          </button>
+        </div>
+      ) : (
+        <div className="bg-slate-900/80 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-950 text-slate-400 font-bold uppercase tracking-wider text-[10px] border-b border-slate-800">
+                <tr>
+                  <th className="p-4">Site & Catégorie</th>
+                  <th className="p-4">Danger & Activité</th>
+                  <th className="p-4 text-center">Criticité Initiale</th>
+                  <th className="p-4">Mesures de Maîtrise</th>
+                  <th className="p-4 text-center">Criticité Résiduelle</th>
+                  <th className="p-4">Responsable & Échéance</th>
+                  <th className="p-4 text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/60">
+                {risques.map((r) => {
+                  const critInit = r.criticiteInitiale ?? (r.probabiliteInitiale * r.graviteInitiale);
+                  const critRes = r.criticiteResiduelle ?? (r.probabiliteResiduelle * r.graviteResiduelle);
+                  const isRetard = r.dateProchaineRevision && r.dateProchaineRevision < todayStr;
+                  const capa = r.planActionId ? allCapas.find(p => p.id === r.planActionId) : null;
+
+                  return (
+                    <tr key={r.id} className="hover:bg-slate-800/40 transition-colors">
+                      <td className="p-4 space-y-1 align-top">
+                        <span className="inline-block px-2 py-0.5 rounded bg-slate-800 text-[#D4AF37] font-black uppercase text-[10px]">
+                          {r.site}
+                        </span>
+                        <p className="font-bold text-white block">{r.categorie}</p>
+                        {r.documentDirLie && (
+                          <p className="text-[10px] text-slate-400 italic">DIR: {r.documentDirLie}</p>
+                        )}
+                      </td>
+
+                      <td className="p-4 space-y-1 align-top max-w-xs">
+                        <p className="font-bold text-rose-300 text-sm">{r.dangerIdentifie}</p>
+                        <p className="text-slate-400 text-[11px]"><strong className="text-slate-300">Activité :</strong> {r.activiteConcernee}</p>
+                        <p className="text-slate-500 text-[10px]"><strong className="text-slate-400">Conséquence :</strong> {r.consequencePotentielle}</p>
+                      </td>
+
+                      <td className="p-4 text-center align-top whitespace-nowrap">
+                        <div className="space-y-1">
+                          <span className="text-slate-400 font-mono text-[11px]">{r.probabiliteInitiale} × {r.graviteInitiale} =</span>
+                          <div>{getCriticiteBadge(critInit)}</div>
+                        </div>
+                      </td>
+
+                      <td className="p-4 align-top max-w-xs space-y-2">
+                        {Array.isArray(r.mesuresMaitrise) && r.mesuresMaitrise.length > 0 ? (
+                          <ul className="list-disc list-inside space-y-0.5 text-slate-300 text-[11px]">
+                            {r.mesuresMaitrise.map((m, idx) => (
+                              <li key={idx} className="truncate">{m}</li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <span className="text-slate-500 italic">Aucune mesure spécifiée</span>
+                        )}
+
+                        {capa && (
+                          <div className="p-2 rounded-xl bg-amber-950/30 border border-amber-800/40 text-[10px] space-y-0.5">
+                            <span className="text-amber-400 font-bold block">CAPA Lié :</span>
+                            <p className="text-slate-300 truncate">{capa.description}</p>
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="p-4 text-center align-top whitespace-nowrap">
+                        <div className="space-y-1">
+                          <span className="text-slate-400 font-mono text-[11px]">{r.probabiliteResiduelle} × {r.graviteResiduelle} =</span>
+                          <div>{getCriticiteBadge(critRes)}</div>
+                        </div>
+                      </td>
+
+                      <td className="p-4 align-top space-y-1 whitespace-nowrap">
+                        <p className="text-white font-semibold">{r.responsable}</p>
+                        <p className="text-slate-400 text-[10px]">Évalué le: {r.dateEvaluation}</p>
+                        <p className={`text-[10px] font-bold ${isRetard ? 'text-rose-400' : 'text-emerald-400'}`}>
+                          Révision: {r.dateProchaineRevision} {isRetard && '(EN RETARD)'}
+                        </p>
+                      </td>
+
+                      <td className="p-4 text-center align-top whitespace-nowrap">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            onClick={() => handleOpenEdit(r)}
+                            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer"
+                            title="Éditer"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                          </button>
+                          {isAdmin && (
+                            <button
+                              onClick={() => handleDelete(r.id)}
+                              className="p-1.5 rounded-lg bg-rose-950/40 hover:bg-rose-900/60 text-rose-400 border border-rose-800/50 cursor-pointer"
+                              title="Supprimer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL FORMULAIRE NOUVEAU / ÉDITION RISQUE */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl text-white overflow-hidden my-auto">
+            <div className="p-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
+              <div className="flex items-center gap-3">
+                <ShieldAlert className="w-6 h-6 text-rose-500" />
+                <div>
+                  <h3 className="text-base font-black uppercase tracking-wider text-rose-400">
+                    {editingRisque ? 'Éditer le Risque du Registre' : 'Identifier un Nouveau Risque (Clause 6.1.2)'}
+                  </h3>
+                  <p className="text-xs text-slate-400">Évaluation matricielle des risques HydroMines</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsModalOpen(false)}
+                className="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white transition-all cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="p-6 space-y-6 overflow-y-auto flex-1 text-xs">
+              {/* Ligne 1: Site & Catégorie */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Site *</label>
+                  <select
+                    value={formSite}
+                    onChange={(e) => setFormSite(e.target.value as Site)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
+                  >
+                    <option value="SMI">SMI</option>
+                    <option value="OUMEJRANE">Oumejrane</option>
+                    <option value="KOUDIA">Koudia</option>
+                    <option value="OUANSIMI">Ouansimi</option>
+                    <option value="BOU-AZZER">Bou-Azzer</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Catégorie de risque *</label>
+                  <input
+                    type="text"
+                    required
+                    value={formCategorie}
+                    onChange={(e) => setFormCategorie(e.target.value)}
+                    placeholder="Ex: Soutènement / Purge, Tir & Boutefeutage, Aérage..."
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
+                  />
+                </div>
+              </div>
+
+              {/* Ligne 2: Activité, Danger, Conséquence */}
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Activité ou poste concerné *</label>
+                  <input
+                    type="text"
+                    required
+                    value={formActivite}
+                    onChange={(e) => setFormActivite(e.target.value)}
+                    placeholder="Ex: Purge manuelle au front de taille / Forage des trous de mine..."
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">Danger identifié *</label>
+                    <input
+                      type="text"
+                      required
+                      value={formDanger}
+                      onChange={(e) => setFormDanger(e.target.value)}
+                      placeholder="Ex: Chutes de pierres / Gaz toxiques CO-NO2..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">Conséquence potentielle *</label>
+                    <input
+                      type="text"
+                      required
+                      value={formConsequence}
+                      onChange={(e) => setFormConsequence(e.target.value)}
+                      placeholder="Ex: Écrasement, traumatisme, intoxication..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* SECTION: ÉVALUATION INITIALE */}
+              <div className="p-4 bg-slate-950 rounded-2xl border border-slate-800 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-rose-400 uppercase tracking-wider">1. Évaluation Initiale du Risque (Sans Mesures)</span>
+                  <div>{getCriticiteBadge(liveCritInit)}</div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">Probabilité Initiale (1-4) *</label>
+                    <select
+                      value={formProbaInit}
+                      onChange={(e) => setFormProbaInit(Number(e.target.value) as NiveauProbabilite)}
+                      className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white"
+                    >
+                      <option value={1}>1 - Rare / Improbable</option>
+                      <option value={2}>2 - Possible (Occasionnel)</option>
+                      <option value={3}>3 - Probable (Fréquent)</option>
+                      <option value={4}>4 - Quasi certain (Permanent)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">Gravité Initiale (1-4) *</label>
+                    <select
+                      value={formGravInit}
+                      onChange={(e) => setFormGravInit(Number(e.target.value) as NiveauGravite)}
+                      className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white"
+                    >
+                      <option value={1}>1 - Mineure (Soins bénins)</option>
+                      <option value={2}>2 - Modérée (Arrêt de travail)</option>
+                      <option value={3}>3 - Sérieuse (Incapacité permanente)</option>
+                      <option value={4}>4 - Catastrophique (Décès/Accident majeur)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Ligne: Mesures de maîtrise & CAPA */}
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Mesures de maîtrise appliquées (une par ligne)</label>
+                  <textarea
+                    rows={3}
+                    value={formMesuresText}
+                    onChange={(e) => setFormMesuresText(e.target.value)}
+                    placeholder="Ex: Port du casque avec jugulaire&#10;Contrôle obligatoire à la barre à purger&#10;Pose de boulons d'ancrage"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">Plan d'action CAPA lié (Optionnel)</label>
+                    <select
+                      value={formPlanActionId}
+                      onChange={(e) => setFormPlanActionId(e.target.value)}
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
+                    >
+                      <option value="">Aucun plan d'action lié</option>
+                      {allCapas.map((capa) => (
+                        <option key={capa.id} value={capa.id}>
+                          [{capa.site}] {capa.description.slice(0, 45)}...
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">Document DIR lié (Optionnel)</label>
+                    <input
+                      type="text"
+                      value={formDocumentDir}
+                      onChange={(e) => setFormDocumentDir(e.target.value)}
+                      placeholder="Ex: DIR-SMI-004 / Consignes de Sécurité Purge"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* SECTION: ÉVALUATION RÉSIDUELLE */}
+              <div className="p-4 bg-slate-950 rounded-2xl border border-slate-800 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-emerald-400 uppercase tracking-wider">2. Évaluation Résiduelle (Après Mesures)</span>
+                  <div>{getCriticiteBadge(liveCritRes)}</div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">Probabilité Résiduelle (1-4) *</label>
+                    <select
+                      value={formProbaRes}
+                      onChange={(e) => setFormProbaRes(Number(e.target.value) as NiveauProbabilite)}
+                      className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white"
+                    >
+                      <option value={1}>1 - Rare / Improbable</option>
+                      <option value={2}>2 - Possible (Occasionnel)</option>
+                      <option value={3}>3 - Probable (Fréquent)</option>
+                      <option value={4}>4 - Quasi certain (Permanent)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">Gravité Résiduelle (1-4) *</label>
+                    <select
+                      value={formGravRes}
+                      onChange={(e) => setFormGravRes(Number(e.target.value) as NiveauGravite)}
+                      className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white"
+                    >
+                      <option value={1}>1 - Mineure (Soins bénins)</option>
+                      <option value={2}>2 - Modérée (Arrêt de travail)</option>
+                      <option value={3}>3 - Sérieuse (Incapacité permanente)</option>
+                      <option value={4}>4 - Catastrophique (Décès/Accident majeur)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Ligne finale: Responsable & Dates */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Responsable *</label>
+                  <input
+                    type="text"
+                    required
+                    value={formResponsable}
+                    onChange={(e) => setFormResponsable(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-rose-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Date Évaluation *</label>
+                  <input
+                    type="date"
+                    required
+                    value={formDateEval}
+                    onChange={(e) => setFormDateEval(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-rose-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Date Prochaine Révision *</label>
+                  <input
+                    type="date"
+                    required
+                    value={formDateRevision}
+                    onChange={(e) => setFormDateRevision(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-rose-500"
+                  />
+                </div>
+              </div>
+
+              {/* FOOTER ACTION BUTTONS */}
+              <div className="pt-4 border-t border-slate-800 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 font-semibold cursor-pointer hover:bg-slate-700"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  className="px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-rose-950 cursor-pointer"
+                >
+                  {editingRisque ? 'Enregistrer les modifications' : 'Enregistrer dans le Registre'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 

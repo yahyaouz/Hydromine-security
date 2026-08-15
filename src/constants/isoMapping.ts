@@ -27,6 +27,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
 
   // ─── ISO 45001:2018 ─────────────────────────
   {
+    id: '45001-6.1.2',
+    norme: 'ISO_45001',
+    clause: '6.1.2',
+    titre: 'Identification des dangers et évaluation des risques',
+    description: 'Registre structuré des risques professionnels par site, avec évaluation initiale et résiduelle',
+    points: 15,
+    collection: 'registre_risques',
+    calcDescription: 'Ratio de risques à jour (révision non dépassée) et couverture des risques résiduels critiques par un plan d\'action',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
     id: '45001-7.2',
     norme: 'ISO_45001',
     clause: '7.2',

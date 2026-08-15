@@ -1,4 +1,4 @@
-import { Site, Sensibilisation, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, DocumentIso, RevueDirection } from '../types';
+import { Site, Sensibilisation, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, DocumentIso, RevueDirection, RisqueRegistre, NiveauProbabilite, NiveauGravite } from '../types';
 import { ISO_CLAUSES_MAP, IsoClause, getIsoScoreStatus } from '../constants/isoMapping';
 import { DOCUMENTS_OBLIGATOIRES, DocumentTemplate } from '../constants/documentsObligatoires';
 import { db as firestore, auth } from './firebase';
@@ -297,7 +297,7 @@ class DB {
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
       'vehicle_checks', 'locked_months', 'emergency_alerts', 'env_monitoring',
-      'audit_schedules', 'dialogues', 'iso_scores', 'documents_iso', 'revues_direction'
+      'audit_schedules', 'dialogues', 'iso_scores', 'documents_iso', 'revues_direction', 'registre_risques'
     ];
 
     if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') {
@@ -307,7 +307,7 @@ class DB {
     const siteFilteredCollections = [
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
-      'vehicle_checks', 'env_monitoring', 'documents_iso', 'revues_direction'
+      'vehicle_checks', 'env_monitoring', 'documents_iso', 'revues_direction', 'registre_risques'
     ];
 
     collections.forEach(col => {
@@ -1573,7 +1573,7 @@ class DB {
     const collections = [
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
-      'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 'revues_direction'
+      'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 'revues_direction', 'registre_risques'
     ];
     let count = 0;
     collections.forEach(col => {
@@ -1594,7 +1594,7 @@ class DB {
     const collections = [
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
-      'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 'revues_direction'
+      'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 'revues_direction', 'registre_risques'
     ];
     
     let totalSynced = 0;
@@ -2273,6 +2273,36 @@ class DB {
         preuves = nb > 0 
           ? [`${nb} quasi-accident(s) signalé(s) — culture de signalement active`] 
           : ["Aucun quasi-accident signalé ce mois — vérifier la culture terrain"];
+      } else if (clause.id === '45001-6.1.2') {
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const allRisks = this.getRegistreRisques(site === 'TOUS' ? undefined : site);
+        const activeRisks = allRisks.filter(r => r.statut === 'ACTIF' || r.statut === 'MAITRISE');
+
+        let ratioA = 0;
+        if (activeRisks.length > 0) {
+          const aJour = activeRisks.filter(r => r.dateProchaineRevision && r.dateProchaineRevision >= todayStr);
+          ratioA = aJour.length / activeRisks.length;
+        }
+
+        const criticalRisks = activeRisks.filter(r => (r.criticiteResiduelle ?? (r.probabiliteResiduelle * r.graviteResiduelle)) >= 9);
+        let ratioB = 1;
+        if (criticalRisks.length > 0) {
+          const couverts = criticalRisks.filter(r => Boolean(r.planActionId && r.planActionId.trim()));
+          ratioB = couverts.length / criticalRisks.length;
+        }
+
+        const combinedRatio = (ratioA + ratioB) / 2;
+        scoreObtenu = Math.round(combinedRatio * clause.points * 10) / 10;
+        detail = `${Math.round(ratioA * 100)}% des risques à jour, ${Math.round(ratioB * 100)}% des risques résiduels critiques couverts par un plan d'action`;
+
+        const nbRetard = activeRisks.filter(r => !r.dateProchaineRevision || r.dateProchaineRevision < todayStr).length;
+        const nbCritiqueNonCouverts = criticalRisks.filter(r => !r.planActionId || !r.planActionId.trim()).length;
+
+        preuves = [
+          `${activeRisks.length} risque(s) enregistré(s)`,
+          `${nbRetard} risque(s) en retard de révision`,
+          `${nbCritiqueNonCouverts} risque(s) résiduel(s) critique(s) non couvert(s)`
+        ];
       } else if (clause.id === '45001-9.3') {
         const targetEnd = new Date(`${mois}-28T23:59:59`);
         const targetStart = new Date(targetEnd);
@@ -2828,6 +2858,67 @@ class DB {
     this.save('revues_direction', current.filter(d => d.id !== id));
     if (typeof navigator !== 'undefined' && navigator.onLine) {
       await deleteDoc(doc(firestore, 'revues_direction', id));
+    }
+  }
+
+  // Registre des Risques (ISO 45001 Clause 6.1.2)
+  getRegistreRisques(site?: Site | 'TOUS'): RisqueRegistre[] {
+    const all = this.get<RisqueRegistre>('registre_risques') || [];
+    if (!site || (site as string) === 'TOUS') return all;
+    return all.filter(r => r.site === site);
+  }
+
+  async createRisqueRegistre(data: Omit<RisqueRegistre, 'id' | 'createdAt' | 'criticiteInitiale' | 'criticiteResiduelle'> & { criticiteInitiale?: number; criticiteResiduelle?: number }) {
+    const current = this.get<RisqueRegistre>('registre_risques') || [];
+    const id = Date.now().toString();
+    const criticiteInitiale = Number(data.probabiliteInitiale) * Number(data.graviteInitiale);
+    const criticiteResiduelle = Number(data.probabiliteResiduelle) * Number(data.graviteResiduelle);
+    const newDoc: RisqueRegistre = {
+      ...data,
+      id,
+      criticiteInitiale,
+      criticiteResiduelle,
+      createdAt: new Date().toISOString(),
+      synced: false
+    };
+    this.save('registre_risques', [newDoc, ...current]);
+    const success = await this.pushToFirebase('registre_risques', newDoc);
+    if (success) {
+      const updated = this.get<RisqueRegistre>('registre_risques').map(d => d.id === newDoc.id ? { ...d, synced: true } : d);
+      this.save('registre_risques', updated);
+    }
+    return newDoc;
+  }
+
+  async updateRisqueRegistre(id: string, updates: Partial<RisqueRegistre>) {
+    const current = this.get<RisqueRegistre>('registre_risques') || [];
+    const existing = current.find(d => d.id === id);
+    if (!existing) return;
+    const probabiliteInitiale = updates.probabiliteInitiale ?? existing.probabiliteInitiale;
+    const graviteInitiale = updates.graviteInitiale ?? existing.graviteInitiale;
+    const probabiliteResiduelle = updates.probabiliteResiduelle ?? existing.probabiliteResiduelle;
+    const graviteResiduelle = updates.graviteResiduelle ?? existing.graviteResiduelle;
+
+    const fullUpdates = {
+      ...updates,
+      criticiteInitiale: Number(probabiliteInitiale) * Number(graviteInitiale),
+      criticiteResiduelle: Number(probabiliteResiduelle) * Number(graviteResiduelle)
+    };
+
+    const updated = current.map(d => d.id === id ? { ...d, ...fullUpdates } : d);
+    this.save('registre_risques', updated);
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+      await updateDoc(doc(firestore, 'registre_risques', id), fullUpdates as any);
+      const syncedUpdated = this.get<RisqueRegistre>('registre_risques').map(d => d.id === id ? { ...d, synced: true } : d);
+      this.save('registre_risques', syncedUpdated);
+    }
+  }
+
+  async deleteRisqueRegistre(id: string) {
+    const current = this.get<RisqueRegistre>('registre_risques') || [];
+    this.save('registre_risques', current.filter(d => d.id !== id));
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+      await deleteDoc(doc(firestore, 'registre_risques', id));
     }
   }
 }
