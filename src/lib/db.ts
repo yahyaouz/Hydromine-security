@@ -2167,7 +2167,7 @@ class DB {
         const items = this.getSensibilisations().filter(s => {
           const matchSite = isAllSites || s.site === site;
           const matchDate = Boolean(s.date && s.date.startsWith(mois));
-          const isDone = s.statut === 'FAIT' || (s as any).statut === 'EFFECTUE' || !s.statut;
+          const isDone = s.statut === 'FAIT' || (s as any).statut === 'EFFECTUE';
           return matchSite && matchDate && isDone;
         });
         const nbRealise = items.length;
@@ -2266,7 +2266,7 @@ class DB {
         const items = this.getEvenements().filter(e => {
           const matchSite = isAllSites || e.site === site;
           const matchDate = Boolean(e.date && e.date.startsWith(mois));
-          const matchType = e.type === 'QUASI_ACCIDENT' || e.type === 'INCIDENT';
+          const matchType = e.type === 'QUASI_ACCIDENT';
           return matchSite && matchDate && matchType;
         });
         const nb = items.length;
@@ -2561,9 +2561,9 @@ class DB {
         const total = items.length;
         const conformes = items.filter(m => m.conforme === true).length;
         if (total === 0) {
-          scoreObtenu = clause.points;
-          detail = "Aucun relevé d'incertitude environnementale (100% conforme)";
-          preuves = ["Aucun dépassement de seuil environnemental enregistré"];
+          scoreObtenu = 0;
+          detail = "Aucun relevé environnemental enregistré ce mois — non-conformité (surveillance requise par la clause 9.1)";
+          preuves = ["0 relevé environnemental enregistré — obligation de surveillance non satisfaite"];
         } else {
           const ratio = conformes / total;
           scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
@@ -2942,6 +2942,11 @@ class DB {
           if (norme === 'ISO_45001') calcRes = await this.calculateISO45001Score(site, moisStr);
           else if (norme === 'ISO_14001') calcRes = await this.calculateISO14001Score(site, moisStr);
           else calcRes = await this.calculateISO9001Score(site, moisStr);
+          
+          const moisActuelStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+          if (moisStr < moisActuelStr) {
+            await this.saveIsoScores([calcRes]);
+          }
           results.push(calcRes);
         }
       }
