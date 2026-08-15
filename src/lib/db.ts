@@ -2256,8 +2256,10 @@ class DB {
         } else {
           const ratio = avecCapa / total;
           scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
-          detail = `${avecCapa} anomalies sur ${total} ont un plan d'action associé`;
-          preuves = [`${avecCapa} anomalie(s) sur ${total} ont un plan d'action associé`];
+          const resoluesCompletes = items.filter(a => Boolean((a as any).planActionId || a.actionCorrective || a.statut === 'RESOLU') && a.statut === 'RESOLU').length;
+          const enCoursSeules = avecCapa - resoluesCompletes;
+          detail = `${avecCapa} anomalies sur ${total} ont un plan d'action associé (dont ${resoluesCompletes} résolue(s), ${enCoursSeules} encore en cours — comptée(s) comme conformité partielle)`;
+          preuves = [`${avecCapa} anomalie(s) sur ${total} ont un plan d'action associé (${resoluesCompletes} résolue(s), ${enCoursSeules} en cours)`];
         }
       } else if (clause.id === '45001-8.8') {
         // Quasi-accidents
@@ -2278,31 +2280,34 @@ class DB {
         const allRisks = this.getRegistreRisques(site === 'TOUS' ? undefined : site);
         const activeRisks = allRisks.filter(r => r.statut === 'ACTIF' || r.statut === 'MAITRISE');
 
-        let ratioA = 0;
-        if (activeRisks.length > 0) {
+        if (activeRisks.length === 0) {
+          scoreObtenu = 0;
+          detail = "Aucun risque enregistré pour ce site — registre des risques absent (non-conformité clause 6.1.2)";
+          preuves = ["0 risque enregistré — obligation d'identification des dangers non satisfaite"];
+        } else {
           const aJour = activeRisks.filter(r => r.dateProchaineRevision && r.dateProchaineRevision >= todayStr);
-          ratioA = aJour.length / activeRisks.length;
+          const ratioA = aJour.length / activeRisks.length;
+
+          const criticalRisks = activeRisks.filter(r => (r.criticiteResiduelle ?? (r.probabiliteResiduelle * r.graviteResiduelle)) >= 9);
+          let ratioB = 1;
+          if (criticalRisks.length > 0) {
+            const couverts = criticalRisks.filter(r => Boolean(r.planActionId && r.planActionId.trim()));
+            ratioB = couverts.length / criticalRisks.length;
+          }
+
+          const combinedRatio = (ratioA + ratioB) / 2;
+          scoreObtenu = Math.round(combinedRatio * clause.points * 10) / 10;
+          detail = `${Math.round(ratioA * 100)}% des risques à jour, ${Math.round(ratioB * 100)}% des risques résiduels critiques couverts par un plan d'action`;
+
+          const nbRetard = activeRisks.filter(r => !r.dateProchaineRevision || r.dateProchaineRevision < todayStr).length;
+          const nbCritiqueNonCouverts = criticalRisks.filter(r => !r.planActionId || !r.planActionId.trim()).length;
+
+          preuves = [
+            `${activeRisks.length} risque(s) enregistré(s)`,
+            `${nbRetard} risque(s) en retard de révision`,
+            `${nbCritiqueNonCouverts} risque(s) résiduel(s) critique(s) non couvert(s)`
+          ];
         }
-
-        const criticalRisks = activeRisks.filter(r => (r.criticiteResiduelle ?? (r.probabiliteResiduelle * r.graviteResiduelle)) >= 9);
-        let ratioB = 1;
-        if (criticalRisks.length > 0) {
-          const couverts = criticalRisks.filter(r => Boolean(r.planActionId && r.planActionId.trim()));
-          ratioB = couverts.length / criticalRisks.length;
-        }
-
-        const combinedRatio = (ratioA + ratioB) / 2;
-        scoreObtenu = Math.round(combinedRatio * clause.points * 10) / 10;
-        detail = `${Math.round(ratioA * 100)}% des risques à jour, ${Math.round(ratioB * 100)}% des risques résiduels critiques couverts par un plan d'action`;
-
-        const nbRetard = activeRisks.filter(r => !r.dateProchaineRevision || r.dateProchaineRevision < todayStr).length;
-        const nbCritiqueNonCouverts = criticalRisks.filter(r => !r.planActionId || !r.planActionId.trim()).length;
-
-        preuves = [
-          `${activeRisks.length} risque(s) enregistré(s)`,
-          `${nbRetard} risque(s) en retard de révision`,
-          `${nbCritiqueNonCouverts} risque(s) résiduel(s) critique(s) non couvert(s)`
-        ];
       } else if (clause.id === '45001-9.3') {
         const targetEnd = new Date(`${mois}-28T23:59:59`);
         const targetStart = new Date(targetEnd);
@@ -2412,8 +2417,10 @@ class DB {
         } else {
           const ratio = traitees / total;
           scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
-          detail = `${traitees} anomalies ENV traitées sur ${total} détectées`;
-          preuves = [`${traitees} anomalie(s) ENV traitée(s) sur ${total} détectée(s)`];
+          const resoluesCompletes = items.filter(a => a.statut === 'RESOLU').length;
+          const enCoursSeules = traitees - resoluesCompletes;
+          detail = `${traitees} anomalies ENV traitées sur ${total} détectées (dont ${resoluesCompletes} résolue(s), ${enCoursSeules} encore en cours — comptée(s) comme conformité partielle)`;
+          preuves = [`${traitees} anomalie(s) ENV traitée(s) sur ${total} détectée(s) (${resoluesCompletes} résolue(s), ${enCoursSeules} en cours)`];
         }
       } else if (clause.id === '14001-9.1') {
         // Conformité des relevés environnementaux
@@ -2567,8 +2574,10 @@ class DB {
         } else {
           const ratio = resolues / total;
           scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
-          detail = `${resolues} anomalie(s) traitée(s) sur ${total} détectée(s)`;
-          preuves = [`${resolues} anomalie(s) résolue(s) ou en cours sur ${total}`];
+          const resoluesCompletes = items.filter(a => a.statut === 'RESOLU').length;
+          const enCoursSeules = resolues - resoluesCompletes;
+          detail = `${resolues} anomalie(s) traitée(s) sur ${total} détectée(s) (dont ${resoluesCompletes} résolue(s), ${enCoursSeules} encore en cours — comptée(s) comme conformité partielle)`;
+          preuves = [`${resolues} anomalie(s) résolue(s) ou en cours sur ${total} (${resoluesCompletes} résolue(s), ${enCoursSeules} en cours)`];
         }
       } else if (clause.id === '9001-9.1') {
         // Performance mensuelle (stats_heures clôturées)

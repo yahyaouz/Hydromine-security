@@ -207,10 +207,10 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     norme: 'ISO_9001',
     clause: '9.1',
     titre: 'Surveillance des performances',
-    description: 'Données de performance mensuelles complètes',
+    description: 'Données de performance mensuelles renseignées par site',
     points: 25,
     collection: 'stats_heures',
-    calcDescription: 'Données de stats heures complètes et clôturées (locked: true) pour le mois en cours',
+    calcDescription: 'Ratio de sites ayant des données de stats heures saisies (heures > 0) pour le mois en cours',
     threshold: { excellent: 100, acceptable: 80, critique: 60 },
     applicableSites: 'ALL'
   },
