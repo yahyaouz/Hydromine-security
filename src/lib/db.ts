@@ -1,6 +1,7 @@
 import { Site, Sensibilisation, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, DocumentIso, RevueDirection, RisqueRegistre, ObjectifCible, NiveauProbabilite, NiveauGravite, SatisfactionClientDonneurOrdre, EquipementCritiqueEtalonnage } from '../types';
 import { ISO_CLAUSES_MAP, IsoClause, getIsoScoreStatus } from '../constants/isoMapping';
 import { DOCUMENTS_OBLIGATOIRES, DocumentTemplate } from '../constants/documentsObligatoires';
+import { LAWS_DATA } from '../constants/laws';
 import { db as firestore, auth } from './firebase';
 import { collection, doc, setDoc, getDocs, onSnapshot, updateDoc, deleteDoc, getDoc, query, where } from 'firebase/firestore';
 import { 
@@ -2257,7 +2258,7 @@ class DB {
           `Niveau d'imprégnation et d'exercice des droits SST : ${Math.round(ratioFinal * 100)}%`
         ];
       } else if (clause.id === '45001-7.4') {
-        // Dialogues de sécurité
+        // Communication interne & externe (Clause 7.4, 7.4.2 & 7.4.3)
         const target = (clause.objectifMensuel?.parSite || 8) * numSites;
         const items = this.getDialogues().filter(d => {
           const matchSite = isAllSites || d.site === site;
@@ -2265,10 +2266,23 @@ class DB {
           return matchSite && matchDate;
         });
         const nbRealise = items.length;
-        const ratio = Math.min(nbRealise / Math.max(target, 1), 1);
-        scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
-        detail = `${nbRealise} dialogues réalisés sur ${target} attendus`;
-        preuves = [`${nbRealise} dialogue(s) réalisé(s) sur ${target} attendu(s)`];
+        const ratioDialogues = Math.min(nbRealise / Math.max(target, 1), 1);
+
+        // Communication externe (autorités, parties prenantes) — Clause 7.4.3
+        const messagesExternes = this.getMessagesOfficiels(site, undefined, undefined).filter(m => {
+          const matchDate = Boolean(m.dateEnvoi && m.dateEnvoi.startsWith(mois));
+          return matchDate;
+        });
+        const targetExterne = 1 * numSites; // au moins 1 communication officielle tracée par site par mois
+        const ratioExterne = Math.min(messagesExternes.length / Math.max(targetExterne, 1), 1);
+
+        const ratioFinal = (ratioDialogues * 0.7) + (ratioExterne * 0.3);
+        scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
+        detail = `Communication interne : ${nbRealise}/${target} dialogues (${Math.round(ratioDialogues * 100)}%), communication externe tracée : ${messagesExternes.length}/${targetExterne} (${Math.round(ratioExterne * 100)}%)`;
+        preuves = [
+          `Communication interne (7.4.2) : ${nbRealise}/${target} dialogues de sécurité (${Math.round(ratioDialogues * 100)}%)`,
+          `Communication externe (7.4.3) : ${messagesExternes.length}/${targetExterne} échange(s) officiel(s) tracé(s) (${Math.round(ratioExterne * 100)}%)`
+        ];
       } else if (clause.id === '45001-8.1') {
         // Planification opérationnelle & Hiérarchie des mesures de prévention (Clause 8.1.2)
         const items = this.getPlanActions().filter(p => {
@@ -2738,29 +2752,19 @@ class DB {
           ];
         }
       } else if (clause.id === '14001-6.1.3') {
-        // Conformité réglementaire environnementale et seuils miniers
-        const target = 2 * numSites;
-        const items = this.getEnvMonitoring().filter(m => {
-          const matchSite = isAllSites || m.site === site;
-          const matchDate = Boolean(m.date && m.date.startsWith(mois));
-          return matchSite && matchDate;
-        });
-        const nb = items.length;
-        const conformes = items.filter(m => m.conforme === true).length;
-        if (nb === 0) {
+        // Identification des obligations de conformité environnementales (Clause 6.1.3)
+        const loisEnv = LAWS_DATA.filter(l => l.category === 'Environnement & Eau');
+        const totalLois = loisEnv.length;
+        if (totalLois === 0) {
           scoreObtenu = 0;
-          detail = `0 contrôle environnemental réglementaire ce mois (${target} requis) — non-conformité clause 6.1.3`;
-          preuves = [`0 contrôle de conformité environnementale enregistré sur ${target} requis`];
+          detail = "Aucune obligation légale environnementale répertoriée — non-conformité clause 6.1.3";
+          preuves = ["0 texte légal environnemental répertorié dans le registre des obligations"];
         } else {
-          const ratioQuantite = Math.min(nb / Math.max(target, 1), 1);
-          const ratioConformite = conformes / nb;
-          const ratioFinal = ratioQuantite * ratioConformite;
-          scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
-          detail = `${conformes}/${nb} relevés conformes aux seuils légaux (${nb}/${target} contrôles effectués)`;
-          preuves = [
-            `${nb} contrôle(s) réglementaire(s) réalisé(s) sur ${target} attendu(s)`,
-            `Taux de conformité légale des rejets/mesures : ${Math.round(ratioConformite * 100)}% (${conformes}/${nb})`
-          ];
+          const conformesLois = loisEnv.filter(l => l.isCompliant === true).length;
+          const ratio = conformesLois / totalLois;
+          scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
+          detail = `${conformesLois}/${totalLois} obligations légales environnementales identifiées et conformes (registre des obligations légales, clause 6.1.3)`;
+          preuves = [`${conformesLois}/${totalLois} textes légaux environnementaux marqués conformes dans le registre légal`];
         }
       } else if (clause.id === '14001-8.1') {
         // Anomalies environnementales traitées
