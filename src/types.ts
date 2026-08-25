@@ -56,6 +56,52 @@ export interface UserProfile {
   avatar?: string;
 }
 
+export type TypeMesurePrevention = 
+  | 'ELIMINATION'
+  | 'SUBSTITUTION'
+  | 'INGENIERIE_COLLECTIVE'
+  | 'ORGANISATIONNELLE'
+  | 'EPI';
+
+export type EtapeCycleDeVie = 
+  | 'AMONT_FOURNISSEURS'
+  | 'EXTRACTION_FOND_JOUR'
+  | 'TRAITEMENT_MINERAI'
+  | 'TRANSPORT_EXPEDITION'
+  | 'FERMETURE_REHABILITATION';
+
+export type UrgenceType = 'SST' | 'ENVIRONNEMENT' | 'MIXTE';
+
+export interface SuiviMedicalTravailleur {
+  dateDerniereVisite: string;
+  dateProchaineVisite: string;
+  statutAptitude: 'APTE' | 'APTE_AVEC_RESTRICTION' | 'INAPTE_TEMPORAIRE' | 'INAPTE_DEFINITIF';
+  medecinTravail?: string;
+  posteRisqueRenforce?: boolean; // Boutefeu, treuilliste, conducteur fond, etc.
+}
+
+export interface EquipementCritiqueEtalonnage {
+  id: string;
+  nom: string;
+  type: 'DETECTEUR_4GAZ' | 'ANEMOMETRE' | 'BALANCE_PESAGE' | 'SONOMÈTRE' | 'AUTRE';
+  site: Site;
+  dateDernierEtalonnage: string;
+  dateProchainEtalonnage: string;
+  certificatUrl?: string;
+  conforme: boolean;
+}
+
+export interface SatisfactionClientDonneurOrdre {
+  id: string;
+  site: Site | 'TOUS';
+  client: string; // ex: Managem, OCP, client direct
+  periode: string; // YYYY-MM
+  tauxSatisfaction: number; // 0-100%
+  nbReclamations: number;
+  tauxConformiteLots: number; // 0-100%
+  commentaires?: string;
+}
+
 export interface PlanAction {
   id: string;
   description: string;
@@ -65,6 +111,7 @@ export interface PlanAction {
   originId: string;
   originType: 'INCIDENT' | 'AVERTISSEMENT' | 'AUDIT' | 'ANOMALIE' | 'MANUEL' | 'VGP';
   site: Site;
+  typeMesure?: TypeMesurePrevention;
   commentaireCloture?: string;
   cloturePar?: string;
   clotureDate?: string;
@@ -262,6 +309,7 @@ export interface Travailleur {
   pointsExplanations?: PointageExplanation[];
   habilitations?: Habilitation[];
   epis?: EPI[];
+  suiviMedical?: SuiviMedicalTravailleur;
   categoryId?: string;
   synced?: boolean;
 }
@@ -308,6 +356,7 @@ export interface EmergencyAlert {
   date: string;
   emetteur: string;
   niveau: 'INFO' | 'URGENT' | 'CRITIQUE';
+  typeUrgence?: UrgenceType; // SST, ENVIRONNEMENT, MIXTE
 }
 
 export interface EnvMonitoring {
@@ -547,6 +596,8 @@ export type DocCategorie =
   | 'REGISTRE'
   | 'PLAN_PREVENTION'
   | 'FICHE_POSTE'
+  | 'REVUE_DIRECTION'
+  | 'COMPTE_RENDU'
   | 'AUTRE';
 
 export type DocStatut =
@@ -629,6 +680,7 @@ export interface RisqueRegistre {
   dateEvaluation: string;
   dateProchaineRevision: string;
   statut: 'ACTIF' | 'MAITRISE' | 'OBSOLETE';
+  etapeCycleDeVie?: EtapeCycleDeVie;
   documentDirLie?: string;
   createdAt: string;
   synced?: boolean;
