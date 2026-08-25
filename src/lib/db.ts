@@ -297,7 +297,7 @@ class DB {
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
       'vehicle_checks', 'locked_months', 'emergency_alerts', 'env_monitoring',
-      'audit_schedules', 'dialogues', 'iso_scores', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles'
+      'audit_schedules', 'dialogues', 'iso_scores', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'satisfaction_clients', 'equipements_etalonnage'
     ];
 
     if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') {
@@ -307,7 +307,7 @@ class DB {
     const siteFilteredCollections = [
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
-      'vehicle_checks', 'env_monitoring', 'documents_iso', 'revues_direction', 'registre_risques'
+      'vehicle_checks', 'env_monitoring', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'satisfaction_clients', 'equipements_etalonnage'
     ];
 
     collections.forEach(col => {
@@ -2194,7 +2194,7 @@ class DB {
       let preuves: string[] = [];
 
       if (clause.id === '45001-5.4') {
-        // Consultation et participation des travailleurs (dont traçabilité des arrêts pour danger grave / droit de retrait)
+        // Consultation et participation des travailleurs (Clause 5.4)
         const targetDialogues = (clause.objectifMensuel?.parSite || 8) * numSites;
         const dialogues = this.getDialogues().filter(d => {
           const matchSite = isAllSites || d.site === site;
@@ -2204,33 +2204,11 @@ class DB {
         const nbDialogues = dialogues.length;
         const ratioDialogues = Math.min(nbDialogues / Math.max(targetDialogues, 1), 1);
 
-        const targetSensib = 4 * numSites;
-        const sensibs = this.getSensibilisations().filter(s => {
-          const matchSite = isAllSites || s.site === site;
-          const matchDate = Boolean(s.date && s.date.startsWith(mois));
-          const isDone = s.statut === 'FAIT' || (s as any).statut === 'EFFECTUE';
-          return matchSite && matchDate && isDone;
-        });
-        const nbSensib = sensibs.length;
-        const ratioSensib = Math.min(nbSensib / Math.max(targetSensib, 1), 1);
-
-        // Vérification de la prise en compte du droit de retrait / signalements d'arrêt travaux
-        const arrêtsTravaux = this.getAnomalies().filter(a => {
-          const matchSite = isAllSites || a.site === site;
-          return matchSite && (a.criticite === 'CRITIQUE' || (a.description && a.description.toLowerCase().includes('retrait')));
-        });
-        const arrêtsAnalysés = arrêtsTravaux.filter(a => a.statut === 'RESOLU' || a.actionCorrective || (a as any).planActionId).length;
-        const ratioRetrait = arrêtsTravaux.length > 0 ? (arrêtsAnalysés / arrêtsTravaux.length) : 1;
-
-        // Score combiné : 40% dialogues + 40% sensibilisations + 20% respect droit d'alerte et de retrait sans représailles
-        const ratioCombined = (ratioDialogues * 0.4) + (ratioSensib * 0.4) + (ratioRetrait * 0.2);
-        scoreObtenu = Math.round(ratioCombined * clause.points * 10) / 10;
-        detail = `Consultation terrain : ${nbDialogues}/${targetDialogues} dialogues, ${nbSensib}/${targetSensib} sensibilisations, droit d'alerte/retrait sécurisé à ${Math.round(ratioRetrait * 100)}%`;
+        scoreObtenu = Math.round(ratioDialogues * clause.points * 10) / 10;
+        detail = `Consultation terrain : ${nbDialogues}/${targetDialogues} dialogues de sécurité réalisés (${Math.round(ratioDialogues * 100)}%)`;
         preuves = [
           `Dialogues de sécurité : ${nbDialogues}/${targetDialogues} réalisés (${Math.round(ratioDialogues * 100)}%)`,
-          `Sensibilisations sécurité : ${nbSensib}/${targetSensib} réalisées (${Math.round(ratioSensib * 100)}%)`,
-          `Garantie du droit d'alerte et de retrait (Clause 5.4d) : ${arrêtsAnalysés}/${arrêtsTravaux.length || 1} situations critiques instruites avec enquête`,
-          `Engagement global des travailleurs : ${Math.round(ratioCombined * 100)}%`
+          `Participation active des travailleurs aux échanges SSE terrain`
         ];
       } else if (clause.id === '45001-7.2') {
         // Sensibilisations (FAIT / EFFECTUE)
@@ -2249,6 +2227,34 @@ class DB {
         preuves = [
           `${nbRealise} sensibilisation(s) réalisée(s) sur ${target} attendue(s)`,
           themes.length > 0 ? `Thèmes : ${themes.join(', ')}` : "Aucun thème enregistré"
+        ];
+      } else if (clause.id === '45001-7.3') {
+        // Sensibilisation et droit de retrait (Clause 7.3 & 7.3.f)
+        const targetSensib = 4 * numSites;
+        const sensibs = this.getSensibilisations().filter(s => {
+          const matchSite = isAllSites || s.site === site;
+          const matchDate = Boolean(s.date && s.date.startsWith(mois));
+          const isDone = s.statut === 'FAIT' || (s as any).statut === 'EFFECTUE';
+          return matchSite && matchDate && isDone;
+        });
+        const nbSensib = sensibs.length;
+        const ratioSensib = Math.min(nbSensib / Math.max(targetSensib, 1), 1);
+
+        // Droit de retrait / signalements d'arrêt travaux sans représailles (Clause 7.3.f)
+        const arrêtsTravaux = this.getAnomalies().filter(a => {
+          const matchSite = isAllSites || a.site === site;
+          return matchSite && (a.criticite === 'CRITIQUE' || (a.description && a.description.toLowerCase().includes('retrait')));
+        });
+        const arrêtsAnalysés = arrêtsTravaux.filter(a => a.statut === 'RESOLU' || a.actionCorrective || (a as any).planActionId).length;
+        const ratioRetrait = arrêtsTravaux.length > 0 ? (arrêtsAnalysés / arrêtsTravaux.length) : 1;
+
+        const ratioFinal = (ratioSensib + ratioRetrait) / 2;
+        scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
+        detail = `Sensibilisation : ${nbSensib}/${targetSensib} sessions, protection du droit de retrait (clause 7.3.f) : ${Math.round(ratioRetrait * 100)}% (${arrêtsAnalysés}/${arrêtsTravaux.length || 1} situations instruites)`;
+        preuves = [
+          `Sessions de sensibilisation : ${nbSensib}/${targetSensib} réalisées (${Math.round(ratioSensib * 100)}%)`,
+          `Garantie du droit de retrait sans représailles (Clause 7.3.f) : ${arrêtsAnalysés}/${arrêtsTravaux.length || 1} arrêts de travail pour danger grave traités`,
+          `Niveau d'imprégnation et d'exercice des droits SST : ${Math.round(ratioFinal * 100)}%`
         ];
       } else if (clause.id === '45001-7.4') {
         // Dialogues de sécurité
@@ -2368,7 +2374,7 @@ class DB {
         
         // Aptitude médicale à jour (visites périodiques valides < 1 an)
         const aptitudeMedicaleValide = travailleurs.filter(t => {
-          if (!t.suiviMedical) return true; // Par défaut conforme si non paramétré
+          if (!t.suiviMedical) return false; // Absence de suivi médical = non-conformité, jamais "conforme par défaut"
           return t.suiviMedical.statutAptitude === 'APTE' || t.suiviMedical.statutAptitude === 'APTE_AVEC_RESTRICTION';
         }).length;
 
@@ -2386,7 +2392,7 @@ class DB {
           preuves = [
             `Registre de conformité légale SST : ${docsEnVigueur}/${totalDocs} documents EN_VIGUEUR (${Math.round(ratioDocs * 100)}%)`,
             nbTravailleurs > 0 ? `Habilitations du personnel fond/surface : ${habilitationsValides}/${nbTravailleurs} agents qualifiés` : "Effectif mineur qualifié",
-            nbTravailleurs > 0 ? `Suivi médical d'aptitude réglementaire (Arrêté Minier) : ${aptitudeMedicaleValide}/${nbTravailleurs} certificats à jour` : "Aptitude médicale vérifiée"
+            nbTravailleurs > 0 ? `Suivi médical d'aptitude réglementaire (Arrêté Minier) : ${aptitudeMedicaleValide}/${nbTravailleurs} certifiés aptes (${nbTravailleurs - aptitudeMedicaleValide} sans dossier valide)` : "Aptitude médicale vérifiée"
           ];
         }
       } else if (clause.id === '45001-9.2') {

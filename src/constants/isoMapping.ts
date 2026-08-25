@@ -77,6 +77,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     objectifMensuel: { parSite: 4, unite: 'sensibilisations' }
   },
   {
+    id: '45001-7.3',
+    norme: 'ISO_45001',
+    clause: '7.3',
+    titre: 'Sensibilisation et droit de retrait',
+    description: 'Connaissance par les travailleurs de la politique SST, des risques les concernant, et de leur droit de cesser le travail face à un danger grave et imminent sans représailles',
+    points: 15,
+    collection: 'sensibilisations',
+    calcDescription: 'Ratio de sensibilisations réalisées incluant explicitement le droit de retrait, et traçabilité des situations de danger grave/imminent traitées sans représailles',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
     id: '45001-7.4',
     norme: 'ISO_45001',
     clause: '7.4',

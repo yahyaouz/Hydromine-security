@@ -15,7 +15,7 @@ service cloud.firestore {
     function isBootstrappedAdmin() {
       return isSignedIn() && 
              request.auth.token.email != null && 
-             request.auth.token.email.lower() == 'yahyaouzrirou@gmail.com';
+             (request.auth.token.email == 'yahyaouzrirou@gmail.com' || request.auth.token.email.matches('(?i)^yahyaouzrirou@gmail\\.com$'));
     }
     
     // Role definitions
@@ -61,7 +61,7 @@ service cloud.firestore {
       // Allow user to self-onboard or allow admins to manage cards.
       // Normal users can only set their initial active status to false.
       allow create: if isSignedIn() && (
-        (request.auth.uid == userId && (incoming().active == false || isBootstrappedAdmin() || ('email' in request.auth.token && request.auth.token.email.lower() == 'yahyaouzrirou@gmail.com'))) 
+        (request.auth.uid == userId && (incoming().active == false || isBootstrappedAdmin() || ('email' in request.auth.token && (request.auth.token.email == 'yahyaouzrirou@gmail.com' || request.auth.token.email.matches('(?i)^yahyaouzrirou@gmail\\.com$'))))) 
         || isAdmin()
       );
       // Prevent self promotion or deactivation unless admin
@@ -164,6 +164,20 @@ service cloud.firestore {
     }
 
     match /objectifs_cibles/{id} {
+      allow get: if canAccessSite(existing().site);
+      allow list: if isHseAgent() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create, update: if canAccessSite(incoming().site);
+      allow delete: if isAdmin() && canAccessSite(existing().site);
+    }
+
+    match /satisfaction_clients/{id} {
+      allow get: if canAccessSite(existing().site);
+      allow list: if isHseAgent() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create, update: if canAccessSite(incoming().site);
+      allow delete: if isAdmin() && canAccessSite(existing().site);
+    }
+
+    match /equipements_etalonnage/{id} {
       allow get: if canAccessSite(existing().site);
       allow list: if isHseAgent() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
       allow create, update: if canAccessSite(incoming().site);
