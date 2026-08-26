@@ -158,6 +158,7 @@ export interface Audit {
   personnesRencontrees?: string;
   objetVisite?: string;
   typeTravaux?: string;
+  portee?: 'SECURITE' | 'QUALITE' | 'ENVIRONNEMENT' | 'MULTIPLE';
   poste?: string;
   pointages?: AuditPointage[];
   deleteRequested?: boolean;

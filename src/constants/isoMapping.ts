@@ -26,6 +26,12 @@ export interface IsoClause {
 export const ISO_CLAUSES_MAP: IsoClause[] = [
 
   // ─── ISO 45001:2018 ─────────────────────────
+  { id: '45001-4.1', norme: 'ISO_45001', clause: '4.1', titre: 'Contexte de l\'organisme', description: 'Enjeux internes et externes affectant le SST', points: 10, collection: 'documents_iso', calcDescription: 'Document d\'analyse du contexte en vigueur', threshold: { excellent: 90, acceptable: 70, critique: 50 }, applicableSites: 'ALL' },
+  { id: '45001-4.2', norme: 'ISO_45001', clause: '4.2', titre: 'Parties intéressées', description: 'Besoins et attentes des travailleurs et parties intéressées', points: 10, collection: 'documents_iso', calcDescription: 'Registre des parties intéressées en vigueur', threshold: { excellent: 90, acceptable: 70, critique: 50 }, applicableSites: 'ALL' },
+  { id: '45001-4.3', norme: 'ISO_45001', clause: '4.3', titre: 'Périmètre du système', description: 'Scope du système de management SST', points: 10, collection: 'documents_iso', calcDescription: 'Document de périmètre en vigueur', threshold: { excellent: 90, acceptable: 70, critique: 50 }, applicableSites: 'ALL' },
+  { id: '45001-5.1', norme: 'ISO_45001', clause: '5.1', titre: 'Leadership et engagement', description: 'Engagement actif de la direction', points: 15, collection: 'documents_iso', calcDescription: 'Preuve documentée d\'engagement direction en vigueur', threshold: { excellent: 90, acceptable: 70, critique: 50 }, applicableSites: 'ALL' },
+  { id: '45001-5.2', norme: 'ISO_45001', clause: '5.2', titre: 'Politique SST', description: 'Politique HSE signée, communiquée et affichée', points: 15, collection: 'documents_iso', calcDescription: 'Politique HSE en vigueur', threshold: { excellent: 90, acceptable: 70, critique: 50 }, applicableSites: 'ALL' },
+  { id: '45001-5.3', norme: 'ISO_45001', clause: '5.3', titre: 'Rôles et responsabilités', description: 'Organigramme des responsabilités SST', points: 10, collection: 'documents_iso', calcDescription: 'Organigramme des responsabilités en vigueur', threshold: { excellent: 90, acceptable: 70, critique: 50 }, applicableSites: 'ALL' },
   {
     id: '45001-5.4',
     norme: 'ISO_45001',
@@ -273,6 +279,19 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     calcDescription: 'Disponibilité et révision à jour du Registre légal environnemental et conformité globale des déclarations environnementales',
     threshold: { excellent: 90, acceptable: 75, critique: 60 },
     applicableSites: 'ALL'
+  },
+  {
+    id: '14001-9.2',
+    norme: 'ISO_14001',
+    clause: '9.2',
+    titre: 'Audit interne environnemental',
+    description: 'Programme d\'audits internes du système de management environnemental, réalisés par des auditeurs indépendants du site audité',
+    points: 20,
+    collection: 'audits',
+    calcDescription: 'Ratio quantité × qualité × impartialité des audits environnementaux réalisés',
+    threshold: { excellent: 90, acceptable: 75, critique: 60 },
+    applicableSites: 'ALL',
+    objectifMensuel: { parSite: 1, unite: 'audits' }
   },
   {
     id: '14001-10.2',

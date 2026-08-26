@@ -2104,12 +2104,14 @@ class DB {
   private calculateDocumentScore(
     site: Site | 'TOUS',
     normePrefix: '45001' | '14001' | '9001',
-    pointsMax: number
+    pointsMax: number,
+    clauseId?: string
   ): { score: number; detail: string; preuves: string[] } {
     // 1. Récupérer la liste des templates obligatoires applicables pour cette norme et ce site
     const templatesObligatoires = DOCUMENTS_OBLIGATOIRES.filter(t =>
       t.obligatoire !== false &&
       t.clauseId.startsWith(normePrefix) &&
+      (!clauseId || t.clauseId === clauseId) &&
       (site === 'TOUS' || t.site === 'TOUS' || t.site === site)
     );
 
@@ -2161,8 +2163,9 @@ class DB {
     const score = Math.round(ratio * pointsMax * 10) / 10;
 
     // 5. Informations de preuves et détails
+    const labelRequis = clauseId ? `requis pour la clause ${clauseId}` : `requis pour la norme ISO ${normePrefix}`;
     const preuves: string[] = [
-      `${conformesCount} document(s) obligatoire(s) EN VIGUEUR sur ${total} requis pour la norme ISO ${normePrefix}`
+      `${conformesCount} document(s) obligatoire(s) EN VIGUEUR sur ${total} ${labelRequis}`
     ];
 
     if (templatesManquants.length > 0) {
@@ -2170,7 +2173,7 @@ class DB {
       preuves.push(`${templatesManquants.length} document(s) manquant(s) ou non conforme(s) : ${titresManquants}`);
     }
 
-    const obsoletes = docs.filter(d => d.clauseId.startsWith(normePrefix) && d.statut === 'OBSOLETE');
+    const obsoletes = docs.filter(d => d.clauseId.startsWith(normePrefix) && (!clauseId || d.clauseId === clauseId) && d.statut === 'OBSOLETE');
     if (obsoletes.length > 0) {
       preuves.push(`${obsoletes.length} document(s) OBSOLÈTE(S) en base — révision requise`);
     }
@@ -2194,7 +2197,37 @@ class DB {
       let detail = '';
       let preuves: string[] = [];
 
-      if (clause.id === '45001-5.4') {
+      if (clause.id === '45001-4.1') {
+        const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-4.1');
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '45001-4.2') {
+        const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-4.2');
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '45001-4.3') {
+        const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-4.3');
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '45001-5.1') {
+        const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-5.1');
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '45001-5.2') {
+        const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-5.2');
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '45001-5.3') {
+        const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-5.3');
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '45001-5.4') {
         // Consultation et participation des travailleurs (Clause 5.4)
         const targetDialogues = (clause.objectifMensuel?.parSite || 8) * numSites;
         const dialogues = this.getDialogues().filter(d => {
@@ -2415,7 +2448,8 @@ class DB {
         const items = this.getAudits().filter(a => {
           const matchSite = !a.deleted && (isAllSites || a.site === site);
           const matchDate = Boolean(a.date && a.date.startsWith(mois));
-          return matchSite && matchDate;
+          const matchPortee = !a.portee || a.portee === 'SECURITE' || a.portee === 'MULTIPLE';
+          return matchSite && matchDate && matchPortee;
         });
         const nbAudits = items.length;
         const ratioQuantite = Math.min(nbAudits / Math.max(target, 1), 1);
@@ -2905,6 +2939,36 @@ class DB {
             totalMonitoring > 0 ? `Respect des seuils réglementaires miniers : ${conformesMonitoring}/${totalMonitoring} paramètres conformes` : "Seuils environnementaux sous contrôle"
           ];
         }
+      } else if (clause.id === '14001-9.2') {
+        // Audits internes environnementaux & Impartialité (Clause 9.2 / ISO 19011)
+        const target = (clause.objectifMensuel?.parSite || 1) * numSites;
+        const items = this.getAudits().filter(a => {
+          const matchSite = !a.deleted && (isAllSites || a.site === site);
+          const matchDate = Boolean(a.date && a.date.startsWith(mois));
+          const matchPortee = a.portee === 'ENVIRONNEMENT' || a.portee === 'MULTIPLE';
+          return matchSite && matchDate && matchPortee;
+        });
+        const nbAudits = items.length;
+        if (nbAudits === 0) {
+          scoreObtenu = 0;
+          detail = `0 audit environnemental réalisé ce mois (${target} planifié) — non-conformité obligatoire ISO 14001-9.2`;
+          preuves = [`0 audit environnemental réalisé sur ${target} planifié(s) — obligation ISO 9.2 non satisfaite`];
+        } else {
+          const ratioQuantite = Math.min(nbAudits / Math.max(target, 1), 1);
+          const avgScore = Math.round(items.reduce((acc, curr) => acc + (curr.score || 0), 0) / nbAudits);
+          const ratioQualite = Math.min(avgScore / 100, 1);
+          const auditeurImpartial = items.filter(a => a.auditeur && a.auditeur.trim().length > 0).length;
+          const ratioImpartialite = auditeurImpartial / nbAudits;
+
+          const ratioFinal = (ratioQuantite * 0.5) + (ratioQualite * 0.3) + (ratioImpartialite * 0.2);
+          scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
+          detail = `${nbAudits} audit(s) environnemental(aux) réalisé(s) sur ${target} planifié(s), score moyen ${avgScore}%, indépendance auditeur ${Math.round(ratioImpartialite * 100)}%`;
+          preuves = [
+            `${nbAudits} audit(s) environnemental(aux) réalisé(s) sur ${target} planifié(s)`,
+            `Score moyen terrain environnement : ${avgScore}%`,
+            `Objectivité et indépendance de l'auditeur (ISO 19011 / Clause 9.2) : ${auditeurImpartial}/${nbAudits} missions validées`
+          ];
+        }
       } else if (clause.id === '14001-10.2') {
         // Non-conformités et incidents ENV avec CAPA
         const items = this.getEvenements().filter(e => {
@@ -3219,7 +3283,8 @@ class DB {
         const items = this.getAudits().filter(a => {
           const matchSite = !a.deleted && (isAllSites || a.site === site);
           const matchDate = Boolean(a.date && a.date.startsWith(mois));
-          return matchSite && matchDate;
+          const matchPortee = a.portee === 'QUALITE' || a.portee === 'MULTIPLE';
+          return matchSite && matchDate && matchPortee;
         });
         const nbAudits = items.length;
         if (nbAudits === 0) {

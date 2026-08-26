@@ -13,10 +13,62 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
   // ─── ISO 45001:2018 ───────────────────────────────────────
 
   {
+    titre: 'Analyse du Contexte de l\'Organisme (enjeux internes/externes)',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 45001/14001/9001 — Clause 4.1',
+    clauseId: '45001-4.1',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Direction Générale',
+    description: 'Identification des enjeux internes (structure, ressources, culture) et externes (réglementaire, marché, parties prenantes) affectant le système de management SST/environnement/qualité.',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
+    titre: 'Registre des Parties Intéressées et leurs Besoins/Attentes',
+    categorie: 'REGISTRE',
+    normeLabel: 'ISO 45001/14001/9001 — Clause 4.2',
+    clauseId: '45001-4.2',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Direction Générale',
+    description: 'Liste des parties intéressées (travailleurs, autorités, sous-traitants, communautés riveraines, clients) et leurs exigences pertinentes pour le SST/environnement/qualité.',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
+    titre: 'Périmètre du Système de Management (Scope)',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 45001/14001/9001 — Clause 4.3',
+    clauseId: '45001-4.3',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Direction Générale',
+    description: 'Document définissant les limites et l\'applicabilité du système de management (sites, activités, processus couverts).',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
+    titre: 'Preuve d\'Engagement de la Direction (Leadership)',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 45001/14001/9001 — Clause 5.1',
+    clauseId: '45001-5.1',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Direction Générale',
+    description: 'Document formalisant l\'engagement actif de la direction : allocation de ressources, intégration du SST/environnement/qualité dans les décisions business, communication de l\'importance du système.',
+    obligatoire: true,
+    delaiRevisionMois: 12
+  },
+  {
     titre: 'Politique HSE de l\'entreprise',
     categorie: 'POLITIQUE',
-    normeLabel: 'ISO 45001:2018 — Clause 5.2 / 7.5',
-    clauseId: '45001-7.5',
+    normeLabel: 'ISO 45001:2018 — Clause 5.2',
+    clauseId: '45001-5.2',
     site: 'TOUS',
     version: 'v1.0',
     dateProchRevision: '',   // Sera calculée à l'initialisation
@@ -24,6 +76,19 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     description: 'Engagement écrit de la direction sur la politique HSE. Doit être signée, datée, diffusée à tous les agents et affichée sur les chantiers.',
     obligatoire: true,
     delaiRevisionMois: 12
+  },
+  {
+    titre: 'Organigramme des Rôles, Responsabilités et Autorités SST',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 45001/14001/9001 — Clause 5.3',
+    clauseId: '45001-5.3',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Direction Générale',
+    description: 'Organigramme définissant qui est responsable de quoi dans le système de management SST/environnement/qualité, communiqué à tout le personnel.',
+    obligatoire: true,
+    delaiRevisionMois: 24
   },
   {
     titre: 'Document d\'Identification des Risques (DIR) — SMI',
@@ -262,8 +327,8 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
   {
     titre: 'Politique Qualité',
     categorie: 'POLITIQUE',
-    normeLabel: 'ISO 9001:2015 — Clause 5.2 / 7.5',
-    clauseId: '9001-7.5',
+    normeLabel: 'ISO 9001:2015 — Clause 5.2',
+    clauseId: '9001-5.2',
     site: 'TOUS',
     version: 'v1.0',
     dateProchRevision: '',

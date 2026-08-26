@@ -4700,6 +4700,9 @@ function AuditForm({
   const [poste, setPoste] = useState<string>(
     auditToEdit ? auditToEdit.poste || "" : "Premier Poste",
   );
+  const [portee, setPortee] = useState<'SECURITE' | 'QUALITE' | 'ENVIRONNEMENT' | 'MULTIPLE'>(
+    auditToEdit?.portee || "SECURITE",
+  );
 
   const chsSeparated = (chVal: string = chantier) => {
     return chVal
@@ -4919,6 +4922,7 @@ function AuditForm({
         score,
         sections,
         poste,
+        portee,
         pointages: pointagesList,
       });
       updateTravailleurPoints(pointagesList, auditToEdit.pointages || [], auditToEdit.id, date, auditeur);
@@ -4937,6 +4941,7 @@ function AuditForm({
         sections,
         synced: false,
         poste,
+        portee,
         pointages: pointagesList,
       });
       updateTravailleurPoints(pointagesList, [], auditId, date, auditeur);
@@ -5083,6 +5088,22 @@ function AuditForm({
             <option value="Premier Poste">Premier Poste (Poste 1)</option>
             <option value="Deuxi√®me Poste">Deuxi√®me Poste (Poste 2)</option>
             <option value="Troisi√®me Poste">Troisi√®me Poste (Poste 3)</option>
+          </select>
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-[9px] font-black text-gray-400 uppercase ml-1">
+            Port√©e de l'audit
+          </label>
+          <select
+            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-black text-slate-800 uppercase"
+            value={portee}
+            onChange={(e) => setPortee(e.target.value as any)}
+          >
+            <option value="SECURITE">SANT√â & S√âCURIT√â AU TRAVAIL (ISO 45001)</option>
+            <option value="QUALITE">MANAGEMENT DE LA QUALIT√â (ISO 9001)</option>
+            <option value="ENVIRONNEMENT">ENVIRONNEMENT (ISO 14001)</option>
+            <option value="MULTIPLE">AUDIT MULTIDISCIPLINAIRE (SMI / TOUTES NORMES)</option>
           </select>
         </div>
 
@@ -10738,14079 +10759,482 @@ function ThemeDeepDive({
               exit={{ opacity: 0, scale: 1.05 }}
               className="space-y-8"
             >
-              <div className="bg-white p-10 rounded-[3rem] shadow-xl border border-slate-100 relative overflow-hidden">
-                <div className="relative z-10 space-y-8">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                    <div className="flex items-center gap-4">
-                      <div className="p-4 bg-hydro/10 rounded-2xl">
-                        <ShieldCheck className="w-8 h-8 text-hydro" />
-                      </div>
-                      <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase italic">
-                        Module de Sensibilisation
-                      </h2>
-                    </div>
-
-                    {/* Language Tabs */}
-                    <div className="flex bg-slate-100 p-1.5 rounded-2xl w-fit">
-                      <button
-                        onClick={() => setLanguage("FR")}
-                        className={`px-6 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${language === "FR" ? "bg-white text-hydro shadow-sm" : "text-slate-400 hover:text-slate-600"}`}
-                      >
-                        Fran√ßais
-                      </button>
-                      <button
-                        onClick={() => setLanguage("AR")}
-                        className={`px-6 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${language === "AR" ? "bg-white text-hydro shadow-sm" : "text-slate-400 hover:text-slate-600"}`}
-                      >
-                        Darija
-                      </button>
-                    </div>
-                  </div>
-
-                  {(theme.fullSensitisation?.speech ||
-                    theme.fullSensitisation?.speechDarija) && (
-                    <div className="bg-slate-900 p-8 rounded-[2.5rem] relative group border-2 border-hydro/30 shadow-2xl overflow-hidden">
-                      {/* Decorative elements */}
-                      <div className="absolute top-0 right-0 w-64 h-64 bg-hydro/5 rounded-full -translate-y-1/2 translate-x-1/2 blur-3xl pointer-events-none"></div>
-
-                      <div className="absolute -top-4 -left-4 bg-hydro p-4 rounded-2xl shadow-lg transform -rotate-12 group-hover:rotate-0 transition-transform duration-500 z-10">
-                        <MessageSquare className="w-6 h-6 text-white" />
-                      </div>
-                      <div className="relative z-10 space-y-4">
-                        <div className="flex items-center justify-between">
-                          <p className="text-[10px] font-black text-hydro uppercase tracking-[0.2em] mb-2">
-                            {language === "FR"
-                              ? "Discours de l'Animateur EXCELLENCE"
-                              : "ÿÆÿ∑ÿßÿ® ŸÖŸÜÿ¥ÿ∑ ÿßŸÑÿ≥ŸÑÿßŸÖÿ© EXCELLENCE"}
-                          </p>
-                          <div className="flex items-center gap-2">
-                            <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                            <span className="text-[9px] font-black text-emerald-500 uppercase tracking-widest">
-                              {language === "FR"
-                                ? "Version Vocale Pr√™te"
-                                : "ÿßŸÑŸÜÿ≥ÿÆÿ© ÿßŸÑÿµŸàÿ™Ÿäÿ© ÿ¨ÿßŸáÿ≤ÿ©"}
-                            </span>
-                          </div>
-                        </div>
-                        <p
-                          className={`text-xl font-bold text-white leading-relaxed italic pr-4 whitespace-pre-wrap ${language === "AR" ? "text-right font-arabic" : ""}`}
-                          dir={language === "AR" ? "rtl" : "ltr"}
-                        >
-                          "
-                          {language === "FR"
-                            ? theme.fullSensitisation?.speech
-                            : theme.fullSensitisation?.speechDarija}
-                          "
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                    <div className="space-y-6">
-                      <h4 className="text-xl font-black text-red-600 uppercase italic flex items-center gap-2">
-                        <AlertTriangle className="w-5 h-5" /> Les Risques
-                        Majeurs
-                      </h4>
-                      <div className="space-y-3">
-                        {theme.fullSensitisation?.risks.map((risk, i) => (
-                          <div
-                            key={i}
-                            className="flex gap-4 p-4 bg-red-50/50 rounded-2xl border border-red-100"
-                          >
-                            <span className="font-black text-red-600">
-                              0{i + 1}
-                            </span>
-                            <p className="text-sm font-bold text-slate-700">
-                              {risk}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="space-y-6">
-                      <h4 className="text-xl font-black text-emerald-600 uppercase italic flex items-center gap-2">
-                        <CheckCircle className="w-5 h-5" /> Mesures de
-                        Pr√©vention
-                      </h4>
-                      <div className="space-y-3">
-                        {theme.fullSensitisation?.prevention.map((prev, i) => (
-                          <div
-                            key={i}
-                            className="flex gap-4 p-4 bg-emerald-50/50 rounded-2xl border border-emerald-100"
-                          >
-                            <span className="font-black text-emerald-600">
-                              {i + 1}
-                            </span>
-                            <p className="text-sm font-bold text-slate-700">
-                              {prev}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="pt-8 border-t border-slate-100">
-                    <h4 className="text-xl font-black text-slate-900 uppercase italic mb-6">
-                      Indicateurs de Performance (KPIs)
-                    </h4>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-                      {theme.fullSensitisation?.kpis.map((kpi, i) => (
-                        <div
-                          key={i}
-                          className="bg-slate-50 p-6 rounded-3xl border border-slate-100 text-center hover:bg-slate-100 transition-all"
-                        >
-                          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">
-                            {kpi.label}
-                          </p>
-                          <p className="text-4xl font-black text-slate-900 tracking-tighter">
-                            {kpi.value}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          )}
-
-          {activeView === "SUMMARY" && (
-            <motion.div
-              key="summary"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              className="space-y-8"
-            >
-              <div className="bg-white p-10 rounded-[3rem] shadow-xl border border-slate-100 relative overflow-hidden">
-                <div className="relative z-10 space-y-6">
-                  <div className="p-4 bg-hydro/10 w-fit rounded-3xl">
-                    <Lightbulb className="w-8 h-8 text-hydro" />
-                  </div>
-                  <h1 className="text-4xl font-black text-slate-900 tracking-tighter italic">
-                    L'Essentiel en Bref
-                  </h1>
-                  <p className="text-xl text-slate-500 font-medium leading-relaxed italic border-l-4 border-hydro pl-6">
-                    {theme.summary || theme.introduction}
-                  </p>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6">
-                    <div className="p-6 bg-red-50 rounded-[2.5rem] border border-red-100 flex items-start gap-4">
-                      <div className="p-3 bg-white rounded-2xl shadow-sm">
-                        <AlertTriangle className="w-6 h-6 text-red-500" />
-                      </div>
-                      <div>
-                        <p className="text-[10px] font-black text-red-600 uppercase tracking-widest mb-1">
-                          Impact Critique
-                        </p>
-                        <p className="text-sm font-bold text-slate-800">
-                          {theme.criticalRisks[0].title}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="p-6 bg-emerald-50 rounded-[2.5rem] border border-emerald-100 flex items-start gap-4">
-                      <div className="p-3 bg-white rounded-2xl shadow-sm">
-                        <ShieldCheck className="w-6 h-6 text-emerald-500" />
-                      </div>
-                      <div>
-                        <p className="text-[10px] font-black text-emerald-600 uppercase tracking-widest mb-1">
-                          R√®gle de Vie
-                        </p>
-                        <p className="text-sm font-bold text-slate-800">
-                          {theme.goldenRules[0]}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-slate-900 text-white p-10 rounded-[3rem] shadow-2xl relative overflow-hidden">
-                <div className="relative z-10 flex items-center gap-8">
-                  <div className="p-6 bg-white/10 rounded-full shrink-0">
-                    <Zap className="w-10 h-10 text-hydro" />
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-black text-hydro uppercase tracking-[0.3em] mb-2">
-                      Did You Know? / Le Saviez-vous ?
-                    </p>
-                    <p className="text-xl font-medium text-slate-300 italic">
-                      "{theme.didYouKnow}"
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          )}
-
-          {activeView === "TECHNICAL" && (
-            <motion.div
-              key="technical"
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              className="space-y-8"
-            >
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <div className="space-y-6">
-                  <h4 className="text-2xl font-black text-slate-900 tracking-tighter uppercase italic flex items-center gap-3">
-                    <Cpu className="w-6 h-6 text-blue-500" /> Technologies
-                    D√©ploy√©es
-                  </h4>
-                  <div className="space-y-4">
-                    {(theme.technology || []).map((tech, idx) => (
-                      <div
-                        key={idx}
-                        className="p-6 bg-white rounded-[2rem] border border-slate-100 shadow-sm flex items-center gap-4 group hover:border-blue-200 transition-all"
-                      >
-                        <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center font-black text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-all">
-                          {idx + 1}
-                        </div>
-                        <p className="font-black text-slate-800 uppercase text-xs">
-                          {tech}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                <div className="space-y-6">
-                  <h4 className="text-2xl font-black text-slate-900 tracking-tighter uppercase italic flex items-center gap-3">
-                    <History className="w-6 h-6 text-amber-500" /> M√©thodes de
-                    Travail
-                  </h4>
-                  <div className="space-y-4">
-                    {theme.goldenRules.map((rule, idx) => (
-                      <div
-                        key={idx}
-                        className="p-6 bg-amber-50/50 rounded-[2rem] border border-amber-100 flex items-start gap-4"
-                      >
-                        <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center shrink-0 font-black text-amber-600 text-xs shadow-sm">
-                          {idx + 1}
-                        </div>
-                        <p className="text-sm font-bold text-slate-700 leading-relaxed">
-                          {rule}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          )}
-
-          {activeView === "LEGAL" && (
-            <motion.div
-              key="legal"
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              className="space-y-8"
-            >
-              <div className="grid grid-cols-1 gap-6">
-                {(theme.laws || associatedLaws.map((l) => l.title)).map(
-                  (law, idx) => {
-                    const fullLaw = associatedLaws.find(
-                      (l) => l.title === law || l.officialName === law,
-                    );
-                    return (
-                      <div
-                        key={idx}
-                        className="p-8 bg-white rounded-[2.5rem] border border-slate-100 shadow-sm hover:shadow-md transition-all"
-                      >
-                        <div className="flex justify-between items-start mb-6">
-                          <div className="space-y-1">
-                            <span className="text-[9px] font-black text-amber-600 uppercase tracking-widest">
-                              Base L√©gale
-                            </span>
-                            <h4 className="text-xl font-black text-slate-900">
-                              {fullLaw?.title || law}
-                            </h4>
-                          </div>
-                          <Scale className="w-6 h-6 text-slate-200" />
-                        </div>
-                        <div className="bg-slate-50 p-6 rounded-3xl border border-slate-100">
-                          <p className="text-sm font-medium text-slate-700 leading-relaxed">
-                            {fullLaw?.decisionSummary ||
-                              "R√©f√©rence obligatoire au R√®glement de Police des Mines et aux directives de s√©curit√© nationales."}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  },
-                )}
-              </div>
-            </motion.div>
-          )}
-
-          {activeView === "QUIZ" && (
-            <motion.div
-              key="quiz"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              className="max-w-2xl mx-auto"
-            >
-              <SafetyQuiz quiz={theme.quiz} onComplete={setQuizScore} />
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Branding Footer */}
-        <div className="mt-12 pt-8 border-t border-slate-200 text-center">
-          <p className="text-sm font-bold text-slate-400 italic">
-            La vigilance est notre bouclier, la s√©curit√© notre priorit√© absolue
-            pour{" "}
-            <span className="text-amber-400 font-extrabold uppercase tracking-tighter">
-              HYDRO
-            </span>
-            <span className="text-red-900 font-extrabold uppercase tracking-tighter">
-              MINES
-            </span>
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function SafetyQuiz({
-  quiz,
-  onComplete,
-}: {
-  quiz: SafetyQuizQuestion[];
-  onComplete: (score: number) => void;
-}) {
-  const [currentStep, setCurrentStep] = useState(0);
-  const [score, setScore] = useState(0);
-  const [showResult, setShowResult] = useState(false);
-  const [selectedOption, setSelectedOption] = useState<number | null>(null);
-  const [isAnswered, setIsAnswered] = useState(false);
-
-  const handleOptionClick = (idx: number) => {
-    if (isAnswered) return;
-    setSelectedOption(idx);
-    setIsAnswered(true);
-    if (idx === quiz[currentStep].correctAnswer) {
-      setScore((prev) => prev + 1);
-    }
-  };
-
-  const handleNext = () => {
-    if (currentStep < quiz.length - 1) {
-      setCurrentStep((prev) => prev + 1);
-      setSelectedOption(null);
-      setIsAnswered(false);
-    } else {
-      setShowResult(true);
-      onComplete(score);
-    }
-  };
-
-  if (showResult) {
-    const percentage = Math.round((score / quiz.length) * 100);
-    return (
-      <motion.div
-        initial={{ opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="bg-white p-12 rounded-[3.5rem] shadow-2xl border border-slate-100 text-center space-y-8"
-      >
-        <div
-          className={`w-32 h-32 rounded-full mx-auto flex items-center justify-center text-4xl shadow-lg ${percentage >= 70 ? "bg-emerald-100 text-emerald-600" : "bg-red-100 text-red-600"}`}
-        >
-          {percentage >= 70 ? "üèÜ" : "üìö"}
-        </div>
-        <div>
-          <h3 className="text-3xl font-black text-slate-900 tracking-tighter uppercase italic">
-            R√©sultat du Quiz
-          </h3>
-          <p className="text-slate-500 font-bold mt-2">
-            Score : {score} / {quiz.length} ({percentage}%)
-          </p>
-        </div>
-        <div className="bg-slate-50 p-6 rounded-3xl border border-slate-100 italic font-medium text-slate-600">
-          {percentage >= 70
-            ? "F√©licitations Expert ! Vous ma√Ætrisez parfaitement ce module de s√©curit√©."
-            : "Bonne tentative. Nous vous recommandons de relire la section Sensibilisation avant de r√©essayer."}
-        </div>
-        <button
-          onClick={() => {
-            setShowResult(false);
-            setCurrentStep(0);
-            setScore(0);
-            setSelectedOption(null);
-            setIsAnswered(false);
-          }}
-          className="w-full py-5 bg-slate-900 text-white rounded-[1.5rem] font-black uppercase tracking-widest shadow-xl hover:shadow-2xl transition-all"
-        >
-          Recommencer le module
-        </button>
-      </motion.div>
-    );
-  }
-
-  const currentQuestion = quiz[currentStep];
-
-  return (
-    <div className="space-y-8">
-      <div className="flex justify-between items-center px-4">
-        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-          Question {currentStep + 1} sur {quiz.length}
-        </span>
-        <div className="flex gap-1">
-          {quiz.map((_, idx) => (
-            <div
-              key={idx}
-              className={`w-2 h-1 rounded-full transition-all ${idx === currentStep ? "w-6 bg-hydro" : idx < currentStep ? "bg-emerald-400" : "bg-slate-200"}`}
-            />
-          ))}
-        </div>
-      </div>
-
-      <div className="bg-white p-10 rounded-[3rem] shadow-xl border border-slate-100 space-y-8">
-        <h3 className="text-2xl font-black text-slate-900 leading-tight">
-          {currentQuestion.question}
-        </h3>
-
-        <div className="space-y-4">
-          {currentQuestion.options.map((option, idx) => {
-            const isCorrect = idx === currentQuestion.correctAnswer;
-            const isSelected = idx === selectedOption;
-
-            return (
-              <button
-                key={idx}
-                disabled={isAnswered}
-                onClick={() => handleOptionClick(idx)}
-                className={`w-full p-6 rounded-2xl border-2 text-left transition-all flex justify-between items-center group ${
-                  isAnswered
-                    ? isCorrect
-                      ? "border-emerald-500 bg-emerald-50"
-                      : isSelected
-                        ? "border-red-500 bg-red-50"
-                        : "border-slate-100 bg-slate-50 opacity-50"
-                    : "border-slate-100 hover:border-hydro hover:bg-slate-50"
-                }`}
-              >
-                <span
-                  className={`font-bold ${isAnswered && isCorrect ? "text-emerald-700" : isAnswered && isSelected ? "text-red-700" : "text-slate-700"}`}
-                >
-                  {option}
-                </span>
-                {isAnswered && isCorrect && (
-                  <CheckCircle className="w-5 h-5 text-emerald-500" />
-                )}
-                {isAnswered && isSelected && !isCorrect && (
-                  <XCircle className="w-5 h-5 text-red-500" />
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {isAnswered && (
-          <motion.button
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            onClick={handleNext}
-            className="w-full py-5 bg-hydro text-white rounded-[1.5rem] font-black uppercase tracking-widest shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-3"
-          >
-            {currentStep < quiz.length - 1
-              ? "Question Suivante"
-              : "Voir le R√©sultat"}
-            <ArrowRight className="w-4 h-4" />
-          </motion.button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function SafetyCultureModule() {
-  const user = db.getCurrentUser() || { name: "Animateur HSE", site: "SMI" };
-  const isUserAdmin = !!(user && ((user as any).role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
-  const [flashes] = useState<SafetyFlash[]>(SAFETY_FLASHES);
-  const [tools] = useState<SafetyToolTemplate[]>(SAFETY_TOOLS);
-  const [enrichedThemes] = useState<EnrichedSafetyTheme[]>(ENRICHED_THEMES);
-  const [search, setSearch] = useState("");
-  const [activeSubTab, setActiveSubTab] = useState<
-    "PASSPORT" | "EXPERTISE" | "SENSI" | "FLASH" | "ISO"
-  >("EXPERTISE");
-  const [selectedTheme, setSelectedTheme] =
-    useState<EnrichedSafetyTheme | null>(null);
-
-  // States for new features
-  const [selectedFilterSite, setSelectedFilterSite] = useState<string>(isUserAdmin ? "TOUS" : (user?.site || "SMI"));
-  const [sensiSiteFilter, setSensiSiteFilter] = useState<string>(isUserAdmin ? "TOUS" : (user?.site || "SMI"));
-  const [sensiDureeFilter, setSensiDureeFilter] = useState<string>("TOUS");
-  const [selectedPresentationTheme, setSelectedPresentationTheme] = useState<EnrichedSafetyTheme | null>(null);
-  const [currentSlide, setCurrentSlide] = useState<number>(0);
-  const [presentationLanguage, setPresentationLanguage] = useState<"FR" | "AR">("FR");
-  const [registeringTheme, setRegisteringTheme] = useState<EnrichedSafetyTheme | null>(null);
-  const [registerForm, setRegisterForm] = useState({
-    date: new Date().toISOString().split("T")[0],
-    site: (user?.site && user.site !== "TOUS" ? user.site : "SMI"),
-    presents: 8
-  });
-  const [registerSuccess, setRegisterSuccess] = useState<boolean>(false);
-
-  // ISO compliance checklist states
-  const [auditChecked, setAuditChecked] = useState<boolean[]>(new Array(10).fill(false));
-  const [complianceScore, setComplianceScore] = useState<number | null>(null);
-  const [selectedIso, setSelectedIso] = useState<string | null>(null);
-
-  // Local safety culture module state updates from database
-  const [sensiHistory, setSensiHistory] = useState<Sensibilisation[]>([]);
-
-  const refreshSensiHistory = () => {
-    const list = db.getSensibilisations() || [];
-    if (!isUserAdmin) {
-      setSensiHistory(list.filter((item) => item.site === (user?.site || "SMI")));
-    } else {
-      if (user?.site && user.site !== "TOUS") {
-        setSensiHistory(list.filter((item) => item.site === user.site));
-      } else {
-        setSensiHistory(list);
-      }
-    }
-  };
-
-  useEffect(() => {
-    refreshSensiHistory();
-    db.onChange(refreshSensiHistory);
-  }, [user?.site]);
-
-  // Simulated badges with clinical criteria
-  const badges = [
-    { 
-      id: "1", 
-      name: "Expert Purge", 
-      icon: "‚õèÔ∏è", 
-      unlocked: true,
-      criteria: "R√©ussir le test de purge et sout√®nement avec un score minimum de 100%."
-    },
-    { 
-      id: "2", 
-      name: "Gardien Gaz", 
-      icon: "üé≠", 
-      unlocked: true,
-      criteria: "Compl√©ter la m√©thode de d√©tection des gaz CO/NO2 et d'exploitation du ventilateur secondaire."
-    },
-    { 
-      id: "3", 
-      name: "Ma√Ætre LOTO", 
-      icon: "üîí", 
-      unlocked: false,
-      criteria: "Simuler et compl√©ter une consignation √©lectrique sur armoire de foration ou d‚Äôexhaure."
-    },
-  ];
-
-  const filteredFlashes = flashes.filter(
-    (f) =>
-      f.theme.toLowerCase().includes(search.toLowerCase()) ||
-      f.risk.toLowerCase().includes(search.toLowerCase()) ||
-      f.action.toLowerCase().includes(search.toLowerCase()),
-  );
-
-  const filteredThemesBySiteAndSearch = enrichedThemes.filter((t) => {
-    const matchesSearch = t.title.toLowerCase().includes(search.toLowerCase()) ||
-      t.category.toLowerCase().includes(search.toLowerCase()) ||
-      t.introduction.toLowerCase().includes(search.toLowerCase());
-    const matchesSite = selectedFilterSite === "TOUS" || t.sites?.includes(selectedFilterSite as any);
-    return matchesSearch && matchesSite;
-  });
-
-  const filteredSensis = enrichedThemes.filter((t) => {
-    const matchesSearch = t.title.toLowerCase().includes(search.toLowerCase()) ||
-      t.category.toLowerCase().includes(search.toLowerCase());
-    const matchesSite = sensiSiteFilter === "TOUS" || t.sites?.includes(sensiSiteFilter as any);
-    let matchesDuree = true;
-    if (sensiDureeFilter !== "TOUS") {
-      matchesDuree = t.duree === parseInt(sensiDureeFilter);
-    }
-    return matchesSearch && matchesSite && matchesDuree;
-  });
-
-  const handleRegisterSensiSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!registeringTheme) return;
-
-    if (registerForm.date && new Date(registerForm.date) > new Date()) {
-      alert("ERREUR : La date de la causerie ne peut pas √™tre dans le futur.");
-      return;
-    }
-
-    const presentsCount = Number(registerForm.presents) || 0;
-    if (presentsCount < 1) {
-      alert("ERREUR : Le nombre de participants pr√©sents doit √™tre d'au moins 1 personne.");
-      return;
-    }
-
-    const newSensi: Sensibilisation = {
-      id: "sensi_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
-      site: registerForm.site as any,
-      date: registerForm.date,
-      theme: registeringTheme.title,
-      duree: registeringTheme.duree || 10,
-      presents: Number(registerForm.presents) || 0,
-      synced: false,
-      statut: "FAIT",
-      details: {
-        esprit: registeringTheme.fullSensitisation?.speech?.substring(0, 200) || "",
-        risques: registeringTheme.fullSensitisation?.risks?.join(", ") || "",
-        prevention: registeringTheme.fullSensitisation?.prevention?.join(", ") || "",
-        urgence: "Intervenir selon consignes."
-      }
-    };
-
-    await db.addSensibilisation(newSensi);
-    setRegisterSuccess(true);
-    refreshSensiHistory();
-    setTimeout(() => {
-      setRegisterSuccess(false);
-      setRegisteringTheme(null);
-    }, 1500);
-  };
-
-  const calculateCompliance = () => {
-    const checkedCount = auditChecked.filter(Boolean).length;
-    setComplianceScore((checkedCount / 10) * 100);
-  };
-
-  if (selectedTheme) {
-    return (
-      <ThemeDeepDive
-        theme={selectedTheme}
-        onClose={() => setSelectedTheme(null)}
-      />
-    );
-  }
-
-  return (
-    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24 font-sans">
-      {/* Search and Navigation Tabs Row */}
-      <div 
-        className="flex flex-col xl:flex-row xl:items-center justify-between gap-6 p-6 rounded-[2.5rem] border border-[#D4AF37]/40 shadow-md text-left relative overflow-hidden transition-all duration-300"
-        style={{
-          backgroundImage: `url(${bannerExcellence})`,
-          backgroundSize: "cover",
-          backgroundPosition: "left center",
-        }}
-      >
-        <div className="flex items-center gap-3.5 relative z-10">
-          <div className="p-3 rounded-2xl bg-black/30 border border-[#D4AF37]/60 text-[#D4AF37] shadow-sm backdrop-blur-md">
-            <BookOpen className="w-6 h-6 font-bold" />
-          </div>
-          <div>
-            <h2 className="text-xl font-black text-white uppercase tracking-wider [text-shadow:_0_2px_8px_rgba(0,0,0,0.85)]">
-              La Mine de Savoir & Culture HSE
-            </h2>
-            <p className="text-[11px] font-bold uppercase tracking-widest text-amber-200/90 [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
-              Portail Excellence ¬∑ Formations & Rituels HSE
-            </p>
-          </div>
-        </div>
-
-        {/* Tab Selector - scrollable horizontally */}
-        <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1 relative z-10">
-          {[
-            { id: "PASSPORT", label: "Passeport" },
-            { id: "EXPERTISE", label: "Modules Expertise" },
-            { id: "SENSI", label: "Sensibilisations" },
-            { id: "FLASH", label: "Fiches & Outils" },
-            { id: "ISO", label: "ISO & Normes" },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveSubTab(tab.id as any)}
-              className={`px-4 py-2.5 rounded-xl font-black text-[10px] uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer ${
-                activeSubTab === tab.id
-                  ? "bg-slate-900 text-white shadow-sm border border-slate-700"
-                  : "bg-white/90 text-slate-700 hover:bg-white hover:text-slate-900 border border-[#D4AF37]/30 backdrop-blur-md shadow-sm"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Global Search Bar */}
-      {activeSubTab !== "ISO" && activeSubTab !== "PASSPORT" && (
-        <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 text-left">
-          <div className="relative">
-            <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
-            <input
-              type="text"
-              placeholder="RECHERCHER PAR MOT-CL√â, CHANTIER OU CRIT√àRE..."
-              className="w-full bg-slate-50 border-transparent rounded-2xl pl-14 pr-5 py-5 text-[10px] font-black uppercase tracking-widest text-slate-900 placeholder:text-slate-300"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Main Container by Active Tab */}
-      <div className="space-y-6">
-        
-        {/* TAB 1: PASSPORT */}
-        {activeSubTab === "PASSPORT" && (
-          <div className="space-y-8 animate-fade-in text-left">
-            {/* White Redesigned Banner with thin red/blue gradient bar */}
-            <div 
-              className="border border-amber-500/40 p-8 rounded-[3rem] shadow-xl relative overflow-hidden group text-slate-900"
-              style={{
-                backgroundImage: `url(${bannerExcellence})`,
-                backgroundSize: "cover",
-                backgroundPosition: "center",
-              }}
-            >
-              <div className="bg-gradient-to-r from-[#D4AF37] to-[#B8960C] h-[4px] absolute top-0 left-0 right-0" />
-              
-              <div className="relative z-10 space-y-6">
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                  <div className="flex items-center gap-4">
-                    <div className="p-4 bg-amber-50 rounded-2xl border border-amber-100 shadow-sm">
-                      <Award className="w-8 h-8 text-[#D4AF37]" />
-                    </div>
-                    <div>
-                      <h3 className="text-2xl font-black tracking-tighter uppercase italic text-slate-900 leading-none">
-                        {user.name}
-                      </h3>
-                      <p className="text-[10px] font-black text-amber-600 uppercase tracking-widest mt-2">
-                        Mineur Engag√© Excellence ¬∑ {user.site || "SMI"}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="sm:text-right bg-slate-50 py-2 px-5 rounded-2xl border border-slate-100 font-tech">
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">
-                      Niveau d'Expertise
-                    </p>
-                    <p className="text-xl font-black text-[#E82127] italic mt-1">
-                      Niveau 2
-                    </p>
-                  </div>
-                </div>
-
-                <div className="border-t border-slate-100 pt-6">
-                  <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4">
-                    Mes Badges de Comp√©tences Excellence
-                  </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {badges.map((badge) => (
-                      <div
-                        key={badge.id}
-                        className={`p-5 rounded-3xl border transition-all flex flex-col gap-3 ${
-                          badge.unlocked
-                            ? "bg-amber-50/50 border-amber-100 text-slate-900 shadow-sm"
-                            : "bg-slate-50/50 border-slate-100 text-slate-400 opacity-60 animate-pulse"
-                        }`}
-                      >
-                        <div className="flex justify-between items-center">
-                          <span className="text-3xl">{badge.icon}</span>
-                          <span className={`text-[8px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full ${
-                            badge.unlocked ? "bg-emerald-50 text-emerald-700 border border-emerald-100" : "bg-slate-100 text-slate-400"
-                          }`}>
-                            {badge.unlocked ? "Obtenu" : "Verrouill√©"}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-xs font-black uppercase tracking-tight block">
-                            {badge.name}
-                          </span>
-                          <p className="text-[9px] font-medium text-slate-400 mt-1 leading-relaxed">
-                            {badge.criteria}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <div className="absolute top-0 right-0 w-64 h-64 bg-amber-500/5 blur-[80px] rounded-full pointer-events-none" />
-            </div>
-
-            {/* Sensibilisations Registered History */}
-            <div className="bg-white p-8 rounded-[3rem] border border-slate-100 shadow-sm space-y-6">
-              <div>
-                <h3 className="text-lg font-black text-slate-900 tracking-tight uppercase font-tech">
-                  Historique des Sensibilisations du Chantier
-                </h3>
-                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">
-                  Enregistr√©es en temps r√©el et synchronis√©es avec le serveur central
-                </p>
-              </div>
-
-              {sensiHistory.length === 0 ? (
-                <div className="text-center py-10 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-                  <Clock className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-4">
-                    Aucune sensibilisation de terrain enregistr√©e ce mois-ci sur le chantier ({user.site && user.site !== "TOUS" ? user.site : "Excellence"})
-                  </p>
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="border-b border-slate-100 text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                        <th className="py-3">Th√®me Sp√©cifique</th>
-                        <th className="py-3">Chantier</th>
-                        <th className="py-3">Date</th>
-                        <th className="py-3">Dur√©e</th>
-                        <th className="py-3">Pr√©sents</th>
-                        <th className="py-3 text-right">Statut</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-50 text-xs">
-                      {sensiHistory.map((sen) => (
-                        <tr key={sen.id} className="text-slate-700">
-                          <td className="py-4 font-black text-slate-950">{sen.theme}</td>
-                          <td className="py-4 font-bold">{sen.site}</td>
-                          <td className="py-4 font-medium text-slate-400">{sen.date}</td>
-                          <td className="py-4 font-bold">{sen.duree} min</td>
-                          <td className="py-4">
-                            <span className="bg-slate-100 text-slate-800 font-black px-2.5 py-1 rounded-md text-[10px]">
-                              {sen.presents} pr√©sents
-                            </span>
-                          </td>
-                          <td className="py-4 text-right">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-100">
-                              <CheckCircle className="w-3 h-3 text-emerald-600" /> FAIT
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 2: MODULES EXPERTISE */}
-        {activeSubTab === "EXPERTISE" && (
-          <div className="space-y-6 text-left">
-            {/* Site selector button bar */}
-            <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex items-center justify-between gap-4 overflow-x-auto no-scrollbar">
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest shrink-0 pl-2">
-                Filtrer par Chantier :
-              </span>
-              <div className="flex gap-2">
-                {(isUserAdmin ? ["TOUS", "SMI", "OUMEJRANE", "KOUDIA", "BOU-AZZER", "OUANSIMI"] : [user?.site || "SMI"]).map((siteName) => (
-                  <button
-                    key={siteName}
-                    onClick={() => setSelectedFilterSite(siteName)}
-                    className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
-                      selectedFilterSite === siteName
-                        ? "bg-[#D4AF37] text-white shadow-md shadow-amber-100"
-                        : "bg-slate-50 text-slate-500 hover:bg-slate-100 border border-slate-100"
-                    }`}
-                  >
-                    {siteName}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Grid of expertise themes */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {filteredThemesBySiteAndSearch.map((theme) => (
-                <motion.div
-                  key={theme.id}
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.99 }}
-                  onClick={() => setSelectedTheme(theme)}
-                  className="p-8 bg-white border border-slate-100 rounded-[3rem] shadow-sm hover:shadow-xl transition-all cursor-pointer relative overflow-hidden group flex flex-col justify-between min-h-[225px]"
-                >
-                  <div className="space-y-4">
-                    <div className="flex justify-between items-start">
-                      <div className="flex gap-2">
-                        <span className="text-[9px] font-black text-white bg-[#D4AF37] uppercase tracking-widest px-3 py-1 rounded-full shadow-sm animate-pulse">
-                          {theme.id}
-                        </span>
-                        <span className="text-[9px] font-black text-[#D4AF37] uppercase tracking-widest bg-amber-50 px-3 py-1 rounded-full border border-amber-100">
-                          {theme.category}
-                        </span>
-                      </div>
-                      <ArrowRight className="w-5 h-5 text-slate-300 group-hover:text-[#D4AF37] group-hover:translate-x-1 transition-all" />
-                    </div>
-                    <div>
-                      <h4 className="text-xl font-black text-slate-950 tracking-tight leading-tight uppercase font-tech">
-                        {theme.title}
-                      </h4>
-                      <p className="text-[11px] font-medium text-slate-400 mt-2 line-clamp-2 leading-relaxed">
-                        {theme.introduction}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-4 border-t border-slate-50 mt-4">
-                    <span className="text-[9px] font-black text-slate-350 uppercase tracking-widest">
-                      {theme.duree || 10} min d'apprentissage
-                    </span>
-                    <div className="flex gap-1">
-                      {theme.sites?.map((s) => (
-                        <span key={s} className="bg-slate-50 border border-slate-100 text-[8px] font-black px-1.5 py-0.5 rounded text-slate-400">
-                          {s}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="absolute -bottom-10 -right-10 w-32 h-32 bg-slate-50 rounded-full group-hover:bg-[#D4AF37]/5 transition-colors" />
-                </motion.div>
-              ))}
-            </div>
-
-            {filteredThemesBySiteAndSearch.length === 0 && (
-              <div className="text-center py-20 bg-white rounded-[3rem] border border-slate-100">
-                <Lightbulb className="w-12 h-12 text-slate-200 mx-auto mb-4" />
-                <p className="text-[10px] font-black text-slate-300 uppercase tracking-widest">
-                  Aucun th√®me d'expertise ne correspond √† votre filtre hse
-                </p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* TAB 3: SENSIBILISATIONS PR√äTES √Ä L'EMPLOI */}
-        {activeSubTab === "SENSI" && (
-          <div className="space-y-6 text-left">
-            {/* Filters Bar */}
-            <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
-              <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                Filtrer les Fiches Minutes :
-              </h3>
-              <div className="flex flex-col sm:flex-row gap-4">
-                <div className="flex-1 space-y-2">
-                  <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Chantier</label>
-                  <select
-                    className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 focus:outline-none disabled:opacity-75 disabled:bg-slate-100"
-                    value={sensiSiteFilter}
-                    onChange={(e) => setSensiSiteFilter(e.target.value)}
-                    disabled={!isUserAdmin}
-                  >
-                    {!isUserAdmin ? (
-                      <option value={user?.site || "SMI"}>{user?.site || "SMI"}</option>
-                    ) : (
-                      <>
-                        <option value="TOUS">TOUS LES CHANTIERS</option>
-                        <option value="SMI">SMI - FORAGE & PURGE POLYM√âTAL</option>
-                        <option value="OUMEJRANE">OUMEJRANE - CUIVRE FILONS</option>
-                        <option value="KOUDIA">KOUDIA - ARGENT SOUFFLAGE</option>
-                        <option value="BOU-AZZER">BOU-AZZER - COBALT & ARSENIC</option>
-                        <option value="OUANSIMI">OUANSIMI - EXPLOITATION MINES</option>
-                      </>
-                    )}
-                  </select>
-                </div>
-
-                <div className="flex-1 space-y-2">
-                  <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Dur√©e de formation</label>
-                  <select
-                    className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 focus:outline-none"
-                    value={sensiDureeFilter}
-                    onChange={(e) => setSensiDureeFilter(e.target.value)}
-                  >
-                    <option value="TOUS">TOUTES LES DUR√âES</option>
-                    <option value="5">5 MINUTES (EXCLUSIF)</option>
-                    <option value="10">10 MINUTES (STANDARD)</option>
-                    <option value="15">15 MINUTES (DEEP BRIEF)</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            {/* List of pre-filled modules */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredSensis.map((theme) => {
-                const firstRisk = theme.fullSensitisation?.risks?.[0] || "Aucun risque d√©fini.";
-                return (
-                  <div
-                    key={theme.id}
-                    className="p-6 bg-white border border-slate-100 rounded-[2.5rem] shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-6"
-                  >
-                    <div className="space-y-4">
-                      <div className="flex justify-between items-center">
-                        <span className="text-[10px] font-black bg-amber-50 text-[#D4AF37] px-3 py-1 rounded-full border border-amber-100">
-                          {theme.id} ¬∑ {theme.duree || 10} MIN
-                        </span>
-                        <span className="text-[8px] font-black text-slate-300 uppercase tracking-wide">
-                          {theme.category}
-                        </span>
-                      </div>
-
-                      <div>
-                        <h4 className="text-lg font-black text-slate-900 tracking-tight leading-snug uppercase font-tech">
-                          {theme.title}
-                        </h4>
-                        <div className="mt-3 p-3 bg-red-50/50 border border-red-50 rounded-xl">
-                          <p className="text-[9px] font-black text-[#E82127] uppercase tracking-wide">
-                            Axe critique de danger :
-                          </p>
-                          <p className="text-[10px] font-bold text-slate-700 italic mt-0.5 leading-relaxed">
-                            "{firstRisk}"
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex gap-2 pt-2 border-t border-slate-50">
-                      <button
-                        onClick={() => {
-                          setSelectedPresentationTheme(theme);
-                          setCurrentSlide(0);
-                          setPresentationLanguage("FR");
-                        }}
-                        className="flex-1 py-3 bg-[#D4AF37] text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-[#9A7A0A] transition-all flex items-center justify-center gap-1.5 shadow-sm"
-                      >
-                        <Play className="w-3 h-3" /> Lancer
-                      </button>
-                      <button
-                        onClick={() => {
-                          setRegisteringTheme(theme);
-                          setRegisterForm({
-                            date: new Date().toISOString().split("T")[0],
-                            site: user.site && user.site !== "TOUS" ? user.site : "SMI",
-                            presents: 8
-                          });
-                        }}
-                        className="flex-1 py-3 bg-slate-50 text-slate-750 border border-slate-100 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-100 transition-all flex items-center justify-center gap-1.5"
-                      >
-                        <CheckCircle className="w-3.5 h-3.5 text-emerald-600" /> Enregistrer
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {filteredSensis.length === 0 && (
-              <div className="text-center py-20 bg-white rounded-[3rem] border border-slate-100">
-                <Lightbulb className="w-12 h-12 text-slate-200 mx-auto mb-4" />
-                <p className="text-[10px] font-black text-slate-300 uppercase tracking-widest">
-                  Aucune sensibilisation de terrain ne correspond aux crit√®res
-                </p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* TAB 4: FICHES & OUTILS */}
-        {activeSubTab === "FLASH" && (
-          <div className="space-y-8 animate-fade-in text-left">
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
-              {/* Left Column: Fiches Flash */}
-              <div className="space-y-6">
-                <div className="border-b border-slate-100 pb-3">
-                  <h3 className="text-xl font-black text-slate-900 uppercase font-tech">
-                    Fiches d'Urgence Flash
-                  </h3>
-                  <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">
-                    Analyse rapide d'incidents v√©cus et pr√©conisations d'actes r√©flexes
-                  </p>
-                </div>
-
-                <div className="space-y-6">
-                  {filteredFlashes.map((flash) => (
-                    <div key={flash.id}>
-                      <SafetyFlashCard flash={flash} />
-                    </div>
-                  ))}
-                  {filteredFlashes.length === 0 && (
-                    <div className="bg-white p-8 text-center rounded-2xl border border-slate-100">
-                      <p className="text-xs text-slate-400">Aucune fiche flash correspondante.</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Right Column: Outils terrain templates */}
-              <div className="space-y-6">
-                <div className="border-b border-slate-100 pb-3">
-                  <h3 className="text-xl font-black text-slate-900 uppercase font-tech">
-                    M√©thodologies & Outils Terrain
-                  </h3>
-                  <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">
-                    Protocoles op√©rationnels √† imprimer et d√©ployer par √©quipe
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                  {tools.map((tool) => (
-                    <div
-                      key={tool.id}
-                      className="p-6 bg-white border border-slate-100 rounded-[2rem] shadow-sm hover:shadow-md transition-all flex flex-col justify-between min-h-[300px]"
-                    >
-                      <div className="space-y-4">
-                        <div className="w-12 h-12 bg-slate-955 rounded-2xl flex items-center justify-center">
-                          {tool.type === "Take 5" ? (
-                            <Timer className="w-6 h-6 text-amber-400" />
-                          ) : tool.type === "Toolbox Meeting" ? (
-                            <Users className="w-6 h-6 text-amber-400" />
-                          ) : (
-                            <ClipboardCheck className="w-6 h-6 text-amber-400" />
-                          )}
-                        </div>
-                        <div>
-                          <p className="text-[9px] font-black text-[#D4AF37] uppercase tracking-widest">
-                            {tool.type}
-                          </p>
-                          <h4 className="text-md font-black text-slate-950 tracking-tight leading-tight mt-1 uppercase font-tech">
-                            {tool.title}
-                          </h4>
-                          <p className="text-[10px] font-medium text-slate-400 leading-relaxed mt-2 line-clamp-3">
-                            {tool.description}
-                          </p>
-                        </div>
-                      </div>
-                      <button className="w-full py-3 bg-slate-50 hover:bg-slate-950 hover:text-white text-slate-800 text-[9px] font-black uppercase tracking-widest rounded-xl transition-all border border-slate-100 mt-4">
-                        Imprimer Fiche Pratique
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 5: ISO & NORMES */}
-        {activeSubTab === "ISO" && (
-          <div className="space-y-8 animate-fade-in text-left">
-            {/* Scientific documentation grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {ISO_DETAILS.map((iso) => (
-                <div
-                  key={iso.id}
-                  onClick={() => setSelectedIso(iso.id)}
-                  className="bg-white border border-slate-100 p-6 rounded-[2rem] shadow-sm space-y-4 flex flex-col justify-between hover:shadow-md transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
-                >
-                  <div className="space-y-4">
-                    <div className="flex justify-between items-start">
-                      <span className={`text-[10px] font-black px-3 py-1 rounded-full ${iso.badgeColor}`}>
-                        {iso.title}
-                      </span>
-                      <Scale className="w-4 h-4 text-slate-300" />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-black text-slate-950 uppercase font-tech">{iso.subtitle}</h4>
-                      <p className="text-[11px] font-medium text-slate-400 mt-2 leading-relaxed">
-                        {iso.desc}
-                      </p>
-                    </div>
-                  </div>
-                  <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mt-3 pt-3 border-t border-slate-50">
-                    {iso.sites}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-      </div>
-
-      {/* MODAL 1: REGISTER MINUTES OF SENSIBILISATION */}
-      {registeringTheme && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-[3rem] p-8 max-w-md w-full border border-slate-100 shadow-2xl space-y-6 relative overflow-hidden text-left">
-            <div className="bg-gradient-to-r from-[#D4AF37] to-[#B8960C] h-[4px] absolute top-0 left-0 right-0" />
-            
-            <div>
-              <span className="text-[10px] font-black bg-amber-50 text-[#D4AF37] px-3 py-1 rounded-full border border-amber-100 uppercase tracking-widest">
-                Enregistrement de Briefing de Terrain
-              </span>
-              <h3 className="text-xl font-black text-slate-900 mt-2 uppercase font-tech leading-none">
-                {registeringTheme.title}
-              </h3>
-              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-2">
-                Enregistrer la sensibilisation pour validation
-              </p>
-            </div>
-
-            {registerSuccess ? (
-              <div className="py-8 text-center space-y-3 bg-emerald-50 rounded-2xl border border-emerald-100">
-                <CheckCircle className="w-12 h-12 text-emerald-600 mx-auto" />
-                <p className="text-xs font-black text-emerald-800 uppercase tracking-widest">
-                  Enregistr√© avec Succ√®s !
-                </p>
-              </div>
-            ) : (
-              <form onSubmit={handleRegisterSensiSubmit} className="space-y-4">
-                <div className="space-y-1.5">
-                  <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
-                    Chantier Minier
-                  </label>
-                  <select
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#D4AF37] disabled:opacity-75"
-                    value={registerForm.site}
-                    onChange={(e) => setRegisterForm({ ...registerForm, site: e.target.value })}
-                    disabled={!isUserAdmin}
-                  >
-                    {!isUserAdmin ? (
-                      <option value={user?.site || "SMI"}>{user?.site || "SMI"}</option>
-                    ) : (
-                      <>
-                        <option value="SMI">SMI - MINE S√âCURIS√âE</option>
-                        <option value="OUMEJRANE">OUMEJRANE - CUIVRE FILONS</option>
-                        <option value="KOUDIA">KOUDIA - ARGENT SOUFFLAGE</option>
-                        <option value="BOU-AZZER">BOU-AZZER - COBALT / ARSENIC</option>
-                        <option value="OUANSIMI">OUANSIMI - EXPLOITATION PLATS</option>
-                      </>
-                    )}
-                  </select>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
-                      Date du Brief
-                    </label>
-                    <input
-                      type="date"
-                      required
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#D4AF37]"
-                      value={registerForm.date}
-                      onChange={(e) => setRegisterForm({ ...registerForm, date: e.target.value })}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
-                      Nombre de Pr√©sents
-                    </label>
-                    <input
-                      type="number"
-                      required
-                      min={1}
-                      max={100}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#D4AF37]"
-                      value={registerForm.presents}
-                      onChange={(e) => setRegisterForm({ ...registerForm, presents: parseInt(e.target.value) || 0 })}
-                    />
-                  </div>
-                </div>
-
-                <div className="pt-4 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setRegisteringTheme(null)}
-                    className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all"
-                  >
-                    Annuler
-                  </button>
-                  <button
-                    type="submit"
-                    className="flex-1 py-3 bg-[#E82127] hover:bg-red-700 text-white rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shadow-md shadow-red-100"
-                  >
-                    Confirmer
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* MODAL 2: PRESENTATION MODE (SLIDE CAROUSEL OVERLAY) */}
-      {selectedPresentationTheme && (
-        <div className="fixed inset-0 z-[9999] bg-slate-950 flex flex-col justify-between text-white p-6 md:p-12 animate-fade-in">
-          
-          {/* Header section of full screen presentation */}
-          <div className="flex justify-between items-center border-b border-white/10 pb-4">
-            <div className="flex items-center gap-3">
-              <span className="text-[10px] font-black bg-[#E82127] text-white px-3 py-1 rounded-full uppercase tracking-widest font-tech shadow-sm">
-                Sensibilisation Minute Terrain ({selectedPresentationTheme.id})
-              </span>
-              <span className="text-xs text-slate-400 hidden sm:inline">
-                Dur√©e estim√©e : {selectedPresentationTheme.duree || 10} min
-              </span>
-            </div>
-
-            <div className="flex items-center gap-4">
-              {/* Language toggle: Darija vs French */}
-              <div className="bg-white/5 p-1 rounded-xl border border-white/10 flex">
-                <button
-                  onClick={() => setPresentationLanguage("FR")}
-                  className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all ${
-                    presentationLanguage === "FR" ? "bg-[#D4AF37] text-white shadow animate-fade-in" : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  FR
-                </button>
-                <button
-                  onClick={() => setPresentationLanguage("AR")}
-                  className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all ${
-                    presentationLanguage === "AR" ? "bg-amber-600 text-white shadow animate-fade-in" : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  DARIJA
-                </button>
-              </div>
-
-              {/* Close Button */}
-              <button
-                onClick={() => setSelectedPresentationTheme(null)}
-                className="p-2 hover:bg-white/10 rounded-xl transition-all text-slate-400 hover:text-white text-xs font-black uppercase tracking-widest"
-              >
-                Fermer ‚úï
-              </button>
-            </div>
-          </div>
-
-          {/* Central Active Slide Stage */}
-          <div className="flex-1 flex flex-col justify-center max-w-4xl mx-auto w-full py-8 text-center space-y-8">
-            
-            {/* Slide 1 : Title Cover slide centered branding with logo.png */}
-            {currentSlide === 0 && (
-              <div className="space-y-8 animate-fade-in py-12">
-                <div className="relative inline-block bg-white/5 p-6 rounded-[2rem] border border-white/10 shadow-lg">
-                  <img
-                    src="/logo.png"
-                    alt="Excellence"
-                    className="h-20 mx-auto object-contain brightness-0 invert"
-                    referrerPolicy="no-referrer"
-                  />
-                </div>
-                <div className="space-y-4">
-                  <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest block font-tech">
-                    {selectedPresentationTheme.category}
-                  </span>
-                  <h1 className="text-4xl md:text-6xl font-black text-white tracking-tighter uppercase leading-none font-tech">
-                    {selectedPresentationTheme.title}
-                  </h1>
-                  <p className="text-xl md:text-2xl text-slate-355 leading-relaxed max-w-3xl mx-auto mt-4">
-                    {selectedPresentationTheme.introduction}
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* Slide 2 : Esprit de s√©curit√© */}
-            {currentSlide === 1 && (
-              <div className="text-left space-y-6 animate-fade-in">
-                <div className="flex items-center gap-3">
-                  <span className="text-3xl font-tech text-[#E82127]">01.</span>
-                  <h2 className="text-3xl md:text-5xl font-black uppercase tracking-tight text-white font-tech">
-                    Esprit de S√©curit√© (R-ROU7 D S-SEKURIT√â)
-                  </h2>
-                </div>
-                
-                <div className="bg-white/5 p-8 rounded-[2rem] border border-white/10 shadow-sm leading-relaxed">
-                  {presentationLanguage === "AR" ? (
-                    <div dir="rtl" className="text-right font-sans text-2xl md:text-4xl text-amber-400 leading-relaxed font-bold">
-                      {selectedPresentationTheme.fullSensitisation?.speechDarija?.split("\n\n")?.[1] || "ÿ±Ÿàÿ≠ ÿßŸÑÿ≥ŸÑÿßŸÖÿ© ŸÅŸä EXCELLENCE"}
-                    </div>
-                  ) : (
-                    <p className="text-2xl md:text-3xl text-slate-100 font-medium whitespace-pre-line leading-relaxed">
-                      {selectedPresentationTheme.fullSensitisation?.speech?.split("\n\n")?.[1] || "Esprit de s√©curit√© Excellence."}
-                    </p>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Slide 3 : Les Risques */}
-            {currentSlide === 2 && (
-              <div className="text-left space-y-6 animate-fade-in">
-                <div className="flex items-center gap-3">
-                  <span className="text-3xl font-tech text-[#E82127]">02.</span>
-                  <h2 className="text-3xl md:text-5xl font-black uppercase tracking-tight text-white font-tech">
-                    Les Risques du Terrain (L-KHATAR)
-                  </h2>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pb-2">
-                  <div className="bg-white/5 p-8 rounded-[2rem] border border-white/10 text-left">
-                    <h3 className="text-xs font-black text-red-400 uppercase tracking-widest mb-4">
-                      Analyse Fran√ßaise :
-                    </h3>
-                    <ul className="space-y-4 list-disc pl-5 text-slate-100 text-lg md:text-2xl font-bold leading-normal">
-                      {selectedPresentationTheme.fullSensitisation?.risks?.map((risk, index) => (
-                        <li key={index}>{risk}</li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div className="bg-amber-500/5 p-8 rounded-[2rem] border border-amber-500/10 text-right" dir="rtl">
-                    <h3 className="text-xs font-black text-amber-400 uppercase tracking-widest mb-4">
-                      ŸÖŸÉÿßŸÖŸÜ ÿßŸÑÿÆÿ∑ÿ± (ÿßŸÑÿØÿßÿ±ÿ¨ÿ© ÿßŸÑŸÖÿ∫ÿ±ÿ®Ÿäÿ©) :
-                    </h3>
-                    <div className="text-amber-100 font-sans text-xl md:text-3xl leading-relaxed space-y-4">
-                      {selectedPresentationTheme.fullSensitisation?.speechDarija?.split("\n\n")?.[2] || "ÿ™ÿ≠ŸÑŸäŸÑ ÿßŸÑŸÖÿÆÿßÿ∑ÿ± ÿßŸÑŸÖŸäÿØÿßŸÜŸäÿ©."}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Slide 4 : Pr√©vention */}
-            {currentSlide === 3 && (
-              <div className="text-left space-y-6 animate-fade-in">
-                <div className="flex items-center gap-3">
-                  <span className="text-3xl font-tech text-emerald-400">03.</span>
-                  <h2 className="text-3xl md:text-5xl font-black uppercase tracking-tight text-white font-tech">
-                    Pr√©vention & R√®gles d'or (L-WI7TAYA)
-                  </h2>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pb-2">
-                  <div className="bg-white/5 p-8 rounded-[2rem] border border-white/10 text-left">
-                    <h3 className="text-xs font-black text-emerald-400 uppercase tracking-widest mb-4">
-                      R√®gles de Pr√©servation actives :
-                    </h3>
-                    <ul className="space-y-4 list-decimal pl-5 text-slate-100 text-lg md:text-2xl font-bold leading-normal">
-                      {selectedPresentationTheme.fullSensitisation?.prevention?.map((prev, index) => (
-                        <li key={index}>{prev}</li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div className="bg-emerald-500/5 p-8 rounded-[2rem] border border-emerald-500/10 text-right" dir="rtl">
-                    <h3 className="text-xs font-black text-emerald-300 uppercase tracking-widest mb-4">
-                      ÿ¥ÿ±Ÿàÿ∑ ÿßŸÑŸàŸÇÿßŸäÿ© (ÿßŸÑÿØÿßÿ±ÿ¨ÿ© ÿßŸÑŸÖÿ∫ÿ±ÿ®Ÿäÿ©) :
-                    </h3>
-                    <div className="text-emerald-100 font-sans text-xl md:text-3xl leading-relaxed space-y-4">
-                      {selectedPresentationTheme.fullSensitisation?.speechDarija?.split("\n\n")?.[3] || "ÿßŸÑŸàŸÇÿßŸäÿ© ÿßŸÑÿØÿßÿ¶ŸÖÿ©."}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Slide 5 : Cas d'exposition / Urgences */}
-            {currentSlide === 4 && (
-              <div className="text-left space-y-6 animate-fade-in">
-                <div className="flex items-center gap-3">
-                  <span className="text-3xl font-tech text-red-500">04.</span>
-                  <h2 className="text-3xl md:text-5xl font-black uppercase tracking-tight text-white font-tech">
-                    Cas d'Exposition ou Urgence (ILA KAN L-KHATAR)
-                  </h2>
-                </div>
-
-                <div className="bg-red-500/5 p-8 rounded-[2rem] border border-red-500/10 text-center">
-                  {presentationLanguage === "AR" ? (
-                    <div dir="rtl" className="text-right font-sans text-2xl md:text-4xl text-red-400 leading-relaxed font-black">
-                      {selectedPresentationTheme.fullSensitisation?.speechDarija?.split("\n\n")?.[4] || "ÿ™ÿµÿ±ŸÅ ÿ®ÿ≠ÿ∏ÿ± ÿ™ÿßŸÖ Ÿàÿ≥ÿ±Ÿäÿπ!"}
-                    </div>
-                  ) : (
-                    <div className="text-2xl md:text-3xl text-slate-100 font-bold space-y-2 whitespace-pre-line leading-relaxed text-left">
-                      <p>{selectedPresentationTheme.fullSensitisation?.speech?.split("\n\n")?.[4] || "Arr√™tez l'extraction imm√©diate."}</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Slide 6 : Mots-Cl√©s & Conclusion */}
-            {currentSlide === 5 && (
-              <div className="text-left space-y-6 animate-fade-in">
-                <div className="flex items-center gap-3">
-                  <span className="text-3xl font-tech text-[#D4AF37]">05.</span>
-                  <h2 className="text-3xl md:text-5xl font-black uppercase tracking-tight text-white font-tech">
-                    Mots-Cl√©s & Conclusion
-                  </h2>
-                </div>
-
-                {/* Section Mots-cl√©s */}
-                {selectedPresentationTheme.motsCles && selectedPresentationTheme.motsCles.length > 0 && (
-                  <div className="space-y-3">
-                    <h3 className="text-xs font-black text-[#D4AF37] uppercase tracking-widest font-tech">
-                      Mots-Cl√©s Majeurs du Th√®me :
-                    </h3>
-                    <div className="flex flex-wrap gap-2.5">
-                      {selectedPresentationTheme.motsCles.map((keyword, index) => (
-                        <span
-                          key={index}
-                          className="px-4 py-2 rounded-full bg-[#D4AF37]/10 border border-[#D4AF37]/30 text-[#D4AF37] font-black text-xs uppercase tracking-widest shadow-sm"
-                        >
-                          {keyword}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Section Conclusion */}
-                {selectedPresentationTheme.conclusion && (
-                  <div className="bg-slate-800/50 p-8 rounded-[2.5rem] border border-slate-700/50 text-center space-y-3">
-                    <h3 className="text-xs font-black text-emerald-400 uppercase tracking-widest font-tech">
-                      Conclusion Excellence :
-                    </h3>
-                    <p className="text-xl md:text-3xl text-slate-100 font-bold leading-relaxed italic max-w-4xl mx-auto">
-                      ¬´ {selectedPresentationTheme.conclusion} ¬ª
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Slide 7 : Quiz performance checking & end */}
-            {currentSlide === 6 && (
-              <div className="space-y-6 animate-fade-in text-center py-12">
-                <CheckCircle className="w-20 h-20 text-emerald-500 mx-auto shadow-2xl animate-bounce" />
-                <div className="space-y-2">
-                  <h2 className="text-3xl font-black uppercase text-white font-tech">
-                    Sensibilisation Termin√©e !
-                  </h2>
-                  <p className="text-sm text-slate-400 max-w-lg mx-auto font-sans">
-                    Le brief minute Excellence a √©t√© expos√© avec succ√®s. Veillez √† ce que l'Animateur de Poste enregistre de fait la participation.
-                  </p>
-                </div>
-
-                <div className="pt-4">
-                  <button
-                    onClick={() => {
-                      setSelectedPresentationTheme(null);
-                      setRegisteringTheme(selectedPresentationTheme);
-                      setRegisterForm({
-                        date: new Date().toISOString().split("T")[0],
-                        site: user.site && user.site !== "TOUS" ? user.site : "SMI",
-                        presents: 8
-                      });
-                    }}
-                    className="px-8 py-4 bg-[#E82127] text-white text-[11px] font-black uppercase tracking-widest rounded-2xl hover:bg-red-700 transition-all flex items-center gap-2 mx-auto shadow"
-                  >
-                    <CheckCircle className="w-4 h-4" /> Enregistrer la Participation
-                  </button>
-                </div>
-              </div>
-            )}
-
-          </div>
-
-          {/* Slide Navigation Foot Controller bar */}
-          <div className="flex justify-between items-center border-t border-white/10 pt-4">
-            <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest font-tech">
-              DIAPOSITIVE {currentSlide + 1} / 7
-            </span>
-
-            {/* Pagination Bullet Indicators */}
-            <div className="flex gap-1.5">
-              {Array.from({ length: 7 }).map((_, idx) => (
-                <div
-                  key={idx}
-                  className={`h-2 rounded-full transition-all duration-300 ${
-                    currentSlide === idx ? "w-6 bg-[#D4AF37]" : "w-2 bg-white/20"
-                  }`}
-                />
-              ))}
-            </div>
-
-            <div className="flex gap-2 text-xs font-black uppercase tracking-widest">
-              <button
-                disabled={currentSlide === 0}
-                onClick={() => setCurrentSlide(prev => Math.max(0, prev - 1))}
-                className={`px-5 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${
-                  currentSlide === 0 ? "bg-white/5 text-slate-600 cursor-not-allowed" : "bg-white/10 hover:bg-white/20 text-white"
-                }`}
-              >
-                Pr√©c√©dent
-              </button>
-              
-              {currentSlide < 6 ? (
-                <button
-                  onClick={() => setCurrentSlide(prev => Math.min(6, prev + 1))}
-                  className="px-5 py-3 bg-[#D4AF37] hover:bg-amber-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all"
-                >
-                  Suivant
-                </button>
-              ) : (
-                <button
-                  onClick={() => setSelectedPresentationTheme(null)}
-                  className="px-5 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all"
-                >
-                  Quitter
-                </button>
-              )}
-            </div>
-          </div>
-
-        </div>
-      )}
-
-      {/* MODAL 3: ISO DETAILS VIEW */}
-      {selectedIso && (() => {
-        const selectedData = ISO_DETAILS.find((item) => item.id === selectedIso);
-        if (!selectedData) return null;
-        return (
-          <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 animate-fade-in">
-            <div className="bg-white rounded-[3rem] shadow-2xl w-full max-w-5xl max-h-[90vh] overflow-y-auto relative text-left">
-              {/* Barre d√©grad√©e en haut */}
-              <div className="bg-gradient-to-r from-[#D4AF37] to-[#B8960C] h-[4px] absolute top-0 left-0 right-0 w-full" />
-              
-              {/* Sticky Header Close Button & Main Meta */}
-              <div className="sticky top-0 bg-white/95 backdrop-blur-sm shadow-sm border-b border-slate-100 px-8 py-6 flex justify-between items-start z-10">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-3">
-                    <img 
-                      src="/logo.png" 
-                      alt="Excellence" 
-                      className="h-8 w-auto object-contain"
-                    />
-                    <span className={`text-[10px] font-black px-3 py-1 rounded-full ${selectedData.badgeColor}`}>
-                      {selectedData.title}
-                    </span>
-                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                      {selectedData.sites}
-                    </span>
-                  </div>
-                  <h3 className="text-2xl font-black text-slate-900 uppercase font-tech">
-                    {selectedData.subtitle}
-                  </h3>
-                </div>
-                <button
-                  onClick={() => setSelectedIso(null)}
-                  className="p-2.5 bg-slate-50 hover:bg-slate-100 border border-slate-100 rounded-full text-slate-400 hover:text-slate-700 transition-all flex items-center justify-center cursor-pointer"
-                  title="Fermer"
-                >
-                  <XCircle className="w-5 h-5 text-slate-500 hover:text-[#E82127]" />
-                </button>
-              </div>
-
-              {/* Modal body */}
-              <div className="p-8 space-y-8">
-                {/* Section 1 - C'est quoi ? */}
-                <div className="space-y-3">
-                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#D4AF37] pl-3">
-                    Section 1 ‚Äî C'est quoi ?
-                  </h4>
-                  <p className="text-sm text-slate-600 font-bold leading-relaxed whitespace-pre-line">
-                    {selectedData.cestQuoi}
-                  </p>
-                </div>
-
-                {/* Section 2 - Exigences chantiers */}
-                <div className="border-t border-slate-100 pt-8 space-y-4">
-                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#D4AF37] pl-3">
-                    Section 2 ‚Äî Ce que √ßa exige SUR NOS CHANTIERS
-                  </h4>
-                  <ul className="grid grid-cols-1 md:grid-cols-2 gap-3 pl-4 list-disc text-sm text-slate-600">
-                    {selectedData.exigences.map((ex, i) => (
-                      <li key={i} className="leading-relaxed">
-                        {ex}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                {/* Section 3 - Par chantier */}
-                <div className="border-t border-slate-100 pt-8 space-y-4">
-                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#D4AF37] pl-3">
-                    Section 3 ‚Äî Par chantier (D√©tails 5 sites)
-                  </h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-                    {Object.entries(selectedData.parChantier).map(([site, info]) => {
-                      const isCrit = info.badge === "CRITIQUE";
-                      const isPrio = info.badge === "PRIORITAIRE";
-                      const badgeClass = isCrit
-                        ? "bg-red-50 border-red-200 text-red-700"
-                        : isPrio
-                        ? "bg-amber-50 border-amber-200 text-amber-700"
-                        : "bg-slate-50 border-slate-200 text-slate-650";
-                      
-                      return (
-                        <div key={site} className="p-4 bg-slate-50/50 border border-slate-100 rounded-3xl flex flex-col justify-between space-y-3 h-auto animate-fade-in">
-                          <div className="space-y-2">
-                            <div className="flex justify-between items-center">
-                              <span className="text-[11px] font-black text-slate-800 tracking-wider">
-                                {site}
-                              </span>
-                              {(isCrit || isPrio) && (
-                                <span className={`text-[8px] font-black px-2 py-0.5 rounded-full border uppercase ${badgeClass}`}>
-                                  {info.badge === "CRITIQUE" ? "CRITIQUE ‚ö†Ô∏è" : "PRIORITAIRE"}
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-[11px] font-semibold text-slate-650 leading-relaxed">
-                              {info.text}
-                            </p>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Section 4 - Documentations */}
-                <div className="border-t border-slate-100 pt-8 space-y-4">
-                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#D4AF37] pl-3">
-                    Section 4 ‚Äî Ce qu'on doit documenter
-                  </h4>
-                  <ul className="grid grid-cols-1 md:grid-cols-2 gap-3 pl-4 list-none text-sm text-slate-600">
-                    {selectedData.documentations.map((docItem, i) => (
-                      <li key={i} className="flex items-center gap-2">
-                        <CheckCircle className="w-4 h-4 text-[#D4AF37] shrink-0" />
-                        <span className="font-semibold leading-relaxed">{docItem}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                {/* Section 5 - KPIs */}
-                <div className="border-t border-slate-100 pt-8 space-y-4">
-                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#D4AF37] pl-3">
-                    Section 5 ‚Äî Indicateurs de conformit√© (KPIs)
-                  </h4>
-                  <div className="flex flex-wrap gap-2.5">
-                    {selectedData.kpis.map((kpi, i) => (
-                      <span key={i} className="text-[10px] font-black px-3.5 py-1.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100 uppercase tracking-wider animate-bounce-slow">
-                        {kpi}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Section 6 - Modules Plateforme */}
-                <div className="border-t border-slate-100 pt-8 space-y-4">
-                  <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#D4AF37] pl-3">
-                    Section 6 ‚Äî Liens avec nos modules plateforme
-                  </h4>
-                  <div className="flex flex-wrap gap-2.5">
-                    {selectedData.modulesPlatforme.map((mod, i) => (
-                      <span key={i} className="flex items-center gap-1.5 px-4 py-2 bg-emerald-50 border border-emerald-200 text-emerald-700 font-black text-[9px] uppercase tracking-widest rounded-xl shadow-sm">
-                        <span>‚úì</span> {mod.replace("‚úì", "").trim()}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
-
-    </div>
-  );
-}
-function HistoryView({
-  item,
-  onClose,
-}: {
-  item: Evenement;
-  onClose: () => void;
-}) {
-  if (!item.history || item.history.length === 0) {
-    return (
-      <div className="p-8 text-center space-y-4 bg-white rounded-t-[2.5rem]">
-        <div className="w-20 h-20 bg-gray-50 rounded-3xl flex items-center justify-center mx-auto">
-          <History className="w-10 h-10 text-gray-200" />
-        </div>
-        <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">
-          Aucun historique de modification
-        </p>
-        <button
-          onClick={onClose}
-          className="text-hydro font-black text-[10px] uppercase mt-4"
-        >
-          Fermer
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="p-6 space-y-6 bg-white rounded-t-[2.5rem] max-h-[80vh] overflow-y-auto">
-      <div className="flex items-center justify-between sticky top-0 bg-white pb-4 z-10">
-        <h3 className="text-xl font-black text-gray-800 tracking-tighter uppercase">
-          Historique des modifications
-        </h3>
-        <button
-          onClick={onClose}
-          className="w-10 h-10 bg-gray-50 rounded-xl flex items-center justify-center font-bold"
-        >
-          ‚úï
-        </button>
-      </div>
-
-      <div className="space-y-4">
-        {item.history.map((log) => (
-          <div
-            key={log.id}
-            className="relative pl-6 pb-6 border-l-2 border-gray-100 last:pb-0"
-          >
-            <div className="absolute left-[-9px] top-0 w-4 h-4 bg-white border-2 border-hydro rounded-full" />
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-[10px] font-black text-hydro uppercase tracking-widest">
-                    {log.userName}
-                  </p>
-                  <p className="text-[8px] font-bold text-gray-300 uppercase">
-                    {log.userId === "system" ? "Syst√®me" : "Utilisateur"}
-                  </p>
-                </div>
-                <p className="text-[9px] font-bold text-gray-400">
-                  {new Date(log.timestamp).toLocaleString("fr-FR")}
-                </p>
-              </div>
-              <div className="bg-gray-50 p-4 rounded-2xl space-y-2 border border-gray-100 shadow-inner">
-                {log.changes.map((change, idx) => (
-                  <div key={idx} className="text-[10px] flex flex-col gap-1">
-                    <span className="font-black uppercase text-gray-400 text-[8px]">
-                      {change.field}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <span className="text-red-500 line-through opacity-50 truncate max-w-[100px]">
-                        {String(change.oldValue || "vide")}
-                      </span>
-                      <span className="text-slate-300">‚Üí</span>
-                      <span className="text-emerald-600 font-bold">
-                        {String(change.newValue || "vide")}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function BirdPyramidWidget({ site }: { site: string }) {
-  const [isOpen, setIsOpen] = useState(true);
-  const events = db.getEvenements().filter(e => site === "TOUS" || e.site === site);
-  const anomalies = db.getAnomalies().filter(a => site === "TOUS" || a.site === site);
-
-  const majorAccidents = events.filter(e => e.type === "ACCIDENT" && e.gravite >= 4).length;
-  const minorAccidents = events.filter(e => (e.type === "ACCIDENT" && e.gravite < 4) || e.type === "SOIN").length;
-  const nearMisses = events.filter(e => e.type === "INCIDENT" || e.type === "QUASI ACCIDENT").length;
-  const unsafeActs = anomalies.length;
-
-  return (
-    <div className="bg-slate-900 border border-slate-950 text-white rounded-[2rem] overflow-hidden shadow-xl shadow-slate-950/20">
-      <button 
-        onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between p-6 hover:bg-slate-800/40 transition-all focus:outline-none"
-      >
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-rose-500/10 text-rose-400 rounded-xl border border-rose-500/20">
-            <Triangle className="w-5 h-5 fill-rose-500/20" />
-          </div>
-          <div className="text-left">
-            <p className="text-[9px] font-black uppercase tracking-[0.2em] text-rose-400">Statistiques Pr√©voyance</p>
-            <h3 className="text-sm font-black uppercase tracking-tight">Pyramide d'Accidents de Bird (Temps r√©el)</h3>
-          </div>
-        </div>
-        <span className="text-[9px] font-black uppercase tracking-widest bg-slate-850 border border-slate-700 px-3 py-1.5 rounded-full text-slate-300">
-          {isOpen ? "Masquer ‚ñ≤" : "Afficher ‚ñº"}
-        </span>
-      </button>
-
-      {isOpen && (
-        <div className="p-6 pt-0 border-t border-slate-800/40 space-y-6">
-          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest leading-relaxed max-w-xl">
-             En vertu de la Loi de Heinrich et Bird, r√©duire drastiquement la base rouge des anomalies et situations dangereuses pr√©vient et √©limine l'apparition des accidents mortels ou graves au sommet.
-          </p>
-
-          <div className="flex flex-col lg:flex-row items-center justify-center gap-8 py-4">
-            
-            {/* Pyramid Graphic */}
-            <div className="w-full max-w-md flex flex-col items-center gap-1.5 pt-4">
-              
-              {/* Layer 1: Major Accidents */}
-              <div 
-                className="w-[30%] bg-red-600 hover:bg-red-600 transition-all duration-300 py-3 rounded-t-xl text-center shadow-lg relative group cursor-pointer border border-red-500/40"
-              >
-                <div className="absolute inset-0 bg-red-500/10 rounded-t-xl animate-pulse pointer-events-none" />
-                <span className="block text-sm font-black">{majorAccidents}</span>
-                <span className="text-[7px] font-black uppercase tracking-wider block opacity-80">Grave / LTA</span>
-                {/* Tooltip */}
-                <div className="absolute bottom-full mb-2 left-1/3 -translate-x-1/2 bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-[8px] w-48 leading-tight font-bold hidden group-hover:block z-50 shadow-2xlBox">
-                  <span className="text-red-400 block mb-1">ACCIDENTS GRAVES (GRAVIT√â ‚â•4)</span>
-                  √âv√©nements critiques entra√Ænant d'importantes s√©quelles ou arr√™ts prolong√©s. Objectif commun : Z√âRO.
-                </div>
-              </div>
-
-              {/* Layer 2: Minor Accidents */}
-              <div 
-                className="w-[50%] bg-orange-500 hover:bg-orange-450 transition-all duration-300 py-3 text-center shadow-lg relative group cursor-pointer border border-orange-400/40"
-              >
-                <span className="block text-sm font-black">{minorAccidents}</span>
-                <span className="text-[7px] font-black uppercase tracking-wider block opacity-80">Soins / L√©gers</span>
-                {/* Tooltip */}
-                <div className="absolute bottom-full mb-2 left-1/3 -translate-x-1/2 bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-[8px] w-48 leading-tight font-bold hidden group-hover:block z-50 shadow-2xl">
-                  <span className="text-orange-400 block mb-1">SOINS / PREMIERS SECOURS</span>
-                  L√©sions mineures soign√©es √† l'infirmerie ou incidents sans gravit√© physique majeure.
-                </div>
-              </div>
-
-              {/* Layer 3: Near Misses */}
-              <div 
-                className="w-[70%] bg-amber-550 hover:bg-amber-450 transition-all duration-300 py-3 text-center shadow-lg relative group cursor-pointer border border-amber-300/40"
-              >
-                <span className="block text-sm font-black">{nearMisses}</span>
-                <span className="text-[7px] font-black uppercase tracking-wider block opacity-80">Presqu'accidents</span>
-                {/* Tooltip */}
-                <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-[8px] w-48 leading-tight font-bold hidden group-hover:block z-50 shadow-2xl">
-                  <span className="text-amber-400 block mb-1">PRESQU'ACCIDENTS & INCIDENTS</span>
-                  √âv√©nement mat√©riel ou presque-collision n'ayant pas fait de victime mais r√©v√©lant un d√©faut grave.
-                </div>
-              </div>
-
-              {/* Layer 4: Unsafe acts/conditions (Anomalies) */}
-              <div 
-                className="w-[90%] bg-slate-800 hover:bg-slate-700 transition-all duration-300 py-3.5 rounded-b-xl text-center shadow-lg relative group cursor-pointer border border-slate-700"
-              >
-                <span className="block text-sm font-black">{unsafeActs}</span>
-                <span className="text-[7px] font-black uppercase tracking-wider block opacity-80">Anomalies de Terrain</span>
-                {/* Tooltip */}
-                <div className="absolute top-full mt-2 left-1/2 -translate-x-1/2 bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-[8px] w-52 leading-tight font-bold hidden group-hover:block z-50 shadow-2xl">
-                  <span className="text-slate-400 block mb-1">ANOMALIES & ACTES DANGEREUX</span>
-                  Brique de base de la pr√©vention (sout√®nement d√©fectueux, absence de purge, non port d'EPI).
-                </div>
-              </div>
-
-            </div>
-
-            {/* Explanation & Site details list */}
-            <div className="flex-1 space-y-4 w-full">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">P√©rim√®tre d'Analyse : {site}</span>
-                <span className="text-[8px] font-black bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full uppercase tracking-widest animate-pulse">
-                  Mise √† jour en temps r√©el
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3.5">
-                <div className="p-3.5 bg-slate-950/40 rounded-2xl border border-slate-800/60">
-                  <p className="text-[8px] text-red-400 font-black uppercase tracking-[0.1em]">Grave / Arret LTA</p>
-                  <p className="text-lg font-black font-mono">{majorAccidents}</p>
-                </div>
-                <div className="p-3.5 bg-slate-950/40 rounded-2xl border border-slate-800/60">
-                  <p className="text-[8px] text-orange-400 font-black uppercase tracking-[0.1em]">Soins L√©gers</p>
-                  <p className="text-lg font-black font-mono">{minorAccidents}</p>
-                </div>
-                <div className="p-3.5 bg-slate-950/40 rounded-2xl border border-slate-800/60">
-                  <p className="text-[8px] text-amber-400 font-black uppercase tracking-[0.1em]">Presqu'accidents</p>
-                  <p className="text-lg font-black font-mono">{nearMisses}</p>
-                </div>
-                <div className="p-3.5 bg-slate-950/40 rounded-2xl border border-slate-800/60">
-                  <p className="text-[8px] text-slate-400 font-black uppercase tracking-[0.1em]">Anomalies Terrain</p>
-                  <p className="text-lg font-black font-mono">{unsafeActs}</p>
-                </div>
-              </div>
-            </div>
-
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function EvenementModule() {
-  const user = db.getCurrentUser();
-  const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
-  const defaultSite = isUserAdmin ? "TOUS" : (user?.site || "SMI");
-
-  const [showForm, setShowForm] = useState(false);
-  const [editingItem, setEditingItem] = useState<Evenement | null>(null);
-  const [viewHistory, setViewHistory] = useState<Evenement | null>(null);
-  const [viewingReport, setViewingReport] = useState<Evenement | null>(null);
-  const [items, setItems] = useState<Evenement[]>(db.getEvenements());
-  const [filterSite, setFilterSite] = useState<string>(defaultSite);
-  const [search, setSearch] = useState("");
-
-  const refresh = () => setItems(db.getEvenements());
-
-  const getElapsedHours = (item: Evenement) => {
-    let dateObj: Date;
-    if (item.createdAt) {
-      dateObj = new Date(item.createdAt);
-    } else if (item.date) {
-      const [year, month, day] = item.date.split("-").map(Number);
-      const [hours, minutes] = (item.heure || "12:00").split(":").map(Number);
-      dateObj = new Date(year, month - 1, day, hours, minutes);
-    } else {
-      return 0;
-    }
-    if (isNaN(dateObj.getTime())) return 0;
-    const now = new Date().getTime();
-    return (now - dateObj.getTime()) / (1000 * 60 * 60);
-  };
-
-  useEffect(() => {
-    db.onChange(refresh);
-  }, []);
-
-  const filteredItems = items
-    .filter((item) => {
-      // Non-admins are strictly locked to their site and can never bypass it
-      if (!isUserAdmin) {
-        return item.site === (user?.site || "SMI");
-      }
-      return filterSite === "TOUS" || item.site === filterSite;
-    })
-    .filter(
-      (item) =>
-        item.localisation.toLowerCase().includes(search.toLowerCase()) ||
-        item.nom.toLowerCase().includes(search.toLowerCase()) ||
-        item.type.toLowerCase().includes(search.toLowerCase()),
-    )
-    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-
-  const toggleStatut = (id: string) => {
-    const item = items.find((i) => i.id === id);
-    if (item && item.planAction) {
-      const newStatus = item.planAction.statut === "FAIT" ? "A FAIRE" : "FAIT";
-      db.updateEvenement(id, {
-        planAction: { ...item.planAction, statut: newStatus },
-        statut: newStatus === "FAIT" ? "CLOTURE" : "OUVERT",
-      });
-      refresh();
-    }
-  };
-
-  return (
-    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
-      <div className="flex items-center justify-between">
-        <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase font-tech leading-none">
-          Flash Accidents
-        </h2>
-        <button
-          onClick={() => {
-            setEditingItem(null);
-            setShowForm(true);
-          }}
-          className="w-14 h-14 bg-mines text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all"
-        >
-          <Plus className="w-8 h-8 font-black" />
-        </button>
-      </div>
-
-      <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-4">
-        <div className="relative">
-          <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
-          <input
-            type="text"
-            placeholder="RECHERCHER UNE ALERTE..."
-            className="w-full bg-slate-50 border-transparent rounded-2xl pl-14 pr-5 py-5 text-[10px] font-black uppercase tracking-widest text-slate-900 placeholder:text-slate-300"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-          {(isUserAdmin ? ["TOUS", ...SITES] : [user?.site || "SMI"]).map((s) => (
-            <button
-               key={s}
-              onClick={() => setFilterSite(s)}
-              className={`px-6 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-widest border transition-all shrink-0 ${filterSite === s ? "bg-mines border-mines text-white shadow-md" : "bg-white border-slate-100 text-slate-400"}`}
-            >
-              {s}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <BirdPyramidWidget site={filterSite} />
-
-      <div className="space-y-4">
-        <Pagination
-          items={filteredItems}
-          itemsPerPage={5}
-          renderItem={(item) => (
-            <motion.div
-              key={item.id}
-              layout
-              className="p-6 bg-white border border-gray-100 rounded-[2.5rem] shadow-sm relative overflow-hidden group"
-            >
-              <div className="flex justify-between items-start mb-6">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`text-[8px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest ${
-                        item.type === "ACCIDENT"
-                          ? "bg-red-50 text-red-600"
-                          : "bg-orange-50 text-orange-600"
-                      }`}
-                    >
-                      {item.type}
-                    </span>
-                    <span className="text-[9px] font-black text-gray-300 uppercase tracking-widest">
-                      {item.site}
-                    </span>
-                  </div>
-                  <h4 className="font-black text-gray-800 text-sm leading-tight mt-2">
-                    {item.nom} {item.prenom}
-                  </h4>
-                  <div className="flex items-center gap-3">
-                    <p className="text-[10px] text-gray-400 font-medium flex items-center gap-1">
-                      <MapPin className="w-3 h-3" /> {item.localisation}
-                    </p>
-                    {item.descriptionAudio && (
-                      <div className="flex items-center gap-1 px-2 py-0.5 bg-red-50 rounded-lg">
-                        <Mic className="w-2.5 h-2.5 text-red-500 animate-pulse" />
-                        <span className="text-[7px] font-black text-red-500 uppercase tracking-widest">
-                          Dict√©e Audio
-                        </span>
-                      </div>
-                    )}
-                    {item.temoins && item.temoins.length > 0 && (
-                      <div className="flex items-center gap-1 px-2 py-0.5 bg-blue-50 rounded-lg">
-                        <Users className="w-2.5 h-2.5 text-blue-500" />
-                        <span className="text-[7px] font-black text-blue-500 uppercase tracking-widest">
-                          {item.temoins.length} T√©moins
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-                <div className="flex flex-col items-end gap-2">
-                  <div className="flex items-center gap-1">
-                    {user.role === "ADMIN_HSE" &&
-                      item.history &&
-                      item.history.length > 0 && (
-                        <button
-                          onClick={() => setViewHistory(item)}
-                          className="p-2 bg-hydro/10 text-hydro rounded-lg hover:bg-hydro hover:text-white transition-all shadow-sm"
-                          title="Historique des modifications"
-                        >
-                          <History className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    {(() => {
-                      const elapsed = getElapsedHours(item);
-                      const isEditable = user.role === "ADMIN_HSE" || elapsed <= 48;
-                      if (!isEditable) {
-                        return (
-                          <button
-                            onClick={() => alert("D√©sol√© mon ami, la modification de cet accident apr√®s 48h est verrouill√©e. Seul l'administrateur HSE a le droit de modifier ce rapport.")}
-                            className="p-2 bg-slate-100/50 text-slate-300 rounded-lg cursor-not-allowed"
-                            title="Verrouill√© apr√®s 48h (Droit d'acc√®s r√©serv√© √† l'Admin)"
-                          >
-                            <Lock className="w-3.5 h-3.5" />
-                          </button>
-                        );
-                      }
-                      return (
-                        <button
-                          onClick={() => {
-                            setEditingItem(item);
-                            setShowForm(true);
-                          }}
-                          className="p-2 bg-slate-100 text-slate-600 rounded-lg hover:bg-slate-200 transition-all shadow-sm"
-                          title="Modifier"
-                        >
-                          <Edit className="w-3.5 h-3.5" />
-                        </button>
-                      );
-                    })()}
-                    <PDFDownloadLink
-                      generateFn={() => generateEvenementPDF(item, true)}
-                      filename={`Event_${item.type}_${(item.id || 'err').slice(0,5)}.pdf`}
-                      className="p-2 bg-gray-50 text-gray-900 rounded-lg hover:bg-red-600 hover:text-white transition-all shadow-sm flex items-center justify-center"
-                    >
-                      <FileDown className="w-3.5 h-3.5" />
-                    </PDFDownloadLink>
-                    {user.role === "ADMIN_HSE" && (
-                      <button
-                        onClick={async () => {
-                          if (window.confirm("√ätes-vous s√ªr de vouloir supprimer d√©finitivement ce rapport d'accident ? Cette action est irr√©versible et supprimera le rapport de la base de donn√©es.")) {
-                            await db.deleteEvenement(item.id);
-                            refresh();
-                          }
-                        }}
-                        className="p-2 bg-red-50 text-red-500 rounded-lg hover:bg-red-600 hover:text-white transition-all shadow-sm"
-                        title="Supprimer d√©finitivement"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                  <span
-                    className={`text-[8px] font-black px-3 py-1.5 rounded-full ${item.statut === "CLOTURE" ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-600"}`}
-                  >
-                    {item.statut || "OUVERT"}
-                  </span>
-                </div>
-              </div>
-
-              <div className="p-4 bg-gray-50 rounded-2xl space-y-3">
-                <p className="text-[11px] text-gray-600 font-medium leading-relaxed italic">
-                  "{item.causeDirecte}"
-                </p>
-
-                {item.planAction && (
-                  <div className="pt-3 border-t border-gray-200 mt-2 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest">
-                        Plan d'action
-                      </p>
-                      <button
-                        onClick={() => toggleStatut(item.id)}
-                        className={`text-[8px] font-black px-3 py-1 rounded-full transition-all border ${
-                          item.planAction.statut === "FAIT"
-                            ? "bg-emerald-500 border-emerald-500 text-white"
-                            : "bg-white border-gray-300 text-gray-500"
-                        }`}
-                      >
-                        {item.planAction.statut === "FAIT"
-                          ? "R√âSOLU"
-                          : "MARQUER R√âALIS√âE"}
-                      </button>
-                    </div>
-                    <p className="text-[10px] font-black text-gray-800">
-                      {item.planAction.description}
-                    </p>
-                    <div className="flex gap-4">
-                      <span className="text-[8px] font-bold text-gray-400 uppercase">
-                        Resp: {item.planAction.responsable}
-                      </span>
-                      <span className="text-[8px] font-bold text-gray-400 uppercase">
-                        D√©lai: {item.planAction.delai}
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="pt-3 border-t border-gray-100/80 flex items-center justify-between">
-                <button
-                  onClick={() => setViewingReport(item)}
-                  className="flex items-center gap-1.5 px-4 py-2 bg-slate-900 text-white rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-mines hover:text-white transition-all shadow-sm active:scale-95"
-                >
-                  <BookOpen className="w-3.5 h-3.5" /> Consulter l'√âtude d'Accident
-                </button>
-                <span className="text-[8px] font-bold text-gray-400 font-mono tracking-wide">
-                  Enregistr√© : {item.date} ‚Ä¢ {item.heure}
-                </span>
-              </div>
-
-              <div className="absolute top-0 right-0 p-8 opacity-[0.02] group-hover:opacity-[0.05] transition-opacity pointer-events-none">
-                <AlertTriangle className="w-24 h-24" />
-              </div>
-            </motion.div>
-          )}
-        />
-      </div>
-
-      <AnimatePresence>
-        {showForm && (
-          <motion.div
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            className="fixed inset-0 z-50 overflow-y-auto bg-black/60 shadow-2xl pt-20"
-          >
-            <div className="min-h-full">
-              <div className="sticky top-0 p-4 flex justify-end">
-                <button
-                  onClick={() => {
-                    setShowForm(false);
-                    setEditingItem(null);
-                  }}
-                  className="w-12 h-12 bg-white/20 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black"
-                >
-                  ‚úï
-                </button>
-              </div>
-              <EvenementForm
-                initialData={editingItem || undefined}
-                onSuccess={() => {
-                  refresh();
-                  setShowForm(false);
-                  setEditingItem(null);
-                }}
-              />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {viewHistory && (
-          <motion.div
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            className="fixed inset-0 z-50 overflow-y-auto bg-black/60 shadow-2xl pt-20"
-          >
-            <HistoryView
-              item={viewHistory}
-              onClose={() => setViewHistory(null)}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {viewingReport && (
-          <EvenementReportModal
-            item={viewingReport}
-            onClose={() => setViewingReport(null)}
-            onEdit={() => {
-              setEditingItem(viewingReport);
-              setViewingReport(null);
-              setShowForm(true);
-            }}
-            isEditable={user.role === "ADMIN_HSE" || getElapsedHours(viewingReport) <= 48}
-            generatePDF={generateEvenementPDF}
-          />
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-function VoiceRecorder({
-  onRecordingComplete,
-  label,
-}: {
-  onRecordingComplete: (base64: string) => void;
-  label: string;
-}) {
-  const [isRecording, setIsRecording] = useState(false);
-  const [audioUrl, setAudioUrl] = useState<string | null>(null);
-  const [duration, setDuration] = useState(0);
-  const timerRef = useRef<any>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
-
-  const startRecording = async () => {
-    try {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error(
-          "L'API MediaDevices n'est pas support√©e par ce navigateur.",
-        );
-      }
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mimeType = MediaRecorder.isTypeSupported("audio/webm")
-        ? "audio/webm"
-        : "audio/mp4";
-      const mediaRecorder = new MediaRecorder(stream, { mimeType });
-      mediaRecorderRef.current = mediaRecorder;
-      chunksRef.current = [];
-
-      mediaRecorder.ondataavailable = (e) => {
-        if (e.data.size > 0) chunksRef.current.push(e.data);
-      };
-
-      mediaRecorder.onstop = async () => {
-        const audioBlob = new Blob(chunksRef.current, { type: "audio/webm" });
-        const url = URL.createObjectURL(audioBlob);
-        setAudioUrl(url);
-
-        try {
-          const compressed = await compressAudioToWavBase64(audioBlob);
-          onRecordingComplete(compressed);
-        } catch (e) {
-          console.error("Failed to compress voice, falling back to raw reader:", e);
-          const reader = new FileReader();
-          reader.readAsDataURL(audioBlob);
-          reader.onloadend = () => {
-            onRecordingComplete(reader.result as string);
-          };
-        }
-      };
-
-      mediaRecorder.start();
-      setIsRecording(true);
-      setDuration(0);
-      timerRef.current = setInterval(() => setDuration((d) => d + 1), 1000);
-    } catch (err: any) {
-      console.error("Mic error:", err);
-      alert(
-        `Erreur micro : ${err.message || "Assurez-vous d'autoriser l'acc√®s au micro."}`,
-      );
-    }
-  };
-
-  const stopRecording = () => {
-    if (mediaRecorderRef.current && isRecording) {
-      mediaRecorderRef.current.stop();
-      mediaRecorderRef.current.stream
-        .getTracks()
-        .forEach((track) => track.stop());
-      setIsRecording(false);
-      clearInterval(timerRef.current);
-    }
-  };
-
-  const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, "0")}`;
-  };
-
-  return (
-    <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 flex flex-col gap-3 group/voice transition-all hover:bg-slate-100/50">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Mic
-            className={`w-3 h-3 ${isRecording ? "text-red-600" : "text-slate-400"}`}
-          />
-          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-            {label}
-          </span>
-        </div>
-        {isRecording && (
-          <div className="flex items-center gap-2 bg-red-50 px-2 py-0.5 rounded-full border border-red-100">
-            <div className="w-1.5 h-1.5 bg-red-600 rounded-full animate-pulse" />
-            <span className="text-[10px] font-black text-red-600 tabular-nums">
-              {formatTime(duration)}
-            </span>
-          </div>
-        )}
-      </div>
-
-      <div className="flex items-center gap-2">
-        {!isRecording ? (
-          <button
-            type="button"
-            onClick={startRecording}
-            className="p-4 bg-white border border-slate-200 text-slate-900 rounded-[1.5rem] shadow-sm hover:shadow-md hover:border-hydro/30 transition-all flex items-center justify-center gap-3 flex-1 group/btn"
-          >
-            <div className="w-8 h-8 rounded-full bg-hydro/10 flex items-center justify-center group-hover/btn:bg-hydro group-hover/btn:text-white transition-all">
-              <Mic className="w-4 h-4" />
-            </div>
-            <div className="text-left">
-              <p className="text-[10px] font-black uppercase tracking-widest leading-none mb-0.5">
-                D√©marrer la dict√©e
-              </p>
-              <p className="text-[8px] font-bold text-slate-400 uppercase tracking-tighter">
-                Autorisez le micro si demand√©
-              </p>
-            </div>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={stopRecording}
-            className="p-4 bg-slate-900 text-white rounded-[1.5rem] shadow-xl hover:bg-slate-800 transition-all flex items-center justify-center gap-3 flex-1 animate-shimmer"
-          >
-            <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
-              <Square className="w-4 h-4 fill-white" />
-            </div>
-            <div className="text-left">
-              <p className="text-[10px] font-black uppercase tracking-widest leading-none mb-0.5">
-                Arr√™ter & Sauvegarder
-              </p>
-              <p className="text-[8px] font-bold text-white/50 uppercase tracking-tighter">
-                Enregistrement en cours...
-              </p>
-            </div>
-          </button>
-        )}
-
-        {audioUrl && !isRecording && (
-          <div className="flex items-center gap-2">
-            <audio src={audioUrl} controls className="h-10 rounded-lg w-40" />
-            <button
-              type="button"
-              onClick={() => {
-                setAudioUrl(null);
-              }}
-              className="p-3 bg-red-50 text-red-600 rounded-xl hover:bg-red-100 transition-all"
-            >
-              <RotateCcw className="w-4 h-4" />
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function EvenementForm({
-  onSuccess,
-  initialData,
-}: {
-  onSuccess: () => void;
-  initialData?: Evenement;
-}) {
-  const [workers] = useState<Travailleur[]>(db.getTravailleurs());
-  const [isSaving, setIsSaving] = useState(false);
-  const [manualWorkerMode, setManualWorkerMode] = useState(() => {
-    if (!initialData) return false;
-    const initialNom = (initialData.nom || "").trim().toLowerCase();
-    const initialPrenom = (initialData.prenom || "").trim().toLowerCase();
-    if (!initialNom && !initialPrenom) return true;
-    return !workers.some(w => {
-      const wNom = (w.nom || "").trim().toLowerCase();
-      const wPrenom = (w.prenom || "").trim().toLowerCase();
-      return wNom === initialNom && wPrenom === initialPrenom;
-    });
-  });
-  
-  const [data, setData] = useState<Partial<Evenement>>(() => {
-    if (initialData) {
-      return {
-        ...initialData,
-        nom: initialData.nom || "",
-        prenom: initialData.prenom || "",
-        localisation: initialData.localisation || "",
-        date: initialData.date || new Date().toISOString().slice(0, 10),
-        heure: initialData.heure || "12:00",
-        causeDirecte: initialData.causeDirecte || "",
-        causeRacine: initialData.causeRacine || "",
-        equipement: initialData.equipement || "",
-        photo: initialData.photo || "",
-        temoins: initialData.temoins || [],
-        typeLesion: initialData.typeLesion || "",
-        partieCorps: initialData.partieCorps || "",
-        ishikawaMatiere: initialData.ishikawaMatiere || "",
-        ishikawaMateriel: initialData.ishikawaMateriel || "",
-        ishikawaMilieu: initialData.ishikawaMilieu || "",
-        ishikawaMethode: initialData.ishikawaMethode || "",
-      };
-    }
-    return {
-      type: "ACCIDENT",
-      site: "SMI",
-      gravite: 1,
-      estLTA: false,
-      date: new Date().toISOString().slice(0, 10),
-      heure: new Date().toTimeString().slice(0, 5),
-      nom: "",
-      prenom: "",
-      localisation: "",
-      causeDirecte: "",
-      causeRacine: "",
-      equipement: "",
-      photo: "",
-      temoins: [],
-      typeLesion: "",
-      partieCorps: "",
-      ishikawaMatiere: "",
-      ishikawaMateriel: "",
-      ishikawaMilieu: "",
-      ishikawaMethode: "",
-    };
-  });
-
-  const [newWitness, setNewWitness] = useState<Partial<Witness>>({
-    nomComplet: "",
-    fonction: "",
-    matricule: "",
-    telephone: "",
-    statut: "En attente",
-  });
-
-  const addWitness = () => {
-    if (!newWitness.nomComplet) return;
-    const witness: Witness = {
-      id: crypto.randomUUID(),
-      nomComplet: newWitness.nomComplet!,
-      fonction: newWitness.fonction || "",
-      matricule: newWitness.matricule || "",
-      telephone: newWitness.telephone || "",
-      statut: (newWitness.statut as any) || "En attente",
-      audioDescription: newWitness.audioDescription,
-    };
-    setData({ ...data, temoins: [...(data.temoins || []), witness] });
-    setNewWitness({
-      nomComplet: "",
-      fonction: "",
-      matricule: "",
-      telephone: "",
-      statut: "En attente",
-    });
-  };
-
-  const removeWitness = (id: string) => {
-    setData({
-      ...data,
-      temoins: (data.temoins || []).filter((w) => w.id !== id),
-    });
-  };
-
-  const siteWorkers = workers.filter((w) => w.site === data.site);
-
-  const handleCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const validation = await validateImageFile(file);
-      if (!validation.isValid) {
-        const activeUser = db.getCurrentUser();
-        await db.logSecurityThreat({
-          userId: activeUser?.id || "unknown",
-          userEmail: (activeUser as any)?.email || "unknown",
-          userRole: (activeUser as any)?.actualRole || activeUser?.role || "unknown",
-          userSite: activeUser?.site || "unknown",
-          threatType: validation.threatType || "MALICIOUS_FILE_UPLOAD",
-          field: "incident_accident_photo_upload",
-          rawValue: `Nom: ${file.name}, MIME: ${file.type}, Taille: ${file.size}`,
-          sanitizedValue: "BLOCKED",
-          blocked: true,
-          severity: "HIGH",
-          deviceInfo: navigator.userAgent
-        });
-        window.dispatchEvent(new CustomEvent("security-alert", { detail: validation.error || "Fichier malveillant ou non autoris√©." }));
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const rawResult = reader.result as string;
-        compressImage(rawResult).then((compressedResult) => {
-          setData({ ...data, photo: compressedResult });
-        });
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const handleWorkerSelect = (fullName: string) => {
-    if (!fullName) return;
-    const [prenom, ...rest] = fullName.split(" ");
-    const nom = rest.join(" ");
-    setData({ ...data, prenom, nom });
-  };
-
-  const handleSave = async () => {
-    if (!data.nom) {
-      alert("ERREUR : Le nom de la personne concern√©e est obligatoire.");
-      return;
-    }
-
-    setIsSaving(true);
-    try {
-      const newItem: Evenement = {
-        id: initialData?.id || crypto.randomUUID(),
-        type: data.type as any,
-        site: data.site as Site,
-        nom: data.nom!,
-        prenom: data.prenom!,
-        localisation: data.localisation || "Secteur non sp√©cifi√©",
-        date: data.date!,
-        heure: data.heure!,
-        causeDirecte: data.causeDirecte!,
-        causeRacine: data.causeRacine!,
-        gravite: data.gravite!,
-        estLTA: data.type === "ACCIDENT" ? !!data.estLTA : false,
-        joursPerdus:
-          data.type === "ACCIDENT" && data.estLTA
-            ? Number(data.joursPerdus) || 0
-            : 0,
-        typeLesion: data.typeLesion || "",
-        partieCorps: data.partieCorps || "",
-        ishikawaMatiere: data.ishikawaMatiere || "",
-        ishikawaMateriel: data.ishikawaMateriel || "",
-        ishikawaMilieu: data.ishikawaMilieu || "",
-        ishikawaMethode: data.ishikawaMethode || "",
-        equipement: data.equipement!,
-        photo: data.photo || undefined,
-        descriptionAudio: data.descriptionAudio,
-        temoins: data.temoins || [],
-        statut: (initialData?.statut as any) || "OUVERT",
-        planAction: data.planAction?.description
-          ? ({
-              id: initialData?.planAction?.id || crypto.randomUUID(),
-              originId: initialData?.id || "",
-              originType: "INCIDENT",
-              site: data.site as Site,
-              description: data.planAction.description,
-              responsable: data.planAction.responsable || "A d√©signer",
-              delai: data.planAction.delai || data.date!,
-              statut: initialData?.planAction?.statut || "A FAIRE",
-            } as any)
-          : null,
-        synced: false,
-        history: initialData?.history || [],
-        createdAt: initialData?.createdAt || new Date().toISOString(),
-      };
-
-      if (initialData) {
-        await db.updateEvenement(initialData.id, newItem);
-      } else {
-        await db.addEvenement(newItem);
-      }
-
-      // Alerte automatique gravit√© >= 4 ‚Üí tous les sites
-      if (newItem.gravite >= 4) {
-        const existingAlerts = db.getEmergencyAlerts();
-        const alreadyAlerted = existingAlerts.some(
-          (al) => al.message.includes(`Accident de niveau ${newItem.gravite}`) && al.message.includes(newItem.nom)
-        );
-        if (!alreadyAlerted) {
-          const alertId = crypto.randomUUID();
-          await db.addEmergencyAlert({
-            id: alertId,
-            site: 'TOUS',
-            message: `‚ö†Ô∏è ALERTE DE S√âCURIT√â GOBALE INTER-SITES (${newItem.site}) : Accident grave de niveau ${newItem.gravite}/5 signal√© √† ${newItem.localisation}. Agent impact√© : ${newItem.prenom} ${newItem.nom}. Type l√©sion : ${newItem.typeLesion || 'Non d√©fini'}. Redoublez d'efforts sur la purge (Boutrefeu / Purgeurs) !`,
-            date: newItem.date,
-            emetteur: "Expert HSE Senior / Alerte Automatique",
-            niveau: newItem.gravite >= 5 ? 'CRITIQUE' : 'URGENT'
-          });
-        }
-      }
-
-      generateEvenementPDF(newItem);
-      onSuccess();
-    } catch (e: any) {
-      console.error("Error saving accident report:", e);
-      alert(`Erreur lors de l'enregistrement de l'accident: ${e.message || e}`);
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  return (
-    <div className="p-4 space-y-6 bg-white rounded-t-[2.5rem] shadow-[0_-10px_40px_rgba(0,0,0,0.05)] scroll-smooth mb-10">
-      <div className="flex items-center justify-between px-2">
-        <h2 className="text-xl font-black flex items-center gap-3 text-gray-800 tracking-tighter">
-          <div className="p-2 bg-mines/10 rounded-xl">
-            <AlertTriangle className="text-mines w-5 h-5" />
-          </div>
-          D√©claration Terrain
-        </h2>
-        <span className="text-[10px] font-black bg-red-50 text-red-600 px-3 py-1.5 rounded-full uppercase tracking-widest border border-red-100">
-          Flash
-        </span>
-      </div>
-
-      <div className="space-y-6 pb-10">
-        <div className="space-y-3">
-          <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">
-            Nature de l'√©v√©nement
-          </label>
-          <div className="grid grid-cols-2 gap-2">
-            {["ACCIDENT", "INCIDENT", "QUASI ACCIDENT", "SOIN"].map((t) => (
-              <button
-                key={t}
-                onClick={() => setData({ ...data, type: t as any })}
-                className={`py-4 rounded-2xl border-2 transition-all text-[10px] font-black tracking-tight ${
-                  data.type === t
-                    ? "bg-mines border-mines text-white shadow-xl shadow-mines/20 scale-[1.02]"
-                    : "bg-gray-50 border-transparent text-gray-400"
-                }`}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="bg-gray-50/50 p-6 rounded-[2rem] border border-gray-100 space-y-5">
-          <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-4">
-            Informations primaires
-          </p>
-
-          <div className="space-y-1">
-            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
-              Site
-            </label>
-            <select
-              className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-gray-700 shadow-sm"
-              value={data.site}
-              onChange={(e) =>
-                setData({
-                  ...data,
-                  site: e.target.value as Site,
-                  nom: "",
-                  prenom: "",
-                })
-              }
-            >
-              {SITES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-1">
-            <div className="flex items-center justify-between pb-1">
-              <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
-                Salari√© impliqu√©
-              </label>
-              <button
-                type="button"
-                onClick={() => {
-                  setData({ ...data, nom: "", prenom: "" });
-                  setManualWorkerMode(!manualWorkerMode);
-                }}
-                className="text-[9px] font-black text-mines uppercase tracking-wider underline"
-              >
-                {manualWorkerMode ? "S√©lectionner par liste" : "Saisir manuellement"}
-              </button>
-            </div>
-            
-            {!manualWorkerMode ? (
-              <select
-                className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-gray-700 shadow-sm"
-                value={data.nom ? `${data.prenom} ${data.nom}` : ""}
-                onChange={(e) => handleWorkerSelect(e.target.value)}
-              >
-                <option value="">-- S√©lectionner dans les effectifs --</option>
-                {siteWorkers.map((w) => (
-                  <option key={w.id} value={`${w.prenom} ${w.nom}`}>
-                    {w.prenom} {w.nom} ({w.poste})
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <div className="grid grid-cols-2 gap-3 mt-2">
-                <input
-                  type="text"
-                  placeholder="Pr√©nom"
-                  className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-xs"
-                  value={data.prenom || ""}
-                  onChange={(e) => setData({ ...data, prenom: e.target.value })}
-                />
-                <input
-                  type="text"
-                  placeholder="Nom"
-                  className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-xs"
-                  value={data.nom || ""}
-                  onChange={(e) => setData({ ...data, nom: e.target.value })}
-                />
-              </div>
-            )}
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
-                Date
-              </label>
-              <input
-                type="date"
-                className="w-full bg-white border border-gray-100 rounded-[1.25rem] px-5 py-3 text-xs font-bold shadow-sm"
-                value={data.date}
-                onChange={(e) => setData({ ...data, date: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
-                Heure
-              </label>
-              <input
-                type="time"
-                className="w-full bg-white border border-gray-100 rounded-[1.25rem] px-5 py-3 text-xs font-bold shadow-sm"
-                value={data.heure}
-                onChange={(e) => setData({ ...data, heure: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1 pt-2">
-            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
-              Gravit√© r√©elle (1-5)
-            </label>
-            <div className="flex gap-1 h-12">
-              {[1, 2, 3, 4, 5].map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  onClick={() => setData({ ...data, gravite: v })}
-                  className={`flex-1 rounded-xl font-black text-xs transition-all ${
-                    data.gravite === v
-                      ? "ring-4 ring-gray-900/10 scale-105 z-10"
-                      : "opacity-30 grayscale"
-                  }`}
-                  style={{
-                    backgroundColor:
-                      v < 3 ? "#10b981" : v < 5 ? "#f59e0b" : "#ef4444",
-                    color: "white",
-                  }}
-                >
-                  {v}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {data.type === "ACCIDENT" && (
-          <div className="bg-amber-50 p-6 rounded-[2rem] border border-amber-100 flex items-center justify-between">
-            <div>
-              <p className="text-[10px] font-black text-amber-700 uppercase tracking-widest leading-none">
-                Accident avec arr√™t (LTA)
-              </p>
-              <p className="text-[9px] text-amber-600 font-medium mt-1">
-                Cochez si l'accident entra√Æne des jours d'arr√™t de travail.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setData({ ...data, estLTA: !data.estLTA })}
-              className={`w-14 h-8 rounded-full p-1 transition-all ${data.estLTA ? "bg-amber-500" : "bg-gray-200"}`}
-            >
-              <div
-                className={`w-6 h-6 bg-white rounded-full shadow-sm transition-transform ${data.estLTA ? "translate-x-6" : "translate-x-0"}`}
-              />
-            </button>
-          </div>
-        )}
-
-        {data.type === "ACCIDENT" && data.estLTA && (
-          <div className="space-y-1">
-            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
-              Jours perdus d√©clar√©s
-            </label>
-            <input
-              type="number"
-              className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-gray-700 shadow-sm"
-              value={data.joursPerdus || ""}
-              placeholder="Nombre de jours..."
-              onChange={(e) =>
-                setData({ ...data, joursPerdus: parseInt(e.target.value) || 0 })
-              }
-            />
-          </div>
-        )}
-
-        {(data.type === "ACCIDENT" || data.type === "SOIN") && (
-          <div className="bg-slate-50 p-6 rounded-[2rem] border border-slate-100 space-y-4">
-            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none flex items-center gap-2">
-              üöë Diagnostic Physique & Blessures
-            </p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <label className="block text-[9px] font-black text-slate-500 uppercase ml-1">
-                  Type de l√©sion constat√©e
-                </label>
-                <select
-                  className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 text-xs font-bold shadow-sm text-slate-700"
-                  value={data.typeLesion || ""}
-                  onChange={(e) => setData({ ...data, typeLesion: e.target.value })}
-                >
-                  <option value="">-- Choisir type de l√©sion --</option>
-                  <option value="Br√ªlure">Br√ªlure</option>
-                  <option value="Fracture / F√™lure">Fracture / F√™lure</option>
-                  <option value="Coup / Contusion / H√©matome">Coup / Contusion / H√©matome</option>
-                  <option value="Coupure / √âcorchure">Coupure / √âcorchure</option>
-                  <option value="Intoxication de gaz (CO, NO2, etc.)">Intoxication de gaz (CO, NO2, etc.)</option>
-                  <option value="Entorse / Foulure">Entorse / Foulure</option>
-                  <option value="√âlectrisation">√âlectrisation</option>
-                  <option value="Corps √©tranger (Yeux / Peau)">Corps √©tranger (Yeux / Peau)</option>
-                  <option value="Asphyxie">Asphyxie</option>
-                  <option value="Autre">Autre</option>
-                </select>
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-[9px] font-black text-slate-500 uppercase ml-1">
-                  Partie du corps touch√©e
-                </label>
-                <select
-                  className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 text-xs font-bold shadow-sm text-slate-700"
-                  value={data.partieCorps || ""}
-                  onChange={(e) => setData({ ...data, partieCorps: e.target.value })}
-                >
-                  <option value="">-- Choisir partie du corps --</option>
-                  <option value="T√™te / Yeux / Visage">T√™te / Yeux / Visage</option>
-                  <option value="Mains / Doigts">Mains / Doigts</option>
-                  <option value="Bras / √âpaules / Coudes">Bras / √âpaules / Coudes</option>
-                  <option value="Pieds / Jambes / Genoux">Pieds / Jambes / Genoux</option>
-                  <option value="Tronc / Dos / Poitrine">Tronc / Dos / Poitrine</option>
-                  <option value="Voies respiratoires">Voies respiratoires</option>
-                  <option value="Corps entier (Multiples)">Corps entier (Multiples)</option>
-                  <option value="Autre">Autre</option>
-                </select>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Voice Dictation for Description */}
-        <div className="space-y-3">
-          <label className="block text-[10px] font-black text-gray-400 uppercase ml-1 tracking-widest">
-            Dict√©e Vocale : Description des Faits
-          </label>
-          <VoiceRecorder
-            label="Enregistrement Animateur HSE"
-            onRecordingComplete={(audio) =>
-              setData({ ...data, descriptionAudio: audio })
-            }
-          />
-        </div>
-
-        <div className="space-y-5">
-          <div className="space-y-2">
-            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
-              Si vous disposez d'une photographie de l'√©v√©nement, veuillez la
-              joindre ici
-            </label>
-            <label
-              className={`w-full h-48 border-2 border-dashed rounded-[2rem] flex flex-col items-center justify-center gap-3 transition-all cursor-pointer overflow-hidden ${data.photo ? "border-mines bg-mines/5" : "border-gray-200 bg-gray-50"}`}
-            >
-              {data.photo ? (
-                <img
-                  src={data.photo}
-                  className="w-full h-full object-cover"
-                  alt="Preuve"
-                />
-              ) : (
-                <>
-                  <Camera className="w-10 h-10 text-gray-300" />
-                  <span className="text-[10px] text-gray-400 font-black uppercase tracking-widest">
-                    Prendre une photo
-                  </span>
-                </>
-              )}
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="hidden"
-                onChange={handleCapture}
-              />
-            </label>
-          </div>
-
-          <div className="space-y-5">
-            <div className="space-y-1">
-              <label className="block text-[10px] font-black text-gray-400 uppercase ml-1 tracking-widest">
-                Localisation pr√©cise
-              </label>
-              <div className="relative">
-                <MapPin className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-300" />
-                <input
-                  type="text"
-                  placeholder="Ex: Galerie 400, Niveau 2"
-                  className="w-full bg-white border border-gray-100 rounded-2xl pl-14 pr-5 py-5 font-bold shadow-sm text-gray-700"
-                  value={data.localisation}
-                  onChange={(e) =>
-                    setData({ ...data, localisation: e.target.value })
-                  }
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <label className="block text-[10px] font-black text-gray-400 uppercase ml-1 tracking-widest">
-                √âquipement impliqu√©
-              </label>
-              <div className="relative">
-                <Settings className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-300" />
-                <input
-                  type="text"
-                  placeholder="Ex: Chargeuse LHD-02"
-                  className="w-full bg-white border border-gray-100 rounded-2xl pl-14 pr-5 py-5 font-bold shadow-sm text-gray-700"
-                  value={data.equipement}
-                  onChange={(e) =>
-                    setData({ ...data, equipement: e.target.value })
-                  }
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-4">
-          <div className="space-y-1">
-            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1 tracking-widest">
-              Description des faits
-            </label>
-            <textarea
-              className="w-full bg-white border border-gray-100 rounded-[2rem] px-6 py-6 h-32 text-sm font-medium shadow-sm"
-              placeholder="D√©crivez l'encha√Ænement des √©v√©nements..."
-              value={data.causeDirecte}
-              onChange={(e) =>
-                setData({ ...data, causeDirecte: e.target.value })
-              }
-            />
-          </div>
-
-          {/* Witnesses Section */}
-          <div className="bg-slate-50 p-6 rounded-[2.5rem] border border-slate-100 space-y-6">
-            <div className="flex items-center justify-between">
-              <p className="text-[10px] font-black text-slate-900 uppercase tracking-[0.2em] flex items-center gap-2">
-                <Users className="w-3.5 h-3.5" /> T√©moins & D√©clarations
-              </p>
-              <span className="text-[10px] font-bold text-slate-400">
-                {(data.temoins || []).length} T√©moin(s)
-              </span>
-            </div>
-
-            <div className="space-y-4">
-              {/* Added Witnesses List */}
-              {(data.temoins || []).map((w) => (
-                <div
-                  key={w.id}
-                  className="bg-white p-4 rounded-2xl border border-slate-200 flex justify-between items-center shadow-sm"
-                >
-                  <div className="space-y-1">
-                    <p className="text-xs font-black text-slate-900">
-                      {w.nomComplet}
-                    </p>
-                    <p className="text-[9px] font-bold text-slate-400 uppercase">
-                      {w.fonction} ‚Ä¢ {w.matricule}
-                    </p>
-                    {w.audioDescription && (
-                      <div className="flex items-center gap-1 text-emerald-600">
-                        <Mic className="w-3 h-3" />
-                        <span className="text-[8px] font-black uppercase">
-                          T√©moignage Audio Enregistr√©
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`text-[8px] font-black px-2 py-1 rounded-full uppercase ${w.statut === "D√©claration recueillie" ? "bg-emerald-50 text-emerald-600" : "bg-amber-50 text-amber-600"}`}
-                    >
-                      {w.statut}
-                    </span>
-                    <button
-                      onClick={() => removeWitness(w.id)}
-                      className="p-2 text-red-300 hover:text-red-600"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-
-              {/* Add New Witness Form */}
-              <div className="bg-white p-6 rounded-3xl border-2 border-dashed border-slate-200 space-y-4">
-                <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest italic">
-                  Nouveau T√©moin
-                </p>
-                <div className="grid grid-cols-2 gap-3">
-                  <input
-                    placeholder="Nom Complet"
-                    className="col-span-2 bg-slate-50 border-none rounded-xl px-4 py-3 text-xs font-bold"
-                    value={newWitness.nomComplet}
-                    onChange={(e) =>
-                      setNewWitness({
-                        ...newWitness,
-                        nomComplet: e.target.value,
-                      })
-                    }
-                  />
-                  <input
-                    placeholder="Fonction"
-                    className="bg-slate-50 border-none rounded-xl px-4 py-3 text-xs font-bold"
-                    value={newWitness.fonction}
-                    onChange={(e) =>
-                      setNewWitness({ ...newWitness, fonction: e.target.value })
-                    }
-                  />
-                  <input
-                    placeholder="Matricule"
-                    className="bg-slate-50 border-none rounded-xl px-4 py-3 text-xs font-bold"
-                    value={newWitness.matricule}
-                    onChange={(e) =>
-                      setNewWitness({
-                        ...newWitness,
-                        matricule: e.target.value,
-                      })
-                    }
-                  />
-                  <input
-                    placeholder="T√©l√©phone"
-                    className="bg-slate-50 border-none rounded-xl px-4 py-3 text-xs font-bold"
-                    value={newWitness.telephone}
-                    onChange={(e) =>
-                      setNewWitness({
-                        ...newWitness,
-                        telephone: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-
-                <VoiceRecorder
-                  label="Dict√©e Vocale du T√©moin"
-                  onRecordingComplete={(audio) =>
-                    setNewWitness({
-                      ...newWitness,
-                      audioDescription: audio,
-                      statut: "D√©claration recueillie",
-                    })
-                  }
-                />
-
-                <button
-                  type="button"
-                  onClick={addWitness}
-                  className="w-full py-4 bg-slate-900 text-white text-[10px] font-black uppercase tracking-widest rounded-2xl flex items-center justify-center gap-2"
-                >
-                  <Plus className="w-4 h-4" /> Ajouter ce T√©moin au Dossier
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-mines/[0.03] border border-mines/5 p-6 rounded-[2.5rem] space-y-4">
-            <p className="text-[10px] font-black text-mines uppercase tracking-[0.2em] flex items-center gap-2">
-              <Shield className="w-3.5 h-3.5" /> Analyse de l'expert HSE
-            </p>
-            <div className="space-y-1">
-              <label className="block text-[9px] font-bold text-mines/60 uppercase ml-1">
-                Cause Racine (RCA)
-              </label>
-              <textarea
-                className="w-full bg-white border border-mines/10 rounded-2xl px-5 py-5 h-24 text-sm font-medium text-mines"
-                placeholder="Pourquoi est-ce arriv√© ? (ex: d√©faut de calage)"
-                value={data.causeRacine}
-                onChange={(e) =>
-                  setData({ ...data, causeRacine: e.target.value })
-                }
-              />
-            </div>
-
-            <div className="bg-white p-5 rounded-3xl border border-mines/15 space-y-4 shadow-sm">
-              <p className="text-[10px] font-black text-mines uppercase tracking-[0.1em] flex items-center gap-1.5 border-b border-rose-50 pb-2">
-                üå≥ Arbre des Causes Ishikawa (4M)
-              </p>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="block text-[8px] font-black text-rose-500 uppercase tracking-wider ml-1">
-                    üå≥ MATI√àRE (Blocs, roches instables, explosifs, gaz...)
-                  </label>
-                  <textarea
-                    placeholder="ex: Blocs de roches instables non purg√©s..."
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold h-16 text-slate-800"
-                    value={data.ishikawaMatiere || ""}
-                    onChange={(e) => setData({ ...data, ishikawaMatiere: e.target.value })}
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="block text-[8px] font-black text-amber-600 uppercase tracking-wider ml-1">
-                    üöú MAT√âRIEL (Outils, chargeuses, perforateurs, rase-mottes...)
-                  </label>
-                  <textarea
-                    placeholder="ex: Pistolet d'ancrage d√©faillant ou c√¢blage d√©nud√©..."
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold h-16 text-slate-800"
-                    value={data.ishikawaMateriel || ""}
-                    onChange={(e) => setData({ ...data, ishikawaMateriel: e.target.value })}
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="block text-[8px] font-black text-emerald-600 uppercase tracking-wider ml-1">
-                    üåå MILIEU (Temp√©rature, ventilation, √©clairage, obscurit√©...)
-                  </label>
-                  <textarea
-                    placeholder="ex: Galerie peu √©clair√©e et pr√©sence de fum√©es CO/NO2..."
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold h-16 text-slate-800"
-                    value={data.ishikawaMilieu || ""}
-                    onChange={(e) => setData({ ...data, ishikawaMilieu: e.target.value })}
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="block text-[8px] font-black text-amber-600 uppercase tracking-wider ml-1">
-                    üõ°Ô∏è M√âTHODE (Purge, r√®gles de s√©curit√©, consignation...)
-                  </label>
-                  <textarea
-                    placeholder="ex: Absence d'ancrage de s√©curit√© compl√©mentaire pour la purge..."
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold h-16 text-slate-800"
-                    value={data.ishikawaMethode || ""}
-                    onChange={(e) => setData({ ...data, ishikawaMethode: e.target.value })}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-white p-5 rounded-2xl border border-mines/10 space-y-4 shadow-sm">
-              <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest">
-                Plan d'Action Corrective (CAPA)
-              </p>
-              <div className="space-y-3">
-                <input
-                  placeholder="Action √† entreprendre..."
-                  className="w-full bg-gray-50 border-transparent rounded-xl px-4 py-3 text-xs font-bold"
-                  value={data.planAction?.description || ""}
-                  onChange={(e) =>
-                    setData({
-                      ...data,
-                      planAction: {
-                        ...(data.planAction || {
-                          description: "",
-                          responsable: "",
-                          delai: "",
-                          statut: "A FAIRE",
-                        }),
-                        description: e.target.value,
-                      },
-                    })
-                  }
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    placeholder="Responsable"
-                    className="w-full bg-gray-50 border-transparent rounded-xl px-4 py-3 text-[10px] font-bold"
-                    value={data.planAction?.responsable || ""}
-                    onChange={(e) =>
-                      setData({
-                        ...data,
-                        planAction: {
-                          ...(data.planAction || {
-                            description: "",
-                            responsable: "",
-                            delai: "",
-                            statut: "A FAIRE",
-                          }),
-                          responsable: e.target.value,
-                        },
-                      })
-                    }
-                  />
-                  <input
-                    type="date"
-                    className="w-full bg-gray-50 border-transparent rounded-xl px-4 py-3 text-[10px] font-bold"
-                    value={data.planAction?.delai || ""}
-                    onChange={(e) =>
-                      setData({
-                        ...data,
-                        planAction: {
-                          ...(data.planAction || {
-                            description: "",
-                            responsable: "",
-                            delai: "",
-                            statut: "A FAIRE",
-                          }),
-                          delai: e.target.value,
-                        },
-                      })
-                    }
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <button
-          onClick={handleSave}
-          disabled={isSaving}
-          className={`w-full py-6 text-white font-black rounded-3xl shadow-2xl active:scale-95 transition-all mt-4 uppercase tracking-[0.25em] text-xs flex items-center justify-center gap-3 ${isSaving ? "bg-slate-400 cursor-wait shadow-none" : "bg-mines shadow-mines/30"}`}
-        >
-          {isSaving ? (
-            <>
-              <Clock className="w-5 h-5 animate-spin" /> Enregistrement dans la base Firebase...
-            </>
-          ) : (
-            <>
-              <FileText className="w-5 h-5" /> {initialData ? "Enregistrer les modifications" : "Diffuser le Rapport de Flash"}
-            </>
-          )}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-// --- MODULE 3: AVERTISSEMENTS ---
-// --- MODULE: ANOMALIE (CHASSE AUX ANOMALIES) ---
-function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => void }) {
-  const [showForm, setShowForm] = useState(false);
-  const [mode, setMode] = useState<"individual" | "journalier">("individual");
-  const [items, setItems] = useState<Anomaly[]>(db.getAnomalies());
-  const [filter, setFilter] = useState<
-    "TOUS" | "A FAIRE" | "EN COURS" | "RESOLU"
-  >("TOUS");
-
-  const currentUser = db.getCurrentUser();
-  const isHseAdmin = !!(currentUser && (currentUser.role === "ADMIN_HSE" || (currentUser as any).actualRole === "SUPER_ADMIN" || (currentUser as any).actualRole === "ADMIN"));
-  const userSite = isHseAdmin ? "SMI" : (currentUser?.site || "SMI");
-  const availableSites = isHseAdmin ? SITES : [userSite as Site];
-
-  // Advanced Filters
-  const [selectedSite, setSelectedSite] = useState<string>(isHseAdmin ? "TOUS" : userSite);
-  const [selectedCategory, setSelectedCategory] = useState<string>("TOUS");
-  const [selectedCriticite, setSelectedCriticite] = useState<string>("TOUS");
-  const [timeFilter, setTimeFilter] = useState<"TOUS" | "SEMAINE" | "MOIS" | "ANNEE">("TOUS");
-
-  // Editing state
-  const [editingAnomaly, setEditingAnomaly] = useState<Anomaly | null>(null);
-
-  const refresh = () => setItems(db.getAnomalies());
-
-  useEffect(() => {
-    db.onChange(refresh);
-  }, []);
-
-  // Helper function to resolve zones dynamically from settings config
-  const getZonesForSite = (siteName: string) => {
-    try {
-      const cfg = db.getSiteConfig(siteName as Site);
-      if (cfg && cfg.secteurs && cfg.secteurs.length > 0) {
-        return cfg.secteurs;
-      }
-    } catch (e) {
-      console.error("Erreur r√©cup√©ration zones configs:", e);
-    }
-    if (siteName === "SMI") {
-      return ["Imiter 1", "Imiter 2", "Imiter Est"];
-    }
-    return [
-      "Galerie Nord",
-      "Galerie Sud",
-      "Niveau 300",
-      "Niveau 450",
-      "Laverie",
-      "Atelier Fond",
-      "Zone Dynamitage",
-      "Puits Principal"
-    ];
-  };
-
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const today = new Date();
-
-  // Multi-criteria filter execution
-  const filtered = items.filter((i) => {
-    const matchStatus = filter === "TOUS" || i.statut === filter;
-    
-    // Admin site filter or User locked site
-    const currentItemSite = i.site || "SMI";
-    const matchSite = selectedSite === "TOUS" 
-      ? (isHseAdmin ? true : currentItemSite === userSite)
-      : currentItemSite === selectedSite;
-
-    const matchCategory = selectedCategory === "TOUS" || i.categorie === selectedCategory;
-    const matchCriticite = selectedCriticite === "TOUS" || i.criticite === selectedCriticite;
-
-    let matchTime = true;
-    if (timeFilter !== "TOUS" && i.date) {
-      const itemDate = new Date(i.date);
-      const diffTime = today.getTime() - itemDate.getTime();
-      const diffDays = diffTime / (1000 * 60 * 60 * 24);
-
-      if (timeFilter === "SEMAINE") {
-         matchTime = diffDays <= 7 && diffDays >= 0;
-      } else if (timeFilter === "MOIS") {
-         matchTime = itemDate.getFullYear() === today.getFullYear() && itemDate.getMonth() === today.getMonth();
-      } else if (timeFilter === "ANNEE") {
-         matchTime = itemDate.getFullYear() === today.getFullYear();
-      }
-    }
-
-    return matchStatus && matchSite && matchCategory && matchCriticite && matchTime;
-  });
-
-  // Category counts for current month and selected site
-  const getCategoryCount = (cat: string) => {
-    return items.filter((i) => {
-      const currentItemSite = i.site || "SMI";
-      const matchSite = selectedSite === "TOUS"
-        ? (isHseAdmin ? true : currentItemSite === userSite)
-        : currentItemSite === selectedSite;
-      
-      let matchTime = true;
-      if (i.date) {
-        const itemDate = new Date(i.date);
-        matchTime = itemDate.getFullYear() === today.getFullYear() && itemDate.getMonth() === today.getMonth();
-      }
-      return i.categorie === cat && matchSite && matchTime;
-    }).length;
-  };
-
-  // Recurrence rule logic (site, zone, category in last 30 days)
-  const getRecurrenceCount = (ano: Anomaly) => {
-    const anoDate = new Date(ano.date);
-    return items.filter((prev) => {
-      if (prev.id === ano.id) return false;
-      const sameSite = (prev.site || "SMI") === (ano.site || "SMI");
-      const sameZone = (prev.zone || "").toLowerCase().trim() === (ano.zone || "").toLowerCase().trim();
-      const sameCat = prev.categorie === ano.categorie;
-      
-      if (!sameSite || !sameZone || !sameCat) return false;
-
-      const prevDate = new Date(prev.date);
-      const diffTime = anoDate.getTime() - prevDate.getTime();
-      const diffDays = diffTime / (1000 * 60 * 60 * 24);
-      return diffDays >= 0 && diffDays <= 30;
-    });
-  };
-
-  // Group by Site & Date for daily consolidated reports
-  const groupedReportsMap: Record<string, { site: Site; date: string; anomalies: Anomaly[] }> = {};
-  items.forEach((ano) => {
-    const site = ano.site || "SMI";
-    const dateStr = ano.date || new Date().toISOString().slice(0, 10);
-    const key = `${site}_${dateStr}`;
-    if (!groupedReportsMap[key]) {
-      groupedReportsMap[key] = { site, date: dateStr, anomalies: [] };
-    }
-    groupedReportsMap[key].anomalies.push(ano);
-  });
-
-  const groupedReportsList = Object.values(groupedReportsMap).sort(
-    (a, b) => (b.date || "").localeCompare(a.date || "")
-  );
-
-  return (
-    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
-      {/* Title block */}
-      <div className="flex items-center justify-between">
-        <div className="space-y-1">
-          <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase">
-            REGISTRE DES ANOMALIES TERRAIN
-          </h2>
-          <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
-            Suivi continu de la ma√Ætrise des √©carts et risques critiques
-          </p>
-        </div>
-        <button
-          onClick={() => setShowForm(true)}
-          className="w-14 h-14 bg-hydro text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all"
-        >
-          <Plus className="w-8 h-8 font-black" />
-        </button>
-      </div>
-
-      {/* Mode selectors */}
-      <div className="flex bg-white p-1 rounded-2xl border border-slate-200/80 max-w-md shadow-sm">
-        <button
-          onClick={() => setMode("individual")}
-          className={`flex-1 py-3 text-[10px] font-black uppercase tracking-wider rounded-xl transition-all ${mode === "individual" ? "bg-slate-900 text-white shadow-md font-black" : "text-slate-400"}`}
-        >
-          Saisies Individuelles
-        </button>
-        <button
-          onClick={() => setMode("journalier")}
-          className={`flex-1 py-3 text-[10px] font-black uppercase tracking-wider rounded-xl transition-all ${mode === "journalier" ? "bg-slate-900 text-white shadow-md font-black" : "text-slate-400"}`}
-        >
-          Rapports Journaliers
-        </button>
-      </div>
-
-      {mode === "individual" && (
-        <>
-          {/* Category counts slider */}
-          <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
-            <h3 className="text-xs font-black text-slate-900 uppercase tracking-widest flex items-center gap-2">
-              <Activity className="w-4 h-4 text-hydro" /> Compteurs Anomalies ce Mois
-            </h3>
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-              {["Sout√®nement", "Chute de blocs", "√âlectricit√©", "Incendie", "Engins", "Explosifs", "Ventilation"].map((cat) => {
-                const count = getCategoryCount(cat);
-                return (
-                  <div
-                    key={cat}
-                    className={`p-4 rounded-3xl border transition-all flex flex-col justify-between h-24 ${
-                      count > 0 
-                        ? "bg-red-50 border-red-200 text-red-950 shadow-sm" 
-                        : "bg-slate-50/50 border-slate-100 text-slate-400"
-                    }`}
-                  >
-                    <span className="text-[9px] font-black uppercase tracking-wider truncate block" title={cat}>
-                      {cat}
-                    </span>
-                    <div className="flex items-baseline justify-between mt-2">
-                      <span className={`text-2xl font-black ${count > 0 ? "text-red-600" : "text-slate-400"}`}>
-                        {count}
-                      </span>
-                      {count > 0 && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping" />
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Filters Area */}
-          <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100/90 shadow-sm space-y-4">
-            <div className="flex items-center gap-2.5 text-slate-800">
-              <Filter className="w-4 h-4 text-hydro" />
-              <h3 className="text-xs font-black uppercase tracking-widest leading-none">Filtres Multicrit√®res Avan_c√©s</h3>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {/* Site */}
-              <div className="space-y-1.5">
-                <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider ml-1">Site</label>
-                <select
-                  className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-[10px] font-black uppercase text-slate-800 focus:outline-none focus:ring-1 focus:ring-hydro disabled:opacity-75"
-                  value={selectedSite}
-                  onChange={(e) => setSelectedSite(e.target.value)}
-                  disabled={!isHseAdmin}
-                >
-                  {!isHseAdmin ? (
-                    <option value={userSite}>{userSite}</option>
-                  ) : (
-                    <>
-                      <option value="TOUS">-- SMI + TOUS LES SITES --</option>
-                      {SITES.map((s) => (
-                        <option key={s} value={s}>{s}</option>
-                      ))}
-                    </>
-                  )}
-                </select>
-              </div>
-
-              {/* Category */}
-              <div className="space-y-1.5">
-                <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider ml-1">Cat√©gorie HSE</label>
-                <select
-                  className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-[10px] font-black uppercase text-slate-800 focus:outline-none focus:ring-1 focus:ring-hydro"
-                  value={selectedCategory}
-                  onChange={(e) => setSelectedCategory(e.target.value)}
-                >
-                  <option value="TOUS">-- TOUTES LES CAT√âGORIES --</option>
-                  <option value="Chute de blocs">Chute de blocs</option>
-                  <option value="Sout√®nement">Sout√®nement</option>
-                  <option value="√âlectricit√©">√âlectricit√©</option>
-                  <option value="Incendie">Incendie</option>
-                  <option value="Engins">Engins</option>
-                  <option value="Explosifs">Explosifs</option>
-                  <option value="Ventilation">Ventilation</option>
-                </select>
-              </div>
-
-              {/* Criticite */}
-              <div className="space-y-1.5">
-                <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider ml-1">Criticit√©</label>
-                <select
-                  className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-[10px] font-black uppercase text-slate-800 focus:outline-none focus:ring-1 focus:ring-hydro"
-                  value={selectedCriticite}
-                  onChange={(e) => setSelectedCriticite(e.target.value)}
-                >
-                  <option value="TOUS">-- TOUTES LES CRITICIT√âS --</option>
-                  <option value="Faible">Faible</option>
-                  <option value="Moyenne">Moyenne</option>
-                  <option value="Haute">Haute</option>
-                  <option value="CRITIQUE">CRITIQUE</option>
-                </select>
-              </div>
-
-              {/* Date/Temporal */}
-              <div className="space-y-1.5">
-                <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider ml-1">P√©riode</label>
-                <select
-                  className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-[10px] font-black uppercase text-slate-800 focus:outline-none focus:ring-1 focus:ring-hydro"
-                  value={timeFilter}
-                  onChange={(e) => setTimeFilter(e.target.value as any)}
-                >
-                  <option value="TOUS">-- TOUT SANS LIMITE --</option>
-                  <option value="SEMAINE">CETTE SEMAINE</option>
-                  <option value="MOIS">CE MOIS-CI</option>
-                  <option value="ANNEE">CETTE ANN√âE</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Status filtering tabs */}
-            <div className="flex gap-2 overflow-x-auto pt-2 border-t border-slate-100 scrollbar-hide">
-              {["TOUS", "A FAIRE", "EN COURS", "RESOLU"].map((f) => (
-                <button
-                  key={f}
-                  onClick={() => setFilter(f as any)}
-                  className={`px-6 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-wider border transition-all shrink-0 ${filter === f ? "bg-slate-900 border-slate-900 text-white shadow-md" : "bg-slate-50 border-slate-100 text-slate-400 hover:bg-slate-100"}`}
-                >
-                  {f === "TOUS" ? "TOUS STATUTS" : f}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            <Pagination
-              items={filtered}
-              itemsPerPage={5}
-              renderItem={(a) => {
-                const isOverdue = a.statut !== "RESOLU" && a.delai && a.delai < todayStr;
-                const recurrences = getRecurrenceCount(a);
-                const hasRecurrence = recurrences.length > 0;
-
-                return (
-                  <motion.div
-                    key={a.id}
-                    layout
-                    className={`p-6 bg-white border rounded-[2.5rem] shadow-sm relative overflow-hidden transition-all duration-300 ${
-                      isOverdue 
-                        ? "border-red-300 bg-red-50/5 shadow-red-100" 
-                        : "border-gray-100 hover:shadow-md"
-                    }`}
-                  >
-                    <div className="flex justify-between items-start mb-4">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[8px] font-black bg-gray-900 text-white px-3 py-1 rounded-full uppercase tracking-widest">
-                            {a.ref}
-                          </span>
-                          <span className="text-[8px] font-black bg-slate-100 text-slate-500 px-2.5 py-1 rounded-full uppercase tracking-widest font-mono">
-                            {a.categorie}
-                          </span>
-                           {isOverdue && (
-                             <span className="text-[8px] font-black bg-red-600 text-white px-2.5 py-1 rounded-full uppercase tracking-widest animate-pulse">
-                               ‚ö†Ô∏è D√âLAI D√âPASS√â
-                             </span>
-                           )}
-                        </div>
-                        <p className="text-[10px] text-gray-400 font-bold uppercase pt-2">
-                          {a.zone} ‚Ä¢ {a.site}
-                        </p>
-                        <h4 className="text-sm font-black text-gray-800 leading-tight">
-                          {a.description}
-                        </h4>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => setEditingAnomaly(a)}
-                          className="p-3 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-xl transition-all shadow-sm"
-                          title="Modifier les d√©tails de cette anomalie"
-                        >
-                          <Edit className="w-3.5 h-3.5" />
-                        </button>
-                        <div
-                          className={`px-3 py-1.5 rounded-xl font-black text-[9px] uppercase ${
-                            a.criticite === "CRITIQUE"
-                              ? "bg-red-600 text-white shadow-lg"
-                              : a.criticite === "Haute"
-                                ? "bg-orange-500 text-white"
-                                : a.criticite === "Moyenne"
-                                  ? "bg-yellow-400 text-gray-900"
-                                  : "bg-green-500 text-white"
-                          }`}
-                        >
-                          {a.criticite}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Recurrence Warning Banner */}
-                    {hasRecurrence && (
-                      <div className="my-3 p-3.5 bg-amber-50 border border-amber-200/50 rounded-2xl flex items-start gap-2.5">
-                        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5 animate-bounce" />
-                        <div className="space-y-0.5">
-                          <p className="text-[9px] font-black text-amber-800 uppercase tracking-widest">
-                            ALERTE DE R√âCURRENCE D'√âCART (30 JOURS)
-                          </p>
-                          <p className="text-[11px] text-amber-700 leading-normal">
-                            Une anomalie similaire de type <strong className="font-bold">"{a.categorie}"</strong> a d√©j√† √©t√© signal√©e dans la zone <strong className="font-bold">"{a.zone}"</strong> il y a moins de 30 jours (R√©f: {recurrences.map(r => r.ref).join(', ')}).
-                          </p>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="mt-4 flex flex-col justify-between py-1">
-                      <div className="space-y-1">
-                        <p className="text-[9px] font-black text-gray-400 uppercase">
-                          Responsable
-                        </p>
-                        <p className="text-[11px] font-bold text-gray-800">
-                          {a.responsable}
-                        </p>
-                      </div>
-                      <div className="space-y-1 mt-4">
-                        <p className="text-[9px] font-black text-gray-400 uppercase">
-                          Statut
-                        </p>
-                        <select
-                          value={a.statut}
-                          onChange={(e) => {
-                            const newStatut = e.target.value as any;
-                            if (newStatut === "RESOLU" && !a.actionImmediate && !a.actionCorrective) {
-                              alert("Pour marquer une anomalie comme R√âSOLU, une action imm√©diate ou une action corrective doit √™tre renseign√©e dans la fiche.");
-                              return;
-                            }
-                            db.updateAnomaly(a.id, { statut: newStatut });
-                            setItems(db.getAnomalies());
-                          }}
-                          className={`w-full py-4 text-[10px] font-black uppercase rounded-2xl border-transparent ${
-                            a.statut === "RESOLU"
-                              ? "bg-emerald-500 text-white font-black"
-                              : "bg-gray-100 text-gray-400 font-black"
-                          }`}
-                        >
-                          <option value="A FAIRE" className="text-slate-900 font-bold">√Ä FAIRE</option>
-                          <option value="EN COURS" className="text-slate-900 font-bold">EN COURS</option>
-                          <option value="RESOLU" className="text-slate-900 font-bold">R√âSOLU</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="mt-6 pt-4 border-t border-gray-50 flex justify-between items-center">
-                      <span className={`text-[9px] font-black uppercase ${isOverdue ? "text-red-600 font-black" : "text-gray-400"}`}>
-                        D√©lai: <span className="text-mines font-mono">{a.delai}</span>
-                      </span>
-                      
-                      <div className="flex items-center gap-2">
-                        {onTabChange && (
-                          <button
-                            onClick={() => {
-                              onTabChange("capa");
-                            }}
-                            className="flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-3 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest cursor-pointer transition-all shadow-xs"
-                          >
-                            <ClipboardCheck className="w-3.5 h-3.5 text-emerald-500" />
-                            LIEN CAPA
-                          </button>
-                        )}
-
-                        <PDFDownloadLink
-                          generateFn={() => generateAnomalyPDF(a, true)}
-                          filename={`Rapport_Anomalie_${a.ref}_${a.site}.pdf`}
-                          className="flex items-center gap-2 text-[9px] font-black text-hydro uppercase tracking-widest cursor-pointer hover:underline"
-                        >
-                          <FileDown className="w-3 h-3" /> Fiche PDF
-                        </PDFDownloadLink>
-                      </div>
-                    </div>
-                  </motion.div>
-                );
-              }}
-            />
-          </div>
-        </>
-      )}
-
-      {mode === "journalier" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {groupedReportsList.length === 0 ? (
-            <div className="p-8 text-center text-slate-400 font-bold bg-white rounded-3xl border border-slate-100 col-span-full">
-              Aucun rapport journalier disponible
-            </div>
-          ) : (
-            groupedReportsList.map((r, idx) => (
-              <motion.div
-                key={`${r.site}_${r.date}`}
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: idx * 0.05 }}
-                className="p-6 bg-white border border-slate-100 rounded-[2.5rem] shadow-sm flex flex-col justify-between min-h-[160px] relative overflow-hidden"
-              >
-                <div>
-                  <div className="flex justify-between items-start mb-3">
-                    <span className="text-[9px] font-black bg-hydro/15 text-hydro px-3 py-1 rounded-full uppercase tracking-widest">
-                      {r.site}
-                    </span>
-                    <span className="text-[10px] text-slate-500 font-bold flex items-center gap-1 font-mono">
-                      <Calendar className="w-3.5 h-3.5" />
-                      {r.date}
-                    </span>
-                  </div>
-                  <h4 className="text-sm font-black text-slate-800 tracking-tight pt-1">
-                    RAPPORT JOURNALIER CAA
-                  </h4>
-                  <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wide mt-1">
-                    {r.anomalies.length} CHASSE(S) AUX ANOMALIES ENREGISTR√âE(S)
-                  </p>
-                </div>
-                
-                <div className="mt-6 pt-4 border-t border-slate-50 flex justify-end">
-                  <PDFDownloadLink
-                    generateFn={() => generateDailyAnomalyPDF(r.site, r.date, r.anomalies, true)}
-                    filename={`Excellence-CAA-${r.date.replace(/[\/\\?%*:|"<>]/g, '-')}-${r.site}.pdf`}
-                    className="flex items-center gap-2 text-[10px] font-black text-emerald-600 uppercase tracking-widest bg-emerald-50 hover:bg-emerald-100/80 px-4 py-2.5 rounded-xl transition-all shadow-sm cursor-pointer"
-                  >
-                    <FileDown className="w-3.5 h-3.5" /> Rapport Journalier (PDF)
-                  </PDFDownloadLink>
-                </div>
-              </motion.div>
-            ))
-          )}
-        </div>
-      )}
-
-      {/* Creation Modal Form */}
-      <AnimatePresence>
-        {showForm && (
-          <motion.div
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            className="fixed inset-0 z-50 bg-black/60 pt-20 overflow-y-auto"
-          >
-            <div className="min-h-full">
-              <div className="sticky top-0 p-4 flex justify-end">
-                <button
-                  onClick={() => setShowForm(false)}
-                  className="w-12 h-12 bg-white/40 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black"
-                >
-                  ‚úï
-                </button>
-              </div>
-              <AnomalyForm
-                onSuccess={() => {
-                  refresh();
-                  setShowForm(false);
-                }}
-                getZonesForSite={getZonesForSite}
-              />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Editing Modal Form */}
-      <AnimatePresence>
-        {editingAnomaly && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
-          >
-            <motion.div
-              initial={{ scale: 0.95, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.95, y: 20 }}
-              className="bg-white rounded-[2.5rem] w-full max-w-2xl overflow-hidden shadow-2xl relative"
-            >
-              <div className="bg-slate-900 px-8 py-6 text-white flex justify-between items-center">
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 bg-hydro rounded-xl">
-                    <Edit className="w-5 h-5 text-white" />
-                  </div>
-                  <div>
-                    <h3 className="text-md font-black uppercase tracking-tight">Modifier Fiche d'Anomalie</h3>
-                    <p className="text-[10px] text-slate-300 font-bold uppercase tracking-wider">{editingAnomaly.ref}</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setEditingAnomaly(null)}
-                  className="w-10 h-10 bg-white/10 hover:bg-white/20 text-white rounded-full flex items-center justify-center font-black transition-all"
-                >
-                  ‚úï
-                </button>
-              </div>
-
-              <div className="p-8 space-y-5 max-h-[70vh] overflow-y-auto">
-                {/* Site & Zone */}
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Site</label>
-                    <select
-                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs"
-                      value={editingAnomaly.site}
-                      onChange={(e) => {
-                        const s = e.target.value as Site;
-                        const nextZones = getZonesForSite(s);
-                        setEditingAnomaly({ 
-                          ...editingAnomaly, 
-                          site: s,
-                          zone: nextZones[0] || ""
-                        });
-                      }}
-                    >
-                      {availableSites.map((s) => (
-                        <option key={s} value={s}>{s}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Zone / Secteur</label>
-                    <select
-                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs"
-                      value={editingAnomaly.zone}
-                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, zone: e.target.value })}
-                    >
-                      {getZonesForSite(editingAnomaly.site).map((z) => (
-                        <option key={z} value={z}>{z}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {/* Cat√©gorie & Criticit√© */}
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Cat√©gorie HSE</label>
-                    <select
-                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs"
-                      value={editingAnomaly.categorie}
-                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, categorie: e.target.value as any })}
-                    >
-                      <option value="Chute de blocs">Chute de blocs</option>
-                      <option value="Sout√®nement">Sout√®nement</option>
-                      <option value="√âlectricit√©">√âlectricit√©</option>
-                      <option value="Incendie">Incendie</option>
-                      <option value="Engins">Engins</option>
-                      <option value="Explosifs">Explosifs</option>
-                      <option value="Ventilation">Ventilation</option>
-                    </select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Criticit√©</label>
-                    <select
-                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs"
-                      value={editingAnomaly.criticite}
-                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, criticite: e.target.value as any })}
-                    >
-                      <option value="Faible">Faible</option>
-                      <option value="Moyenne">Moyenne</option>
-                      <option value="Haute">Haute</option>
-                      <option value="CRITIQUE">CRITIQUE</option>
-                    </select>
-                  </div>
-                </div>
-
-                {/* Description */}
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Description Technique constat√©e</label>
-                  <textarea
-                    className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-medium text-xs h-20"
-                    value={editingAnomaly.description}
-                    onChange={(e) => setEditingAnomaly({ ...editingAnomaly, description: e.target.value })}
-                  />
-                </div>
-
-                {/* Action corrective & D√©lai */}
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Action Corrective Imm√©diate</label>
-                    <input
-                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-bold text-xs"
-                      value={editingAnomaly.actionCorrective}
-                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, actionCorrective: e.target.value })}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">D√©lai de R√©solution</label>
-                    <input
-                      type="date"
-                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-bold text-xs"
-                      value={editingAnomaly.delai}
-                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, delai: e.target.value })}
-                    />
-                  </div>
-                </div>
-
-                {/* Responsable & Statut */}
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Responsable de l'Action</label>
-                    <input
-                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-bold text-xs"
-                      value={editingAnomaly.responsable}
-                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, responsable: e.target.value })}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Statut d'Avancement</label>
-                    <select
-                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs"
-                      value={editingAnomaly.statut}
-                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, statut: e.target.value as any })}
-                    >
-                      <option value="A FAIRE">√Ä FAIRE</option>
-                      <option value="EN COURS">EN COURS</option>
-                      <option value="RESOLU">R√âSOLU</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-8 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
-                <button
-                  onClick={() => setEditingAnomaly(null)}
-                  className="px-6 py-4 bg-slate-200 text-slate-700 font-bold rounded-2xl text-[10px] uppercase shadow-sm active:scale-95 transition-all"
-                >
-                  Annuler
-                </button>
-                <button
-                  onClick={async () => {
-                    if (editingAnomaly.statut === "RESOLU" && !editingAnomaly.actionImmediate && !editingAnomaly.actionCorrective) {
-                      alert("Impossible de marquer l'anomalie comme R√âSOLU sans pr√©ciser une action imm√©diate ou une action corrective.");
-                      return;
-                    }
-                    await db.updateAnomaly(editingAnomaly.id, editingAnomaly);
-                    setEditingAnomaly(null);
-                    refresh();
-                  }}
-                  className="px-6 py-4 bg-hydro text-white font-black rounded-2xl text-[10px] uppercase shadow-md active:scale-95 transition-all"
-                >
-                  Enregistrer les corrections
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => void; getZonesForSite: (site: string) => string[] }) {
-  const [workers] = useState<Travailleur[]>(db.getTravailleurs());
-  const [manualResponsable, setManualResponsable] = useState(false);
-  const [sessionAnomalies, setSessionAnomalies] = useState<Partial<Anomaly>[]>([]);
-
-  const currentUser = db.getCurrentUser();
-  const isHseAdmin = !!(currentUser && (currentUser.role === "ADMIN_HSE" || (currentUser as any).actualRole === "SUPER_ADMIN" || (currentUser as any).actualRole === "ADMIN"));
-  const userSite = isHseAdmin ? "SMI" : (currentUser?.site || "SMI");
-  const availableSites = isHseAdmin ? SITES : [userSite as Site];
-
-  const initialSite = isHseAdmin ? "SMI" : (userSite as Site);
-  const initialZones = getZonesForSite(initialSite);
-
-  const [data, setData] = useState<Partial<Anomaly>>({
-    site: initialSite as any,
-    date: new Date().toISOString().slice(0, 10),
-    heure: new Date().toTimeString().slice(0, 5),
-    description: "",
-    zone: initialZones[0] || "",
-    categorie: "Chute de blocs",
-    criticite: "Faible",
-    responsable: "",
-    actionCorrective: "",
-    delai: new Date(Date.now() + 86400000 * 7).toISOString().slice(0, 10),
-    statut: "A FAIRE",
-    photo: "",
-  });
-
-  const handleCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const validation = await validateImageFile(file);
-      if (!validation.isValid) {
-        const activeUser = db.getCurrentUser();
-        await db.logSecurityThreat({
-          userId: activeUser?.id || "unknown",
-          userEmail: (activeUser as any)?.email || "unknown",
-          userRole: (activeUser as any)?.actualRole || activeUser?.role || "unknown",
-          userSite: activeUser?.site || "unknown",
-          threatType: validation.threatType || "MALICIOUS_FILE_UPLOAD",
-          field: "anomalies_photo_upload",
-          rawValue: `Nom: ${file.name}, MIME: ${file.type}, Taille: ${file.size}`,
-          sanitizedValue: "BLOCKED",
-          blocked: true,
-          severity: "HIGH",
-          deviceInfo: navigator.userAgent
-        });
-        window.dispatchEvent(new CustomEvent("security-alert", { detail: validation.error || "Fichier malveillant ou non autoris√©." }));
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const rawResult = reader.result as string;
-        compressImage(rawResult).then((compressedResult) => {
-          setData((prev) => ({ ...prev, photo: compressedResult }));
-        });
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  // Filter workers based on the selected site
-  const filteredWorkers = workers.filter(w => w.site === data.site);
-  const displayWorkers = filteredWorkers.length > 0 ? filteredWorkers : workers;
-
-  const handleAddAnomalyToSession = () => {
-    if (!data.description) {
-      alert("ERREUR : La description de l'anomalie est obligatoire.");
-      return;
-    }
-
-    const ref = `ANO-${data.site}-${new Date().getFullYear()}-${Math.floor(Math.random() * 900) + 100}`;
-    const newAnomaly: Partial<Anomaly> = {
-      ...(data as any),
-      id: crypto.randomUUID(),
-      ref,
-      responsable: data.responsable || `${data.site} - √Ä d√©signer`,
-      synced: false,
-    };
-
-    setSessionAnomalies((prev) => [...prev, newAnomaly]);
-
-    // Keep fields like site, zone, date, workers, delay etc. but RESET description, actionCorrective and photo so they can quickly type the next one!
-    setData((prev) => ({
-      ...prev,
-      description: "",
-      actionCorrective: "",
-      photo: "",
-    }));
-  };
-
-  const handleRemoveFromSession = (index: number) => {
-    setSessionAnomalies((prev) => prev.filter((_, i) => i !== index));
-  };
-
-  const handleFinalSave = () => {
-    const finalSession = [...sessionAnomalies];
-    // If user filled out description on screen, treat it as the last anomaly of the session
-    if (data.description) {
-      const ref = `ANO-${data.site}-${new Date().getFullYear()}-${Math.floor(Math.random() * 900) + 100}`;
-      finalSession.push({
-        ...(data as any),
-        id: crypto.randomUUID(),
-        ref,
-        responsable: data.responsable || `${data.site} - √Ä d√©signer`,
-        synced: false,
-      });
-    }
-
-    if (finalSession.length === 0) {
-      alert("ERREUR : Veuillez d'abord consigner au moins une anomalie avec une description.");
-      return;
-    }
-
-    // Save all of them to the local DB / firebase!
-    finalSession.forEach((ano) => {
-      db.addAnomaly(ano as Anomaly);
-    });
-
-    onSuccess();
-  };
-
-  const activeZones = getZonesForSite(data.site || "SMI");
-
-  return (
-    <div className="p-6 bg-white rounded-t-[2.5rem] shadow-2xl space-y-6 pb-12">
-      <div className="flex items-center gap-3">
-        <div className="p-4 bg-hydro text-white rounded-2xl shadow-lg">
-          <Search className="w-6 h-6" />
-        </div>
-        <h3 className="text-xl font-black text-slate-900 tracking-tighter uppercase">
-          Chasse aux Anomalies (CAA)
-        </h3>
-      </div>
-
-      <div className="space-y-4">
-        {/* Site & Zone */}
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1">
-            <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
-              Site d'intervention
-            </label>
-            <select
-              className="w-full bg-slate-900 text-white font-black rounded-2xl px-5 py-4 text-xs focus:outline-none focus:ring-2 focus:ring-hydro border-transparent shadow disabled:opacity-75"
-              style={{ color: '#ffffff' }}
-              value={data.site}
-              onChange={(e) => {
-                const s = e.target.value;
-                const nextZones = getZonesForSite(s);
-                setData({ ...data, site: s as any, zone: nextZones[0] || "" });
-              }}
-              disabled={!isHseAdmin}
-            >
-              {availableSites.map((s) => (
-                <option key={s} value={s} className="bg-slate-900 text-white font-bold">
-                  {s} {s === "SMI" ? "(SAISIE AUTO)" : ""}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="space-y-1">
-            <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
-              Zone / Quartier
-            </label>
-            <select
-              className="w-full bg-white border border-slate-200 text-slate-900 rounded-2xl px-5 py-4 font-black focus:outline-none focus:ring-2 focus:ring-hydro text-xs shadow-sm"
-              value={data.zone}
-              onChange={(e) => setData({ ...data, zone: e.target.value })}
-            >
-              {activeZones.map((z) => (
-                <option key={z} value={z}>
-                  {z}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {/* Categorie & Criticite */}
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1">
-            <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
-              Cat√©gorie HSE
-            </label>
-            <select
-              className="w-full bg-white border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
-              value={data.categorie}
-              onChange={(e) => setData({ ...data, categorie: e.target.value as any })}
-            >
-              <option value="Chute de blocs">Chute de blocs</option>
-              <option value="Sout√®nement">Sout√®nement</option>
-              <option value="√âlectricit√©">√âlectricit√©</option>
-              <option value="Incendie">Incendie</option>
-              <option value="Engins">Engins</option>
-              <option value="Explosifs">Explosifs</option>
-              <option value="Ventilation">Ventilation</option>
-            </select>
-          </div>
-          <div className="space-y-1">
-            <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
-              Criticit√©
-            </label>
-            <select
-              className="w-full bg-white border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
-              value={data.criticite}
-              onChange={(e) =>
-                setData({ ...data, criticite: e.target.value as any })
-              }
-            >
-              <option value="Faible">Faible</option>
-              <option value="Moyenne">Moyenne</option>
-              <option value="Haute">Haute</option>
-              <option value="CRITIQUE">CRITIQUE</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Description */}
-        <div className="space-y-1">
-          <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
-            Description Technique constat√©e
-          </label>
-          <textarea
-            className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-4 font-medium text-slate-800 text-xs h-20 focus:outline-none focus:ring-2 focus:ring-hydro"
-            placeholder="D√©crivez pr√©cis√©ment l'anomalie... (ex: Absence de grillage, purges √† effectuer, d√©faut √©lectrique)"
-            value={data.description}
-            onChange={(e) => setData({ ...data, description: e.target.value })}
-          />
-        </div>
-
-        {/* Responsable & Photo Option */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div className="space-y-1">
-            <div className="flex items-center justify-between">
-              <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
-                Responsable de l'action
-              </label>
-              <button
-                type="button"
-                onClick={() => {
-                  setData({ ...data, responsable: "" });
-                  setManualResponsable(!manualResponsable);
-                }}
-                className="text-[9px] font-black text-hydro uppercase tracking-wider underline hover:text-amber-600 transition-colors"
-              >
-                {manualResponsable ? "S√©lection" : "Saisie Manuel"}
-              </button>
-            </div>
-            
-            {!manualResponsable ? (
-              <select
-                className="w-full bg-white border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
-                value={data.responsable || ""}
-                onChange={(e) => setData({ ...data, responsable: e.target.value })}
-              >
-                <option value="">-- Choisir un responsable --</option>
-                {displayWorkers.map((w) => (
-                  <option key={w.id} value={`${w.prenom} ${w.nom}`}>
-                    {w.prenom} {w.nom} ({w.poste})
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
-                placeholder="Pr√©nom & Nom du responsable"
-                value={data.responsable || ""}
-                onChange={(e) =>
-                  setData({ ...data, responsable: e.target.value })
-                }
-              />
-            )}
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
-              Preuve Visuelle (Optionnelle)
-            </label>
-            <label
-              className="w-full h-[52px] border-2 border-dashed rounded-2xl flex items-center justify-center gap-3 transition-all cursor-pointer overflow-hidden bg-slate-50 border-slate-200 hover:border-hydro"
-            >
-              {data.photo ? (
-                <div className="flex items-center gap-2 px-3 w-full h-full bg-slate-100">
-                  <img
-                    src={data.photo}
-                    className="w-10 h-10 object-cover rounded-lg border border-slate-300"
-                    alt="Preuve"
-                  />
-                  <span className="text-[10px] text-emerald-600 font-bold block truncate max-w-[120px]">‚úì Photo ajout√©e</span>
-                  <button 
-                    type="button" 
-                    onClick={(e) => { e.preventDefault(); setData({...data, photo: ""}); }} 
-                    className="ml-auto text-[9px] font-black text-red-500 bg-red-100 px-2 py-1 rounded"
-                  >
-                    Effacer
-                  </button>
-                </div>
-              ) : (
-                <div className="flex items-center gap-3">
-                  <Camera className="w-5 h-5 text-slate-400" />
-                  <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wide">
-                    Associer une photo
-                  </span>
-                </div>
-              )}
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="hidden"
-                onChange={handleCapture}
-              />
-            </label>
-          </div>
-        </div>
-
-        {/* Action corrective & D√©lai */}
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1">
-            <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
-              Action Corrective Imm√©diate
-            </label>
-            <input
-              className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
-              placeholder="Ce qui doit √™tre fait..."
-              value={data.actionCorrective}
-              onChange={(e) =>
-                setData({ ...data, actionCorrective: e.target.value })
-              }
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
-              D√©lai de R√©solution
-            </label>
-            <input
-              type="date"
-              className="w-full bg-white border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
-              value={data.delai}
-              onChange={(e) => setData({ ...data, delai: e.target.value })}
-            />
-          </div>
-        </div>
-
-        {/* Session anomalies list */}
-        {sessionAnomalies.length > 0 && (
-          <div className="p-4 bg-slate-50 border border-slate-200/60 rounded-[2.2rem] space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-[9px] font-black text-slate-700 uppercase tracking-wider block">
-                üìã S√©ance : {sessionAnomalies.length} Anomalie(s) en attente
-              </span>
-              <button
-                type="button"
-                onClick={() => setSessionAnomalies([])}
-                className="text-[9px] font-black text-red-600 uppercase underline"
-              >
-                Tout vider
-              </button>
-            </div>
-            <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-              {sessionAnomalies.map((ano, idx) => (
-                <div key={ano.id || idx} className="bg-white p-3 rounded-xl border border-slate-100 flex items-center justify-between gap-3 shadow-sm">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[10px] font-black text-slate-800 line-clamp-1 truncate">
-                      <span className="text-hydro mr-1 font-mono">[{ano.zone}]</span> {ano.description}
-                    </p>
-                    <p className="text-[8px] text-slate-400 font-bold font-mono">
-                      Cat√©gorie : {ano.categorie} ¬∑ Resp : {ano.responsable}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveFromSession(idx)}
-                    className="text-[9px] font-black text-red-500 hover:text-red-700 px-2 py-1 bg-red-50 rounded-lg shrink-0"
-                  >
-                    Effacer
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Action Buttons */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4">
-          <button
-            type="button"
-            onClick={handleAddAnomalyToSession}
-            className="py-5 bg-slate-900 text-white font-black rounded-3xl shadow-md uppercase tracking-wider text-[11px] hover:bg-slate-800 active:scale-95 transition-all flex items-center justify-center gap-2"
-          >
-            <Plus className="w-4 h-4 font-black" /> Consigner & ajouter une autre
-          </button>
-          
-          <button
-            type="button"
-            onClick={handleFinalSave}
-            className="py-5 bg-hydro text-white font-black rounded-3xl shadow-xl uppercase tracking-wider text-[11px] hover:bg-amber-600 active:scale-95 transition-all flex items-center justify-center gap-2"
-          >
-            <CheckCircle className="w-4 h-4" /> Enregistrer & Quitter ({sessionAnomalies.length + (data.description ? 1 : 0)})
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function AvertissementModule({ onViewWorkforce }: { onViewWorkforce: (name: string) => void }) {
-  const [view, setView] = useState<"form" | "history">("form");
-  const [items, setItems] = useState<Avertissement[]>(db.getAvertissements());
-  const [search, setSearch] = useState("");
-  const [filterSite, setFilterSite] = useState<Site | "TOUS">("TOUS");
-
-  const refresh = () => setItems(db.getAvertissements());
-  const filtered = (
-    filterSite === "TOUS" ? items : items.filter((i) => i.site === filterSite)
-  ).filter((i) => i.nom.toLowerCase().includes(search.toLowerCase()));
-
-  return (
-    <div className="space-y-4">
-      <div className="flex p-4 pb-0 gap-2">
-        <button
-          onClick={() => setView("form")}
-          className={`flex-1 py-3 rounded-xl font-bold text-sm ${view === "form" ? "bg-orange-600 text-white shadow-lg" : "bg-gray-100 text-gray-500"}`}
-        >
-          √âMETTRE
-        </button>
-        <button
-          onClick={() => {
-            setView("history");
-            refresh();
-          }}
-          className={`flex-1 py-3 rounded-xl font-bold text-sm ${view === "history" ? "bg-orange-600 text-white shadow-lg" : "bg-gray-100 text-gray-500"}`}
-        >
-          HISTORIQUE ({items.length})
-        </button>
-      </div>
-
-      <AnimatePresence mode="wait">
-        {view === "form" ? (
-          <AvertissementForm
-            onSuccess={() => {
-              refresh();
-              setView("history");
-            }}
-          />
-        ) : (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="px-4 pb-10 space-y-3"
-          >
-            <div className="space-y-2 sticky top-0 bg-white pt-2 z-10 pb-2">
-              <input
-                type="text"
-                placeholder="Rechercher un salari√©..."
-                className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2 text-sm font-bold"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-              <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-                <button
-                  onClick={() => setFilterSite("TOUS")}
-                  className={`px-3 py-1.5 rounded-full text-[10px] font-bold border transition-all shrink-0 ${filterSite === "TOUS" ? "bg-orange-500 border-orange-500 text-white" : "bg-white border-gray-200 text-gray-500"}`}
-                >
-                  TOUS
-                </button>
-                {SITES.map((s) => (
-                  <button
-                    key={s}
-                    onClick={() => setFilterSite(s)}
-                    className={`px-3 py-1.5 rounded-full text-[10px] font-bold border transition-all shrink-0 ${filterSite === s ? "bg-orange-500 border-orange-500 text-white" : "bg-white border-gray-200 text-gray-500"}`}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {filtered.length === 0 ? (
-              <div className="text-center py-20 text-gray-400 font-bold">
-                Aucun rappel √† l'ordre trouv√©.
-              </div>
-            ) : (
-              filtered
-                .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
-                .map((item) => {
-                  const recidiveCount = items.filter(
-                    (x) => x.nom.toLowerCase() === item.nom.toLowerCase()
-                  ).length;
-                  
-                  return (
-                    <div
-                      key={item.id}
-                      className="bg-white border border-gray-100 rounded-[2rem] p-5 shadow-sm space-y-4 hover:shadow-md transition-all relative overflow-hidden"
-                    >
-                      {recidiveCount > 1 && (
-                        <div className="absolute top-0 left-0 right-0 h-1 bg-rose-600 animate-pulse" />
-                      )}
-                      
-                      <div className="flex justify-between items-start gap-3">
-                        <div className="space-y-1.5">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-[9px] bg-slate-900 text-orange-400 px-2.5 py-1 rounded-full font-black uppercase tracking-widest">
-                              {item.site}
-                            </span>
-                            {recidiveCount > 1 ? (
-                              <span className="text-[9px] bg-red-50 text-red-600 border border-red-100 px-2.5 py-1 rounded-full font-black uppercase tracking-wider flex items-center gap-1">
-                                ‚ö†Ô∏è R√©cidive ({recidiveCount}√®me)
-                              </span>
-                            ) : (
-                              <span className="text-[9px] bg-emerald-50 text-emerald-700 border border-emerald-100 px-2.5 py-1 rounded-full font-black uppercase tracking-wider">
-                                üü¢ Premier rappel
-                              </span>
-                            )}
-                          </div>
-                          
-                          <h4 className="font-black text-gray-950 text-base">{item.nom}</h4>
-                          <p className="text-xs font-semibold text-slate-500 bg-slate-50 p-3 rounded-2xl border border-slate-100/50">
-                            Manquement : <span className="font-extrabold text-slate-800">{item.manquement}</span>
-                          </p>
-                        </div>
-                        <p className="text-[10px] text-gray-450 font-bold shrink-0">{item.date}</p>
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-between border-t border-slate-100/60 pt-4 gap-3">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Sanction :</span>
-                          <span className={`text-[10px] font-black px-3 py-1.5 rounded-xl uppercase tracking-wider ${
-                            item.sanction.toLowerCase().includes("mise √† pied")
-                              ? "bg-rose-600 text-white shadow-sm"
-                              : item.sanction.toLowerCase().includes("√©crit")
-                                ? "bg-amber-100 text-amber-900 border border-amber-200"
-                                : "bg-amber-50 text-amber-800 border border-amber-100"
-                          }`}>
-                            {item.sanction}
-                          </span>
-                        </div>
-
-                        <button
-                          onClick={() => onViewWorkforce(item.nom)}
-                          className="px-4 py-2 bg-slate-950 hover:bg-slate-800 text-white font-black text-[9px] uppercase tracking-widest rounded-xl transition-all flex items-center gap-1.5 shadow-sm active:scale-95"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5 text-orange-400" /> Fiche Effectif
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-function AvertissementForm({ onSuccess }: { onSuccess: () => void }) {
-  const [workers] = useState<Travailleur[]>(db.getTravailleurs());
-  const [sanctionType, setSanctionType] = useState<"verbal" | "√©crit" | "mise √† pied" | "autre">("verbal");
-  const [mapDays, setMapDays] = useState(3);
-  const [customSanc, setCustomSanc] = useState("");
-  
-  const [data, setData] = useState<Partial<Avertissement>>({
-    site: "SMI",
-    nom: "",
-    manquement: "EPI non port√©s",
-    date: new Date().toISOString().slice(0, 10),
-    sanction: "",
-    planAction: {
-      description: "",
-      responsable: "",
-      delai: "",
-      statut: "A FAIRE",
-    },
-  });
-
-  const siteWorkers = workers.filter((w) => w.site === data.site);
-  const history = db
-    .getAvertissements()
-    .filter(
-      (a) => a.nom.toLowerCase() === data.nom?.toLowerCase() && data.nom !== "",
-    );
-
-  const handleSave = () => {
-    let finalSanction = "";
-    if (sanctionType === "verbal") {
-      finalSanction = "Rappel √† l'ordre verbal";
-    } else if (sanctionType === "√©crit") {
-      finalSanction = "Avertissement √©crit";
-    } else if (sanctionType === "mise √† pied") {
-      finalSanction = `Mise √† pied (${mapDays} jours)`;
-    } else {
-      finalSanction = customSanc || "Autre Sanction";
-    }
-
-    if (!data.nom || !data.manquement || !data.site || !data.date) {
-      alert("Veuillez remplir tous les champs obligatoires (Salari√©, Site, Manquement, Date).");
-      return;
-    }
-
-    if (new Date(data.date) > new Date()) {
-      alert("La date de l'avertissement ne peut pas √™tre situ√©e dans le futur.");
-      return;
-    }
-
-    if (sanctionType === "mise √† pied" && (!mapDays || mapDays < 1)) {
-      alert("Veuillez indiquer un nombre de jours de mise √† pied valide (au moins 1 jour).");
-      return;
-    }
-
-    if (!finalSanction) {
-      alert("Veuillez s√©lectionner et sp√©cifier une sanction valide.");
-      return;
-    }
-
-    const id = crypto.randomUUID();
-    db.addAvertissement({
-      id,
-      nom: data.nom!,
-      site: data.site as Site,
-      manquement: data.manquement!,
-      date: data.date!,
-      sanction: finalSanction,
-      planAction: data.planAction?.description
-        ? {
-            ...(data.planAction as any),
-            id: crypto.randomUUID(),
-            originId: id,
-            originType: "AVERTISSEMENT",
-            site: data.site as Site,
-          }
-        : null,
-      synced: false,
-    });
-    onSuccess();
-  };
-
-  return (
-    <div className="p-4 space-y-6 bg-white rounded-t-[2.5rem] shadow-2xl">
-      <div className="bg-orange-50 border border-orange-100 p-6 rounded-[2rem] flex items-center gap-4">
-        <div className="bg-orange-500 p-3 rounded-2xl shadow-lg shrink-0">
-          <AlertTriangle className="text-white w-6 h-6" />
-        </div>
-        <p className="text-[10px] text-orange-900 font-bold leading-tight uppercase tracking-tight">
-          Respectez la proc√©dure HSE : l'entretien pr√©alable est obligatoire
-          avant sanction.
-        </p>
-      </div>
-
-      <div className="space-y-6">
-        <div className="bg-gray-50/50 p-6 rounded-[2rem] border border-gray-100 space-y-5">
-          <div className="space-y-1">
-            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
-              Site d'Exploitation
-            </label>
-            <select
-              className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-gray-700 shadow-sm"
-              value={data.site}
-              onChange={(e) =>
-                setData({ ...data, site: e.target.value as Site, nom: "" })
-              }
-            >
-              {SITES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-1">
-            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
-              Salari√© concern√©
-            </label>
-            <select
-              className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-gray-700 shadow-sm"
-              value={data.nom}
-              onChange={(e) => setData({ ...data, nom: e.target.value })}
-            >
-              <option value="">-- S√©lectionner --</option>
-              {siteWorkers.map((w) => (
-                <option key={w.id} value={`${w.prenom} ${w.nom}`}>
-                  {w.prenom} {w.nom} ({w.poste})
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {history.length > 0 && (
-          <div className="p-6 bg-red-50 border border-red-100 rounded-[2rem] space-y-3">
-            <p className="text-[10px] font-black text-red-600 uppercase tracking-[0.2em] flex items-center gap-2">
-              <Clock className="w-4 h-4" /> R√©cidive ({history.length}{" "}
-              ant√©c√©dents d√©tect√©s)
-            </p>
-            {history.map((h, i) => (
-              <div
-                key={i}
-                className="text-[11px] flex justify-between border-b border-red-200/50 py-2 text-red-900 font-medium"
-              >
-                <span>{h.date}</span>
-                <span className="font-black uppercase">{h.manquement} ({h.sanction})</span>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <div className="space-y-5">
-          <div className="space-y-1">
-            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
-              Nature du Manquement constat√©
-            </label>
-            <select
-              className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-4 font-bold"
-              value={data.manquement}
-              onChange={(e) => setData({ ...data, manquement: e.target.value })}
-            >
-              <option>EPI non port√©s</option>
-              <option>Comportement dangereux</option>
-              <option>Zone interdite</option>
-              <option>Utilisation mobile au volant</option>
-              <option>Manquement au plan de tir</option>
-              <option>Consommation interdite</option>
-            </select>
-          </div>
-
-          <div className="space-y-2">
-            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
-              Structure & Niveau de Sanction
-            </label>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-              <button
-                type="button"
-                onClick={() => setSanctionType("verbal")}
-                className={`p-4 rounded-2xl border text-left flex flex-col justify-between transition-all ${
-                  sanctionType === "verbal"
-                    ? "bg-amber-50 border-amber-500 text-amber-900 shadow-sm"
-                    : "bg-gray-50/50 border-gray-100 text-gray-600 hover:bg-gray-100"
-                }`}
-              >
-                <span className="text-xs font-black">1. VERBAL</span>
-                <span className="text-[9px] font-semibold text-gray-400 mt-1">Rappel oral imm√©diat</span>
-              </button>
-              
-              <button
-                type="button"
-                onClick={() => setSanctionType("√©crit")}
-                className={`p-4 rounded-2xl border text-left flex flex-col justify-between transition-all ${
-                  sanctionType === "√©crit"
-                    ? "bg-amber-50 border-amber-650 text-amber-950 shadow-sm"
-                    : "bg-gray-50/50 border-gray-100 text-gray-600 hover:bg-gray-100"
-                }`}
-              >
-                <span className="text-xs font-black">2. √âCRIT</span>
-                <span className="text-[9px] font-semibold text-gray-400 mt-1">Lettre d'avertissement</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSanctionType("mise √† pied")}
-                className={`p-4 rounded-2xl border text-left flex flex-col justify-between transition-all ${
-                  sanctionType === "mise √† pied"
-                    ? "bg-rose-50 border-rose-500 text-rose-950 shadow-sm"
-                    : "bg-gray-50/50 border-gray-100 text-gray-600 hover:bg-gray-100"
-                }`}
-              >
-                <span className="text-xs font-black">3. MISE √Ä PIED</span>
-                <span className="text-[9px] font-semibold text-gray-400 mt-1">Suspension temporaire</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSanctionType("autre")}
-                className={`p-4 rounded-2xl border text-left flex flex-col justify-between transition-all ${
-                  sanctionType === "autre"
-                    ? "bg-slate-100 border-slate-500 text-slate-950 shadow-sm"
-                    : "bg-gray-50/50 border-gray-100 text-gray-600 hover:bg-gray-100"
-                }`}
-              >
-                <span className="text-xs font-black">4. AUTRE</span>
-                <span className="text-[9px] font-semibold text-gray-400 mt-1">Mesure alternative</span>
-              </button>
-            </div>
-          </div>
-
-          {sanctionType === "mise √† pied" && (
-            <div className="p-5 bg-rose-500/5 border border-rose-100 rounded-[2rem] space-y-3">
-              <label className="block text-[10px] font-black text-rose-700 uppercase">
-                Dur√©e de la mise √† pied disciplinaire (Jours de suspension)
-              </label>
-              <div className="flex items-center gap-4">
-                <input
-                  type="range"
-                  min="1"
-                  max="8"
-                  value={mapDays}
-                  onChange={(e) => setMapDays(parseInt(e.target.value))}
-                  className="w-full accent-rose-600 h-1"
-                />
-                <span className="text-xs font-black text-rose-950 shrink-0 bg-white px-3 py-1.5 rounded-xl border border-rose-200">
-                  {mapDays} {mapDays > 1 ? "jours" : "jour"}
-                </span>
-              </div>
-              <p className="text-[9px] font-bold text-rose-650 italic leading-snug">
-                * Note administrative : Conform√©ment √† la l√©gislation du secteur minier et d'Excellence HSE, la suspension ne peut exc√©der 8 jours.
-              </p>
-            </div>
-          )}
-
-          {sanctionType === "autre" && (
-            <div className="space-y-1">
-              <label className="block text-[10px] font-black text-gray-400 uppercase ml-1 font-bold">
-                Sp√©cifier la sanction alternative / Mesure prise
-              </label>
-              <input
-                type="text"
-                placeholder="Ex: Bl√¢me, avertissement formel, formation renforc√©e..."
-                className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-4 font-bold text-slate-800"
-                value={customSanc}
-                onChange={(e) => setCustomSanc(e.target.value)}
-              />
-            </div>
-          )}
-        </div>
-
-        <div className="bg-gray-900 p-6 rounded-[2.5rem] space-y-4 shadow-xl">
-          <p className="text-[10px] font-black text-[#E82127] uppercase tracking-[0.2em] flex items-center gap-2">
-            <Shield className="w-3.5 h-3.5" /> Mesure de rem√©diation (Action)
-          </p>
-          <textarea
-            placeholder="Action de sensibilisation sp√©cifique ou formation..."
-            className="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 h-24 text-sm font-medium text-white placeholder:text-gray-600"
-            value={data.planAction?.description}
-            onChange={(e) =>
-              setData({
-                ...data,
-                planAction: {
-                  ...(data.planAction || {
-                    description: "",
-                    responsable: "",
-                    delai: "",
-                    statut: "A FAIRE",
-                  }),
-                  description: e.target.value,
-                },
-              })
-            }
-          />
-        </div>
-
-        <button
-          onClick={handleSave}
-          disabled={!data.nom}
-          className="w-full py-6 bg-orange-600 text-white font-black rounded-3xl shadow-xl shadow-orange-600/30 active:scale-95 transition-all mt-4 uppercase tracking-widest text-xs disabled:opacity-50"
-        >
-          CONFIRMER LA SANCTION DISCIPLINAIRE
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function ScoreSecuriteModule() {
-  const currentUser = db.getCurrentUser();
-  const isUserAdmin = !!(currentUser && (currentUser.role === "ADMIN_HSE" || (currentUser as any).actualRole === "SUPER_ADMIN" || (currentUser as any).actualRole === "ADMIN"));
-  const defaultSite = isUserAdmin ? "TOUS" : (currentUser?.site || "SMI");
-  const [filterSite, setFilterSite] = useState<Site | "TOUS">(defaultSite);
-  const [activeSubTab, setActiveSubTab] = useState<"leaderboard" | "chefs" | "feed">("leaderboard");
-  const [workers, setWorkers] = useState<Travailleur[]>([]);
-  const [audits, setAudits] = useState<Audit[]>([]);
-  const [exportCopied, setExportCopied] = useState(false);
-
-  useEffect(() => {
-    setWorkers(db.getTravailleurs() || []);
-    setAudits(db.getAudits() || []);
-  }, []);
-
-  const refreshData = () => {
-    setWorkers(db.getTravailleurs() || []);
-    setAudits(db.getAudits() || []);
-  };
-
-  const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
-
-  // Zero-accident challenge stats
-  const siteWorkers = filterSite === "TOUS" ? workers : workers.filter(w => w.site === filterSite);
-  
-  // Sort by points desc to find "L'homme de s√©curit√©"
-  const leaderboard = [...siteWorkers].sort((a, b) => (b.points || 0) - (a.points || 0));
-  const champion = leaderboard[0];
-
-  // Helper to identify "Chefs" / Supervisors supporting performance & safety
-  const isChef = (w: Travailleur) => {
-    const p = (w.poste || "").toLowerCase();
-    return p.includes("chef") || 
-           p.includes("superviseur") || 
-           p.includes("porion") || 
-           p.includes("responsable") || 
-           p.includes("ing√©nieur") || 
-           p.includes("foreman") || 
-           p.includes("boutefeu") ||
-           p.includes("directeur");
-  };
-
-  const chefWorkers = siteWorkers.filter(isChef);
-  const topChefs = [...chefWorkers].sort((a, b) => (b.points || 0) - (a.points || 0));
-
-  // Count visits by auditeurs to find "Animateur HSE actif"
-  const auditeurVisitsCount = audits.reduce((acc, au) => {
-    const aud = au.auditeur || "Inconnu";
-    acc[aud] = (acc[aud] || 0) + 1;
-    return acc;
-  }, {} as Record<string, number>);
-
-  const bestAnimator = Object.entries(auditeurVisitsCount)
-    .sort((a, b) => (b[1] as number) - (a[1] as number))[0];
-
-  // Global pointed behaviors feed
-  const pointsFeed = workers.flatMap(w => 
-    (w.pointsExplanations || []).map(exp => ({
-      ...exp,
-      workerName: `${w.prenom} ${w.nom}`,
-      workerMatricule: w.matricule,
-      workerId: w.id,
-      site: w.site,
-      secteur: w.secteur,
-      poste: w.poste
-    }))
-  ).sort((a, b) => {
-    const timeA = a.date ? new Date(a.date).getTime() : 0;
-    const timeB = b.date ? new Date(b.date).getTime() : 0;
-    return timeB - timeA;
-  });
-
-  const filteredFeed = filterSite === "TOUS" 
-    ? pointsFeed 
-    : pointsFeed.filter(item => item.site === filterSite);
-
-  // Generate clean export payload
-  const handleExportDataJson = () => {
-    const exportData = workers.map(w => ({
-      matricule: w.matricule,
-      nom: w.nom,
-      prenom: w.prenom,
-      poste: w.poste,
-      site: w.site,
-      secteur: w.secteur,
-      scoreSecuriteCumule: w.points || 0,
-      observations: (w.pointsExplanations || []).map(exp => ({
-        date: exp.date,
-        rating: exp.rating,
-        pointsImpact: exp.point,
-        motif: exp.explanation,
-        auditeur: exp.auditeur
-      }))
-    }));
-
-    const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(
-      JSON.stringify(exportData, null, 2)
-    )}`;
-    const downloadAnchor = document.createElement("a");
-    downloadAnchor.setAttribute("href", jsonString);
-    downloadAnchor.setAttribute("download", `excellence_scores_securite_${new Date().toISOString().slice(0, 10)}.json`);
-    document.body.appendChild(downloadAnchor);
-    downloadAnchor.click();
-    downloadAnchor.remove();
-  };
-
-  const handleCopyClipboard = () => {
-    const exportData = workers.map(w => ({
-      matricule: w.matricule,
-      nom: w.nom,
-      prenom: w.prenom,
-      poste: w.poste,
-      site: w.site,
-      score: w.points || 0
-    }));
-    navigator.clipboard.writeText(JSON.stringify(exportData, null, 2));
-    setExportCopied(true);
-    setTimeout(() => setExportCopied(false), 2000);
-  };
-
-  return (
-    <div className="space-y-6 max-w-4xl mx-auto pb-16 px-4">
-      {/* Banner Header with Excellence Background */}
-      <div 
-        className="rounded-[2.5rem] p-8 text-slate-900 relative overflow-hidden shadow-md border border-[#D4AF37]/40 space-y-6 transition-all duration-300"
-        style={{
-          backgroundImage: `url(${bannerExcellence})`,
-          backgroundSize: "cover",
-          backgroundPosition: "left center",
-        }}
-      >
-        <div className="relative z-10 space-y-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="bg-slate-900/60 text-amber-200 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-[#D4AF37]/50 backdrop-blur-sm">
-              CONTR√îLE INTERNE HSE
-            </span>
-            <span className="bg-white/90 text-slate-900 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border border-[#D4AF37]/40 backdrop-blur-md shadow-sm">
-              ALIGNEMENT PERFORMANCE & S√âCURIT√â
-            </span>
-          </div>
-          <div>
-            <h2 className="text-2xl sm:text-3xl font-black tracking-wider text-white uppercase [text-shadow:_0_2px_8px_rgba(0,0,0,0.85)]">
-              SUIVI HISTORIQUE & SCORES S√âCURIT√â
-            </h2>
-            <p className="text-xs sm:text-sm text-amber-100/90 font-bold leading-relaxed mt-2 [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
-              Le syst√®me de pointage op√©rationnel d'√©valuation d'esprit de s√©curit√© terrain d'
-              <strong className="text-[#D4AF37]">Excellence</strong> associe intrins√®quement la <strong>productivit√© utile</strong> √† la 
-              <strong> pr√©servation de la vie</strong>. Chaque interaction et audit donne lieu √† une mise √† jour directe du score individuel et collectif. R√©f√©rentiel √† exporter vers la plateforme de production en temps r√©el.
-            </p>
-          </div>
-          
-          {/* RTL Arabic rule inclusion */}
-          <div className="bg-slate-900/60 p-4 rounded-3xl border border-[#D4AF37]/40 backdrop-blur-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-3" dir="rtl">
-            <div className="text-right">
-              <span className="text-[10px] text-[#D4AF37] font-extrabold uppercase bg-slate-900/80 px-2 py-0.5 rounded ml-2 border border-[#D4AF37]/30">ÿ´ŸÇÿßŸÅÿ© ÿßŸÑÿ≥ŸÑÿßŸÖÿ© ŸàÿßŸÑÿ•ŸÜÿ™ÿßÿ¨ - EXCELLENCE</span>
-              <p className="text-xs text-amber-100/90 font-bold mt-1.5 leading-relaxed [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
-                ÿ±ŸèŸàÿ≠ ÿßŸÑÿ≥ŸéŸëŸÑÿßŸÖŸéÿ© ŸÅŸä <span className="text-[#D4AF37] font-black">EXCELLENCE</span> (R-ROU7 D S-SEKURIT√â) ÿ™ÿ∂ŸÖŸÜ ÿπÿØŸÖ ŸÅÿµŸÑ ÿßŸÑÿ£ÿØÿßÿ° ŸàÿßŸÑÿ•ŸÜÿ™ÿßÿ¨Ÿäÿ© ÿπŸÜ ÿßŸÑÿ≠ŸÅÿßÿ∏ ÿπŸÑŸâ ÿßŸÑÿ£ÿ±Ÿàÿßÿ≠ ŸàŸÖŸÇÿßŸàŸÖÿ© ÿ™ÿ≥ÿßŸÇÿ∑ ÿßŸÑÿ£ÿ≠ÿ¨ÿßÿ± ŸÅŸä ÿßŸÑŸÖŸÜÿßÿ¨ŸÖ.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Official Penalty & Warning system visual layout */}
-      <div className="bg-white p-6 rounded-[2rem] border border-slate-150/80 shadow-sm space-y-4">
-        <h3 className="text-xs font-black text-slate-800 uppercase tracking-widest flex items-center gap-2">
-          <Scale className="w-4 h-4 text-[#D4AF37]" />
-          BAR√àME DE POINTAGE TECHNIQUE (HSE & PRODUCTION)
-        </h3>
-        <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
-          Les animateurs de s√©curit√© de la soci√©t√© d'exploitation mini√®re <span className="text-[#B8960C] font-black">Excellence</span> appliquent rigoureusement le syst√®me de notation suivant pour chaque collaborateur ou chef rencontr√© lors des visites terrain :
-        </p>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="p-3.5 bg-emerald-50/50 rounded-2xl border border-emerald-100 flex flex-col justify-between">
-            <span className="text-[10px] font-black text-emerald-800 uppercase tracking-wider">F√âLICITATIONS</span>
-            <div className="mt-2">
-              <span className="text-lg font-black text-emerald-700 block font-mono">+1 Point</span>
-              <span className="text-[9px] text-slate-500 font-bold">Comportement exceptionnel</span>
-            </div>
-          </div>
-          <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100 flex flex-col justify-between">
-            <span className="text-[10px] font-black text-slate-600 uppercase tracking-wider">MOYEN</span>
-            <div className="mt-2">
-              <span className="text-lg font-black text-slate-700 block font-mono">0 Point</span>
-              <span className="text-[9px] text-slate-500 font-bold">Conformit√© standard attendue</span>
-            </div>
-          </div>
-          <div className="p-3.5 bg-amber-50/50 rounded-2xl border border-amber-100 flex flex-col justify-between">
-            <span className="text-[10px] font-black text-amber-800 uppercase tracking-wider">AVERTISSEMENT VERBAL</span>
-            <div className="mt-2">
-              <span className="text-lg font-black text-amber-700 block font-mono">-1 Point</span>
-              <span className="text-[9px] text-slate-500 font-bold">Incursion mineure / Oubli</span>
-            </div>
-          </div>
-          <div className="p-3.5 bg-rose-50/50 rounded-2xl border border-rose-100 flex flex-col justify-between">
-            <span className="text-[10px] font-black text-rose-800 uppercase tracking-wider">AVERTISSEMENT √âCRIT</span>
-            <div className="mt-2">
-              <span className="text-lg font-black text-rose-700 block font-mono">-2 Points</span>
-              <span className="text-[9px] text-slate-500 font-bold">√âcart majeur / Non-respect</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Hero Roles / Badges of Honor */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Top Worker: L'homme de s√©curit√© */}
-        <div className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm flex items-center gap-4 hover:shadow-md transition-all">
-          <div className="p-4 bg-amber-50 rounded-2xl text-amber-600">
-            <Trophy className="w-8 h-8" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-[9px] font-black text-amber-700 uppercase tracking-widest font-mono">L'homme de S√©curit√© du Mois</p>
-            {champion ? (
-              <>
-                <p className="text-base font-black text-slate-800 uppercase truncate mt-0.5">
-                  {champion.prenom} {champion.nom}
-                </p>
-                <div className="flex items-center gap-2 mt-1">
-                  <span className="bg-emerald-50 text-emerald-700 text-[10px] font-black px-2 py-0.5 rounded-full">
-                    {champion.points || 0} Points Cumul√©s
-                  </span>
-                  <span className="text-[10px] text-slate-400 font-extrabold uppercase truncate">
-                    {champion.site} ‚Ä¢ {champion.secteur || "Souterrain"} 
-                  </span>
-                </div>
-              </>
-            ) : (
-              <p className="text-xs text-slate-500 font-bold italic mt-0.5">Aucun mineur enregistr√©</p>
-            )}
-          </div>
-        </div>
-
-        {/* Top Active HSE Animator */}
-        <div className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm flex items-center gap-4 hover:shadow-md transition-all">
-          <div className="p-4 bg-amber-50 rounded-2xl text-[#B8960C]">
-            <Award className="w-8 h-8" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-[9px] font-black text-[#B8960C] uppercase tracking-widest font-mono">Animateur HSE le plus Actif</p>
-            {bestAnimator ? (
-              <>
-                <p className="text-base font-black text-slate-800 uppercase truncate mt-0.5">
-                  {bestAnimator[0]}
-                </p>
-                <div className="flex items-center gap-2 mt-1">
-                  <span className="bg-[#D4AF37]/15 text-[#B8960C] text-[10px] font-black px-2 py-0.5 rounded-full">
-                    {bestAnimator[1]} Audits Terrain
-                  </span>
-                  <span className="text-[10px] text-slate-400 font-extrabold uppercase">
-                    Vigilance Active
-                  </span>
-                </div>
-              </>
-            ) : (
-              <p className="text-xs text-slate-500 font-bold italic mt-0.5">Aucun audit enregistr√©</p>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Tabs navigation and Site Filters */}
-      <div className="flex items-center justify-between border-b border-slate-200/80 pb-3 flex-wrap gap-4 mt-2">
-        <div className="flex gap-2.5 bg-white p-2 rounded-2xl border-2 border-slate-200/90 shadow-md shadow-slate-100/50">
-          <button
-            onClick={() => setActiveSubTab("leaderboard")}
-            className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase transition-all tracking-wider flex items-center gap-2 relative ${
-              activeSubTab === "leaderboard"
-                ? "bg-gold-excellence-active text-white shadow-xl shadow-mines/30 scale-[1.02] border border-amber-400/60 shimmer-sweep-gold"
-                : "bg-white text-slate-700 hover:text-mines hover:bg-amber-50/40 border border-transparent hover:border-amber-200/50"
-            }`}
-          >
-            <Award className={`w-4 h-4 ${activeSubTab === "leaderboard" ? "text-amber-300 animate-pulse" : "text-mines"}`} />
-            <span className={activeSubTab === "leaderboard" ? "text-gold-shine-active block font-extrabold" : "block font-extrabold"}>
-              Tableau d'Honneur (Mineurs)
-            </span>
-          </button>
-          <button
-            onClick={() => setActiveSubTab("chefs")}
-            className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase transition-all tracking-wider flex items-center gap-2 relative ${
-              activeSubTab === "chefs"
-                ? "bg-gold-excellence-active text-white shadow-xl shadow-mines/30 scale-[1.02] border border-amber-400/60 shimmer-sweep-gold"
-                : "bg-white text-slate-700 hover:text-mines hover:bg-amber-50/40 border border-transparent hover:border-amber-200/50"
-            }`}
-          >
-            <Users className={`w-4 h-4 ${activeSubTab === "chefs" ? "text-amber-300 animate-pulse" : "text-mines"}`} />
-            <span className={activeSubTab === "chefs" ? "text-gold-shine-active block font-extrabold" : "block font-extrabold"}>
-              Top Contributions Chefs ({topChefs.length})
-            </span>
-          </button>
-          <button
-            onClick={() => setActiveSubTab("feed")}
-            className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase transition-all tracking-wider flex items-center gap-2 relative ${
-              activeSubTab === "feed"
-                ? "bg-gold-excellence-active text-white shadow-xl shadow-mines/30 scale-[1.02] border border-amber-400/60 shimmer-sweep-gold"
-                : "bg-white text-slate-700 hover:text-mines hover:bg-amber-50/40 border border-transparent hover:border-amber-200/50"
-            }`}
-          >
-            <History className={`w-4 h-4 ${activeSubTab === "feed" ? "text-amber-300 animate-pulse" : "text-mines"}`} />
-            <span className={activeSubTab === "feed" ? "text-gold-shine-active block font-extrabold" : "block font-extrabold"}>
-              Archive & Export Production ({filteredFeed.length})
-            </span>
-          </button>
-        </div>
-
-        {/* Site filters */}
-        {isUserAdmin && (
-          <div className="flex gap-1 bg-slate-100 p-1 rounded-xl">
-            <button
-              onClick={() => setFilterSite("TOUS")}
-              className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase transition-all ${
-                filterSite === "TOUS" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 font-bold"
-              }`}
-            >
-              Tous
-            </button>
-            {SITES.map((s) => (
-              <button
-                key={s}
-                onClick={() => setFilterSite(s)}
-                className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase transition-all ${
-                  filterSite === s ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 font-bold"
-                }`}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Content display with Animation */}
-      <AnimatePresence mode="wait">
-        {activeSubTab === "leaderboard" && (
-          <motion.div
-            key="leaderboard"
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -15 }}
-            className="space-y-4"
-          >
-            <div className="bg-white rounded-[2rem] border border-slate-100 overflow-hidden shadow-sm">
-              <div className="divide-y divide-slate-100">
-                {leaderboard.length > 0 ? (
-                  leaderboard.map((w, idx) => {
-                    const sortedHistory = [...(w.pointsExplanations || [])].sort(
-                      (a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime()
-                    );
-                    return (
-                      <div key={w.id} className="p-5 hover:bg-slate-50/50 transition-all space-y-3">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-3.5 min-w-0">
-                            {/* Rank Badge */}
-                            <div className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-xs ${
-                              idx === 0
-                                ? "bg-yellow-100 text-yellow-700 shadow-sm"
-                                : idx === 1
-                                ? "bg-slate-200 text-slate-800"
-                                : idx === 2
-                                ? "bg-amber-100 text-amber-900"
-                                : "bg-slate-100 text-slate-500"
-                            }`}>
-                              #{idx + 1}
-                            </div>
-                            <div className="min-w-0">
-                              <p className="font-extrabold text-slate-800 text-sm truncate uppercase">
-                                {w.prenom} {w.nom}
-                              </p>
-                              <p className="text-[10px] text-slate-450 uppercase font-black tracking-wider flex items-center gap-2">
-                                <span className="bg-rose-50 text-[#E82127] border border-rose-100 px-1 py-0.2 rounded font-mono text-[8px] font-black">{w.poste}</span>
-                                <span>{w.site} ({w.secteur || "Souterrain"})</span>
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-3">
-                            <span className="font-mono text-[9px] bg-slate-100/80 px-2 py-0.5 rounded font-black text-slate-500">
-                              {w.matricule}
-                            </span>
-                            
-                            {/* Score Points */}
-                            <span className={`text-[11px] font-black min-w-[55px] text-center py-1 px-3 rounded-full border ${
-                              (w.points || 0) > 5
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-100"
-                                : (w.points || 0) < 5
-                                ? "bg-rose-50 text-rose-750 border-rose-100"
-                                : "bg-gray-50 text-slate-500 border-slate-150"
-                            }`}>
-                              {w.points || 0} pts
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Recent History elements */}
-                        {sortedHistory.length > 0 && (
-                          <div className="bg-slate-50/50 p-3 rounded-2xl border border-slate-100 space-y-2">
-                            <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none">
-                              HISTORIQUE DES OBSERVATIONS REGISTRE :
-                            </p>
-                            <div className="divide-y divide-slate-100/60 max-h-36 overflow-y-auto pr-1">
-                              {sortedHistory.map((h, hIdx) => (
-                                <div key={hIdx} className="py-2 text-[11px] flex justify-between items-start gap-3">
-                                  <div className="space-y-0.5">
-                                    <span className="text-slate-700 font-bold">"{h.explanation}"</span>
-                                    <span className="text-[9px] text-slate-400 font-semibold block">
-                                      Auditeur: {h.auditeur || "Animateur"} ‚Ä¢ {new Date(h.date).toLocaleDateString()}
-                                    </span>
-                                  </div>
-                                  <span className={`text-[9px] font-black px-1.5 py-0.5 rounded uppercase shrink-0 ${
-                                    h.point > 0
-                                      ? "bg-emerald-100 text-emerald-800"
-                                      : h.point < 0
-                                      ? "bg-rose-100 text-rose-850"
-                                      : "bg-gray-200 text-slate-700"
-                                  }`}>
-                                    {h.rating} ({h.point > 0 ? `+${h.point}` : h.point})
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })
-                ) : (
-                  <div className="p-12 text-center text-slate-450 font-bold italic">
-                    Aucun personnel qualifi√© d'esprit s√©curit√© trouv√©.
-                  </div>
-                )}
-              </div>
-            </div>
-          </motion.div>
-        )}
-
-        {activeSubTab === "chefs" && (
-          <motion.div
-            key="chefs"
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -15 }}
-            className="space-y-4"
-          >
-            {/* Explanatory introduction card */}
-            <div className="p-5 bg-rose-50 bg-opacity-30 border border-rose-100/50 rounded-3xl space-y-2">
-              <h4 className="text-xs font-black text-[#E82127] uppercase tracking-wider flex items-center gap-2">
-                <Users className="w-4 h-4" />
-                ENGAGEMENT CONTRACTUEL DES CHEFS DE CHANTIER / PORIONS
-              </h4>
-              <p className="text-[11px] text-slate-600 leading-relaxed leading-relaxed font-sans">
-                √Ä chaque inspection et visite terrain men√©e par l'animateur HSE, un score est obligatoirement attribu√© aux superviseurs et parrains du chantier rencontr√©s en plus des op√©rateurs. Ils sont le garant final de la performance globale et de la conformit√© au protocole "Z√©ro Risque".
-              </p>
-            </div>
-
-            <div className="bg-white rounded-[2rem] border border-slate-100 overflow-hidden shadow-sm">
-              <div className="divide-y divide-slate-100">
-                {topChefs.length > 0 ? (
-                  topChefs.map((w, idx) => {
-                    const sortedHistory = [...(w.pointsExplanations || [])].sort(
-                      (a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime()
-                    );
-                    return (
-                      <div key={w.id} className="p-5 hover:bg-slate-50/50 transition-all space-y-3">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-3.5 min-w-0">
-                            <div className="w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center font-black text-xs">
-                              ‚≠ê
-                            </div>
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2">
-                                <p className="font-extrabold text-slate-800 text-sm truncate uppercase">
-                                  {w.prenom} {w.nom}
-                                </p>
-                                <span className="bg-[#E82127] text-white text-[8px] font-black px-1.5 py-0.2 rounded uppercase">
-                                  CHEF
-                                </span>
-                              </div>
-                              <p className="text-[10px] text-slate-450 uppercase font-black tracking-wider mt-0.5">
-                                {w.poste} ‚Ä¢ {w.site} ({w.secteur || "Souterrain"})
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-3">
-                            <span className="font-mono text-[9px] bg-slate-100/80 px-2 py-0.5 rounded font-black text-slate-500">
-                              {w.matricule}
-                            </span>
-                            
-                            <span className={`text-[11px] font-black min-w-[55px] text-center py-1 px-3 rounded-full border ${
-                              (w.points || 0) > 5
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-100"
-                                : (w.points || 0) < 5
-                                ? "bg-rose-50 text-rose-750 border-rose-100"
-                                : "bg-gray-50 text-slate-500 border-slate-150"
-                            }`}>
-                              {w.points || 0} pts
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Recent History */}
-                        {sortedHistory.length > 0 && (
-                          <div className="bg-slate-50/50 p-3 rounded-2xl border border-slate-100 space-y-1">
-                            <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none">
-                              D√âTAILS DES POINTAGES DE SUPERVISION :
-                            </p>
-                            <div className="divide-y divide-slate-100/60 max-h-36 overflow-y-auto pr-1">
-                              {sortedHistory.map((h, hIdx) => (
-                                <div key={hIdx} className="py-2 text-[11px] flex justify-between items-start gap-3">
-                                  <div className="space-y-0.5">
-                                    <span className="text-slate-700 font-bold">"{h.explanation}"</span>
-                                    <span className="text-[9px] text-slate-400 font-semibold block">
-                                      Inspecteur: {h.auditeur || "Animateur"} ‚Ä¢ {new Date(h.date).toLocaleDateString()}
-                                    </span>
-                                  </div>
-                                  <span className={`text-[9px] font-black px-1.5 py-0.5 rounded uppercase shrink-0 ${
-                                    h.point > 0
-                                      ? "bg-emerald-100 text-emerald-800"
-                                      : h.point < 0
-                                      ? "bg-rose-100 text-rose-850"
-                                      : "bg-gray-200 text-slate-700"
-                                  }`}>
-                                    {h.rating} ({h.point > 0 ? `+${h.point}` : h.point})
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })
-                ) : (
-                  <div className="p-12 text-center text-slate-450 font-bold italic">
-                    Aucun superviseur enregistr√© pour ce site ou secteur.
-                  </div>
-                )}
-              </div>
-            </div>
-          </motion.div>
-        )}
-
-        {activeSubTab === "feed" && (
-          <motion.div
-            key="feed"
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -15 }}
-            className="space-y-4"
-          >
-            {/* Future Production Integration Panel */}
-            <div className="bg-slate-900 rounded-[2rem] p-6 text-white space-y-4 shadow-xl border border-slate-800">
-              <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                <div className="space-y-1">
-                  <span className="text-[9px] font-black text-rose-400 uppercase tracking-widest font-mono">
-                    COMPATIBILIT√â EXPORT DE PRODUCTION (BI)
-                  </span>
-                  <h4 className="text-lg font-black uppercase text-white tracking-tight font-tech">
-                    EXPORTER LES SCORES DE S√âCURIT√â CONJOINTS
-                  </h4>
-                  <p className="text-xs text-slate-400 leading-relaxed font-sans">
-                    Utilisez les formulaires d'extraction ci-dessous pour injecter directement le registre de pointage <strong className="text-[#E82127]">Excellence (EXCELLENCE)</strong> dans votre module ERP ou outil d'analyse de performance globale.
-                  </p>
-                </div>
-                <div className="flex gap-2 shrink-0">
-                  <button
-                    onClick={handleCopyClipboard}
-                    className="bg-slate-800 hover:bg-slate-700 text-white font-mono font-bold text-[10px] px-3.5 py-2.5 rounded-xl border border-slate-700 uppercase transition-all flex items-center gap-2"
-                  >
-                    {exportCopied ? "Donn√©es Copi√©es ‚úî" : "Copier le JSON"}
-                  </button>
-                  <button
-                    onClick={handleExportDataJson}
-                    className="bg-[#E82127] hover:bg-red-600 text-white font-mono font-black text-[10px] px-3.5 py-2.5 rounded-xl uppercase transition-all flex items-center gap-2"
-                  >
-                    T√©l√©charger l'Export
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Historical list & detailed observations archive */}
-            <div className="space-y-3">
-              {filteredFeed.length > 0 ? (
-                filteredFeed.map((feedItem, fIdx) => (
-                  <div key={fIdx} className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm flex items-start gap-4 hover:shadow-md transition-all">
-                    <div className={`p-3 rounded-2xl ${
-                      feedItem.point > 0
-                        ? "bg-emerald-50 text-emerald-600 animate-none"
-                        : feedItem.point < 0
-                        ? "bg-rose-50 text-rose-600 animate-none"
-                        : "bg-slate-100 text-slate-600 animate-none"
-                    }`}>
-                      <Trophy className="w-5 h-5" />
-                    </div>
-                    <div className="flex-1 min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-50 pb-2">
-                        <div>
-                          <p className="font-extrabold text-slate-850 text-sm uppercase leading-tight">
-                            {feedItem.workerName}
-                          </p>
-                          <p className="text-[10px] text-slate-400 font-bold uppercase">
-                            HSE {feedItem.site} ‚Ä¢ {feedItem.poste} ‚Ä¢ Matricule: {feedItem.workerMatricule}
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          <span className={`text-[9px] font-black px-2.5 py-1 rounded-full uppercase ${
-                            feedItem.point > 0
-                              ? "bg-emerald-100 text-emerald-800"
-                              : feedItem.point < 0
-                              ? "bg-rose-100 text-rose-800"
-                              : "bg-gray-100 text-zinc-700"
-                          }`}>
-                            {feedItem.rating} ({feedItem.point > 0 ? `+${feedItem.point}` : feedItem.point})
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="pt-2">
-                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">
-                          EXPLICATION & CIRCONSTANCE HSE :
-                        </p>
-                        <p className="text-xs text-slate-700 font-bold bg-slate-50 p-3 rounded-xl border border-slate-100 mt-1.5 italic font-sans">
-                          "{feedItem.explanation}"
-                        </p>
-                      </div>
-
-                      <div className="flex justify-between items-center text-[10px] text-slate-400 pr-1 pt-1 font-bold">
-                        <span>Inspecteur Auditeur: <strong className="text-slate-600">{feedItem.auditeur}</strong></span>
-                        <span>Enregistr√© le: {feedItem.date ? new Date(feedItem.date).toLocaleDateString() : 'N/D'}</span>
-                      </div>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="bg-white text-center p-12 rounded-3xl border border-slate-100 text-slate-400 font-bold italic">
-                  Aucun pointage n'a √©t√© enregistr√© pour le moment. Remplissez un audit terrain pour commencer !
-                </div>
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-// --- MODULE 5: EFFECTIF (WORKFORCE) ---
-function WorkforceModule({ initialSearch = "", onClearSearch }: { initialSearch?: string; onClearSearch?: () => void }) {
-  const currentUser = db.getCurrentUser();
-  const isUserAdmin = !!(currentUser && (currentUser.role === "ADMIN_HSE" || (currentUser as any).actualRole === "SUPER_ADMIN" || (currentUser as any).actualRole === "ADMIN"));
-  const defaultSite = isUserAdmin ? "SMI" : (currentUser?.site && currentUser.site !== "TOUS" ? currentUser.site : "SMI");
-  const [filterSite, setFilterSite] = useState<Site>(defaultSite as Site);
-  const [showAdd, setShowAdd] = useState(false);
-  const [search, setSearch] = useState(initialSearch);
-  const [workers, setWorkers] = useState<Travailleur[]>(db.getTravailleurs());
-  const [categories, setCategories] = useState<HierarchyCategory[]>(db.getHierarchyCategories());
-  const [viewMode, setViewMode] = useState<"TREE" | "LIST">("TREE");
-  const [showDetailedTable, setShowDetailedTable] = useState(false);
-  const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
-  
-  // Category modal states
-  const [newCategoryModalOpen, setNewCategoryModalOpen] = useState(false);
-  const [newCategoryName, setNewCategoryName] = useState("");
-  const [addingCategoryParentId, setAddingCategoryParentId] = useState<string | null>(null);
-  const [editingCategory, setEditingCategory] = useState<HierarchyCategory | null>(null);
-  const [categoryToDelete, setCategoryToDelete] = useState<HierarchyCategory | null>(null);
-  
-  // Worker movement state
-  const [workerToMove, setWorkerToMove] = useState<Travailleur | null>(null);
-  
-  // Modals / Selection states
-  const [editingWorker, setEditingWorker] = useState<Travailleur | null>(null);
-  const [confirmDeleteWorker, setConfirmDeleteWorker] = useState<Travailleur | null>(null);
-  const [selectedWorkerDossier, setSelectedWorkerDossier] = useState<Travailleur | null>(null);
-  const [dossierTab, setDossierTab] = useState<"points" | "disciplinaire" | "habilitations">("points");
-  
-  // Directly award/deduct points inside dossier
-  const [pointsAdjust, setPointsAdjust] = useState<number>(1);
-  const [pointsExplanation, setPointsExplanation] = useState<string>("");
-
-  const [newWorker, setNewWorker] = useState<Partial<Travailleur>>({
-    nom: "",
-    prenom: "",
-    poste: "",
-    matricule: "",
-    secteur: "",
-    actif: true,
-    categoryId: "",
-  });
-
-  const refresh = () => {
-    setWorkers(db.getTravailleurs());
-    setCategories(db.getHierarchyCategories());
-  };
-
-  // Setup real-time listeners & sync
-  useEffect(() => {
-    db.onChange(refresh);
-  }, []);
-
-  useEffect(() => {
-    if (initialSearch) {
-      setSearch(initialSearch);
-      const foundWorker = workers.find(
-        (w) => `${w.prenom} ${w.nom}`.toLowerCase() === initialSearch.toLowerCase()
-      );
-      if (foundWorker) {
-        setFilterSite(foundWorker.site);
-      }
-    }
-  }, [initialSearch, workers]);
-
-  const filteredWorkers = workers
-    .filter((w) => w.site === filterSite)
-    .filter((w) =>
-      (w.prenom + " " + w.nom).toLowerCase().includes(search.toLowerCase()),
-    );
-
-  const handleAdd = async () => {
-    if (!newWorker.nom || !newWorker.prenom || !newWorker.poste) {
-      alert("Veuillez remplir les informations obligatoires.");
-      return;
-    }
-    const defaultSecteur = db.getSiteConfig(filterSite).secteurs[0] || "Souterrain";
-    const worker: Travailleur = {
-      id: crypto.randomUUID(),
-      nom: (newWorker.nom || "").toUpperCase().trim(),
-      prenom:
-        (newWorker.prenom || "").trim().charAt(0).toUpperCase() +
-        (newWorker.prenom || "").trim().slice(1).toLowerCase(),
-      poste: newWorker.poste.trim() || "Non sp√©cifi√©",
-      matricule: newWorker.matricule?.trim() || `HM-${Math.floor(100 + Math.random() * 900)}`,
-      site: filterSite,
-      secteur: newWorker.secteur || defaultSecteur,
-      actif: true,
-      points: 5, // Default start with 5 points
-      pointsExplanations: [
-        {
-          date: new Date().toISOString(),
-          point: 5,
-          rating: "Initial",
-          explanation: "Dotation initiale de points de s√©curit√© d'int√©gration Excellence",
-          auditeur: "Yahya Ouzrirou",
-        }
-      ],
-      habilitations: [
-        { type: "√âLECTRIQUE", dateObtention: new Date().toISOString().slice(0, 10), dateExpiration: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10) }
-      ],
-      epis: [
-        { type: "Casque & Lunettes", dotationDate: new Date().toISOString().slice(0, 10), etat: "BON" },
-        { type: "Chaussures de s√©curit√©", dotationDate: new Date().toISOString().slice(0, 10), etat: "BON" },
-        { type: "Masque auto-sauveteur", dotationDate: new Date().toISOString().slice(0, 10), etat: "BON" },
-      ],
-      categoryId: newWorker.categoryId || undefined,
-    };
-    await db.addTravailleur(worker);
-    refresh();
-    setShowAdd(false);
-    setNewWorker({
-      nom: "",
-      prenom: "",
-      poste: "",
-      matricule: "",
-      secteur: "",
-      actif: true,
-      categoryId: "",
-    });
-    alert("üü¢ Personnel enregistr√© avec succ√®s dans l'effectif site Excellence !");
-  };
-
-  const handleUpdate = async () => {
-    if (!editingWorker) return;
-    if (!editingWorker.nom || !editingWorker.prenom || !editingWorker.poste) {
-      alert("Erreur: Les champs Nom, Pr√©nom et Poste sont obligatoires.");
-      return;
-    }
-    
-    // format and save
-    const updatedWorker: Partial<Travailleur> = {
-      nom: editingWorker.nom.toUpperCase().trim(),
-      prenom: editingWorker.prenom.trim().charAt(0).toUpperCase() + editingWorker.prenom.trim().slice(1).toLowerCase(),
-      poste: editingWorker.poste.trim(),
-      matricule: editingWorker.matricule?.trim() || "",
-      secteur: editingWorker.secteur || "Souterrain",
-      actif: editingWorker.actif,
-      categoryId: editingWorker.categoryId || undefined,
-    };
-
-    await db.updateTravailleur(editingWorker.id, updatedWorker);
-    refresh();
-    
-    // Update the selected worker dossier reference if open to reflect modified fields
-    if (selectedWorkerDossier && selectedWorkerDossier.id === editingWorker.id) {
-      setSelectedWorkerDossier({ ...selectedWorkerDossier, ...updatedWorker });
-    }
-    
-    setEditingWorker(null);
-    alert("üü¢ Dossier RH mis √† jour avec succ√®s !");
-  };
-
-  const handleAddCategory = async () => {
-    if (!newCategoryName.trim()) {
-      alert("Veuillez saisir un nom pour la fonction / cat√©gorie.");
-      return;
-    }
-    
-    if (editingCategory) {
-      await db.updateHierarchyCategory(editingCategory.id, { name: newCategoryName.trim() });
-      alert("üü¢ Nom de la fonction mis √† jour !");
-    } else {
-      const newCat: HierarchyCategory = {
-        id: "cat_" + crypto.randomUUID(),
-        name: newCategoryName.trim(),
-        parentId: addingCategoryParentId || null,
-        site: filterSite,
-      };
-      await db.addHierarchyCategory(newCat);
-      alert("üü¢ Nouvelle fonction ajout√©e !");
-    }
-    
-    setNewCategoryName("");
-    setAddingCategoryParentId(null);
-    setEditingCategory(null);
-    setNewCategoryModalOpen(false);
-    refresh();
-  };
-
-  const handleMoveWorker = async (workerId: string, destCategoryId: string | null) => {
-    const destCategory = categories.find(c => c.id === destCategoryId);
-    const updates: Partial<Travailleur> = {
-      categoryId: destCategoryId || undefined,
-    };
-    if (destCategory) {
-      updates.poste = destCategory.name;
-    }
-    await db.updateTravailleur(workerId, updates);
-    refresh();
-    setWorkerToMove(null);
-    alert("üü¢ Personnel r√©affect√© avec succ√®s !");
-  };
-
-  const handleDeleteCategory = async () => {
-    if (!categoryToDelete) return;
-    
-    // Remap children parentId to this category's parentId
-    const siteCategories = categories.filter(c => c.site === filterSite);
-    const children = siteCategories.filter(c => c.parentId === categoryToDelete.id);
-    for (const child of children) {
-      await db.updateHierarchyCategory(child.id, { parentId: categoryToDelete.parentId });
-    }
-    
-    // Remap workers
-    const attachedWorkers = workers.filter(w => w.site === filterSite && (w.categoryId === categoryToDelete.id || getWorkerCategory(w) === categoryToDelete.id));
-    for (const worker of attachedWorkers) {
-      await db.updateTravailleur(worker.id, { categoryId: categoryToDelete.parentId || undefined });
-    }
-    
-    await db.removeHierarchyCategory(categoryToDelete.id);
-    setCategoryToDelete(null);
-    refresh();
-    alert("üü¢ Fonction supprim√©e. Les branches d√©pendantes et membres ont √©t√© rattach√©s.");
-  };
-
-  const executeDeleteWorker = async (w: Travailleur) => {
-    await db.removeTravailleur(w.id);
-    refresh();
-    if (selectedWorkerDossier?.id === w.id) {
-      setSelectedWorkerDossier(null);
-    }
-    setConfirmDeleteWorker(null);
-  };
-
-  const handleAdjustPoints = async () => {
-    if (!selectedWorkerDossier) return;
-    if (!pointsExplanation.trim()) {
-      alert("Erreur: Veuillez sp√©cifier un motif ou explication pour l'ajustement du score.");
-      return;
-    }
-
-    const currentPoints = selectedWorkerDossier.points || 0;
-    const newPoints = currentPoints + pointsAdjust;
-    
-    const newExplanation: PointageExplanation = {
-      date: new Date().toISOString(),
-      point: pointsAdjust,
-      rating: pointsAdjust > 0 ? "Excellent" : pointsAdjust < 0 ? "Non-conforme" : "Neutre",
-      explanation: pointsExplanation.trim(),
-      auditeur: db.getCurrentUser().name || "Yahya Ouzrirou",
-    };
-
-    const exps = selectedWorkerDossier.pointsExplanations || [];
-    const updatedExps = [...exps, newExplanation];
-
-    await db.updateTravailleur(selectedWorkerDossier.id, {
-      points: newPoints,
-      pointsExplanations: updatedExps,
-    });
-
-    // update state references to re-render beautifully
-    const updatedWorker = {
-      ...selectedWorkerDossier,
-      points: newPoints,
-      pointsExplanations: updatedExps
-    };
-    setSelectedWorkerDossier(updatedWorker);
-    
-    // also update workers in local list to show instantly
-    setWorkers(prev => prev.map(w => w.id === selectedWorkerDossier.id ? updatedWorker : w));
-    
-    setPointsExplanation("");
-    alert(`üéØ Score de S√©curit√© mis √† jour ! Nouveau solde: ${newPoints} points.`);
-  };
-
-  // Cross reference warnings registered for this worker name
-  const getDisciplinaryWarningsForWorker = (worker: Travailleur) => {
-    const queryName = `${worker.prenom} ${worker.nom}`.toLowerCase();
-    const queryNomOnly = worker.nom.toLowerCase();
-    return db.getAvertissements().filter(av => {
-      const avName = av.nom.toLowerCase();
-      return avName.includes(queryName) || avName.includes(queryNomOnly) || queryName.includes(avName);
-    });
-  };
-
-  const siteCategories = categories.filter(c => c.site === filterSite);
-
-  const getWorkerCategory = (w: Travailleur): string | null => {
-    if (w.categoryId && siteCategories.some(c => c.id === w.categoryId)) {
-      return w.categoryId;
-    }
-    const position = w.poste.toLowerCase().trim();
-    if (position.includes("secr√©taire") || position.includes("secretaire")) {
-      const found = siteCategories.find(c => c.id.includes("sec_chantier") || c.name.toLowerCase().includes("secr√©taire") || c.name.toLowerCase().includes("secretaire"));
-      if (found) return found.id;
-    }
-    if (position.includes("directeur hse") || position.includes("responsable")) {
-      const found = siteCategories.find(c => c.id.includes("resp_chantier") || c.name.toLowerCase().includes("responsable"));
-      if (found) return found.id;
-    }
-    if (position.includes("magasinier")) {
-      const found = siteCategories.find(c => c.id.includes("mag_chantier") || c.name.toLowerCase().includes("magasinier") || c.id.includes("magasiniers"));
-      if (found) return found.id;
-    }
-    if (position.includes("boutefeu")) {
-      const found = siteCategories.find(c => c.name.toLowerCase().includes("boutefeu") || c.id.includes("chefs") || c.name.toLowerCase().includes("chef") || c.id.includes("smi_chefs"));
-      if (found) return found.id;
-    }
-    if (position.includes("mineur") && !position.includes("aide")) {
-      const found = siteCategories.find(c => c.id.includes("mineurs") || c.name.toLowerCase().includes("mineurs") || c.name.toLowerCase().includes("mineur"));
-      if (found) return found.id;
-    }
-    if (position.includes("aide mineur") || position.includes("aide-mineur")) {
-      const found = siteCategories.find(c => c.id.includes("aides_mineurs") || c.name.toLowerCase().includes("aide mineur") || c.name.toLowerCase().includes("aide-mineur"));
-      if (found) return found.id;
-    }
-    if (position.includes("m√©canicien") || position.includes("mecanicien") || position.includes("jumbo")) {
-      const found = siteCategories.find(c => c.id.includes("mecaniciens") || c.name.toLowerCase().includes("m√©canicien") || c.name.toLowerCase().includes("mecanicien"));
-      if (found) return found.id;
-    }
-    const matched = siteCategories.find(c => c.name.toLowerCase() === position || position.includes(c.name.toLowerCase()));
-    if (matched) return matched.id;
-
-    const ouvriersCat = siteCategories.find(c => c.id.includes("ouvriers") || c.name.toLowerCase().includes("ouvrier"));
-    if (ouvriersCat) return ouvriersCat.id;
-
-    return null;
-  };
-
-  const toggleCategory = (id: string) => {
-    setExpandedCategories(prev => ({
-      ...prev,
-      [id]: prev[id] === false ? true : false,
-    }));
-  };
-
-  // Render recursive hierarchy node
-  const renderCategoryTree = (node: HierarchyCategory, depth: number = 0) => {
-    const nodeWorkers = filteredWorkers.filter(w => getWorkerCategory(w) === node.id);
-    const childNodes = siteCategories.filter(c => c.parentId === node.id);
-    const isExpanded = expandedCategories[node.id] !== false;
-
-    return (
-      <div key={node.id} className="flex flex-col items-center">
-        {/* Category Node Card with the clean Excellence styling */}
-        <div className="bg-white border-2 border-slate-200/90 rounded-3xl p-5 w-72 shadow-xs hover:shadow-md hover:border-amber-500 transition-all duration-300 flex flex-col items-center relative group">
-          {/* Excellence Subtle Highlight Accent */}
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-16 h-1 bg-amber-500 rounded-b-full shadow-xs" />
-
-          {/* Node Icon Avatar */}
-          <div className="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center text-base mb-3 shadow-2xs font-extrabold flex-shrink-0">
-            {depth === 0 ? "üëë" : depth === 1 ? "üëî" : "üë∑"}
-          </div>
-
-          {/* Name & Badge */}
-          <h4 className="font-black text-slate-900 text-xs uppercase tracking-wide text-center leading-tight">
-            {node.name}
-          </h4>
-          <span className="text-[8px] bg-slate-50 text-slate-400 border border-slate-100 px-2.5 py-0.5 rounded-full font-black uppercase tracking-wider mt-1.5 shadow-2xs">
-            {depth === 0 ? "Direction Chantier" : `Niveau ${depth}`}
-          </span>
-
-          {/* Assigned Workers in the box */}
-          {nodeWorkers.length > 0 ? (
-            <div className="mt-4 w-full border-t border-slate-100 pt-3 space-y-2">
-              {nodeWorkers.map(w => {
-                const warningsCount = getDisciplinaryWarningsForWorker(w).length;
-                const score = w.points || 0;
-                let scoreColor = "text-slate-600 bg-slate-50 border-slate-150";
-                if (score > 5) scoreColor = "text-emerald-700 bg-emerald-50 border-emerald-100";
-                else if (score <= 2 && score >= 1) scoreColor = "text-amber-700 bg-amber-50 border-amber-100";
-                else if (score < 1) scoreColor = "text-rose-700 bg-rose-50 border-rose-100 font-extrabold animate-pulse";
-
-                return (
-                  <div key={w.id} className="flex items-center justify-between p-2 bg-slate-50/60 border border-slate-100/70 rounded-xl hover:bg-slate-100/60 transition-all duration-200">
-                    <div className="flex items-center gap-2 truncate pr-1">
-                      <div className="w-6 h-6 bg-slate-900 text-hydro rounded-md flex items-center justify-center font-black text-[9px] uppercase flex-shrink-0">
-                        {w.prenom[0]}{w.nom[0]}
-                      </div>
-                      <div className="truncate">
-                        <p className="font-extrabold text-[10px] text-slate-800 uppercase leading-none truncate">
-                          {w.prenom} {w.nom}
-                        </p>
-                        <p className="text-[7.5px] text-slate-400 font-bold uppercase mt-0.5 max-w-[120px] truncate">
-                          M: {w.matricule}
-                        </p>
-                      </div>
-                    </div>
-                    
-                    <div className="flex items-center gap-1 flex-shrink-0">
-                      <span className={`text-[7px] font-black px-1.5 py-0.3 rounded border ${scoreColor}`}>
-                        {score} CPS
-                      </span>
-                      {warningsCount > 0 && (
-                        <span className="text-[7px] font-black bg-rose-100 text-rose-700 px-1 py-0.3 rounded-sm" title="Rappel √† l'ordre">
-                          ‚ö†Ô∏è
-                        </span>
-                      )}
-                      <button
-                        onClick={() => {
-                          setSelectedWorkerDossier(w);
-                          setDossierTab("points");
-                        }}
-                        className="p-1 text-slate-400 hover:text-slate-900 bg-white border border-slate-200 rounded hover:bg-slate-50 shadow-2xs"
-                        title="Consulter dossier complet"
-                      >
-                        <BookOpen className="w-3 h-3 text-hydro" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <span className="text-[8px] text-slate-400 mt-2.5 font-bold uppercase tracking-wider italic">Aucun agent affect√©</span>
-          )}
-
-          {/* Action trigger for expanding child categories */}
-          {childNodes.length > 0 && (
-            <button
-              onClick={() => toggleCategory(node.id)}
-              className="absolute -bottom-2.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-500 hover:text-slate-900 w-6 h-6 rounded-full flex items-center justify-center shadow-xs transition-colors z-10"
-              title={isExpanded ? "Replier la hi√©rarchie" : "D√©ployer la hi√©rarchie"}
-            >
-              {isExpanded ? (
-                <ChevronDown className="w-3.5 h-3.5" />
-              ) : (
-                <ChevronRight className="w-3.5 h-3.5" />
-              )}
-            </button>
-          )}
-        </div>
-
-        {/* Recursive Children Connections with arrow layouts */}
-        {childNodes.length > 0 && isExpanded && (
-          <div className="relative flex flex-col items-center mt-2.5 w-full">
-            {/* Downward line from parents to horizontal connector */}
-            <div className="w-0.5 h-8 bg-amber-500/80 relative">
-              <div className="absolute top-[40%] left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-amber-500" />
-            </div>
-
-            {/* Horizontal bridge connecting siblings */}
-            {childNodes.length > 1 && (
-              <div className="absolute top-8 left-[15%] right-[15%] h-0.5 bg-slate-350" />
-            )}
-
-            {/* Children container */}
-            <div className="flex flex-wrap items-start justify-center gap-x-10 gap-y-12 pt-8">
-              {childNodes.map(child => (
-                <div key={child.id} className="relative flex flex-col items-center">
-                  {/* Vertical tick going down into child card */}
-                  <div className="absolute -top-8 w-0.5 h-8 bg-slate-350 flex items-end justify-center">
-                    <div className="w-2 h-2 border-b-2 border-r-2 border-amber-500/80 rotate-45 transform -translate-y-0.2" />
-                  </div>
-                  {renderCategoryTree(child, depth + 1)}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-    );
-  };
-
-  return (
-    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
-      {/* Upper header */}
-      <div 
-        className="p-6 rounded-[2rem] border border-[#D4AF37]/40 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300 relative overflow-hidden shadow-md text-slate-900"
-        style={{
-          backgroundImage: `url(${bannerExcellence})`,
-          backgroundSize: "cover",
-          backgroundPosition: "left center",
-        }}
-      >
-        <div className="flex items-center gap-3.5 relative z-10">
-          <div className="p-3 rounded-2xl bg-black/30 border border-[#D4AF37]/60 text-[#D4AF37] shadow-sm backdrop-blur-md">
-            <Users className="w-6 h-6 font-bold" />
-          </div>
-          <div>
-            <h2 className="text-xl font-black text-white uppercase tracking-wider [text-shadow:_0_2px_8px_rgba(0,0,0,0.85)]">
-              Gestion des Effectifs & RH
-            </h2>
-            <p className="text-[11px] font-bold uppercase tracking-widest text-amber-200/90 [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
-              Suivi RH, Score de S√©curit√© Individuel & Dossier 360¬∞ HSE
-            </p>
-          </div>
-        </div>
-        <button
-          onClick={() => {
-            setNewWorker({
-              nom: "",
-              prenom: "",
-              poste: "",
-              matricule: "",
-              secteur: "",
-              actif: true,
-              categoryId: "",
-            });
-            setShowAdd(true);
-          }}
-          className="flex items-center gap-2 px-5 py-3 bg-white/90 hover:bg-white text-slate-900 border border-[#D4AF37]/40 rounded-xl font-black text-[10px] uppercase tracking-wider shadow-sm transition-all cursor-pointer active:scale-95 shrink-0 backdrop-blur-md relative z-10"
-        >
-          <UserPlus className="w-4 h-4 text-[#B8960C]" />
-          <span>Nouveau Collaborateur</span>
-        </button>
-      </div>
-
-      {/* Visual toggle of view modes */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex bg-slate-200/50 p-1 rounded-2xl w-fit border border-slate-100 shadow-xs">
-          <button
-            onClick={() => setViewMode("TREE")}
-            className={`px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-2 transition-all ${viewMode === "TREE" ? "bg-slate-900 text-white shadow-sm" : "text-slate-400 hover:text-slate-750"}`}
-          >
-            <FolderTree className="w-4 h-4 text-hydro" />
-            <span>Arbre Hi√©rarchique (Organigramme)</span>
-          </button>
-          <button
-            onClick={() => setViewMode("LIST")}
-            className={`px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-2 transition-all ${viewMode === "LIST" ? "bg-slate-900 text-white shadow-sm" : "text-slate-400 hover:text-slate-750"}`}
-          >
-            <Users className="w-4 h-4 text-amber-500" />
-            <span>Liste du personnel ({filteredWorkers.length})</span>
-          </button>
-        </div>
-
-        {viewMode === "TREE" && (
-          <button
-            onClick={() => {
-              setAddingCategoryParentId(null);
-              setNewCategoryName("");
-              setEditingCategory(null);
-              setNewCategoryModalOpen(true);
-            }}
-            className="px-5 py-3 bg-white hover:bg-slate-50 border border-slate-100 rounded-2xl font-black text-[10px] uppercase tracking-wider flex items-center gap-2 shadow-sm text-slate-800 transition-all hover:border-hydro active:scale-95"
-          >
-            <PlusCircle className="w-4 h-4 text-hydro" />
-            <span>+ Ajouter une fonction racine</span>
-          </button>
-        )}
-      </div>
-
-      {/* Primary search row */}
-      <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-4">
-        {isUserAdmin && (
-          <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-            {SITES.map((s) => (
-              <button
-                key={s}
-                onClick={() => setFilterSite(s)}
-                className={`px-6 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-widest border transition-all ${filterSite === s ? "bg-slate-900 border-slate-900 text-white shadow-md" : "bg-white border-slate-100 text-slate-400"}`}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="relative">
-          <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
-          <input
-            type="text"
-            placeholder="Rechercher par pr√©nom, nom, poste..."
-            className="w-full bg-slate-50 border-transparent rounded-2xl pl-14 pr-24 py-5 text-[10px] font-black uppercase tracking-widest text-slate-900 placeholder:text-slate-300"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              if (e.target.value === "" && onClearSearch) {
-                onClearSearch();
-              }
-            }}
-          />
-          {search && onClearSearch && (
-            <button
-              onClick={() => {
-                setSearch("");
-                onClearSearch();
-              }}
-              className="absolute right-5 top-1/2 -translate-y-1/2 font-black text-[9px] bg-rose-50 text-rose-600 px-3.5 py-2 rounded-xl uppercase tracking-wider hover:bg-rose-100 transition-all shadow-sm"
-            >
-              Effacer X
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Workers list container */}
-      {viewMode === "TREE" ? (
-        <div className="space-y-6">
-          {/* Pristine white sheet organigramme d'exploitation with Excellence touch */}
-          <div className="bg-white rounded-[2.5rem] border border-slate-200/90 shadow-sm p-8 md:p-12 relative overflow-hidden">
-            {/* Subtle high contrast slate title & stamp */}
-            <div className="border-b border-slate-100 pb-5 mb-8 flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h3 className="text-base font-black uppercase tracking-wider text-slate-950 flex items-center gap-2">
-                  <div className="w-2.5 h-2.5 bg-amber-500 rounded-full animate-pulse" />
-                  <span>Organigramme d'Exploitation Officiel ‚Ä¢ {filterSite}</span>
-                </h3>
-                <p className="text-[9.5px] text-slate-400 font-extrabold uppercase mt-1 tracking-widest">
-                  Structure de commandement hi√©rarchique & de liaison de s√©curit√© Excellence
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="text-[8.5px] bg-slate-50 border border-slate-100 text-slate-600 px-2.5 py-1 rounded-md font-bold uppercase">
-                  {filterSite} HSE Portal
-                </span>
-              </div>
-            </div>
-
-            {/* Unassigned members check inside white canvas */}
-            {filteredWorkers.filter(w => !getWorkerCategory(w)).length > 0 && (
-              <div className="mb-8 bg-amber-50/70 p-5 rounded-2xl border border-amber-200 space-y-2.5">
-                <h4 className="text-amber-800 font-extrabold text-xs uppercase tracking-wider flex items-center gap-2">
-                  ‚ö†Ô∏è Collaborateurs en attente de classement ({filteredWorkers.filter(w => !getWorkerCategory(w)).length})
-                </h4>
-                <p className="text-[10px] text-amber-600 font-bold uppercase leading-tight">
-                  Ces profils n'apparaissent pas sur l'organigramme car aucune fonction structurelle ne leur a √©t√© attribu√©e.
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                  {filteredWorkers.filter(w => !getWorkerCategory(w)).map(w => (
-                    <div key={w.id} className="bg-white px-3 py-2 rounded-xl border border-amber-100 flex items-center justify-between shadow-3xs">
-                      <div className="truncate pr-1">
-                        <p className="font-extrabold text-slate-800 text-[10px] uppercase truncate">{w.prenom} {w.nom}</p>
-                        <p className="text-[7.5px] text-slate-400 font-bold uppercase mt-0.5 truncate">{w.poste}</p>
-                      </div>
-                      <button
-                        onClick={() => setWorkerToMove(w)}
-                        className="px-2 py-1 bg-amber-100 hover:bg-amber-200 text-amber-700 text-[7.5px] font-black uppercase rounded-lg tracking-wider space-x-1 flex-shrink-0"
-                      >
-                        Affecter
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Centered Top-to-Bottom Tree Render Panel with Horizontal Scroll constraint */}
-            <div className="py-6 overflow-x-auto scrollbar-thin">
-              <div className="min-w-[850px] flex flex-col items-center justify-center p-4">
-                {siteCategories.filter(c => !c.parentId || !siteCategories.some(p => p.id === c.parentId)).length > 0 ? (
-                  <div className="flex flex-col items-center gap-14">
-                    {siteCategories
-                      .filter(c => !c.parentId || !siteCategories.some(p => p.id === c.parentId))
-                      .map(root => renderCategoryTree(root, 0))}
-                  </div>
-                ) : (
-                  <div className="py-12 text-center space-y-2.5">
-                    <span className="text-3xl">üèúÔ∏è</span>
-                    <p className="font-black text-slate-800 text-xs uppercase tracking-wider">Arbre hi√©rarchique vide</p>
-                    <p className="text-[9.5px] text-slate-400 font-bold uppercase max-w-sm mx-auto leading-relaxed">
-                      Aucune structure hi√©rarchique n'a √©t√© rattach√©e √† {filterSite}.
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Tableau d√©taill√© des lignes - invisible par d√©faut, click to show */}
-          <div className="bg-white rounded-[2.5rem] border border-slate-200 p-6 shadow-xs space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-4 font-sans">
-              <div>
-                <h3 className="text-sm font-black text-slate-900 uppercase tracking-wide">
-                  Grille des Lignes / Liste D√©taill√©e de l'Effectif
-                </h3>
-                <p className="text-[9.5px] text-slate-400 font-extrabold uppercase mt-1 tracking-widest">
-                  Consulter tous les d√©tails administratifs et scores de s√©curit√© en vue tabulaire
-                </p>
-              </div>
-
-              <button
-                onClick={() => setShowDetailedTable(!showDetailedTable)}
-                className={`px-5 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all shadow-xs flex items-center gap-2 ${showDetailedTable ? "bg-amber-600 text-white hover:bg-amber-700" : "bg-slate-950 text-white hover:bg-slate-850"}`}
-              >
-                <span>{showDetailedTable ? "Masquer le Tableau" : "Afficher le Tableau D√©taill√©"}</span>
-                <span className="text-xs">{showDetailedTable ? "‚ñ≤" : "‚ñº"}</span>
-              </button>
-            </div>
-
-            {showDetailedTable && (
-              <div className="border-t border-slate-100 pt-5 overflow-x-auto">
-                <table className="w-full text-left border-collapse font-sans">
-                  <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200/70 text-[9px] font-black uppercase text-slate-400 tracking-widest">
-                      <th className="py-3.5 px-4">Matricule</th>
-                      <th className="py-3.5 px-4">Nom de l'Agent</th>
-                      <th className="py-3.5 px-4">Fonction Pr√©cise</th>
-                      <th className="py-3.5 px-4">Secteur Affect√©</th>
-                      <th className="py-3.5 px-4">Score S√©curit√© (CPS)</th>
-                      <th className="py-3.5 px-4">Warnings / HSE</th>
-                      <th className="py-3.5 px-4 text-center">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredWorkers.map((w) => {
-                      const warningsCount = getDisciplinaryWarningsForWorker(w).length;
-                      const score = w.points || 0;
-                      let scoreColor = "text-slate-650 bg-slate-50 border-slate-150";
-                      if (score > 5) scoreColor = "text-emerald-700 bg-emerald-50 border-emerald-100";
-                      else if (score <= 2 && score >= 1) scoreColor = "text-amber-700 bg-amber-50 border-amber-100";
-                      else if (score < 1) scoreColor = "text-rose-700 bg-rose-50 border-rose-100 font-extrabold animate-pulse";
-
-                      return (
-                        <tr key={w.id} className="border-b border-slate-100 hover:bg-slate-50/40 text-slate-800 transition-colors">
-                          <td className="py-3.5 px-4 font-mono text-[9.5px] font-bold text-slate-400">
-                            {w.matricule}
-                          </td>
-                          <td className="py-3.5 px-4">
-                            <div className="flex items-center gap-2.5">
-                              <div className="w-7 h-7 rounded-lg bg-slate-900 text-hydro flex items-center justify-center text-[10px] font-black uppercase">
-                                {w.prenom[0]}{w.nom[0]}
-                              </div>
-                              <div>
-                                <p className="font-extrabold text-xs uppercase text-slate-900 leading-none">{w.prenom} {w.nom}</p>
-                                {!w.actif && <span className="text-[7px] font-extrabold bg-rose-100 text-rose-700 px-1 rounded uppercase tracking-wider mt-0.5 inline-block">Inactif</span>}
-                              </div>
-                            </div>
-                          </td>
-                          <td className="py-3.5 px-4 text-xs font-black uppercase text-slate-700">
-                            {w.poste}
-                          </td>
-                          <td className="py-3.5 px-4 text-[9.5px] font-bold uppercase text-slate-400">
-                            {w.secteur || "Souterrain"}
-                          </td>
-                          <td className="py-3.5 px-4">
-                            <span className={`text-[9.5px] font-bold px-2 py-0.5 rounded-full border ${scoreColor}`}>
-                              {score > 0 ? `+${score}` : score} CPS
-                            </span>
-                          </td>
-                          <td className="py-3.5 px-4">
-                            {warningsCount > 0 ? (
-                              <span className="text-[8.5px] font-black bg-rose-50 text-rose-600 border border-rose-100 px-2 py-0.5 rounded">
-                                ‚ö†Ô∏è {warningsCount} Rappel
-                              </span>
-                            ) : (
-                              <span className="text-[8.5px] font-black bg-emerald-50 text-emerald-600 border border-emerald-100 px-2 py-0.5 rounded">
-                                En R√®gle (Sain)
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-3.5 px-4">
-                            <div className="flex items-center justify-center gap-1.5">
-                              <button
-                                onClick={() => {
-                                  setSelectedWorkerDossier(w);
-                                  setDossierTab("points");
-                                }}
-                                className="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-500 border border-slate-150 rounded-lg text-[8.5px] font-bold uppercase shadow-2xs flex items-center gap-1"
-                              >
-                                <BookOpen className="w-3 text-hydro" />
-                                <span>360¬∞</span>
-                              </button>
-                              <button
-                                onClick={() => setEditingWorker(w)}
-                                className="p-1.5 bg-white hover:bg-amber-50 text-amber-600 border border-slate-150 rounded-lg shadow-2xs"
-                                title="Modifier"
-                              >
-                                <Edit className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                onClick={() => setConfirmDeleteWorker(w)}
-                                className="p-1.5 bg-white hover:bg-rose-50 text-rose-500 border border-slate-150 rounded-lg shadow-2xs"
-                                title="Retirer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          <h3 className="text-[10px] font-black text-gray-400 uppercase tracking-[0.25em] flex items-center gap-3 px-2">
-            <div className="w-2 h-2 rounded-full bg-hydro"></div>
-            Effectif d'Exploitation {filterSite} ({filteredWorkers.length})
-          </h3>
-
-          <Pagination
-            items={filteredWorkers}
-            itemsPerPage={6}
-            noItemsMessage="Aucun personnel enregistr√© sur ce site d'exploitation"
-            renderItem={(w) => {
-              const warningsCount = getDisciplinaryWarningsForWorker(w).length;
-              const score = w.points || 0;
-              let scoreColor = "bg-gray-100 text-slate-650";
-              if (score > 5) scoreColor = "bg-emerald-50 text-emerald-700 border border-emerald-100";
-              else if (score <= 2 && score >= 1) scoreColor = "bg-amber-50 text-amber-700 border border-amber-100";
-              else if (score < 1) scoreColor = "bg-rose-50 text-rose-700 border border-rose-100 font-extrabold animate-pulse";
-
-              return (
-                <motion.div
-                  key={w.id}
-                  layout
-                  className="bg-white p-5 rounded-[2rem] border border-gray-100 shadow-sm group hover:shadow-md transition-all space-y-4"
-                >
-                  <div className="flex items-center justify-between flex-wrap gap-4 font-sans">
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 bg-slate-900 rounded-2xl flex items-center justify-center text-hydro font-black text-xs shadow-lg">
-                        {w.prenom[0]}
-                        {w.nom[0]}
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <p className="font-black text-slate-900 text-sm uppercase">
-                            {w.prenom} {w.nom}
-                          </p>
-                          {!w.actif && (
-                            <span className="text-[8px] font-black bg-rose-100 text-rose-700 px-2 py-0.5 rounded uppercase tracking-wider">
-                              Inactif
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-0.5">
-                          {w.poste} ‚Ä¢ <span className="text-hydro font-black">{w.secteur || "Souterrain"}</span>
-                        </p>
-                        
-                        <div className="flex gap-2 mt-1.5 flex-wrap">
-                          <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${scoreColor}`}>
-                            {score > 0 ? `+${score}` : score} CPS points
-                          </span>
-                          {warningsCount > 0 && (
-                            <span className="text-[9px] font-black bg-red-50 text-red-600 border border-red-100 px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                              ‚ö†Ô∏è {warningsCount} Rappel{warningsCount > 1 ? "s" : ""} √† l'ordre
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {/* Action: View Dossier 360 */}
-                      <button
-                        onClick={() => {
-                          setSelectedWorkerDossier(w);
-                          setDossierTab("points");
-                        }}
-                        className="p-3 bg-slate-50 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-all shadow-sm flex items-center gap-1.5 text-[9px] font-black uppercase tracking-wider px-4"
-                        title="Consulter dossier complet"
-                      >
-                        <BookOpen className="w-4 h-4 text-hydro" />
-                        <span>Dossier</span>
-                      </button>
-
-                      {/* Action: Edit Worker details */}
-                      <button
-                        onClick={() => setEditingWorker(w)}
-                        className="p-3 bg-amber-50/50 text-amber-600 hover:text-amber-800 hover:bg-amber-100 rounded-xl transition-all shadow-sm"
-                        title="Modifier les d√©tails RH"
-                      >
-                        <Edit className="w-4 h-4" />
-                      </button>
-
-                      {/* Action: Delete worker */}
-                      <button
-                        onClick={() => setConfirmDeleteWorker(w)}
-                        className="p-3 bg-red-50 text-red-400 hover:text-red-700 hover:bg-red-100 rounded-xl transition-all shadow-sm"
-                        title="Retirer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                </motion.div>
-              );
-            }}
-          />
-        </div>
-      )}
-
-      {/* MODAL: ADD WORKER */}
-      <AnimatePresence>
-        {showAdd && (
-          <motion.div
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            className="fixed inset-0 z-50 overflow-y-auto bg-black/60 pt-20"
-          >
-            <div className="min-h-full">
-              <div className="sticky top-0 p-4 flex justify-end">
-                <button
-                  onClick={() => setShowAdd(false)}
-                  className="w-12 h-12 bg-white/20 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black shadow-lg"
-                >
-                  ‚úï
-                </button>
-              </div>
-              <div className="p-6 space-y-6 bg-white rounded-t-[2.5rem] shadow-2xl max-w-2xl mx-auto">
-                <div className="flex items-center gap-3 px-2 font-sans">
-                  <div className="p-3 bg-hydro/10 rounded-2xl text-hydro animate-bounce">
-                    <Users className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h3 className="text-xl font-black text-gray-900 tracking-tighter uppercase leading-none">
-                      Nouveau Dossier RH
-                    </h3>
-                    <p className="text-[9px] text-gray-400 uppercase font-bold tracking-widest mt-1">
-                      Cr√©ation de fiche d'activit√© op√©rationnelle
-                    </p>
-                  </div>
-                </div>
-
-                <div className="space-y-6 font-sans">
-                  <div className="bg-gray-50/50 p-6 rounded-[2rem] border border-gray-100 space-y-5">
-                    <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">
-                      Identit√© Individuelle
-                    </p>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-1">
-                        <label className="text-[9px] font-black text-slate-400 uppercase ml-1">Pr√©nom</label>
-                        <input
-                          placeholder="Ex: YAHYA"
-                          className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 text-sm font-bold shadow-sm"
-                          value={newWorker.prenom}
-                          onChange={(e) =>
-                            setNewWorker({ ...newWorker, prenom: e.target.value })
-                          }
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-[9px] font-black text-slate-400 uppercase ml-1">NOM</label>
-                        <input
-                          placeholder="Ex: OUZRIROU"
-                          className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 text-sm font-bold uppercase shadow-sm animate-pulse"
-                          value={newWorker.nom}
-                          onChange={(e) =>
-                            setNewWorker({ ...newWorker, nom: e.target.value })
-                          }
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="space-y-5">
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-black text-gray-400 uppercase ml-1">
-                        Fonction Hi√©rarchique de l'Arbre
-                      </label>
-                      <select
-                        className="w-full bg-gray-50 border border-transparent rounded-2xl px-5 py-5 text-sm font-black text-slate-800 uppercase"
-                        value={newWorker.categoryId || ""}
-                        onChange={(e) => {
-                          const catId = e.target.value;
-                          const selected = categories.find(c => c.id === catId);
-                          setNewWorker({
-                            ...newWorker,
-                            categoryId: catId,
-                            poste: selected ? selected.name : (newWorker.poste || ""),
-                          });
-                        }}
-                      >
-                        <option value="">-- S√©lectionner une Fonction --</option>
-                        {siteCategories.map((cat) => (
-                          <option key={cat.id} value={cat.id}>
-                            {cat.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-black text-gray-400 uppercase ml-1">
-                        Intitul√© Pr√©cis du Poste (Saisi ou Personnalis√©)
-                      </label>
-                      <input
-                        placeholder="Ex: Boutefeu, Foreur Jumbo, Mineur..."
-                        className="w-full bg-gray-50 border border-transparent rounded-2xl px-5 py-5 text-sm font-black text-gray-805"
-                        value={newWorker.poste}
-                        onChange={(e) =>
-                          setNewWorker({ ...newWorker, poste: e.target.value })
-                        }
-                      />
-                    </div>
-                    
-                    <div className="grid grid-cols-2 gap-4 col-span-1 border-0">
-                      <div className="space-y-1">
-                        <label className="text-[10px] font-black text-gray-400 uppercase ml-1 block">
-                          Matricule Interne
-                        </label>
-                        <input
-                          placeholder="Ex: HM-004"
-                          className="w-full bg-gray-50 border border-transparent rounded-2xl px-5 py-5 text-sm font-black text-gray-808"
-                          value={newWorker.matricule}
-                          onChange={(e) =>
-                            setNewWorker({
-                              ...newWorker,
-                              matricule: e.target.value,
-                            })
-                          }
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <label className="text-[10px] font-black text-gray-400 uppercase ml-1 block">
-                          Secteur d'Affectation
-                        </label>
-                        <select
-                          className="w-full bg-gray-50 border border-transparent rounded-2xl px-5 py-5 text-sm font-black text-slate-800 uppercase"
-                          value={newWorker.secteur || ""}
-                          onChange={(e) =>
-                            setNewWorker({
-                              ...newWorker,
-                              secteur: e.target.value,
-                            })
-                          }
-                        >
-                          <option value="">-- Secteurs --</option>
-                          {db.getSiteConfig(filterSite).secteurs.map((sec) => (
-                            <option key={sec} value={sec}>
-                              {sec}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-
-                  <button
-                    onClick={handleAdd}
-                    className="w-full py-6 bg-hydro text-white font-black rounded-3xl shadow-2xl shadow-hydro/30 active:scale-95 transition-all mt-4 uppercase tracking-[0.25em] text-xs"
-                  >
-                    Enregistrer le Collaborateur
-                  </button>
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* MODAL: EDIT WORKER */}
-      <AnimatePresence>
-        {editingWorker && (
-          <motion.div
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            className="fixed inset-0 z-50 overflow-y-auto bg-black/60 pt-20"
-          >
-            <div className="min-h-full">
-              <div className="sticky top-0 p-4 flex justify-end">
-                <button
-                  onClick={() => setEditingWorker(null)}
-                  className="w-12 h-12 bg-white/20 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black shadow-lg"
-                >
-                  ‚úï
-                </button>
-              </div>
-              <div className="p-6 space-y-6 bg-white rounded-t-[2.5rem] shadow-2xl max-w-2xl mx-auto font-sans">
-                <div className="flex items-center gap-3 px-2">
-                  <div className="p-3 bg-amber-100 text-amber-700 rounded-2xl">
-                    <Edit className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h3 className="text-xl font-black text-gray-900 tracking-tighter uppercase leading-none">
-                      Modifier la Fiche RH
-                    </h3>
-                    <p className="text-[9px] text-amber-600 uppercase font-extrabold mt-1 tracking-wider animate-pulse">
-                      Mise √† jour d'identit√© & d'affectation : {editingWorker.prenom} {editingWorker.nom}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="space-y-6">
-                  <div className="bg-gray-50/50 p-6 rounded-[2rem] border border-gray-100 space-y-5">
-                    <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">
-                      Identit√© Individuelle
-                    </p>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-1">
-                        <label className="text-[9px] font-black text-slate-400 uppercase ml-1">Pr√©nom</label>
-                        <input
-                          placeholder="Pr√©nom"
-                          className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 text-sm font-bold shadow-sm text-slate-909"
-                          value={editingWorker.prenom}
-                          onChange={(e) =>
-                            setEditingWorker({ ...editingWorker, prenom: e.target.value })
-                          }
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-[9px] font-black text-slate-400 uppercase ml-1">NOM</label>
-                        <input
-                          placeholder="NOM"
-                          className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 text-sm font-bold uppercase shadow-sm text-slate-909"
-                          value={editingWorker.nom}
-                          onChange={(e) =>
-                            setEditingWorker({ ...editingWorker, nom: e.target.value })
-                          }
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="space-y-5">
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-black text-gray-400 uppercase ml-1 block">
-                        Fonction Hi√©rarchique de l'Arbre
-                      </label>
-                      <select
-                        className="w-full bg-gray-50 border border-transparent rounded-2xl px-5 py-5 text-sm font-black text-slate-800 uppercase"
-                        value={editingWorker.categoryId || ""}
-                        onChange={(e) => {
-                          const catId = e.target.value;
-                          const selected = categories.find(c => c.id === catId);
-                          setEditingWorker({
-                            ...editingWorker,
-                            categoryId: catId,
-                            poste: selected ? selected.name : editingWorker.poste,
-                          });
-                        }}
-                      >
-                        <option value="">-- S√©lectionner une Fonction --</option>
-                        {siteCategories.map((cat) => (
-                          <option key={cat.id} value={cat.id}>
-                            {cat.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-black text-gray-400 uppercase ml-1">
-                        Intitul√© Pr√©cis du Poste
-                      </label>
-                      <input
-                        placeholder="Poste"
-                        className="w-full bg-gray-50 border border-transparent rounded-2xl px-5 py-5 text-sm font-black text-gray-808"
-                        value={editingWorker.poste}
-                        onChange={(e) =>
-                          setEditingWorker({ ...editingWorker, poste: e.target.value })
-                        }
-                      />
-                    </div>
-                    
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-1">
-                        <label className="text-[10px] font-black text-gray-400 uppercase ml-1 block">
-                          Matricule Interne
-                        </label>
-                        <input
-                          placeholder="HM-XXX"
-                          className="w-full bg-gray-50 border border-transparent rounded-2xl px-5 py-5 text-sm font-black text-gray-808"
-                          value={editingWorker.matricule}
-                          onChange={(e) =>
-                            setEditingWorker({
-                              ...editingWorker,
-                              matricule: e.target.value,
-                            })
-                          }
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <label className="text-[10px] font-black text-gray-400 uppercase ml-1 block">
-                          Secteur Actuel
-                        </label>
-                        <select
-                          className="w-full bg-gray-50 border border-transparent rounded-2xl px-5 py-5 text-sm font-black text-slate-800 uppercase"
-                          value={editingWorker.secteur || ""}
-                          onChange={(e) =>
-                            setEditingWorker({
-                              ...editingWorker,
-                              secteur: e.target.value,
-                            })
-                          }
-                        >
-                          {db.getSiteConfig(editingWorker.site || filterSite).secteurs.map((sec) => (
-                            <option key={sec} value={sec}>
-                              {sec}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-
-                    {/* Active or Inactive Toggle */}
-                    <div className="flex items-center justify-between p-4 bg-slate-50 border border-slate-100 rounded-2xl mt-4">
-                      <div>
-                        <p className="text-xs font-black text-slate-900 uppercase">Statut OP√âRA RH</p>
-                        <p className="text-[9px] text-slate-400 font-bold uppercase mt-0.5">Suspendre temporairement l'activit√©</p>
-                      </div>
-                      <button
-                        onClick={() => setEditingWorker({ ...editingWorker, actif: !editingWorker.actif })}
-                        className={`px-5 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all border ${
-                          editingWorker.actif
-                            ? "bg-emerald-50 border-emerald-200 text-emerald-800 shadow-sm"
-                            : "bg-rose-50 border-rose-200 text-rose-800"
-                        }`}
-                      >
-                        {editingWorker.actif ? "‚úî ACTIF / SALARI√â PR√âSENT" : "‚ùå INACTIF / RETIR√â"}
-                      </button>
-                    </div>
-                  </div>
-
-                  <button
-                    onClick={handleUpdate}
-                    className="w-full py-5 bg-amber-600 hover:bg-amber-700 text-white font-black rounded-3xl shadow-2xl shadow-amber-600/35 active:scale-95 transition-all mt-4 uppercase tracking-[0.25em] text-xs"
-                  >
-                    Enregistrer les Modifications
-                  </button>
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* MODAL: NEW / EDIT HIERARCHY FUNCTION */}
-      <AnimatePresence>
-        {newCategoryModalOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in"
-          >
-            <div className="bg-white rounded-3xl border border-slate-100 p-6 w-full max-w-md space-y-4 shadow-2xl relative font-sans">
-              <button
-                onClick={() => setNewCategoryModalOpen(false)}
-                className="absolute right-4 top-4 text-slate-400 hover:text-slate-900 font-black"
-              >
-                ‚úï
-              </button>
-              <div>
-                <h3 className="text-sm font-black text-slate-950 uppercase tracking-wider">
-                  {editingCategory ? "Modifier l'intitul√© HSE" : "Nouvelle qualification / fonction"}
-                </h3>
-                <p className="text-[9px] text-slate-400 font-bold uppercase tracking-widest mt-1">
-                  {addingCategoryParentId 
-                    ? `Sous-fonction rattach√©e √† : ${categories.find(c => c.id === addingCategoryParentId)?.name}`
-                    : "Insertion d'un p√¥le de commandement √† la racine"
-                  }
-                </p>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[10px] font-black text-slate-400 uppercase">Intitul√© de la fonction (Darija / Fr)</label>
-                <input
-                  type="text"
-                  placeholder="Ex: Secr√©taire de chantier, Mineur..."
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-black uppercase text-slate-900"
-                  value={newCategoryName}
-                  onChange={(e) => setNewCategoryName(e.target.value)}
-                />
-              </div>
-
-              <button
-                onClick={handleAddCategory}
-                className="w-full py-3 bg-hydro text-white font-black rounded-2xl text-[10px] uppercase tracking-widest hover:bg-slate-900 transition-colors shadow-md"
-              >
-                Valider et enregistrer
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* MODAL: DELETE CATEGORY CONFIRMATION */}
-      <AnimatePresence>
-        {categoryToDelete && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in"
-          >
-            <div className="bg-white rounded-3xl border border-slate-200 p-6 w-full max-w-md space-y-4 shadow-2xl font-sans text-center">
-              <span className="text-3xl">‚ö†Ô∏è</span>
-              <h3 className="text-sm font-black text-slate-950 uppercase tracking-widest">
-                Retirer la Fonction Hi√©rarchique ?
-              </h3>
-              <p className="text-[10px] text-slate-500 font-medium uppercase leading-relaxed">
-                Vous vous appr√™tez √† supprimer la cat√©gorie <strong className="text-rose-600">"{categoryToDelete.name}"</strong>.<br />
-                Les sous-branches et personnels rattach√©s seront pr√©serv√©s et redirig√©s automatiquement vers le niveau sup√©rieur.
-              </p>
-
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setCategoryToDelete(null)}
-                  className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black rounded-2xl text-[10px] uppercase tracking-wider"
-                >
-                  Annuler
-                </button>
-                <button
-                  onClick={handleDeleteCategory}
-                  className="flex-1 py-3 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-2xl text-[10px] uppercase tracking-wider shadow-sm"
-                >
-                  Confirmer et R√©affecter
-                </button>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* MODAL: RE-ASSIGN / MOVE WORKER */}
-      <AnimatePresence>
-        {workerToMove && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in"
-          >
-            <div className="bg-white rounded-3xl border border-slate-100 p-6 w-full max-w-md space-y-4 shadow-2xl relative font-sans">
-              <button
-                onClick={() => setWorkerToMove(null)}
-                className="absolute right-4 top-4 text-slate-400 hover:text-slate-900 font-bold"
-              >
-                ‚úï
-              </button>
-              <div>
-                <h3 className="text-sm font-black text-slate-950 uppercase tracking-wider">
-                  Mutation de Collaborateur
-                </h3>
-                <p className="text-[9px] text-teal-600 font-bold uppercase tracking-widest mt-1">
-                  AFFECTER UN NOUVEAU R√îLE : {workerToMove.prenom} {workerToMove.nom}
-                </p>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[10px] font-black text-slate-400 uppercase">Choisir la nouvelle fonction d'Arbre</label>
-                <select
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-black uppercase text-slate-900"
-                  value={workerToMove.categoryId || ""}
-                  onChange={(e) => handleMoveWorker(workerToMove.id, e.target.value || null)}
-                >
-                  <option value="">-- Sans Fonction D√©finie --</option>
-                  {siteCategories.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
-                <p className="text-[8px] text-slate-400 font-black uppercase mt-1">
-                  * Note: Cette modification mettra √† jour sa position hi√©rarchique au sein de l'organigramme et son intitul√© par d√©faut.
-                </p>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* MODAL: 360¬∞ HSE DOSSIER CARD */}
-      <AnimatePresence>
-        {selectedWorkerDossier && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
-          >
-            <div className="bg-white rounded-[2.5rem] shadow-2xl border border-slate-100 w-full max-w-4xl max-h-[90vh] overflow-y-auto relative p-6 md:p-8 space-y-6">
-              
-              {/* Close button */}
-              <button
-                onClick={() => setSelectedWorkerDossier(null)}
-                className="absolute right-6 top-6 w-10 h-10 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-full flex items-center justify-center font-black transition-all shadow-sm z-10"
-              >
-                ‚úï
-              </button>
-
-              {/* Header profile info */}
-              <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 pb-6 border-b border-slate-100">
-                <div className="flex items-center gap-5 font-sans">
-                  <div className="w-16 h-16 bg-slate-950 text-hydro rounded-3xl flex items-center justify-center text-xl font-black shadow-xl shrink-0">
-                    {selectedWorkerDossier.prenom[0]}
-                    {selectedWorkerDossier.nom[0]}
-                  </div>
-                  <div>
-                    <h3 className="text-2xl font-black text-slate-900 tracking-tight uppercase leading-none">
-                      {selectedWorkerDossier.prenom} {selectedWorkerDossier.nom}
-                    </h3>
-                    
-                    {/* Arabic display for Rule 4 */}
-                    <div dir="rtl" className="text-right mt-1">
-                      <p className="text-xs font-bold text-slate-400 font-mono">
-                        ŸÖŸÑŸÅ ÿßŸÑÿ≥ŸÑÿßŸÖÿ© ŸàÿßŸÑÿµÿ≠ÿ© ÿßŸÑŸÖŸáŸÜŸäÿ© - EXCELLENCE
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2 flex-wrap mt-2">
-                      <span className="text-[10px] font-black bg-slate-150 text-slate-700 px-3 py-1 rounded-full uppercase tracking-wider">
-                        {selectedWorkerDossier.poste}
-                      </span>
-                      <span className="text-[10px] font-black bg-orange-50 text-orange-600 border border-orange-100 px-3 py-1 rounded-full uppercase tracking-wider">
-                        Site: {selectedWorkerDossier.site}
-                      </span>
-                      <span className="text-[10px] font-mono font-black text-slate-400 tracking-wider">
-                        Matricule: {selectedWorkerDossier.matricule || "-----"}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Score Big badge */}
-                <div className="text-left md:text-right bg-slate-50/80 p-5 rounded-3xl border border-slate-100 shrink-0 select-none font-sans">
-                  <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Score S√©curit√© Actuel</p>
-                  <p className="text-4xl font-black text-slate-950 tracking-tighter pt-1.5 flex items-baseline gap-1 md:justify-end">
-                    {(selectedWorkerDossier.points || 0) > 0 ? `+${selectedWorkerDossier.points}` : selectedWorkerDossier.points || 0}
-                    <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Points</span>
-                  </p>
-                </div>
-              </div>
-
-              {/* Tabs layout inside the dossier */}
-              <div className="flex border-b border-slate-150 gap-2 overflow-x-auto pb-1 scrollbar-hide font-sans">
-                <button
-                  onClick={() => setDossierTab("points")}
-                  className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest border transition-all ${dossierTab === "points" ? "bg-slate-950 text-white border-slate-950" : "bg-white text-slate-400 border-transparent hover:bg-slate-50"}`}
-                >
-                  üéØ Solde & Audit Points
-                </button>
-                <button
-                  onClick={() => setDossierTab("disciplinaire")}
-                  className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest border transition-all relative ${dossierTab === "disciplinaire" ? "bg-slate-950 text-white border-slate-950" : "bg-white text-slate-400 border-transparent hover:bg-slate-50"}`}
-                >
-                  ‚ö†Ô∏è Discipline ({getDisciplinaryWarningsForWorker(selectedWorkerDossier).length})
-                </button>
-                <button
-                  onClick={() => setDossierTab("habilitations")}
-                  className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest border transition-all ${dossierTab === "habilitations" ? "bg-slate-950 text-white border-slate-950" : "bg-white text-slate-400 border-transparent hover:bg-slate-50"}`}
-                >
-                  üìú Certificats & EPIs
-                </button>
-              </div>
-
-              {/* TAB 1: POINTS & LOGS + FORM */}
-              {dossierTab === "points" && (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 font-sans">
-                  
-                  {/* Left Column: Exposing interactive point adjustment right here */}
-                  <div className="lg:col-span-5 bg-orange-50/40 p-6 rounded-[2rem] border border-orange-100/50 space-y-4">
-                    <h4 className="text-xs font-black text-orange-950 uppercase tracking-wider pl-2 border-l-2 border-orange-500 mb-2">
-                      Saisie Directe d'Action / Evaluation
-                    </h4>
-                    
-                    <p className="text-[10px] font-semibold text-orange-905">
-                     Attribuer ou d√©duire de fa√ßon durable des points de s√©curit√© sur le profil du collaborateur.
-                    </p>
-
-                    <div className="space-y-3">
-                      <label className="text-[9px] font-black text-slate-400 uppercase block pl-1">Bar√®me R-ROU7 D S-SEKURIT√â</label>
-                      <div className="grid grid-cols-4 gap-2">
-                        <button
-                          onClick={() => setPointsAdjust(1)}
-                          className={`py-3.5 rounded-xl text-center text-xs font-black transition-all border ${pointsAdjust === 1 ? "bg-emerald-600 text-white border-emerald-600 shadow-sm" : "bg-white text-emerald-800 border-slate-200"}`}
-                        >
-                          +1
-                        </button>
-                        <button
-                          onClick={() => setPointsAdjust(2)}
-                          className={`py-3.5 rounded-xl text-center text-xs font-black transition-all border ${pointsAdjust === 2 ? "bg-emerald-800 text-white border-emerald-800 shadow-sm" : "bg-white text-emerald-900 border-slate-200"}`}
-                        >
-                          +2
-                        </button>
-                        <button
-                          onClick={() => setPointsAdjust(-1)}
-                          className={`py-3.5 rounded-xl text-center text-xs font-black transition-all border ${pointsAdjust === -1 ? "bg-rose-500 text-white border-rose-500 shadow-sm" : "bg-white text-rose-800 border-slate-200"}`}
-                        >
-                          -1
-                        </button>
-                        <button
-                          onClick={() => setPointsAdjust(-2)}
-                          className={`py-3.5 rounded-xl text-center text-xs font-black transition-all border ${pointsAdjust === -2 ? "bg-red-700 text-white border-red-700 shadow-sm" : "bg-white text-rose-950 border-slate-200"}`}
-                        >
-                          -2
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[9px] font-black text-slate-400 uppercase block pl-1">Explication & Contexte</label>
-                      <textarea
-                        rows={3}
-                        placeholder="Faits pr√©cis..."
-                        className="w-full bg-white border border-slate-200 rounded-2xl p-4 text-[11px] font-semibold text-slate-900 placeholder:text-slate-350 focus:border-slate-300 focus:ring-0"
-                        value={pointsExplanation}
-                        onChange={(e) => setPointsExplanation(e.target.value)}
-                      />
-                    </div>
-
-                    <button
-                      onClick={handleAdjustPoints}
-                      className="w-full py-4 bg-orange-600 hover:bg-orange-700 text-white text-[10px] font-black uppercase tracking-widest rounded-2xl transition-all shadow-md shadow-orange-600/20 active:scale-95"
-                    >
-                      Enregistrer la d√©cision HSE
-                    </button>
-                  </div>
-
-                  {/* Right Column: Logging history */}
-                  <div className="lg:col-span-7 space-y-4">
-                    <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider pl-2 border-l-2 border-slate-900">
-                      Historique des Pointages S√©curit√©
-                    </h4>
-
-                    {(!selectedWorkerDossier.pointsExplanations || selectedWorkerDossier.pointsExplanations.length === 0) ? (
-                      <p className="text-[11px] font-semibold text-slate-400 bg-slate-50 p-5 rounded-2xl border border-slate-100">
-                        Aucun pointage logged dans l'historique s√©curit√©.
-                      </p>
-                    ) : (
-                      <div className="space-y-2.5 max-h-[350px] overflow-y-auto pr-1">
-                        {selectedWorkerDossier.pointsExplanations.map((exp, idx) => {
-                          const isPos = exp.point > 0;
-                          const isNeg = exp.point < 0;
-                          return (
-                            <div key={idx} className={`p-4 rounded-2xl border flex justify-between gap-4 items-start ${isPos ? "bg-emerald-50/10 border-emerald-100" : isNeg ? "bg-rose-50/35 border-rose-100" : "bg-slate-50 border-slate-100"}`}>
-                              <div className="space-y-1.5">
-                                <p className="text-[11px] font-bold text-slate-800 leading-tight">
-                                  {exp.explanation}
-                                </p>
-                                <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">
-                                  Auditeur: {exp.auditeur || "Contr√¥le HSE"} ‚Ä¢ {exp.date ? new Date(exp.date).toLocaleDateString() : ""}
-                                </p>
-                              </div>
-                              <span className={`text-[10px] shrink-0 font-black px-2.5 py-1 rounded-lg border ${isPos ? "bg-emerald-100 border-emerald-200 text-emerald-800" : isNeg ? "bg-rose-100 border-rose-200 text-rose-800" : "bg-slate-100 border-slate-200 text-slate-600"}`}>
-                                {exp.point > 0 ? `+${exp.point}` : exp.point} pts
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 2: DISCIPLINARY / WARNING DETAILS */}
-              {dossierTab === "disciplinaire" && (
-                <div className="space-y-4 font-sans">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider pl-2 border-l-2 border-slate-900">
-                      Rappels √† l'Ordre enregistr√©s pour {selectedWorkerDossier.nom}
-                    </h4>
-                  </div>
-
-                  {getDisciplinaryWarningsForWorker(selectedWorkerDossier).length === 0 ? (
-                    <div className="p-8 text-center bg-emerald-50/40 border border-emerald-100 rounded-[2rem] space-y-2">
-                      <span className="text-3xl">üü¢</span>
-                      <p className="text-sm font-black text-emerald-950 uppercase tracking-tight">
-                        Dossier Exemplaire / Z√©ro Sanction
-                      </p>
-                      <p className="text-[10px] text-emerald-700 font-bold uppercase">
-                        Aucun manquement ou rappel √† l'ordre formel signal√© dans l'application. Excellent esprit de s√©curit√© !
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {getDisciplinaryWarningsForWorker(selectedWorkerDossier).map((av) => (
-                        <div key={av.id} className="p-5 bg-white border border-gray-150 rounded-2xl shadow-sm hover:border-red-200 transition-all flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                          <div className="space-y-1">
-                            <span className="text-[8px] font-black bg-rose-50 text-rose-600 border border-rose-100 px-3 py-1 rounded-full uppercase tracking-widest">
-                              {av.sanction}
-                            </span>
-                            <h5 className="text-[11px] font-black text-slate-800 pt-1">
-                              Infraction: {av.manquement}
-                            </h5>
-                            <p className="text-[9px] text-slate-400 font-bold uppercase">
-                              Date du manquement : {av.date} ‚Ä¢ Site : {av.site}
-                            </p>
-                          </div>
-                          {av.planAction && (
-                            <span className="text-[8px] font-black bg-slate-900 text-orange-400 border border-slate-700 px-2.5 py-1 rounded-lg uppercase tracking-wider">
-                              Assujetti √† un CAPA d'intervention
-                            </span>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* TAB 3: HABILITATIONS & EPIS */}
-              {dossierTab === "habilitations" && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 font-sans">
-                  {/* Mine Habilitations list */}
-                  <div className="bg-slate-50/50 p-6 rounded-[2rem] border border-slate-100 space-y-4">
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2 border-l-2 border-orange-500">
-                      Habilitations Sp√©cifiques d'Exploitation
-                    </p>
-
-                    <div className="space-y-2.5 font-sans">
-                      {/* 1. √âlectricit√© */}
-                      <div className="bg-white p-3.5 rounded-xl border border-slate-150 flex justify-between items-center">
-                        <div>
-                          <p className="text-[11px] font-black text-slate-800 uppercase">Habilitation √âlectrique (B1/B2/H1)</p>
-                          <p className="text-[9px] text-slate-400 font-bold mt-0.5">D√©livr√©: 18/02/2025 ‚Ä¢ Expire: 18/02/2027</p>
-                        </div>
-                        <span className="text-[8px] font-black bg-emerald-50 text-emerald-700 border border-emerald-100 px-2 py-1 rounded-full uppercase">Valide</span>
-                      </div>
-                      {/* 2. Travail en Hauteur */}
-                      <div className="bg-white p-3.5 rounded-xl border border-slate-150 flex justify-between items-center">
-                        <div>
-                          <p className="text-[11px] font-black text-slate-800 uppercase">Travail en Hauteur & √âchafaudage</p>
-                          <p className="text-[9px] text-slate-400 font-bold mt-0.5">Contr√¥le p√©riodique annuel requis</p>
-                        </div>
-                        <span className="text-[8px] font-black bg-emerald-50 text-emerald-700 border border-emerald-100 px-2 py-1 rounded-full uppercase">Valide</span>
-                      </div>
-                      {/* 3. Conduite d'engins */}
-                      <div className="bg-white p-3.5 rounded-xl border border-slate-150 flex justify-between items-center">
-                        <div>
-                          <p className="text-[11px] font-black text-slate-800 uppercase">Conduite d'Engins de Galeries (CACES)</p>
-                          <p className="text-[9px] text-slate-400 font-bold mt-0.5">Expire sous peu : 01/12/2026</p>
-                        </div>
-                        <span className="text-[8px] font-black bg-amber-50 text-amber-600 border border-amber-100 px-2 py-1 rounded-full uppercase">A renouveler</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* PPE Allocation status */}
-                  <div className="bg-slate-50/50 p-6 rounded-[2rem] border border-slate-100 space-y-4">
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2 border-l-2 border-orange-500">
-                      Dotation √âquipements de Protection (EPI)
-                    </p>
-
-                    <table className="w-full text-left text-xs bg-white rounded-xl overflow-hidden border border-slate-150">
-                      <thead>
-                        <tr className="bg-slate-50 text-[9px] font-black text-slate-400 uppercase tracking-wider border-b border-slate-150">
-                          <th className="p-3">Type √âquipement</th>
-                          <th className="p-3">Derni√®re dotation</th>
-                          <th className="p-3">Etat d'usure</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr className="border-b border-slate-100 font-semibold text-slate-800">
-                          <td className="p-3">Casque avec Jugulaire</td>
-                          <td className="p-3">01/03/2025</td>
-                          <td className="p-3 text-emerald-700 font-black text-[9px]">BON</td>
-                        </tr>
-                        <tr className="border-b border-slate-100 font-semibold text-slate-800">
-                          <td className="p-3">Bottes GoreTex √† embout mine</td>
-                          <td className="p-3">15/01/2026</td>
-                          <td className="p-3 text-emerald-700 font-black text-[9px]">BON</td>
-                        </tr>
-                        <tr className="border-b border-slate-100 font-semibold text-slate-800">
-                          <td className="p-3">Masque raccordable auto-sauveteur</td>
-                          <td className="p-3">10/06/2024</td>
-                          <td className="p-3 text-amber-600 font-black text-[9px]">√Ä V√âRIFIER</td>
-                        </tr>
-                        <tr className="font-semibold text-slate-800">
-                          <td className="p-3">Lunettes fum√©es anti-projectiles</td>
-                          <td className="p-3">12/03/2026</td>
-                          <td className="p-3 text-emerald-700 font-black text-[9px]">NEUF</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Dialogue de confirmation de suppression de collaborateur custom (Rule 4 Autentic Darija RTL & CSS styling) */}
-      <AnimatePresence>
-        {confirmDeleteWorker && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
-          >
-            <motion.div
-              initial={{ scale: 0.95, y: 15 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.95, y: 15 }}
-              className="bg-white rounded-[2rem] border border-slate-100 max-w-md w-full p-6 shadow-2xl overflow-hidden relative text-center"
-            >
-              <div className="absolute top-0 left-0 right-0 h-2 bg-red-500" />
-              <div className="flex flex-col items-center gap-4">
-                <div className="p-4 bg-red-50 rounded-2xl text-red-600">
-                  <Trash2 className="w-8 h-8 shrink-0" />
-                </div>
-
-                <div className="space-y-2">
-                  <h3 className="text-base font-black text-slate-900 uppercase tracking-tight">
-                    Suppression D√©finitive
-                  </h3>
-                  <p className="text-xs text-slate-500 font-medium leading-relaxed">
-                    √ätes-vous s√ªr de vouloir supprimer d√©finitivement le collaborateur <strong className="font-extrabold text-slate-900">{confirmDeleteWorker.prenom} {confirmDeleteWorker.nom}</strong> de l'effectif Excellence ({confirmDeleteWorker.site}) ?
-                  </p>
-                  <p className="text-[10px] text-red-600 font-extrabold uppercase leading-none bg-red-50 py-2.5 rounded-xl border border-red-100 mt-2">
-                    ‚ö†Ô∏è Cette op√©ration supprimera l'historique associ√© et est irr√©versible.
-                  </p>
-                </div>
-
-                {/* Moroccan Darija Section Rule 4 & 5 */}
-                <div
-                  className="w-full bg-slate-50 p-4 rounded-2xl text-right dir-rtl space-y-1 border border-slate-100"
-                  style={{ direction: "rtl" }}
-                >
-                  <span className="text-[9px] font-black uppercase text-slate-400 tracking-wider block">
-                    ÿ™ÿ±ÿ¨ŸÖÿ© ÿßŸÑÿ≥ŸÑÿßŸÖÿ© (ÿßŸÑÿØÿßÿ±ÿ¨ÿ© ÿßŸÑŸÖÿ∫ÿ±ÿ®Ÿäÿ© ŸÑŸÑŸÖŸÜÿßÿ¨ŸÖ)
-                  </span>
-                  <p className="text-[12px] font-bold text-slate-800 leading-normal">
-                    ŸáŸÑ ÿ£ŸÜÿ™ ŸÖÿ™ÿ£ŸÉÿØ ŸÖŸÜ ÿ±ÿ∫ÿ®ÿ™ŸÉ ŸÅŸä ÿ≠ÿ∞ŸÅ ŸáÿßÿØ ÿßŸÑÿπÿßŸÖŸÑ ŸÜŸáÿßÿ¶Ÿäÿß ŸÖŸÜ ŸÑŸàÿßÿ¶ÿ≠ EXCELLENCEÿü ŸáÿßÿØ ÿßŸÑÿπŸÖŸÑŸäÿ© ÿ∫ÿßÿ™ŸÖÿ≥ÿ≠ ŸÉÿßÿπ ŸÜŸÇÿßÿ∑ ÿßŸÑÿ≥ŸÑÿßŸÖÿ© ŸàÿßŸÑÿ≥ÿ¨ŸÑ ÿØŸäÿßŸÑŸà ÿ®ÿµŸÅÿ© ŸÜŸáÿßÿ¶Ÿäÿ©.
-                  </p>
-                </div>
-
-                <div className="flex gap-3 w-full pt-2">
-                  <button
-                    onClick={() => setConfirmDeleteWorker(null)}
-                    className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-[10px] font-extrabold uppercase tracking-widest cursor-pointer transition-all"
-                  >
-                    Annuler
-                  </button>
-                  <button
-                    onClick={() => executeDeleteWorker(confirmDeleteWorker)}
-                    className="flex-1 py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl text-[10px] font-extrabold uppercase tracking-widest cursor-pointer transition-all shadow-md shadow-red-200"
-                  >
-                    Supprimer
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-// --- MODULE 6: ADVANCED HSE DASHBOARD ---
-function DashboardView() {
-  const [filterSite, setFilterSite] = useState<string>("TOUS");
-  const [periode, setPeriode] = useState(new Date().toISOString().slice(0, 7));
-  const [heuresSaisies, setHeuresSaisies] = useState(10000);
-  const [joursPerdus, setJoursPerdus] = useState(0);
-
-  const allEvents = db.getEvenements();
-  const allAverts = db.getAvertissements();
-  const allSensib = db.getSensibilisations();
-
-  const filteredEvents =
-    filterSite === "TOUS"
-      ? allEvents
-      : allEvents.filter((e) => e.site === filterSite);
-  const filteredAverts =
-    filterSite === "TOUS"
-      ? allAverts
-      : allAverts.filter((e) => e.site === filterSite);
-  const filteredSensib =
-    filterSite === "TOUS"
-      ? allSensib
-      : allSensib.filter((e) => e.site === filterSite);
-
-  const quasiAccidents = filteredEvents.filter(
-    (e) => e.type === "QUASI ACCIDENT",
-  ).length;
-  const incidents = filteredEvents.filter((e) => e.type === "INCIDENT").length;
-  const accidents = filteredEvents.filter((e) => e.type === "ACCIDENT").length;
-
-  const tf =
-    heuresSaisies > 0
-      ? ((accidents * 1000000) / heuresSaisies).toFixed(2)
-      : "0.00";
-  const tg =
-    heuresSaisies > 0
-      ? ((joursPerdus * 1000) / heuresSaisies).toFixed(2)
-      : "0.00";
-
-  const chartData = SITES.map((s) => ({
-    name: s,
-    count: allEvents.filter((e) => e.site === s).length,
-  }));
-
-  const handleGenerateReport = () => {
-    const stats: StatsHeures[] = [
-      {
-        id: crypto.randomUUID(),
-        site: filterSite === "TOUS" ? "SMI" : (filterSite as Site),
-        periode: periode,
-        heures: heuresSaisies,
-        joursPerdus: joursPerdus,
-      },
-    ];
-
-    generateSafetyHighlightsPDF(
-      filterSite as any,
-      periode,
-      stats,
-      filteredEvents,
-      filteredAverts,
-      filteredSensib,
-    );
-  };
-
-  return (
-    <div className="p-6 space-y-8 bg-slate-50 pb-24 min-h-screen">
-      <div 
-        className="p-6 rounded-[2rem] border border-[#D4AF37]/40 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300 relative overflow-hidden shadow-md text-slate-900"
-        style={{
-          backgroundImage: `url(${bannerExcellence})`,
-          backgroundSize: "cover",
-          backgroundPosition: "left center",
-        }}
-      >
-        <div className="flex items-center gap-3.5 relative z-10">
-          <div className="p-3 rounded-2xl bg-black/30 border border-[#D4AF37]/60 text-[#D4AF37] shadow-sm backdrop-blur-md">
-            <BarChart3 className="w-6 h-6 font-bold" />
-          </div>
-          <div>
-            <h2 className="text-xl font-black text-white uppercase tracking-wider [text-shadow:_0_2px_8px_rgba(0,0,0,0.85)]">
-              Pilotage Strat√©gique HSE
-            </h2>
-            <p className="text-[11px] font-bold uppercase tracking-widest text-amber-200/90 [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
-              Tableau de bord ex√©cutif & m√©triques d'Excellence
-            </p>
-          </div>
-        </div>
-        <select
-          value={filterSite}
-          onChange={(e) => setFilterSite(e.target.value)}
-          className="bg-white/90 backdrop-blur-md border border-[#D4AF37]/40 text-slate-900 rounded-xl text-[10px] font-black uppercase px-5 py-2.5 shadow-sm outline-none cursor-pointer relative z-10"
-        >
-          <option value="TOUS">VUE GLOBALE</option>
-          {SITES.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="grid grid-cols-2 gap-4">
-        <StatCard
-          label="Taux de Fr√©quence"
-          value={tf}
-          trend={parseFloat(tf) > 1 ? "up" : "down"}
-          unit="TF"
-        />
-        <StatCard
-          label="Taux de Gravit√©"
-          value={tg}
-          trend={parseFloat(tg) > 0.1 ? "up" : "down"}
-          unit="TG"
-        />
-      </div>
-
-      <div className="bg-gray-900 rounded-[2.5rem] p-8 text-white space-y-6 shadow-2xl relative overflow-hidden">
-        <div className="relative z-10 flex flex-col items-center">
-          <h3 className="text-[11px] font-black text-hydro uppercase tracking-[0.25em] mb-12">
-            Pyramide de Bird (Site: {filterSite})
-          </h3>
-
-          <div className="relative w-full max-w-[220px] flex flex-col items-center">
-            <div className="w-[50px] h-12 bg-red-600 rounded-t-2xl flex items-center justify-center text-white font-black shadow-[0_10px_30px_rgba(220,38,38,0.3)] mb-[4px] relative active:scale-110 transition-transform cursor-pointer">
-              {accidents}
-              <div className="absolute left-[120%] text-[8px] font-black text-red-400 uppercase whitespace-nowrap">
-                Fatals / Graves
-              </div>
-            </div>
-
-            <div className="w-[100px] h-14 bg-orange-500 flex items-center justify-center text-white font-black shadow-[0_10px_30px_rgba(249,115,22,0.3)] mb-[4px] relative active:scale-110 transition-transform cursor-pointer">
-              {incidents}
-              <div className="absolute right-[120%] text-[8px] font-black text-orange-400 uppercase whitespace-nowrap">
-                Incidents Mat√©riels
-              </div>
-            </div>
-
-            <div className="w-[150px] h-16 bg-yellow-400 flex items-center justify-center text-gray-900 font-black shadow-[0_10px_30px_rgba(250,204,21,0.3)] mb-[4px] relative active:scale-110 transition-transform cursor-pointer">
-              {quasiAccidents}
-              <div className="absolute left-[110%] text-[8px] font-black text-yellow-300 uppercase whitespace-nowrap">
-                Presque Accidents
-              </div>
-            </div>
-
-            <div className="w-[200px] h-20 bg-emerald-500 rounded-b-2xl flex items-center justify-center text-white font-black shadow-[0_10px_30px_rgba(16,185,129,0.3)] relative active:scale-110 transition-transform cursor-pointer">
-              {filteredAverts.length}
-              <div className="absolute right-[110%] text-[8px] font-black text-emerald-400 uppercase whitespace-nowrap">
-                Manquements EPI / Comportementaux
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-12 flex items-start gap-4 p-4 bg-white/5 rounded-2xl border border-white/5 backdrop-blur-sm">
-            <Triangle className="w-5 h-5 text-hydro shrink-0" />
-            <p className="text-[10px] text-gray-400 font-medium leading-relaxed italic">
-              "En agissant sur la base (comportements), on √©radique
-              statistiquement le sommet (accidents graves)."
-            </p>
-          </div>
-        </div>
-        <div className="absolute top-0 right-0 p-8 text-white/5 pointer-events-none">
-          <Shield className="w-32 h-32" />
-        </div>
-      </div>
-
-      <div className="bg-white p-7 rounded-[2.5rem] shadow-sm border border-gray-100">
-        <div className="flex items-center justify-between mb-8">
-          <div className="flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-hydro"></div>
-            <h3 className="text-[11px] font-black text-gray-400 uppercase tracking-widest">
-              R√©partition des risques
-            </h3>
-          </div>
-          <TrendingUp className="w-4 h-4 text-gray-200" />
-        </div>
-
-        <div className="h-56 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData}>
-              <CartesianGrid
-                strokeDasharray="3 3"
-                vertical={false}
-                stroke="#f1f5f9"
-              />
-              <XAxis
-                dataKey="name"
-                fontSize={9}
-                stroke="#64748b"
-                axisLine={false}
-                tickLine={false}
-              />
-              <YAxis
-                fontSize={9}
-                stroke="#64748b"
-                axisLine={false}
-                tickLine={false}
-              />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: "#111827",
-                  border: "none",
-                  borderRadius: "16px",
-                  fontSize: "10px",
-                  color: "#fff",
-                  padding: "12px",
-                }}
-                cursor={{ fill: "#f8fafc", radius: 12 }}
-              />
-              <Bar dataKey="count" radius={[12, 12, 12, 12]} barSize={25}>
-                {chartData.map((entry, index) => (
-                  <Cell
-                    key={`cell-${index}`}
-                    fill={
-                      SITES[index % SITES.length] === filterSite
-                        ? "#105bd8"
-                        : "#e2e8f0"
-                    }
-                  />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-
-      <div className="bg-white p-7 rounded-[2.5rem] shadow-sm border border-emerald-100 space-y-6">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
-              <Activity className="w-4 h-4" />
-            </div>
-            <h3 className="text-[11px] font-black text-gray-900 uppercase tracking-widest">
-              Dashboard Environnemental (Prop 19)
-            </h3>
-          </div>
-          <span className="text-[10px] font-black text-emerald-500 bg-emerald-50 px-2.5 py-1 rounded-full uppercase">
-            ISO 14001
-          </span>
-        </div>
-
-        <div className="grid grid-cols-2 gap-4">
-          <div className="p-5 bg-slate-50 rounded-2xl space-y-1">
-            <p className="text-[8px] font-black text-gray-400 uppercase">
-              Consommation Eau
-            </p>
-            <p className="text-xl font-black text-blue-600 font-tech">
-              450 <span className="text-[10px]">m¬≥</span>
-            </p>
-          </div>
-          <div className="p-5 bg-slate-50 rounded-2xl space-y-1">
-            <p className="text-[8px] font-black text-gray-400 uppercase">
-              Gasoil Engins
-            </p>
-            <p className="text-xl font-black text-slate-900 font-tech">
-              12.5k <span className="text-[10px]">L</span>
-            </p>
-          </div>
-          <div className="p-5 bg-slate-50 rounded-2xl space-y-1">
-            <p className="text-[8px] font-black text-gray-400 uppercase">
-              Poussi√®res (TSP)
-            </p>
-            <p className="text-xl font-black text-orange-500 font-tech">
-              0.12 <span className="text-[10px]">mg/m¬≥</span>
-            </p>
-          </div>
-          <div className="p-5 bg-slate-50 rounded-2xl space-y-1">
-            <p className="text-[8px] font-black text-gray-400 uppercase">
-              D√©chets Tri√©s
-            </p>
-            <p className="text-xl font-black text-emerald-600 font-tech">
-              85 <span className="text-[10px]">%</span>
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div className="bg-white p-7 rounded-[2.5rem] shadow-sm border border-gray-100 space-y-6">
-        <p className="text-[11px] font-black text-gray-900 uppercase tracking-widest flex items-center gap-3">
-          <FileDown className="text-hydro" /> Reporting PDF Mensuel
-        </p>
-
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-1">
-            <p className="text-[9px] font-black text-gray-400 uppercase ml-1">
-              P√©riode
-            </p>
-            <input
-              type="month"
-              value={periode}
-              onChange={(e) => setPeriode(e.target.value)}
-              className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 text-xs font-black text-gray-800"
-            />
-          </div>
-          <div className="space-y-1">
-            <p className="text-[9px] font-black text-gray-400 uppercase ml-1">
-              H. Travaill√©es
-            </p>
-            <input
-              type="number"
-              value={heuresSaisies}
-              onChange={(e) => setHeuresSaisies(parseInt(e.target.value) || 0)}
-              className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 text-xs font-black text-gray-800"
-            />
-          </div>
-        </div>
-
-        <button
-          onClick={handleGenerateReport}
-          className="w-full py-5 bg-hydro text-white font-black rounded-3xl shadow-xl shadow-hydro/20 active:scale-95 transition-all text-xs uppercase tracking-[0.2em] flex items-center justify-center gap-3"
-        >
-          <FileText className="w-5 h-5" /> G√©n√©rer Rapport Complet
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function StatCard({
-  label,
-  value,
-  trend,
-  unit,
-}: {
-  label: string;
-  value: string;
-  trend: "up" | "down";
-  unit?: string;
-}) {
-  return (
-    <div className="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-2 relative overflow-hidden group">
-      <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] leading-none">
-        {label}
-      </p>
-      <div className="flex items-baseline gap-2">
-        <span className="text-3xl font-black text-slate-900 tracking-tighter font-tech leading-none">
-          {value}
-        </span>
-        {unit && (
-          <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">
-            {unit}
-          </span>
-        )}
-      </div>
-      <div
-        className={`flex items-center gap-1 text-[9px] font-black uppercase tracking-widest ${trend === "up" ? "text-emerald-500" : "text-mines"}`}
-      >
-        {trend === "up" ? (
-          <TrendingUp className="w-3 h-3" />
-        ) : (
-          <TrendingDown className="w-3 h-3" />
-        )}
-        {trend === "up" ? "+2.4%" : "-1.2%"}
-      </div>
-      <div className="absolute top-0 right-0 p-6 opacity-[0.03] group-hover:scale-125 transition-transform pointer-events-none">
-        <Activity className="w-16 h-16" />
-      </div>
-    </div>
-  );
-}
-
-// --- NEW HSE EXPERT MODULES ---
-
-function EmergencyBanner({ site }: { site: Site | "TOUS" }) {
-  const [alerts, setAlerts] = useState<EmergencyAlert[]>(
-    db.getEmergencyAlerts(),
-  );
-
-  useEffect(() => {
-    const check = () => setAlerts(db.getEmergencyAlerts());
-    const interval = setInterval(check, 3000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const activeAlerts = alerts.filter(
-    (a) => a.site === "TOUS" || a.site === site,
-  );
-
-  if (activeAlerts.length === 0) return null;
-
-  return (
-    <div className="space-y-2 mb-4">
-      {activeAlerts.map((alert) => (
-        <motion.div
-          key={alert.id}
-          initial={{ x: -20, opacity: 0 }}
-          animate={{ x: 0, opacity: 1 }}
-          className={`p-4 rounded-2xl border-2 flex items-center gap-4 shadow-lg ${
-            alert.niveau === "CRITIQUE"
-              ? "bg-red-600 border-red-500 text-white"
-              : alert.niveau === "URGENT"
-                ? "bg-orange-500 border-orange-400 text-white"
-                : "bg-hydro border-hydro text-white"
-          }`}
-        >
-          <div className="p-2 bg-white/20 rounded-xl">
-            <AlertTriangle className="w-5 h-5" />
-          </div>
-          <div className="flex-1">
-            <p className="text-[10px] font-black uppercase tracking-widest opacity-80">
-              {alert.niveau} ‚Ä¢ Site {alert.site}
-            </p>
-            <p className="text-xs font-bold leading-tight">{alert.message}</p>
-          </div>
-        </motion.div>
-      ))}
-    </div>
-  );
-}
-
-function VGPModule() {
-  const [showForm, setShowForm] = useState(false);
-  const [items, setItems] = useState<VehicleCheck[]>(db.getVehicleChecks());
-  const [search, setSearch] = useState("");
-  const [selectedEngine, setSelectedEngine] = useState<string>("TOUS");
-
-  const refresh = () => setItems(db.getVehicleChecks());
-
-  // Get a unique list of all checked engines
-  const uniqueEngines = Array.from(new Set(items.map((it) => it.vehiculeId.toUpperCase().trim()))).sort();
-
-  const filteredItems = items
-    .filter((it) => {
-      const matchesSearch = it.vehiculeId.toLowerCase().includes(search.toLowerCase()) || 
-                            it.inspecteur.toLowerCase().includes(search.toLowerCase());
-      const matchesEngine = selectedEngine === "TOUS" ? true : it.vehiculeId.toUpperCase().trim() === selectedEngine.toUpperCase().trim();
-      return matchesSearch && matchesEngine;
-    });
-
-  return (
-    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
-      <div className="flex items-center justify-between">
-        <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase leading-none">
-          Contr√¥les VGP (Mat√©riel)
-        </h2>
-        <button
-          onClick={() => setShowForm(true)}
-          className="w-14 h-14 bg-orange-600 text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all"
-        >
-          <Plus className="w-8 h-8" />
-        </button>
-      </div>
-
-      {/* Engine History Search Panel */}
-      <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-4">
-        <p className="text-[10px] font-black text-orange-600 uppercase tracking-widest pl-2 border-l-2 border-orange-500">
-          Recherche & Fiche Historique par Engin
-        </p>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div className="relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
-            <input
-              type="text"
-              placeholder="Chercher ID Engin ou Inspecteur..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-slate-50 border-transparent rounded-2xl pl-12 pr-5 py-5 text-[10px] font-black uppercase tracking-widest text-slate-900 placeholder:text-slate-300 focus:bg-white focus:border-slate-200 transition-all"
-            />
-          </div>
-
-          <div className="relative">
-            <select
-              value={selectedEngine}
-              onChange={(e) => setSelectedEngine(e.target.value)}
-              className="w-full bg-slate-50 border-transparent rounded-2xl px-5 py-5 text-[10px] font-black uppercase tracking-widest text-slate-900 shadow-sm"
-            >
-              <option value="TOUS">-- TOUT LE V√âHICULAIRE --</option>
-              {uniqueEngines.map((eng) => (
-                <option key={eng} value={eng}>
-                  HISTORIQUE COMPLET : {eng}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {selectedEngine !== "TOUS" && (
-          <div className="flex items-center justify-between p-4 bg-orange-50/50 border border-orange-100 rounded-2xl">
-            <p className="text-xs font-bold text-orange-950">
-              üìç Filtre actif : Historique complet pour l'engin <span className="font-extrabold text-orange-600">{selectedEngine}</span> ({filteredItems.length} inspections)
-            </p>
-            <button
-              onClick={() => setSelectedEngine("TOUS")}
-              className="text-[10px] font-black uppercase bg-white text-orange-600 px-3 py-1.5 rounded-xl border border-orange-200 hover:bg-orange-50 transition-all shadow-sm"
-            >
-              R√©initialiser
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div className="space-y-4">
-        <Pagination
-          items={filteredItems}
-          itemsPerPage={5}
-          renderItem={(item) => {
-            const nonCompliantCheckpoints = item.items.filter((it) => !it.conforme);
-            const isNonConforme = nonCompliantCheckpoints.length > 0;
-
-            return (
-              <div
-                key={item.id}
-                className={`p-6 bg-white border rounded-[2.5rem] shadow-sm space-y-4 hover:shadow-md transition-all relative overflow-hidden ${
-                  isNonConforme ? "border-rose-100 bg-white" : "border-slate-100 bg-white"
-                }`}
-              >
-                {isNonConforme && (
-                  <div className="absolute top-0 left-0 right-0 h-1 bg-red-600" />
-                )}
-
-                <div className="flex justify-between items-start gap-4">
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[8px] font-black bg-slate-900 text-orange-400 px-3 py-1 rounded-full uppercase tracking-widest">
-                        {item.site}
-                      </span>
-                      {isNonConforme ? (
-                        <span className="text-[9px] font-black bg-red-50 text-red-600 border border-red-100 px-2.5 py-1 rounded-full uppercase tracking-wider animate-pulse flex items-center gap-1">
-                          üö® NON CONFORME ‚Ä¢ CAPA Auto
-                        </span>
-                      ) : (
-                        <span className="text-[9px] font-black bg-emerald-50 text-emerald-700 border border-emerald-100 px-2.5 py-1 rounded-full uppercase tracking-wider flex items-center gap-1">
-                          ‚úî CONFORME
-                        </span>
-                      )}
-                    </div>
-                    
-                    <h4 className="text-xl font-black text-slate-900 tracking-tight">
-                      {item.vehiculeId.toUpperCase()}
-                    </h4>
-                    <p className="text-[10px] text-slate-400 font-bold uppercase">
-                      Inspect√© par {item.inspecteur} ‚Ä¢ {item.date}
-                    </p>
-                  </div>
-
-                  <div className="text-right shrink-0">
-                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-wider">
-                      Horam√®tre / KM
-                    </p>
-                    <p className="text-lg font-black text-slate-900 leading-none pt-1">
-                      {item.kilometrage} <span className="text-[8px] text-slate-400 uppercase">hrs/km</span>
-                    </p>
-                  </div>
-                </div>
-
-                {/* Checklist Summary */}
-                <div className="bg-slate-50/60 p-4 rounded-2xl border border-slate-100/50 space-y-2.5">
-                  <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Points de contr√¥le VGP :</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {item.items.map((it, idx) => (
-                      <span
-                        key={idx}
-                        className={`text-[9px] font-bold px-2.5 py-1 rounded-lg border flex items-center gap-1 ${
-                          it.conforme
-                            ? "bg-white border-emerald-100 text-emerald-800"
-                            : "bg-red-50 border-red-200 text-red-700 font-black"
-                        }`}
-                      >
-                        {it.conforme ? "‚úî" : "‚úò"} {it.label}
-                      </span>
-                    ))}
-                  </div>
-
-                  {isNonConforme && (
-                    <div className="pt-3 mt-3 border-t border-rose-100 space-y-1">
-                      <p className="text-[9px] font-black text-red-600 uppercase tracking-wider">
-                        D√©faillances √† traiter sous 3 jours :
-                      </p>
-                      <ul className="list-disc pl-4 text-xs font-semibold text-rose-950 space-y-0.5">
-                        {nonCompliantCheckpoints.map((nc, ncIdx) => (
-                          <li key={ncIdx}>{nc.label}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          }}
-        />
-      </div>
-
-      <AnimatePresence>
-        {showForm && (
-          <motion.div
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            className="fixed inset-0 z-50 bg-black/60 pt-20 overflow-y-auto"
-          >
-            <div className="min-h-full">
-              <div className="sticky top-0 p-4 flex justify-end">
-                <button
-                  onClick={() => setShowForm(false)}
-                  className="w-12 h-12 bg-white/20 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black shadow-lg"
-                >
-                  ‚úï
-                </button>
-              </div>
-              <VGPForm
-                onSuccess={() => {
-                  refresh();
-                  setShowForm(false);
-                }}
-              />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-function VGPForm({ onSuccess }: { onSuccess: () => void }) {
-  const [data, setData] = useState<Partial<VehicleCheck>>({
-    site: "SMI",
-    date: new Date().toISOString().slice(0, 10),
-    inspecteur: db.getCurrentUser().name,
-    vehiculeId: "",
-    kilometrage: 0,
-    items: [
-      { label: "Niveau Huile & Eau", conforme: true },
-      { label: "√âtat des Pneus / Train", conforme: true },
-      { label: "Klaxon & Signalisation SONORE", conforme: true },
-      { label: "√âclairage & Gyrophare", conforme: true },
-      { label: "Syst√®me de FREINAGE", conforme: true },
-      { label: "Direction & Directionnel", conforme: true },
-      { label: "Extincteur pr√©sent & v√©rifi√©", conforme: true },
-    ],
-  });
-
-  const handleSave = async () => {
-    if (!data.vehiculeId) {
-      alert("ERREUR : ID V√©hicule obligatoire.");
-      return;
-    }
-
-    const checkId = crypto.randomUUID();
-    const nonCompliantCheckpoints = data.items?.filter((it) => !it.conforme) || [];
-    const isNonConforme = nonCompliantCheckpoints.length > 0;
-
-    // Save VGP Check
-    const check: VehicleCheck = {
-      ...(data as any),
-      id: checkId,
-      synced: false,
-    };
-    db.addVehicleCheck(check);
-
-    // If any item is non-compliant, automatically trigger a critical CAPA action for mechanical workshop
-    if (isNonConforme) {
-      const nonCompliantLabels = nonCompliantCheckpoints.map((it) => it.label);
-      const pa: PlanAction = {
-        id: crypto.randomUUID(),
-        description: `[AUTO-CAPA VGP] Rem√©dier √† la non-conformit√© de l'engin ${data.vehiculeId.toUpperCase().trim()} - Points d√©faillants : ${nonCompliantLabels.join(', ')}`,
-        site: data.site as Site,
-        responsable: "Superviseur VGP / Atelier M√©canique",
-        delai: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10), // 3 days term
-        statut: "A FAIRE",
-        originId: checkId,
-        originType: "VGP",
-        createdAt: new Date().toISOString().slice(0, 10)
-      };
-      
-      try {
-        await db.addPlanAction(pa);
-        alert(`üö® INSPECTION NON-CONFORME ENREGISTR√âE !\n\nUne action CAPA d'urgence a √©t√© √©mise automatiquement pour l'Atelier M√©canique afin de r√©soudre les d√©faillances suivantes sous 3 jours :\n- ${nonCompliantLabels.join('\n- ')}`);
-      } catch (err) {
-        console.error("Auto CAPA emission failed:", err);
-      }
-    } else {
-      alert(" Inspection VGP Conforme. Merci pour votre rigueur HSE !");
-    }
-
-    onSuccess();
-  };
-
-  return (
-    <div className="p-6 bg-white rounded-t-[2.5rem] shadow-2xl space-y-6 pb-12">
-      <div className="flex items-center gap-3">
-        <div className="p-4 bg-orange-600 text-white rounded-2xl shadow-lg">
-          <Activity />
-        </div>
-        <h3 className="text-xl font-black text-gray-900 tracking-tighter uppercase">
-          Inspection VGP Engins
-        </h3>
-      </div>
-
-      <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-1">
-            <label className="text-[10px] font-black text-gray-400 uppercase ml-1">
-              ID Engin / Matos
-            </label>
-            <input
-              className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black text-slate-800"
-              placeholder="Ex: LHD-45"
-              value={data.vehiculeId}
-              onChange={(e) => setData({ ...data, vehiculeId: e.target.value })}
-            />
-          </div>
-          <div className="space-y-1">
-            <label className="text-[10px] font-black text-gray-400 uppercase ml-1">
-              Horam√®tre / Km
-            </label>
-            <input
-              type="number"
-              className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black text-slate-800"
-              value={data.kilometrage}
-              onChange={(e) =>
-                setData({ ...data, kilometrage: parseInt(e.target.value) || 0 })
-              }
-            />
-          </div>
-        </div>
-
-        <div className="space-y-1">
-          <label className="text-[10px] font-black text-gray-400 uppercase ml-1">
-            Site d'Exploitation
-          </label>
-          <select
-            className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black text-slate-800"
-            value={data.site}
-            onChange={(e) => setData({ ...data, site: e.target.value as Site })}
-          >
-            {SITES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="space-y-2">
-          <p className="text-[10px] font-black text-orange-500 uppercase tracking-widest pl-2 border-l-2 border-orange-500">
-            Checklist S√©curit√© VGP
-          </p>
-          {data.items?.map((item, idx) => (
-            <button
-              key={idx}
-              onClick={() => {
-                const ni = [...data.items!];
-                ni[idx].conforme = !ni[idx].conforme;
-                setData({ ...data, items: ni });
-              }}
-              className={`w-full p-4 rounded-2xl flex items-center justify-between border transition-all ${item.conforme ? "bg-emerald-50 border-emerald-100 text-emerald-900" : "bg-red-50 border-red-100 text-red-900 font-extrabold"}`}
-            >
-              <span className="text-xs font-bold text-left">{item.label}</span>
-              {item.conforme ? (
-                <CheckCircle className="w-5 h-5 text-emerald-600" />
-              ) : (
-                <AlertTriangle className="w-5 h-5 text-red-600" />
-              )}
-            </button>
-          ))}
-        </div>
-
-        <button
-          onClick={handleSave}
-          className="w-full py-6 bg-orange-600 text-white font-black rounded-3xl shadow-xl uppercase tracking-widest text-xs active:scale-95 transition-all shadow-orange-600/35"
-        >
-          Valider le Contr√¥le VGP
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/* ==========================================================================
-   CERTIFICATION ISO MODULE (SESSION 2)
-   ========================================================================== */
-
-function CircularGauge({
-  score,
-  status,
-  size = 160,
-  label,
-  teslaMode = false,
-}: {
-  score: number;
-  status: IsoScoreStatus;
-  size?: number;
-  label?: string;
-  teslaMode?: boolean;
-}) {
-  const strokeWidth = 10;
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const clampedScore = Math.min(100, Math.max(0, score));
-  const strokeDashoffset = circumference - (clampedScore / 100) * circumference;
-  const colorHex = getIsoScoreColor(status);
-
-  return (
-    <div className="relative flex flex-col items-center justify-center my-2">
-      <svg width={size} height={size} className="transform -rotate-90">
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          stroke={teslaMode ? "#334155" : "#e2e8f0"}
-          strokeWidth={strokeWidth}
-          fill="transparent"
-        />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          stroke={colorHex}
-          strokeWidth={strokeWidth}
-          strokeDasharray={circumference}
-          strokeDashoffset={strokeDashoffset}
-          strokeLinecap="round"
-          fill="transparent"
-          style={{ transition: "stroke-dashoffset 1.2s ease-out, stroke 0.5s ease" }}
-        />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className={`text-4xl font-black tracking-tighter ${teslaMode ? "text-white" : "text-slate-900"}`}>{score}</span>
-        <span className={`text-xs font-bold ${teslaMode ? "text-slate-400" : "text-gray-400"}`}>/100</span>
-      </div>
-      {label && <p className={`text-[10px] font-black uppercase mt-2 ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>{label}</p>}
-    </div>
-  );
-}
-
-const ISO_OBLIGATIONS: IsoObligation[] = [
-  {
-    id: 'sensi-mensuelle',
-    norme: 'ISO 45001',
-    clause: '7.2',
-    titre: 'Sensibilisations HSE',
-    description: 'Minimum 4 sensibilisations par chantier par mois',
-    frequence: 'MENSUELLE',
-    moduleExcellence: 'Culture & Formations',
-    targetTab: 'safety-culture'
-  },
-  {
-    id: 'audit-mensuel',
-    norme: 'ISO 45001',
-    clause: '9.2',
-    titre: 'Audit terrain interne',
-    description: 'Minimum 2 audits terrain par chantier par mois',
-    frequence: 'MENSUELLE',
-    moduleExcellence: 'Audits HSE',
-    targetTab: 'audits'
-  },
-  {
-    id: 'dialogue-mensuel',
-    norme: 'ISO 45001',
-    clause: '7.4',
-    titre: 'Dialogues de s√©curit√©',
-    description: 'Minimum 8 dialogues par chantier par mois',
-    frequence: 'MENSUELLE',
-    moduleExcellence: 'Dialogues S√©curit√©',
-    targetTab: 'dialogues'
-  },
-  {
-    id: 'kpis-mensuels',
-    norme: 'ISO 45001',
-    clause: '9.1',
-    titre: 'Saisie des KPIs s√©curit√©',
-    description: 'Heures travaill√©es et indicateurs TF1/TG √† saisir chaque mois',
-    frequence: 'MENSUELLE',
-    moduleExcellence: 'Pilotage Strat√©gique',
-    targetTab: 'home'
-  },
-  {
-    id: 'releve-env-mensuel',
-    norme: 'ISO 14001',
-    clause: '9.1',
-    titre: 'Relev√©s environnementaux',
-    description: 'Minimum 4 relev√©s environnementaux par chantier par mois',
-    frequence: 'MENSUELLE',
-    moduleExcellence: 'Environnement',
-    targetTab: 'field-records'
-  },
-  {
-    id: 'capa-suivi',
-    norme: 'ISO 45001',
-    clause: '8.1',
-    titre: 'Cl√¥ture des plans d\'action',
-    description: 'Les CAPA priorit√© HAUTE doivent √™tre ferm√©es sous 15 jours',
-    frequence: 'MENSUELLE',
-    moduleExcellence: 'Plans d\'Actions',
-    targetTab: 'field-records'
-  },
-  {
-    id: 'revue-direction',
-    norme: 'ISO 45001',
-    clause: '9.3',
-    titre: 'Revue de direction',
-    description: 'Revue de direction ISO formalis√©e annuellement minimum',
-    frequence: 'ANNUELLE',
-    moduleExcellence: 'Pr√©sentations Mensuelles',
-    targetTab: 'presentations'
-  },
-  {
-    id: 'reevaluation-risques',
-    norme: 'ISO 45001',
-    clause: '6.1',
-    titre: 'R√©√©valuation des risques',
-    description: 'R√©√©valuation annuelle des risques par chantier',
-    frequence: 'ANNUELLE',
-    moduleExcellence: 'Audits HSE',
-    targetTab: 'audits'
-  }
-];
-
-function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNavigate: (tab: string) => void; teslaMode?: boolean }) {
-  const [activeSubTab, setActiveSubTab] = useState<'groupe' | 'chantier' | 'historique' | 'analyse' | 'planning'>('groupe');
-  const [selectedMois, setSelectedMois] = useState<string>(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  });
-  const [selectedSiteDetail, setSelectedSiteDetail] = useState<Site>('SMI');
-  const [scoresGroupe, setScoresGroupe] = useState<{
-    iso45001: IsoScoreResult;
-    iso14001: IsoScoreResult;
-    iso9001: IsoScoreResult;
-  } | null>(null);
-
-  const [scoresSites, setScoresSites] = useState<Partial<Record<Site, {
-    iso45001: IsoScoreResult;
-    iso14001: IsoScoreResult;
-    iso9001: IsoScoreResult;
-  }>>>({});
-
-  const [scoresHistory, setScoresHistory] = useState<{
-    moisAnnee: string;
-    iso45001: number;
-    iso14001: number;
-    iso9001: number;
-    statutGlobal: IsoScoreStatus;
-  }[]>([]);
-
-  const [loading, setLoading] = useState(true);
-  const [histoNbMois, setHistoNbMois] = useState<3 | 6 | 12>(6);
-  const [histoSite, setHistoSite] = useState<Site | 'TOUS'>('TOUS');
-
-  const [hseReport, setHseReport] = useState<HseWeeklyReport | null>(null);
-  const [reportLoading, setReportLoading] = useState(false);
-
-  const [planningSite, setPlanningSite] = useState<Site | 'TOUS'>('TOUS');
-  const [planningEcheances, setPlanningEcheances] = useState<ObligationEcheance[]>([]);
-  const [pdfLoading, setPdfLoading] = useState(false);
-
-  async function generateAuditPdf() {
-    setPdfLoading(true);
-    try {
-      let currentScores = scoresGroupe;
-      if (!currentScores) {
-        currentScores = await db.calculateAllIsoScores('TOUS', selectedMois);
-        setScoresGroupe(currentScores);
-      }
-
-      if (!currentScores) {
-        alert("Calculez d'abord les scores ISO avant de g√©n√©rer le dossier.");
-        return;
-      }
-
-      await generateIsoAuditPdf({
-        site: 'TOUS',
-        selectedMois,
-        scoresGroupe: currentScores,
-        scoresHistory
-      });
-    } catch (error) {
-      console.error("Erreur lors de la g√©n√©ration du PDF d'audit ISO:", error);
-    } finally {
-      setPdfLoading(false);
-    }
-  }
-
-  const computeObligationEcheances = useCallback((site: Site | 'TOUS'): ObligationEcheance[] => {
-    const now = new Date();
-    const currentYear = now.getFullYear();
-    const currentMonth = `${currentYear}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const dayOfMonth = now.getDate();
-    const lastDayOfMonthDate = new Date(currentYear, now.getMonth() + 1, 0);
-    const totalDaysInMonth = lastDayOfMonthDate.getDate();
-    const lastDayOfMonthStr = lastDayOfMonthDate.toISOString().split('T')[0];
-    const endOfYearStr = `${currentYear}-12-31`;
-
-    const daysRemainingInMonth = Math.ceil((lastDayOfMonthDate.getTime() - now.getTime()) / (1000 * 3600 * 24));
-
-    const allSites: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
-    const numSites = site === 'TOUS' ? allSites.length : 1;
-
-    const sensibilisations = db.getSensibilisations();
-    const audits = db.getAudits();
-    const dialogues = (db as any).getDialogues ? (db as any).getDialogues() : [];
-    const statsHeures = db.getStatsHeures();
-    const envRecords = db.getEnvMonitoring();
-    const planActions = db.getPlanActions();
-
-    const matchesSite = (itemSite?: string, itemChantier?: string) => {
-      if (site === 'TOUS') return true;
-      const s = itemSite || itemChantier;
-      return s === site;
-    };
-
-    const inCurrentMonth = (dateStr?: string) => {
-      if (!dateStr) return false;
-      return dateStr.startsWith(currentMonth);
-    };
-
-    const inCurrentYear = (dateStr?: string) => {
-      if (!dateStr) return false;
-      return dateStr.startsWith(String(currentYear));
-    };
-
-    const results: ObligationEcheance[] = [];
-
-    for (const ob of ISO_OBLIGATIONS) {
-      let statut: ObligationStatut = 'A_VENIR';
-      let dernierRealise: string | null = null;
-      let detail = '';
-      let prochainEcheance = lastDayOfMonthStr;
-      let joursRestants = daysRemainingInMonth;
-
-      if (ob.id === 'sensi-mensuelle') {
-        const target = 4 * numSites;
-        const count = sensibilisations.filter((s: any) => matchesSite(s.site, s.chantier) && inCurrentMonth(s.date) && s.statut === 'FAIT').length;
-        const dates = sensibilisations.filter((s: any) => matchesSite(s.site, s.chantier) && s.statut === 'FAIT').map(s => s.date).sort();
-        dernierRealise = dates.length > 0 ? dates[dates.length - 1] : null;
-
-        detail = `${count} sensibilisation(s) r√©alis√©e(s) sur ${target} attendue(s) ce mois`;
-        if (count >= target) {
-          statut = 'REALISE';
-        } else if (dayOfMonth >= totalDaysInMonth) {
-          statut = 'EN_RETARD';
-        } else if (dayOfMonth >= 20 || ((count / target) < 0.5 && dayOfMonth > 15)) {
-          statut = 'URGENT';
-        } else {
-          statut = 'A_VENIR';
-        }
-      } else if (ob.id === 'audit-mensuel') {
-        const target = 2 * numSites;
-        const count = audits.filter(a => matchesSite(a.site, a.chantier) && inCurrentMonth(a.date)).length;
-        const dates = audits.filter(a => matchesSite(a.site, a.chantier)).map(a => a.date).sort();
-        dernierRealise = dates.length > 0 ? dates[dates.length - 1] : null;
-
-        detail = `${count} audit(s) r√©alis√©(s) sur ${target} attendu(s) ce mois`;
-        if (count >= target) {
-          statut = 'REALISE';
-        } else if (dayOfMonth >= totalDaysInMonth) {
-          statut = 'EN_RETARD';
-        } else if (dayOfMonth >= 20) {
-          statut = 'URGENT';
-        } else {
-          statut = 'A_VENIR';
-        }
-      } else if (ob.id === 'dialogue-mensuel') {
-        const target = 8 * numSites;
-        const count = dialogues.filter((d: any) => matchesSite(d.site, d.chantier) && inCurrentMonth(d.date)).length;
-        const dates = dialogues.filter((d: any) => matchesSite(d.site, d.chantier)).map((d: any) => d.date).sort();
-        dernierRealise = dates.length > 0 ? dates[dates.length - 1] : null;
-
-        detail = `${count} dialogue(s) r√©alis√©(s) sur ${target} attendu(s) ce mois`;
-        if (count >= target) {
-          statut = 'REALISE';
-        } else if (dayOfMonth >= totalDaysInMonth) {
-          statut = 'EN_RETARD';
-        } else if (dayOfMonth >= 20) {
-          statut = 'URGENT';
-        } else {
-          statut = 'A_VENIR';
-        }
-      } else if (ob.id === 'kpis-mensuels') {
-        const target = numSites;
-        const count = statsHeures.filter(h => matchesSite(h.site) && h.periode === currentMonth).length;
-        const dates = statsHeures.filter(h => matchesSite(h.site)).map(h => h.periode).sort();
-        dernierRealise = dates.length > 0 ? dates[dates.length - 1] : null;
-
-        detail = `${count} site(s) avec KPIs saisis sur ${target} attendu(s) ce mois`;
-        if (count >= target) {
-          statut = 'REALISE';
-        } else if (dayOfMonth >= totalDaysInMonth) {
-          statut = 'EN_RETARD';
-        } else if (dayOfMonth >= 20) {
-          statut = 'URGENT';
-        } else {
-          statut = 'A_VENIR';
-        }
-      } else if (ob.id === 'releve-env-mensuel') {
-        const target = 4 * numSites;
-        const count = envRecords.filter(e => matchesSite(e.site) && inCurrentMonth(e.date)).length;
-        const dates = envRecords.filter(e => matchesSite(e.site)).map(e => e.date).sort();
-        dernierRealise = dates.length > 0 ? dates[dates.length - 1] : null;
-
-        detail = `${count} relev√©(s) environnemental(aux) r√©alis√©(s) sur ${target} attendu(s) ce mois`;
-        if (count >= target) {
-          statut = 'REALISE';
-        } else if (dayOfMonth >= totalDaysInMonth) {
-          statut = 'EN_RETARD';
-        } else if (dayOfMonth >= 20) {
-          statut = 'URGENT';
-        } else {
-          statut = 'A_VENIR';
-        }
-      } else if (ob.id === 'capa-suivi') {
-        const highCapa = planActions.filter((p: any) => matchesSite(p.site, p.chantier) && (p.priorite === 'HAUTE' || p.priorite === 'CRITIQUE' || p.originType === 'AUDIT' || p.originType === 'INCIDENT'));
-        const overdueHighCapa = highCapa.filter((p: any) => p.statut !== 'TERMINE' && (p.dateEcheance || p.delai) && new Date(p.dateEcheance || p.delai) < now);
-        const closedHighCapa = highCapa.filter((p: any) => p.statut === 'TERMINE');
-
-        const dates = closedHighCapa.map((p: any) => p.createdAt || p.clotureDate || p.delai).filter(Boolean).sort();
-        dernierRealise = dates.length > 0 ? dates[dates.length - 1] : null;
-
-        if (overdueHighCapa.length > 0) {
-          statut = 'EN_RETARD';
-          detail = `${overdueHighCapa.length} action(s) CAPA priorit√© Haute en retard de cl√¥ture`;
-        } else if (highCapa.length > 0 && closedHighCapa.length < highCapa.length) {
-          statut = 'URGENT';
-          detail = `${highCapa.length - closedHighCapa.length} action(s) CAPA Haute en cours`;
-        } else {
-          statut = 'REALISE';
-          detail = `Toutes les actions CAPA priorit√© Haute sont cl√¥tur√©es`;
-        }
-      } else if (ob.id === 'revue-direction') {
-        prochainEcheance = endOfYearStr;
-        const endOfYearDate = new Date(currentYear, 11, 31);
-        joursRestants = Math.ceil((endOfYearDate.getTime() - now.getTime()) / (1000 * 3600 * 24));
-
-        const targetEnd = new Date();
-        const targetStart = new Date();
-        targetStart.setMonth(targetStart.getMonth() - 12);
-
-        const revues = db.getRevuesDirection(site === 'TOUS' ? undefined : site).filter(r => {
-          if (r.statut !== 'REALISEE' && r.statut !== 'CLOTUREE') return false;
-          if (!r.dateRevue) return false;
-          const d = new Date(r.dateRevue);
-          return d >= targetStart && d <= targetEnd;
-        });
-
-        const sortedRevues = [...revues].sort((a, b) => new Date(b.dateRevue).getTime() - new Date(a.dateRevue).getTime());
-        dernierRealise = sortedRevues.length > 0 ? sortedRevues[0].dateRevue : null;
-
-        if (sortedRevues.length > 0) {
-          statut = 'REALISE';
-          detail = `Revue de direction r√©alis√©e et valid√©e (${dernierRealise})`;
-        } else if (now.getMonth() === 11) {
-          statut = 'URGENT';
-          detail = `Aucune revue de direction enregistr√©e dans les 12 derniers mois`;
-        } else {
-          statut = 'A_VENIR';
-          detail = `Obligation annuelle √† r√©aliser avant le 31/12/${currentYear}`;
-        }
-      } else if (ob.id === 'reevaluation-risques') {
-        prochainEcheance = endOfYearStr;
-        const endOfYearDate = new Date(currentYear, 11, 31);
-        joursRestants = Math.ceil((endOfYearDate.getTime() - now.getTime()) / (1000 * 3600 * 24));
-
-        const target = numSites;
-        const yearlyRiskAudits = audits.filter(a => matchesSite(a.site, a.chantier) && inCurrentYear(a.date));
-        const dates = yearlyRiskAudits.map(a => a.date).sort();
-        dernierRealise = dates.length > 0 ? dates[dates.length - 1] : null;
-
-        if (yearlyRiskAudits.length >= target) {
-          statut = 'REALISE';
-          detail = `R√©√©valuation des risques effectu√©e sur tous les sites pour ${currentYear}`;
-        } else if (now.getMonth() === 11) {
-          statut = 'URGENT';
-          detail = `${yearlyRiskAudits.length}/${target} r√©√©valuation(s) effectu√©e(s) pour ${currentYear}`;
-        } else {
-          statut = 'A_VENIR';
-          detail = `${yearlyRiskAudits.length}/${target} r√©√©valuation(s) effectu√©e(s) pour ${currentYear}`;
-        }
-      }
-
-      results.push({
-        obligation: ob,
-        site,
-        statut,
-        prochainEcheance,
-        dernierRealise,
-        joursRestants,
-        detail
-      });
-    }
-
-    const orderMap: Record<ObligationStatut, number> = {
-      EN_RETARD: 1,
-      URGENT: 2,
-      A_VENIR: 3,
-      REALISE: 4
-    };
-
-    results.sort((a, b) => orderMap[a.statut] - orderMap[b.statut]);
-
-    return results;
-  }, []);
-
-  useEffect(() => {
-    if (activeSubTab === 'planning') {
-      const ech = computeObligationEcheances(planningSite);
-      setPlanningEcheances(ech);
-    }
-  }, [activeSubTab, planningSite, computeObligationEcheances]);
-
-  const loadHseReport = useCallback(async () => {
-    setReportLoading(true);
-    try {
-      const sitesList: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
-      const audits = db.getAudits();
-      const anomalies = db.getAnomalies();
-      const evenements = db.getEvenements();
-      const sensibilisations = db.getSensibilisations();
-      const plan_actions = db.getPlanActions();
-      const dialogues = (db as any).getDialogues ? (db as any).getDialogues() : [];
-
-      let currentIso = scoresGroupe;
-      if (!currentIso) {
-        currentIso = await db.calculateAllIsoScores('TOUS', selectedMois);
-      }
-
-      const report = generateHseWeeklyReport({
-        audits,
-        anomalies,
-        evenements,
-        sensibilisations,
-        plan_actions,
-        dialogues,
-        isoScores: currentIso,
-        sites: sitesList,
-        periodeJours: 30
-      });
-
-      setHseReport(report);
-    } catch (err) {
-      console.error("Erreur lors de la g√©n√©ration du rapport HSE:", err);
-    } finally {
-      setReportLoading(false);
-    }
-  }, [scoresGroupe, selectedMois]);
-
-  useEffect(() => {
-    if (activeSubTab === 'analyse' && !hseReport) {
-      loadHseReport();
-    }
-  }, [activeSubTab, hseReport, loadHseReport]);
-
-  // Accordion state for Chantier sub-tab
-  const [expandedNorms, setExpandedNorms] = useState<Record<string, boolean>>({
-    ISO_45001: true,
-    ISO_14001: true,
-    ISO_9001: true,
-  });
-
-  // Fetch ISO scores for current month
-  useEffect(() => {
-    let isMounted = true;
-    async function loadIsoData() {
-      setLoading(true);
-      try {
-        const sites: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
-
-        const [grp, ...siteResults] = await Promise.all([
-          db.calculateAllIsoScores('TOUS', selectedMois),
-          ...sites.map(s => db.calculateAllIsoScores(s, selectedMois))
-        ]);
-
-        if (!isMounted) return;
-
-        setScoresGroupe(grp);
-
-        const sitesMap: Partial<Record<Site, {
-          iso45001: IsoScoreResult;
-          iso14001: IsoScoreResult;
-          iso9001: IsoScoreResult;
-        }>> = {};
-
-        sites.forEach((s, idx) => {
-          sitesMap[s] = siteResults[idx];
-        });
-
-        setScoresSites(sitesMap);
-      } catch (err) {
-        console.error("Erreur lors du calcul des scores ISO:", err);
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    }
-
-    loadIsoData();
-
-    return () => { isMounted = false; };
-  }, [selectedMois]);
-
-  // Fetch history when subtab, histoSite, or histoNbMois changes
-  useEffect(() => {
-    if (activeSubTab !== 'historique') return;
-
-    let isMounted = true;
-    async function loadHistory() {
-      try {
-        const [h45, h14, h9] = await Promise.all([
-          db.getIsoScoreHistory(histoSite, 'ISO_45001', histoNbMois),
-          db.getIsoScoreHistory(histoSite, 'ISO_14001', histoNbMois),
-          db.getIsoScoreHistory(histoSite, 'ISO_9001', histoNbMois),
-        ]);
-
-        if (!isMounted) return;
-
-        // Merge by month string
-        const monthsSet = new Set<string>();
-        h45.forEach(h => monthsSet.add(h.moisAnnee));
-        h14.forEach(h => monthsSet.add(h.moisAnnee));
-        h9.forEach(h => monthsSet.add(h.moisAnnee));
-
-        const sortedMonths = Array.from(monthsSet).sort();
-
-        const historyList = sortedMonths.map(m => {
-          const s45 = h45.find(x => x.moisAnnee === m)?.pourcentage ?? 0;
-          const s14 = h14.find(x => x.moisAnnee === m)?.pourcentage ?? 0;
-          const s9 = h9.find(x => x.moisAnnee === m)?.pourcentage ?? 0;
-          const minScore = Math.min(s45, s14, s9);
-
-          return {
-            moisAnnee: m,
-            iso45001: s45,
-            iso14001: s14,
-            iso9001: s9,
-            statutGlobal: getIsoScoreStatus(minScore),
-          };
-        });
-
-        setScoresHistory(historyList);
-      } catch (err) {
-        console.error("Erreur lors du chargement de l'historique ISO:", err);
-      }
-    }
-
-    loadHistory();
-    return () => { isMounted = false; };
-  }, [activeSubTab, histoSite, histoNbMois]);
-
-  // Month navigation helpers
-  const changeMonth = (delta: number) => {
-    const [y, m] = selectedMois.split("-").map(Number);
-    const d = new Date(y, m - 1 + delta, 1);
-    const ny = d.getFullYear();
-    const nm = String(d.getMonth() + 1).padStart(2, "0");
-    setSelectedMois(`${ny}-${nm}`);
-  };
-
-  const monthDisplayLabel = (() => {
-    try {
-      const [y, m] = selectedMois.split("-").map(Number);
-      const d = new Date(y, m - 1, 1);
-      return d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" }).toUpperCase();
-    } catch {
-      return selectedMois;
-    }
-  })();
-
-  // Consolidated Group Score (50% 45001, 30% 14001, 20% 9001)
-  const consolidatedScore = scoresGroupe ? Math.round(
-    scoresGroupe.iso45001.pourcentage * 0.5 +
-    scoresGroupe.iso14001.pourcentage * 0.3 +
-    scoresGroupe.iso9001.pourcentage * 0.2
-  ) : 0;
-
-  // Clause link navigation mapping
-  const getClauseLinkTab = (clauseCode: string): { label: string; tab: string } | null => {
-    if (clauseCode.includes('7.5')) return { label: "‚Üí Voir la gestion documentaire", tab: "documents" };
-    if (clauseCode.includes('7.3') || clauseCode.includes('7.2')) return { label: "‚Üí Voir les sensibilisations & culture", tab: "safety-culture" };
-    if (clauseCode.includes('7.4')) return { label: "‚Üí Voir les dialogues", tab: "meeting" };
-    if (clauseCode.includes('9.2')) return { label: "‚Üí Voir les audits", tab: "audit" };
-    if (clauseCode.includes('6.1.2') || clauseCode.includes('6.1')) return { label: "‚Üí Voir le registre des risques", tab: "registers" };
-    if (clauseCode.includes('6.2')) return { label: "‚Üí Voir les objectifs & cibles", tab: "registers" };
-    if (clauseCode.includes('10.2') || clauseCode.includes('8.1') || clauseCode.includes('8.8')) return { label: "‚Üí Voir le registre terrain", tab: "field-hub" };
-    if (clauseCode.includes('9.1')) return { label: "‚Üí Voir les donn√©es environnement", tab: "monthly-reports" };
-    return null;
-  };
-
-  // Extract points forts (>=85) and axes d'am√©lioration (<70)
-  const allGroupClauses = scoresGroupe ? [
-    ...scoresGroupe.iso45001.byClause,
-    ...scoresGroupe.iso14001.byClause,
-    ...scoresGroupe.iso9001.byClause,
-  ] : [];
-
-  const pointsForts = allGroupClauses
-    .filter(c => c.pourcentage >= 85)
-    .slice(0, 4);
-
-  const axesAmelioration = allGroupClauses
-    .filter(c => c.pourcentage < 70)
-    .slice(0, 4);
-
-  // Recommendations for Chantier
-  const selectedSiteScores = scoresSites[selectedSiteDetail];
-  const siteRecommendations: string[] = [];
-
-  if (selectedSiteScores) {
-    const c45 = selectedSiteScores.iso45001.byClause;
-    const c14 = selectedSiteScores.iso14001.byClause;
-
-    const findClauseScore = (list: IsoClauseScore[], code: string) =>
-      list.find(c => c.clauseId === code || c.clause === code)?.pourcentage ?? 100;
-
-    if (findClauseScore(c45, '45001-7.2') < 70) {
-      siteRecommendations.push("Intensifier les sensibilisations HSE ‚Äî objectif 4/mois minimum");
-    }
-    if (findClauseScore(c45, '45001-9.2') < 70) {
-      siteRecommendations.push("Planifier les audits terrain manquants avant fin de mois");
-    }
-    if (findClauseScore(c45, '45001-10.2') < 70) {
-      siteRecommendations.push("Associer un plan d'action √† chaque anomalie signal√©e");
-    }
-    if (findClauseScore(c45, '45001-8.8') < 50) {
-      siteRecommendations.push("Encourager le signalement des quasi-accidents ‚Äî z√©ro signalement ‚â† z√©ro risque");
-    }
-    if (findClauseScore(c14, '14001-9.1') < 70) {
-      siteRecommendations.push("Renseigner les relev√©s environnementaux hebdomadaires");
-    }
-    if (selectedSiteDetail === 'BOU-AZZER' && findClauseScore(c14, '14001-9.1') < 80) {
-      siteRecommendations.push("‚ö† Surveillance arsenic insuffisante ‚Äî priorit√© absolue pour la conformit√© environnementale BOU-AZZER");
-    }
-  }
-
-  const SITES_LIST: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
-
-  return (
-    <div className="space-y-8 pb-12">
-      {/* Header & Subtabs */}
-      <div 
-        className="p-6 rounded-[2.5rem] border border-amber-500/40 shadow-xl flex flex-col md:flex-row justify-between items-center gap-6 relative overflow-hidden text-white"
-        style={{
-          backgroundImage: `url(${bannerExcellence})`,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-        }}
-      >
-        <div>
-          <div className="flex items-center gap-3.5 relative z-10">
-            <div className="p-3 bg-black/30 border border-[#D4AF37]/60 text-[#D4AF37] rounded-2xl backdrop-blur-md shadow-sm">
-              <Award className="w-6 h-6 font-bold" />
-            </div>
-            <div>
-              <h2 className="text-xl sm:text-2xl font-black tracking-wider uppercase text-white [text-shadow:_0_2px_8px_rgba(0,0,0,0.85)]">
-                MOTEUR DE CERTIFICATION <span className="text-[#D4AF37]">ISO</span>
-              </h2>
-              <p className="text-[11px] font-bold uppercase tracking-widest mt-0.5 text-amber-200/90 [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
-                Auditabilit√© Continue ‚Ä¢ ISO 45001 ‚Ä¢ ISO 14001 ‚Ä¢ ISO 9001
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Navigation Sub-Tabs */}
-        <div className={`flex p-1.5 rounded-2xl border w-full md:w-auto ${
-          teslaMode ? "bg-slate-900/80 border-slate-700/60" : "bg-gray-100 border-gray-200"
-        }`}>
-          <button
-            onClick={() => setActiveSubTab('groupe')}
-            className={`flex-1 md:flex-none px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer ${
-              activeSubTab === 'groupe'
-                ? "bg-gradient-to-r from-[#B8960C] to-[#D4AF37] text-slate-950 shadow-lg shadow-[#D4AF37]/20 font-black"
-                : teslaMode ? "text-slate-400 hover:text-white" : "text-gray-600 hover:text-slate-900"
-            }`}
-          >
-            VUE GROUPE
-          </button>
-          <button
-            onClick={() => setActiveSubTab('chantier')}
-            className={`flex-1 md:flex-none px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer ${
-              activeSubTab === 'chantier'
-                ? "bg-gradient-to-r from-[#B8960C] to-[#D4AF37] text-slate-950 shadow-lg shadow-[#D4AF37]/20 font-black"
-                : teslaMode ? "text-slate-400 hover:text-white" : "text-gray-600 hover:text-slate-900"
-            }`}
-          >
-            PAR CHANTIER
-          </button>
-          <button
-            onClick={() => setActiveSubTab('historique')}
-            className={`flex-1 md:flex-none px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer ${
-              activeSubTab === 'historique'
-                ? "bg-gradient-to-r from-[#B8960C] to-[#D4AF37] text-slate-950 shadow-lg shadow-[#D4AF37]/20 font-black"
-                : teslaMode ? "text-slate-400 hover:text-white" : "text-gray-600 hover:text-slate-900"
-            }`}
-          >
-            HISTORIQUE
-          </button>
-          <button
-            onClick={() => setActiveSubTab('analyse')}
-            className={`flex-1 md:flex-none px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer flex items-center justify-center gap-2 ${
-              activeSubTab === 'analyse'
-                ? "bg-gradient-to-r from-[#B8960C] to-[#D4AF37] text-slate-950 shadow-lg shadow-[#D4AF37]/20 font-black"
-                : teslaMode ? "text-slate-400 hover:text-white" : "text-gray-600 hover:text-slate-900"
-            }`}
-          >
-            <Activity className="w-4 h-4" />
-            ANALYSE HSE
-          </button>
-          <button
-            onClick={() => setActiveSubTab('planning')}
-            className={`flex-1 md:flex-none px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer flex items-center justify-center gap-2 ${
-              activeSubTab === 'planning'
-                ? "bg-gradient-to-r from-[#B8960C] to-[#D4AF37] text-slate-950 shadow-lg shadow-[#D4AF37]/20 font-black"
-                : teslaMode ? "text-slate-400 hover:text-white" : "text-gray-600 hover:text-slate-900"
-            }`}
-          >
-            <Calendar className="w-4 h-4" />
-            PLANNING
-          </button>
-        </div>
-      </div>
-
-      {/* SOUS-ONGLET 1: VUE GROUPE */}
-      {activeSubTab === 'groupe' && (
-        <div className="space-y-8">
-          {/* SECTION A ‚Äî S√©lecteur de mois */}
-          <div className={`p-4 rounded-3xl border flex items-center justify-between ${
-            teslaMode ? "bg-slate-800/40 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
-          }`}>
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => changeMonth(-1)}
-                className={`p-2.5 rounded-xl transition-all cursor-pointer ${
-                  teslaMode ? "bg-slate-700/50 text-slate-200 hover:bg-slate-600" : "bg-gray-100 text-slate-700 hover:bg-gray-200"
-                }`}
-                title="Mois pr√©c√©dent"
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-              <div className="text-center px-4">
-                <span className="text-[10px] font-black uppercase text-[#D4AF37] tracking-widest block">
-                  PERIODE D'AUDIT
-                </span>
-                <span className={`text-lg font-black tracking-wider ${teslaMode ? "text-white" : "text-slate-900"}`}>
-                  {monthDisplayLabel}
-                </span>
-              </div>
-              <button
-                onClick={() => changeMonth(1)}
-                className={`p-2.5 rounded-xl transition-all cursor-pointer ${
-                  teslaMode ? "bg-slate-700/50 text-slate-200 hover:bg-slate-600" : "bg-gray-100 text-slate-700 hover:bg-gray-200"
-                }`}
-                title="Mois suivant"
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            </div>
-
-            <button
-              onClick={() => {
-                const now = new Date();
-                setSelectedMois(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`);
-              }}
-              className={`text-[9px] font-black uppercase tracking-widest px-4 py-2 rounded-xl border transition-all cursor-pointer ${
-                teslaMode
-                  ? "bg-slate-700/40 hover:bg-slate-700 text-slate-300 border-slate-600/40"
-                  : "bg-gray-100 hover:bg-gray-200 text-slate-700 border-gray-200"
-              }`}
-            >
-              Mois Courant
-            </button>
-          </div>
-
-          {/* SKELETON LOADER IF LOADING */}
-          {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {[1, 2, 3].map(i => (
-                <div key={i} className={`p-8 rounded-[2.5rem] border animate-pulse space-y-4 flex flex-col items-center ${
-                  teslaMode ? "bg-slate-800/40 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
-                }`}>
-                  <div className={`h-4 w-32 rounded-full ${teslaMode ? "bg-slate-700" : "bg-gray-200"}`} />
-                  <div className={`w-36 h-36 rounded-full border-8 my-4 ${teslaMode ? "border-slate-700" : "border-gray-200"}`} />
-                  <div className={`h-6 w-24 rounded-full ${teslaMode ? "bg-slate-700" : "bg-gray-200"}`} />
-                </div>
-              ))}
-            </div>
-          ) : scoresGroupe ? (
-            <>
-              {/* SECTION B ‚Äî 3 Jauges ISO */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {/* ISO 45001 */}
-                <div className={`p-6 rounded-[2.5rem] border backdrop-blur-md shadow-xl flex flex-col items-center text-center justify-between transition-all group ${
-                  teslaMode
-                    ? "bg-slate-800/50 border-slate-700/50 hover:border-[#D4AF37]/50"
-                    : "bg-white border-gray-100/80 hover:border-[#D4AF37]/50 shadow-sm"
-                }`}>
-                  <div>
-                    <span className="px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest bg-[#D4AF37]/10 text-[#D4AF37] border border-[#D4AF37]/30">
-                      ISO 45001:2018
-                    </span>
-                    <h3 className={`text-base font-black uppercase tracking-wider mt-3 ${teslaMode ? "text-white" : "text-slate-900"}`}>
-                      SANT√â & S√âCURIT√â AU TRAVAIL
-                    </h3>
-                  </div>
-
-                  <CircularGauge
-                    score={scoresGroupe.iso45001.pourcentage}
-                    status={scoresGroupe.iso45001.status}
-                    label="Score Conformit√©"
-                    teslaMode={teslaMode}
-                  />
-
-                  <div className="w-full space-y-4">
-                    <div
-                      className="px-4 py-2.5 rounded-xl border text-center font-black text-[10px] uppercase tracking-wider"
-                      style={{
-                        color: getIsoScoreColor(scoresGroupe.iso45001.status),
-                        backgroundColor: `${getIsoScoreColor(scoresGroupe.iso45001.status)}15`,
-                        borderColor: `${getIsoScoreColor(scoresGroupe.iso45001.status)}40`,
-                      }}
-                    >
-                      STATUT : {getIsoScoreLabel(scoresGroupe.iso45001.status)}
-                    </div>
-
-                    <button
-                      onClick={() => setActiveSubTab('chantier')}
-                      className={`w-full py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest border transition-all cursor-pointer flex items-center justify-center gap-2 group-hover:border-[#D4AF37]/40 ${
-                        teslaMode
-                          ? "bg-slate-900/80 hover:bg-slate-900 text-slate-300 hover:text-white border-slate-700/60"
-                          : "bg-gray-50 hover:bg-gray-100 text-slate-700 border-gray-200"
-                      }`}
-                    >
-                      D√©tail par Clause <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* ISO 14001 */}
-                <div className={`p-6 rounded-[2.5rem] border backdrop-blur-md shadow-xl flex flex-col items-center text-center justify-between transition-all group ${
-                  teslaMode
-                    ? "bg-slate-800/50 border-slate-700/50 hover:border-emerald-500/50"
-                    : "bg-white border-gray-100/80 hover:border-emerald-500/50 shadow-sm"
-                }`}>
-                  <div>
-                    <span className="px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                      ISO 14001:2015
-                    </span>
-                    <h3 className={`text-base font-black uppercase tracking-wider mt-3 ${teslaMode ? "text-white" : "text-slate-900"}`}>
-                      MANAGEMENT ENVIRONNEMENTAL
-                    </h3>
-                  </div>
-
-                  <CircularGauge
-                    score={scoresGroupe.iso14001.pourcentage}
-                    status={scoresGroupe.iso14001.status}
-                    label="Score Conformit√©"
-                    teslaMode={teslaMode}
-                  />
-
-                  <div className="w-full space-y-4">
-                    <div
-                      className="px-4 py-2.5 rounded-xl border text-center font-black text-[10px] uppercase tracking-wider"
-                      style={{
-                        color: getIsoScoreColor(scoresGroupe.iso14001.status),
-                        backgroundColor: `${getIsoScoreColor(scoresGroupe.iso14001.status)}15`,
-                        borderColor: `${getIsoScoreColor(scoresGroupe.iso14001.status)}40`,
-                      }}
-                    >
-                      STATUT : {getIsoScoreLabel(scoresGroupe.iso14001.status)}
-                    </div>
-
-                    <button
-                      onClick={() => setActiveSubTab('chantier')}
-                      className={`w-full py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest border transition-all cursor-pointer flex items-center justify-center gap-2 group-hover:border-emerald-500/40 ${
-                        teslaMode
-                          ? "bg-slate-900/80 hover:bg-slate-900 text-slate-300 hover:text-white border-slate-700/60"
-                          : "bg-gray-50 hover:bg-gray-100 text-slate-700 border-gray-200"
-                      }`}
-                    >
-                      D√©tail par Clause <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* ISO 9001 */}
-                <div className={`p-6 rounded-[2.5rem] border backdrop-blur-md shadow-xl flex flex-col items-center text-center justify-between transition-all group ${
-                  teslaMode
-                    ? "bg-slate-800/50 border-slate-700/50 hover:border-blue-500/50"
-                    : "bg-white border-gray-100/80 hover:border-blue-500/50 shadow-sm"
-                }`}>
-                  <div>
-                    <span className="px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest bg-blue-500/10 text-blue-400 border border-blue-500/30">
-                      ISO 9001:2015
-                    </span>
-                    <h3 className={`text-base font-black uppercase tracking-wider mt-3 ${teslaMode ? "text-white" : "text-slate-900"}`}>
-                      MANAGEMENT DE LA QUALIT√â
-                    </h3>
-                  </div>
-
-                  <CircularGauge
-                    score={scoresGroupe.iso9001.pourcentage}
-                    status={scoresGroupe.iso9001.status}
-                    label="Score Conformit√©"
-                    teslaMode={teslaMode}
-                  />
-
-                  <div className="w-full space-y-4">
-                    <div
-                      className="px-4 py-2.5 rounded-xl border text-center font-black text-[10px] uppercase tracking-wider"
-                      style={{
-                        color: getIsoScoreColor(scoresGroupe.iso9001.status),
-                        backgroundColor: `${getIsoScoreColor(scoresGroupe.iso9001.status)}15`,
-                        borderColor: `${getIsoScoreColor(scoresGroupe.iso9001.status)}40`,
-                      }}
-                    >
-                      STATUT : {getIsoScoreLabel(scoresGroupe.iso9001.status)}
-                    </div>
-
-                    <button
-                      onClick={() => setActiveSubTab('chantier')}
-                      className={`w-full py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest border transition-all cursor-pointer flex items-center justify-center gap-2 group-hover:border-blue-500/40 ${
-                        teslaMode
-                          ? "bg-slate-900/80 hover:bg-slate-900 text-slate-300 hover:text-white border-slate-700/60"
-                          : "bg-gray-50 hover:bg-gray-100 text-slate-700 border-gray-200"
-                      }`}
-                    >
-                      D√©tail par Clause <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* SECTION C ‚Äî Tableau comparatif 5 chantiers */}
-              <div className={`p-6 rounded-[2.5rem] border backdrop-blur-md shadow-xl space-y-4 ${
-                teslaMode ? "bg-slate-800/50 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
-              }`}>
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
-                    <BarChart3 className="w-4 h-4" /> TABLEAU COMPARATIF DES CHANTIERS
-                  </h3>
-                  <span className={`text-[10px] font-bold ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>
-                    Calcul√© sur les donn√©es de {monthDisplayLabel}
-                  </span>
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse min-w-[650px]">
-                    <thead>
-                      <tr className={`border-b text-[9px] font-black uppercase tracking-widest ${
-                        teslaMode ? "border-slate-700/60 text-slate-400" : "border-gray-200 text-gray-500"
-                      }`}>
-                        <th className="py-3 px-4">CHANTIER</th>
-                        <th className="py-3 px-4 text-center">ISO 45001</th>
-                        <th className="py-3 px-4 text-center">ISO 14001</th>
-                        <th className="py-3 px-4 text-center">ISO 9001</th>
-                        <th className="py-3 px-4 text-center">STATUT GLOBAL</th>
-                      </tr>
-                    </thead>
-                    <tbody className={`divide-y text-xs font-bold ${
-                      teslaMode ? "divide-slate-700/40 text-slate-200" : "divide-gray-100 text-slate-800"
-                    }`}>
-                      {SITES_LIST.map(site => {
-                        const siteData = scoresSites[site];
-                        if (!siteData) return null;
-
-                        const s45 = siteData.iso45001.pourcentage;
-                        const s14 = siteData.iso14001.pourcentage;
-                        const s9 = siteData.iso9001.pourcentage;
-                        const minScore = Math.min(s45, s14, s9);
-                        const globalStat = getIsoScoreStatus(minScore);
-
-                        return (
-                          <tr key={site} className={`transition-all ${teslaMode ? "hover:bg-slate-700/30" : "hover:bg-slate-50"}`}>
-                            <td className={`py-3.5 px-4 font-black flex items-center gap-2 ${teslaMode ? "text-white" : "text-slate-900"}`}>
-                              <span className="w-2 h-2 rounded-full bg-[#D4AF37]" />
-                              {site}
-                            </td>
-                            <td className="py-3.5 px-4 text-center">
-                              <span
-                                className="px-3 py-1 rounded-full text-[10px] font-black"
-                                style={{
-                                  color: getIsoScoreColor(siteData.iso45001.status),
-                                  backgroundColor: `${getIsoScoreColor(siteData.iso45001.status)}18`,
-                                  border: `1px solid ${getIsoScoreColor(siteData.iso45001.status)}35`,
-                                }}
-                              >
-                                {s45}%
-                              </span>
-                            </td>
-                            <td className="py-3.5 px-4 text-center">
-                              <span
-                                className="px-3 py-1 rounded-full text-[10px] font-black"
-                                style={{
-                                  color: getIsoScoreColor(siteData.iso14001.status),
-                                  backgroundColor: `${getIsoScoreColor(siteData.iso14001.status)}18`,
-                                  border: `1px solid ${getIsoScoreColor(siteData.iso14001.status)}35`,
-                                }}
-                              >
-                                {s14}%
-                              </span>
-                            </td>
-                            <td className="py-3.5 px-4 text-center">
-                              <span
-                                className="px-3 py-1 rounded-full text-[10px] font-black"
-                                style={{
-                                  color: getIsoScoreColor(siteData.iso9001.status),
-                                  backgroundColor: `${getIsoScoreColor(siteData.iso9001.status)}18`,
-                                  border: `1px solid ${getIsoScoreColor(siteData.iso9001.status)}35`,
-                                }}
-                              >
-                                {s9}%
-                              </span>
-                            </td>
-                            <td className="py-3.5 px-4 text-center">
-                              <span
-                                className="px-3.5 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-wider"
-                                style={{
-                                  color: getIsoScoreColor(globalStat),
-                                  backgroundColor: `${getIsoScoreColor(globalStat)}20`,
-                                  border: `1px solid ${getIsoScoreColor(globalStat)}40`,
-                                }}
-                              >
-                                {getIsoScoreLabel(globalStat)}
-                              </span>
-                            </td>
-                          </tr>
-                        );
-                      })}
-
-                      {/* GROUPE CONSOLID√â ROW */}
-                      <tr className="bg-[#D4AF37]/10 border-t-2 border-[#D4AF37]/40">
-                        <td className="py-4 px-4 font-black text-[#D4AF37] uppercase tracking-wider text-xs">
-                          GROUPE CONSOLID√â
-                        </td>
-                        <td className="py-4 px-4 text-center font-black text-[#D4AF37]">
-                          {scoresGroupe.iso45001.pourcentage}%
-                        </td>
-                        <td className="py-4 px-4 text-center font-black text-emerald-400">
-                          {scoresGroupe.iso14001.pourcentage}%
-                        </td>
-                        <td className="py-4 px-4 text-center font-black text-blue-400">
-                          {scoresGroupe.iso9001.pourcentage}%
-                        </td>
-                        <td className="py-4 px-4 text-center">
-                          <span
-                            className="px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest shadow-lg"
-                            style={{
-                              color: getIsoScoreColor(getIsoScoreStatus(consolidatedScore)),
-                              backgroundColor: `${getIsoScoreColor(getIsoScoreStatus(consolidatedScore))}25`,
-                              border: `1px solid ${getIsoScoreColor(getIsoScoreStatus(consolidatedScore))}50`,
-                            }}
-                          >
-                            {getIsoScoreLabel(getIsoScoreStatus(consolidatedScore))}
-                          </span>
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* SECTION D ‚Äî R√©sum√© des points forts et axes d'am√©lioration */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/* Points forts */}
-                <div className={`p-6 rounded-[2.5rem] space-y-4 border ${
-                  teslaMode ? "bg-emerald-950/30 border-emerald-800/40" : "bg-emerald-50/60 border-emerald-200"
-                }`}>
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-emerald-500/20 text-emerald-400 rounded-xl border border-emerald-500/30">
-                      <CheckCircle className="w-5 h-5" />
-                    </div>
-                    <h4 className="text-xs font-black uppercase tracking-widest text-emerald-400">
-                      POINTS FORTS CE MOIS (‚â• 85%)
-                    </h4>
-                  </div>
-
-                  <div className="space-y-3">
-                    {pointsForts.length === 0 ? (
-                      <p className={`text-xs italic ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>Aucune clause ‚â• 85% identifi√©e ce mois.</p>
-                    ) : (
-                      pointsForts.map(pf => (
-                        <div key={pf.clauseId} className={`p-3 rounded-2xl border flex items-center justify-between gap-3 ${
-                          teslaMode ? "bg-emerald-900/20 border-emerald-800/30" : "bg-white border-emerald-200/60"
-                        }`}>
-                          <div className="space-y-0.5">
-                            <span className="text-[10px] font-black uppercase text-emerald-400">
-                              {pf.clauseId} ‚Ä¢ {pf.titre}
-                            </span>
-                            <p className={`text-xs font-bold ${teslaMode ? "text-slate-200" : "text-slate-800"}`}>
-                              {pf.preuves.slice(0, 1).join(" ‚Ä¢ ") || "Conformit√© exemplaire"}
-                            </p>
-                          </div>
-                          <span className="text-xs font-black text-emerald-400 bg-emerald-500/20 px-2.5 py-1 rounded-xl shrink-0">
-                            {pf.pourcentage}%
-                          </span>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-
-                {/* Axes d'am√©lioration */}
-                <div className={`p-6 rounded-[2.5rem] space-y-4 border ${
-                  teslaMode ? "bg-rose-950/30 border-rose-800/40" : "bg-rose-50/60 border-rose-200"
-                }`}>
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-rose-500/20 text-rose-400 rounded-xl border border-rose-500/30">
-                      <AlertTriangle className="w-5 h-5" />
-                    </div>
-                    <h4 className="text-xs font-black uppercase tracking-widest text-rose-400">
-                      AXES D'AM√âLIORATION (&lt; 70%)
-                    </h4>
-                  </div>
-
-                  <div className="space-y-3">
-                    {axesAmelioration.length === 0 ? (
-                      <p className={`text-xs italic ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>Toutes les clauses sont conformes (‚â• 70%).</p>
-                    ) : (
-                      axesAmelioration.map(ax => (
-                        <div key={ax.clauseId} className={`p-3 rounded-2xl border flex items-center justify-between gap-3 ${
-                          teslaMode ? "bg-rose-900/20 border-rose-800/30" : "bg-white border-rose-200/60"
-                        }`}>
-                          <div className="space-y-0.5">
-                            <span className="text-[10px] font-black uppercase text-rose-400">
-                              {ax.clauseId} ‚Ä¢ {ax.titre}
-                            </span>
-                            <p className={`text-xs font-bold ${teslaMode ? "text-slate-200" : "text-slate-800"}`}>
-                              Action recommand√©e : Effectuer la saisie terrain manquante
-                            </p>
-                          </div>
-                          <span className="text-xs font-black text-rose-400 bg-rose-500/20 px-2.5 py-1 rounded-xl shrink-0">
-                            {ax.pourcentage}%
-                          </span>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* SECTION E ‚Äî Score global groupe */}
-              <div className={`p-8 rounded-[2.5rem] border shadow-2xl space-y-6 relative overflow-hidden ${
-                teslaMode
-                  ? "bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 border-[#D4AF37]/40"
-                  : "bg-gradient-to-br from-amber-500/10 via-white to-amber-50 border-[#D4AF37]/30 shadow-md"
-              }`}>
-                <div className={`flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b pb-6 ${
-                  teslaMode ? "border-slate-700/60" : "border-gray-200"
-                }`}>
-                  <div>
-                    <span className="text-[10px] font-black uppercase tracking-widest text-[#D4AF37] block">
-                      SYNTH√àSE STRAT√âGIQUE HIERARCHIQUE
-                    </span>
-                    <h3 className={`text-xl font-black uppercase tracking-tight italic mt-1 ${teslaMode ? "text-white" : "text-slate-900"}`}>
-                      SCORE DE CONFORMIT√â ISO ‚Äî GROUPE EXCELLENCE HSE
-                    </h3>
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    <span className="text-4xl font-black text-[#D4AF37]">{consolidatedScore}%</span>
-                    {consolidatedScore >= 85 && (
-                      <span className="px-4 py-2 bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37] rounded-2xl text-[10px] font-black uppercase tracking-widest animate-pulse shadow-[0_0_20px_rgba(212,175,55,0.4)]">
-                        ‚úì GROUPE PR√äT POUR AUDIT ISO
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Progress bar */}
-                <div className="space-y-2">
-                  <div className={`w-full h-5 rounded-full overflow-hidden p-1 border ${
-                    teslaMode ? "bg-slate-900 border-slate-700/80" : "bg-gray-100 border-gray-200"
-                  }`}>
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#B8960C] via-[#D4AF37] to-amber-500 transition-all duration-1000 shadow-[0_0_15px_rgba(212,175,55,0.5)]"
-                      style={{ width: `${Math.min(100, consolidatedScore)}%` }}
-                    />
-                  </div>
-                  <div className={`flex justify-between text-[10px] font-bold ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>
-                    <span>Pond√©ration : 45001 (50%) ‚Ä¢ 14001 (30%) ‚Ä¢ 9001 (20%)</span>
-                    <span>Seuil Audit : 85%</span>
-                  </div>
-                </div>
-
-                <p className={`text-[10px] font-bold uppercase tracking-wider text-center pt-2 ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>
-                  Bas√© sur l'ensemble des donn√©es terrain synchronis√©es ce mois ‚Ä¢ Calcul√© le {new Date().toLocaleDateString('fr-FR')}
-                </p>
-
-                {/* Bouton de g√©n√©ration du Dossier d'Audit ISO */}
-                <div className={`pt-4 border-t flex flex-col sm:flex-row items-center justify-between gap-4 ${
-                  teslaMode ? "border-slate-700/60" : "border-gray-200"
-                }`}>
-                  <div className="text-left space-y-0.5">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-[#D4AF37] block">
-                      DOSSIER DE PREUVES POUR AUDITEUR CERTIFI√â
-                    </span>
-                    <p className={`text-xs font-medium ${teslaMode ? "text-slate-300" : "text-gray-600"}`}>
-                      G√©n√©rez le dossier PDF officiel structur√© par clause ISO avec toutes les preuves terrain et registres.
-                    </p>
-                  </div>
-
-                  <button
-                    onClick={generateAuditPdf}
-                    disabled={pdfLoading}
-                    className="w-full sm:w-auto px-6 py-3.5 bg-gradient-to-r from-[#B8960C] via-[#D4AF37] to-amber-500 hover:from-[#D4AF37] hover:to-amber-400 text-slate-950 font-black rounded-2xl text-xs uppercase tracking-widest shadow-xl hover:shadow-[#D4AF37]/30 transition-all cursor-pointer flex items-center justify-center gap-2 shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {pdfLoading ? (
-                      <>
-                        <RefreshCw className="w-4 h-4 animate-spin text-slate-950" />
-                        <span>G√âN√âRATION EN COURS...</span>
-                      </>
-                    ) : (
-                      <>
-                        <FileDown className="w-4 h-4 text-slate-950" />
-                        <span>üìÑ G√âN√âRER LE DOSSIER D'AUDIT ISO</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            </>
-          ) : null}
-        </div>
-      )}
-
-      {/* SOUS-ONGLET 2: PAR CHANTIER */}
-      {activeSubTab === 'chantier' && (
-        <div className="space-y-8">
-          {/* Site Selector */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
-            {SITES_LIST.map(site => (
-              <button
-                key={site}
-                onClick={() => setSelectedSiteDetail(site)}
-                className={`px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer whitespace-nowrap ${
-                  selectedSiteDetail === site
-                    ? "bg-[#D4AF37] text-slate-950 shadow-lg shadow-[#D4AF37]/20 font-black"
-                    : teslaMode
-                      ? "bg-slate-800/60 text-slate-400 hover:text-white border border-slate-700/50"
-                      : "bg-white text-gray-600 hover:text-slate-900 border border-gray-200"
-                }`}
-              >
-                CHANTIER : {site}
-              </button>
-            ))}
-          </div>
-
-          {loading ? (
-            <div className={`p-8 rounded-[2.5rem] border animate-pulse text-center ${
-              teslaMode ? "bg-slate-800/40 border-slate-700/50 text-slate-400" : "bg-white border-gray-100 text-gray-500 shadow-sm"
-            }`}>
-              Calcul des scores du chantier {selectedSiteDetail}...
-            </div>
-          ) : selectedSiteScores ? (
-            <>
-              {/* SECTION A ‚Äî Score global du chantier */}
-              <div className={`p-6 rounded-[2.5rem] border backdrop-blur-md shadow-xl grid grid-cols-1 md:grid-cols-4 gap-6 items-center ${
-                teslaMode ? "bg-slate-800/50 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
-              }`}>
-                <div className="space-y-1">
-                  <span className="text-[10px] font-black uppercase text-[#D4AF37] tracking-widest">
-                    EXPLOITATION TERRAIN
-                  </span>
-                  <h3 className={`text-2xl font-black uppercase italic ${teslaMode ? "text-white" : "text-slate-900"}`}>
-                    SITE {selectedSiteDetail}
-                  </h3>
-                  <p className={`text-[10px] font-bold ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>
-                    P√©riode d'√©valuation : {monthDisplayLabel}
-                  </p>
-                </div>
-
-                <div className={`p-4 rounded-2xl border text-center ${
-                  teslaMode ? "bg-slate-900/60 border-slate-700/60" : "bg-gray-50 border-gray-200"
-                }`}>
-                  <span className={`text-[9px] font-black uppercase block mb-1 ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>ISO 45001</span>
-                  <span className="text-2xl font-black text-[#D4AF37]">{selectedSiteScores.iso45001.pourcentage}%</span>
-                </div>
-
-                <div className={`p-4 rounded-2xl border text-center ${
-                  teslaMode ? "bg-slate-900/60 border-slate-700/60" : "bg-gray-50 border-gray-200"
-                }`}>
-                  <span className={`text-[9px] font-black uppercase block mb-1 ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>ISO 14001</span>
-                  <span className="text-2xl font-black text-emerald-400">{selectedSiteScores.iso14001.pourcentage}%</span>
-                </div>
-
-                <div className={`p-4 rounded-2xl border text-center ${
-                  teslaMode ? "bg-slate-900/60 border-slate-700/60" : "bg-gray-50 border-gray-200"
-                }`}>
-                  <span className={`text-[9px] font-black uppercase block mb-1 ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>ISO 9001</span>
-                  <span className="text-2xl font-black text-blue-400">{selectedSiteScores.iso9001.pourcentage}%</span>
-                </div>
-              </div>
-
-              {/* SECTION B ‚Äî D√©tail clause par clause */}
-              <div className="space-y-6">
-                {[
-                  { title: "ISO 45001:2018 ‚Äî SANT√â & S√âCURIT√â AU TRAVAIL", key: "ISO_45001", data: selectedSiteScores.iso45001 },
-                  { title: "ISO 14001:2015 ‚Äî MANAGEMENT ENVIRONNEMENTAL", key: "ISO_14001", data: selectedSiteScores.iso14001 },
-                  { title: "ISO 9001:2015 ‚Äî MANAGEMENT DE LA QUALIT√â", key: "ISO_9001", data: selectedSiteScores.iso9001 },
-                ].map(norm => {
-                  const isExpanded = expandedNorms[norm.key] ?? true;
-
-                  return (
-                    <div key={norm.key} className={`rounded-[2.5rem] border overflow-hidden shadow-xl ${
-                      teslaMode ? "bg-slate-800/50 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
-                    }`}>
-                      <button
-                        onClick={() => setExpandedNorms(prev => ({ ...prev, [norm.key]: !prev[norm.key] }))}
-                        className={`w-full p-6 flex items-center justify-between transition-all text-left cursor-pointer ${
-                          teslaMode ? "bg-slate-800/80 hover:bg-slate-800" : "bg-gray-50 hover:bg-gray-100/80"
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <Award className="w-5 h-5 text-[#D4AF37]" />
-                          <h3 className={`text-sm font-black uppercase tracking-wider ${teslaMode ? "text-white" : "text-slate-900"}`}>
-                            {norm.title}
-                          </h3>
-                        </div>
-                        <div className="flex items-center gap-4">
-                          <span
-                            className="px-3 py-1 rounded-full text-[10px] font-black"
-                            style={{
-                              color: getIsoScoreColor(norm.data.status),
-                              backgroundColor: `${getIsoScoreColor(norm.data.status)}20`,
-                            }}
-                          >
-                            Score : {norm.data.pourcentage}%
-                          </span>
-                          <ChevronDown className={`w-5 h-5 text-slate-400 transition-transform ${isExpanded ? "rotate-180" : ""}`} />
-                        </div>
-                      </button>
-
-                      {isExpanded && (
-                        <div className={`p-6 space-y-4 border-t ${teslaMode ? "border-slate-700/50" : "border-gray-100"}`}>
-                          {norm.data.byClause.map(clause => {
-                            const linkInfo = getClauseLinkTab(clause.clauseId || clause.clause);
-
-                            return (
-                              <div key={clause.clauseId} className={`p-5 rounded-2xl border space-y-3 ${
-                                teslaMode ? "bg-slate-900/60 border-slate-700/60" : "bg-gray-50/80 border-gray-200/80"
-                              }`}>
-                                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-2">
-                                  <div>
-                                    <span className="text-[10px] font-black uppercase text-[#D4AF37]">
-                                      {clause.clauseId}
-                                    </span>
-                                    <h4 className={`text-sm font-black ${teslaMode ? "text-white" : "text-slate-900"}`}>
-                                      {clause.titre}
-                                    </h4>
-                                  </div>
-
-                                  <div className="flex items-center gap-3">
-                                    <span className={`text-xs font-black ${teslaMode ? "text-slate-300" : "text-slate-700"}`}>
-                                      {clause.scoreObtenu} / {clause.pointsMax} pts
-                                    </span>
-                                    <span
-                                      className="px-3 py-1 rounded-xl text-[9px] font-black uppercase"
-                                      style={{
-                                        color: getIsoScoreColor(clause.status),
-                                        backgroundColor: `${getIsoScoreColor(clause.status)}20`,
-                                        border: `1px solid ${getIsoScoreColor(clause.status)}40`,
-                                      }}
-                                    >
-                                      {clause.status} ({clause.pourcentage}%)
-                                    </span>
-                                  </div>
-                                </div>
-
-                                {/* Progress Bar */}
-                                <div className={`w-full h-2 rounded-full overflow-hidden ${teslaMode ? "bg-slate-800" : "bg-gray-200"}`}>
-                                  <div
-                                    className="h-full rounded-full transition-all duration-700"
-                                    style={{
-                                      width: `${clause.pourcentage}%`,
-                                      backgroundColor: getIsoScoreColor(clause.status),
-                                    }}
-                                  />
-                                </div>
-
-                                {/* Preuves */}
-                                <div className="space-y-1 pt-1">
-                                  <p className={`text-[9px] font-black uppercase ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>Preuves terrain enregistr√©es :</p>
-                                  <ul className={`list-disc pl-4 text-xs font-semibold space-y-0.5 ${teslaMode ? "text-slate-300" : "text-slate-700"}`}>
-                                    {clause.preuves.map((prv, pIdx) => (
-                                      <li key={pIdx}>{prv}</li>
-                                    ))}
-                                  </ul>
-                                </div>
-
-                                {/* Link to platform module */}
-                                {linkInfo && (
-                                  <div className="pt-2">
-                                    <button
-                                      onClick={() => onNavigate(linkInfo.tab)}
-                                      className="text-[10px] font-black text-[#D4AF37] hover:underline flex items-center gap-1 cursor-pointer"
-                                    >
-                                      {linkInfo.label}
-                                    </button>
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* SECTION C ‚Äî Recommandations personnalis√©es */}
-              <div className={`p-6 rounded-[2.5rem] border backdrop-blur-md shadow-xl space-y-4 ${
-                teslaMode ? "bg-slate-800/50 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
-              }`}>
-                <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
-                  <Sparkles className="w-4 h-4" /> RECOMMANDATIONS D'ACTION POUR LE SITE {selectedSiteDetail}
-                </h3>
-
-                {siteRecommendations.length === 0 ? (
-                  <p className={`text-xs font-semibold italic ${teslaMode ? "text-slate-300" : "text-slate-700"}`}>
-                    ‚úî Aucune action prioritaire urgente : les indicateurs du site {selectedSiteDetail} respectent les exigences de conformit√© ISO.
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {siteRecommendations.map((rec, rIdx) => (
-                      <div key={rIdx} className={`p-3 border rounded-2xl flex items-center gap-3 text-xs font-bold ${
-                        teslaMode
-                          ? "bg-amber-950/20 border-amber-800/30 text-amber-200"
-                          : "bg-amber-50 border-amber-200 text-amber-900"
-                      }`}>
-                        <span className="text-amber-500 font-black">‚óè</span>
-                        <span>{rec}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </>
-          ) : null}
-        </div>
-      )}
-
-      {/* SOUS-ONGLET 3: HISTORIQUE */}
-      {activeSubTab === 'historique' && (
-        <div className="space-y-8">
-          {/* Controls */}
-          <div className={`p-4 rounded-3xl border flex flex-wrap items-center justify-between gap-4 ${
-            teslaMode ? "bg-slate-800/40 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
-          }`}>
-            <div className="flex items-center gap-3">
-              <span className={`text-[10px] font-black uppercase tracking-wider ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>Site :</span>
-              <select
-                value={histoSite}
-                onChange={(e) => setHistoSite(e.target.value as any)}
-                className={`border rounded-xl px-4 py-2 text-xs font-black ${
-                  teslaMode ? "bg-slate-900 border-slate-700 text-white" : "bg-gray-50 border-gray-200 text-slate-900"
-                }`}
-              >
-                <option value="TOUS">TOUS LES CHANTIERS (GROUPE)</option>
-                {SITES_LIST.map(s => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <span className={`text-[10px] font-black uppercase tracking-wider ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>P√©riode :</span>
-              <div className={`flex p-1 rounded-xl border ${
-                teslaMode ? "bg-slate-900 border-slate-700" : "bg-gray-100 border-gray-200"
-              }`}>
-                {[3, 6, 12].map(nb => (
-                  <button
-                    key={nb}
-                    onClick={() => setHistoNbMois(nb as any)}
-                    className={`px-3 py-1.5 rounded-lg text-[10px] font-black cursor-pointer ${
-                      histoNbMois === nb
-                        ? "bg-[#D4AF37] text-slate-950 font-black"
-                        : teslaMode ? "text-slate-400 hover:text-white" : "text-gray-600 hover:text-slate-900"
-                    }`}
-                  >
-                    {nb} mois
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* SECTION A ‚Äî Graphique d'√©volution */}
-          <div className={`p-6 rounded-[2.5rem] border backdrop-blur-md shadow-xl space-y-4 ${
-            teslaMode ? "bg-slate-800/50 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
-          }`}>
-            <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
-              <ChartArea className="w-4 h-4" /> √âVOLUTION DES SCORES DE CONFORMIT√â ISO ({histoNbMois} DERNIERS MOIS)
-            </h3>
-
-            <div className="h-72 w-full pt-4">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={scoresHistory} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke={teslaMode ? "#334155" : "#e2e8f0"} />
-                  <XAxis dataKey="moisAnnee" stroke={teslaMode ? "#94a3b8" : "#64748b"} fontSize={10} tickLine={false} />
-                  <YAxis domain={[0, 100]} stroke={teslaMode ? "#94a3b8" : "#64748b"} fontSize={10} />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: teslaMode ? "#0f172a" : "#ffffff",
-                      borderColor: teslaMode ? "#334155" : "#e2e8f0",
-                      borderRadius: "1rem",
-                      color: teslaMode ? "#fff" : "#0f172a"
-                    }}
-                  />
-                  <ReferenceLine y={85} stroke="#D4AF37" strokeDasharray="4 4" label={{ value: "Seuil Audit (85%)", fill: "#D4AF37", fontSize: 10, position: "top" }} />
-                  <Line type="monotone" dataKey="iso45001" name="ISO 45001" stroke="#D4AF37" strokeWidth={3} dot={{ r: 4 }} />
-                  <Line type="monotone" dataKey="iso14001" name="ISO 14001" stroke="#10B981" strokeWidth={3} dot={{ r: 4 }} />
-                  <Line type="monotone" dataKey="iso9001" name="ISO 9001" stroke="#3B82F6" strokeWidth={3} dot={{ r: 4 }} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          {/* SECTION B ‚Äî Tableau historique */}
-          <div className={`p-6 rounded-[2.5rem] border backdrop-blur-md shadow-xl space-y-4 ${
-            teslaMode ? "bg-slate-800/50 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
-          }`}>
-            <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
-              <History className="w-4 h-4" /> RELEV√â HISTORIQUE MENSUEL
-            </h3>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[600px]">
-                <thead>
-                  <tr className={`border-b text-[9px] font-black uppercase tracking-widest ${
-                    teslaMode ? "border-slate-700/60 text-slate-400" : "border-gray-200 text-gray-500"
-                  }`}>
-                    <th className="py-3 px-4">MOIS</th>
-                    <th className="py-3 px-4 text-center">ISO 45001</th>
-                    <th className="py-3 px-4 text-center">ISO 14001</th>
-                    <th className="py-3 px-4 text-center">ISO 9001</th>
-                    <th className="py-3 px-4 text-center">TENDANCE</th>
-                  </tr>
-                </thead>
-                <tbody className={`divide-y text-xs font-bold ${
-                  teslaMode ? "divide-slate-700/40 text-slate-200" : "divide-gray-100 text-slate-800"
-                }`}>
-                  {scoresHistory.map((row, idx) => {
-                    const prevRow = scoresHistory[idx - 1]; // sorted ascending chronologically
-                    const currAvg = (row.iso45001 + row.iso14001 + row.iso9001) / 3;
-                    const prevAvg = prevRow ? (prevRow.iso45001 + prevRow.iso14001 + prevRow.iso9001) / 3 : currAvg;
-                    const diff = currAvg - prevAvg;
-
-                    let trendIcon = <span className={teslaMode ? "text-slate-400" : "text-gray-500"}>‚Üí Stable</span>;
-                    if (diff > 2) trendIcon = <span className="text-emerald-500 font-black">‚Üë Am√©lioration (+{Math.round(diff)} pts)</span>;
-                    else if (diff < -2) trendIcon = <span className="text-rose-500 font-black">‚Üì Baisse ({Math.round(diff)} pts)</span>;
-
-                    const isCurrentMonth = row.moisAnnee === selectedMois;
-
-                    return (
-                      <tr
-                        key={row.moisAnnee}
-                        className={`transition-all ${
-                          isCurrentMonth
-                            ? "bg-[#D4AF37]/15 border-[#D4AF37]/40"
-                            : teslaMode ? "hover:bg-slate-700/30" : "hover:bg-slate-50"
-                        }`}
-                      >
-                        <td className={`py-3.5 px-4 font-black ${teslaMode ? "text-white" : "text-slate-900"}`}>
-                          {row.moisAnnee} {isCurrentMonth && <span className="text-[9px] text-[#D4AF37] font-black uppercase ml-2">(Mois actif)</span>}
-                        </td>
-                        <td className="py-3.5 px-4 text-center font-black text-[#D4AF37]">{row.iso45001}%</td>
-                        <td className="py-3.5 px-4 text-center font-black text-emerald-500">{row.iso14001}%</td>
-                        <td className="py-3.5 px-4 text-center font-black text-blue-500">{row.iso9001}%</td>
-                        <td className="py-3.5 px-4 text-center">{trendIcon}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* SOUS-ONGLET 4: ANALYSE HSE */}
-      {activeSubTab === 'analyse' && (
-        <div className="space-y-8">
-          {/* HEADER D'ANALYSE */}
-          <div className={`p-6 rounded-[2.5rem] border backdrop-blur-md shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4 ${
-            teslaMode ? "bg-slate-800/50 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
-          }`}>
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <ShieldAlert className="w-5 h-5 text-[#D4AF37]" />
-                <h3 className={`text-lg font-black tracking-wider uppercase italic ${teslaMode ? "text-white" : "text-slate-900"}`}>
-                  RAPPORT D'ANALYSE HSE EXCELLENCE
-                </h3>
-              </div>
-              <p className={`text-xs font-bold ${teslaMode ? "text-slate-300" : "text-slate-700"}`}>
-                Semaine du {hseReport ? new Date(hseReport.periodeDebut).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '...'} au {hseReport ? new Date(hseReport.periodeFin).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '...'}
-              </p>
-              <p className={`text-[10px] font-semibold ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>
-                Bas√© sur {hseReport?.nbSaisiesAnalysees ?? 0} saisies analys√©es ‚Ä¢ G√©n√©r√© le {hseReport ? new Date(hseReport.dateGeneration).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '...'}
-              </p>
-              {hseReport?.dataInsuffisante && (
-                <div className="inline-flex items-center gap-2 bg-amber-950/60 border border-amber-700/80 text-amber-300 px-3 py-1.5 rounded-xl text-xs font-bold mt-2">
-                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
-                  <span>DONN√âES INSUFFISANTES ‚Äî Continuez les saisies terrain pour activer l'analyse automatique approfondie.</span>
-                </div>
-              )}
-            </div>
-
-            <button
-              onClick={loadHseReport}
-              disabled={reportLoading}
-              className={`px-4 py-2.5 text-xs font-black rounded-xl border transition-all cursor-pointer flex items-center gap-2 shrink-0 disabled:opacity-50 ${
-                teslaMode
-                  ? "bg-slate-700/60 hover:bg-slate-700 text-white border-slate-600/60"
-                  : "bg-gray-100 hover:bg-gray-200 text-slate-800 border-gray-200"
-              }`}
-            >
-              <RefreshCw className={`w-4 h-4 text-[#D4AF37] ${reportLoading ? "animate-spin" : ""}`} />
-              <span>Actualiser le Rapport</span>
-            </button>
-          </div>
-
-          {/* SKELETON LOADING STATE */}
-          {reportLoading && !hseReport ? (
-            <div className="space-y-4 animate-pulse">
-              <div className={`h-48 rounded-[2.5rem] border ${teslaMode ? "bg-slate-800/40 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"}`} />
-              <div className={`h-48 rounded-[2.5rem] border ${teslaMode ? "bg-slate-800/40 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"}`} />
-            </div>
-          ) : hseReport ? (
-            <>
-              {/* SECTION 1 ‚Äî SIGNAUX D√âTECT√âS */}
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
-                    <ShieldAlert className="w-4 h-4" /> SIGNAUX D√âTECT√âS ({hseReport.signaux.length})
-                  </h3>
-                  <span className={`text-[10px] font-bold italic ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>
-                    Exigence minimale : 2 preuves dat√©es par signal
-                  </span>
-                </div>
-
-                {hseReport.signaux.length === 0 ? (
-                  <div className={`p-8 rounded-[2.5rem] border text-center space-y-2 ${
-                    teslaMode ? "bg-emerald-950/30 border-emerald-700/50" : "bg-emerald-50 border-emerald-200"
-                  }`}>
-                    <CheckCircle className="w-10 h-10 text-emerald-500 mx-auto" />
-                    <h4 className="text-sm font-black text-emerald-600 uppercase">
-                      ‚úì Aucun signal d'alerte d√©tect√© cette semaine
-                    </h4>
-                    <p className={`text-xs ${teslaMode ? "text-slate-300" : "text-slate-700"}`}>
-                      Toutes les observations terrain, anomalies et sensibilisations respectent les exigences de s√©curit√© HSE. Continuez sur cette lanc√©e !
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {hseReport.signaux.map((sig) => {
-                      let badgeStyle = "bg-blue-900/50 text-blue-400 border-blue-700";
-                      let cardBorder = teslaMode ? "border-blue-800/40 bg-slate-800/50" : "border-blue-200 bg-blue-50/30";
-                      if (sig.niveau === 'CRITIQUE') {
-                        badgeStyle = "bg-red-900/50 text-red-400 border-red-700 animate-pulse";
-                        cardBorder = teslaMode ? "border-red-800/60 bg-red-950/15" : "border-red-200 bg-red-50/50";
-                      } else if (sig.niveau === 'ALERTE') {
-                        badgeStyle = "bg-orange-900/50 text-orange-400 border-orange-700";
-                        cardBorder = teslaMode ? "border-orange-800/60 bg-orange-950/15" : "border-orange-200 bg-orange-50/50";
-                      } else if (sig.niveau === 'ATTENTION') {
-                        badgeStyle = "bg-amber-900/50 text-amber-400 border-amber-700";
-                        cardBorder = teslaMode ? "border-amber-800/60 bg-amber-950/15" : "border-amber-200 bg-amber-50/50";
-                      }
-
-                      return (
-                        <div
-                          key={sig.id}
-                          className={`p-6 rounded-[2.5rem] border ${cardBorder} backdrop-blur-md shadow-xl space-y-4 transition-all hover:border-[#D4AF37]/40`}
-                        >
-                          {/* Badges line */}
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border ${badgeStyle}`}>
-                              {sig.niveau}
-                            </span>
-                            <span className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border ${
-                              teslaMode
-                                ? "bg-slate-700/60 text-slate-300 border-slate-600/60"
-                                : "bg-gray-100 text-slate-700 border-gray-200"
-                            }`}>
-                              {sig.categorie}
-                            </span>
-                            <span className="px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37]/40">
-                              {sig.chantier}
-                            </span>
-                          </div>
-
-                          {/* Titre & Description */}
-                          <div>
-                            <h4 className={`text-sm font-black ${teslaMode ? "text-white" : "text-slate-900"}`}>{sig.titre}</h4>
-                            <p className={`text-xs mt-1 font-medium ${teslaMode ? "text-slate-300" : "text-slate-700"}`}>{sig.description}</p>
-                          </div>
-
-                          {/* Preuves (Min 2) */}
-                          <div className={`p-4 rounded-2xl border space-y-2 ${
-                            teslaMode ? "bg-slate-900/70 border-slate-700/60" : "bg-white border-gray-200"
-                          }`}>
-                            <span className={`text-[10px] font-black uppercase tracking-wider block ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>
-                              PREUVES ENREGISTR√âES ({sig.preuves.length}) :
-                            </span>
-                            <div className="space-y-1.5">
-                              {sig.preuves.map((prv, pIdx) => (
-                                <div key={pIdx} className={`text-xs font-medium flex flex-wrap items-center justify-between gap-2 border-b pb-1.5 last:border-b-0 last:pb-0 ${
-                                  teslaMode ? "border-slate-800 text-slate-300" : "border-gray-100 text-slate-700"
-                                }`}>
-                                  <div className="flex items-start gap-2 max-w-full">
-                                    <span className="text-[#D4AF37] font-black">‚óè</span>
-                                    <span>
-                                      <strong className={teslaMode ? "text-slate-200" : "text-slate-900"}>{prv.date}</strong> ‚Äî {prv.source} : <em className={teslaMode ? "text-slate-400" : "text-gray-500"}>"{prv.observation}"</em>
-                                    </span>
-                                  </div>
-                                  {prv.targetTab && (
-                                    <button
-                                      onClick={() => onNavigate(prv.targetTab!)}
-                                      className="text-[10px] font-black text-[#D4AF37] hover:underline cursor-pointer shrink-0 ml-auto"
-                                    >
-                                      ‚Üí Voir dans la plateforme
-                                    </button>
-                                  )}
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-
-                          {/* Recommandations */}
-                          <div className={`p-4 border rounded-2xl space-y-1 ${
-                            teslaMode ? "bg-emerald-950/20 border-emerald-800/40 text-emerald-200" : "bg-emerald-50 border-emerald-200 text-emerald-900"
-                          }`}>
-                            <span className="text-[10px] font-black uppercase text-emerald-500 tracking-wider block">
-                              RECOMMANDATION D'ACTION :
-                            </span>
-                            <p className="text-xs font-bold">
-                              {sig.recommendation}
-                            </p>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* SECTION 2 ‚Äî POINTS POSITIFS */}
-              {hseReport.pointsPositifs.length > 0 && (
-                <div className="space-y-4">
-                  <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
-                    <CheckCircle className="w-4 h-4 text-emerald-500" /> POINTS POSITIFS CE MOIS ({hseReport.pointsPositifs.length})
-                  </h3>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {hseReport.pointsPositifs.map((pp, idx) => (
-                      <div key={idx} className={`p-4 border rounded-2xl flex items-start gap-3 ${
-                        teslaMode ? "bg-emerald-950/20 border-emerald-800/40" : "bg-emerald-50/60 border-emerald-200"
-                      }`}>
-                        <div className="p-2 bg-emerald-500/10 rounded-xl border border-emerald-500/30 text-[#D4AF37] shrink-0 font-black">
-                          ‚úì
-                        </div>
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <h4 className={`text-xs font-black ${teslaMode ? "text-white" : "text-slate-900"}`}>{pp.titre}</h4>
-                            <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-500 text-[9px] font-black rounded-lg shrink-0">
-                              {pp.valeur}
-                            </span>
-                          </div>
-                          <p className={`text-[11px] font-medium ${teslaMode ? "text-slate-300" : "text-slate-700"}`}>{pp.detail}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* SECTION 3 ‚Äî TENDANCES 30 JOURS */}
-              {hseReport.tendances.length > 0 && (
-                <div className={`p-6 rounded-[2.5rem] border backdrop-blur-md shadow-xl space-y-4 ${
-                  teslaMode ? "bg-slate-800/50 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
-                }`}>
-                  <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
-                    <TrendingUp className="w-4 h-4" /> TENDANCES 30 JOURS
-                  </h3>
-
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse min-w-[500px]">
-                      <thead>
-                        <tr className={`border-b text-[9px] font-black uppercase tracking-widest ${
-                          teslaMode ? "border-slate-700/60 text-slate-400" : "border-gray-200 text-gray-500"
-                        }`}>
-                          <th className="py-3 px-4">INDICATEUR</th>
-                          <th className="py-3 px-4 text-center">VALEUR ACTUELLE</th>
-                          <th className="py-3 px-4 text-center">VALEUR PR√âC√âDENTE</th>
-                          <th className="py-3 px-4 text-center">TENDANCE</th>
-                        </tr>
-                      </thead>
-                      <tbody className={`divide-y text-xs font-bold ${
-                        teslaMode ? "divide-slate-700/40 text-slate-200" : "divide-gray-100 text-slate-800"
-                      }`}>
-                        {hseReport.tendances.map((t, idx) => {
-                          const isAnomalies = t.indicateur.toLowerCase().includes('anomalie');
-                          let isGood = t.tendance === 'HAUSSE' && !isAnomalies;
-                          if (isAnomalies && t.tendance === 'BAISSE') isGood = true;
-                          if (isAnomalies && t.tendance === 'HAUSSE') isGood = false;
-
-                          let badgeColor = teslaMode ? "text-slate-400 bg-slate-700/40" : "text-gray-600 bg-gray-100";
-                          let symbol = "‚Üí";
-                          if (t.tendance === 'HAUSSE') {
-                            symbol = "‚Üë";
-                            badgeColor = isGood ? "text-emerald-500 bg-emerald-500/20 border border-emerald-500/30" : "text-rose-500 bg-rose-500/20 border border-rose-500/30";
-                          } else if (t.tendance === 'BAISSE') {
-                            symbol = "‚Üì";
-                            badgeColor = isGood ? "text-emerald-500 bg-emerald-500/20 border border-emerald-500/30" : "text-amber-500 bg-amber-500/20 border border-amber-500/30";
-                          }
-
-                          return (
-                            <tr key={idx} className={`transition-all ${teslaMode ? "hover:bg-slate-700/30" : "hover:bg-slate-50"}`}>
-                              <td className={`py-3.5 px-4 font-black ${teslaMode ? "text-white" : "text-slate-900"}`}>
-                                {t.indicateur}
-                                <p className={`text-[10px] font-normal italic mt-0.5 ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>{t.commentaire}</p>
-                              </td>
-                              <td className="py-3.5 px-4 text-center font-black text-[#D4AF37]">
-                                {t.valeurActuelle} {t.unite}
-                              </td>
-                              <td className={`py-3.5 px-4 text-center font-medium ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>
-                                {t.valeurPrecedente} {t.unite}
-                              </td>
-                              <td className="py-3.5 px-4 text-center">
-                                <span className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase ${badgeColor}`}>
-                                  {symbol} {t.tendance}
-                                </span>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              {/* SECTION 4 ‚Äî SNAPSHOT SCORES ISO */}
-              {hseReport.scoreIsoSemaine && (
-                <div className={`p-6 rounded-[2.5rem] border backdrop-blur-md shadow-xl space-y-4 ${
-                  teslaMode ? "bg-slate-800/50 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
-                }`}>
-                  <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
-                    <Award className="w-4 h-4" /> SNAPSHOT CONFORMIT√â ISO SEMAINE
-                  </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className={`p-4 rounded-2xl border text-center space-y-1 ${
-                      teslaMode ? "bg-slate-900/60 border-slate-700/60" : "bg-gray-50 border-gray-200"
-                    }`}>
-                      <span className={`text-[9px] font-black uppercase block ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>ISO 45001</span>
-                      <span className="text-2xl font-black text-[#D4AF37]">{hseReport.scoreIsoSemaine.iso45001}%</span>
-                    </div>
-                    <div className={`p-4 rounded-2xl border text-center space-y-1 ${
-                      teslaMode ? "bg-slate-900/60 border-slate-700/60" : "bg-gray-50 border-gray-200"
-                    }`}>
-                      <span className={`text-[9px] font-black uppercase block ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>ISO 14001</span>
-                      <span className="text-2xl font-black text-emerald-500">{hseReport.scoreIsoSemaine.iso14001}%</span>
-                    </div>
-                    <div className={`p-4 rounded-2xl border text-center space-y-1 ${
-                      teslaMode ? "bg-slate-900/60 border-slate-700/60" : "bg-gray-50 border-gray-200"
-                    }`}>
-                      <span className={`text-[9px] font-black uppercase block ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>ISO 9001</span>
-                      <span className="text-2xl font-black text-blue-500">{hseReport.scoreIsoSemaine.iso9001}%</span>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </>
-          ) : null}
-        </div>
-      )}
-
-      {/* SOUS-ONGLET 5: PLANNING DE MAINTIEN ISO */}
-      {activeSubTab === 'planning' && (
-        <div className="space-y-8 animate-fadeIn">
-          {/* SECTION A ‚Äî S√©lecteur de site */}
-          <div className={`p-4 rounded-3xl border flex flex-col md:flex-row items-center justify-between gap-4 ${
-            teslaMode ? "bg-slate-800/40 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
-          }`}>
-            <div className="flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-[#D4AF37]" />
-              <h3 className={`text-sm font-black uppercase tracking-wider ${teslaMode ? "text-white" : "text-slate-900"}`}>
-                CALENDRIER DES OBLIGATIONS ET √âCH√âANCES ISO
-              </h3>
-            </div>
-            <div className={`flex p-1.5 rounded-2xl border flex-wrap justify-center gap-1 ${
-              teslaMode ? "bg-slate-900/80 border-slate-700/60" : "bg-gray-100 border-gray-200"
-            }`}>
-              {(['TOUS', ...SITES_LIST] as (Site | 'TOUS')[]).map((st) => (
-                <button
-                  key={st}
-                  onClick={() => setPlanningSite(st)}
-                  className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
-                    planningSite === st
-                      ? "bg-gradient-to-r from-[#B8960C] to-[#D4AF37] text-slate-950 font-black shadow-lg"
-                      : teslaMode ? "text-slate-400 hover:text-white" : "text-gray-600 hover:text-slate-900"
-                  }`}
-                >
-                  {st}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* SECTION B ‚Äî R√©sum√© en 4 cartes */}
-          {(() => {
-            const countEnRetard = planningEcheances.filter(e => e.statut === 'EN_RETARD').length;
-            const countUrgent = planningEcheances.filter(e => e.statut === 'URGENT').length;
-            const countAVenir = planningEcheances.filter(e => e.statut === 'A_VENIR').length;
-            const countRealise = planningEcheances.filter(e => e.statut === 'REALISE').length;
-
-            return (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className={`p-5 rounded-3xl border backdrop-blur-md flex items-center justify-between ${
-                  teslaMode ? "bg-rose-950/30 border-rose-800/50" : "bg-rose-50 border-rose-200"
-                }`}>
-                  <div>
-                    <span className="text-[9px] font-black uppercase text-rose-500 tracking-widest block">EN RETARD</span>
-                    <span className={`text-3xl font-black mt-1 block ${teslaMode ? "text-rose-300" : "text-rose-700"}`}>{countEnRetard}</span>
-                  </div>
-                  <div className="p-3 bg-rose-500/10 rounded-2xl border border-rose-500/20 text-rose-500 font-black">
-                    üî¥
-                  </div>
-                </div>
-
-                <div className={`p-5 rounded-3xl border backdrop-blur-md flex items-center justify-between ${
-                  countUrgent > 0
-                    ? teslaMode ? "bg-amber-950/40 border-amber-800/60 animate-pulse" : "bg-amber-100 border-amber-300 animate-pulse"
-                    : teslaMode ? "bg-amber-950/20 border-amber-800/40" : "bg-amber-50 border-amber-200"
-                }`}>
-                  <div>
-                    <span className="text-[9px] font-black uppercase text-amber-500 tracking-widest block">URGENT</span>
-                    <span className={`text-3xl font-black mt-1 block ${teslaMode ? "text-amber-300" : "text-amber-800"}`}>{countUrgent}</span>
-                  </div>
-                  <div className="p-3 bg-amber-500/10 rounded-2xl border border-amber-500/20 text-amber-500 font-black">
-                    ‚ö†Ô∏è
-                  </div>
-                </div>
-
-                <div className={`p-5 rounded-3xl border backdrop-blur-md flex items-center justify-between ${
-                  teslaMode ? "bg-slate-800/50 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
-                }`}>
-                  <div>
-                    <span className={`text-[9px] font-black uppercase tracking-widest block ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>√Ä VENIR</span>
-                    <span className={`text-3xl font-black mt-1 block ${teslaMode ? "text-slate-200" : "text-slate-800"}`}>{countAVenir}</span>
-                  </div>
-                  <div className={`p-3 rounded-2xl border font-black ${
-                    teslaMode ? "bg-slate-700/30 border-slate-600/30 text-slate-400" : "bg-gray-100 border-gray-200 text-gray-500"
-                  }`}>
-                    ‚è±Ô∏è
-                  </div>
-                </div>
-
-                <div className={`p-5 rounded-3xl border backdrop-blur-md flex items-center justify-between ${
-                  teslaMode ? "bg-emerald-950/30 border-emerald-800/50" : "bg-emerald-50 border-emerald-200"
-                }`}>
-                  <div>
-                    <span className="text-[9px] font-black uppercase text-emerald-500 tracking-widest block">R√âALIS√â</span>
-                    <span className={`text-3xl font-black mt-1 block ${teslaMode ? "text-emerald-300" : "text-emerald-800"}`}>{countRealise}</span>
-                  </div>
-                  <div className="p-3 bg-emerald-500/10 rounded-2xl border border-emerald-500/20 text-emerald-500 font-black">
-                    ‚úì
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* SECTION C ‚Äî Liste des obligations */}
-          <div className="space-y-4">
-            <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
-              <ClipboardCheck className="w-4 h-4" /> OBLIGATIONS D'AUDITABILIT√â CONTINU ({planningEcheances.length})
-            </h3>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {planningEcheances.map((ech) => {
-                const ob = ech.obligation;
-
-                let statutBadge = teslaMode ? "bg-slate-700/50 text-slate-300 border-slate-600" : "bg-gray-100 text-slate-700 border-gray-200";
-                let statutLabel = "‚è±Ô∏è √Ä VENIR";
-                if (ech.statut === 'EN_RETARD') {
-                  statutBadge = "bg-red-900/50 text-red-400 border-red-700 animate-pulse";
-                  statutLabel = "üî¥ EN RETARD";
-                } else if (ech.statut === 'URGENT') {
-                  statutBadge = "bg-amber-900/50 text-amber-400 border-amber-700";
-                  statutLabel = "‚ö†Ô∏è URGENT";
-                } else if (ech.statut === 'REALISE') {
-                  statutBadge = "bg-emerald-900/50 text-emerald-400 border-emerald-700";
-                  statutLabel = "‚úì R√âALIS√â";
-                }
-
-                return (
-                  <div
-                    key={ob.id}
-                    className={`p-6 rounded-[2rem] border backdrop-blur-md flex flex-col justify-between space-y-4 transition-all shadow-lg ${
-                      teslaMode
-                        ? "bg-slate-800/50 border-slate-700/50 hover:border-slate-600/60"
-                        : "bg-white border-gray-100 hover:border-gray-300 shadow-sm"
-                    }`}
-                  >
-                    <div className="space-y-3">
-                      {/* Badges norm & clause & freq */}
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="px-2.5 py-1 bg-[#D4AF37]/10 text-[#D4AF37] border border-[#D4AF37]/30 rounded-xl text-[10px] font-black uppercase">
-                            {ob.norme}
-                          </span>
-                          <span className={`px-2.5 py-1 border rounded-xl text-[10px] font-black uppercase ${
-                            teslaMode ? "bg-slate-700/60 text-slate-300 border-slate-600/60" : "bg-gray-100 text-slate-700 border-gray-200"
-                          }`}>
-                            Clause {ob.clause}
-                          </span>
-                          <span className={`px-2.5 py-1 border rounded-xl text-[10px] font-black uppercase ${
-                            teslaMode ? "bg-indigo-950/50 text-indigo-300 border-indigo-700/50" : "bg-indigo-50 text-indigo-700 border-indigo-200"
-                          }`}>
-                            {ob.frequence}
-                          </span>
-                        </div>
-                        <span className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase border ${statutBadge}`}>
-                          {statutLabel}
-                        </span>
-                      </div>
-
-                      {/* Title & Description */}
-                      <div>
-                        <h4 className={`text-base font-black tracking-tight ${teslaMode ? "text-white" : "text-slate-900"}`}>{ob.titre}</h4>
-                        <p className={`text-xs font-medium mt-1 ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>{ob.description}</p>
-                      </div>
-
-                      {/* Ech√©ance & Details */}
-                      <div className={`p-3.5 rounded-2xl border space-y-1.5 text-xs ${
-                        teslaMode ? "bg-slate-900/70 border-slate-700/60" : "bg-gray-50 border-gray-200"
-                      }`}>
-                        <div className="flex justify-between items-center">
-                          <span className={`font-bold ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>Prochaine √âch√©ance :</span>
-                          <span className={`font-black ${teslaMode ? "text-white" : "text-slate-900"}`}>{ech.prochainEcheance} <span className={`text-[10px] font-normal ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>({ech.joursRestants}j)</span></span>
-                        </div>
-                        <div className="flex justify-between items-center">
-                          <span className={`font-bold ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>Derni√®re R√©alisation :</span>
-                          <span className={`font-medium ${teslaMode ? "text-slate-300" : "text-slate-700"}`}>{ech.dernierRealise || 'Aucune donn√©e enregistr√©e'}</span>
-                        </div>
-                        <div className={`border-t pt-1.5 text-[11px] font-bold text-[#D4AF37] ${
-                          teslaMode ? "border-slate-800" : "border-gray-200"
-                        }`}>
-                          ‚óè {ech.detail}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Bottom Module Badge & Link Button */}
-                    <div className={`pt-2 border-t flex items-center justify-between gap-2 ${
-                      teslaMode ? "border-slate-700/40" : "border-gray-100"
-                    }`}>
-                      <span className={`text-[10px] font-black uppercase flex items-center gap-1.5 ${
-                        teslaMode ? "text-slate-400" : "text-gray-500"
-                      }`}>
-                        <span className="text-[#D4AF37]">Preuve :</span> {ob.moduleExcellence}
-                      </span>
-                      <button
-                        onClick={() => onNavigate(ob.targetTab)}
-                        className="px-3 py-1.5 bg-[#D4AF37]/10 hover:bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37]/30 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1 shrink-0"
-                      >
-                        ‚Üí Aller au module
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* SECTION D ‚Äî Ligne du temps annuelle */}
-          <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl space-y-4">
-            <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
-              <Clock className="w-4 h-4" /> CALENDRIER ANNUEL SUIVI ET CONFORMIT√â ISO ({new Date().getFullYear()})
-            </h3>
-            <p className="text-xs text-slate-400">
-              Statuts mensuels recalcul√©s en continu sur les 12 mois de l'ann√©e. Le mois en cours est entour√© d'un anneau dor√©.
-            </p>
-
-            {(() => {
-              const now = new Date();
-              const currentYear = now.getFullYear();
-              const currentMonthIdx = now.getMonth();
-              const monthNames = ["JAN", "F√âV", "MAR", "AVR", "MAI", "JUIN", "JUIL", "AO√õT", "SEP", "OCT", "NOV", "D√âC"];
-
-              const auditsAll = db.getAudits();
-              const sensibilisationsAll = db.getSensibilisations();
-              const envMonitoringAll = db.getEnvMonitoring();
-
-              return (
-                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-12 gap-3 pt-2">
-                  {monthNames.map((mName, idx) => {
-                    const isCurrent = idx === currentMonthIdx;
-                    const isFuture = idx > currentMonthIdx;
-                    const mKey = `${currentYear}-${String(idx + 1).padStart(2, '0')}`;
-
-                    let statusColor = "bg-slate-700 text-slate-400";
-                    let statusLabel = "√Ä venir";
-
-                    if (!isFuture) {
-                      const mAudits = auditsAll.filter((a: any) => (planningSite === 'TOUS' || a.site === planningSite || a.chantier === planningSite) && a.date?.startsWith(mKey)).length;
-                      const mSensib = sensibilisationsAll.filter((s: any) => (planningSite === 'TOUS' || s.site === planningSite || s.chantier === planningSite) && s.date?.startsWith(mKey)).length;
-                      const mEnv = envMonitoringAll.filter(e => (planningSite === 'TOUS' || e.site === planningSite) && e.date?.startsWith(mKey)).length;
-
-                      const totalActs = mAudits + mSensib + mEnv;
-                      if (totalActs >= 6) {
-                        statusColor = "bg-emerald-500 text-slate-950 font-black";
-                        statusLabel = "Conforme";
-                      } else if (totalActs >= 2) {
-                        statusColor = "bg-amber-500 text-slate-950 font-black";
-                        statusLabel = "Partiel";
-                      } else {
-                        statusColor = "bg-rose-500 text-white font-black";
-                        statusLabel = "Insuffisant";
-                      }
-                    }
-
-                    return (
-                      <div
-                        key={idx}
-                        className={`p-3 rounded-2xl bg-slate-900/60 border border-slate-700/60 flex flex-col items-center justify-between gap-2 text-center transition-all ${
-                          isCurrent ? "ring-2 ring-[#D4AF37] ring-offset-2 ring-offset-slate-900 bg-slate-800/90" : ""
-                        }`}
-                      >
-                        <span className={`text-[10px] font-black uppercase ${isCurrent ? "text-[#D4AF37]" : "text-slate-300"}`}>
-                          {mName}
-                        </span>
-                        <div className={`w-3.5 h-3.5 rounded-full ${statusColor} shadow-md`} />
-                        <span className="text-[8px] font-bold text-slate-400 uppercase tracking-tighter">
-                          {isFuture ? "√Ä venir" : statusLabel}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            })()}
-          </div>
-        </div>
-      )}
-
-    </div>
-  );
-}
-
-interface DocumentFormModalProps {
-  editingDoc: DocumentIso | null;
-  template: DocumentTemplate | null;
-  onClose: () => void;
-  onSaved: () => void;
-}
-
-function DocumentFormModal({ editingDoc, template, onClose, onSaved }: DocumentFormModalProps) {
-  const isEditing = editingDoc !== null;
-  const today = new Date().toISOString().split('T')[0];
-
-  const defaultCategory: DocCategorie = editingDoc?.categorie ?? template?.categorie ?? 'PROCEDURE';
-  const defaultNormeLabel = editingDoc?.normeLabel ?? template?.normeLabel ?? '';
-  const defaultClauseId = editingDoc?.clauseId ?? template?.clauseId ?? '';
-  const defaultSite: Site | 'TOUS' = editingDoc?.site ?? template?.site ?? 'TOUS';
-  const defaultVersion = editingDoc?.version ?? template?.version ?? 'v1.0';
-  const defaultStatut: DocStatut = editingDoc?.statut ?? 'EN_VIGUEUR';
-  const defaultDateRev = editingDoc?.dateProchRevision ?? calculerDateRevision(today, template?.delaiRevisionMois ?? 12);
-  const defaultResp = editingDoc?.responsable ?? template?.responsable ?? '';
-  const defaultDesc = editingDoc?.description ?? template?.description ?? '';
-  const defaultOblig = editingDoc?.obligatoire ?? template?.obligatoire ?? false;
-
-  const [formData, setFormData] = useState({
-    titre: editingDoc?.titre ?? template?.titre ?? '',
-    categorie: defaultCategory,
-    normeLabel: defaultNormeLabel,
-    clauseId: defaultClauseId,
-    site: defaultSite,
-    version: defaultVersion,
-    statut: defaultStatut,
-    dateProchRevision: defaultDateRev,
-    responsable: defaultResp,
-    description: defaultDesc,
-    obligatoire: defaultOblig,
-  });
-
-  const [fichierFile, setFichierFile] = useState<File | null>(null);
-  const [fichierUrl, setFichierUrl] = useState<string | null>(editingDoc?.fichierUrl ?? null);
-  const [fichierNom, setFichierNom] = useState<string | null>(editingDoc?.fichierNom ?? null);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [formLoading, setFormLoading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
-
-  // ISO Clause Options derived from ISO_CLAUSES_MAP
-  const clauseOptions = ISO_CLAUSES_MAP.map(c => {
-    const normeClean = c.norme === 'ISO_45001' ? 'ISO 45001:2018' : c.norme === 'ISO_14001' ? 'ISO 14001:2015' : 'ISO 9001:2015';
-    return {
-      id: c.id,
-      label: `${normeClean} ‚Äî Clause ${c.clause} : ${c.titre}`,
-      normeLabel: `${normeClean} ‚Äî Clause ${c.clause}`,
-    };
-  });
-
-  const uploadFichier = (file: File, docId: string): Promise<{ url: string; nom: string }> => {
-    const extension = file.name.split('.').pop();
-    const storageRef = ref(storage, `documents_iso/${docId}/${Date.now()}.${extension}`);
-    const uploadTask = uploadBytesResumable(storageRef, file);
-
-    return new Promise((resolve, reject) => {
-      uploadTask.on(
-        'state_changed',
-        (snapshot) => {
-          const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-          setUploadProgress(Math.round(progress));
-        },
-        (error) => reject(error),
-        async () => {
-          const url = await getDownloadURL(uploadTask.snapshot.ref);
-          setUploadProgress(null);
-          resolve({ url, nom: file.name });
-        }
-      );
-    });
-  };
-
-  const handleSubmit = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    setFormError(null);
-
-    // Validation
-    if (!formData.titre.trim()) {
-      setFormError('Le titre du document est obligatoire.');
-      return;
-    }
-    if (!formData.clauseId) {
-      setFormError('Veuillez s√©lectionner une clause ISO.');
-      return;
-    }
-    if (!formData.responsable.trim()) {
-      setFormError('Le nom du responsable est obligatoire.');
-      return;
-    }
-    if (!formData.dateProchRevision) {
-      setFormError('La date de prochaine r√©vision est obligatoire.');
-      return;
-    }
-
-    if (fichierFile) {
-      if (fichierFile.size > 10 * 1024 * 1024) {
-        setFormError('Le fichier ne doit pas d√©passer 10MB.');
-        return;
-      }
-      const ext = fichierFile.name.split('.').pop()?.toLowerCase();
-      if (!ext || !['pdf', 'doc', 'docx'].includes(ext)) {
-        setFormError('Seuls les fichiers PDF et Word (.pdf, .doc, .docx) sont autoris√©s.');
-        return;
-      }
-    }
-
-    setFormLoading(true);
-    try {
-      const id = editingDoc?.id ?? crypto.randomUUID();
-      let uploadedUrl = fichierUrl;
-      let uploadedNom = fichierNom;
-
-      if (fichierFile) {
-        const result = await uploadFichier(fichierFile, id);
-        uploadedUrl = result.url;
-        uploadedNom = result.nom;
-      }
-
-      const docPayload = {
-        ...formData,
-        fichierUrl: uploadedUrl,
-        fichierNom: uploadedNom,
-        dateCreation: editingDoc?.dateCreation ?? today,
-        dateDerniereRevision: today,
-      };
-
-      if (isEditing) {
-        await db.updateDocumentIso(editingDoc.id, docPayload);
-      } else {
-        await db.addDocumentIso({ ...docPayload, id } as any);
-      }
-
-      onSaved();
-      onClose();
-    } catch (err) {
-      console.error('Erreur sauvegarde document ISO:', err);
-      setFormError('Erreur lors de la sauvegarde du document. Veuillez r√©essayer.');
-    } finally {
-      setFormLoading(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-[9999] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
-      <div className="bg-white rounded-[2rem] max-w-2xl w-full max-h-[90vh] overflow-y-auto border border-slate-200 shadow-2xl relative text-slate-900 my-auto flex flex-col">
-        {/* Top gradient accent line */}
-        <div className="h-1.5 w-full bg-gradient-to-r from-[#D4AF37] to-[#B8960C] shrink-0" />
-
-        {/* Modal Header */}
-        <div className="p-6 border-b border-slate-100 flex items-center justify-between gap-4 shrink-0">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full bg-[#D4AF37]/20 text-[#B8960C] border border-[#D4AF37]/40 text-[10px] font-black uppercase tracking-wider">
-                {isEditing ? '√âdition ISO' : template ? 'Depuis Mod√®le ISO' : 'Cr√©ation ISO'}
-              </span>
-            </div>
-            <h3 className="text-xl font-black uppercase tracking-tight text-slate-900 mt-1 flex items-center gap-2">
-              <FolderOpen className="w-5 h-5 text-[#D4AF37]" />
-              {isEditing
-                ? 'Modifier le Document ISO'
-                : template
-                ? 'Cr√©er un Document depuis Mod√®le'
-                : 'Nouveau Document ISO'}
-            </h3>
-          </div>
-          <button
-            onClick={onClose}
-            disabled={formLoading}
-            className="p-2 rounded-xl bg-slate-100 text-slate-500 hover:text-slate-900 hover:bg-slate-200 transition-all cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Modal Body / Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto flex-1">
-          {formError && (
-            <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-3">
-              <AlertTriangle className="w-5 h-5 text-red-500 shrink-0" />
-              <span>{formError}</span>
-            </div>
-          )}
-
-          {/* 1. Titre */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
-              Titre du document <span className="text-amber-500">*</span>
-            </label>
-            <input
-              type="text"
-              maxLength={150}
-              value={formData.titre}
-              onChange={(e) => setFormData({ ...formData, titre: e.target.value })}
-              placeholder="ex: Proc√©dure de purge et sout√®nement"
-              className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:border-[#D4AF37] focus:bg-white transition-all"
-            />
-          </div>
-
-          {/* 2 & 3. Cat√©gorie & Site */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Cat√©gorie */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
-                Cat√©gorie <span className="text-amber-500">*</span>
-              </label>
-              <select
-                value={formData.categorie}
-                onChange={(e) => setFormData({ ...formData, categorie: e.target.value as DocCategorie })}
-                className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-[#D4AF37] focus:bg-white transition-all cursor-pointer"
-              >
-                <option value="POLITIQUE">POLITIQUE</option>
-                <option value="PROCEDURE">PROC√âDURE</option>
-                <option value="PLAN_URGENCE">PLAN D'URGENCE</option>
-                <option value="DIR">DIR (Identification Risques)</option>
-                <option value="REGISTRE">REGISTRE</option>
-                <option value="PLAN_PREVENTION">PLAN DE PR√âVENTION</option>
-                <option value="FICHE_POSTE">FICHE DE POSTE</option>
-                <option value="AUTRE">AUTRE</option>
-              </select>
-            </div>
-
-            {/* Site */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
-                Site concern√© <span className="text-amber-500">*</span>
-              </label>
-              <select
-                value={formData.site}
-                onChange={(e) => setFormData({ ...formData, site: e.target.value as Site | 'TOUS' })}
-                className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-[#D4AF37] focus:bg-white transition-all cursor-pointer"
-              >
-                <option value="TOUS">TOUS LES SITES</option>
-                <option value="SMI">SMI</option>
-                <option value="OUMEJRANE">OUMEJRANE</option>
-                <option value="KOUDIA">KOUDIA</option>
-                <option value="OUANSIMI">OUANSIMI</option>
-                <option value="BOU-AZZER">BOU-AZZER</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Clause ISO Select */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
-              Clause ISO associ√©e <span className="text-amber-500">*</span>
-            </label>
-            <select
-              value={formData.clauseId}
-              onChange={(e) => {
-                const val = e.target.value;
-                const opt = clauseOptions.find(o => o.id === val);
-                setFormData({
-                  ...formData,
-                  clauseId: val,
-                  normeLabel: opt ? opt.normeLabel : formData.normeLabel
-                });
-              }}
-              className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-[#D4AF37] focus:bg-white transition-all cursor-pointer"
-            >
-              <option value="">-- S√©lectionner une clause ISO --</option>
-              {clauseOptions.map(opt => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* 4 & 5. Version & Responsable */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
-                Version <span className="text-amber-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={formData.version}
-                onChange={(e) => setFormData({ ...formData, version: e.target.value })}
-                placeholder="v1.0"
-                className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-[#D4AF37] focus:bg-white transition-all"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
-                Responsable du document <span className="text-amber-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={formData.responsable}
-                onChange={(e) => setFormData({ ...formData, responsable: e.target.value })}
-                placeholder="ex: Responsable HSE"
-                className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-[#D4AF37] focus:bg-white transition-all"
-              />
-            </div>
-          </div>
-
-          {/* 6 & 7. Statut & Date r√©vision */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
-                Statut du document <span className="text-amber-500">*</span>
-              </label>
-              <select
-                value={formData.statut}
-                onChange={(e) => setFormData({ ...formData, statut: e.target.value as DocStatut })}
-                className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-[#D4AF37] focus:bg-white transition-all cursor-pointer"
-              >
-                <option value="EN_VIGUEUR">EN VIGUEUR</option>
-                <option value="EN_REVISION">EN R√âVISION</option>
-                <option value="OBSOLETE">OBSOL√àTE</option>
-                <option value="MANQUANT">MANQUANT</option>
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
-                Prochaine r√©vision <span className="text-amber-500">*</span>
-              </label>
-              <input
-                type="date"
-                value={formData.dateProchRevision}
-                onChange={(e) => setFormData({ ...formData, dateProchRevision: e.target.value })}
-                className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-[#D4AF37] focus:bg-white transition-all"
-              />
-            </div>
-          </div>
-
-          {/* Description */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
-              Description / P√©rim√®tre
-            </label>
-            <textarea
-              rows={3}
-              maxLength={500}
-              value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              placeholder="Description synth√©tique des exigences du document..."
-              className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:border-[#D4AF37] focus:bg-white transition-all resize-none"
-            />
-          </div>
-
-          {/* Document obligatoire checkbox */}
-          <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
-            <input
-              type="checkbox"
-              id="obligatoireCheck"
-              checked={formData.obligatoire}
-              onChange={(e) => setFormData({ ...formData, obligatoire: e.target.checked })}
-              className="w-4 h-4 rounded text-[#D4AF37] focus:ring-[#D4AF37] bg-white border-slate-300 cursor-pointer"
-            />
-            <label htmlFor="obligatoireCheck" className="text-xs font-bold text-slate-700 cursor-pointer">
-              Ce document est obligatoire pour la certification ISO / conformit√© r√©glementaire
-            </label>
-          </div>
-
-          {/* File Upload Section */}
-          <div className="space-y-2 p-4 rounded-2xl bg-slate-50 border border-slate-200">
-            <label className="text-xs font-bold text-[#B8960C] uppercase tracking-wider flex items-center gap-2">
-              <Paperclip className="w-4 h-4" />
-              Fichier attach√© (PDF ou Word - Max 10 MB)
-            </label>
-
-            {fichierUrl && !fichierFile && (
-              <div className="flex items-center justify-between p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900">
-                <div className="flex items-center gap-2 truncate">
-                  <FileText className="w-4 h-4 text-blue-600 shrink-0" />
-                  <span className="truncate font-semibold">{fichierNom || 'Document joint'}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => window.open(fichierUrl, '_blank')}
-                  className="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] shrink-0"
-                >
-                  Consulter
-                </button>
-              </div>
-            )}
-
-            <div className="relative">
-              <input
-                type="file"
-                accept=".pdf,.doc,.docx"
-                onChange={(e) => {
-                  const file = e.target.files?.[0] || null;
-                  setFichierFile(file);
-                }}
-                className="w-full text-xs text-slate-500 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#D4AF37]/20 file:text-[#B8960C] hover:file:bg-[#D4AF37]/30 file:cursor-pointer cursor-pointer"
-              />
-            </div>
-
-            {fichierFile && (
-              <div className="text-xs text-emerald-600 font-semibold flex items-center gap-2">
-                <CheckCircle className="w-4 h-4" />
-                Fichier s√©lectionn√© : {fichierFile.name} ({(fichierFile.size / (1024 * 1024)).toFixed(2)} MB)
-              </div>
-            )}
-
-            {uploadProgress !== null && (
-              <div className="space-y-1">
-                <div className="flex justify-between text-xs text-amber-700 font-bold">
-                  <span>Envoi du fichier vers le cloud Storage...</span>
-                  <span>{uploadProgress}%</span>
-                </div>
-                <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden border border-amber-500/30">
-                  <div
-                    className="bg-gradient-to-r from-[#B8960C] to-[#D4AF37] h-full transition-all duration-300"
-                    style={{ width: `${uploadProgress}%` }}
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Action Buttons */}
-          <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={formLoading}
-              className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all cursor-pointer"
-            >
-              Annuler
-            </button>
-
-            <button
-              type="submit"
-              disabled={formLoading}
-              className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#B8960C] via-[#D4AF37] to-amber-500 text-slate-950 font-black text-xs uppercase tracking-wider hover:brightness-110 transition-all shadow-lg flex items-center gap-2 cursor-pointer disabled:opacity-50"
-            >
-              {formLoading ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
-                  <span>Enregistrement...</span>
-                </>
-              ) : (
-                <>
-                  <CheckCircle className="w-4 h-4" />
-                  <span>{isEditing ? 'Enregistrer les modifications' : 'Cr√©er le document'}</span>
-                </>
-              )}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-}
-
-function DocumentsModule() {
-  const [activeView, setActiveView] = useState<'dashboard' | 'manquants'>('dashboard');
-  const [filterSite, setFilterSite] = useState<Site | 'TOUS'>('TOUS');
-  const [filterNorme, setFilterNorme] = useState<'TOUS' | 'ISO_45001' | 'ISO_14001' | 'ISO_9001'>('TOUS');
-  const [filterStatut, setFilterStatut] = useState<DocStatut | 'TOUS' | 'A_REVISER'>('TOUS');
-  const [documents, setDocuments] = useState<DocumentIso[]>([]);
-  const [stats, setStats] = useState<ReturnType<typeof db.getDocumentsIsoStats> | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  // States for form modal
-  const [showForm, setShowForm] = useState(false);
-  const [editingDoc, setEditingDoc] = useState<DocumentIso | null>(null);
-  const [selectedTemplate, setSelectedTemplate] = useState<DocumentTemplate | null>(null);
-
-  const currentUser = db.getCurrentUser();
-  const isUserAdmin = !!(currentUser && (currentUser.role === 'ADMIN_HSE' || (currentUser as any).actualRole === 'SUPER_ADMIN' || (currentUser as any).actualRole === 'ADMIN' || (currentUser as any).role === 'SUPER_ADMIN'));
-
-  const loadData = useCallback(() => {
-    setLoading(true);
-    const siteParam = filterSite === 'TOUS' ? undefined : filterSite;
-    const docs = db.getDocumentsIso(siteParam);
-    setDocuments(docs);
-    setStats(db.getDocumentsIsoStats(siteParam));
-    setLoading(false);
-  }, [filterSite]);
-
-  useEffect(() => {
-    loadData();
-    db.onChange(() => {
-      loadData();
-    });
-  }, [loadData]);
-
-  const handleDeleteDoc = async (docToDelete: DocumentIso) => {
-    if (window.confirm(`√ätes-vous s√ªr de vouloir supprimer le document ISO "${docToDelete.titre}" ?`)) {
-      try {
-        await db.deleteDocumentIso(docToDelete.id);
-        loadData();
-      } catch (err) {
-        console.error('Erreur lors de la suppression:', err);
-        alert('Erreur lors de la suppression du document.');
-      }
-    }
-  };
-
-  // Compute missing templates
-  const docsExistantsMap = db.getDocumentsIso().map(d => ({
-    clauseId: d.clauseId,
-    site: d.site,
-    statut: d.statut
-  }));
-  const manquantsTemplates = getDocumentsManquants(docsExistantsMap, filterSite === 'TOUS' ? 'TOUS' : filterSite);
-
-  // Today ISO date string
-  const today = new Date().toISOString().split('T')[0];
-
-  const getJoursRestants = (dateStr: string) => {
-    if (!dateStr) return null;
-    const t = new Date(today).getTime();
-    const d = new Date(dateStr).getTime();
-    if (isNaN(d)) return null;
-    return Math.ceil((d - t) / (1000 * 3600 * 24));
-  };
-
-  // Filtered documents list
-  const filteredDocuments = documents.filter(doc => {
-    if (filterNorme !== 'TOUS') {
-      if (filterNorme === 'ISO_45001' && !doc.normeLabel.includes('45001')) return false;
-      if (filterNorme === 'ISO_14001' && !doc.normeLabel.includes('14001')) return false;
-      if (filterNorme === 'ISO_9001' && !doc.normeLabel.includes('9001')) return false;
-    }
-    if (filterStatut !== 'TOUS') {
-      if (filterStatut === 'A_REVISER') {
-        const isOverdue = doc.statut === 'EN_VIGUEUR' && doc.dateProchRevision && doc.dateProchRevision < today;
-        if (!isOverdue) return false;
-      } else {
-        if (doc.statut !== filterStatut) return false;
-      }
-    }
-    return true;
-  });
-
-  // Sort filtered documents: MANQUANT first, then OBSOLETE, then EN_REVISION, then EN_VIGUEUR
-  const statutRank: Record<string, number> = {
-    'MANQUANT': 1,
-    'OBSOLETE': 2,
-    'EN_REVISION': 3,
-    'EN_VIGUEUR': 4,
-  };
-
-  const sortedDocuments = [...filteredDocuments].sort((a, b) => {
-    const rankA = statutRank[a.statut] || 99;
-    const rankB = statutRank[b.statut] || 99;
-    if (rankA !== rankB) return rankA - rankB;
-
-    const dateA = a.dateProchRevision || '9999-12-31';
-    const dateB = b.dateProchRevision || '9999-12-31';
-    return dateA.localeCompare(dateB);
-  });
-
-  const renderStatutBadge = (doc: DocumentIso) => {
-    const jours = getJoursRestants(doc.dateProchRevision);
-    const isOverdue = doc.statut === 'EN_VIGUEUR' && jours !== null && jours < 0;
-
-    if (isOverdue) {
-      return (
-        <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
-          √Ä R√âVISER
-        </span>
-      );
-    }
-
-    switch (doc.statut) {
-      case 'EN_VIGUEUR':
-        return (
-          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-            EN VIGUEUR
-          </span>
-        );
-      case 'OBSOLETE':
-        return (
-          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-red-800 border border-red-200">
-            OBSOL√àTE
-          </span>
-        );
-      case 'EN_REVISION':
-        return (
-          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
-            EN R√âVISION
-          </span>
-        );
-      case 'MANQUANT':
-        return (
-          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-300 border-dashed">
-            MANQUANT
-          </span>
-        );
-      default:
-        return null;
-    }
-  };
-
-  return (
-    <div className="space-y-6 pb-12">
-      {/* Top Header Banner */}
-      <div
-        className="p-8 rounded-[2.5rem] border border-amber-500/40 shadow-xl relative overflow-hidden text-slate-900"
-        style={{
-          backgroundImage: `url(${bannerExcellence})`,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-        }}
-      >
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="px-3 py-1 rounded-full bg-slate-900/60 text-amber-200 border border-[#D4AF37]/50 text-[10px] font-black uppercase tracking-widest backdrop-blur-sm">
-                Module ISO Standard
-              </span>
-              <span className="px-3 py-1 rounded-full bg-white/90 text-slate-900 border border-[#D4AF37]/40 text-[10px] font-black uppercase tracking-widest backdrop-blur-md shadow-sm">
-                {filterSite === 'TOUS' ? 'Tous les sites' : filterSite}
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-wider text-white flex items-center gap-3.5 [text-shadow:_0_2px_8px_rgba(0,0,0,0.85)]">
-              <div className="p-2.5 rounded-2xl bg-black/30 border border-[#D4AF37]/60 text-[#D4AF37] shadow-sm backdrop-blur-md inline-flex">
-                <FolderOpen className="w-7 h-7" />
-              </div>
-              <span>GESTION DOCUMENTAIRE ISO</span>
-            </h1>
-            <p className="text-xs sm:text-sm font-bold text-amber-100/90 [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
-              Gouvernance documentaire, fiches & proc√©dures d'Excellence HSE
-            </p>
-          </div>
-
-          <button
-            onClick={() => {
-              setEditingDoc(null);
-              setSelectedTemplate(null);
-              setShowForm(true);
-            }}
-            className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-[#B8960C] via-[#D4AF37] to-amber-500 text-slate-950 font-black text-xs uppercase tracking-wider hover:brightness-110 transition-all shadow-lg flex items-center justify-center gap-2 cursor-pointer shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            Ôºã Nouveau document
-          </button>
-        </div>
-      </div>
-
-      {/* Form Modal */}
-      {showForm && (
-        <DocumentFormModal
-          editingDoc={editingDoc}
-          template={selectedTemplate}
-          onClose={() => {
-            setShowForm(false);
-            setEditingDoc(null);
-            setSelectedTemplate(null);
-          }}
-          onSaved={() => {
-            loadData();
-          }}
-        />
-      )}
-
-      {/* Internal navigation (Tableau de bord / Documents manquants) */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3 p-1.5 bg-white border border-slate-200 rounded-2xl shadow-sm">
-          <button
-            onClick={() => setActiveView('dashboard')}
-            className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer ${
-              activeView === 'dashboard'
-                ? 'bg-[#D4AF37] text-slate-950 shadow-md font-extrabold'
-                : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200'
-            }`}
-          >
-            <FileText className="w-4 h-4" />
-            Tableau de bord
-          </button>
-
-          <button
-            onClick={() => setActiveView('manquants')}
-            className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer ${
-              activeView === 'manquants'
-                ? 'bg-[#D4AF37] text-slate-950 shadow-md font-extrabold'
-                : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200'
-            }`}
-          >
-            <AlertTriangle className="w-4 h-4" />
-            Documents manquants ({manquantsTemplates.length})
-          </button>
-        </div>
-
-        {/* Site Selector */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 max-w-full custom-scrollbar">
-          {(['TOUS', 'SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'] as const).map(s => (
-            <button
-              key={s}
-              onClick={() => setFilterSite(s)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                filterSite === s
-                  ? 'bg-[#D4AF37] text-slate-950 shadow-md'
-                  : 'bg-white border border-slate-200 text-slate-700 hover:border-amber-500/40 shadow-sm'
-              }`}
-            >
-              {s === 'TOUS' ? 'TOUS LES SITES' : s}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Content View 1 vs View 2 */}
-      {activeView === 'dashboard' && (
-        <div className="space-y-6">
-          {/* SECTION A ‚Äî 4 CARTE STATS */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Card 1: EN VIGUEUR */}
-            <div className="p-5 rounded-3xl bg-emerald-50 border border-emerald-200 text-emerald-950 flex flex-col justify-between shadow-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">Conformes</span>
-                <div className="p-2 rounded-xl bg-emerald-100 text-emerald-700 border border-emerald-300">
-                  <CheckCircle className="w-5 h-5" />
-                </div>
-              </div>
-              <div className="mt-4">
-                <div className="text-3xl font-black text-emerald-950">{stats?.enVigueur ?? 0}</div>
-                <p className="text-xs text-emerald-700/90 mt-1 font-medium">Documents conformes</p>
-              </div>
-            </div>
-
-            {/* Card 2: √Ä R√âVISER */}
-            <div className={`p-5 rounded-3xl bg-amber-50 border border-amber-200 text-amber-950 flex flex-col justify-between shadow-sm ${(stats?.aReviser ?? 0) > 0 ? 'animate-pulse' : ''}`}>
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800">√Ä R√©viser</span>
-                <div className="p-2 rounded-xl bg-amber-100 text-amber-700 border border-amber-300">
-                  <Clock className="w-5 h-5" />
-                </div>
-              </div>
-              <div className="mt-4">
-                <div className="text-3xl font-black text-amber-950">{stats?.aReviser ?? 0}</div>
-                <p className="text-xs text-amber-700/90 mt-1 font-medium">R√©vision d√©pass√©e</p>
-              </div>
-            </div>
-
-            {/* Card 3: MANQUANTS */}
-            <div className="p-5 rounded-3xl bg-red-50 border border-red-200 text-red-950 flex flex-col justify-between shadow-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-red-800">Manquants</span>
-                <div className="p-2 rounded-xl bg-red-100 text-red-700 border border-red-300">
-                  <AlertTriangle className="w-5 h-5" />
-                </div>
-              </div>
-              <div className="mt-4">
-                <div className="text-3xl font-black text-red-950">{stats?.manquants ?? 0}</div>
-                <p className="text-xs text-red-700/90 mt-1 font-medium">Documents manquants</p>
-              </div>
-            </div>
-
-            {/* Card 4: COMPL√âTUDE */}
-            <div className="p-5 rounded-3xl bg-white border border-slate-200 text-slate-900 flex flex-col justify-between shadow-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#B8960C]">Compl√©tude ISO</span>
-                <div className="p-2 rounded-xl bg-[#D4AF37]/20 text-[#B8960C] border border-[#D4AF37]/30">
-                  <Award className="w-5 h-5" />
-                </div>
-              </div>
-              <div className="mt-4 space-y-2">
-                <div className="text-3xl font-black text-slate-900">{(stats?.tauxCompletude ?? 100)}%</div>
-                <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden border border-slate-200">
-                  <div
-                    className={`h-full rounded-full transition-all duration-500 ${
-                      (stats?.tauxCompletude ?? 100) < 60
-                        ? 'bg-red-500'
-                        : (stats?.tauxCompletude ?? 100) < 85
-                        ? 'bg-amber-500'
-                        : 'bg-emerald-500'
-                    }`}
-                    style={{ width: `${stats?.tauxCompletude ?? 100}%` }}
-                  />
-                </div>
-                <p className="text-xs text-slate-500 font-medium">Taux de compl√©tude ISO</p>
-              </div>
-            </div>
-          </div>
-
-          {/* SECTION B ‚Äî FILTRES + LISTE */}
-          <div className="space-y-4">
-            {/* Filter bar */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 rounded-2xl bg-white border border-slate-200 shadow-sm">
-              {/* Norme filter */}
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0 custom-scrollbar">
-                <span className="text-xs text-slate-500 font-bold uppercase tracking-wider mr-1">Norme:</span>
-                {[
-                  { id: 'TOUS', label: 'Toutes' },
-                  { id: 'ISO_45001', label: 'ISO 45001' },
-                  { id: 'ISO_14001', label: 'ISO 14001' },
-                  { id: 'ISO_9001', label: 'ISO 9001' },
-                ].map(n => (
-                  <button
-                    key={n.id}
-                    onClick={() => setFilterNorme(n.id as any)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
-                      filterNorme === n.id
-                        ? 'bg-[#D4AF37]/20 text-[#B8960C] border border-[#D4AF37]/50 font-bold'
-                        : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200'
-                    }`}
-                  >
-                    {n.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Statut filter */}
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0 custom-scrollbar">
-                <span className="text-xs text-slate-500 font-bold uppercase tracking-wider mr-1">Statut:</span>
-                {[
-                  { id: 'TOUS', label: 'Tous' },
-                  { id: 'EN_VIGUEUR', label: 'En vigueur' },
-                  { id: 'A_REVISER', label: '√Ä r√©viser' },
-                  { id: 'EN_REVISION', label: 'En r√©vision' },
-                  { id: 'OBSOLETE', label: 'Obsol√®te' },
-                  { id: 'MANQUANT', label: 'Manquant' },
-                ].map(s => (
-                  <button
-                    key={s.id}
-                    onClick={() => setFilterStatut(s.id as any)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
-                      filterStatut === s.id
-                        ? 'bg-[#D4AF37]/20 text-[#B8960C] border border-[#D4AF37]/50 font-bold'
-                        : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200'
-                    }`}
-                  >
-                    {s.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Document Cards List */}
-            {loading ? (
-              <div className="p-12 text-center rounded-3xl bg-white border border-slate-200 text-slate-500 shadow-sm animate-pulse">
-                Chargement des documents...
-              </div>
-            ) : sortedDocuments.length === 0 ? (
-              <div className="p-12 text-center rounded-3xl bg-white border border-slate-200 text-slate-500 space-y-2 shadow-sm">
-                <FileText className="w-12 h-12 mx-auto text-slate-400 mb-2" />
-                <p className="font-bold text-base text-slate-800">Aucun document trouv√© avec ces crit√®res</p>
-                <p className="text-xs text-slate-500">Essayez de modifier les filtres de site, de norme ou de statut.</p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {sortedDocuments.map(doc => {
-                  const jours = getJoursRestants(doc.dateProchRevision);
-                  return (
-                    <div
-                      key={doc.id}
-                      className="p-6 rounded-3xl bg-white border border-slate-200 hover:border-amber-500/50 transition-all flex flex-col justify-between space-y-4 shadow-sm hover:shadow-md group relative overflow-hidden"
-                    >
-                      <div className="space-y-3">
-                        {/* Badges row */}
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="px-2.5 py-1 rounded-lg text-[10px] font-black tracking-wider uppercase bg-[#D4AF37]/15 text-[#B8960C] border border-[#D4AF37]/30">
-                            {doc.normeLabel}
-                          </span>
-                          <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold tracking-wider uppercase bg-slate-100 text-slate-700 border border-slate-200">
-                            {doc.categorie}
-                          </span>
-                          <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold tracking-wider uppercase bg-blue-50 text-blue-700 border border-blue-200">
-                            {doc.site === 'TOUS' ? 'TOUS LES SITES' : doc.site}
-                          </span>
-                        </div>
-
-                        {/* Document Title */}
-                        <h3 className="text-base font-black text-slate-900 group-hover:text-[#B8960C] transition-colors leading-snug">
-                          {doc.titre}
-                        </h3>
-
-                        {/* Short description */}
-                        <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
-                          {doc.description}
-                        </p>
-                      </div>
-
-                      <div className="space-y-3 pt-3 border-t border-slate-100 text-xs">
-                        {/* Version & Responsable */}
-                        <div className="flex items-center justify-between text-slate-600">
-                          <span>Version : <strong className="text-slate-900">{doc.version}</strong></span>
-                          <span>Responsable : <strong className="text-slate-900">{doc.responsable}</strong></span>
-                        </div>
-
-                        {/* Statut & Date/Days remaining */}
-                        <div className="flex items-center justify-between">
-                          <div>{renderStatutBadge(doc)}</div>
-                          <div className="text-right">
-                            {doc.dateProchRevision && (
-                              <div className="text-[11px]">
-                                <span className="text-slate-500">R√©vision : </span>
-                                <span className="text-slate-800 font-mono font-semibold">{doc.dateProchRevision}</span>
-                              </div>
-                            )}
-                            {jours !== null && (
-                              <div className="text-[11px] font-bold mt-0.5">
-                                {jours < 0 ? (
-                                  <span className="text-red-600">‚ö† {Math.abs(jours)} jours de retard</span>
-                                ) : jours <= 30 ? (
-                                  <span className="text-amber-600">{jours} jours restants</span>
-                                ) : (
-                                  <span className="text-slate-500">{jours} jours restants</span>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Actions */}
-                        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                          {doc.fichierUrl && (
-                            <button
-                              onClick={() => window.open(doc.fichierUrl!, '_blank')}
-                              className="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
-                            >
-                              <Paperclip className="w-3.5 h-3.5" />
-                              Voir le fichier
-                            </button>
-                          )}
-                          <button
-                            onClick={() => {
-                              setEditingDoc(doc);
-                              setSelectedTemplate(null);
-                              setShowForm(true);
-                            }}
-                            className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
-                          >
-                            <Edit className="w-3.5 h-3.5" />
-                            Modifier
-                          </button>
-                          {isUserAdmin && (
-                            <button
-                              onClick={() => handleDeleteDoc(doc)}
-                              className="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              Supprimer
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Content View 2: DOCUMENTS MANQUANTS */}
-      {activeView === 'manquants' && (
-        <div className="space-y-6">
-          <div className="p-6 rounded-3xl bg-red-50 border border-red-200 text-slate-900 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
-            <div>
-              <h2 className="text-lg font-black uppercase text-red-700 tracking-tight flex items-center gap-2">
-                <AlertTriangle className="w-5 h-5" />
-                DOCUMENTS MANQUANTS ¬∑ Action requise
-              </h2>
-              <p className="text-xs text-slate-600 mt-1">
-                Documents obligatoires selon la matrice d'exigence des normes ISO et r√©glementaires pour le site {filterSite === 'TOUS' ? 'Tous les sites' : filterSite}.
-              </p>
-            </div>
-            <span className="px-3 py-1.5 rounded-xl bg-red-100 text-red-800 border border-red-200 font-bold text-xs shrink-0">
-              {manquantsTemplates.length} document(s) √† cr√©er
-            </span>
-          </div>
-
-          {manquantsTemplates.length === 0 ? (
-            <div className="p-8 rounded-3xl bg-emerald-50 border border-emerald-200 text-emerald-900 flex items-center gap-4 shadow-sm">
-              <CheckCircle className="w-8 h-8 text-emerald-600 shrink-0" />
-              <div>
-                <h4 className="font-bold text-base text-emerald-950">‚úì Tous les documents obligatoires sont pr√©sents</h4>
-                <p className="text-xs text-emerald-800 mt-1">
-                  Tous les documents r√©glementaires et clauses ISO sont d√ªment r√©pertori√©s pour le filtre site s√©lectionn√© ({filterSite === 'TOUS' ? 'Tous les sites' : filterSite}).
-                </p>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-6">
-              {[
-                { key: 'ISO 45001:2018', match: '45001' },
-                { key: 'ISO 14001:2015', match: '14001' },
-                { key: 'ISO 9001:2015', match: '9001' },
-              ].map(normeItem => {
-                const templates = manquantsTemplates.filter(t => t.normeLabel.includes(normeItem.match));
-                if (templates.length === 0) return null;
-
-                return (
-                  <div key={normeItem.key} className="space-y-3">
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-                      <h3 className="text-sm font-black text-[#B8960C] uppercase tracking-wider flex items-center gap-2">
-                        <Award className="w-4 h-4" />
-                        {normeItem.key}
-                      </h3>
-                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700 border border-red-200">
-                        {templates.length} document(s) manquant(s)
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {templates.map((tmpl, idx) => (
-                        <div
-                          key={idx}
-                          className="p-6 rounded-3xl bg-white border border-red-200 flex flex-col justify-between space-y-4 shadow-sm"
-                        >
-                          <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                              <span className="text-xs font-bold text-red-600 uppercase tracking-wider flex items-center gap-1.5">
-                                <AlertTriangle className="w-4 h-4" />
-                                Document manquant
-                              </span>
-                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                                Site : {tmpl.site}
-                              </span>
-                            </div>
-
-                            <h4 className="text-base font-black text-slate-900">{tmpl.titre}</h4>
-
-                            <p className="text-xs text-slate-600 leading-relaxed">{tmpl.description}</p>
-
-                            <div className="flex flex-wrap gap-2 text-[11px] text-slate-700">
-                              <span className="px-2 py-1 bg-slate-100 rounded border border-slate-200">
-                                Clause : <strong>{tmpl.normeLabel}</strong>
-                              </span>
-                              <span className="px-2 py-1 bg-slate-100 rounded border border-slate-200">
-                                D√©lai r√©vision : <strong>tous les {tmpl.delaiRevisionMois} mois</strong>
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="pt-3 border-t border-slate-100 flex justify-end">
-                            <button
-                              onClick={() => {
-                                setEditingDoc(null);
-                                setSelectedTemplate(tmpl);
-                                setShowForm(true);
-                              }}
-                              className="px-4 py-2 rounded-xl bg-[#D4AF37] hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-2 transition-all shadow-md cursor-pointer"
-                            >
-                              <Plus className="w-4 h-4" />
-                              Ôºã Cr√©er ce document
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function RevueDirectionSection({ user, onUpdateScores }: { user: any; onUpdateScores?: () => void }) {
-  const [revues, setRevues] = useState<RevueDirection[]>([]);
-  const [filterSite, setFilterSite] = useState<Site | 'TOUS'>('TOUS');
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingRevue, setEditingRevue] = useState<RevueDirection | null>(null);
-  const [expandedRevueId, setExpandedRevueId] = useState<string | null>(null);
-  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
-  const [activeFormTab, setActiveFormTab] = useState<'GENERAL' | 'ENTREES' | 'DECISIONS' | 'PIECES'>('GENERAL');
-
-  // Form State
-  const [formSite, setFormSite] = useState<Site | 'TOUS'>('TOUS');
-  const [formPeriode, setFormPeriode] = useState('');
-  const [formDateRevue, setFormDateRevue] = useState(new Date().toISOString().slice(0, 10));
-  const [formResponsable, setFormResponsable] = useState(user?.displayName || user?.email || 'Direction HSE');
-  const [formStatut, setFormStatut] = useState<'PLANIFIEE' | 'REALISEE' | 'CLOTUREE'>('REALISEE');
-  const [formParticipants, setFormParticipants] = useState('');
-  const [formSuiviActions, setFormSuiviActions] = useState('');
-  const [formChangementsContexte, setFormChangementsContexte] = useState('');
-  const [formPerfKpi, setFormPerfKpi] = useState('');
-  const [formAudits, setFormAudits] = useState('');
-  const [formSatisfaction, setFormSatisfaction] = useState('');
-  const [formRessources, setFormRessources] = useState('');
-  const [formOpportunites, setFormOpportunites] = useState('');
-  const [formBesoinsChangement, setFormBesoinsChangement] = useState('');
-  const [formDecisions, setFormDecisions] = useState<DecisionRevueDirection[]>([]);
-  const [formFileUrl, setFormFileUrl] = useState<string | null>(null);
-  const [formFileName, setFormFileName] = useState<string | null>(null);
-
-  const loadRevues = useCallback(() => {
-    const data = db.getRevuesDirection(filterSite);
-    setRevues(data.sort((a, b) => new Date(b.dateRevue || 0).getTime() - new Date(a.dateRevue || 0).getTime()));
-  }, [filterSite]);
-
-  useEffect(() => {
-    loadRevues();
-  }, [loadRevues]);
-
-  const resetForm = () => {
-    setEditingRevue(null);
-    setFormSite('TOUS');
-    setFormPeriode(`${new Date().getFullYear()}-Q${Math.ceil((new Date().getMonth() + 1) / 3)}`);
-    setFormDateRevue(new Date().toISOString().slice(0, 10));
-    setFormResponsable(user?.displayName || user?.email || 'Direction HSE');
-    setFormStatut('REALISEE');
-    setFormParticipants('Membres de la Direction, Responsables HSE, Chefs de site');
-    setFormSuiviActions('');
-    setFormChangementsContexte('');
-    setFormPerfKpi('');
-    setFormAudits('');
-    setFormSatisfaction('');
-    setFormRessources('');
-    setFormOpportunites('');
-    setFormBesoinsChangement('');
-    setFormDecisions([]);
-    setFormFileUrl(null);
-    setFormFileName(null);
-    setUploadProgress(null);
-    setActiveFormTab('GENERAL');
-  };
-
-  const handleOpenNew = () => {
-    resetForm();
-    setIsModalOpen(true);
-  };
-
-  const handleOpenEdit = (r: RevueDirection) => {
-    setEditingRevue(r);
-    setFormSite(r.site || 'TOUS');
-    setFormPeriode(r.periode || '');
-    setFormDateRevue(r.dateRevue || new Date().toISOString().slice(0, 10));
-    setFormResponsable(r.responsable || '');
-    setFormStatut(r.statut || 'REALISEE');
-    setFormParticipants(Array.isArray(r.participants) ? r.participants.join(', ') : (r.participants || ''));
-    setFormSuiviActions(r.suiviActionsRevuePrecedente || '');
-    setFormChangementsContexte(r.changementsContexteInterneExterne || '');
-    setFormPerfKpi(r.performanceIndicateurs || '');
-    setFormAudits(r.resultatsAudits || '');
-    setFormSatisfaction(r.satisfactionPartiesInteressees || '');
-    setFormRessources(r.adequationRessources || '');
-    setFormOpportunites(r.opportunitesAmelioration || '');
-    setFormBesoinsChangement(r.besoinsChangementSMQSE || '');
-    setFormDecisions(r.decisions || []);
-    setFormFileUrl(r.fichierCompteRenduUrl || null);
-    setFormFileName(r.fichierCompteRenduNom || null);
-    setUploadProgress(null);
-    setActiveFormTab('GENERAL');
-    setIsModalOpen(true);
-  };
-
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (file.type !== 'application/pdf') {
-      alert('Veuillez s√©lectionner un fichier au format PDF.');
-      return;
-    }
-
-    const tempId = editingRevue ? editingRevue.id : `revue_${Date.now()}`;
-    const storageRef = ref(storage, `revues_direction/${tempId}/${Date.now()}_${file.name}`);
-    const uploadTask = uploadBytesResumable(storageRef, file);
-
-    uploadTask.on(
-      'state_changed',
-      (snapshot) => {
-        const progress = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
-        setUploadProgress(progress);
-      },
-      (error) => {
-        console.error('Erreur t√©l√©versement compte-rendu PDF:', error);
-        alert('Erreur lors du t√©l√©versement du fichier.');
-        setUploadProgress(null);
-      },
-      async () => {
-        const downloadUrl = await getDownloadURL(uploadTask.snapshot.ref);
-        setFormFileUrl(downloadUrl);
-        setFormFileName(file.name);
-        setUploadProgress(100);
-      }
-    );
-  };
-
-  const handleAddDecision = () => {
-    setFormDecisions([
-      ...formDecisions,
-      { texte: '', responsable: '', delai: '', statut: 'EN_COURS' }
-    ]);
-  };
-
-  const handleUpdateDecision = (index: number, field: keyof DecisionRevueDirection, value: string) => {
-    const updated = [...formDecisions];
-    updated[index] = { ...updated[index], [field]: value };
-    setFormDecisions(updated);
-  };
-
-  const handleRemoveDecision = (index: number) => {
-    setFormDecisions(formDecisions.filter((_, i) => i !== index));
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const id = editingRevue ? editingRevue.id : `revue_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
-    const participantsList = formParticipants.split(',').map(p => p.trim()).filter(Boolean);
-
-    const payload: RevueDirection = {
-      id,
-      site: formSite,
-      periode: formPeriode,
-      dateRevue: formDateRevue,
-      participants: participantsList,
-      suiviActionsRevuePrecedente: formSuiviActions,
-      changementsContexteInterneExterne: formChangementsContexte,
-      performanceIndicateurs: formPerfKpi,
-      resultatsAudits: formAudits,
-      satisfactionPartiesInteressees: formSatisfaction,
-      adequationRessources: formRessources,
-      decisions: formDecisions,
-      opportunitesAmelioration: formOpportunites,
-      besoinsChangementSMQSE: formBesoinsChangement,
-      responsable: formResponsable,
-      statut: formStatut,
-      fichierCompteRenduUrl: formFileUrl,
-      fichierCompteRenduNom: formFileName,
-      clauseIds: ['45001-9.3', '14001-9.3', '9001-9.3'],
-      createdAt: editingRevue ? editingRevue.createdAt : new Date().toISOString(),
-    };
-
-    if (editingRevue) {
-      await db.updateRevueDirection(id, payload);
-    } else {
-      await db.createRevueDirection(payload);
-    }
-
-    setIsModalOpen(false);
-    resetForm();
-    loadRevues();
-    if (onUpdateScores) onUpdateScores();
-  };
-
-  const handleDelete = async (id: string) => {
-    if (confirm("√ätes-vous s√ªr de vouloir supprimer cette Revue de Direction ? Cette action est irr√©versible.")) {
-      await db.deleteRevueDirection(id);
-      loadRevues();
-      if (onUpdateScores) onUpdateScores();
-    }
-  };
-
-  const handleToggleDecisionStatus = async (revue: RevueDirection, decisionIndex: number) => {
-    const updatedDecisions = [...revue.decisions];
-    const current = updatedDecisions[decisionIndex].statut;
-    updatedDecisions[decisionIndex].statut = current === 'TERMINE' ? 'EN_COURS' : 'TERMINE';
-    await db.updateRevueDirection(revue.id, { decisions: updatedDecisions });
-    loadRevues();
-    if (onUpdateScores) onUpdateScores();
-  };
-
-  return (
-    <div className="space-y-4">
-      {/* HEADER REVUE DE DIRECTION */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-[2.5rem] bg-slate-800/50 border border-slate-700/50">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <ClipboardCheck className="w-5 h-5 text-[#D4AF37]" />
-            <h2 className="text-sm font-black uppercase tracking-widest text-[#D4AF37]">
-              REVUES DE DIRECTION (CLAUSE ISO 9.3)
-            </h2>
-          </div>
-          <p className="text-xs text-slate-400">
-            Revue p√©riodique du syst√®me de management par la direction ‚Äî Exigence obligatoire ISO 45001, 14001 & 9001
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <select
-            value={filterSite}
-            onChange={(e) => setFilterSite(e.target.value as any)}
-            className="bg-slate-900 border border-slate-700 text-slate-200 text-xs font-semibold px-3 py-2 rounded-xl focus:outline-none focus:border-[#D4AF37]"
-          >
-            <option value="TOUS">Tous les sites</option>
-            <option value="SMI">SMI</option>
-            <option value="OUMEJRANE">Oumejrane</option>
-            <option value="KOUDIA">Koudia</option>
-            <option value="OUANSIMI">Ouansimi</option>
-            <option value="BOU-AZZER">Bou-Azzer</option>
-          </select>
-
-          <button
-            onClick={handleOpenNew}
-            className="flex items-center gap-2 bg-[#D4AF37] hover:bg-[#B8960C] text-slate-950 font-black px-4 py-2 rounded-xl text-xs uppercase tracking-wider transition-all shadow-md shrink-0 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            Nouvelle Revue
-          </button>
-        </div>
-      </div>
-
-      {/* LISTE DES REVUES */}
-      {revues.length === 0 ? (
-        <div className="p-8 rounded-3xl bg-slate-900/60 border border-slate-800 text-center space-y-3">
-          <ClipboardCheck className="w-10 h-10 text-slate-600 mx-auto" />
-          <p className="text-sm text-slate-400 font-semibold">
-            Aucune revue de direction enregistr√©e pour ce filtre.
-          </p>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">
-            La clause 9.3 exige une revue de direction au moins une fois par an (12 mois glissants) pour valider la conformit√© ISO.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {revues.map((r) => {
-            const totalDecisions = r.decisions ? r.decisions.length : 0;
-            const terminesCount = r.decisions ? r.decisions.filter(d => d.statut === 'TERMINE').length : 0;
-            const ratioPct = totalDecisions > 0 ? Math.round((terminesCount / totalDecisions) * 100) : 100;
-            const isExpanded = expandedRevueId === r.id;
-
-            const badgeColor = r.statut === 'CLOTUREE' 
-              ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
-              : r.statut === 'REALISEE'
-              ? 'bg-blue-500/20 text-blue-400 border-blue-500/30'
-              : 'bg-amber-500/20 text-amber-400 border-amber-500/30';
-
-            return (
-              <div
-                key={r.id}
-                className="rounded-3xl bg-slate-900/90 border border-slate-800 p-6 shadow-md space-y-4 transition-all"
-              >
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-800">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-3">
-                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${badgeColor}`}>
-                        {r.statut}
-                      </span>
-                      <span className="text-xs font-black uppercase text-[#D4AF37] tracking-wider">
-                        {r.site} {r.periode ? `¬∑ ${r.periode}` : ''}
-                      </span>
-                    </div>
-                    <h3 className="text-base font-bold text-white flex items-center gap-2">
-                      <Calendar className="w-4 h-4 text-slate-400" />
-                      Revue tenue le {r.dateRevue || 'Date non pr√©cis√©e'}
-                    </h3>
-                    <p className="text-xs text-slate-400 flex items-center gap-2">
-                      <Users className="w-3.5 h-3.5 text-slate-500" />
-                      Animateur/Responsable : <strong className="text-slate-200">{r.responsable}</strong>
-                      {r.participants && r.participants.length > 0 && (
-                        <span>({r.participants.length} participant(s))</span>
-                      )}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    {r.fichierCompteRenduUrl && (
-                      <a
-                        href={r.fichierCompteRenduUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-all"
-                      >
-                        <FileDown className="w-3.5 h-3.5 text-[#D4AF37]" />
-                        Compte-Rendu PDF
-                      </a>
-                    )}
-                    <button
-                      onClick={() => handleOpenEdit(r)}
-                      className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer"
-                      title="√âditer"
-                    >
-                      <Edit className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(r.id)}
-                      className="p-2 rounded-xl bg-red-950/40 hover:bg-red-900/60 text-red-400 border border-red-800/50 cursor-pointer"
-                      title="Supprimer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => setExpandedRevueId(isExpanded ? null : r.id)}
-                      className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer"
-                    >
-                      {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                {/* SUIVI D√âCISIONS SUMMARY */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-950/50 p-4 rounded-2xl border border-slate-800 text-xs">
-                  <div>
-                    <span className="text-slate-400 block text-[10px] font-semibold uppercase">Avancement des D√©cisions</span>
-                    <div className="flex items-center gap-2 mt-1">
-                      <strong className="text-white font-mono text-sm">{terminesCount} / {totalDecisions}</strong>
-                      <span className="text-slate-400">({ratioPct}%)</span>
-                    </div>
-                  </div>
-                  <div className="md:col-span-2 flex items-center">
-                    <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden border border-slate-700">
-                      <div
-                        className="bg-[#D4AF37] h-full transition-all duration-500"
-                        style={{ width: `${ratioPct}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* CONTENU D√âTAILL√â (COLLAPSIBLE) */}
-                {isExpanded && (
-                  <div className="space-y-4 pt-2 text-xs border-t border-slate-800">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {r.suiviActionsRevuePrecedente && (
-                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
-                          <strong className="text-[#D4AF37] block font-semibold mb-1">Suivi des actions pr√©c√©dentes :</strong>
-                          <p className="text-slate-300 whitespace-pre-wrap">{r.suiviActionsRevuePrecedente}</p>
-                        </div>
-                      )}
-                      {r.changementsContexteInterneExterne && (
-                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
-                          <strong className="text-[#D4AF37] block font-semibold mb-1">Changements de contexte :</strong>
-                          <p className="text-slate-300 whitespace-pre-wrap">{r.changementsContexteInterneExterne}</p>
-                        </div>
-                      )}
-                      {r.performanceIndicateurs && (
-                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
-                          <strong className="text-[#D4AF37] block font-semibold mb-1">Performance & KPIs :</strong>
-                          <p className="text-slate-300 whitespace-pre-wrap">{r.performanceIndicateurs}</p>
-                        </div>
-                      )}
-                      {r.resultatsAudits && (
-                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
-                          <strong className="text-[#D4AF37] block font-semibold mb-1">R√©sultats des audits :</strong>
-                          <p className="text-slate-300 whitespace-pre-wrap">{r.resultatsAudits}</p>
-                        </div>
-                      )}
-                      {r.opportunitesAmelioration && (
-                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
-                          <strong className="text-[#D4AF37] block font-semibold mb-1">Opportunit√©s d'am√©lioration :</strong>
-                          <p className="text-slate-300 whitespace-pre-wrap">{r.opportunitesAmelioration}</p>
-                        </div>
-                      )}
-                      {r.besoinsChangementSMQSE && (
-                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
-                          <strong className="text-[#D4AF37] block font-semibold mb-1">Besoins de changement du SMQSE :</strong>
-                          <p className="text-slate-300 whitespace-pre-wrap">{r.besoinsChangementSMQSE}</p>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* D√âCISIONS LIST */}
-                    {r.decisions && r.decisions.length > 0 && (
-                      <div className="space-y-2 pt-2">
-                        <strong className="text-[#D4AF37] uppercase text-[11px] tracking-wider block">
-                          D√©cisions et plan d'action de la revue ({r.decisions.length})
-                        </strong>
-                        <div className="space-y-2">
-                          {r.decisions.map((dec, idx) => (
-                            <div
-                              key={idx}
-                              className="flex flex-col sm:flex-row sm:items-center justify-between p-3 bg-slate-950 rounded-xl border border-slate-800 gap-2"
-                            >
-                              <div className="space-y-0.5">
-                                <p className="text-slate-200 font-semibold">{dec.texte}</p>
-                                <p className="text-[11px] text-slate-400">
-                                  Responsable: <strong className="text-slate-300">{dec.responsable || 'Non assign√©'}</strong> ¬∑ D√©lai: <strong className="text-slate-300">{dec.delai || 'Non fix√©'}</strong>
-                                </p>
-                              </div>
-                              <button
-                                onClick={() => handleToggleDecisionStatus(r, idx)}
-                                className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border shrink-0 cursor-pointer transition-all ${
-                                  dec.statut === 'TERMINE'
-                                    ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40 hover:bg-emerald-500/30'
-                                    : 'bg-amber-500/20 text-amber-400 border-amber-500/40 hover:bg-amber-500/30'
-                                }`}
-                              >
-                                {dec.statut === 'TERMINE' ? '‚úì TERMIN√â' : 'EN COURS'}
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* MODAL FORMULAIRE NOUVELLE / √âDITION REVUE */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl text-white overflow-hidden my-auto">
-            {/* MODAL HEADER */}
-            <div className="p-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
-              <div className="flex items-center gap-3">
-                <ClipboardCheck className="w-6 h-6 text-[#D4AF37]" />
-                <div>
-                  <h3 className="text-base font-black uppercase tracking-wider text-[#D4AF37]">
-                    {editingRevue ? '√âditer la Revue de Direction' : 'Nouvelle Revue de Direction (Clause ISO 9.3)'}
-                  </h3>
-                  <p className="text-xs text-slate-400">
-                    Saisie compl√®te des donn√©es de la revue pour validation de conformit√© ISO
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700 transition-all cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* FORM TABS */}
-            <div className="flex border-b border-slate-800 bg-slate-950/30 px-6 gap-2 overflow-x-auto text-xs font-bold uppercase tracking-wider">
-              {[
-                { id: 'GENERAL', label: '1. G√©n√©ral' },
-                { id: 'ENTREES', label: '2. Entr√©es ISO' },
-                { id: 'DECISIONS', label: '3. D√©cisions' },
-                { id: 'PIECES', label: '4. Pi√®ce Jointe PDF' },
-              ].map(tab => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveFormTab(tab.id as any)}
-                  className={`py-3 px-4 border-b-2 transition-all cursor-pointer whitespace-nowrap ${
-                    activeFormTab === tab.id
-                      ? 'border-[#D4AF37] text-[#D4AF37]'
-                      : 'border-transparent text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            {/* MODAL BODY */}
-            <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-6">
-              {/* TAB 1: GENERAL */}
-              {activeFormTab === 'GENERAL' && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                  <div>
-                    <label className="block text-slate-400 font-semibold mb-1">Site concern√© *</label>
-                    <select
-                      value={formSite}
-                      onChange={(e) => setFormSite(e.target.value as any)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
-                    >
-                      <option value="TOUS">TOUS les sites (Groupe)</option>
-                      <option value="SMI">SMI</option>
-                      <option value="OUMEJRANE">Oumejrane</option>
-                      <option value="KOUDIA">Koudia</option>
-                      <option value="OUANSIMI">Ouansimi</option>
-                      <option value="BOU-AZZER">Bou-Azzer</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-400 font-semibold mb-1">P√©riode (ex: 2026-Q3) *</label>
-                    <input
-                      type="text"
-                      required
-                      value={formPeriode}
-                      onChange={(e) => setFormPeriode(e.target.value)}
-                      placeholder="Ex: 2026-Q3 ou Ann√©e 2026"
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-400 font-semibold mb-1">Date de r√©alisation *</label>
-                    <input
-                      type="date"
-                      required
-                      value={formDateRevue}
-                      onChange={(e) => setFormDateRevue(e.target.value)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-400 font-semibold mb-1">Statut *</label>
-                    <select
-                      value={formStatut}
-                      onChange={(e) => setFormStatut(e.target.value as any)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
-                    >
-                      <option value="PLANIFIEE">PLANIFI√âE</option>
-                      <option value="REALISEE">R√âALIS√âE</option>
-                      <option value="CLOTUREE">CL√îTUR√âE</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-400 font-semibold mb-1">Animateur / Responsable *</label>
-                    <input
-                      type="text"
-                      required
-                      value={formResponsable}
-                      onChange={(e) => setFormResponsable(e.target.value)}
-                      placeholder="Nom du responsable"
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-400 font-semibold mb-1">Participants (s√©par√©s par des virgules)</label>
-                    <input
-                      type="text"
-                      value={formParticipants}
-                      onChange={(e) => setFormParticipants(e.target.value)}
-                      placeholder="Ex: Directeur G√©n√©ral, Responsable HSE, Chefs de site..."
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 2: ENTREES ISO */}
-              {activeFormTab === 'ENTREES' && (
-                <div className="space-y-4 text-xs">
-                  <div>
-                    <label className="block text-slate-400 font-semibold mb-1">1. Suivi des actions de la revue pr√©c√©dente</label>
-                    <textarea
-                      rows={2}
-                      value={formSuiviActions}
-                      onChange={(e) => setFormSuiviActions(e.target.value)}
-                      placeholder="Bilan de mise en ≈ìuvre des d√©cisions de la pr√©c√©dente revue..."
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-400 font-semibold mb-1">2. Changements dans les enjeux internes & externes (Contexte)</label>
-                    <textarea
-                      rows={2}
-                      value={formChangementsContexte}
-                      onChange={(e) => setFormChangementsContexte(e.target.value)}
-                      placeholder="√âvolution de la r√©glementation, organisation, nouvelles exigences..."
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-400 font-semibold mb-1">3. Performance & Indicateurs HSE/Qualit√©</label>
-                    <textarea
-                      rows={2}
-                      value={formPerfKpi}
-                      onChange={(e) => setFormPerfKpi(e.target.value)}
-                      placeholder="Statistiques TF1, TG, incidents, objectifs atteints..."
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-400 font-semibold mb-1">4. R√©sultats des audits internes & externes</label>
-                    <textarea
-                      rows={2}
-                      value={formAudits}
-                      onChange={(e) => setFormAudits(e.target.value)}
-                      placeholder="Synth√®se des constats, √©carts et opportunit√©s d'audits..."
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-400 font-semibold mb-1">5. Consultation parties int√©ress√©es & ad√©quation ressources</label>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <textarea
-                        rows={2}
-                        value={formSatisfaction}
-                        onChange={(e) => setFormSatisfaction(e.target.value)}
-                        placeholder="Retours clients, communaut√©s, autorit√©s..."
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
-                      />
-                      <textarea
-                        rows={2}
-                        value={formRessources}
-                        onChange={(e) => setFormRessources(e.target.value)}
-                        placeholder="Ad√©quation budget, personnel, mat√©riel..."
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 3: DECISIONS */}
-              {activeFormTab === 'DECISIONS' && (
-                <div className="space-y-4 text-xs">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-slate-400 font-semibold mb-1">Opportunit√©s d'am√©lioration identifi√©es</label>
-                      <textarea
-                        rows={2}
-                        value={formOpportunites}
-                        onChange={(e) => setFormOpportunites(e.target.value)}
-                        placeholder="Axes d'am√©lioration retenus..."
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-slate-400 font-semibold mb-1">Besoins de changement du SMQSE</label>
-                      <textarea
-                        rows={2}
-                        value={formBesoinsChangement}
-                        onChange={(e) => setFormBesoinsChangement(e.target.value)}
-                        placeholder="Modifications de la politique, objectifs, ressources..."
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-3 pt-2">
-                    <div className="flex items-center justify-between">
-                      <label className="text-[#D4AF37] font-bold uppercase tracking-wider text-xs">
-                        Liste des D√©cisions & Actions d'Am√©lioration ({formDecisions.length})
-                      </label>
-                      <button
-                        type="button"
-                        onClick={handleAddDecision}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-[#D4AF37] text-xs font-semibold border border-slate-700 cursor-pointer"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        Ajouter une d√©cision
-                      </button>
-                    </div>
-
-                    {formDecisions.length === 0 ? (
-                      <p className="text-slate-500 italic p-4 bg-slate-950 rounded-xl border border-slate-800 text-center">
-                        Aucune d√©cision ajout√©e pour le moment.
-                      </p>
-                    ) : (
-                      <div className="space-y-3">
-                        {formDecisions.map((dec, idx) => (
-                          <div key={idx} className="p-3 bg-slate-950 rounded-2xl border border-slate-800 space-y-3">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[10px] font-mono text-[#D4AF37]">D√©cision #{idx + 1}</span>
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveDecision(idx)}
-                                className="text-red-400 hover:text-red-300 p-1 cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                            <input
-                              type="text"
-                              value={dec.texte}
-                              onChange={(e) => handleUpdateDecision(idx, 'texte', e.target.value)}
-                              placeholder="Libell√© de la d√©cision / action requise..."
-                              className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-[#D4AF37]"
-                            />
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                              <input
-                                type="text"
-                                value={dec.responsable}
-                                onChange={(e) => handleUpdateDecision(idx, 'responsable', e.target.value)}
-                                placeholder="Responsable"
-                                className="bg-slate-900 border border-slate-800 rounded-xl p-2 text-white focus:outline-none focus:border-[#D4AF37]"
-                              />
-                              <input
-                                type="text"
-                                value={dec.delai}
-                                onChange={(e) => handleUpdateDecision(idx, 'delai', e.target.value)}
-                                placeholder="D√©lai / √âch√©ance"
-                                className="bg-slate-900 border border-slate-800 rounded-xl p-2 text-white focus:outline-none focus:border-[#D4AF37]"
-                              />
-                              <select
-                                value={dec.statut}
-                                onChange={(e) => handleUpdateDecision(idx, 'statut', e.target.value as any)}
-                                className="bg-slate-900 border border-slate-800 rounded-xl p-2 text-white focus:outline-none focus:border-[#D4AF37]"
-                              >
-                                <option value="EN_COURS">EN COURS</option>
-                                <option value="TERMINE">TERMIN√â</option>
-                              </select>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 4: PIECES */}
-              {activeFormTab === 'PIECES' && (
-                <div className="space-y-4 text-xs">
-                  <div className="p-6 bg-slate-950 rounded-2xl border border-slate-800 space-y-4 text-center">
-                    <Paperclip className="w-8 h-8 text-[#D4AF37] mx-auto" />
-                    <div>
-                      <h4 className="font-bold text-white">Compte-Rendu Officiel de la Revue (PDF)</h4>
-                      <p className="text-slate-400 text-xs mt-1">
-                        T√©l√©versez le proc√®s-verbal ou compte-rendu sign√© en PDF.
-                      </p>
-                    </div>
-
-                    {formFileName && (
-                      <div className="p-3 bg-slate-900 rounded-xl border border-slate-700 flex items-center justify-between text-left">
-                        <div className="flex items-center gap-2 overflow-hidden">
-                          <FileText className="w-4 h-4 text-[#D4AF37] shrink-0" />
-                          <span className="text-slate-200 font-mono truncate">{formFileName}</span>
-                        </div>
-                        {formFileUrl && (
-                          <a
-                            href={formFileUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-[#D4AF37] underline text-[11px] shrink-0"
-                          >
-                            Voir
-                          </a>
-                        )}
-                      </div>
-                    )}
-
-                    {uploadProgress !== null && (
-                      <div className="space-y-1">
-                        <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
-                          <div className="bg-[#D4AF37] h-full transition-all" style={{ width: `${uploadProgress}%` }} />
-                        </div>
-                        <span className="text-[10px] text-slate-400">{uploadProgress}% t√©l√©vers√©</span>
-                      </div>
-                    )}
-
-                    <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-[#D4AF37] border border-slate-700 font-bold cursor-pointer transition-all">
-                      <Upload className="w-4 h-4" />
-                      {formFileName ? 'Remplacer le fichier PDF' : 'S√©lectionner le PDF'}
-                      <input
-                        type="file"
-                        accept="application/pdf"
-                        onChange={handleFileUpload}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
-                </div>
-              )}
-
-              {/* MODAL FOOTER */}
-              <div className="pt-4 border-t border-slate-800 flex items-center justify-between gap-4">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs cursor-pointer"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-[#D4AF37] hover:bg-[#B8960C] text-slate-950 font-black text-xs uppercase tracking-wider cursor-pointer shadow-lg transition-all"
-                >
-                  {editingRevue ? 'Enregistrer les modifications' : 'Cr√©er la Revue de Direction'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function DirectionDashboard({ user }: { user: any }) {
-  const SITES: Site[] = ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'];
-  const currentMonth = new Date().toISOString().slice(0, 7);
-
-  const [isoGroupe, setIsoGroupe] = useState<{
-    iso45001: IsoScoreResult;
-    iso14001: IsoScoreResult;
-    iso9001: IsoScoreResult;
-  } | null>(null);
-
-  const [isoHistory, setIsoHistory] = useState<{
-    mois: string;
-    score45001: number;
-    score14001: number;
-    score9001: number;
-  }[]>([]);
-
-  const [loading, setLoading] = useState(true);
-  const [pageLoadTime] = useState(new Date());
-  const [currentTime, setCurrentTime] = useState(new Date());
-
-  const fusionnerHistorique = (
-    h45001: IsoScoreResult[],
-    h14001: IsoScoreResult[],
-    h9001: IsoScoreResult[]
-  ) => {
-    const moisMap: Record<string, { score45001: number; score14001: number; score9001: number }> = {};
-
-    const registerItem = (item: IsoScoreResult, key: 'score45001' | 'score14001' | 'score9001') => {
-      if (!item) return;
-      const m = item.moisAnnee || item.period || item.calculatedAt?.slice(0, 7) || currentMonth;
-      if (!moisMap[m]) {
-        moisMap[m] = { score45001: 0, score14001: 0, score9001: 0 };
-      }
-      moisMap[m][key] = Math.round(item.pourcentage || 0);
-    };
-
-    (h45001 || []).forEach(item => registerItem(item, 'score45001'));
-    (h14001 || []).forEach(item => registerItem(item, 'score14001'));
-    (h9001 || []).forEach(item => registerItem(item, 'score9001'));
-
-    return Object.keys(moisMap)
-      .sort()
-      .map(m => ({
-        mois: m,
-        score45001: moisMap[m].score45001,
-        score14001: moisMap[m].score14001,
-        score9001: moisMap[m].score9001,
-      }));
-  };
-
-  const loadIsoScores = useCallback(async () => {
-    try {
-      const [scores, hist45001, hist14001, hist9001] = await Promise.all([
-        db.calculateAllIsoScores('TOUS', currentMonth),
-        db.getIsoScoreHistory('TOUS', 'ISO_45001', 3),
-        db.getIsoScoreHistory('TOUS', 'ISO_14001', 3),
-        db.getIsoScoreHistory('TOUS', 'ISO_9001', 3),
-      ]);
-      setIsoGroupe(scores);
-      setIsoHistory(fusionnerHistorique(hist45001 || [], hist14001 || [], hist9001 || []));
-    } catch (err) {
-      console.error("Erreur chargement scores ISO Direction:", err);
-    }
-  }, [currentMonth]);
-
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    loadIsoScores().finally(() => {
-      if (active) setLoading(false);
-    });
-
-    const timerClock = setInterval(() => {
-      setCurrentTime(new Date());
-    }, 60 * 1000);
-
-    const timerIso = setInterval(() => {
-      loadIsoScores();
-    }, 5 * 60 * 1000);
-
-    return () => {
-      active = false;
-      clearInterval(timerClock);
-      clearInterval(timerIso);
-    };
-  }, [loadIsoScores]);
-
-  // Synchronous calculations for Bloc 1 and Bloc 3
-  const sitesData = SITES.map(site => {
-    const score = db.getSafetyScore(site);
-    const tf1 = db.getTF1(site);
-    const tg = db.getTG(site);
-    const jours = db.getDaysSinceLastAccident(site);
-    const anomaliesOuvertes = db.getAnomalies()
-      .filter(a => a.site === site && a.statut !== 'RESOLU').length;
-    const evenementsSite = db.getEvenements()
-      .filter(e => e.site === site)
-      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-    const dernierEvenement = evenementsSite[0] || null;
-
-    const hasSufficientData = score > 0 || anomaliesOuvertes > 0 ||
-      db.getSensibilisations().some(s => s.site === site);
-
-    let status: 'VERT' | 'AMBER' | 'ROUGE' | 'EN_ATTENTE' = 'VERT';
-    if (!hasSufficientData) {
-      status = 'EN_ATTENTE';
-    } else if (score < 60 || tf1 > 10 || anomaliesOuvertes > 5) {
-      status = 'ROUGE';
-    } else if (score < 75 || tf1 > 5 || anomaliesOuvertes > 2) {
-      status = 'AMBER';
-    }
-
-    return { site, score, tf1, tg, jours, anomaliesOuvertes, dernierEvenement, hasSufficientData, status };
-  });
-
-  // Alertes pour Bloc 3
-  const alertes: { niveau: 'CRITIQUE' | 'URGENT' | 'ATTENTION'; texte: string }[] = [];
-
-  const accidentsMois = db.getEvenements().filter(e =>
-    e.type === 'ACCIDENT' && e.date?.startsWith(currentMonth)
-  );
-  if (accidentsMois.length > 0) {
-    alertes.push({
-      niveau: 'CRITIQUE',
-      texte: `${accidentsMois.length} accident(s) ce mois ‚Äî action imm√©diate requise`
-    });
-  }
-
-  const capaEnRetard = db.getPlanActions().filter(p => {
-    if (p.statut === 'TERMINE') return false;
-    if (!p.delai) return false;
-    const delaiTime = new Date(p.delai).getTime();
-    if (isNaN(delaiTime)) return false;
-    const joursDepasse = Math.floor((Date.now() - delaiTime) / 86400000);
-    return joursDepasse > 15;
-  });
-  if (capaEnRetard.length > 0) {
-    alertes.push({
-      niveau: 'URGENT',
-      texte: `${capaEnRetard.length} plan(s) d'action en retard de plus de 15 jours`
-    });
-  }
-
-  const docsStats = db.getDocumentsIsoStats();
-  if (docsStats.manquants > 0) {
-    alertes.push({
-      niveau: 'ATTENTION',
-      texte: `${docsStats.manquants} document(s) ISO manquant(s) ‚Äî compl√©ter le registre documentaire`
-    });
-  }
-  if (docsStats.aReviser > 0) {
-    alertes.push({
-      niveau: 'ATTENTION',
-      texte: `${docsStats.aReviser} document(s) avec date de r√©vision d√©pass√©e`
-    });
-  }
-
-  if (isoGroupe && isoGroupe.iso45001.pourcentage < 70) {
-    alertes.push({
-      niveau: 'ATTENTION',
-      texte: `Conformit√© ISO 45001 insuffisante : ${isoGroupe.iso45001.pourcentage}%`
-    });
-  }
-
-  const priorityMap = { CRITIQUE: 1, URGENT: 2, ATTENTION: 3 };
-  alertes.sort((a, b) => priorityMap[a.niveau] - priorityMap[b.niveau]);
-  const displayedAlerts = alertes.slice(0, 5);
-
-  const isAllIsoReady = isoGroupe &&
-    isoGroupe.iso45001.pourcentage >= 85 &&
-    isoGroupe.iso14001.pourcentage >= 85 &&
-    isoGroupe.iso9001.pourcentage >= 85;
-
-  if (loading) {
-    return (
-      <div className="space-y-6 pb-12 bg-white text-slate-900 p-6 rounded-3xl min-h-screen border border-slate-200">
-        <div className="h-28 bg-slate-100 rounded-3xl border border-slate-200 animate-pulse" />
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-          {[1, 2, 3, 4, 5].map(i => (
-            <div key={i} className="h-48 bg-slate-100 rounded-3xl border border-slate-200 animate-pulse" />
-          ))}
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="h-64 bg-slate-100 rounded-3xl border border-slate-200 animate-pulse" />
-          <div className="h-64 bg-slate-100 rounded-3xl border border-slate-200 animate-pulse" />
-        </div>
-        <div className="h-64 bg-slate-100 rounded-3xl border border-slate-200 animate-pulse" />
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-8 pb-12 bg-slate-50/50 text-slate-900 p-2 sm:p-4 rounded-3xl min-h-screen">
-      {/* HEADER BANNER - IDENTIQUE AUX AUTRES MODULES DE LA PLATEFORME */}
-      <div
-        className="p-6 sm:p-8 rounded-[2.5rem] border border-[#D4AF37]/40 shadow-lg relative overflow-hidden text-slate-900 flex flex-col md:flex-row md:items-center justify-between gap-6"
-        style={{
-          backgroundImage: `url(${bannerExcellence})`,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-        }}
-      >
-        <div className="space-y-2 relative z-10">
-          <div className="flex items-center gap-3">
-            <img src={excellenceLogo} alt="Excellence Logo" className="h-9 object-contain" />
-            <span className="px-3 py-1 rounded-full bg-[#D4AF37]/20 text-[#B8960C] border border-[#D4AF37]/40 text-[10px] font-black uppercase tracking-widest backdrop-blur-md">
-              EXCELLENCE HSE
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-slate-900 flex items-center gap-3">
-            <BarChart2 className="w-8 h-8 text-[#B8960C]" />
-            TABLEAU DE BORD DIRECTION
-          </h1>
-          <p className="text-slate-700 text-sm font-semibold">
-            Bonjour, <span className="text-slate-900 font-bold">{user?.name || 'Directeur'}</span> ¬∑ Pilotage strat√©gique groupe
-          </p>
-        </div>
-
-        <div className="text-right space-y-1 relative z-10 self-start md:self-auto bg-white/85 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <div className="text-xs text-slate-600 font-mono capitalize">
-            {currentTime.toLocaleDateString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-          </div>
-          <div className="text-2xl font-black text-[#B8960C] font-mono">
-            {currentTime.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
-          </div>
-        </div>
-
-        <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-[#B8960C] via-[#D4AF37] to-amber-500" />
-      </div>
-
-      {/* BLOC 1 ‚Äî STATUT DES 5 CHANTIERS */}
-      <div className="space-y-4">
-        <h2 className="text-sm font-black uppercase tracking-wider text-[#B8960C] flex items-center gap-2">
-          <Activity className="w-4 h-4" />
-          √âTAT DES CHANTIERS ¬∑ MOIS EN COURS
-        </h2>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 overflow-x-auto pb-2">
-          {sitesData.map((item) => {
-            if (item.status === 'EN_ATTENTE') {
-              return (
-                <div
-                  key={item.site}
-                  className="p-5 rounded-3xl bg-white border border-slate-200 text-slate-600 flex flex-col justify-between space-y-4 shadow-sm hover:shadow-md transition-all"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="w-3 h-3 rounded-full bg-slate-300 shrink-0" />
-                      <span className="text-xs font-black uppercase text-slate-700">{item.site}</span>
-                    </div>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200">
-                      EN ATTENTE
-                    </span>
-                  </div>
-                  <div className="py-6 text-center">
-                    <p className="text-xs text-slate-400 font-medium italic">
-                      En attente de donn√©es terrain
-                    </p>
-                  </div>
-                  <div className="pt-2 border-t border-slate-100 text-[10px] text-slate-400 text-center">
-                    Chantier inactif
-                  </div>
-                </div>
-              );
-            }
-
-            const badgeStyle = item.status === 'ROUGE'
-              ? 'bg-red-50 text-red-800 border-red-200'
-              : item.status === 'AMBER'
-              ? 'bg-amber-50 text-amber-800 border-amber-200'
-              : 'bg-emerald-50 text-emerald-800 border-emerald-200';
-
-            const dotBg = item.status === 'ROUGE'
-              ? 'bg-red-500'
-              : item.status === 'AMBER'
-              ? 'bg-amber-500'
-              : 'bg-emerald-500';
-
-            const borderClass = item.status === 'ROUGE'
-              ? 'border-red-300 shadow-red-100'
-              : item.status === 'AMBER'
-              ? 'border-amber-300 shadow-amber-100'
-              : 'border-slate-200 hover:border-emerald-300';
-
-            const progressBarBg = item.score >= 75
-              ? 'bg-emerald-500'
-              : item.score >= 60
-              ? 'bg-amber-500'
-              : 'bg-red-500';
-
-            return (
-              <div
-                key={item.site}
-                className={`p-5 rounded-3xl bg-white border ${borderClass} flex flex-col justify-between space-y-4 shadow-sm hover:shadow-md transition-all`}
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className={`w-3 h-3 rounded-full ${dotBg} shrink-0`} />
-                      <span className="text-xs font-black uppercase text-slate-900 tracking-wider">{item.site}</span>
-                    </div>
-                    <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${badgeStyle}`}>
-                      {item.status}
-                    </span>
-                  </div>
-
-                  {/* Score S√©curit√© */}
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-500 text-[11px] font-medium">Score S√©curit√©</span>
-                      <span className="font-black text-slate-900">{item.score}/100</span>
-                    </div>
-                    <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden border border-slate-200/80">
-                      <div className={`h-full ${progressBarBg} transition-all duration-500`} style={{ width: `${item.score}%` }} />
-                    </div>
-                  </div>
-
-                  {/* Metrics */}
-                  <div className="grid grid-cols-2 gap-2 text-[11px] pt-1.5 border-t border-slate-100">
-                    <div>
-                      <span className="text-slate-400 block text-[10px] font-semibold">TF1</span>
-                      <strong className="text-slate-800 font-mono text-xs">{item.tf1.toFixed(1)}</strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-400 block text-[10px] font-semibold">TG</span>
-                      <strong className="text-slate-800 font-mono text-xs">{item.tg.toFixed(1)}</strong>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1 text-[11px] pt-1.5 border-t border-slate-100">
-                    <div className="flex justify-between text-slate-700">
-                      <span className="text-slate-500 font-medium">Sans accident :</span>
-                      <span className="font-bold font-mono text-emerald-700">{item.jours}j</span>
-                    </div>
-                    <div className="flex justify-between text-slate-700">
-                      <span className="text-slate-500 font-medium">Anomalies ouvertes :</span>
-                      <span className={`font-bold font-mono ${item.anomaliesOuvertes > 2 ? 'text-amber-700' : 'text-slate-800'}`}>
-                        {item.anomaliesOuvertes}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Dernier √©v√©nement */}
-                <div className="pt-2 border-t border-slate-100 text-[10px] text-slate-500 truncate">
-                  <span className="text-slate-400 block font-semibold uppercase">Dernier √©v√©nement :</span>
-                  {item.dernierEvenement ? (
-                    <span className="text-slate-700 font-semibold">
-                      {item.dernierEvenement.type} ({item.dernierEvenement.date})
-                    </span>
-                  ) : (
-                    <span className="text-slate-400 italic">Aucun</span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* BLOC 2 ‚Äî CONFORMIT√â ISO GROUPE */}
-      <div className="space-y-4">
-        <h2 className="text-sm font-black uppercase tracking-wider text-[#B8960C] flex items-center gap-2">
-          <Award className="w-4 h-4" />
-          CONFORMIT√â ISO ¬∑ GROUPE CONSOLID√â
-        </h2>
-
-        <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-6">
-          {!isoGroupe ? (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-center">
-              {[1, 2, 3].map(i => (
-                <div key={i} className="flex flex-col items-center justify-center p-6 space-y-3 animate-pulse">
-                  <div className="w-24 h-24 rounded-full border-4 border-slate-200 bg-slate-100" />
-                  <div className="h-4 w-20 bg-slate-200 rounded" />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {[
-                { norme: 'ISO 45001', score: isoGroupe.iso45001 },
-                { norme: 'ISO 14001', score: isoGroupe.iso14001 },
-                { norme: 'ISO 9001', score: isoGroupe.iso9001 },
-              ].map(({ norme, score }) => {
-                const pct = Math.round(score.pourcentage || 0);
-                const strokeColor = pct >= 85 ? '#D4AF37' : pct >= 70 ? '#F59E0B' : '#EF4444';
-                const circumference = 2 * Math.PI * 40;
-                const dashoffset = circumference * (1 - pct / 100);
-
-                return (
-                  <div key={norme} className="flex flex-col items-center justify-center p-5 bg-slate-50/70 rounded-2xl border border-slate-200/80">
-                    <div className="relative w-28 h-28 flex items-center justify-center">
-                      <svg width={112} height={112} className="transform -rotate-90">
-                        <circle cx={56} cy={56} r={40} stroke="#e2e8f0" strokeWidth={10} fill="transparent" />
-                        <circle
-                          cx={56}
-                          cy={56}
-                          r={40}
-                          stroke={strokeColor}
-                          strokeWidth={10}
-                          fill="transparent"
-                          strokeDasharray={circumference}
-                          strokeDashoffset={dashoffset}
-                          strokeLinecap="round"
-                          className="transition-all duration-1000 ease-out"
-                        />
-                      </svg>
-                      <div className="absolute inset-0 flex flex-col items-center justify-center">
-                        <span className="text-2xl font-black text-slate-900">{pct}%</span>
-                      </div>
-                    </div>
-                    <h3 className="mt-3 text-xs font-black uppercase text-[#B8960C] tracking-wider">{norme}</h3>
-                    <p className="text-[11px] text-slate-500 font-medium mt-0.5">{score.scoreTotal} / {score.pointsMax} pts</p>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Banner Audit Status */}
-          <div className="pt-4 border-t border-slate-100 text-center">
-            {isAllIsoReady ? (
-              <span className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#D4AF37]/15 text-[#B8960C] border border-[#D4AF37]/40 font-black text-xs uppercase tracking-wider shadow-sm animate-pulse">
-                <CheckCircle className="w-4 h-4 text-[#B8960C]" />
-                ‚úì GROUPE PR√äT POUR AUDIT ISO
-              </span>
-            ) : (
-              <span className="text-xs text-slate-600 font-semibold tracking-wide">
-                Seuil pour audit : <strong className="text-[#B8960C]">85/100</strong> sur l'ensemble des 3 normes
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* BLOC 3 ‚Äî POINTS D'ATTENTION */}
-      <div className="space-y-4">
-        <h2 className="text-sm font-black uppercase tracking-wider text-[#B8960C] flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4" />
-          POINTS D'ATTENTION
-        </h2>
-
-        {displayedAlerts.length === 0 ? (
-          <div className="p-6 rounded-3xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-bold text-sm flex items-center gap-3 shadow-sm">
-            <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
-            <span>‚úì Aucun point d'attention ‚Äî Situation sous contr√¥le</span>
-          </div>
-        ) : (
-          <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-3">
-            {displayedAlerts.map((alt, idx) => {
-              const badgeClass = alt.niveau === 'CRITIQUE'
-                ? 'bg-red-100 text-red-800 border-red-200'
-                : alt.niveau === 'URGENT'
-                ? 'bg-amber-100 text-amber-800 border-amber-200'
-                : 'bg-slate-100 text-slate-800 border-slate-200';
-
-              return (
-                <div key={idx} className="flex items-center gap-4 p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200/80">
-                  <span className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border shrink-0 ${badgeClass}`}>
-                    {alt.niveau}
-                  </span>
-                  <span className="text-sm font-semibold text-slate-800 leading-snug">
-                    {alt.texte}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* BLOC 4 ‚Äî TENDANCE ISO 3 MOIS */}
-      <div className="space-y-4">
-        <h2 className="text-sm font-black uppercase tracking-wider text-[#B8960C] flex items-center gap-2">
-          <TrendingUp className="w-4 h-4" />
-          √âVOLUTION DE LA CONFORMIT√â ISO ¬∑ 3 DERNIERS MOIS
-        </h2>
-
-        {isoHistory.length < 2 ? (
-          <div className="p-8 rounded-3xl bg-white border border-slate-200 text-center space-y-2 shadow-sm">
-            <p className="text-sm font-semibold text-slate-700">
-              Le graphique s'activera √† partir du 2√®me mois de donn√©es.
-            </p>
-            <p className="text-xs text-slate-500 font-mono">
-              Mois actuel : {new Date().toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
-            </p>
-          </div>
-        ) : (
-          <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-2">
-            <ResponsiveContainer width="100%" height={220}>
-              <LineChart data={isoHistory} margin={{ top: 15, right: 20, left: 0, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" opacity={0.8} />
-                <XAxis
-                  dataKey="mois"
-                  stroke="#64748b"
-                  fontSize={11}
-                  tickFormatter={(m) => {
-                    const parts = m.split('-');
-                    if (parts.length === 2) {
-                      const date = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, 1);
-                      return date.toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' });
-                    }
-                    return m;
-                  }}
-                />
-                <YAxis domain={[0, 100]} stroke="#64748b" fontSize={11} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#ffffff',
-                    borderColor: '#e2e8f0',
-                    borderRadius: '1rem',
-                    color: '#0f172a',
-                    fontSize: '12px',
-                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-                  }}
-                />
-                <ReferenceLine
-                  y={85}
-                  stroke="#B8960C"
-                  strokeDasharray="4 2"
-                  label={{ value: 'Seuil audit (85%)', fill: '#B8960C', fontSize: 10, position: 'top' }}
-                />
-                <Line type="monotone" dataKey="score45001" name="ISO 45001" stroke="#D4AF37" strokeWidth={3} dot={{ r: 4 }} />
-                <Line type="monotone" dataKey="score14001" name="ISO 14001" stroke="#10B981" strokeWidth={2} dot={{ r: 4 }} />
-                <Line type="monotone" dataKey="score9001" name="ISO 9001" stroke="#3B82F6" strokeWidth={2} dot={{ r: 4 }} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        )}
-      </div>
-
-      {/* REVUE DE DIRECTION (ISO CLAUSE 9.3) */}
-      <RevueDirectionSection user={user} onUpdateScores={loadIsoScores} />
-
-      {/* FOOTER */}
-      <div className="pt-6 border-t border-slate-200 text-center text-xs text-slate-500 font-medium">
-        Donn√©es charg√©es √† {pageLoadTime.toLocaleTimeString('fr-FR')} ¬∑ Excellence HSE ¬∑ Confidentiel Direction
-      </div>
-    </div>
-  );
-}
-
-function RegistreRisquesModule() {
-  const [filterSite, setFilterSite] = useState<Site | 'TOUS'>('TOUS');
-  const [filterType, setFilterType] = useState<'TOUS' | 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE'>('TOUS');
-  const [risques, setRisques] = useState<RisqueRegistre[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingRisque, setEditingRisque] = useState<RisqueRegistre | null>(null);
-
-  // Form states
-  const [formSite, setFormSite] = useState<Site>('SMI');
-  const [formTypeRisque, setFormTypeRisque] = useState<'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE'>('SECURITE');
-  const [formCategorie, setFormCategorie] = useState<string>('Sout√®nement / Purge');
-  const [formActivite, setFormActivite] = useState<string>('');
-  const [formDanger, setFormDanger] = useState<string>('');
-  const [formConsequence, setFormConsequence] = useState<string>('');
-  const [formProbaInit, setFormProbaInit] = useState<NiveauProbabilite>(3);
-  const [formGravInit, setFormGravInit] = useState<NiveauGravite>(3);
-  const [formMesuresText, setFormMesuresText] = useState<string>('');
-  const [formPlanActionId, setFormPlanActionId] = useState<string>('');
-  const [formProbaRes, setFormProbaRes] = useState<NiveauProbabilite>(2);
-  const [formGravRes, setFormGravRes] = useState<NiveauGravite>(2);
-  const [formResponsable, setFormResponsable] = useState<string>('');
-  const [formDateEval, setFormDateEval] = useState<string>(new Date().toISOString().slice(0, 10));
-  const [formDateRevision, setFormDateRevision] = useState<string>(() => {
-    const d = new Date();
-    d.setFullYear(d.getFullYear() + 1);
-    return d.toISOString().slice(0, 10);
-  });
-  const [formStatut, setFormStatut] = useState<'ACTIF' | 'MAITRISE' | 'OBSOLETE'>('ACTIF');
-  const [formDocumentDir, setFormDocumentDir] = useState<string>('');
-
-  const currentUser = db.getCurrentUser();
-  const isAdmin = !!(currentUser && (currentUser.role === 'ADMIN_HSE' || (currentUser as any).actualRole === 'SUPER_ADMIN' || (currentUser as any).actualRole === 'ADMIN' || (currentUser as any).role === 'SUPER_ADMIN'));
-
-  const loadData = useCallback(() => {
-    setLoading(true);
-    let data = db.getRegistreRisques(filterSite === 'TOUS' ? undefined : filterSite);
-    if (filterType !== 'TOUS') {
-      data = data.filter(r => (r.typeRisque || 'SECURITE') === filterType);
-    }
-    data.sort((a, b) => (b.criticiteResiduelle ?? (b.probabiliteResiduelle * b.graviteResiduelle)) - (a.criticiteResiduelle ?? (a.probabiliteResiduelle * a.graviteResiduelle)));
-    setRisques(data);
-    setLoading(false);
-  }, [filterSite, filterType]);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  const allCapas = db.getPlanActions();
-
-  const resetForm = () => {
-    setEditingRisque(null);
-    setFormSite(filterSite === 'TOUS' ? 'SMI' : filterSite);
-    setFormTypeRisque(filterType !== 'TOUS' ? filterType : 'SECURITE');
-    setFormCategorie('Sout√®nement / Purge');
-    setFormActivite('');
-    setFormDanger('');
-    setFormConsequence('');
-    setFormProbaInit(3);
-    setFormGravInit(3);
-    setFormMesuresText('');
-    setFormPlanActionId('');
-    setFormProbaRes(2);
-    setFormGravRes(2);
-    setFormResponsable(currentUser?.name || 'Agent HSE');
-    setFormDateEval(new Date().toISOString().slice(0, 10));
-    const d = new Date();
-    d.setFullYear(d.getFullYear() + 1);
-    setFormDateRevision(d.toISOString().slice(0, 10));
-    setFormStatut('ACTIF');
-    setFormDocumentDir('');
-  };
-
-  const handleOpenNew = () => {
-    resetForm();
-    setIsModalOpen(true);
-  };
-
-  const handleOpenEdit = (r: RisqueRegistre) => {
-    setEditingRisque(r);
-    setFormSite(r.site);
-    setFormTypeRisque(r.typeRisque || 'SECURITE');
-    setFormCategorie(r.categorie || 'Sout√®nement / Purge');
-    setFormActivite(r.activiteConcernee || '');
-    setFormDanger(r.dangerIdentifie || '');
-    setFormConsequence(r.consequencePotentielle || '');
-    setFormProbaInit(r.probabiliteInitiale || 3);
-    setFormGravInit(r.graviteInitiale || 3);
-    setFormMesuresText(Array.isArray(r.mesuresMaitrise) ? r.mesuresMaitrise.join('\n') : (r.mesuresMaitrise || ''));
-    setFormPlanActionId(r.planActionId || '');
-    setFormProbaRes(r.probabiliteResiduelle || 2);
-    setFormGravRes(r.graviteResiduelle || 2);
-    setFormResponsable(r.responsable || '');
-    setFormDateEval(r.dateEvaluation || new Date().toISOString().slice(0, 10));
-    setFormDateRevision(r.dateProchaineRevision || '');
-    setFormStatut(r.statut || 'ACTIF');
-    setFormDocumentDir(r.documentDirLie || '');
-    setIsModalOpen(true);
-  };
-
-  const handleDelete = async (id: string) => {
-    if (!window.confirm("√ätes-vous s√ªr de vouloir supprimer ce risque du registre ?")) return;
-    await db.deleteRisqueRegistre(id);
-    loadData();
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const mesuresArray = formMesuresText
-      .split('\n')
-      .map(s => s.trim())
-      .filter(Boolean);
-
-    const payload = {
-      site: formSite,
-      typeRisque: formTypeRisque,
-      categorie: formCategorie,
-      activiteConcernee: formActivite,
-      dangerIdentifie: formDanger,
-      consequencePotentielle: formConsequence,
-      probabiliteInitiale: Number(formProbaInit) as NiveauProbabilite,
-      graviteInitiale: Number(formGravInit) as NiveauGravite,
-      mesuresMaitrise: mesuresArray,
-      planActionId: formPlanActionId || undefined,
-      probabiliteResiduelle: Number(formProbaRes) as NiveauProbabilite,
-      graviteResiduelle: Number(formGravRes) as NiveauGravite,
-      responsable: formResponsable,
-      dateEvaluation: formDateEval,
-      dateProchaineRevision: formDateRevision,
-      statut: formStatut,
-      documentDirLie: formDocumentDir || undefined
-    };
-
-    if (editingRisque) {
-      await db.updateRisqueRegistre(editingRisque.id, payload);
-    } else {
-      await db.createRisqueRegistre(payload);
-    }
-    setIsModalOpen(false);
-    loadData();
-  };
-
-  const liveCritInit = Number(formProbaInit) * Number(formGravInit);
-  const liveCritRes = Number(formProbaRes) * Number(formGravRes);
-
-  const getCriticiteBadge = (crit: number) => {
-    if (crit >= 9) {
-      return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-rose-500/20 text-rose-400 border border-rose-500/40">
-          <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
-          CRITIQUE ({crit})
-        </span>
-      );
-    }
-    if (crit >= 5) {
-      return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-amber-500/20 text-amber-400 border border-amber-500/40">
-          <span className="w-2 h-2 rounded-full bg-amber-500" />
-          MOYEN ({crit})
-        </span>
-      );
-    }
-    return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">
-        <span className="w-2 h-2 rounded-full bg-emerald-500" />
-        FAIBLE ({crit})
-      </span>
-    );
-  };
-
-  const getTypeRisqueBadge = (type?: 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE') => {
-    const t = type || 'SECURITE';
-    if (t === 'ENVIRONNEMENT') {
-      return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-          ENVIRONNEMENT (14001)
-        </span>
-      );
-    }
-    if (t === 'QUALITE') {
-      return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
-          QUALIT√â (9001)
-        </span>
-      );
-    }
-    return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500/20 text-rose-300 border border-rose-500/40">
-        S√âCURIT√â (45001)
-      </span>
-    );
-  };
-
-  const todayStr = new Date().toISOString().slice(0, 10);
-
-  return (
-    <div className="space-y-6 pb-12 text-slate-100">
-      {/* HEADER BANNER */}
-      <div className="p-6 sm:p-8 rounded-[2.5rem] bg-gradient-to-r from-slate-900 via-slate-900 to-rose-950/40 border border-rose-500/30 shadow-2xl relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="space-y-2 relative z-10">
-          <div className="flex items-center gap-2">
-            <span className="px-3 py-1 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30 text-[10px] font-black uppercase tracking-widest">
-              ISO 45001 (6.1.2) ¬∑ ISO 14001 (6.1.2) ¬∑ ISO 9001 (6.1)
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white flex items-center gap-3">
-            <ShieldAlert className="w-8 h-8 text-rose-500" />
-            REGISTRE DES RISQUES & ASPECTS QHSE
-          </h1>
-          <p className="text-slate-400 text-xs sm:text-sm max-w-2xl">
-            Identification des dangers, √©valuation des risques et aspects environnementaux/qualit√©, et suivi des mesures de ma√Ætrise par chantier minier.
-          </p>
-        </div>
-
-        <button
-          onClick={handleOpenNew}
-          className="flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-rose-900/30 transition-all cursor-pointer self-start md:self-auto shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          Nouveau Risque Identifi√©
-        </button>
-      </div>
-
-      {/* FILTRES ET STATISTIQUES RAPIDES */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900/80 p-4 rounded-2xl border border-slate-800">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <Filter className="w-4 h-4 text-rose-400" />
-            <span className="text-xs font-bold uppercase text-slate-400">Site :</span>
-            <select
-              value={filterSite}
-              onChange={(e) => setFilterSite(e.target.value as any)}
-              className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white font-semibold focus:outline-none focus:border-rose-500"
-            >
-              <option value="TOUS">Tous les sites</option>
-              <option value="SMI">SMI</option>
-              <option value="OUMEJRANE">Oumejrane</option>
-              <option value="KOUDIA">Koudia</option>
-              <option value="OUANSIMI">Ouansimi</option>
-              <option value="BOU-AZZER">Bou-Azzer</option>
-            </select>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold uppercase text-slate-400">Type :</span>
-            <select
-              value={filterType}
-              onChange={(e) => setFilterType(e.target.value as any)}
-              className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white font-semibold focus:outline-none focus:border-rose-500"
-            >
-              <option value="TOUS">Tous types (QHSE)</option>
-              <option value="SECURITE">S√©curit√© (ISO 45001)</option>
-              <option value="ENVIRONNEMENT">Environnement (ISO 14001)</option>
-              <option value="QUALITE">Qualit√© (ISO 9001)</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-4 text-xs font-semibold">
-          <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-950 border border-slate-800">
-            <span className="text-slate-400">Total :</span>
-            <strong className="text-white font-mono">{risques.length}</strong>
-          </div>
-          <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-rose-950/40 border border-rose-800/50">
-            <span className="text-rose-400">Critiques (‚â• 9) :</span>
-            <strong className="text-rose-300 font-mono">
-              {risques.filter(r => (r.criticiteResiduelle ?? (r.probabiliteResiduelle * r.graviteResiduelle)) >= 9).length}
-            </strong>
-          </div>
-        </div>
-      </div>
-
-      {/* TABLEAU DES RISQUES */}
-      {loading ? (
-        <div className="p-12 text-center text-slate-500 bg-slate-900/40 rounded-3xl border border-slate-800 animate-pulse">
-          Chargement du registre des risques...
-        </div>
-      ) : risques.length === 0 ? (
-        <div className="p-12 text-center bg-slate-900/40 rounded-3xl border border-slate-800 space-y-3">
-          <ShieldAlert className="w-12 h-12 text-slate-600 mx-auto" />
-          <p className="text-slate-400 text-sm font-semibold">Aucun risque enregistr√© pour ce filtre.</p>
-          <button
-            onClick={handleOpenNew}
-            className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-500 transition-all cursor-pointer inline-flex items-center gap-1.5"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Ajouter un premier risque
-          </button>
-        </div>
-      ) : (
-        <div className="bg-slate-900/80 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-950 text-slate-400 font-bold uppercase tracking-wider text-[10px] border-b border-slate-800">
-                <tr>
-                  <th className="p-4">Site, Type & Cat√©gorie</th>
-                  <th className="p-4">Danger & Activit√©</th>
-                  <th className="p-4 text-center">Criticit√© Initiale</th>
-                  <th className="p-4">Mesures de Ma√Ætrise</th>
-                  <th className="p-4 text-center">Criticit√© R√©siduelle</th>
-                  <th className="p-4">Responsable & √âch√©ance</th>
-                  <th className="p-4 text-center">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60">
-                {risques.map((r) => {
-                  const critInit = r.criticiteInitiale ?? (r.probabiliteInitiale * r.graviteInitiale);
-                  const critRes = r.criticiteResiduelle ?? (r.probabiliteResiduelle * r.graviteResiduelle);
-                  const isRetard = r.dateProchaineRevision && r.dateProchaineRevision < todayStr;
-                  const capa = r.planActionId ? allCapas.find(p => p.id === r.planActionId) : null;
-
-                  return (
-                    <tr key={r.id} className="hover:bg-slate-800/40 transition-colors">
-                      <td className="p-4 space-y-1 align-top">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="inline-block px-2 py-0.5 rounded bg-slate-800 text-[#D4AF37] font-black uppercase text-[10px]">
-                            {r.site}
-                          </span>
-                          {getTypeRisqueBadge(r.typeRisque)}
-                        </div>
-                        <p className="font-bold text-white block">{r.categorie}</p>
-                        {r.documentDirLie && (
-                          <p className="text-[10px] text-slate-400 italic">DIR: {r.documentDirLie}</p>
-                        )}
-                      </td>
-
-                      <td className="p-4 space-y-1 align-top max-w-xs">
-                        <p className="font-bold text-rose-300 text-sm">{r.dangerIdentifie}</p>
-                        <p className="text-slate-400 text-[11px]"><strong className="text-slate-300">Activit√© :</strong> {r.activiteConcernee}</p>
-                        <p className="text-slate-500 text-[10px]"><strong className="text-slate-400">Cons√©quence :</strong> {r.consequencePotentielle}</p>
-                      </td>
-
-                      <td className="p-4 text-center align-top whitespace-nowrap">
-                        <div className="space-y-1">
-                          <span className="text-slate-400 font-mono text-[11px]">{r.probabiliteInitiale} √ó {r.graviteInitiale} =</span>
-                          <div>{getCriticiteBadge(critInit)}</div>
-                        </div>
-                      </td>
-
-                      <td className="p-4 align-top max-w-xs space-y-2">
-                        {Array.isArray(r.mesuresMaitrise) && r.mesuresMaitrise.length > 0 ? (
-                          <ul className="list-disc list-inside space-y-0.5 text-slate-300 text-[11px]">
-                            {r.mesuresMaitrise.map((m, idx) => (
-                              <li key={idx} className="truncate">{m}</li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <span className="text-slate-500 italic">Aucune mesure sp√©cifi√©e</span>
-                        )}
-
-                        {capa && (
-                          <div className="p-2 rounded-xl bg-amber-950/30 border border-amber-800/40 text-[10px] space-y-0.5">
-                            <span className="text-amber-400 font-bold block">CAPA Li√© :</span>
-                            <p className="text-slate-300 truncate">{capa.description}</p>
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="p-4 text-center align-top whitespace-nowrap">
-                        <div className="space-y-1">
-                          <span className="text-slate-400 font-mono text-[11px]">{r.probabiliteResiduelle} √ó {r.graviteResiduelle} =</span>
-                          <div>{getCriticiteBadge(critRes)}</div>
-                        </div>
-                      </td>
-
-                      <td className="p-4 align-top space-y-1 whitespace-nowrap">
-                        <p className="text-white font-semibold">{r.responsable}</p>
-                        <p className="text-slate-400 text-[10px]">√âvalu√© le: {r.dateEvaluation}</p>
-                        <p className={`text-[10px] font-bold ${isRetard ? 'text-rose-400' : 'text-emerald-400'}`}>
-                          R√©vision: {r.dateProchaineRevision} {isRetard && '(EN RETARD)'}
-                        </p>
-                      </td>
-
-                      <td className="p-4 text-center align-top whitespace-nowrap">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            onClick={() => handleOpenEdit(r)}
-                            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer"
-                            title="√âditer"
-                          >
-                            <Edit className="w-3.5 h-3.5" />
-                          </button>
-                          {isAdmin && (
-                            <button
-                              onClick={() => handleDelete(r.id)}
-                              className="p-1.5 rounded-lg bg-rose-950/40 hover:bg-rose-900/60 text-rose-400 border border-rose-800/50 cursor-pointer"
-                              title="Supprimer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL FORMULAIRE NOUVEAU / √âDITION RISQUE */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl text-white overflow-hidden my-auto">
-            <div className="p-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
-              <div className="flex items-center gap-3">
-                <ShieldAlert className="w-6 h-6 text-rose-500" />
-                <div>
-                  <h3 className="text-base font-black uppercase tracking-wider text-rose-400">
-                    {editingRisque ? '√âditer le Risque / Aspect QHSE' : 'Identifier un Nouveau Risque / Aspect (ISO 45001 / 14001 / 9001)'}
-                  </h3>
-                  <p className="text-xs text-slate-400">√âvaluation matricielle des risques et opportunit√©s HydroMines</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white transition-all cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="p-6 space-y-6 overflow-y-auto flex-1 text-xs">
-              {/* Ligne 1: Site, Type de Risque & Cat√©gorie */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Site *</label>
-                  <select
-                    value={formSite}
-                    onChange={(e) => setFormSite(e.target.value as Site)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
-                  >
-                    <option value="SMI">SMI</option>
-                    <option value="OUMEJRANE">Oumejrane</option>
-                    <option value="KOUDIA">Koudia</option>
-                    <option value="OUANSIMI">Ouansimi</option>
-                    <option value="BOU-AZZER">Bou-Azzer</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Type de risque *</label>
-                  <select
-                    value={formTypeRisque}
-                    onChange={(e) => setFormTypeRisque(e.target.value as any)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
-                  >
-                    <option value="SECURITE">S√©curit√© (ISO 45001)</option>
-                    <option value="ENVIRONNEMENT">Environnement (ISO 14001)</option>
-                    <option value="QUALITE">Qualit√© (ISO 9001)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Cat√©gorie de risque *</label>
-                  <input
-                    type="text"
-                    required
-                    value={formCategorie}
-                    onChange={(e) => setFormCategorie(e.target.value)}
-                    placeholder="Ex: Sout√®nement / Purge, Rejets hydriques, Contr√¥le qualit√©..."
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
-                  />
-                </div>
-              </div>
-
-              {/* Ligne 2: Activit√©, Danger, Cons√©quence */}
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Activit√© ou poste concern√© *</label>
-                  <input
-                    type="text"
-                    required
-                    value={formActivite}
-                    onChange={(e) => setFormActivite(e.target.value)}
-                    placeholder="Ex: Purge manuelle au front de taille / Forage des trous de mine..."
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-slate-400 font-semibold mb-1">Danger identifi√© *</label>
-                    <input
-                      type="text"
-                      required
-                      value={formDanger}
-                      onChange={(e) => setFormDanger(e.target.value)}
-                      placeholder="Ex: Chutes de pierres / Gaz toxiques CO-NO2..."
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-400 font-semibold mb-1">Cons√©quence potentielle *</label>
-                    <input
-                      type="text"
-                      required
-                      value={formConsequence}
-                      onChange={(e) => setFormConsequence(e.target.value)}
-                      placeholder="Ex: √âcrasement, traumatisme, intoxication..."
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* SECTION: √âVALUATION INITIALE */}
-              <div className="p-4 bg-slate-950 rounded-2xl border border-slate-800 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-rose-400 uppercase tracking-wider">1. √âvaluation Initiale du Risque (Sans Mesures)</span>
-                  <div>{getCriticiteBadge(liveCritInit)}</div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-slate-400 font-semibold mb-1">Probabilit√© Initiale (1-4) *</label>
-                    <select
-                      value={formProbaInit}
-                      onChange={(e) => setFormProbaInit(Number(e.target.value) as NiveauProbabilite)}
-                      className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white"
-                    >
-                      <option value={1}>1 - Rare / Improbable</option>
-                      <option value={2}>2 - Possible (Occasionnel)</option>
-                      <option value={3}>3 - Probable (Fr√©quent)</option>
-                      <option value={4}>4 - Quasi certain (Permanent)</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-400 font-semibold mb-1">Gravit√© Initiale (1-4) *</label>
-                    <select
-                      value={formGravInit}
-                      onChange={(e) => setFormGravInit(Number(e.target.value) as NiveauGravite)}
-                      className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white"
-                    >
-                      <option value={1}>1 - Mineure (Soins b√©nins)</option>
-                      <option value={2}>2 - Mod√©r√©e (Arr√™t de travail)</option>
-                      <option value={3}>3 - S√©rieuse (Incapacit√© permanente)</option>
-                      <option value={4}>4 - Catastrophique (D√©c√®s/Accident majeur)</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              {/* Ligne: Mesures de ma√Ætrise & CAPA */}
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Mesures de ma√Ætrise appliqu√©es (une par ligne)</label>
-                  <textarea
-                    rows={3}
-                    value={formMesuresText}
-                    onChange={(e) => setFormMesuresText(e.target.value)}
-                    placeholder="Ex: Port du casque avec jugulaire&#10;Contr√¥le obligatoire √† la barre √† purger&#10;Pose de boulons d'ancrage"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-slate-400 font-semibold mb-1">Plan d'action CAPA li√© (Optionnel)</label>
-                    <select
-                      value={formPlanActionId}
-                      onChange={(e) => setFormPlanActionId(e.target.value)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
-                    >
-                      <option value="">Aucun plan d'action li√©</option>
-                      {allCapas.filter(capa => capa.site === formSite).map((capa) => (
-                        <option key={capa.id} value={capa.id}>
-                          [{capa.site}] {capa.description.slice(0, 45)}...
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-400 font-semibold mb-1">Document DIR li√© (Optionnel)</label>
-                    <input
-                      type="text"
-                      value={formDocumentDir}
-                      onChange={(e) => setFormDocumentDir(e.target.value)}
-                      placeholder="Ex: DIR-SMI-004 / Consignes de S√©curit√© Purge"
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* SECTION: √âVALUATION R√âSIDUELLE */}
-              <div className="p-4 bg-slate-950 rounded-2xl border border-slate-800 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-emerald-400 uppercase tracking-wider">2. √âvaluation R√©siduelle (Apr√®s Mesures)</span>
-                  <div>{getCriticiteBadge(liveCritRes)}</div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-slate-400 font-semibold mb-1">Probabilit√© R√©siduelle (1-4) *</label>
-                    <select
-                      value={formProbaRes}
-                      onChange={(e) => setFormProbaRes(Number(e.target.value) as NiveauProbabilite)}
-                      className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white"
-                    >
-                      <option value={1}>1 - Rare / Improbable</option>
-                      <option value={2}>2 - Possible (Occasionnel)</option>
-                      <option value={3}>3 - Probable (Fr√©quent)</option>
-                      <option value={4}>4 - Quasi certain (Permanent)</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-400 font-semibold mb-1">Gravit√© R√©siduelle (1-4) *</label>
-                    <select
-                      value={formGravRes}
-                      onChange={(e) => setFormGravRes(Number(e.target.value) as NiveauGravite)}
-                      className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white"
-                    >
-                      <option value={1}>1 - Mineure (Soins b√©nins)</option>
-                      <option value={2}>2 - Mod√©r√©e (Arr√™t de travail)</option>
-                      <option value={3}>3 - S√©rieuse (Incapacit√© permanente)</option>
-                      <option value={4}>4 - Catastrophique (D√©c√®s/Accident majeur)</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              {/* Ligne finale: Responsable & Dates */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Responsable *</label>
-                  <input
-                    type="text"
-                    required
-                    value={formResponsable}
-                    onChange={(e) => setFormResponsable(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-rose-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Date √âvaluation *</label>
-                  <input
-                    type="date"
-                    required
-                    value={formDateEval}
-                    onChange={(e) => setFormDateEval(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-rose-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Date Prochaine R√©vision *</label>
-                  <input
-                    type="date"
-                    required
-                    value={formDateRevision}
-                    onChange={(e) => setFormDateRevision(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-rose-500"
-                  />
-                </div>
-              </div>
-
-              {/* FOOTER ACTION BUTTONS */}
-              <div className="pt-4 border-t border-slate-800 flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 font-semibold cursor-pointer hover:bg-slate-700"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-rose-950 cursor-pointer"
-                >
-                  {editingRisque ? 'Enregistrer les modifications' : 'Enregistrer dans le Registre'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ==========================================
-// MODULE: OBJECTIFS & CIBLES (ISO 45001 / 14001 / 9001 - CLAUSE 6.2)
-// ==========================================
-function ObjectifsCiblesModule() {
-  const [filterSite, setFilterSite] = useState<string>('TOUS');
-  const [filterType, setFilterType] = useState<'TOUS' | 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE'>('TOUS');
-  const [objectifs, setObjectifs] = useState<ObjectifCible[]>([]);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingObjectif, setEditingObjectif] = useState<ObjectifCible | null>(null);
-
-  // Quick progress update modal
-  const [quickTarget, setQuickTarget] = useState<ObjectifCible | null>(null);
-  const [quickValeur, setQuickValeur] = useState<number>(0);
-  const [quickStatut, setQuickStatut] = useState<'EN_COURS' | 'ATTEINT' | 'NON_ATTEINT' | 'ABANDONNE'>('EN_COURS');
-
-  // Form states
-  const [formSite, setFormSite] = useState<Site>('SMI');
-  const [formTypeRisque, setFormTypeRisque] = useState<'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE'>('SECURITE');
-  const [formIntitule, setFormIntitule] = useState('');
-  const [formClauseLiee, setFormClauseLiee] = useState('6.2');
-  const [formIndicateur, setFormIndicateur] = useState('');
-  const [formValeurCible, setFormValeurCible] = useState<number>(100);
-  const [formUniteCible, setFormUniteCible] = useState('%');
-  const [formValeurActuelle, setFormValeurActuelle] = useState<number>(0);
-  const [formDateDebut, setFormDateDebut] = useState('');
-  const [formDateEcheance, setFormDateEcheance] = useState('');
-  const [formPlanActionIds, setFormPlanActionIds] = useState<string[]>([]);
-  const [formResponsable, setFormResponsable] = useState('');
-  const [formStatut, setFormStatut] = useState<'EN_COURS' | 'ATTEINT' | 'NON_ATTEINT' | 'ABANDONNE'>('EN_COURS');
-
-  const loadData = useCallback(() => {
-    let data = db.getObjectifsCibles(filterSite === 'TOUS' ? undefined : (filterSite as Site));
-    if (filterType !== 'TOUS') {
-      data = data.filter(o => (o.typeRisque || 'SECURITE') === filterType);
-    }
-    setObjectifs(data);
-  }, [filterSite, filterType]);
-
-  useEffect(() => {
-    loadData();
-    const handleDbChange = () => loadData();
-    window.addEventListener('db-change', handleDbChange);
-    return () => window.removeEventListener('db-change', handleDbChange);
-  }, [loadData]);
-
-  const allCapas = db.getPlanActions();
-  const currentUser = db.getCurrentUser();
-
-  const handleOpenCreate = () => {
-    setEditingObjectif(null);
-    const initialSite: Site = filterSite === 'TOUS' ? (currentUser?.site !== 'TOUS' ? (currentUser?.site as Site) || 'SMI' : 'SMI') : (filterSite as Site);
-    setFormSite(initialSite);
-    setFormTypeRisque(filterType !== 'TOUS' ? filterType : 'SECURITE');
-    setFormIntitule('');
-    setFormClauseLiee('6.2');
-    setFormIndicateur('');
-    setFormValeurCible(100);
-    setFormUniteCible('%');
-    setFormValeurActuelle(0);
-    setFormDateDebut(new Date().toISOString().slice(0, 10));
-    const endOfYear = new Date();
-    endOfYear.setMonth(11, 31);
-    setFormDateEcheance(endOfYear.toISOString().slice(0, 10));
-    setFormPlanActionIds([]);
-    setFormResponsable(currentUser?.name || 'Responsable HSE');
-    setFormStatut('EN_COURS');
-    setIsModalOpen(true);
-  };
-
-  const handleOpenEdit = (obj: ObjectifCible) => {
-    setEditingObjectif(obj);
-    setFormSite(obj.site === 'TOUS' ? 'SMI' : obj.site);
-    setFormTypeRisque(obj.typeRisque || 'SECURITE');
-    setFormIntitule(obj.intitule);
-    setFormClauseLiee(obj.clauseLiee || '6.2');
-    setFormIndicateur(obj.indicateur);
-    setFormValeurCible(obj.valeurCible);
-    setFormUniteCible(obj.uniteCible);
-    setFormValeurActuelle(obj.valeurActuelle);
-    setFormDateDebut(obj.dateDebut);
-    setFormDateEcheance(obj.dateEcheance);
-    setFormPlanActionIds(obj.planActionIds || []);
-    setFormResponsable(obj.responsable);
-    setFormStatut(obj.statut);
-    setIsModalOpen(true);
-  };
-
-  const handleOpenQuickUpdate = (obj: ObjectifCible) => {
-    setQuickTarget(obj);
-    setQuickValeur(obj.valeurActuelle);
-    setQuickStatut(obj.statut);
-  };
-
-  const handleQuickSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!quickTarget) return;
-    await db.updateObjectifCible(quickTarget.id, {
-      valeurActuelle: Number(quickValeur),
-      statut: quickStatut
-    });
-    setQuickTarget(null);
-    loadData();
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formIntitule.trim()) return;
-
-    if (editingObjectif) {
-      await db.updateObjectifCible(editingObjectif.id, {
-        site: formSite,
-        typeRisque: formTypeRisque,
-        intitule: formIntitule.trim(),
-        clauseLiee: formClauseLiee.trim(),
-        indicateur: formIndicateur.trim(),
-        valeurCible: Number(formValeurCible),
-        uniteCible: formUniteCible.trim(),
-        valeurActuelle: Number(formValeurActuelle),
-        dateDebut: formDateDebut,
-        dateEcheance: formDateEcheance,
-        planActionIds: formPlanActionIds,
-        responsable: formResponsable.trim(),
-        statut: formStatut
-      });
-    } else {
-      await db.createObjectifCible({
-        site: formSite,
-        typeRisque: formTypeRisque,
-        intitule: formIntitule.trim(),
-        clauseLiee: formClauseLiee.trim(),
-        indicateur: formIndicateur.trim(),
-        valeurCible: Number(formValeurCible),
-        uniteCible: formUniteCible.trim(),
-        valeurActuelle: Number(formValeurActuelle),
-        dateDebut: formDateDebut,
-        dateEcheance: formDateEcheance,
-        planActionIds: formPlanActionIds,
-        responsable: formResponsable.trim(),
-        statut: formStatut
-      });
-    }
-    setIsModalOpen(false);
-    loadData();
-  };
-
-  const handleDelete = async (id: string) => {
-    if (window.confirm("√ätes-vous s√ªr de vouloir supprimer cet objectif SSE ?")) {
-      await db.deleteObjectifCible(id);
-      loadData();
-    }
-  };
-
-  const getStatusBadge = (statut: ObjectifCible['statut']) => {
-    switch (statut) {
-      case 'EN_COURS':
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-sky-500/20 text-sky-400 border border-sky-500/30">EN COURS</span>;
-      case 'ATTEINT':
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">ATTEINT</span>;
-      case 'NON_ATTEINT':
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30">NON ATTEINT</span>;
-      case 'ABANDONNE':
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-700/50 text-slate-400 border border-slate-600">ABANDONN√â</span>;
-    }
-  };
-
-  const getTypeRisqueBadge = (type?: 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE') => {
-    const t = type || 'SECURITE';
-    if (t === 'ENVIRONNEMENT') {
-      return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-          ENVIRONNEMENT (14001)
-        </span>
-      );
-    }
-    if (t === 'QUALITE') {
-      return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
-          QUALIT√â (9001)
-        </span>
-      );
-    }
-    return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500/20 text-rose-300 border border-rose-500/40">
-        S√âCURIT√â (45001)
-      </span>
-    );
-  };
-
-  const calculateProgress = (actuelle: number, cible: number) => {
-    if (cible === 0) return 0;
-    const p = Math.round((actuelle / cible) * 100);
-    return Math.max(0, Math.min(100, p));
-  };
-
-  // KPIs
-  const totalObj = objectifs.length;
-  const enCoursObj = objectifs.filter(o => o.statut === 'EN_COURS').length;
-  const atteintsObj = objectifs.filter(o => o.statut === 'ATTEINT').length;
-  
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const threeMonthsAgo = new Date();
-  threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
-  const threeMonthsAgoStr = threeMonthsAgo.toISOString().slice(0, 10);
-  
-  const enRetardMaj = objectifs.filter(o => {
-    if (o.statut !== 'EN_COURS') return false;
-    const dateRef = (o.dateDerniereMaj || o.createdAt || '').slice(0, 10);
-    return !dateRef || dateRef < threeMonthsAgoStr;
-  }).length;
-
-  return (
-    <div className="space-y-6">
-      {/* HEADER SECTION */}
-      <div className="bg-slate-900/60 backdrop-blur-md rounded-2xl border border-slate-800 p-6 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center space-x-3">
-            <div className="p-2.5 rounded-xl bg-sky-500/20 border border-sky-500/30 text-sky-400">
-              <Target className="w-6 h-6" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-black text-white tracking-wide">Objectifs & Cibles QHSE</h1>
-              <p className="text-xs text-slate-400">ISO 45001 / ISO 14001 / ISO 9001 Clause 6.2 ‚Äî Planification des actions pour atteindre les objectifs QHSE</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <select
-            value={filterSite}
-            onChange={(e) => setFilterSite(e.target.value)}
-            className="bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-sm text-slate-200 font-semibold focus:outline-none focus:border-sky-500 cursor-pointer"
-          >
-            <option value="TOUS">Tous les chantiers</option>
-            <option value="SMI">SMI</option>
-            <option value="OUMEJRANE">Oumejrane</option>
-            <option value="KOUDIA">Koudia</option>
-            <option value="OUANSIMI">Ouansimi</option>
-            <option value="BOU-AZZER">Bou-Azzer</option>
-          </select>
-
-          <select
-            value={filterType}
-            onChange={(e) => setFilterType(e.target.value as any)}
-            className="bg-slate-950 border border-slate-800 rounded-xl px-4 py-2 text-sm text-slate-200 font-semibold focus:outline-none focus:border-sky-500 cursor-pointer"
-          >
-            <option value="TOUS">Tous types (QHSE)</option>
-            <option value="SECURITE">S√©curit√© (ISO 45001)</option>
-            <option value="ENVIRONNEMENT">Environnement (ISO 14001)</option>
-            <option value="QUALITE">Qualit√© (ISO 9001)</option>
-          </select>
-
-          <button
-            onClick={handleOpenCreate}
-            className="flex items-center space-x-2 bg-sky-600 hover:bg-sky-500 text-white px-4 py-2 rounded-xl font-bold text-sm shadow-lg shadow-sky-950 transition cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Nouvel Objectif QHSE</span>
-          </button>
-        </div>
-      </div>
-
-      {/* STATS OVERVIEW */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
-          <div className="text-xs text-slate-400 font-bold uppercase tracking-wider">Total Objectifs</div>
-          <div className="text-2xl font-black text-white mt-1">{totalObj}</div>
-        </div>
-        <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
-          <div className="text-xs text-sky-400 font-bold uppercase tracking-wider">En Cours</div>
-          <div className="text-2xl font-black text-sky-400 mt-1">{enCoursObj}</div>
-        </div>
-        <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
-          <div className="text-xs text-emerald-400 font-bold uppercase tracking-wider">Atteints</div>
-          <div className="text-2xl font-black text-emerald-400 mt-1">{atteintsObj}</div>
-        </div>
-        <div className="bg-slate-900/60 rounded-2xl border border-slate-800 p-4">
-          <div className="text-xs text-amber-400 font-bold uppercase tracking-wider">Suivi Inactif (&gt;3 mois)</div>
-          <div className="text-2xl font-black text-amber-400 mt-1">{enRetardMaj}</div>
-        </div>
-      </div>
-
-      {/* MAIN LIST / CARDS */}
-      <div className="bg-slate-900/60 backdrop-blur-md rounded-2xl border border-slate-800 overflow-hidden shadow-xl">
-        <div className="p-4 border-b border-slate-800/80 flex items-center justify-between">
-          <h2 className="font-bold text-white text-sm uppercase tracking-wider">Liste des Objectifs & Progression</h2>
-          <span className="text-xs text-slate-400">{objectifs.length} objectif(s) affich√©(s)</span>
-        </div>
-
-        {objectifs.length === 0 ? (
-          <div className="p-12 text-center text-slate-400">
-            <Target className="w-12 h-12 mx-auto mb-3 text-slate-600 opacity-60" />
-            <p className="text-base font-semibold text-slate-300">Aucun objectif QHSE enregistr√© pour ce filtre.</p>
-            <p className="text-xs text-slate-500 mt-1">Cliquez sur &quot;Nouvel Objectif QHSE&quot; pour d√©finir une cible mesurable.</p>
-          </div>
-        ) : (
-          <div className="divide-y divide-slate-800/60">
-            {objectifs.map((obj) => {
-              const progress = calculateProgress(obj.valeurActuelle, obj.valeurCible);
-              const isOverdue = obj.statut === 'EN_COURS' && obj.dateEcheance < todayStr;
-              const isLaggingMaj = obj.statut === 'EN_COURS' && (!obj.dateDerniereMaj || obj.dateDerniereMaj < threeMonthsAgoStr);
-
-              return (
-                <div key={obj.id} className="p-5 hover:bg-slate-800/30 transition">
-                  <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
-                    <div className="space-y-2 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2.5 py-0.5 rounded-lg text-xs font-black bg-slate-800 text-slate-200 border border-slate-700">
-                          {obj.site}
-                        </span>
-                        {getTypeRisqueBadge(obj.typeRisque)}
-                        <span className="text-xs font-semibold text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded">
-                          Clause {obj.clauseLiee || '6.2'}
-                        </span>
-                        {getStatusBadge(obj.statut)}
-                        {isOverdue && (
-                          <span className="px-2 py-0.5 rounded text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30">
-                            √âch√©ance d√©pass√©e
-                          </span>
-                        )}
-                        {isLaggingMaj && (
-                          <span className="px-2 py-0.5 rounded text-xs font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30">
-                            Non r√©vis√© &gt; 3 mois
-                          </span>
-                        )}
-                      </div>
-
-                      <h3 className="text-lg font-bold text-white">{obj.intitule}</h3>
-
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs text-slate-400">
-                        <div>
-                          <span className="text-slate-500">Indicateur:</span> <span className="text-slate-200 font-semibold">{obj.indicateur}</span>
-                        </div>
-                        <div>
-                          <span className="text-slate-500">Responsable:</span> <span className="text-slate-200 font-semibold">{obj.responsable}</span>
-                        </div>
-                        <div>
-                          <span className="text-slate-500">√âch√©ance:</span> <span className="text-slate-200 font-semibold">{obj.dateEcheance}</span>
-                        </div>
-                      </div>
-
-                      {/* CAPA li√©s */}
-                      {obj.planActionIds && obj.planActionIds.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                          <span className="text-xs text-slate-500 font-semibold">Plans d&apos;actions li√©s:</span>
-                          {obj.planActionIds.map(capaId => {
-                            const found = allCapas.find(c => c.id === capaId);
-                            return (
-                              <span key={capaId} className="px-2 py-0.5 rounded text-xs bg-slate-800 text-slate-300 border border-slate-700">
-                                {found ? `[${found.site}] ${found.description.slice(0, 30)}...` : capaId}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* PROGRESS BAR & ACTIONS */}
-                    <div className="w-full lg:w-72 flex flex-col justify-between gap-3 bg-slate-950/60 p-4 rounded-xl border border-slate-800">
-                      <div>
-                        <div className="flex items-center justify-between text-xs mb-1.5">
-                          <span className="text-slate-400 font-semibold">Progression</span>
-                          <span className="text-white font-black">{obj.valeurActuelle} / {obj.valeurCible} {obj.uniteCible} ({progress}%)</span>
-                        </div>
-                        <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
-                          <div
-                            className={`h-full transition-all duration-500 ${
-                              obj.statut === 'ATTEINT'
-                                ? 'bg-emerald-500'
-                                : obj.statut === 'NON_ATTEINT'
-                                ? 'bg-rose-500'
-                                : obj.statut === 'ABANDONNE'
-                                ? 'bg-slate-600'
-                                : 'bg-sky-500'
-                            }`}
-                            style={{ width: `${progress}%` }}
-                          />
-                        </div>
-                        <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1">
-                          <span>D√©but: {obj.dateDebut}</span>
-                          <span>M√†j: {obj.dateDerniereMaj || obj.createdAt.slice(0, 10)}</span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
-                        <button
-                          onClick={() => handleOpenQuickUpdate(obj)}
-                          className="px-2.5 py-1 text-xs font-bold rounded-lg bg-sky-500/20 text-sky-400 hover:bg-sky-500/30 border border-sky-500/30 transition cursor-pointer"
-                          title="Mise √† jour rapide de la valeur et statut"
-                        >
-                          Progression
-                        </button>
-                        <button
-                          onClick={() => handleOpenEdit(obj)}
-                          className="p-1 text-slate-400 hover:text-white transition cursor-pointer"
-                          title="Modifier"
-                        >
-                          <Edit className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(obj.id)}
-                          className="p-1 text-slate-400 hover:text-rose-400 transition cursor-pointer"
-                          title="Supprimer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* QUICK UPDATE PROGRESS MODAL */}
-      {quickTarget && (
-        <div className="fixed inset-0 z-[120] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div>
-                <h3 className="text-lg font-bold text-white">Mise √† jour progression</h3>
-                <p className="text-xs text-slate-400">{quickTarget.intitule}</p>
-              </div>
-              <button
-                onClick={() => setQuickTarget(null)}
-                className="p-1 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleQuickSave} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-400 uppercase mb-1">
-                  Valeur Actuelle (Cible : {quickTarget.valeurCible} {quickTarget.uniteCible})
-                </label>
-                <input
-                  type="number"
-                  step="any"
-                  required
-                  value={quickValeur}
-                  onChange={(e) => setQuickValeur(Number(e.target.value))}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white font-bold text-lg focus:outline-none focus:border-sky-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-400 uppercase mb-1">Statut</label>
-                <select
-                  value={quickStatut}
-                  onChange={(e) => setQuickStatut(e.target.value as any)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white font-semibold focus:outline-none focus:border-sky-500"
-                >
-                  <option value="EN_COURS">EN COURS</option>
-                  <option value="ATTEINT">ATTEINT</option>
-                  <option value="NON_ATTEINT">NON ATTEINT</option>
-                  <option value="ABANDONNE">ABANDONN√â</option>
-                </select>
-              </div>
-
-              <div className="pt-3 border-t border-slate-800 flex items-center justify-end space-x-3">
-                <button
-                  type="button"
-                  onClick={() => setQuickTarget(null)}
-                  className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-semibold cursor-pointer hover:bg-slate-700 text-sm"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm shadow-lg shadow-sky-950 cursor-pointer"
-                >
-                  Enregistrer
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* FULL CREATE / EDIT MODAL */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-[120] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-2xl w-full p-6 shadow-2xl my-8">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-5">
-              <div className="flex items-center space-x-3">
-                <div className="p-2 bg-sky-500/20 text-sky-400 rounded-xl">
-                  <Target className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-xl font-bold text-white">
-                    {editingObjectif ? 'Modifier l\'Objectif QHSE' : 'Cr√©er un Objectif QHSE'}
-                  </h3>
-                  <p className="text-xs text-slate-400">Clause ISO 45001 / ISO 14001 / ISO 9001 - 6.2 Planification des objectifs mesurables</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4 text-sm">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Chantier / Site *</label>
-                  <select
-                    value={formSite}
-                    onChange={(e) => {
-                      const newSite = e.target.value as Site;
-                      setFormSite(newSite);
-                      // Filtrer les CAPA s√©lectionn√©s si le site change
-                      setFormPlanActionIds(prev => prev.filter(id => {
-                        const capa = allCapas.find(c => c.id === id);
-                        return capa && capa.site === newSite;
-                      }));
-                    }}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
-                  >
-                    <option value="SMI">SMI</option>
-                    <option value="OUMEJRANE">Oumejrane</option>
-                    <option value="KOUDIA">Koudia</option>
-                    <option value="OUANSIMI">Ouansimi</option>
-                    <option value="BOU-AZZER">Bou-Azzer</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Type d&apos;objectif *</label>
-                  <select
-                    value={formTypeRisque}
-                    onChange={(e) => setFormTypeRisque(e.target.value as any)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
-                  >
-                    <option value="SECURITE">S√©curit√© (ISO 45001)</option>
-                    <option value="ENVIRONNEMENT">Environnement (ISO 14001)</option>
-                    <option value="QUALITE">Qualit√© (ISO 9001)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Clause ISO li√©e</label>
-                  <input
-                    type="text"
-                    value={formClauseLiee}
-                    onChange={(e) => setFormClauseLiee(e.target.value)}
-                    placeholder="Ex: 6.2, 8.1, 7.2"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-slate-400 font-semibold mb-1">Intitul√© de l&apos;Objectif *</label>
-                <input
-                  type="text"
-                  required
-                  value={formIntitule}
-                  onChange={(e) => setFormIntitule(e.target.value)}
-                  placeholder="Ex: R√©duire le taux de fr√©quence des accidents avec arr√™t √† z√©ro"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-slate-400 font-semibold mb-1">Indicateur de mesure *</label>
-                <input
-                  type="text"
-                  required
-                  value={formIndicateur}
-                  onChange={(e) => setFormIndicateur(e.target.value)}
-                  placeholder="Ex: Taux de Fr√©quence TF, Nombre de sensibilisations, Taux de conformit√© VGP"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Valeur Cible *</label>
-                  <input
-                    type="number"
-                    step="any"
-                    required
-                    value={formValeurCible}
-                    onChange={(e) => setFormValeurCible(Number(e.target.value))}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Unit√© Cible *</label>
-                  <input
-                    type="text"
-                    required
-                    value={formUniteCible}
-                    onChange={(e) => setFormUniteCible(e.target.value)}
-                    placeholder="%, h, ppm, accidents"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Valeur Actuelle *</label>
-                  <input
-                    type="number"
-                    step="any"
-                    required
-                    value={formValeurActuelle}
-                    onChange={(e) => setFormValeurActuelle(Number(e.target.value))}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Date de d√©but *</label>
-                  <input
-                    type="date"
-                    required
-                    value={formDateDebut}
-                    onChange={(e) => setFormDateDebut(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Date d&apos;√©ch√©ance cible *</label>
-                  <input
-                    type="date"
-                    required
-                    value={formDateEcheance}
-                    onChange={(e) => setFormDateEcheance(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Responsable *</label>
-                  <input
-                    type="text"
-                    required
-                    value={formResponsable}
-                    onChange={(e) => setFormResponsable(e.target.value)}
-                    placeholder="Ex: Yahya O. (Directeur HSE)"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Statut *</label>
-                  <select
-                    value={formStatut}
-                    onChange={(e) => setFormStatut(e.target.value as any)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
-                  >
-                    <option value="EN_COURS">EN COURS</option>
-                    <option value="ATTEINT">ATTEINT</option>
-                    <option value="NON_ATTEINT">NON ATTEINT</option>
-                    <option value="ABANDONNE">ABANDONN√â</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* S√âLECTION MULTIPLE DE PLANS D'ACTIONS CAPA (FILTR√âS STRICTEMENT PAR SITE) */}
-              <div>
-                <label className="block text-slate-400 font-semibold mb-1">
-                  Plans d&apos;action CAPA associ√©s (Filtr√©s sur le site {formSite})
-                </label>
-                <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 max-h-36 overflow-y-auto space-y-2">
-                  {allCapas.filter(c => c.site === formSite).length === 0 ? (
-                    <div className="text-xs text-slate-500">Aucun plan d&apos;action CAPA disponible pour le site {formSite}.</div>
-                  ) : (
-                    allCapas.filter(c => c.site === formSite).map((capa) => {
-                      const isChecked = formPlanActionIds.includes(capa.id);
-                      return (
-                        <label key={capa.id} className="flex items-center space-x-2 text-xs text-slate-300 hover:text-white cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={(e) => {
-                              if (e.target.checked) {
-                                setFormPlanActionIds([...formPlanActionIds, capa.id]);
-                              } else {
-                                setFormPlanActionIds(formPlanActionIds.filter(id => id !== capa.id));
-                              }
-                            }}
-                            className="rounded bg-slate-900 border-slate-700 text-sky-500 focus:ring-0 cursor-pointer"
-                          />
-                          <span>[{capa.site}] {capa.description.slice(0, 55)}...</span>
-                        </label>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-
-              {/* FOOTER ACTIONS */}
-              <div className="pt-4 border-t border-slate-800 flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 font-semibold cursor-pointer hover:bg-slate-700"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-sky-950 cursor-pointer"
-                >
-                  {editingObjectif ? 'Enregistrer les modifications' : 'Cr√©er l\'objectif SSE'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-
-
+              <div claxúÏΩks„Vñ ¯Ω~≈M∂ÀIuâ‘;3≠JeSb:9•óI…ı–d§!aÉÄzXVDœnwmª>lEÙÃnƒˆNDwlƒnYµ”5—”3QΩ;˚©ı'“_˝∫¬ûsÔpü ()”È™¶√J¿Ω∏èsŒ=Ô«€Œ–[´7N~‚ëqcaûD·d‰zn„`)ÚÜ/I<p‹¥qê√0rΩàˇ”à'Ò‡yh‡¡Wˇƒ#·â¿w]oT{Ú¢|ª˛	ÈNÃﬂú5˝ﬂèùæ◊8o<2¥‘€ﬁ¡?ç~ê°ªJøG·)~áŸ„Fﬂ%0‚O'q‚ù7Ω‰‘ÛF‰ÿ7ﬂayã‘∂^∂¥÷€√≥÷wpÓF·ú∞∫ãgÅµË•7Ω¿]x˝œƒﬁNè» ˛Oº≥ÑıY#s÷°Ã¡X¨7ãb«¥√%ÿ‰£pî4ﬁKØ±m˛ ∂9â‡¢?:n$˛Ò b2{Qﬂâ=X'˚ÛŸ
+›I‡◊#=o˚á~‡«∞Ò·»:Ù¡¢eÿ§å˜.Ê˛îl:£„âsÏë=Á0&:wY}óaõr†ThÆàªENG~bﬂ˜√IíXÁCH8Zá%˙lÌ¢>C÷ûêÿK“ë÷kœªµÛ8ÒìÛ‚ìÒY„ü7≥ë¡¿Ë>,Ãèœ^ä€óoO∂sßæÎ≈	˛ÜM¿Âo8A@ﬁª“E[[[#8Úî‰T!∂îƒ√Y%5@ña…àˇ´¬≈ÛÛµÀOl3≥CÀsﬂıo?∂B[Ï7±≠wk/Zﬂı^l8ëˇ©s£ç∞“;_‘ìÅ7ÙöGì †î"·t‚i3{^@æ¸“¯Æífl3‰˝˜IΩA»h¡î< O≈≈Ê
+=≥£Înç”Sq1˝¬˛“|∫MHA œGæ
+@«6º~±xÃmîÿ©ô>|†}a0Ax	«8têb√øßçÀp~<é§ú∆·‚ëÖG:ÛÛ∆¬‹"…ü—ﬂá¡$¢≈8ÙÒ8lx'8∂∆(yµ'E‘π`îÊ2iﬁQ"úó/ä$òØepÃÜuFC'~Bâˆ"€â}~u^D∞ºë;â(|4V`{ë˜(:ã∑º8ÑÏ}>q"O>ç‡j2§§¯y„”∏_dÁ:™-
+T–Ù6÷òù®	¥»@ﬂÊõãà'√√∆b·ª ﬁµÛßqÇq√è˚·$äëßÓ∑F˛∂{ëˆœ÷€õõÌÌıvY'@4_ˇÓıÔ_ˇÊı◊‰õø¯ÊóØˇÎÎﬂì◊ø˘Êœ_ˇ¸ˇõo˛‚ıïÿõ˝P¿ΩÆf%û≤lïå¥n@rNÖ3àb1 êå»	\
+‡[ù∆xƒI±ß)_∆`‡àØ≤t%ìªP0¯ÿãb¿cÚqÿwÄ¡‹çÆXX⁄˜v6˝ Æÿ∂ˇ∑o˛Úıoø˘˛¸Op·z˝_^_n;n|ŸR¢}˘ÌqA◊"3B7"cﬂ√¿à	<«≈ù@™rÊπú]'„»+}Çòq‰5N#glcBhèÙ(aØq"Á∏~\Ã÷?Æ≠ô˚åíÄv$Q¡R-p—fO	SOÀÿà¬÷´’òê¢u≤ØÄ¬Äêı∞∏$Ï„»w	˛A	;n,†`ùˇ\§TÀ,´Î}•gòMÓFâtY#8Å4"˜@¢4úßß™è[Å%{ëP('˚
+P÷<Œ…¶ìÆ>ÒlÚ»∑Œßp¯ÿÂï¡r’ì?]ß•Çq_X-Ú„œ‚Ê–◊Î¯uñ¯T¬1Ûº˘ 
+·˙3Ô|Ì¬/¶ÉÍ©Du$ÑÎ>p«VÊÁV$Âá¢M¬g@Ï.¬œiOG3‹îûCÛ>˘Y∏-›7ÚPÒP%–åµ~Xa\∏°e£*fCäœö´‹[Naﬁ.	Héª"TÕ∂ÓG}; `y»mZªﬁ„
+e°B≠÷[¢pîÛ°0bÄøﬂbê3ã≈!}ÓÕí •∏∑Ô*]∞ﬁ®¿}åì∆£ÕÍ`c;™Qê\∑£—êWÌ™3r˝>4©‡πÎE®NpF}è‘≤€âg,ãa√˚Ré+
+◊R°Â¢à|6ˆ9[ ﬂ 	A	('&M⁄
+*“d(øT`Q¢{ƒ©7SÁH∫yYgj'w£·»ï™v-n%¨|3pΩ‡6ö}‘ÀSm™Úƒ	&ﬁçYHMl¥§å\T∫l∏¯xn“SPπ#À?Nïm˚ﬁ){˚[[≠Óœk∫æ¯qﬁüÚvDäZ<ùË\I–Ík$Ñs›OŒW…¸,ÅøãÛ‰R]ÆÆëû^†OˆŒ¸ƒ–o√‘±ÅΩx$U[R]-˛NYäÕ¥∞ÃK-y"!≤&õà4áì‡F6X;Pnâ∆≈◊Õ˚Ì8Fˆœà7"œ"Ô»8º¡Çqt:çI[)!ügCzÆ?⁄‘K|˜\|¡&B∆Åı„«"ÚÂó\•‚èí(t'}D=°Èé0UΩÒL¬’mDFWîP‚ƒâí©=
+ñHÜáÎH<º° C0f∞	Õﬂ∆úQ§‘¨zÙÍ∫√¡ªPx¶uÜ@*≤˛|bóﬁäœ¥Í,˚£ñùÉx«”wÇ.*lÊ_6?	
+›;÷ˇY!9œ †Y–æ[à∂∫ ,ò(ækò6+/¶ÜÎÓı◊«Ã£ÿñw™è°ô7ÍNa˙≠AÛòƒr>G8|sKJ€Ézg¸çYâUÕ/éc2∞ËqF-ÉÒ ÚGü5¨‚Û/ú±åD–¡ ˇ‹Ç€±oËùXôóJ≠ÃpÍˇ<úêüå¬”ßdélz§Áú¯ﬁçìpìßh≥¿®ô?"qñ ~Jº„jy\ﬂÖA‚/Õ"≠eDﬂçà¥◊^±›YomN/$%^0¬√Ø¢òt6ïòtVYL:{cb“Mg”iÃM∫Æ≈€πpZèM	˝x}<±ûπá¡ƒK\≤á{·±o±¢m\_çÉ¸˙ xﬂ¶A≥-òç˜H˝Àít8T»8x9√îcxyñ¯ÓY°~¨P;∆tcÓYBâT¸ñÅ€ eËå'≤Ï’2wH„z3÷úÓ≈be’Yu7£¸Äú aJ|ÛcL›ê¯OXiC‰çDgÆ¥Cı∫p2++dV`{äU˘•^E6Öåcœ+zJƒ%<@ﬂ]ÛLfÖ€4G∆˜ê*Ω„$åŒ≠î…N§§iÎ˙*ÑÆ›∏∑9'éºI≤§±œ‹Ü_øzîÆœú$®{∞@º˙¬îm™{C˙RÍí≤ªÙ±ë?Hπ˚≥∏í¨yÁ¥£Ã˙ßÍ÷ä«Ü‡ÚÓêª„97€ﬁÑﬂº„?&^”f#Lyü¿9çëÎÅ¬æ≥r7·
+#8%4”FÕ0Æ»∞˝uË#ßKF¿Èá£8!àØ–=YS_w‰è\AìáA˜^àcö·—ë›8˘ÙŒ¨rlºy…$Ωb˙»ƒ‹ïi&ˆé±8¸˜–Ωs÷çO54N$·ÖñpSè)kÆnŒ≈9°æπkÒ3l¥y}d¿Æ*£´‚æ1•áAπ«ëß‹Ãù”2èª'ª_x°÷î˙K€8$6˙≈Bmi˘QgS™U˜ò6H!=JuEÃ¥á©∏/Æ◊˜—ÀºóŸ•J∂¥÷Ωæ:∫æä<t	ˇÿIB?Úà3·ä[Ë°$!∑®∆ç…ñ?Çø^ù°«¥GO?Íg__ı'ëü\_ëıËpêEºyHB±¢ªÄ0ë‘Kù¸j<√›Ò Ìw~1=˘ƒˇ‚›7 ù≥S$œŒ$	K8Åûs‰%Á¡‹Npçã¯˝É√·8pÃ±ó‡SΩ~yó*FlD˛∞ŸçºÅZP†c∞⁄38ö≥»Û0D∂[TS©¿0¡P≠ÁÆEŸH¬“)∏ÁeõÊu”!'˛±PØ-¥µå¬PÛ0úÙﬂãfÅ˙JGÔé#?døY–ö|éå√ItQ#
+Böè9v†-ß6t∏9tÏÜÛÕÊ¥Û‚Á›eıìÀ¸~¥©~p´∑ou∂€Ωí∑K‰G¬~·GˆË
+`˝—dD-¸$áÎ:ÚñœHcràû˝¡Â*Io≠
+œ4ÅÖ.^˛Xj∞JÍ1ˇ*Mp˝)y˙.ºxÜˆƒÿ’ÿu†⁄I/Ò∆≥ºûˇ~	LÏ$ˆzWXüß§ê7¢]”«)Ü<8Oª^<	ˆtˆSjr‰±'5Û8<wgåscM•KbÛ«lÜ‰Kòj<©„_±3?nç‚S¿Äv‘…~«êµ Ü{çûÜßÎ¿
+K+ $ˇÓd›Œpéõ⁄–±èôÏ^>özM<~Évr7 ∏„‚.Ωl¬í„Y…Œd“H∫Ã˘ôø†ŒªElΩ‘¶∏8ÅsS&$ºí<¶£hﬁË8êt(æU ˚ªM+ëÌîæ9H¿êâ?§yfp$Æöˇ˙µy„ƒròLg¡V…LÉOë-'4)øVg]ë9qf»ü‡÷xˇäÑe:ö-goåL)|k~ ûìñ£ó?º >jqU[l∂\˛¨∂UºP5·\†n2œ!FÂù6ñÅ©^R¬3˘È^Ææ <√Ú¿Á˜.Ñçy≤FŒÛ¸ ¢?ÜÊ€é!v‹O)ªüƒà°{"	7æË_˛Ê◊ø§Ω˝Àﬂ¸˚øÆâÇƒ=®6ﬂ«É•7úm8nÑa∏Í	¡£@:åKe\ÑÏŸFèD‡TTõ2•(0˝ãò≥R‰B@ÉKRÌÚá3“l‚ùJô¶‹,˝®Ò⁄ﬁJ≥Ñ}~~}›Aßà∫1iüAÉÑ‹#£¡|Ë\ˇ.â¸ÿ˚ÇåùË»AFy¯©añË%g°ö2¿Û,ç–(2J®œCìlc∑‘§<)k‰‚k°ê’PpBûÃ„‹ÅúAÜ8'ì•"4∆Œπ5 SÀ¢dëµY2u…∞ÑHÒÁı€Ï2›(†ˇŸCñSÄ}$iBÊ)°ü7VàÕó%#âú$V Wí;˘J˙)§£6ïx]∫Ω(BD éspˆJŒ'¢ã&tˆó˘ôÕèÂîÔ#Åût“ôd”[Â&˘)teúTèœ$ÎéE≈u„	{≥Ÿ^à\	Z%H<âdí$¨≠Ã£ßà∫cY{«:£ ·W6SîAgj”î ß#éÚŸ®Â√I?q™@†Nô©ä{$≠‚»Ä/Sé≈Â¸Ãï[j‘∫$œÃXààÏBv«.Ú¶h¶”≥ÿ§öj∫Ë·)ÔßÇ1Õœ˘q≤x\Z≈lÃ‘˙)Q„vÖêK.fìCe?^gú< ±≤ÈYßØˇcc')QzëÂßÀŒ{Ä-áî›‡¬Åtx.‹ŒH∂˛îr⁄hbïáÙf2ﬁ0‚.p98EaSÈ®»TN≈òÎ»{&ãN>)√M‰≤˝3ﬁß\Ö‚:åÏñ‰sl3j¨
+˚jyDÏü{ØÁû˘ˆ±’¨QéÇ"˚≈k¶ˆíÁÛ\TÇÿLΩÈ4ˆU$·Üqà–ëÛØÔ	Äà”¡“dÈ ?dƒQ}<C•,˘áó=[ìuÎ∆ &%Ú#˙√6€ãuñ\^%—‹’¸¡®ç#[¯uØ|X?+RQ»ÖAünJº&≥Ü˙Òï˝VÊ"é7ï÷‰œÆ0_–Ù⁄S®À3äòÎ_‰Ï|-CÆª‚iA∫ñxZç•-ÿô[í0zyÉ.
+µH “eå^o‚£î£e6<¸8Ù)+ù	¿™∫E ¿–¥=“Jb&∏e‹2Ü[Øò*´o◊a0ì»cô?Î¢íu√J≠˜∞yú…N˚p˙ÚKrAF0@òXû”ÎEØ]õ%∞xπ∑’©°˙*?Ò±mÀ˙»˝ﬂªWß›#T≥oN¿x>”å¬ M=¥±’Ÿ~Öù‚˚‰ßú~2qÇnˆlo∑›}E[Txö=7#™[è`…^,ihŸ=«;/ü‘{≠ÁÌΩüøzæŸÍΩh˜ƒ∆I¶¶{p}œéë˙
+=ÏÌÏlJÌΩQ‰˜ûªáv!π£6ø≈;ƒ∞ßˆv∑≥˛¢ΩÒjÔE{KLÏ9∫«R¡øJ
+„ZM|ñYÌzì√=Áê∂h	§qPH™Ì∂zΩ›ùÓ¨1©µkæ◊°˚;–ﬁÓuË7∫@Ù[ß∑Éò§.<kRò”iI˙rz@_[¥™˛ÃÕ˙xT%"#Ôîy¬x¨ø˘π =Ë»JØœ/Kã'ê£'uñ˝˜vˆ{x÷R†{⁄D@§(0#œ®ˆ ˙ÁØîÆ›˝˚6`Ê⁄Öã∆7≤wòˆäôô¬Iﬂ7Ìn0[Ì)	ÄˆK&º`0§<ëM8ca i÷X⁄ÕÆ·Ü‘Õ´˚%Õ|ˆÑÂ¸∫çºc?ÜEÉE 'ﬂU.ﬁxŒiÔœ√h(ıå$4fúøÎ ©Eﬂ¿ã3Õ$îÎ—=Ñ_Ò8ÿ ⁄Ã¡¸Kf˝gƒY†¿¯ã˝∏GCF(x=.sr>√˙‡KØíG®‰1M†7È˜Ω8ñÊ¿ØIãs“nR¥c˙¬$†G†õ>5˛ˆëS|‰ (^Ùk‚˙	e$πô¨%\0Ω	i'Æ∂Œy}a~¶y‰Ω~ŸÎ{ô’p]æ6ç5/≈ûNJ¯ø¯g&jõò;ëƒé@‚¶«v™»•¨ìÀË^8úC`£r¿ùÆsR¿/»«ó¨ª≈U;x)ö#Ô†` v†„ÿst◊RBÈ5få≥3#◊=Å“…&B·EuÏ˜Ä™^G6èæø0p≈3ﬁLÕ¶9|s9FÃ⁄êõå(Îs&„ˇïqò˚Õü˛A˙óY°√ˆ—ÄQ]\w√Œ‘y∞¿ƒ˚~Ï’è1ùÌ,9»◊‚e~¢˙√	≤1.9t‹cÄ±S∏·~‡”1Çq“@ ù@¯Sk‰Äæ˙Ç§kÌ1Y 6ëˇÊL$7\ÏN¢c/øÈC_pÛ€ˇ˝◊ˇ¸èøŒ/OFAàæJ–åö∫5•CX•n]ì8f¸vÇíÉÎë1vçn[q8IÆø1Sàs‚ı°?¬å• u0Õ!>æ0?ˇCn·éSÚµ)|ËDÆÔç»áŒ⁄˛Âo˛Áøõb¸î–\_°§8d»pX.^eÏ;˙¢;_êıùπÌùEúô{ﬂ;!∑°Åç&w{0◊Ò#Øh^K⁄º∂®…#õ;{;Üâ˝áø2MåT√Ã(¡¥`¥˝|íìëG¡∆?fns‰˙
+…cÑô ®™‹âÜ‘/V‡(d)°I8!Ó∑ˆøygg"œÈ•@®RG«¯{ HŒÈßËJõ’èÉ¯pèö<¯,‹Aˆ^
+á©?ÍXÛ:„ØÂª3πØ·MÓx„∆›‹©öœ2—Nõ2ì&ûù#sŸπLÄê•çål%Ò±ûã≥Ü	Û|Ω·‹í&f‰:Bs„ƒ¸"SuÚc√¨(]&∫ ¿„f)ÑôM(!åüäo–öpASÚ´êW·≈?Êåì∂gî«ﬂªM*Z_Iº©∞∏ÚÛ“ ^÷=`p∫@As˛Axå«∑⁄C”eﬂ‡—±≈^gîh	.9ï6X¯I{—6ú)—2ﬁòŒzr8ÙÇq>Íì:ﬂÆÙ†â‹Iπ∞˘^ö;r√;r–Ê-¯`›S•î‹∑+{F5ö»5‚à3IBª;CûrFæñ¶©Òæ€mÔwANÿt®PB≥Ω;§Ô +·{–îåΩIÎìÎﬂ‚i‚:£èÁ£	¨YÀò—	ç{s?'.u¨áì.“6e∏Âë¶œPær>_πÌc—Lõ 6≤≥¿!Ò˚˛ÿ¡™„Ë˙äˆB\8b”i‹w&¿É˚0ôt≈ä—c¢ t`1È¶Øj~k9_ä2ÖƒW5Ú#∫ˆÕQx
+‹ﬁèHç^¢˛^GAFuÊ˙Ö√:˜ÛöüIO`&ˆIkÁt+}äâì⁄ﬁß∑È©òﬂOÅã—õ¨Ñv√C«`[Ê”Gs9≤|/≥â fh¸
+?ì÷Íy´≥WÀF‚%éƒ´{Ì≈c`E£≥Êá'áL(´œœíEXS*N‘rg˙àÂúÆ÷+M¸¸¥˘)@L¯¶ö÷[û∂Zá˘ÛEΩ"ÔK‘A˝7¥ë! ‹8ﬂÖq
+≤ú¡âÖsÍ ¥ÉË‡∏Æ™ıàs«PEÿ˝h∏Á=`ÃÎ≤sè°GŸπ∆†}˝s@öYX·è¢)à,}*Œ‰"ΩQ|Ì3MBJsDuCz$?cäÖn »&§(Íu©Ø9¿—SÛ5†3ôP'ªj“õû7ﬁOr∑ä†E Ùê–~∆ûPMIR∂≤eKüS›x
+s–ƒù9DHvYê®ÉF‹è–Ñ=>l,.3SO‰?ÛK¿–~ä˝"€Œ	‚ -§≈¡∫·©©@ﬂùM ZgÓ,»ÎÃ¡˜Ú:síùﬁ˛w'À≠ÁK_Œ-gÄCW0‰€©™¨ÆÕíò69NŒ4≈eà—˝œéÈ®:CÁ¯ìI‘ﬂª8t‡úâ⁄g}/≥/g>ô56Î˘_ ⁄˜q@5Û#ª!ñw¿Ixé¸·ÃX‚ï§G˛ci61aí$bH/&9J3ã Vg≤Ì√Ó*ó]3qÜné¥“Pç#{ò˚ŸŒÿCt]fù◊o™«¨0e®ÿgpbÜPã±3"ÃnO'≥˙j˛’‚¯Ï’#¯?:>t‡$¢ˇ5≠Ãº‘¬>Ä√5Zƒœ9A´„˚Ñ˘–B'èU´ﬂgÃı¥ê{√YbP“*iy‰ïsÃkÛÄÆ^-kÛ0Lc7å¸&9åì˙=A÷Ä˚∫æO∫~2ÒÇÿ0´q¡ûiFv†>@g£ÜaDËUË%Da‰3¨=/åó ¸Ús‰Á˛„¨ªC'Bj‡!\(@ããi2åÃ,o˜tËx	ﬁÌçaôjjloì›ÚFÃŒõz
+˚±gkÃÏyyCUykk«¨yªÁ(∆‚nÌL`«lÕ–Tò7B¿˚d6€S[º‰)ÄúCìá£—å˙ÇAÉ¶Ø9zÈ%Ehù5JÖ–"'IÙ+•UÖjî¨Áû•V¥ ¸ ßèE~îì£?#j™n&0—¶KÖZ6	Ì9¬=/çN«58@>4'˚_Õ "Í+QΩôo{ÉV˘G`#Ûx(‘\H¢EuqR)CÜoì≥NEÁR§!·°§åÃ3GØºê6Ö*%‡QÊ÷Ô‰Fv…Áß¿Å’¿∏o`\Ç~·°ú“)ı‰”4U	§’WhIC¨D®ï*‰.-J˙=Õ°Í±?OT'≈‰|Ãè%u◊«Ädﬁ 3ÛDkµn{˝Eªãˇì›VólÌÏ5÷7Øøö%Î/Z€{∏º≥O÷ªùΩÎøÏ∂õÕ¶⁄ôÓ $2µi<,ŒkÏ†QZ‚[∆Aca´v≠0®Èkç H!ÃlUY3eÿ4#<
+ ∏7RGM?@Îº\¿'Î √; !&,•ºBÁä¯ÈgéË∞Â¯#≤é''0# ~ÁÑQVz÷*Ï|I“*˘®n=#´$EÈLæ–hüô
+Ç≤2|GéÎ5`fDa£˘)≈¿Æ˚ÜB¥xèå9≥é%hyÓ&E#«ëÉˆ!4çEZâPY™—Ä–îŒ	‰ZC§¢ß™˜∫UaƒJÂ˝qÑ}n(î®ç≠¢â˙† †h≤	˚\S|ÈLw£ëÑçàÃÆ¸…≥G<ò_	§Í`QW©’J©\V≤’‡Z2ÜÍâÚã™«√\–- œU,è~ª“Íñ§˛)Ãî ≥îïÁ¯z‹:u"◊öÓ?€Jk^îíî€÷˜VÒ(Mìg	a•y-/rC–(kØÛ#«OJ˜*Á≠ê…«r)~P˛ƒØ£cÁ¯˙J·.rÁä‘1√>![nﬂ)SL»˝pU®ì)Erb©p`ÁW
+@5Á¢ËÍaFH:‹i˝öJ†≤T≈ô˜~&„Y÷p˙ƒ…¢$Û'ÌGãã@-”ÇLIAB)>¶≈iFRúºÆîLZKRŸGòrF›Æ⁄êçJnÅH¸åπ»∏A]1zB Üƒ∂◊§Z&À‚Uã$8~.ÙÊ √ƒn˙˝ñY.iY<ˇHÇµÄàB`µ…„?;©Ó—ï~ÿ RáïÇS1YL∂©X
+E∑ä¶ÚGsî:VÑ¥÷“0ßj±hÎ{ÏÔ$ù!˜è÷õ1ƒñVÛIA°é.+îhV:‚’îU¨Ä™£~(ºÕZ**∞(´+JááöC¨ë(m∫æ√E [Yí	MÁŒ!Pï	}Î«^sˆÉ‡∫∏ZvŸFT»&7=8ú≈%;ò∞sgVñé≠B£TeöÊ£;œ}®'o@≈Cp⁄¸ulº©ì‹€O˜&2«ÍDDü∏‹DNPÙ@Ä™Ê;xD_	WπÍ≥AÌﬁ1cÖÙ\i:è¿¨å≤õ§∆c¿ñ‘çŸ(öõınö‰]û-‘.Ëô«$p«ï≤®TÃ©≤ŸSáKt,’ ùT%æÄ¬$wÿ9_g™ñ¨Ãe{ƒº$hR¨¢«“8¶9FÍÌ{>Í¢p‰«ÙÍÔã˛ÚË"
+û_@õS“0ÕÃw^àNıiê jû0èŒ#©¿$Ê.¬cIéj∂ .˙∞∫ZB>3WªéT”*+ÁP“|G¥Hã•zÃùä3J2Ò”öÙ—+8Vú£\tËé"‘-z¬Œ≥î6>#>ı∆¯]≠§.úÉ]rºvi*k§√F*8ÉaZ•P†ÕªòP{§ÆôŒΩ84Ù—v9ém‚„d Áìı†H"Éuh·LÔ(Qä6@IÅDãkÔÆøz§rRﬂ?B:ıx.LŸIJ¡n–ùÔn“lÇ‡yÉÜª©∑·‘mIÆ◊®=ÈQ◊∏¢>‡^dS≤@ „‰0t•“ ”∞≥çs¬ødT¨¨®ÜLB©ò	W JúRiEY“í)¨¨2˜„ƒU÷oŸv∂Æ@OÙm‘Õ
+‰ïƒäD≈=£W	Î	ÈÕÕ;2r†ºgÙ€ºì!RøÕKÙ„∫Ao”Ê∑	FèÊ• &1.u√b©<ô7Œ-u1ΩÃ}{ã«[.2‹`≈Etùnπ¸Q‡èºÜY?øÄ+dìwÕâ‹≠^	7ñvÀ∂¡ûd	Û1$Œ=!ËÂ˚F˜…Nã*cSÇh÷c“£ª*«†:%®gÚ1wj]\%[;˚õÌ…\Ä Ï§B0ECÈÉB√(ÇàSó*ÊXa∑|ö≈´ÂJã
+mô<=ó5ˇ¨Qÿ»\¥t±Ïé3ƒÂµn∆Å—àÇ'ä∞X)√BV5aƒ‚vü4cù9≠¿„ÖgôI˛ŸŸﬂjˇõnk›«j?ŸŸﬂË¥€≥ù˝FÎøhwŸ3≠Ì^û	åÓÅ!Ê6-ŸÜqP÷c›ñ»?Ï†Á=òÒOw‰“s9‰É0˜aÙÁΩπ¶˜‰P≥‰Y®ä%
+-ØïR1M§`∏÷<∏rG©L[]úeÎXa‹Úå´Jr¨çÚÁÂ åo0´¢-Fá¢›6gU¬èNùçÃ °—f/5õ1á˙∏îdU*WÆa‡Eaú&˜rdA Fî±óR¿ÛydUŸçñÄí¿{Å[ä…ü“$ÕÕ˘ΩÙAˆ¯û3ûo~Å˘a;2≤P6-SK[]Ò7{æ®UyÙQäeâüål]R„p∞∏∏Çúß6©J÷Ëí¬s”÷™\“ªÑ»MQàoóHî
+ı?KÓ4ﬂEŸ»Uƒ—¬:üFôacäiVôùËıbô©≈¶Rezß{”˘õl…»ÑDxπﬁP+ıôØét+Û=ÉuP≤ﬂπüŒ4’üV4µπîòµ≤ù}¯—∞»Wka®í´·iëPq⁄1
+°∫*≈!∫˛Œ=r*¡rˆ}ú†3ô—ØcÖ.Åï~NÅ⁄ÆWn¢ºLKÑÁ¡ÆTuÇa¬„1:
+˚qÏ€¸qÏËZ1	¥a(<æûÒ‡e:5∫JåŸæ4ÍeV¨,1€‚ÅÓ-0ƒ|°©¨ä®]|Sgó‘oÎ;ñô2á!°C4€0~ÀãIòL9îÏ+5ìÛ8áë,ØF±ë2⁄jAôÊmdwãyO…åeHîZb≈Zú7T,4êöº^7qA'¡°|-–d‰ãJ˝;—v•&À‰˝MiπZö⁄zAMV 3PCÕ≈√≈ö›&äºxé\r˝∑‰Ñ÷™:¢Ç>¸ÛÏÊGiß≈çÆ†ZZ%4™ÎYg≥”kÌuv∂{d∑{˝´Ωvè\ˇŸºﬂﬁ⁄›‹Èî©äx¶«;Q1Å7V¬eÃ=ºT7ΩÎáÑ…»~ß¶≠TßÉëw< nÀM0WõÆŸ—çÈ’=¿mé|¶–+ê/âô˚LÉ§¶:6Wä&7¿—Æç/e∫êç=,«.#bh◊Í,eÂ§ç5ÈòΩ°?âW√IBô*Ù2…2«Ø¶nxWÚk¢^ƒ¨ˇ»¢s§7Vuñ!XGjXµì~Úl˜bnΩ)1˜d-°’ÌìÂO'i–^>1^}<«ZZúìåˆs˛ QNSl>¡øï‚iXØ¯›ÜépƒO‡iêÁ;›÷ámÚ>Ÿ›Ô¬øª;õ?ﬂ∫˛jØµ9ußπûıIˆ^∞æﬂ˘∏€&œ;õ@ßßÓîÎkü∞°ªår{èÙvˆü?ﬂÑëO›cÆ˜}í}≈aÓ<kmÓ¡:¥∫p0t÷o0}ÆB~í~É^€?√ìhèR¨êaYøè-§≈ªçQôõ{óGî˘<x,˛{IKÀ)§ê|kJ)¥¨B#-óÖÇ ØÑ4dcø{˝UT*ù¨‘û¨ 0”NÍÌü≠oÓ˜:œg¶ÍìÄêëı“€kmo¥∫SˆCY∆≤—nÔíg›Nªx4•hSz—¶{ﬂƒ<±·¶?j`F^á<S¡mµÔR®√Rô2û%‡SµÔ∫›&M€≈I◊è± fRíÛÈ`˛%=ıòò¿≤Fa>œ#‰7kz≈fK¡õt	ÏÜ≤bM®í∂ß∫Ü]è,ótÏËÄQì°ÍrrGÿÍ89•÷|*Ωyi$CUC∞®ˆU¥°wØFœ'å©3Ëù πÔZÆjw™âÀoQõ] ì5Ëäßq±N≠Òhr<•™∏ö≤∏X]¨C˘0A0Éˇ≥¬Js⁄ëŒÆÁy±õ\a(Ñ1*&¿@HÎÃ£ÈÇπ#:¶â<6∏?»kSQÆ˜QÿïáyçNXFTZNÕQª»ŒÑÀ¢`û7 QÑ˘ä∆h;∞©’Ì¥µ¿a?Öı:ÂOQ	~
+ÎÁ£‘\,°ï‘û6’Ä»K=ò?FC7˚Ëbeãmû∑q(t∆¥∂Ê[/oT˚uÚ•Aäπ8Á≤A˝ı®{ﬁ&Ê<‘ÉDxK´Îøß@••Ü¨Kb—çzq`‡Ù8¨Ô•ZßéT†ÆZÖÀ’:lüÀªÜ|ì—√jÇÂÕëB∞F›)nÄ
+v÷&ÀÒØ—ã5\∫!ÆLk∆“6¯r;ã˛’0tc√Pa,ìl!r&gî	∫˛ö’¨R˜˜MÿÜñW…s¨(÷√L}˚{ùÕ^ôàó˘∫Û¥J•Ú˝Y†y◊=“zT*`P‘zLÜ£’‘ÏBÎ@h:ÖÛUcä=Hj|à±<&$5Xú
++Wó+¯D›˚˚,È3õ≤ëPò”≈ºù¿M@ãëúCì»cZL˜æ?Í√Ã∞~ÇEÈcåﬂƒ»å>Üo¶q®˜=‡âD›Äﬁ∫™b∑h„Ç»Îâ0E-)R‡\AﬂAu3ÙIî⁄≠êPtpS—º·Â‘^Rf'met›ºTR$¥HÍ+$Œ±ãÜÏ3±Ê1¬IÍ¬:["ÅÄbŒÊÙûJÜ•*RksòK)Kxö—¯ÑÇ‘5öH‘gã+
+Éÿ“æí=∂
+Ô ⁄ç¬$Ñ≥FéØØXbÓÊæ˛[‚«ë?dã‹Î´qûÛ–åÎ´œ'˛ÿú£Á‰ß,qèY}çüZÖîkÆ·k	=≤†” CÛW⁄õ´êÔRÅÃ›ÆÅ3∫]„ß™Z∏\ë¨∑…Œ<áÓäú3¨LÍ(Q‚&`æS^3«˘Ã#+µ<ÁÖWCNs!ª€≤•Äu˛A√ª:¯yûë-œK µ*‚;J…ã÷|¬qI•±€ø±H{ªÏ7’©•Êeye≤ÌªqJ≥nıÜ~‘4;Œ¥Úl&≈*Ú2%y©†gˆ´V¥øöüµ˘ÄU«€›∏»≥öÕ‡(Ö3•ö¡‰ØikU Ÿ%A©˜ßä%éI”#”{€˘Q‡ÿçüNzFS…ŒsáöÓV´bb§ß4z[/ò‰ÒïU¬ì‡Ôt∑⁄•¬xöM¸Ó3˜˙ò&◊Nõ∏a2LıÊîIôﬁ8_îá–júáŸΩ⁄hÔµ:õ=∆ﬂ¯qhãä+áÉVÆ∆∞÷â√:kWØV …n´
++î± %\O	À$ñIü≈h=†tÕ˘≈ó<€|zmæ˘¡£óJ,‹ª¿fI®iÏ,∂ˆ˜(–îkÎË__òTè>[«ShïÓ·:Àt∑RÓ˚º˚;ã~¬¯xÎ©m<ìÈÏ„…![Ä7±T=H	GÉÁË€H\ïK´îñZ„Òœî&V∂˛øcva¨úÉÍ∆)%Ù"[;≠MÃøﬂmÿÈÌµªôŸŒs5∏@¨°ñ≤+.mq‰#´ÂèÄ7Ê…à›Û/Àç8b1ÍÒ ïP}„≠
+-≈8Å˙≠°s÷†˜‘‰¥£≈†¸óá@ÿÎÇUTÇøÖåı⁄˚5ŒÊm;@M%˙‰ˆ4Zÿ€ı»≥»˜é†~7´ü,Y4¶’éQJf °eÈ∫5¨0ü5∆àê;Véô¸ó%sUÕW„p°?©Ô“ﬂ⁄†«F&XÊ/#π∏£A£†ï8WtÕ)í-)YäÏ:Ë‚EvÉÆd`Ãπ©â±™uQŒu+ıˆhj€¢êˇí%∑ƒ•º˛:&˜áC%√°A€ÚùÕÅIfä◊.¨≈ã/´ÚÑ6˛mw‰IìÙÉYæù-d tä+ˆñºÌÔ2râ]B:§W¯ëSfClS°èæVK∏∫ìæÏ_CöÕ¶ÿŸ,wÖë=˜5oÖÙÛØÒMrX∆ êﬁıWÎ˚›¸3}òœD4“‹åF⁄›lÌΩk—HäöeqäÍ>eî˜≠—^B}Ë0—4e‹,¢úï˙s¡∏Ù√
+«°øûÕ«+Ú>ü¯ëµƒªN¡m”2—kö‘Ú¸M(6sÉ¨H±Õy•+◊Ìyw¿u;F‘K}∑0}ËmÅv4AÅËÜ`ß⁄⁄≈Çm≥A®ÖªÛÛ,Ω∑˙≈‘Úª˚,ﬂÎÇ~Ó^;v¢ÿÎå5ÊYÅ˘;¡Ü™ßMìSíŸ´»—öÅ{¿ºæ∫æ\sµñ …Àü2Ø·=Ÿ‡¢ú¯¡-=Üï‰Sïπ≈÷¶eëÏf•Úµé©Ùd^Î¢ËÇ4ÿ&[-Îy(óÚΩ√¸ïZNI|ù%ﬂÅE¿
+GG~4úr	-Ü6îJ´{Ω’*•ZÕ≈U≤€m€òÜùÔl¥IΩ∑ŸÅ÷[›ù˝^{ìÏ|‹Ón∂~>#*7c[Ï îZŒ‡ÛíH∆◊bcê∞Àh\∫´cTP(Ê=	ˇÖØ8ÛûÉ$<ˆh÷/å¿e¯˙Õ∑%LH1ıMYIT?5V'zÅ∫©©¨jµî∫Ì}
+eé<‚*öıìv…u}E5+ïj*<˜K™î$u;°ΩR≠@a—Z⁄Í*)|W<c9Pö>‹0\ûd ÊÁÒÀjàkπŒ*÷té›¥Ë(ıÛÊ!\$	èè13ÈÜ˘ü:‰$&œ#o‘Ø‚Ôù._TZâ¶ÃÂdPã4)∂¨¥^?3Ìah≈¶föùò¡©Pm>8û⁄£Zz‚±aò<†[+OA¨ë#å[RÅRÒ11(¶Ù¡¶CÊy◊p~XOñ[oWÎ˚≥]≠lªÚØﬂ˘vm¥∫ù”™ºevÁÎı Ñ5{∆\ùoŸiªÎáäj·i%ÿ≈úÀhÖ›Â©daô©>‘]–W˚πá¨˘ˆ?˛/⁄™öV€f(VxàuVC+≠ÔNcpI/A∞+ÁP¨3Ú8úÍ3≥Î2¨\»ïªÆôAj,êlqBè&:¿ÄÎ=4∑OzÇÕÈU÷V÷Ç}B€´‰Ñ«asøT∏∫ËÅ«’„‚ÏÆXH%Lõµ|8/B+#È”ºç,'Á\Çc≥†Ëèçt&é˙kµπteÃ≤ã$kb5≠2gÄ!ÇÈFááüP ¬ R√ı»ãc‡ñ˝ÏôE`äº#`¨ºh7ƒ>_´ç¬Fz…‘¿ò^”,OÂÙ4U·àÃ3π(ü4›‚2ßŸV≠(…Ü›ëÈÒ`Aõ≈Gó™€8'^ˆJË¢e¸6S≤:g=û,TtÌÊ≤x&ë‰•-˝'HKA*pO-bÏK≤-W˜Ô1GZ»ﬁ"êΩv<é|Í"cúFö^U†lï#~i5∫‹˚•H5˜RUﬁ£mmıÖ·LŒMR{2ø–,¯Ecw)ê¨» o-V+`BÑÁ;“Àw§ﬁmtwˆí“kÙ⁄?ŸÔvˆÆø2ó#,V&b•k/ù!è¶;C‚a%èæã2µ ˛–ı#8˝í†¶Ì=ÿR«¿dë£”ç[N±;ß∂*vÂœ,J‚î6‰˛ä«Ï:ìGü¶˘ ˛ÌËﬂéj3Oõ,#ÿÎøˇÊ/_ˇy˝õo˛¸ı?¿ˇø˘Ê/^_ëo˛›7ø"Ìü≠∑77€€ÎmKÕfª√∫’≤l Å‚*-…4p!u"‚^útÀnc≤6d>*{qﬁdÌ¨´f§b9Ø—¥.ò—MÙÓ˝vbª{∞È≈§KìΩÈÅü:ç]¸¢±ãÔç7¬ù‰ ∑Õ∆O^¥ˆZ›©)kÈ
+W™ÑÍOãâÊ.≥Õ¡4ﬂÉ≥£Ó†Üä˛7g]ãõ“PˇÁ U]ˇ∆¡§ËÊî^∂``∏3	åº7	¸8i∏~‹«Çj+*ÈJ≥πâ^nÄÃŸ–hËÿS†MG∑xæG®ÇﬂgAZqΩ≥≤‚Åœ£T·À'ÿÙÚÒ\‡€Fe/p01˚ßUÆƒ°îb/Ö∂¸·‚X=À¸∞æUé
+¡Ôõø¯ÊƒSıõ_≤CˆwØˇ˙ÔIù~ˇœØÛ˙Ô_ˇ'8pÒ'úºˇ/¸¸˙õ_ΩæöôFMÑ:wgVXÂÃUYëÚ†‰ªdE9+Ú€◊´´o˛<]éﬂ¡˙‡j±ü∞.∞`ﬂ¸◊«~¬Noq˚svŒYÙ¡8¡H5ÉˆO?góæÁÁlÍ0LìaÃ/Ω['≠∏ÔìÓı◊«MHFx⁄˛¥ÛpØıÛ÷ø∑¸¡oAÛ≤eO›ì¢f|d!Äz·âlnv {}@å‡]9ÉA4·»bºp√Éõ~wq“PÈ(#áq˙Ç¬4h≈†˘˙øRâ˜˜ÏL˘Ào˛¯Œì∑u ÒÔÙëºƒèdyë≤5˙øPKÓú¡+pØ;1+|2ô#<	YŸw˘{~&≥î x/ø[Á1€ñvæ-·$›RÔl∂»OZ€‰Õâ¡YÍJ,}4%^©ræk5b*õïà∏}oÖN,g¨˚∫˙Ô»ÎØ_ˇ›ÎDñ˝∑(Ù µˇ 7~ı˙ˇπwáJD^VQ#“3?+õREùX T°JÛ…›Ë˘Z∂¢Ë˙∑â˜	Äö!‚Q¥Òá√Î+◊áÈ41ÆÁÁóSöZ»Óÿ°≠0âÎ0y¿nØá£~0â´âA+ﬂsíõªÅ?ô_y∑àÆeSnM]È÷swM˙é>}áÓRHdÜ–r≈ÿˇÚß“¸êOÏŸ!m∂q[~§ä‹fï:ÀÂi§ÑΩÿr>ı&” ≥Jç∑Â)s˜ï”»3ó{kpJ•Ma» ßp$VZÚ≠wâ(–<%:2•ÅJ§æX≠tA…o-i°ˇÍŒ¬f€∑¥47}QJnXcævﬂuÈXïl”±	¯[@´È£ÆyÀäôπï?b…1dF¨†àÊCˆº1Ê˛mh9 —[X∆‹˛7=^zÜ≤3*√íQ}◊¨3¯ßˇª⁄f_í˙Ô”X5ÌpY˙úùÂx,«Gˇ;F´–·j˜1k˙ÀΩOºëûLg=L„'ß18Z}Ê¨©Á	u5ì¿pE»/dqIﬂ|»“˜ÃI,√∂(-Ãàô©Œq®Q{^4ÙGË¿ØÁÇ∞qF4àı‹M≤Q•«◊+ó¨∆WÙﬂÛé0B C<u»ıöÓ©⁄ Õb≥,MÚ±á’‡æ¿\º,V
+Ó∑ÿéL"™‹cËœÀrï–⁄àéü` í±%~ﬂ”ıh·©z«6øØ¢xØäL ›êmı:L±xV“R•óí2(wSÂçî?)/}b+{b)y"ÛGèê,[câ∏ªÁ¬‘â1ëËË}eMX)'ô~MQZœJ*iæ:µb	"◊Æà\F‹ö2úØ‰2;ü≥e€9Òè’{ÜòÇΩ+Åp /£UøqËZ¢áÆÈ$`*∑ﬂ
+5_»˛Fßµª”ÎÏu>n+Ïè»¬%ô#ÂëqûW;÷wùcƒVÔê/!ùëÎ˜ù$å Àofq∆¶à¸ãV9ÁMLVVø Lä\‚rÜ…8Ø@∫qm≤Ma*O◊(»àA7Uv)Jïiâ•—∏x/Ü–ú≤¥Áπ˙â—ic1w¿_4≈öÇb4~¬íØØ⁄.,N2¢a°ÂË ”ÏË˙îÙò©>‘˙ñì ŒÍÛ4é˛Ñ4»ÇIÙRB©VX ¥H.oÿl‹~ChãûJÕ¬J@:œ£:
+Ï3<ı\
+b ê¥(∆_È¢CãNK—∂€øæ¬≤)A5”_E•i>æ‹§7ü&NÆ`Ø˝Q˝ﬂÎô˜Z=dWµÙ≤U4Ü±›!\TÀÖ€õ¯'é∂¸ˆ0+’ßY·©#‘Ï´*Ê±À÷5Ωh…$÷V§Ã$1‰
+∞ÆlµDß?0>`J	∞ƒ≤pÛ‹”‰„N˚ß¶¿ˇNRiVÂÈYëËÙ)‡è≤Fƒd÷G˛»≠◊ë◊†-ÒK”w)±˙òTˇà‘ÔâŒ§u¢qÁÛÁ≈£+¶∏ì,´%ˆÅ™yW)úG˝1¡’ı¯m Éû?ºÃ”™û3ˆ7ãé≥õépìü9QDkpcnUÚ>"Ë†Zº¯'dÂS4(#ÔÎ˝ŸyöæA
+}}h≠?"[@[ÖJC¨#6†Ï`˙`Eﬂ÷<ƒ£†‚óäê≤ﬂ p∆Ùõ∂|Oï|∂¶12⁄®«√∞è›h{Lp¥='≈8>Ç≠6D8öu›∂Ã‡∑ŒÉ.Rëj	—Â&y—ã¥Î7êènñûK≠5èv—hÌ˙~ÉÇ{ÒÏn*h)„NÛØõUx]∂Õ√Á¸?®ƒQ–¸^uDê6îUáb2ö5>/œ=mm◊≤˙Ñ–^´±¯ä~fRñ`≈◊U¥&ëá«ò√éßÕy∞∫f(qœ+êz¥¯ÿÇ‰”SÀ‘Ê“ºè|€Áì–ë¿düöŒÊk*J`0
+ôP∆ûuáCSÄz8≈âÆ®6 üOÛ€?˚“DÕhf¨|P™)Ph$2xæT¢}ÏG0÷iÉÜ˜{≥úû˘‹WØœ” õ›
+,;ê g—ïøÉP±»†ÇôÆ„WÜÙˆªd{ßG÷_¥∂˜:ÌnoXëùß´∏™/·P≈&3ÑUÇ/›Z¶vÛŒfâ_ËQê;AK)Ωß(◊a˜4∞ªRõf7Í*PΩPΩÎD<ˇqÇÛgiÍ◊W¿r1Y°¶óÿ‚ıiÜÂ)„.§O+©âaÛv(G‹ƒå2æ◊% ;Qöüù´èpÏË sæ,4ß1A‹è◊1bxç6`,/Û]Ôvˆ:Ì∑k6sX⁄~7ÚCC˚›ng∫hu∫e]0>◊ª°„±¢S62X—;6ÀÖ…mCvôU>‰íWd’:§pæÏ5Ïg…ãjáZbXKÍŒïyÎY.îÚ'ØØL3—ÀLœ≤»òŒY“÷äåË“YYÈ—ºÊƒÄ	rÂÓê `+;ÿ€ïö≠J˙≥ãb™…RÿΩGÛÛ2°*ûE÷˙ ¬`
+=≤≤ÆÍâø¸í√ˆåΩ^u—\Sy˘ë../¢∏</§jk‘‰Ù˙Ωãô´à	£∑ƒƒÙ˘ˆØˇˆüˇÒ◊‘x Rñ≤¨∫Ü’MY'ï≈¯#≈ıæboË´˘ùÌß(ˆ≈>lπ∞ì≤◊0-)ŸZt€Ê`aT¶J€,r*À¿©làÂˇHYÔÂúıæ?›3|u±$~#7ÕKuÜ[*ï…πn∏÷Ú|C÷€‚ÒQT±∫ÿßCu–çë?˙ÃPLÍS=2dÑ◊0¸ÇO˙≤§P‚[	V —~≤€˘#EØä^‹ªÉ˘¡{»ô¢'À9Öksa`*oxg>˚©Î˚ÿ/≈
+à<)PÉ7W‘$¨©Oª\Ø.cxß-L)Œ¢∞π·iëêΩIeQR‹¯¯yÄïÉBwÇ!ªêj˙Nﬁ›:é<†8≤È{pS_‘Qì!_úq∂8ﬂéq‡—Q0|Å´7∆ÛπÇHíáÄ»ïıÃÁôò':h·<4Ÿq•⁄‡E˘‘•I=˘ˆ?˛{é,‰V¢y∞K}Ø^ÉµYR´Õ4ì»÷≠|Ô]£ZÈ≈“
+¨)◊y9SO›≤G‡ÊÂéÄºPh}‹JùÏ{ß‘Iw=b—®∆ﬁÏ.WIz}ï¥Oº≠è˘„¸ëU¬Ï>'°ÔB◊3ÏqÙ3†Óˆ*p	ø”ê0Í5√/ä†n2@ò¬HñâÊ êd1)¬ˆ´˝Â~¸Ã.÷}Ã§¯"”ê).„1_R˘MËº’HcíÈªï∫Õjπ	kÖN)ho’mú≠I2"l∞Œ=· ˆX°]v≈ïƒ"›¸óô˝8àpÆé|pÓF°éÕl>˘∞i&‘¨q–Ã¥&M∂t	kGaü¬ºM:,=¬Q‡'uydr…∂‹ë@”ô'h-’µ°b=Y
+í~EKõ+¡¡b	ba°EÒçÅ á¶UA¥<Ø¶<ƒå‰ÿ∞lîâø∏ê=!ÉX;5ˇbz:¬ìXtC∫a ªúM&Ù Á7”ØtÖêÇv…*<$©Nã}°2!Ít–†'&É≤TpÀ†çø.{/CSëπ’ÑπÍ6€©Q¬‚ÕS—tj!élJ”z–]ƒH|AeC©y\ÇÜ0”i—ñ2‡î§√º˙jÒyKHı}=¯ä»T—∑ü∞¿- åäæÍÈ†Õ≥¯¿6ãeãF„"È¡)$˛V€é1æg3Ï;Å«C|jGQ√\≤§ZΩaõk%1®ΩΩNÛº2ö!Á˝—»®ô¶€—ßEﬁ∏®…~Ö!àÊ;∞BÆd2†L¥ÕÔÃ®D1F˛eºAãvá'6óÊëÔñ–ÁB«¨JætvÖìŸö¿”πZ§ ¿fHZcÓ8Y¨˚…<;a-ÁãÊ≥‰p«'¿¸1-7âi;NÄ&ò´±îMﬁ6|ûq‰€_˛’Mz¨À≥KkÛ,ºã˘Mπ^%D∏Tå…:n»rL.»<Û#w˜<rÜæ˚Sﬂ=ˆí˙5M`x|`LóÜpÖYT¸xgÏçf—o≠Cøæ$k%ÿKêx|±(Gˆ4Õ
+á∂W˜∞	Ô»‰°∏>x î◊=Íáo^À„aıΩfvøù:£pËæó˜€JØ‰›:ñn≠€¨ﬂ°Ûiµ˙}ﬂÂÉf£óÍ5±Ç Oz¥æﬁŸhoÔ’–$Ê5Åvú`◊O÷»Úó◊ÚA˝QiÁı
+Ω?ÜŒŸÚ‰èˆv:€5˝ï#œâ∂¸8ˆ*Ã•≥ùæMÈ˚£˝VØC≤¡ËoôåbÁ»kıÈ§≤≠…+,D˜v£©¯ÉcPOfï	iù5v 	
+ç¥Àx\∆ÚÊp›'ì¡6ÂÙ_=%6ù*4ÀÖîûML±¨;Wj%YSN÷.ñWq¬÷≈9ÓAÅ"'/ƒÀrΩO%cX⁄dQÂdÔE>PQ≥ó&@^ µïYeù∏Ÿ“"©/-Êæla2ÛÕE i“µ'H≈@êÒi⁄röX5<«Ñseí2„aï¨Fµ'úÓÇ y?ßi2©Ôy√qL∞$`0£∫’ÿ¥:TØxñCß≈o„!:–™´©ŒƒK
+ó{¡–Ÿ-s¬G‰€ˇıøPNºubÙÄ^¯ˇV\>]s!ıráÖ?i˛Yı0+Õ9
+fjc*2ı\Ê-5mŒ¥Ã†Ì¡2KÑÖ¿!õ°èﬂ^x˛(Ç%"^B!da√≈"‘ƒç´x¶bìC|=2}LIëüî–»ÃÑ€∫]‰u"oÇG√Å„jôÎ´¿“úp˜ùÒÿâX˛B⁄U®√0Jº ∆¨Üx(·Ω	â√·–Kö®é%+à]+è¸{pºJøG·i°bIKPVvå#˘0r∆ø_X-E<]Eæ0kÏM)îü¨`Ê9¥ZX≈lXaDrú∑8ëkÏ°4ÃÉ•˘“≤µ»ÎKqÑÈÖ¢»k)ñ7…™ß*‚¥6Y“uèß~K…eÕeÕ¨¢0Í_“»8!}•P èé4µˆç'Ä9KÉq6Ï∞4∫˘´Tëˆ“)vÌ…ÖÃZ≠ËB˚∞°çxi±T,{¥ÚCƒ$2G6˜Z∂ó"$ÌÖaê¯„Jñ¬leC ùCﬁáË!ä™ÆÖπ%“†êB)ÿ\Xîã!3&A(†i:I¬2ÍÃeÙ.…S{RÇ…y4
+Qµt%æ@—4è>|öJΩâºHYW0¡Ö⁄ìî_Ìëª≠è€=R«±†˘ˆ´ˇsy∆.ª]ur}≈Ö“GHYZsÒ˙w#Ë§{ﬂéÅ¬w∏__¡Z+Å":4ì%R’0G«◊Wqì0'[ˇÊ·p2ÇCÔ◊_uwÙ9Eˆ,+YY\≈˙∆w@VV8Y	#<ÑPö¸⁄ÚJ‚r{zíæ≠*Iô¡%1Ï-"xf#Ç__¡—ˇ+íOÅ·9<HHéboñt∑€ﬁ¬¯“kØÔÏw{v‰Ü≈è)Ñ<Œ$BÏ˝cÃŸc∆´‡æ?:Ú—rÊ{àÃ˛(≈(öôòâ‡◊Wd<8è©!hH≥[zwÑ…K´dDv¬eˆõaÒCé≈‹≈Få‰u]ﬁ≥ó-ΩŒ’o}1ı√Áì˚¸÷wÒ ÛÇB"˙⁄ˆ>⁄øü’ÔìTUÄ¬¬˘Ëÿ∏ ≤éÈy»≠>MN9∫Ôú„y=vbñ¢Ñ©øè∂hÍS:8ñ›Î´#LF@Öö;BÈÂU≤OıcX$ûÎá#◊g"X=”YŒ‹”?‡òûo±¢b2Ôjò.¿Œ·›ŸªÔÎs5„[ƒ˙lètxª;«|463¥Oﬁ4⁄Ø,æM¥œU#kæΩ≥’⁄Ï¥ﬂ[Î{ÔFk˚√v∑Ωˇ3;÷?À\o®ÜÉÈG∆B›£zNíÎØ9a@Tñ{‚MŒf1M|	ç∆ìçè *d‡±J√ngÊ∏n∫ÜÄ–>YqxI¶*Æ]èE ¢ø{•,oç¡cã'+πµ”Ä%ôBä•RS’©à$` ¬èD{x˝5Õz?≠U∏ „ñ¶ƒn5†H)·≥†xI.kVÒÈ≈y{@í}~íZ¬à[XÅÃO√IÑIoí\≈kÄ=”¸ÕMIh(è≥0˙∫Í∫“%1ßLñÁ%g Öô{`vh∞˙vHB{©í~Å˙$¶ÍëVy	SíTu(⁄(ºÑï÷G°IŸ3ÖÀ«wªzÇ@Tqô¯ô	üw∞x™ ˝ΩYºú≠∏v:Ô˚ÂìÑòÔÕ“Â'z≈•À®å{∫˝⁄I¨`’µ≥˚ST4Øq∞Õü"sm`qu—g“2_ûÆqÆ’ß?∆+-
+ΩwØN°yãf`é¬ ıÿÿÍløz—kSS={ÃASœ˘LÑåât≥g{˚ªÌÓ+⁄¢¬”ÏπaPÆQêP˛eM‚”‘•bïu˙îπU†◊&â›*‚AxäY≠©œHèˇêºFé89Ö˜x(&çéY¸¥jÁø≈Üè≥U'_“å|OÚd›ºßﬂ;ÂÊ¥ßèÛﬂ7Ë	∆–ıêuÃ˙ ÆLŸe“ò~3∑>x˘§Æ{Œà›0éÕÀ }=œ~J2GË+ﬂO±ìàQ¿∂á~ï6ß&Ìf‰9¿π´N¿<Œ¨ﬁ
+úqÏπ/BåÉÉÊJàÑêPS"cûÛù√OW©O$ãœ¿ 	Íj‹è<∏Ë∂íô,˙Õ¸(ïGYóƒC€Q÷∂À{·Îqã0KÄ⁄$∞(ÆC%{:M±ﬁ®±¨€<O≤ﬁ≈ g9À”Ô”›eÔ†æê¢…¬‚*0√Y∆ˆUswÜy	£√ætÑ≥D~°<€tz‹gûﬂÃËÓvùø
+wqœõôQZp∑¢TŒLﬁÄ=ï∫˚‡s¢˜
+l\}aŒê?%ÿÉ@°†Æ}Ñ≤õî‹`+≠SΩ:@÷fñº¡å°ÉÁRê‰ª∆ºÛSœß<˚g∫*ssd’#H◊Ä2¬ˆ ∫Ùì‡ú†ÿä—Bí<?b˛dŒ»%}EFﬁ	¨ÁcÃ.íÂaë<9•úí§ï°Äêy°Y»'kq)Ô\éÌäWõ‹e˛ﬂÈi	xüŸJd„£ΩËmÃkZPÁ„S/Zá”6⁄«∫(.ÕÉTBæã^irOpˆﬂÆÙBõ™VõÄœ6¢\Ø;≥‰êyRÙ•kånl‘©z=éa«ÎéxO®$<>(!ú$â›‘-RÄ!~Ç√êSêK3Õ≤4≥iéYﬂùë)ûÔt¶®-hQFB%FÄgÙÌ)4è6c>,ÖÁ≠ŒusoëÁ4}˙÷–ã)9lN∆8Õå‰¬lfÃ{F–f≥©º˙¬UaPóy9˝¶<∞ıÕùΩ}>∞ù˝è€›Ω¨ñD^ÇcwJK.3¬P9:Èëî0∞1hƒp†ﬁac1wÿ∏M¿EÖö2J$≠= H•Õk3+…Èû√ªπÖW‡P≈™2ÒF¶Ú'2_e*s"kπgo˙π¥/a‹ÃúAC[lÚﬂ¨/ò{s≤*⁄´1"-à9÷Ù÷í◊n @(çÏ¡t∞ÇbYé(ú&*èA‡”*{©Ÿ{ıpmS$ï˙éTÔ.{¶1Õƒ¥BU ä˘ú^êrQ‰Æzä+¶?O‰<YHâòÀZ}˘;ò⁄Z≠€^—Ó‚ˇdªMZõÄ‚m #r›Â ê äé)ÛHÆ”2Æ∆À®ærÉ¥Ë2V
+„_U÷DÙ	∆¨]∞CGV›¶å	‡òó't≈Á–ù€âÄÒi“ÊíãA ´Ω‘DÊÏÃ´Œ =#@€¬ 8t"tÅñ!≥7â"€cfë∂˜:{ÌﬁK†≈˛„%O¯bt,âmY:0’Ï°˚UÁ
+ÙÆ>.Êãü°˜ÊπdÁ»·O·“ –O±É•…W»{
+OÛ$måpqp‘®GÔ°\rBGrEı≠VòPïÍö2‘ä°"Ë(‰J†‹Îö0ﬂKÑBu3Rßºpç0Jø”n9Á}©ﬁﬂı"ho_oz√ra êå/W¿mR^G/N√"ƒX
+êÁ<ú®©˛ÜAŸ5-∂≠Ä¶gˆP5¸ÄöœjÖ{<E^9ñπ}x®∏&Ôÿm2∑€¢Õä ùVÀÒ∆s¡T5©XÍ·'ìî0k%≥cf~xPîa1Õ±ò9√Iä˜Ç¶¶íC¯±FfÛπ≥‹Ó*q¥Ñ–VœÏûIówò–]JDcèÕÁÆ ≤’Â∂ ‡TÚº‰_«@d‡óqpS§è©^‰¿j-ò2Ö∂Á˙ì°•∫ú-úﬁ±Âåw˝ëÃJarÃ%Z8ÓBì„m˚f…„«: òËG˛€∑&Æ%~¨∂fíu5G…‹ç°(˘ÃñﬂW≤ë41≤ˇJ°Ø≤9v™Ïjfá©˜È—?~?¡Ç't!Ì„)I⁄fMúhâQÂ¥≈R„_™k‡ø+ßoΩŸŒ√[}këIç7ó˜7e∂ºÇ˝L;º·Ü^ñÚíÏ]_—oiáßIãTÄ√∂k	€Åä∞`#ÕvC÷˚Ô[VDJâTÈ©ä`mïcÑè.º∆#∆ØV≠ÓŒíz—‰ôKäú=$8Œ›˜ÿ°éØp™ 0•E€≥RE…knVÛ›ú∂iâb-zú‚©µT)˚ÿ»ôVK˛êsff"k™ÕâÌXY q‘àaÈEf≥^”◊<^#Àèlùrc@⁄ÁåuËínWÅXfù¿ãízm„˙*ÉÎ+¥êg—}NöóDƒ‘«Å8„Ë˙Î¶6 »è$†˙Ù·5Iœõ!àj,PÀäC√ 85¿ÀúmŸ∞$åG"gåV“¶=üﬂk2izne^Q\âÿc(Y¯"éÁ3']ﬂ`ì@Øº¡
+z—	<D„òißËE∏[πâë7@ùr‰±&QŒ≠IÍß<·˚¥¥“Á¯QœÖxôµ∞+¢’è•ö4˚¿óZK∆DöÖ˚7ß∆[/nHyqÌﬁŸµ%ﬂ∂•r|ºªÒ|#<°„n˙£œ,˝{#iƒÛQ
+ÈïÃQ0ò%twmx‰√ÈŒTÿ4yıû >√è:W!Åæà}¶Xzı˘ŸïôÀÊÿ=≤HÁ&∏Hì"Âr€†êq+úÿ•ñ3dX˘∆Á∞.∏”B≈„9eo¿πŸ%á¢ëë'>ıI9·¿”Ù‘¡61á≤¥†v˝´ƒã'·1ˇ{DC<¬I¢±8˚»¬⁄¢;8úT®±£>9˘qƒ<;Úûíu/Ih§ûàxÏ˘u1èb9T°¶}“É.ÎƒÀbÔ1©C8¢ep‘¯¯qNiX !»⁄Å'fóPE≈Xj˛ÿâaù‘±A’û≠‹.ÿâ ßñ=€>⁄ZP¿Ω»âe”m5‚YL:ßŒäî©ïT©Ê‹úäôΩù©?Öå¬j¢¨‘àa“êöıôEz#>¥%q3øyy,n˛’√¨t/ÄeSæL1ëùIkgØÆëS˛ä∆NÕË¸=–2£‡[c´“wÄàn¯Êñæ‘!WÕñ!.hÓÅa#∑⁄J$XmZIzíf—eqF≈≈oÁQæævıÕäèL£>¢‘\1OiãlπUı∞b«îËîÎ*‰¥±ïî:2—‰ñ™Î)w*<RTZ1oì°≈ùL£ô"ﬂÒï";åÕúRDÂU¨ôj	`∫◊_ıv6˜KåC[≠ÓG˚Ì.Åß[õùﬁıWˆäA≈ßGÅ÷o §÷è¨’Rã"®˜ß4X=leÊ™oiYRKsΩ‚ßÎ≈„U}n¿ç√Qå:óªÃNy˚Òn`∏±o10ÄŒçjSLùi“íh≤Ïlµû(®òy4_ûœtÚNQ#YÚµ∑+_Àµ”j•¡EO˜RªÅ√I∆	3ßëÍ2°‚‚V±.Ú≥0¸åfB≥Û¥dpaÇÓ$∏˝U2ë2œXµ∫	VdÅ;ÚBq§=äºcT(^_ëG–aıí|˚gˇGöfËM…èo5)Ebﬂà6ÊÜX? Ç¡ÊõÛã/•ËhÒ÷ Kq[˘cÇ*√¢∂PGkŒú∏àﬁzãÀ¡ƒŒîª HC˘je›(æB-f2≈@7ïŒ[_§±;*ÁisÀ°‚ô¨]\ês8$Å8¸∞¶
+ö‹@ÀüôWo{g~Rÿ^ƒqürﬂ<uUWJ0c$@ﬁ‹1ås∑-Në&û˘Wä¡ñ*†L"y¯x#S6‚ î–Ã˘âÍ—<ñ ¯\â«/˚5≤ãÔ"∫¯.fNT:}´ÏF0Ì√`a
+=A-Iò*ï/†∫ï®†Xœ [“‚ÍÓ ≈LıÇk®ı≈°K≠]±i(‰‚ºéÄ‘RÄá£ﬁ§ﬂ˜‚∏h˜
+ï8’6∂⁄∂jõ™ñ*–”KõäêdZ#ÂÙD«˚£#)BÌ e'|Í)¨ç…è6å=ã)ön∏‹dÓmld∆èi[ô°ªø∫éúÈ üq÷âÊVmòqŒÊél∏¶ âÙj[ÃØ3<UdïR`,∑Ø(‘Å¢®vky®Ã‚,wù⁄Sv7ûØ]òå+◊Û"`óçE∞>˝æ◊ı˙T
+†e∞¬˚	√ƒê*TfclO‡zAVÀ–*©£⁄¸¡≤U≈JcÒÊÈù¨VVñá>Îç'£œ~«;ËÉµ¥Uãˇ0ÑÀZCw”$J¥É˛CzÁº8¶õä∫ﬁª_;£s≠S‘+:ÈíJOoâwlcÍ&£œb©›≥ <ƒ¯a9@í∫gÖ€5„K§9EÍ¿0rN¸c(Mìér√;ÅÌèR-∑0ÿ]∫Ë–E§8•°£Ì(
+#ëd‘6Ô∑v;dK|√Ë>
+TòæÌ. ¸ËB7v®?3HÕZÉ¶N¶≥é<ÉÛò¡•¬®ÎÑ¬…*5H
+ji6ˇ°∑G}êâ¥?M?∆À=6\œ≠◊h/sßﬁ·∞ñ◊˘|JƒÎŸÂ’ÙÚpº\S^(Aøïﬁ\gsú%˘‡ÚQ´‡’Ï≥,–ìt+{i
+O¬É/¸SwÕpBö„ú8~¿=gx$LæÒG rX~·Ω≥fÙó4«ìx¿üÀw“˙V8¸∆FŒóç.'b_2¸Z◊ﬁããÜ&‰Ui[ÑÂÀ9Dt¥ﬂ›‰qÂ,≥+¸Æg/⁄‰•-g~ú¢"éÂ›˜Å*˝eﬁKT”K¥£ΩßŒ…3J/ç/4íÿzﬁ´Ë%È;I@wJKMè‚gÌ9Ï)ÄN{A‚‹˜f	ê’ )»!UAÜ$rNÅïu0ê™6K‰£0Õ‡‰∞ãÎ.Ω 3æÏ°&˛”äëﬂ∂-nˆhHç◊Ë∏∏f¥!õñ${™E0?|§Fa±J@ë’|Úa$s¬â¡O	
+¸å∞;AYËƒ	Íî5≠ªÙíK~Dff	Ü”g!ˇÈ∆F—*ÕÛ!{ã˛‘Ù+›∞(œ9¿ú∆≤Ÿ¥˝ªÜ~?
+ÅFΩwÂåcÁòÖåµ‚xy_03º{y‰»è©∫âªO9÷ºYª¸$•÷ZàoJ´√±x@â{ädƒJ –ø9_ˆ|⁄∂M|SΩîD6aÕñÉf2@UV\œ	zÛ(å⁄NPØS-≥·7˛l»2]?ú(€u(,ÎÖuiö[+ˆ0«dº
+lÕ#°©”ph9…†	"¿oAÊ“DŸFx˝ò"ªˇC∏/%x¯‰=L_ÆæwÅè6ìêóRöié∑Gqbqñ‘Êk3óü‰™UÉ1#≥“ÍÖ¿ñò¢néí*U·™∏r1ø¬ª	
+øAåF5X$—ãOxP˜sòAÊA≤–#€Pg(ÀÇ”˘U-n°(≥.(œ.æ]’Ã*jij™YmA˜kˆ>Ω`¡Çf,”+B,P5˙B¨"∫“~ãÉM¶ZÏ¨zÉs8	ú®k™¬ã›Î©¢à¡∫*\≠¶î	´˙*¯^‹ì·R⁄;ÉFìEë≥≤b/”r ÚâUI3÷Àr ÑaQvÁ=˜¥xNF≤†ﬁîFU>ÁñÙZMeZLFäx*OFëìQuùsöÆ@d!å†|πΩ_ù«®7¨ˆ)]€≠Öa—å:Ë+:U¥{ó◊€AãÜœŒ3`n\_8Y#tﬁsYÄñ:CIÕä%KI'œbTãÛN_†!„∏b¨4tFÓıUŸ*\U	>É€ÓO.≠MM¨*:ûiGÙ#›€z:‹Kât<áCŸπˆf»L0PáÏﬁÁL1•c+ê∆ºjæ»‘¢uO0c!È9ìÔÿA⁄ywËƒV|eJl  ÃÔ≠‰®Qm6’îœ7¬§À\ûøHïä»¬‹ª=K£r&¥{G˝µÏMó»¶'QHÅì¥h∏‡ó¿•«Lö≠çv¨Ø`ÖuF]πf}í≥òö\åEfK§
+ú{≥Ê ¬èg›5≥Î˝”jáón;,a¢§Ø∂‹†‘R¿T·‹2à¬∞`]tÂ¸ÅU. ß:q··ßBˆDU;~FüyëúV§V‘— ÃÁâ%ÖãJjI?Ó9'πvù˝(V≠√)5qÇü“woÖ.ÀIπ•\î∫P•˚{¬¸≤ÙÉÙ=¢h ⁄á4'[ﬁ#ˇ”o åÎ3rÜ8C'ª4AÄ⁄KPﬁï8fE±„l®í‰Á{|èöqÃ¸©àWlÄß|~ß’fï5ÀgtZyŸ®ÿK1Yù4©¨”¸ªíf§>˝õÉÍqôëæH†∏\>të€	ü<—@AÇ%ÖeNÄ0Mùà?Èu⁄*1BF˛[˘1q¡Ú'≈d
+ÚÛ‚µ˙.…OßYÖÏôIÿÈÌdöì4\â,Ãœ‰Qß'π'5ëh˛∞Ëi.∑Ô®c•˜∫Nﬂô±jÔÛâ?¶€'7…Øk+>ìPYpº§>«ÎÂ'”DÏ¡K·Y8∑6ΩX€ô¸∫6
+Ñ>o=å∆ Ñjò«œúSgv⁄S7CπY–KK÷∆ÙÆµµ¯ﬁƒ“ñﬁ≥∂Ùí^KSvSn{)¶àUpé[J≤ƒ;iV3úÊK/Ò¢’´d!ΩÂÊ^kïëÙÙ"√ì©pÇcÑ‘ï"z£ï¨≈ı|é)ˆÁWd,œØÀ•\Oq&ø,¢Ö:˙˘Ö∆s`AYh)Çk~YÉH„-pÜ{úwRpIo]¶ƒ='Ì∞?ıìr0H‡∑≥üF2œÔëg@ÎŒm1˘KÄ·ÔÀ2[‰˜'Å0íƒ<XHqΩ”¥£µˆà8IÇL4Ω#ç◊q]>ÉE·^>ôf>≤Ù‡YÜSˆ‘*…;À,ÂÓ*ÈGÁ„$l[ÍÜ√˝˝ŒF]ÑΩl∆∆◊›KüÃ◊Ax.Ω(c©∞@¬≥ŸU˘aaÈÑá≥´Ú√È¢÷ÖGyœOüWñ?T<Ÿ»c§∑©7")üPß©gÎê£\™ª⁄!03õn…ÀÃZ+Ac˝¬∞˛˘4uò3BùÓÏêó±CR⁄Ù!à/	gK¿ﬂê.ÑJ1LKë%∏>•ûbÙ=ñtÿ6(§ÿå/«!•Ï®⁄OñVöõÔiÓ¯¨è {‡≠;„˘ëÃ’ıú~“d…1i¥ˆ„{[õÃ-⁄”ßôß0¿:…g‚Ô¯iÛ`˛eŒn„55KÚ	–móÒ`©Âú_Ú:CÁÿCs3kò≤ªÒÛfp~å?ftÍñø_X¬ÅÉ~ÕÑ«=Ø?â¸‰|oÄéıºSö‚<Í¿ÓÁ?Â!Îµ…Ë≥Qx:épˆx{"lª0éÜOõﬁ+lç,çÖ–É8¢à_≥ˆ⁄£ªÿ$K!jjí–Öÿ£ºÉ∞Ï˘e⁄+É≠wvˆ{Øûw6€Øˆw7wZR?Gpú¡‚’“⁄úØ“¯ÌWÙÄ}5£;Ä‘$rN?∆¨´‰ìm<iŒOØââ.g…Vg´ù]£âf…ïà≥´Ë≤í€≠)¢:»I}·πº„⁄≥Õùıü¥Â°≤ÙÒÃÖHjçô„8†›ãŒá/§F.uFÍåéÄW»˝îp¡[«b¥ÜËú¬É‚]?£Ìü"Rn≤>âìp»~◊bíjﬂØ°”´I&mı†{Ò‹Ô0yÀ–	N<X,ìNhÒ4n·øæj¢óå0Ò»DˆQB“Rê
+º'Á¥À|7÷à≈óCt›aû+î‘≥¶¿1ºQ]pè·◊Uó·\‚ºú⁄T⁄î¸˚•2?ŸπE†J™iü—VF°{pıi
+zTB£˙ p~P¢ñﬁ710åÈ•Äa‰¥hI˙|ZâÇ‘$5	S%‡√ÕO·∏ÓõÜwèçÙÛÜÕßá•ºLn[tÙ.ó’sBÃsµª›ˆ~ó¨íMèvœk ¬âéÄ}Å7ÙΩ/–Ã·a@QòˆfM—q§ãùN"’mâû:¢ÉVñàø#W,∏?∆ˇâ∫9N“X¬TírSaïìe!£>%±Ÿ±ã˜i•Y…ëÆÿΩ¸z*⁄∏πFC∏+ã9ÆQã—CYgQlè«◊W}ˇ»øæ“tn™‘∫Á¢ôõi)Ñ{≤$Â™J	ı…T∂ dWÑÁ2ì>√	˜SÅ3_e9m,yJÓ1†cOE6%¥h&0v'Ò™H®mæˇ>˙Z†ﬂ'+Ô¬¯7°c NœKœÆíy≥é#{qÂÜ;≠V√Ωë:CmUIè!7™¶¿ê€ò4≤¯Ì Í(E	w%TÀ#¿πí5ÖyÂ≤Au•ÛËz≠å∫D2ñR(C.“¡ü]x*éJÄ•ßD‚?È¬™‘JÏ•Âb‡é˝Q«L˘j5Û„å¨••ûµßJâû∂/⁄BàÎ†∂B√ıv¬MÊÿà)gbˇx‰E⁄8iƒ∂È’põH£º˘÷2®§’\‰>.SÆÆ“» ƒ‡xEÊS°f<M¶Úˆ4≈¶¶Yı,ÂÒÏzë.[–%
+2óQ´/»NZâQeÈŒ¶«pŒ\…%ÆÑû◊Õª—ö•cöõ#4 ◊£L-ˇ4I&;GÆØ»ì5≤Læ˝Â_ë}[A•‚=ßGm°Këﬁ¨0,}WúIíÌ°rÓ®ŒÆã“$ó>‰ŸmÍ.wƒlG‘ùÄ'~L=tÛíIü§!ﬂ»;ç@ls& ·(„ø¸dO0S˚ÙI‰Œ≤W
+#¶¸õ<`›π<a¸\Áb 1¢ŸX⁄Ii°zÜ‘å˜*„	£%˜±Í≈}˘üàÑﬂ˛ıﬂ˛Û?˛öW+!m“ª˛j}ø€Ÿª˛ä|∏ÛÆìŒˆ^ª€†3H=_1ö˝i≤u••„WwnÖ =qñI2@J◊›$Tÿ#˛pÏ†_ı∫Nü‰ÕÖ+¯≥I® Ω¶@l Û
+˜∑√QöIÎ>4Îzn8Ç˜qÔ{GG!Çg<°NQ¥\6©?'I‰¡Ò<GvÒ∞-3‰ﬁ'ÚäfJ¸N∂/ﬂ<Lê•D}Ÿ∞Ì	M⁄ÛF>»õ∂r$Th[“¸æ≠¿w∂¨Û—~˚>Ã˝˛~˜C8[ÓH¢ôJå˘Uíëô‰≥‚Tô´}±£=çu"1ï1Ú´ÁìÉ%ò®ì:‹aDœ˜=ŸèÖ^K;¢˘¢;>¢p:@ÿd'rQFîvDﬂÛ u∂ñ≥ƒQBç‘I#—jeÃøj†Ø—´e¸:ı˘Y˙_s~eÊ%/^”àáaòhÅ¯[∏bSÔﬂí"]rç.KjµAë£ëæDãY›´π—ÅEıÈ±Ê}†ogŸCNËÄ¨f¶”úì6@@ÊúV⁄ÕóAÆV—%Ÿ‚ècM@WZÅß¿ıöV7∆+˙/˚(Á¿8ñ`«˛§úÔÏ1uWó"Pig´+U1MZÙmá*»)Í^_ù\_1B#Ì*LpÎª´ŒbÇmVd¥IÌ£˝VØCƒªΩùŒvÌ%´ˆî ÔÿSS–Ú;â)ÈÅö∫G≥ÍP	 ïsÄ2ÎùHÖ†ŒçÅ 0{≈)‘∂i˙öìß…¬ºû?S‘Ö:ÀÚ˙0:∞8OXZüÉÃ#cŒ,∆≤••ŸÖ–$Ë”˚–S•Èë˙Üô”dÃÃ\⁄ÈçöU«ƒ√g1G√xƒÚxÙp∞\JQTˆ/ù2Z	bjI P’é!ò
+ü`¢Q«èºXöΩúö±j·•;¢-ZB®D,øL'HÎ©“Xik,¿W©Mrq∆jÔ-3>=úü∑gvÂEÙ2—ﬁê‰B™§ßAØj?ä©TjF• πüM≠Ä≈+D¸Ë>#˘ÁrFπTRÎç ˆ:{¯yRFZ\/+CxiJÇ£WﬂC∞`=®œœË1CT\∆M zŒÌ– ‰oÅ Ö‡ò|ê≠@»
+@ﬁ0DWP ~πOWJ„d8)SX‡Nd§∆™üm˝ûÍé[%)—©≠1Y+;˙,î6¢ö‘(Äg‘•0úIÍ0Ò§Ì]_!<˙h€âhŒé12=Ã?ˆ—.9öxÛ$–Roöè5CÖÃ:—%˚ˇ  ˇˇÏΩÎrIñ¯øû¬+ªTLT„~a±P$hI0YÃ‹	÷Ã4áF2»® Ã»é»	¢a÷íÕ»∫$ô¥2iˇÃéY∑zmm≥…∆∆¥ílˇ-^¢Íoø¿Œ#Ëú„Ó~çàYSŸ]Df\<<‹œ9~¸\æcÙ≈RàúRı{î´∫dEﬂÿ}LŒUú?h,ê'œ_‡:∞J≠B¶∂˚±®¢©{r•„=¨’6ÊÊò>∑]Pp»∞R›˜Ë(ess>πÖR.Z·¬Û•Gx‚b2	
+√ÛRõó|`úbô_*Ædu<ßhˇq=◊€{SÓ∫%Øù•EWVŸ¨¯ä„9ä˙ÚèØ¥/ˇh~˜ÿ∂ƒNƒˆ"˛WŒÍD*π´Ò⁄.‘:Wy^∑◊⁄R\B¸uåÏŒ;6™o<§WOáàvÌE¶›$õZıÍ©7´Ö†„§¢ﬁ·&3NdhnµÁÙÍ‰˚‘en»ìD¥"IG!¶ä+A∏ñ/7*‚6ÂR2ö>[Ú˚öÓ«qÛçÿ ÔÏ|{ z´L∏ày„übÔB∞çoqÎ˛Öt-¬bäÍ+´/Õ≠ÕØ„⁄Ã˚P◊óâ’Fäx∫4ÀñgŸ ,[ùek¬∆w‚€izhIy:q≠≈;û*ñ¿,xÁƒπ8Ëv@ëÃ≠dÑöS ƒjò=ï‘X!≤¯ôµ≈Âv"ËÃF$˛ëU†–∞œzKãkÏ5Zû=Ä™-Å¢WÒ}OÈ>◊ÂÓRÈ¯#›ÔÅ‡[«4 õq?N÷=ù8awŸ
+æÀOñ?ª≥Ñª(<∂F«é÷>igıìh>N”∫µ¨∆s‘]◊8vìNKÖÉú|pΩ∂•¬ÕÍ∆œÏ˜YQúVQf6àŒ cµÊ™ÿ0˘ï—8¯w]hƒïMû¸πü⁄<’~WÊ~VÚÒ$Ï∞ÄÚ¯Y}Î†aÓl*fÔñUŒ·ù3KÁ¿˛ƒµ2n∆ù^¯¡.r◊&Éˇí‡Úøy’RäóC|1ﬁ«.Ω*&/OüÕ9q&cµxB[∞ÈOK´6ƒ
+uKí©çr_Ñ§œ¨Äì,ÒcUmrañ®ÿØ€–-áèó˙ó#Á(Ω§ØhK∑˚JßÀ„’‹mX•qô∫RB~5¶W˚V"æ”˛œà GäqËÿΩºHç·p).Öë4É3	˙ùp(A∞ÓßπO>‰^‘ØêáÉK+:ræU#|—÷òÜ≠°eÎ¢›2#ëõ^#–∫óBeË`~é|¥3÷+:ØdΩ —Û$â[‰ kPê8D¶Ê	cˇ¯õø˙˜Ïac¨©¿ˆzß)EÁ}ÃÙC¬ú4Ÿ¬î˚≈¶Å%6ËÆóY
+¶Ÿ<ñIß%]ŒZÖÌ#„A^›<ŒãBÍtïw_È7`O!rê5C$¨ñÓ’ó˛‘]˙Kïf†˚URj}ªîkÏ]∂ÏÕ^LŒà±1/E&l´•…Âˇ€jÆm»oS‹¸(¡$>äÏ—ÂﬂÚfÏcS4∏OFp„&L›ÑﬁeÅ=F®¥q<Ä¶ãŒN˘ﬁ¡Ào:q“ÈQø]Gßh§v¸J©h~ºfıÕ›Y∂≥·p‹ôü©mT∏häG6°5X/p†„	|Î–Õ]~Éúôà8–⁄Ü˛{™Ò≈lèÀ‘≥éÅoÎN^a¸fLfp†NOÒòF:Íùæä‡≠Â∑in∆∞R∏ˇ¯os;H\&:˙…jB? ©0)ç√=é'ùﬁWR[iFWv«®L7 ´G∆ºL%´Ê8E0ÃóÜ›÷6úáßhv;¿,°ˆ0éé«imCˇ=’Z§$?G¡Ω™(™1z◊˜ô)ﬂãBBä˛Ó<ÒÀ·0ûº™mxNL3ÆI<Ï–„Ì{qÑY$8∞Œ„S4¸eAè0≥'JxB(åÖ„‡‘¬TWLèÆoO˙„h#ö…U˚Ã€ñäÖáäˆ%üÍ.†ww∆|çÑ-=S0;ÿ'9æ’([¥%”9å+ºZYŸ∫÷q¥!=
+¢±‹g›jÂm¥ÊÈZ\Ùµp|Q:gí`FÉâój …G0(éÕ©Àf•r(HcÍÅ˚.ã‘ÙD\zÆzõ^ívƒx5Å(≈)%ßL`ÎHôö–∆®Ÿ±‘≥Ï$ú p√kò(£=L]ÔÇfu¢
+ñ:Vhµ£%∑7∑z'èF_∫A⁄ªÊˆ[©/GÆ5¨ùIí∆…ú®(ô$ÎE›n8î7û«ä∂A5<9ÀFX„fB£x≠[j5‘ü‚p"EÉcóaKÛ[Kkä±•?1UXÅA;±ÌW¯	˙cåK	''üä\‡
+´Ån;•ÚfÄØ<¯EF ´9)Ø,⁄™¢Å¢DGç‘^OQaaD∫Œò√’O˘‡ªˆ¯X—IENhDÆ∞=Ët¬LJÑpü8º‘+Ë^-ûD∞∫S¸^Å1∫∆â‹S)tIÑ®‘îlK¸ ﬁb˙¯{â+®@[*û√(A¸Ü¥j‹ÅÒJIÄËƒY∫v;ÌEëgµtäznç™†.-,≥π‹‡J$Íu9+]G|UÛ’:˚≥Î`ŸÄÖÕ>O–\æÅ®´>∫tF	∑éØ˘7V“N^∂Ø“2C+l©úr¬°ZË0 ÷>À—Ã’¬∑\ıwïo.ø…°KßçüÇo⁄·s∏”˜ÑsÄæ0ÎÜqÎÒ√π≈˜ÅirÃèÎdZ‰∆∆{†™VøZI´øAﬂf)√ôª≥#cwÊ”œÒ°AöJ˛ƒø-À‡∑€HÄË˚^YˆØÅæ‡ujj\É	π	0ˇkJﬁÓÙ(àA‰n£›5€≥∏\ò*´ËHWœó )X`*£·rÁ¶rm‡ﬁ±Õ#¸5k¡4NKëG^Ê∂º˝¶©GW+óaîrhÌOÁó≥ç_g'<QSùàW® ¸ãÚù\^p4°èµåÔ‘)v†Ny÷∑]π∆—«3'Úh?è{Á≤ı‘≤w ”®∂Oâ≠€ÇÆBr[Q:6ËÕﬂÁ¬‘gxSÚHä¿LÍT)a∑,É∆Ãú8çh
+Boùõœ)‹ tΩMÙôO¿AûVò»è¶.◊(9©”€’	STY©®?„˜ú˝·Wø√¿Ôî˝É[M¸b3&CkßR•ó%˛N!⁄˙ºûüÔ]ò£ˆ’Ù ƒ=nŒø„´ˇSx&¸xàH#déÃ+ÏXj≤:¢n˚É<ÎàÄ‰gH∞˜˙´ï÷…Ó∆>z∫®ö˛‹√'Î.˘@10«L¿zQLèÜÿ´ÒV£∞&"˚$=H¯ï>D¨_ú™«Z:bÈ¯ßÄEx«|Ï‡ü<–8~åxIªéR‘9Ω˙xúJ@˚QH+Ä9’ÎbúTÜÒU á¿öÃœ9©—yxFı¥èX∆ÿN¯2√î«"AéeÃ°:…E&◊õVTx› m-:˛≈µTO¸ç 'ﬂÌƒ≤√Õ¡1éa\-“˘<Ôéÿé3dbsìóÚxxËÚ˛…‘Y1ﬁÒ¶‰,xﬁ›Oªg— 7U⁄›˙ÄÚÌÏîjﬁÀTÑ}}_·ª«πevmöùió’'Ûë– JgÚÌL_¶ê\„‰ì§6®b¶∏Å1ﬂñJ÷;2Ë%Jﬂ˜√2J©âwãc@˜//®‡≈;2Yéwi˛î™ oc˛‹oÖ¸#¬å‡àn∂Ï∫ì˜¶â\‡üj√[ipÌ22Å≥l<YñbÒÈ’Ó´mÌA˜Íæï”"Û¢D’\‚îl·+ß;u]W’.Q©úÆ√ÏÔî1{˝IÍQØY„´xÇÌuBI{0Ø€ïF ı)ﬁSÿÃãmè<.‚È‚¸‚äij!n´‰õ'Mx·s¶µﬁm˜∞"JëŸ∞1˙ß©àó	3ÏUc¸JR'ÆÍ°sYp¯ÿﬁÆDªâÊj&™÷˜7Iângú«C0Öè¿BTìûpxóWùÇ¸m~——T‚IÚãIa⁄ Ã1¶^F'óYæZ'àﬁ`Bié ÆÉ„p¶8Î^)èPû{Ô‡[ü≥@÷`(W$´%ÈRô≤©]sljçπYÀQ1ê^›†_ƒîK~¶D,T—±√Ê4NπS„–iq˙«ﬂ¸õ`çÑÁ≤•úÃS÷ÖX}uªBˆmâÅ‡j…N”⁄éãπﬂ¥ìqªØ… Òá‘ãë€n¥.Ωﬂdı0ÿÔ$ò=ú≤ì°˚!9◊è”ËæØÅ§›@Mû¿˚"	Ççëë[©»´fO®Ç
+i_^∏|}¸„JÜVÌË˜kÿi8àHÏˆÊñn´õ;>≥ô*Qúe@™Èﬂ.ib’©⁄?ù|”Ñõ'¥_çrˇÍØër/øŸo5∑X}w2é˙@û]ﬂ°’£8°`b§jx¿‹ è√Ù∆	x+@Äñè˘ı√NÇ~ZÅÚ¬_ùÀﬂˆ≈Ò·˛y…Y©Os-Ù, ‡ºw≠∏Æ*åˇ€nmµöOX˝ å./¬π∆PÏ!ê7Ì√fm "$™Y¶TáéËÁfiZF¸ç¬âÏ’SHd;§MpV·›Öù›Â˜ï™ïJ◊@”¢F”{G—o*¢ˇèˇÑ≈@∂/ø9xº˚Ù™wí¯Ú˜«∏òµ§@Iú~g)˚›°T˘Á¶©πq((6–jo®a6’¿xaÕF±R≈„}•jµƒ◊5êµ¨#ˆÜt]z {;J$€á^uØ„Ù€ïc•;XdT ?^¶äm∆	ÜëE'∞3ﬂlÏU¬™î.&ÆıŸ™5∆}π¸-aÖ#û·°v'≠ Ó_›Ñ≠Â≈∫¥UœëıŸZΩXË¯)¿CÉòïë+¥É◊çw¿n˚o0Í≤πA‘ÂG+≈V|©(∂V|QfvMS?ÁV-;œT¥Îø©yŸ<t•¬‚÷ä>û˝|ÙßXÆƒ-fúaπ¸Wy∆, WqªÄ
+˘¶îs™ÚŒï∏g*˛ôäÉ*Ú–T\TÃGF˜™qíóón‘˘Y¢ãüwÖ≤‚í?2A˛y«ô@<Ò{&ˇ)WÔ+˜ƒrÉfÓÕº⁄∑⁄«nD3’ΩwâBtÍYGí5•c(éNEìUB'F˝9 •tù¥~∂fÊR∆¿ëœ€Z˘3ØäWtÖ}îΩâﬁÃc‚D⁄6’±$N¬…˝Z•®=ÄSù	ı1z–±ï¿|wìˆ…öÿ¢Br,‡XsÈ(ís–¿2‡’vàCÛ∂ë¯xÿ ıÅvRµ›üGQ?<Äautâzq¶îy≈QÃ{ïPmàA‹çéhSJ√˜0::ö§töÌ#¨•à˚a*%gG£ª
+zÖ·_Vh=˚:Û˘Á|∞∞¿ÊÊÊÿˆÓ√'[M∂õq,À‹j∑õ€ÕùÉ6û‘ØÅ+vv∑[≠&lé7‡B÷xÚßŸ¡ˆ›r4·aZ¨1åAˇt;ÓN˙!Ï\„·Ap»E9;´∏√=◊AH!(1ÌyOb–œyJ^eıi⁄ã_b(È,J˚∂¯Òå›c0jÌ1÷ÎÕ@ä[`îC∫+ü®óﬁ≠ECè®;	˙5À"&É~Ñ≈ÎÍIµ9bjÎh¶ZÉ‚Öü>€®ÛJ∏¸@¶ıµç£®úFç<¢ØZ+4U5,ÔJΩí¬ø7wÿÊÓì}~bøŸﬁ›zÇk-Ùñ.ü°bó¸!¿•∏jc˙MVòw3?VW˙•è”∞—^Ö+?¸∞Æﬁäπ  Ô˘$ÓKp«á€≠ùÁÇKüvì®„<èxmA?ª•˝dØπˇún¨~ø\?‰ê6Å\´]«˙:€-d#µŸ˚ºﬁ6jxViÖ@vQjcS©ŸØãªŒûfµµû—cÅÂÓIÄ≈®ü¬T!R±	ªTäãU9†M5'ˆç∫˛|Í◊≥˜TIG∂Ω	∑«…©÷æ<Ë|FF"v[	à©éŸŸÏh≈÷ΩˇQNÿŸOùÁ2∫)”hÌp∫ﬁﬁm	bﬂŸi6k:=√X7ª¶ìÊè˘a¡vÙÿ¶v»≈ù¨)æQ«UéI¬#–∫zpKÜÖL,Ó‰e∏nRuü∫Z˛
+.ñ˙j]¥H£t>ãZÚÖá}X™Y&*«1j|qˇ$dØc\?ªß√` k÷π=J‚ˆFdW«√£Ë8Î5ÙÏÁxB¡u§x\ç4a {7NNµÇæ 'éé3˘ÄlRÛYíÏ≥*[XÔ¡ ÊS§ƒˆ5~ãÙ9∂¡’rŸ¢Øze^ºú˛Õ UFX"ƒòpﬂé 6>8©ZÄò∑ã›Œﬁâ#Ÿ3D«û÷ZÉµ†%™2 ø/+ﬂõÈ∏ˆLmXﬁ(⁄©I˜Ãl†2;;⁄û(\&∫õ«V◊îc[†m&J∏_≠1qïbè‚°“í{Ht3F¯∂Ïƒﬁ$ßlH°ç`9£„ÙÁ
+˘è„np⁄„j1_Ró˙Ã¸8nµw€DF+%8¨/Œ≤•EÖıÈNÌ6IÊÑ6ªt&åØ{,|v&8iY¸ïÇßıuû®◊#Öv˘•$dË	 l—"M®ê,ødëöîƒØ‡3FˇêËFIKÉh N-B®aB7RYâR[KQ»uG_V>∑:»/SWµìbf@Â’$ˇ8ô ºóı∏{˜Úµ@‹ÍæJ}ﬁÁòùíÀÉ“±¸ê1Ç~"“€ïó[Ôõ-j€˘1≥qÌåuΩË9˙Ì©q\J†]ùœ3fŒóˆaﬁ<H°àJÛÃb…
+iS%SqÂÁ⁄Ö†í…"]£\ƒﬂ „Á≤VÚÉˆÕÉS§Ã¨ùV_ZÑm”'ÏvˆœÚÍÃÁrªiºóMbmTEß6ŸÉÓﬁcü˛ª<∞qè-f"ïÖ†;ü@+Æ∑yı=¡2˘gaê‡"wOÂ8é∫r«6lf{ÊÂ‚`ÖÆq‡ö˙f¨.®2[%
+9„ wd2¬ïG∞S$I3ôó›‘Åç¸8%§A¡´∞„ÉA 5∑õΩ5Ÿb.oﬂƒªq5Nt,‰‚¸“rJŸ5ÖÙ ¶ÂƒW5∆Ø¸‚ÄÛê…˜Sp˛['~]È0•-¸r”£$6$7°`Â´8êﬁ~»«¥≤∂‹∞öGÆ˜ÃíÇÑ—ØÇ:a∆˙œ "ÉN∏AFÉy;√x]nË≠5Nö#á‘1víÎ(	O4ä≈iƒÉÛ∞Ô«Å¿F¢Óåºõ∂ˆ:π¶†ŒIµóÓ‘w{‘
+ı≈ﬁÍçêÚ$¡°‚iTÄ∂‚óa≤§§%—†Æ4[v•˝ ‡ox=Füul.;b–>ÃáŸª¬Û>Ã˙,@ªÊ@iœ∆'öìDΩ(^≈‘j´†lÍZVAç¥UL[÷`ù[Yî¥Ø˝	Ç∑û2Œ*Ùf$tª∞ø?õáﬂ≤èAìZæU«2S£∞ªœo£u∆Ñƒ>wñùâB€$êDÈ>~Ósæ#Ã8„È3væØ}vé]‘'Õ†”´#ΩXúìr⁄µ(TU∞°\/óLÖóU÷—e3_á®¯Ω¯àjÕû?'tMl˜¸EÆT}h»S∏ÌY.T›ÁÒçó2|ÑD”≥Í·ÿ®'wSÛŸÛ£I⁄£AS÷W◊¥B =∂K†ö‹ë÷≠÷a`‡7È÷ÉYv»QR≥E&Ù∏S√Çdòzé[M?»Hï∑d∫¥1±F∆‹—Çé`âúÎÕ•ùDT_Œ£‘1_˛ É¿Êë`yö¸õ ˇTãJª´£êó`≈QÖNIœíÆÖqt‹√.¯P6ˆõ_¥⁄˚Mˆ∞ŸŒmƒÏ†πø ≠⁄áÖﬁ≤÷''nãUügﬂ¯b‚åÓ¥'—IÑ4éÜJ
+`UΩ¸/Xà Vù àC)·ÿ/&hO@Öøi›YÆ£Ïßﬂsîï§Ÿ∫éÃå€QT%¥ñ(7Æw⁄Mb’]§˙àJ:¬SÍC ;m2ÏÃ∑;T€+ßêöéŒÏt?(§N»π¢'iµ+eKU`áÓ ØØÊ^Œ∫Œò≤*SDïÊ5Äœü'Í7z|·EŸäâÍP∑Í¢°◊ÇÎ‹™ìBu≈©í“·÷’&ãíÈW>G’ü«tÒ8¨‚ôzguöaT‹*ﬂ„0*Ω∏…a^ªî*ûÒÁ˘G—‡˜úkhLöô…‹m¬ÍècR
+Pg£¨î£”e†ïﬁL—ﬁ Tà[âºï3E1˙‚$ü:ís˘”Hxí?◊un¨Œl˘ò≥ªG&<co•8o‘ä\KJ⁄*Î+??ı@∑ú=≠µ„…¯Ú˜4çÃõ=ƒJÌrE ≈#≤VN£°…ª2†éø7á«—ê.k ƒ0¸Òeû•Pr;∏;PvZ
+r+ÅÿÁô∫ÒsÎ&M2&ƒç2'pÊ†9wåè*TÄ9%M“`n|ﬁƒô£LVO°\&^wˆûòêà∆îGC·Øe)/«gkjA@cÎLEîX»[ÃπÀê/Œ¶‹(X–_Âq”^©
+ …∑£\'≠±1*®|Ω†[ﬁŸ-ƒ€ÚÎ∏¶—«$isvvukˇõx≥e]´˝Ë,'Ç˚BºKÏ-∑º˜c»Ò¶|¿_≈HqJ7
+p˜Û˘íRt{ÙØÜœñëÌb3Çy- ‘Û`ñ˘AÈ‹',Aaf T¿3¿5M8‘Y#	ÉõX…>´¥òUCﬁÉ—7Ú@\qBQ∂@ô˜ïÆ¶UÀ#cXÏ»á[öÀﬂ„œ∆I0|ﬁπºH^ÖT+[[óıEp’ìôçÛMÜõrl∏l;o,†´≠¥™7xì	UÿµÎ*dVò¥TòT®k‘◊t&È:Ë(8EiR:Dµﬁó‘|[)c◊eI˜O◊
+í?T}’Rhj¯ãYÄ÷’FM˘aÓ_®XÑ˝CÕ#·ßzm™3Èõ8ﬂ»øï∂r◊[°ÜΩKíQ›(Xº≠Ω›b?e¯ìm5€"Ë®∏rΩ%]»5ª‘Éˆk>ö‘ØÙ<õGx€¥5ÈUΩ+És`Ïãß´s®mhﬁMÅ∞âeiπ—˛qª˘√ƒÄú≠iEÅºØ\8ı;¡d d•MÑ$¯bwøU Pf<}∂°ˇû¢!mo∑°˛∫BÈTæ˝€–~NUCVl7‰∑©™¡“.sÉˇùÊ∆lS∫ë}ù¶∆°≤ç›P~\WUUí6ôCˇ7¢8€ˇ‘Eçú™©eçºÒÊÑÕ~Î†µŸâ3•∞yDò©∏¡ˇNSY5>á®⁄ã/S‹˙8 ÅV€†?”»E|«?~“öﬂÆì—ìπÄXqÙﬂQ^‹ªºH¢∏˚ﬂpb®UïÛ pÉ˜d¥ˇõ≥ k7vÄ[€†O«|2»nc≥y ˜äü”0!∆–¡›øÃm∂¶©áÀ„‹˘ì·«Â7Wg'«!Ìm±yîèº¡H˙qpòZ|Ê4yêï#/Œ˘jGÃF„ã}Ïtí∏ﬂ?,Êió_8{ 'qV…ET≤[f≥‰aæ>Úï4Ò‚ï“vÁ»CßÜõJPËëü(˚¥(®¥<ØC\LÎ∏r€µ”L–◊sãÏ£3%∫˘»rZicÓÛb’”sô›YT"»ÓXÚ‘^pÓΩè‘@_ë«¬⁄çÉ'îœ‚ò™πÒº™◊Æ∑Äà¯sıC∆Ω{g2›Ï-ùﬁ∏®`Õ<ç aÇ—å)\Ëmâ“]ÂÓÑBd∞:E1≤GSp £ïØw≥ }€%#sXd‰^ Ω9F(tÃwk/Hï¯¡{jSJ2«Á6¸Që3häP°O(‘BàÁ”ÿì‹Æ˚ãn[xß6∫mfï5≠Ç√#v'<µÑ*tx]I˘\∫ír“
+/OÃMÙk≤c¯π≠ÿâdTz„‹ös˚õ{ç\+ÄªÜêm2fÉC'‹¶ªµ≤ÇMﬁ∏–Ik˙T,$Ò	~•∞Mµ2∆ÚûÑŒµ(În°ãh∫rävta9ü˘µiﬁK@ «√∏¸≥–’7{OLóUËõrTÑkœòÂi«#ÛßM˙%E•ËÛáø˙-Ø=º¸f´—¬?{çv˚Úõíw*#oç°üù8ÌÖvÔ÷£ÎFENW¸ `<¥®IPDkQO=%…Ëdo’Í®Ñ§6øpó#˝]ìX÷Ià£®{ΩUØ\+‰7´ÿE-V†¬è≠√ÍyØ∞Ã±°∞∫‚ü⁄˙†ìg©Æﬁz~˘á‘∂	¸@ !t//∆A‘'(¬N8∆lk°„o©PZ‚p†«Ã∫ø*ñ∏¬ßÀè±O‡Àà≤OpÑ÷r≥ÑZU≠P@F˙\nô)GyDÀmÁn°\÷¬∫˝pnM*Ñ‚ŸqÇZåÚ«óﬂÏx¨¥ïﬁ+}ˆQ”[ïèñÀ~ï¯Í#∑ßËªØd~JTß»‘…?≈"»“áaJO^¯DM!˙ì ¢©‡A #mÜ*wÈá)äG–û5"ŒTKˇÈÊ0~{◊Ù™ä\Â™®«(¨ç~òåí»∞z2r∏’l/>œ-ŒÁ@3á–èNX,I<∫ÔbôÊZÏí˜ÚŒîhóÍß±’‹?¿|∂˘ÕÊì˝˝ÊŒ&¸º?˚¨æ≤»~Üˆ7FìËn—*Ó—7ñ2}Éø√ß >åê˚%2ÃñFÉ®Oÿ∞∞x Ê√‰ùW]Ñ3h≤çö¶¨÷@›¢´7XÄÀ–Wóøe∞]^0¬¿Ì#¥≤Ñ¢dØÚ∆IR⁄ç˙ÏÁÖz°è0¨åú≤˙˛Â≈—:;Sw⁄hÓJ®≤$ÓfÊø¬“√∑fŸ≠ôÛô˘´Œ√UÖÖ]⁄Q‹b22ÇO«céäv}W⁄'^∂ê∫…+™Æ^í7
+∆HÂµL]U†‡Æ§MO•≠fCOàbﬂ√¯ì•⁄mÛ)yœ"å¸OÜ4∫)…ñ?£X-„F¥a¯≤-∞'L8fn\∂≠oÍsî&ã‡áÇ#Å≤›`YûÄggGsË‚ôíæÇâaù™ı∞Aê¸bÇy\™TÌƒ\È≥¸á™âÉÀ˛Ùx¢ûË‰–…›‘ÔÀøÉPπñÜ JUAzuz·|Õaä‘?‹≤X|U—œdÑY|Ÿ∆h>ÍRVß¿BÃG˚º§;Öp@˝´∂SëWÀ=	v"î’Y∫ÖHm
+´¥{»K8k;%W¶tQìF∑%Mœ≠eÕ\U±6]pWÕ≤3deaø¸øº,bŒÒ†¥≠“ì‰ÂWxíîïû#xª¸1>˜c~˛JªáqmL´ñ[Qb“£πee⁄îÄÇlàè;§ë‡Ãì4\ú(ÚÇpS›vKéú©ÿ\œÑ„Áº¨ÿ|—Ÿ3Sù©xé%∂⁄rìñe‘*[¬îß◊kù`î≠'ÖíòUÚ90Ωä}fì«2ë&| ÌÓdZ÷,g”d„p]¡v`ÏÚÛ_Guæ¸Sºß∫É?:åÉ§ªŸMò’Ãx¶ø›˙´
+ˆ¿¯Ÿj°@kÏ5
+7/eV7ﬂNÑÓﬁ{¯Ëa¸rÿèÉÓl◊tC,Dıh(©L˙4Ö‡ Vf∂˘9ä˙·êKëÒ˘\*œ?˛˙B6˘Q˜®`—™@{ÀÇ…H™”ßZ§ƒcÇÆhaE[uÉPêL(ŸÚÍx∆≥`]1&ÓÍåÎDÓzÆí©§œéF”X¥¸û•'œXO›}„JÜg6ÓÖÙÃ„£meù‚ßAYFÏGæ?ÕºÈ˛jïπ« ˙;áÈØ÷z—òt&Cñ0„|t0À∂µëπœ∂f‘N∑pE	%≥,ÍærÜ
+"P¬ãèŒíyâåíáKœàŒ˜ŒŒòHóYgã≥˛]Zs-0¬`®]øD◊/∫.œ≈:ﬁÅk?\	Ôƒ>aãÛãŒ'‡#û∫ØvP°#0¢ÿÇ√Lû.›¶]â/à¬î&éh6«^!Ù¿Ubá⁄™ñ¸*°5∞Ë™"IØÕ˝/I #∫
+rb›˝W<µ. è⁄R¡ãw3 A“œ≤_∞ KfôÚ˝ÇªöÁ7p’Òhp·3Ó7ˆˆv˜»®ΩÉ`4˚†ò∏ÙüÔ∑ƒ{Óí§¢AÎöØõ0¢9óÔÁå√≠◊€3:‚:kÓòùÀo¨Ûe3œ;ôµ⁄&-ã0‘¯à ]œßäŒÊ◊÷"¥ó¢≤q>õeúÒo6ÇÖ ú¢∆5_uÚdÿ	ÁÄ(Ê‰" ö™/<˝ÛÖ?ˇÛ˚ˇÏìı_÷Ón<[8ûe∑ÊnÕúœeGÅñWYøsópÆP—‘ºÚΩ	b„»HÚe›)ÌÛ‰ £KYÙà0èÇ®qó5r∞Vá˘tìq©∂Ë)‚Sg‘«hîKè“ÖBé6ΩwÉ>C'ø®¡W˚Ω$§¢Ü˘„Œd›süÏ”K=4ÄÃ›?´ô´ø¢[∏ÙâU4.º_% ËUÿ≈ÚŒ·xnëΩ&/Ï1ß@¨hèë?ã˘JJ!‡*)∂¶– Õ¡©ZÓáq‘˘˙îç„Ùc$ΩJ≈“ƒo[(¿ﬁ‚e"ä#Ωbañ3µjaFF‘Ñåœ$A§ 0)•»\EˆNW˝·Øˇw—ª˜Œnf2á¿j)∂'ùNò¶Ei_w⁄ZÏ∂Ør®∞Ñ˝Ω3„Äyá°ã8b√],üMˆ›ãOó•¶ÂpΩ¡¯<ﬂO0zæâ±ªøôÍ¸ÆS∏‹Q2≤ju˘‡›å)√A uÛü≠—~iŸ±aRF\Ó›[…·©“¨_ƒ⁄6	wáöC7åMÆ‘níõ%ùÀÀd°ñÌÀˆªj‘‚’ÏæÓçïmOXÊ6Qæo ’	ﬂ∂ÃÀ„úîà*Oô;Ôv¡or¿ßh∞n.UJƒèf¡â‹ä’Ω%ç{6RJˆ∏*{Éïä¿ïÜ4!s¢«ÛÌﬂ·)÷J#§î •î/òã∏`.ÊÊí¢äÚ#Àã◊±bz¡+ÂÁö–&EìöåôX#i–õ{˙È‚IÔô%Ìe‡73¬rvÖÿU*öÍ‘ò.iñÓ$Œ∫∑%π"ß‰
+∞9Ù†¬Hç´ïÔ6Ï™ã§Á˜¨õÔ‡wôàPÉãb⁄ßàËœŒ(˚ﬁwÁ˙N*œÚRµ•zZ‡≥Ÿ˙ÃüpDu.ÕKWs§Ï¥®n$∆∆≠ÁΩ∫¯å√+{oÒGex‹y^;ï^ÔÎ{œÒ˚”◊πÔáóI2-∞6/◊Ù√‰j
+Ÿ¨ ’.r0
+'uÉΩMD<˘ÒR≠…‹q4√i˘ı4¥¸:£Â◊@ÀØﬂ&-˚bB¯ìDW˙òÂÿ'?úÖ±"|=Ú}e¶“L¿´rT÷∞≈V<∂rjÓ∫6Ë'GcWÉr4tU(GS”¡@9®Â∫yJ8(G”CBQ#Ô◊Ç[Ûâ˜ﬁ á≤Ï¶+ÀŸ…áÍhMéõßAlr‹^µ…qÎ4»Mt˚ıÆÈÛl€JÎx£]õ©˝:;Ω!÷˘‡€+\§ãˆØw±È 	Á¯›4ÎaÏˇdêtÔ¡Ìnt≥_iˆÛUŸOi∏¢ﬁÎ0ıQR√ 3¯XD‘˛pDÒéy.ke˘≈ÀA4yÛfn|5»íö¶]Ã‘ïÎ^Ãˆ+Ô»¶7C?#†ã…:i‹üp}Ë™îÇ	î˜j˘‡õ«wóñx¨¸55z#TS$Íî,Dr"CÈ#‰‘∑√B\∑∏‘˚! ∑
+…õW•L•ÈúTﬂΩÖ5
+:b€¸C‹Á°^ï4dv„çlÉd‚\Âú8_>\ÂT7wö[µ∂´Ôfú+∏pãÑL3∞…Îvøaó≠≥\Õ˚mˇßö”⁄xôsp;Xµﬁ†¸∏Ê®1Ñ∑«$˘rÜ*Xêû;¨(œ3±ù¨jge;5Z=EªDÈıÁkã<Ì÷`ßi$÷Kô∞›øÂN◊f)ÊYèíÀãNî ƒÓ …€yŸE˘ÿnëº¢±ùÖmå¶dÎá<]ê∏˚‚¬P5ß˜–«V˝MEÍWÊáA˜Z¯°9L¬„(':KNhïyƒ	Ïìù>ñN{ å˝˘MÜú îCX∏≤Ä√Y”áÕŒ◊ôr~]∞ÍIu?7Ø]ÁŒeYf.
+È+VÊ¨≈ùÊO_∆…◊aíbΩ‚I¢éﬁ=H»1‹'…”g"π_9(Û˚EÉ`8	˙ä;KÖ.Õ£Í#îPH—H
+Ô√ëAÃr∏z˝†÷ÀΩ ¡¿8øπÅ]}˙L≠âÃ!d∆Oê·Ô1˛õ˘±∫Ú|•DŒ=ˆ·áuıVå[T~œ'q_$∂5n∑vû?n7kË≤◊n∏…(◊p≤[⁄Oˆö˚œÈ∆Í7ÒÀ’AóUy†∑Zu™îçŸaJ≥˜ïﬁEëzÕˇo∂≈KÔ¨≥ßŸ√D$∆3eåExba_Ã˚’qÁ∑˚‚6î÷’â}
+Ç3 
+y_
+©b£Œ◊Œjo˘`Û»^¢ªR˝p~Cÿ¿ºë›Ì[÷ƒö)∞V„πC\Ñ,¸É_†¯˜¨Jò¸Ç‹¿/çÒ¸Ñ∂íÕŸ¶yFÏÈ≥¢bˆ√¯%Hôü≤;∑Wy©˙OÀ«Fj⁄9é9ı‚q,®’.}æ€7É,•ÑˇÃUë+œCèÁπ¬ﬂ<¡œ„ÉÌ≠n{õ}⁄mXı„1ÅE"¬ﬂÈ˝yÿº®;À5~h“Qóß2‹ã¥8∂¡1Çˆá¸FπxRy¯¸∂˘(˝®™ã‡3Ïb9ƒ?ôr–èè€àÅçOzòbQWı!‰®Vw]i¯>hD8ì·◊0m√⁄¨qys ºÃ®ÙEàõ˚Û!û+ºeëÁfEXAjèqÃ€*_´‘[2IÂ∫eLqp:Çõîaœ”ùò∂Ÿ⁄}“~˛®µ’|˛dok∑ÒPkÁ(
+˚0xµ,!Í9—ÊÛ…i¥Kì‡Âó∏√Zg/v‚¡:†∆ ÖË|ñm∑∂õŸ14¬±Z$≥£iÙ:<°6	ö(∞ÏÎ∞+Æ=ÿ⁄›¸£¶ﬁE™0B'1SKª;<	
+fØ=n}ÒXª©û /∂ÜG¿f√‡$:∆q2è›8ZÀÆT»^FC–ƒÊ1Û8wzƒdà∑ƒ6a¯ÔZ*HqéîÔ¢u√1î2aíƒ	Õ∆c¨0ÔI„«®\Å∑0Ó3â“Àã˘tDÈâÆIg9Fƒ=Ë˜`◊ê˜È@Œ:¸Ç˘òr°pÔxœ⁄ÀàñÇó†îL˙c¬sßõ˛(ö+Iü+∑Fp6%Pœnÿáı∫<çâ◊t‹‹<â™^áÀNx0'Á¨îàf+˙∞‰ìunº+˛i§ÿ˛ì˝-U2°&zNÚuaATeBœcX?∂j$0ì¨8øëÌ>P(Å˝ˇâ∏Âûºyûü©øƒy…yı\çyÿUæ∞#AıÉ”º£U?TÛëÎÚë÷*—Ëv≈“~ı–òjí ‘%e…Õe≤ÿ>6˜˜õOˆ·A[Å∫4s€k∂áƒ¬¯∞Oú%Í>P•VA´íRè†C/;ªsùe#É9ëä≤ ¿#ÿ•˝Y 	„πÌ`‹õ?Í«qRßØ∞Í∆x≠Oÿgãã∏/-.ûø¯\y4'FbùôZÙ@æ/P[ª!∂óNr:«‚aOû¥÷≥”˘WEì†7Ré ªøP_îÕ±À_!l$ÇEÜI&˙pMGÅFö??x.*'84}Öcûf¸íø±PÛâ¿ˇ(G\§ß¨}2û˜ä™’,„πØÇò∏Á‚îÖ„Œ<Ém €o∂õÍÙ€Œ1≥.gTñ∆»4ß†ìŸ/&QÁÎ˛)◊DV¬¯]`´C˘FﬂÁÛAoÛÅîŸµ∞HQ3)&•≈π≈*˚· >	%Ò@a˜·+X&3™pMÒ‡…˝ıÁ≥,¢£Ë†}}xA›NBÉI•§¡≥YÁp¶Õ}†P⁄`û[G§3†¨Ë£C[∏¬∏¯ÜCÃn}ÄE$—qn˙·‘Û,¥¯Hà>zN&1¸„≠±5”∆c~4I{ä“Á„„RN÷x˘∫∏Ÿ…œ˘b%$"WµïwR°Y¸"˘ÀpÇs¸öuoh$¶)†ÁÉˆ @c5dF†ØQ&∞XV=Ubb7ßà«úZ‚N–g∞òè$ƒì3µˆ&Gq“:Ωz:°-˚†ªŸÖgq¬tﬁπî^ô5ßn±Wä}˚‚lÇ‘]˝F›€€F±[®'hµì^≠€lt8∑î#ûMü)gw¬m>TmÜ9¯∫fvk[uz∫ÁÍ6ÎÕ›÷‰Lh"W≈pp^)•ÂΩ°©ÿâ—
+{R–ÿÄ_±LV±˙f£1£Ù$Oå”]%UÍ2%BUÚpÎéì™x¬◊Â≠‘e¸M∫∑0∑f•)ß'”Ì¡,\5k<&È‹Sô◊è/*∏lw‡ãr¢≠R:<üˆ)A&+N÷Ÿ≠ü—ÁñmÅ“\Á+§W˘“™|5Ø¶M£í™ÌkÑ]é€û•ÖÕõ·‰»d≤F†B·sì÷¶JkÚ¶3y”é-#ËP´aD∏8áˇÑŸM°˜Y≠ﬁn¥⁄≠&k<9ÿù!®Ãö´ú€{kWÄ≥˝∏vÊˇ˜À¯"UÍè'∏C1|ño Ù~T/√]˚YïXÖ©ÖÄîﬁ/*˜∫“©\°&/UJô≤9 ◊ä3°¸P.Ç~}£¥jÜàÏß–L~zﬂ◊B=·È˚·ài¢w@≈z∫∂Ã_y:)boJTÆò:Ì…r˜^Gö”ß7]CZ”ï”ôÆî∆ÙÈKoî∂Ù>¨tyé“?Yñˆe1ô,]Eâ¨êπdÍé”p|µƒ•+&,]!QÈä	JW\V}	H’XËF®,˜H{Aã•‹ÈGWr≠òg§¿m*iGo»P¨ÿÉEò‹´=ººÄ!9	_À¿µÀ\Mp´£=∑qH°F∏dÅÓ”Ô«·,MÄkRv˘[ëL¬dmyG@àÏÚÇØ.0 3zTñˆfFUY•´g?Ÿˆç\ı–ˇ=≤∆ÔñSo8È+jÜ•v0Ç F˘ªôEH+÷$úYÀ⁄‚Yï¸q¢<Üü¥cÚ*T)pPá†‚Å5qEí’?¥BŒ™°ÍU´ŒTàè°£%^Ä8ıÒî F≤ÔX¡ÔˆîùYØC—SúCQAB;A;àRÿ1‡`Ñ}Àh‡kt5j?ŒÏÅ¥ ”˝âÔ£∫¢K7√Û·≤≈Tës”eù8¢≥ıµø∂17«6{1Ã7Rõ⁄<õõÛáˆüÈ>wæÒÈÖ@—∂˛/±‡ºõ¡ÔQ¬"sŒ;~Ò’pQ.W≤:ãS–›®µæ∞U‹ô
+6¸Ω7Í≠¶π\'ôjä¿,ˇ0≤∞ˆÌ¿ø›âJ◊N·WêﬁÕ€¬ÿ8b$]ioßï|œ;ªΩ$úúÑÏÀ(ù 6´s›cà?fÅÎ⁄Ï—±“Ω^F<ÇóÂónêˆ¬ÆØ–´êT¡⁄(zb¢s:ítrñÄÖ¸∞Éf-$ëú∞óî™ûƒe^x !ùÉó<Ö"ÔFÉcß¨JìŒ=•c•¿‰9vc|¯à!X—a≤ôË;%»äØÑr–#/#1π.p'"ññ=Pë–ïr%@à—ÉC¥ï	L÷ßKÀx_m„˝Ñ|Öv*Ñvñ%‡öÖÂNS›ó‰⁄°pQÅ∏¿xòÂá!lE˙„˙ÃÁπà…$LÊä!(sÓ∆UHÌ>aJU¬je»Ô¢Ê˜ë]÷
+[TásoÅ≤”∞
+±\ytÆıÏ*ævÂﬁÕ ©¬ã+õïeaÀ^©ÿÜGeˆ‰≈6“4ÓD"ã&€9ín≤tè£•>∏ïN¥0iOv–ÈÑ#`”#>>±/Ë0ı{µpx%Òê¨ΩEzáªå∫ÓjÒÔ•»ﬁ∂Ì£‹ﬁS&‰˝Û•aÉTXô]ÙÒû™åö¬∏bÑ¢Zsˆ(à∆ ZãÃ∑e∏#W±‚V¿)¥‚U˚ﬁâœâ3rE™ÛÉåºè€l›ÑËÄ ©f>¨3R\óŒÖ2‹4K˛`˝(’ÅDŒÃ T5X›¨b‡éo+ìXR@¡œ_ÊxÇ|Õ5˝¨ç’äÓ^)óée˝Û˛5k_^ >Ë4æq<œBÊ0,v¡xåÔao˛kˇµò(]—ŒOü9p™ô¨Çõò∑î§=h…|Ç„zUõ^&âÄ__µJ’∞Q‚êhˆåë	x≈_GP<üÃHp°»CÉ´Õ*.≥p_™YÚ’‰+•q±≈ÕÉo™†µ`Ÿùósºuo±1Ÿ≈5íìp◊ ãÀ…]WÂ⁄À5≈Ó<HÙÚtOiP)|Ëô‡FáJAÎ<’‹/xß∞d[yπ<%®eù˜/`ˇﬂ'∑Ñ<S
+ 4]]á"xã2πÄC6xí'ÍHˇ•É
+õO≈kÄá>’6°bg∫∂®“¨¥_œ9≠
+7Ω5µ¬∏,0¡µÒx@œLßÛ÷•€[GÖˆÙàcÓ˝sûÕµ7õÃ[ hÑ’,¶5^…#Ÿ˛¬& c	I&´
+íñb|åjÜ¿ÂÇ∫C{˝I™´ò´†™⁄!U•€Ã20>Ê&#â°2ÅÕÖF6y]◊deπD•STúDôûWﬁB¶ûÈ…Ω}7==Tx|3J:˝–1K45*˙…«Ïè'—Æ{ïÿü⁄…NÏ>[·º8£Ì∆Ïπ‘ò]˘·≈6ÅÒGiJAp€qw“	„‰À(|â^™£8Èd¿&⁄¡uV«k¡°NÙí∏áp f¢ÕjÏó¨÷É±âì”⁄FùSQGhj®Å~”Z–:ü„†há$îî2Tt	~’0Oj⁄£y6]õr·˙GŸO≠î7/q∞˚§ço@UÏÅËì•◊…W)Ô≠Ãπ≈[iÛÒòuzêê˝Õ≤ E
+`ûúﬂéD4c]t8?é∑‚óa≤	åVüôèÜù˛»∞Œ«M?;S!£…ŒõqnïpO6:µèsõBœñ8≤˜	HYírT¡ì?‰ÏW'q◊t['1∞èŒêb˘rΩœP5é‹Û¯Å\jÂyP  ó'¡)i«t˝ç¢¶VÂVÂ«Â7€ÕÉÉ˝¶¬øGóçÄÃëçád*#Ó¬â/u~≠√&ü|£#˜∏’>ÿ›«∞;§úÓ≈÷u∆;òFäó≈qw©µ±‰†4ˆµ*TñVßÙ¬}ïÕ„π'8ÀÙT‹|Gå¯xiQ±î¯óNè¨XfZA’|_:ÜSØ±qxƒ≤mA)r% Qï∏˜√N4åÈM,˙A]^8,≤Éü YcøLG’òEn·„’å3ˆ…”î¨g…t'¿’¢_¯ V◊Õr÷Œ»r+9%3˜Òf¶âW¬4qà≥‘I‚~ˇ0H–=Ì⁄JOôØÆr	-∆∫;{ëºWjB”\ÿˆ r∑Úi±JFÛçÉq.Æä#œ$üWÂàZíÀ2’ˆõSÄ_∞…èk´à›pÏ}{ƒ3¬++V¥yvU6‚˙º••õÔü¥ÙÌŒóosÔ>ˇ§π¬™`á÷°3©!ji˚Æ AÉµÈ’d\|[Âe5ªíÉ´ìÜº∞Îc‰rˇå[Ç€≤xr≥¸M\ﬁt˘&÷„Ê”8◊Î¡,;‰‰|H%Óy¨‘Ã<aÑõÒ ì|ÎÅzŒéq‚lÅ⁄Ç7VÍÏù∫ÌNÜC§)÷Œ)Øs”Î+[â¶I¡ÏSéñfƒT∫"má4Â€¸‹µkÀ19u*Í˙pú]∂a«‚∂¥®:J»M2ÇM~®õÌƒˆ<7π|-+õqOn£†œŒy¶Oﬁh,ÜG»%ı]ÉCrÜB˝ËáGXn:A¨Å9ä5"`úrïV®Hs£I?ı’∆èG6:'’’´Ç™…),Û„ÇPwÉÂ∞ËqÑÅ—V·%àÖ¬÷ä]∂ÌNàÌUaÇù_”"ÅD˝›¬‚»h$J«%ù™!f(*î*∫Ôç¬R⁄≤)–`7’∏õ≥ÊÃ“ôQçó∫‚8%sŒÆœ£~˛Wø˝ˇˇ«øC?;wÿñi√p~˘˚AËíx”éÆ;k™¡îyr@ÂÔO≠Aïgﬁt`+‡?˛Ê7ø√@÷F\ÒÂı:F´àúΩÓ˘)∫∑∑™â√óBK√grÄ	úÂLÆÇÁwz´ÖB«ˆ<v⁄ëbz»"ATóæÍ¡\ˆª0÷‹—©˘g;˛bB[{ :ã®®?–ã$0;t„^˘Î≤&ŒÀÁÀÎ‰'g´§ñ;◊Ì÷TüaÊµ]E›…W±]È¿4+V∂*{äΩ0
+JS/oAV∂ÿEUVëüFÏÊF;Üˆı
+ìo<¸ÏÖÁÈÆMTëá‰#Io¸ïOt‘g Æ"h‘˝QvkerúÔ¬2%…∂˚ŸPÊgΩbø(s\⁄#Ÿ'Ó Ïå¸Ágñ‹Á«ó}q‚zGÛv◊¥fÔxö]*n÷õ»#?g⁄»¯b¢+ÊËb;ˇ√ITóøp≤,àhÀu¡µEó€’Ì;T÷yØ.®ÚL©7PH}ˇLÚzÛ¥>˙[ Åu{‚ <ÜÅ„øÜLæDƒÌ1z £5è
+&÷gkêÁΩkâ˜î+ÉSg;#IËZã0òvvµCAÂÖÎ/¶ ˘·¨π#Q9†{8°œáAü|úBL·WMí‚r—£ÔP\Øón=NSQ∞Åæk.Àı‚!BcË˙ÕÏßÀÀôﬂV´_}±üê≥8º‰∏%ÍiÆ¯¿±Ê^ã∞•Gq2æºê–¯SÉ˙À±œü2Í√Ü8ñ<∫[ùx˚Æ~~¿Één°‚„˚{!òE^g	≥ÓË<=≈ÂÊ'tÎS=†ÊèΩâûßÓÁ>˛8;E–∞Ú≠m∞$l?îÄ∞R´¡rÃ~ï3∏]t65÷Ì˚ñQ‹#Ä8Yÿnq∑.ó~Î⁄H2q}Öñue«€˛ãmÂ:VˇËLpÎ9˚*π1ÛB{îØïúk…pŸ@i¿‰yŸ€Æı√l·j˛#gµ¸òƒ@€¿_úkÜ‚
+õŒQ?Ì5û§º>O/åRX;eı∂pâÕ2ëoéfâgä]±Ô´+ù⁄PÄ’Eƒ˛∆'AõMÃI
+'c6
+RëAØ<πºÄã±íTÙÇ	t¢ºS%”O÷√≈Ã‚à ØwŸí›·lL£a7¢ÇWì! ≈√Ñ^ÇËÇ a©îC˝!¥ƒŒ]¢+Ëá1˘{ìfP!|úé–Ps$≥ª‰àÆTÅQè0.≈ÅjÃ/ ªÍåeP…QWäZZ0$=ò	`ZWr*Ei‰iua1»?kÇØ,ïÂMgà6pp∑≤ö,‘Ï¿}5+SgÓNâ≠‹h√AÛ1(ÅÑ∆OúD«—Àà‰C¶û·Ö6jç/õ˚≠vªπ›‹9®Èñå%üU˘Q«˚˝"<x1ªNX‰h„U≥∏»±7fHı;,qúÏu √1·÷Ô’p’¢GŸÜ•,äE±•®*pŸ â†=<PŸΩTÅH.6Ìà~¶Ñ˜√†õÅ$ª6CtBÎ.FÄcµâ◊¨∞Qw./∫XÔÁqª	§—ø#sÖCB;
+¿’,¿†4
+4¢Ó ºÚrôÖ©ËÚÌ‚˘.⁄Ö5Áî{<V≤m›tıt5ëÕ]êäê9W´1\_4Æàπí#Ø∞ú0]ç∂ÚJ∏™UPë≠ç•≥ÿFö„ àÿzLã9W%\¬@Ï⁄$ª\ˇ◊Ä¿˙Æ—®PQËÑ…- *ﬁ$â¢K¢ÑB]I47%ØI®≠)g~ °3e√Yåt-»AS‚›$Œ∞ÿ&OïÂy[qõ∫=•∆J·MÓ¨úmfgf´Ì”≈˘eø‚àf‹$fıd®^V}lŒœjÃÇÇunÄ’Ì	à/8ÜÒøºHMh√Ûì5M¥÷ìEe\¡E5 ì
+Èö<q√ﬁ ¶ÎPù∑ÂEæ–g—ìx0”|8˙cyF'πZ6Œz“ÂÂÅ∞p:¸PõQú|8#πm~∆ì"Îär!,e'ï§-ü¸˜4ôùÄ Ev'™5√Ω÷£ ¯∂¬öQ¥6(S{Ö%B›´^m•ÿ0Lß%¥
+WÚ¡ÓbˇípÚ™Ï.*@†S›®w„…8ÍG)Øƒ9à±úg0a'1V,ªW!∏∑…hGI˘ã”x0‡O-ÈÍõiR¶4æQMjúL:ƒ&≥Ë0&›‹˙WÅG  a4D’Uﬂjs])˚ä)-wg≠g/–2‡÷†Qƒ‡;ñ¿;XãÑ·¡s˙∫ΩÜi«µ∫£8Zìø-«qâG[…n·{TS6Â‰r{QÒt Ûv´v$rÖ•Kã°·Y£KÛÏÀÊ˛É∆VÂ–Lû÷Éq2öåë“Öi?NÇ>ã$Êèo=tª+ﬂ
+ôJ7¬;H¶¢kSìÈm=]ËÔ/ô.œ≥Àod˝f»t+£Û†´ª ËÙ≠P¶ÓÜzÈSÎ`ïR$PNT‚ßg≈_Ô7âÆÃ≥ÌVªâï˜ZÕá7C®ÌI:
+áçÍ(yAîxP!ﬂ2ùÚ Üwë@yœ
+(3«≥—B3‚Ãcêﬁ_Í\ù«jf˚Õõ!ÀÌ0Eı5ËS@∆FM≥∆˚‡Jî#gU¥ÖJÒàÉNH±≥∞fÑƒ°´m	Ë)jó#ı·$!6÷ƒ’ùƒ›(ÌD£~4D∂gıüIOröâ”&Á+!P)Tv’ï–ÈN±ï‚É‹P.ÓD√{µ%Áô‡’Ω⁄◊±óé+\˚o"UI∂Üc3	∂$´TZct8ŒX{séﬁ;r}*∞£µÊâ\∆<ÕŸ›Î†ÿe∫rÜ"øâîÖP÷#~s6¨hÆrõE?””7ÛWEÖ4∞ädé…t89vtˇ∂£ü´H"f
+œ[G|L¿V0^(`˝Àã„(Âe©–Ãî¢˜rí ΩE<Ã˝hD«ˇ«ÌÊ,ﬁñsLDæ"Ûh¬Ó;ãqT"∑TùSfÒ•®\X˘,u◊já(ÃlÁ±!8Z24DëlÅ	±?J@FUî;oò†ﬂ|µŒÙ/7gô
+ÑÑˆgÈ/'Ü$DjÅ9Ø%Åø≤ﬂ)Oˇ∞û)ZÌU-ô?‚ú2°ﬂE°∆9ØMYé∆gVÖ“»r:3Ñ&›¸\ŸgÚÙ'Õ;ÀKÀü:∂ßÛö‹m˜¢f¬NMéAµ∞l¬kpãíKùáÍËÿJ«ªÀWiÙ)¬}pIFÈrò€He∞÷Àä'9ôZ¥È˜ÜZ:?∫‰£Àﬁ‹Ú™/°V∆+Mﬁ˚uM;ıWõÚƒCWû2Ë43ì[Ù/ÕÊ.9`E˘7ZaWø¸•ÛRox∞˛Òõ-°√∆ã∫âıœ˘åÎhAa.˚ÚsÛê·ù≠X«´ i(	V€R*?ª‹Ë61èDÏó®N|ÀÔ^X)≈w`Úò?DÍgVQ5Ö	Tﬁ‹›y‘⁄ﬂnÓ≥≠k7v6Zª;Ïa´ΩŸ⁄€jÌ‡4+Ïƒ“æiÌNúÑÌ∞3I`Dõö¿ '∞ñ˘ì∆åc∏¯f~¨ÆÑñG)°j‹pÈá÷’{QQ~œ'q_®)çá€≠ùÁ†*’êÉ¥õD #¬êcI™ÏñˆìΩÊ˛s∫±˙M¸r5≥¢ÀkMp0≠˚˜%À∫÷ˆ˝,»ôrﬁªMÈÄ⁄ß∞ˆ‰ 8§÷ =·u€09åÉÑgvtz·QJﬂéBÿ©n‘µ+‘áàÏjˇO ìTû>”z8ÈFc~oÉæÍ0yx»æ)|Ö~¬Õ7ótkS9†%åP (œÄc<˜®Æ&‰}vfœ‡âg≥ºèˇéˇP/:üÂﬂ>`:ÑÆFJ¬u?Yy(EÜ≠SxŸSéß<—Ö’vül7∂ﬂÿi‚è?⁄}Ú∞’‡á;Ìø‰¡Óìπ∆œﬁ‹Ø=£ÿœ√$ûÉ}e‘%/x/¿M…qHãD˙Å;•ƒI$àÿ¡H:yi§ú(à"Âz“ÜYfáßå™•¥‘∞qå—]V€∫’ã“êRPZP]^‘≤˛)‰ãCÎÆ“„g¨Ò‚≈6«ÍÅvD°GJ9‡	 Cû.f¯8Ïè–^3¬ËËî’69¡;M‡‹IœOa{7BB){ªÑî-‹˝};ô£p|™Hº	ÍÂ:SËF!/~·àÆ·ÅOwFK´·Ù%‚üGJr*ÚçL]ê’+R—qxnÒÖJòRxçZt¨BõÀÿ#ó=/Ñ—+æË¡fè¬	]Âª®%|s^≥)ßy5∆MP5ü(ÖV∆Òàf^ê†“¿ïHê”ÎÄ© °ÄÏAB≈HŒ"cqíPH4ÆG9k»Îø§$rÕÛIÿùtBËWßõ◊âEbp]</[!:k·Ïp"rÄ‡^îÙ(ãÍŸw˛V?eK¬i!HœŒqﬁAØËﬁÂP≠≥l8A∑‡Ü*bA‚Ø£f±K’¥Ê1‚ë˜Ô&≤“¨·~∫Ùü»¡«[?4£Ù˝¯0ËsIv°Ω‡$B∆Â2ÎüÆG!!°fv⁄€¡àã<Í±(^â°”¡êvX©Ó¬+ıQnÄt‡êTûy√;ÑiÎéí‘Ø‹∞Ú˚˜/°yÒCøS70¸Rœl·:;∆˘ÇÛØY6
+
+<N_Ë‡˘án5Ü]%•q4HLÎ~û^%2ÆhôÑãÍà§≤¯πqÎ∏ı–∫ı–´ 9~Ô<üJ^ﬁKL¢{a£ÊÓ´”MG÷ï#ôHá≠ï®=ˆr'(,Ü	æLVï!„Jß˝8»)åÔo∏ÑZ∆œRZàÍ÷‡ÜŸ%
+)$fî5(§ä&ö föHç¶öæπ)‡jTî™[äÕ…@ÙJëÅÚ ¯îÍŒ7Î”≥ìÃ∫Ç„D-˘Æç∏√c~ÜœœÒg¥∞ÔÛ+ËH~fëÒ3aﬁì¸ºîM¸˘Kú>(pÁBŒÀy¸
+&òÁc'Ó^…≤Ä«?U$eÒﬁd|4wgˆ£≥ƒp7|≤ﬂ¢ÿ∫!¶≤âÊ÷ﬁ›ôÁRÙëzN≥<ìä-Û«œúøP˘v±C§ø∆∞”#q€ç;¥dŒwíFÆŸÁ	sµ@Ê·ÈwÃ£*;Ü«¬˛2¨◊z†É÷ôøSïõ‰I∏ÒEòŸ»üµ§œSA/œ?:´îû}>èOë=XºŒa‹=ù«0†aw≥ıªuΩKÓ~v–ÊPwüK®ËC›“!DÅ∂xt∫ŸèFR?}ü¯«›‡ÀúrÈ©∞4bí≈˘ó8G@∏ı
+îòoÉ‘ù^}úL¬¸Jw–ÁÍôß_ªñÔ°±≈≈≈™ôy÷/qπ˙™œ9éÏ“m¬√ÕLπXì‚A@ôèi¿^F„S‹8ÇŒ◊«d!R™U–S3ô†<ﬁ2]èÊÓhÆ}4Ì{ÄïÍ∫ÒıÈOÆ6≠|˙lauQIk4lO›IB≤JØ7öéO˚©¨h áŸµ∞®!Ëì§_ˇËÏê∆!ıÛô≥Œ€⁄—k4SRÒ”ö˚íΩò˜.£hnGW.Œ`ù˝…vŸ8ΩV!ûWœã`†\†NñUD8(%Æ-Ci-¿H“°⁄¸ñ@ﬂ£CÆÏ&Òöû$ÆBFõª;˚óˇq´…Z;Õ˝ù&ÓÙ∑r¯U]o ≠˙ü-öz”oπjæÂ†[P∏©±’˙bá≤çŸ^sˇ—Ó˛vcg≥	;ÏˆÂ7õ∞N\~SÚˆŒBÅ∆Ùñ-Â‹∏≥bÂïÜºÁ‚‚vÂ|4ûÚQ•˜Zæ¯|yÙÍ˘¯/9>`!£ˇÕﬂYõyfái?i}ŸRAÁ·]7w˜õmˇ+˜ñK”à^•Ÿ€§ï∞˘Ï3W6/r‡+PåàÖnæŒº ™ı:é∑Ÿ
+Yzöéë=¥‰Ä‹aÒËÚÇã¨a‚Î÷ÂzÑ{˝Vòé`π—-C–È$	"<m<7õ1®WñP“\m#l@ tıÏ©Ê,¯√Zñ^˛^&ÙŸ‰∆(âa7Çàz0G}•‡ÓÃ%.gJÆà≤9âÚ€ÁŸf/@7%⁄òG@j%(#00¨Ö|‚&»`¬∆Aë∏úƒI‘ù¿`Üò˘“ß4ø£yÃﬂ:Ç°F3?·Î5–Ì	ZA0˝Yü¸⁄4C‚ç±3<˙/e'‘ü7ànT»d W\f˜∂X#	£K@Ωad≠°∞µ
+î”;¨Id5≤o≈
+U)2Ëö‘Ç˛›u˙ûƒ/¡n·:«BÇ ã‘∏o.).ÙÎƒJÁÑRVV9{f¿?ÊbFü;yÒ∞≈<¢É0ñΩµ≤X€¯ˆˇ˛Ó_|˚7ﬂ˝Ûo/¸˘ãoˇ˛˚õÔ˛~~˜k:}˜/ø˝€oˇÊ€ˇõÓÊün6∑∂ö Ñ=<NŸS$p0∂∫k ù+ã∆æ˝˚Ô˛t˝Ô‰Î¸€Ô˛=•Ô˛-æ‘?ˇÓ_˘F_q‘hΩ2´ÔœÌÔ>˘î=dÌπvÛè∏Pûa0Hˇ<‰_≤oˇÁ∑ˇıªøÑ'}˚ﬂæ˚ﬁãˇÛ€ˇ
+#¯ü¨!˝Ó_·∞ˇOº	èˇ‹Û7ﬂ˛<Úﬂ}#o˝{ºﬁÁª_CÛ8Wø¶ÈÅ˛~¸ãoˇªºÔæ˝œp·ﬂÛwƒcÿzÃ_Ng‰Nï’~(öÙÓ—Q‘âÇ>€áA|
+Î÷ü…˜Ω∏Ñ4xN‡|?8≈*óÜBÌ.YÇ± Bj◊àˆ0‡*öCo•J¥\é˙Á◊l™Ñà‹m£óÿULÕXöÙXöç˝À_o7Ÿ√&€€ØÒEì47ÔÚ3h˛òÌÌÔ>|Bﬁ`µ Mo•≈c…QØ›d:É[Ìe∂¬T¢èÀH–|YÊ+.•óÙ˚V®‡IPÄ‹ÂÔaÖÚq‹É;ü›^‹48N]Æâ„`gﬂ«†XûAú¬NDDV_◊0Ü±xp:âdÑÎeá/µ∏.ÇM∏e=ûêC #∏`À>ÜUéıczøîÁ√4S:÷ïë˘∑-Ur‚äk¶è(åHCé^X[,¿Vq£„⁄Àv?E°SÚ!åë‘6]~≥’⁄l4ê6€ŒçàYÉuÏJtˆ¨ÏÌÅiS|¢RõÙßKlµMœ2Uànàø®eº¢)k$4XÁªñ»”Çπœ‡•+@Kﬂ‹§ÛGxPƒîoÔ˛YsÁÊg:ØCmÕÛ‚ML3 ìx-pÿE’•˚ößZf’3yé%|c≥ù	˚g[Éˇ*»Ëºﬁ…Á=sN˛‹0ykK[*÷Æc8ÿÓ‰∞]ÛÃãë‚âœÚEnlﬁÈ	”Lª?CÚzß=Kb±g}ôœzzù”~˘Máˆ{¡W®,∞ùx8ópò≤´L|â∂¸8LbÜ!j)<ÍA–=Ü/Ò{Ôó®∆V]dMøX∂“iQÒàÒòÖuÊåπ)¨ƒ<µ2ÆÊ©˚PJ Ûî(H´™‹‘xG∑≠åïªI<ÍùÍ:˘–…ÔJx)Vé/IVqâµÇ≠FNÙ ‘µÌ{¬∂„(µu≤ 'Gâ.G6ë›i,§Qq{ƒ+‹„F~—Sı ÎNéÛîq@b9vßÆy‚ŸÇén∏Ï‡EZ¸∂p” B÷pO¡ÂÂsè€πaå¸‰ó©´ª^L˝r„QV¬o<íW⁄m¬’c¯’Ô‘c"äBb©8ÓìjÁÆB.ﬁlPg≤óë\‚*¬S`dr»vô&Èìóï„ã;e≈ÏÀãÊäpí,‡0!iyƒ.EmeAN?,˘ömŸM¡◊xâzÚª"^sÀB%Ò™‹ı1eeí“lŸ¬Ua{7¨⁄•ßãœæOâö[óó÷Ãπ∏&â™ΩÌ“≥s∆#¨ŸCo]ñz˙˘etı)$òãÖ˜E6r‘äFÌá¢˙á©1°dœaó#—Ú‘â¥@˝µ…≥»èøÚ≤éŒ≠(\Tõibækì¬zŸ±iÀ¸, c?[TB;§‡ˆïsafÿàjRàëÊ·´óMÂpyπ=◊€a◊ƒ•dR©Äﬂr‚bg®È-<SÌº≈6„®t.õ„ç8
+=Âi[∏¥ßò±≈Sµû.Õ/.õ´)_ﬂVπ[1ÌE†Z√¥çËâvo‘˙ΩÜMäØ∂têùCnd÷ùU3Ÿó∆+…«Úr£‘¬öë©£tî,æg/§√·£≥‚q«qV6$+v©—uqΩñ'∂ÄÕzbüHsÉ?Ã¶UŸÎgbñ◊Nvù∞¿d0!ÅÌn=Fª,¨Êım“Û, R;Lƒ∆π
+;Ú<¨˜éy∑d¡7aALL+≥†Hÿ{+Ãg<Î˙Ÿ6>õËB√à_
+ﬁÊI3ı3ô?#1ÉﬂR‰{«Ö‘ÎôMò±(sUïi»ﬂÍè∫v&l$ù6Û1„Å‘l/Â™ü©i1WgFó’Ét˜#Kw«‚ëJbu	àz¶f/Â˛O^YeI·O”‡Ñò≥ECûì]Á˘?†â!¨‚À˝cÊ65x•É5ŒócÎ‰'Ô5£?óÎ¬xê	ÊfÎIjLº.≠º^Ö·OTØ∞éNLZÜÈwS≥bÕKz˝SRaœ3˜Ãî·∑k«ïç7Æ–’•£~p ≥∏Eèƒºk‘ÀdÉ∏ãÊº R√Àî|ì„Ûù⁄€ µ¯˜Å—0¬≤ê˜ŒŒò¿ÀXgã≥˛]ZÀÛ¯GàlÌ⁄%∫v—º4|çmŒŸç:“KV’.{@≠ÍS%ñ]OVà#0ﬁ|ÖˇBÔò¯íµÈ0Mù)√≠∫∞-ô¯Q/Ê•@fY‘}•$<ô0Äë2›«YŸIÃü. Ù	’Œ±
+•Ã@52Ey^≤í.:g¶°öW8ü‡(9ã-ﬂ»˛–,(•O$H£ò0wˆ"…è¸h<f;XqÈÒJF_åRñ¯í“ı‡øÊ~l#¢ªÙÒ®ûëõ@O,Òø¢¯iZŒAk/©>é•^ë†Z,πNÍ‹ß†l˚eò™‚waµ˚≥û=w©‚s3Ûa)‘õˇYÀüÂ+S^µy.ºÙ’∞¯˛“ „å˝‰_Âßl©Ñú¸ı•≥K‹¶≤6MÈÜÌﬂp◊d©5“YSÊP?v˝£≤ûπú9Eù˜˘4÷TGì?«©j-!G7"â—m†Úy"ü@Û[‚æ°ÃÊû;ÓDwt∞∂ëUè*´KØıo„Œn,?Âsq{*ÌL=G•îk[WTÂ%Û‰Æ>§/È◊*Ø˚rM‹ÓÃ5z¨˙9S≤üÀæ|ÙK◊+B?ì!•+ñπ∑°Ü‘+ÔÃÀ”µµåÕƒ,–∂ÖR(µENP|È∫U©CÀl∞µä“Ω(∫≈ Ø"ÛÕæ‹≠‹çÌytü‘_±
+¸πÈÿ4Cﬁx:{©GÌå∆ÆHù¸SNù%l_∆Ù§mÖHWLÍ÷!q(&‰3M/®ogu»óì'°ÆT
+S˜ï<≤W5¿#˜ ˚<d~À0ñØ√JŒÌ√fõÌ>h7˜ø‰πlø˘ú›o*â ŒŒó ¸™€64«"äAonÂvæ-<`â'C˝.+ÎıZbÔV4ÁJgiwÉ7Èªõ¨*^QY=5ë≤ B‰#I9æÿGŒêé‹P≠Ñ˝÷Œz*ÿÀy≠™¬‡éiúEéd’»¢[Òen!‹Ë¨€ïE-’D|^∂ıÌ	%DèCÎ?îx*e⁄•xπ QAzRìøQÂ„∆>Uπ»Ÿ<É≤/]9˘ß«e8JªäCÆØûŸÓF…É*_®¯g={˙›)üûi¿Jú~Ÿä¶>7[&çç‰ß’:_aq‰ Jµƒ+RfCØÒ‚ß…#Á/Ú°p‘tµ?ï5˜*‘Á.«0E#%xõ/∏œirrç+ ãö∂"7óñ5≠”ÿËôA_˘√C¿Ä’RŒã	\|Ò‘NÃ†¢2 wû\^òŸ≈Ønï„:GvEn>÷å›EÊh·ˆû∆ÌàÉxœL–®JÎ**áoë˘;$djâ≈5lE[@UØXıçÖàRìòI€´Ï›Ì≠V…√.ƒÍü÷&aEf®é≠´õ;_4æ‡©NÑ∂”ÿ<x“‹"ïpÛqÛQì≥77vZÕ}∂¿ˆ@e—¢Èﬁ™ıÍU≤≤o;≤≤´eiÛœÂØd≤s4§‰%+¬ö≥|fÿ/`ÒüQê∞˛≠@ç}ûe¿˝T5Ë¯∞OX`Q"*©r\7‡¸`Úä)ò≤)>⁄√ÊSÃKÅn ËH¢‰Wßà)BÅ’òc-0`ﬁy÷ÍßÂs	fnE√†/ÚÀUx›cÇÚ©Ë
+ùÏ(˘öXÈ5â«q·øk?á'ƒl?Ja@jUﬁGèégS‡Œ…Æ¸—ó„ˇÍæ≥=ßoFEù— *LÔ≥)›˝·Ô˛∑ÔÕ¸_-9¢ä¸m9Æ‡J®‰L%z»EZ!ßA^€—-€;∫JØÜ´oÖó©fõØ∞g∏VJAÓé˛…<|C_…!Ò£'‚˝ÙD¸ËX»>?:ﬁA«¬˚‡O(3Ñ˛Ñáóﬂ4Z[m⁄:J8/⁄>R£/[m,ËÙ£C·GáB…sÆ›°–‚¶Å]
+?∫~t)8Ø˚—•p˝.≈X®ÊñÑ∆êä (£ÿÊºì.û√3çG¡ŒÈz
+è&cBS2äZ@«¡õÌË'*s+hV#√zä‡'j&õ]Û◊©ﬁqlÁ¸UﬁˆŸYßﬁ£ZTDÀ(PGI8k£
+|âìÌ6w∑˜≠≠-ƒ'fÕ?›€›? lŸAñ’¥\í≥ .√·¿——€î+f!Ÿ˜1¢aÛÀ«aßÁÈ:Ô+÷>E‡{éèäsÅèæôü°Nmz^xÔmÔ/√∆X≠åâõûå±¸r¯ö!ò˙!&˝ J‡;"·é%≤{'öÉ9K„I Â]4ƒ≤gaÂ.±lÖX‘—Ú˝˜¬ ßBÊ≤zX=ì£’w·ÿIåM®⁄+kÓÔ°∏ç÷:
+kˇ4Â∂Ω-niÏÇîqãh?ÆF¶zπY∆ìdÜ£h∞Vì«Ωx∫ƒ—ù,s5;ÙÈ¢].òåPFvaD˚◊-çtbóÃ≤ ﬂTÇœƒÏx71û©µVQÈ{—”ó2<D_˛◊ˇëí◊Ëöi+˙‘\ÊŒ?õzbÙjgUf&∑,g3ì¿ê∫ 8+Û¢∏èK&ÊÊ&‡‡Ú¢yÅuΩéqpoÒwüjl=–?>ç∆Z¨˘=Í ÷:|eKèÉ®°÷]cÅH.[∏˝^-WV±◊ı®]K∆TçZ0÷≥Ï®»Üê[éL´Å»≥¶ Lùñ€¶BNÛéÿŸ”àÂ›T !®∞õ,∂ªﬁVr÷…:Âmg›|h—&“g`ùÊqﬁ,°jçlùêûk¨7∑ÊåÏ†[<õßˇ  ˇˇÏΩ{sYñ¯}ä+Lu	Ï"H|à¢	IòÊÀU’mç¢îíDv%êòLÄã√œzfÏûÿµ√·±c√—51±›Íÿâ∂wÏ⁄ªô_¢Íﬂ˛[aœπØºœÃEU©{
+3•&ô7Ô=˜ﬁsœÛwà˚àBàUGWnpú• ï)|≤£–_µJ°´äçvM#„˜™»’‹ôÛH!MúÖLÙœÖ\\yï”"=πƒ¿YÕß!öUu*"Œ_ﬁ[„RŸ“ßî`5G∏[≈YT8Ã2√Ω±¨ÿ.,ùã,cVfΩQ€´ƒ&6cü∑7ÖÕƒƒ‘ó∫,`U^'-_ÚŸ/£QØÃUj SnÔ≤……Õ^˙‘˙e\*2Çïø
+Wa±Û»2πÄøï€ﬂïKÜèK¸†WÓt∂hR»E[ùCP#ªG¥¶Úø3¶xóÈïöè@´†J
+r/íƒ—ÀTRˆ©ÂFsH\gå≥ÕÅÔFµ#∫99˙¢¨†¶ÍUÒ˜ô.Í‹°°$K¯¥f)|‘Ê>êK©1óÓ˙s[1dÍßÉYÿZ˚¡ÌEÅ}{oq˚vI÷jë„˚…g959Ü€2ÏçÇ‘b–X\E˜›Fdï.,"£€aıÜ,KråZòÜ√1®@húë®¶"ñYùR}‘ÉNﬁ™¶ÜñÊÍFeÒ≥≠¬ÓëÕÃ›˚‡ÚÉI£— ª˚€œv⁄duÉ¥?nouì˙g˚á?yº∏’û√[>8ôéòy	˛Oí¥ÓR€N˝BXôª!™y‰©’Ê©^ﬂ˘µKX≠˙mülVÿ˜û~+\gò=gI‘'ós4VîEÜˆ¶)bwaÑ5Vó>∆–Ã≠¸´üÃnU·†ê[∑ÍÍ≥hRWæ/§øKMÓõ€ªùΩœÅ;◊–?©=`]™ÛπÖ†7ôÒ°|Ñ˙◊?ßVà›>ßt∏û”x¬êÅ¥ÓÉ,—›Ì†Em˙VÜ¢éÑ^ª•>Yøn∞ÊîW?œAâÊu§§–ïi,V—}º∞ÆˆF«´“À¶≤AÚj≥ﬂßÌtŸﬂj#º‘≤˙ ùtv?˝Sª][1Ícº»5}éú»¥Œ•¡Y≈1pŸÁ/†◊t≠(≥∫J¸Á¸xö§Q»Z‹í_µFüF 3BGŒ˘ÔÁy”ÊO®˛Ü≥(|˚ÖQ¯S˛EkΩvtÿ∆uGj;ùÓQÌaù]0©ªÕÌ+~T“YªZLq8üdõ[˙ò€÷e≠wáaXÎ}∂eÁÅœ¬ZÜS„a˝‚í6ˇ¨DÕæAåç&añøŒ'q«.ﬁ∞?GÙÂ{éäG°4Ö«ÑŸ
+^”®iÑ˙(«âõ($`á≠⁄MÁO-`¶∞˘√:˛´Xø“£Æ~≠xYy[ÊÀÙ¸(Ÿ„êo◊-„‚¨m≥ôcõà`zÍ†SgÓ∑£d~W6ª‡€yæw—)∆b4›0ÊY#ÊJ·4doQ)»ÆT£†\2:â“!£ê“Íñ}}Ê∂3:ä∞œﬂN≤,‚≠w]øÃ‹~ü=[õ6∫-øÍÏÉE¯Q“è≤^“»ùCÙ  8éb^'1Cﬁ¬ÔVfeõ:á‚s ºÛ"∞ÇioBx‹`4 @"º+yﬂÿœõ}¿iÔîZˇFSD˚yXo™C≥í:î6î´é›˜êÌhç!(Û∫'æiè¬n∆„D•:r0*çí·
+.ÙkWæ£u&ˇ:Ã-4‚R&búƒÙ≈ùl`h}».àÕ€Èãõ.’§·	»i(=’ïô¸xÛüaD?≤JO§K˙÷E‹~ìÈ^ƒçI4©?a˙⁄G$;ı‡. ]˚‰∆VW{o ômåN√:Ô7kyrhÛÓ£búÈ2H
+ éCüíèRÈE~Œ´.,úD£~ÆH‘_—7æ¸P…O¯ê'(º§∫–´0›˝{≤íˆ>˝wﬁ¶Ïˆ_È¬úí»§CL*7Q±K∂¿§ÛKN,Ì’Ûb</‘u!\|‰£¶-∞üÎ|Ã,Çüé*ÍÊw~ H≈)D>&5¯øè	%”úNÖZBª(s–hé-oµœÃ')Ù6¿ïDÃEpKnW| Õ ﬁ%„"n¡ú‡†Õ¶ìzÌ”päõ·KX≈®~•‘1—=ÓyRí
+≥Ööúñ†uÔÉ|Nt9úk¯BÕ@:“≥‚¥ÆVdIdœó^òô˜îF_Òíh*∑ áCË•Á„I≤ê·í·≥gùÌ:'+gLuã^¿˛`û°≠äœ§a˛ga˘Æp—ó6B[@7‚Ê§æd¥J>Æ‹B˙t¸]_≤?åÖ ü•-Ì°0æz”£‡5Ò†¬lÛáÂ≈Oî^>›m|x±L'qí§u4 |LËFY∏Ô«‰Ó““‹ÂK—<nòe∑»ÎÇ°Á/UrbÙe"û±x>·ÁÁYùßg,{å0/ E]Â∑h˜´ié‰πú’6é¶ùç‹‰ÉdÔt˜Öyg^πì∂â]PÆ10úD∆ÇjÍèä	o›˙ºÃ1ÁVyºàUü˘6\ºz#bµÚ8≠ı@ZÕj?ÁŸü~ôFi2UÓFå‚í&¿h$!ìÛ1ƒWøÿioQLù⁄<•Œ˛1b–“A¯»ƒÌ“<i.Õ±ßÄˆQè·?∞Û^·Ü Àk´∞åZ+œ⁄í¯÷⁄RQ„ˆê¬q‰	lL™˛àÏLG·‰büÑÌ¬Y7ÜJ!Ã{Ì—˛^é«ã¡4À¶4ÄHù»wıæ]60Lhd¡Ù,§±ﬂ7˘2I\U⁄ wp~71ZAt˚Ï°K∆≤ƒF∂J¢¬∞ÎåâÛÑK=ı\ „÷ES%ö Z{W,mQ”6ù‚¶C‡t≤[Ëdb'Ωù°ﬂ~ı’ﬂë	¡°⁄8É≥∞G≤iØwıÎåu≈∑C*’¡N%%ÏVMë.U9‡ŸòößΩ¢Ä¶ÎÕi'≥˝ªÙ´ä»`¸‡⁄iJiá’Êiô¡åÏ%√yr £∆v¬	9¿L@eÇ˛lûâ¥⁄TR\å"SJãæ®ëÍRH…Ä.k¯Ué}‚"OÈQ_¯T•„›A|£É b÷ovÈéıÆ?Â…S5∂Ñ˛ΩË⁄!˙meÃBÁlfUÜ°∑ıÁıŸws±Ñ¯¶ô`r+#ÖéOÜ)›z∞Míq8"ì/‚›hÄ1
+CJ£0Ógr79çhFv˛ Ω¶ Ñ9Cms<Yø ”¸¢ëB≤$eô&ü‹,¢s.1Ñ√ßde‰Ío…œ—€¢±./kÜ-cE™äjV‰´”ØädAîÅ&2·˛Â~¢ =OÃ‘µàKÑ$T…Àπ	ˆ¿0(*o÷üeÏ3ü§ãÇå`ÙTtKNÖNe‡é EéC•ˆ-1éK¬Ò';»hÕﬁ¥Alc‰E¢E5®§˘’–}àˆ?økÃM∑ƒmÌ≈Mçk*¬ß
+\ﬁ3È-⁄ƒfÚêÑX9ı†€aqr“ikﬂ∞e˚5Òõ®’b[úç_]wMt—ÿíΩq–Ï+Õ0|ﬂ0ˆÑ^öÿR¯´f8W∂ôPΩÛª°’‹'√Ï;=ºø'8íﬁÙú™m≥ÕêïûÆ*Á◊õÛá∏’{ÛΩ»ﬂ Œ<¢wpW¨:ÀßÜ†¢8-2Øƒ©ö‡}‹1óÎ@≤	®Ëf u^Ê»å‚Â¸—ÙJË"ú8–√a0a+ä˚)"3â]g÷d ¨D¥r;ìø)sä[37dö´É∂¯˙p¿‘’!{¿h‘hGv€2áàG kD=RWZ&…â|≈åö>¬ŸsŒ∏¨◊ N9LIc’>»zL&Ao‡∞!ä1øÚ©≥¸ï*yËÅ{ÊT,J9ÆWs^˙Ÿ‰ÚP–Ë∞óêˆ∆·4T˜∂üäÍ6wëTæ-—1Êò6Ô∫p8Ê‘=jÏfuÀ>GD6è·LÉCbÅ**«pQ@ªzÏÙ1‡®™√·1Í®´∞@ïîÍç–W‘›æ{ (´>/ÖâkVJe´¥–(ü€óW‚¸DÒW’§IÖtóíæ∂Ô.øœ%Î°Oä√∞{ôô≥∑•‘≤”˘ƒB°jÊ‚!7qÜTDƒûLçBõ[‘cÜ3&3ﬁ∞√Ã€ü2ú<Ø¿®r8Ú!GÍñÏ@ï=Ç#‘˙ò®Œ>ÖπÀ€™ŸÄáO)ï≥∑öÒí.5'£=∑_™øÒ’ö0JL0hFª·>ªa/58ê´∑∑N'in•‘Ïüæôñ*¶4g:"íË…OïSß©ShëbcéÀÊÀ∆ø≥%ü~õµÉ¿yÿ‰º17/ UWü28/'PÿµÂz—ﬁ∫[ÈWnÇá˚ëE ‰:m∆îŸ|°q}a0Öçª˚‹gMQVóWÛ|ÀŒ´í†óUπî|1V∞1`~ìhD‚D&P¡®1 Ó`|∏äxúÜg»≥ij?ª9?ı™Òü‘⁄ ØÊ‘ﬁπ¸Óπ÷¡òŸÀoø˙WøÂı,@ÏÊñMdÍN ,+â˚∞Õ?ºêÑæ‰$^x©ª¢∑RË©b—x§#ÿﬂœQE(ï®®»Â‹Zí«√∆€ñQÈ˘g¸˘«I*WG›·Ü≥îê?ùÜL„Ç–É¨Z¬®Yö·L_Ú=´ïd∏?äœ•¥≈mw÷#+íqèÕ3 4Üë“*¿@∏Ñú©∏ô\¨;„Œ|mÀ÷ŸΩπ'WéìöŸ‹ø≤˛”‰Ì˘=Ïq([áÓ€JÏÍÃÍB%ùJ}’R?”5È-]∫ÿü%†^Î •˙Ñr¢sR™ø⁄d–ˇ"~ÿΩPÕôŒNè\î‰î≠ea‘µ	çﬁ°‰˜‹Ú[ÊåÖA£\
+é™FÎm}. tŸ{Ù‡ÚÖÿ¨pøÏ¨L!ƒ+÷oËöJUâx*;∞õAÊ'»¢c†Eæ=ï∞±Ÿ»§ø˛F∆=NÉ,—ºÌÄ†≠Ÿ∆£æú›n∂«Œnj∏«h“?	ß◊l·XÚñ#a–ÏUHÇw:õ»Ü—Áºôöy–RßHx`a∑øQˇ9{Kµ±œ~ÔM—«J$A‹{Ôi»◊æ%Y∞±ÏÛYlu±¬˝çõ•“‰≥`ı¢p‰•“0,ΩÂÁ”·qr+Kæ©‚ä1{_vø2íÈ«4&hsöïßPâAû˙N∫õSD ˛fŸG˛ùˆRÈ H’)2WË⁄tOU""øπ¶ˆNy≠Ï°r-Ô%ˇ%0Sú$ßß±jKÆG“†áª⁄yRÂë!†ﬂ·5°µ=è˙/6®BÑ1Q]†Û`,¶Æ‚W°zÍö«!S0AöÄùçaÂ#£§ü+Lï6Ω4D¡ªé∑8[Ë˙O†a“®g∏s…“4—‹ kÑyjÜYØYõ»moäz/ÈSôª∫Ö€’Tîâ…Ä¶Ï¥ëÁ¸ô4„àíX_"$7’‡O\˙A≥‘ÃMµ 8÷´Gﬂ“>ã†Cy≥Q‘hîlr£B†éx3y÷`KOl---ﬁ’kç Ù«´∆ùñƒ
+À,"√bn”◊¿~ÈOYàYcìΩ Ö∏p‰∫1÷≤YÒ9‡ÓÙxá∞O1ÖΩ⁄ÏQ|]q≈$Ap:˙íqÒ®N&çÊbã4h)^”ØÕ52h4â,„ª™@´≥,~I
+âaÙïŒZVŸ<&AZ“3xa_ÿ‘zÛ∑´5Ñ◊ñÃj1y©·“J¥ùcÃ˜7ñ≈ Z¢RL^Aß»É uA7<´¯å&∆oø˙7ˇMã˘Â&øÃë‡èˇ™· ŸYœîh®‡‰¨vmÄ£πÛŸe’ç'Ø]À´-Çﬂ`ªwdÄlò¯g‹πuL}’JÃıÂÔÊà
+ñ*/€ÌÑÅ≥†1ó=ü”íicI0xêo	≈fÎÂ^DÌY≤€/_Í`˘”∆ÃmfYtä~•œr;r™„‰µ1ë IPld’ñò4V`_* ÏçâÉÄ\”ﬁI⁄À•9Ò¬∏K≤s≥⁄Ã  eV78®¯àÓyZd’ò≠ƒpH®ü8‰∑n%qÇÁ©ë^Ø--?›nè:¶Ë´í’9W”»ºÜÖ‰Äú∑_@√`Ú∑‹@Z‘ˆƒﬁ	‹¿˘R∆µ¯+%£3YZÖ◊y⁄gÄı¨yYsÀ®Åm0=ö4û¬+j˜lXÜÇR7enJK—äQ§‡µØyôƒ‚ù%◊¬ ÿ„x‰æ∏Â-”P±&K^=•Ÿ‹>ﬂ<]s∏ú˜”DhÿüΩ÷C8QJÖ\ÍG&L=_zq…2¶/ﬂà
+A\L !N§ P-.‡(ƒc]√k—Y*ºq¶6≥¢≤<ø≥∞Z<äl°ê˘Ø`ê-6 *˝ﬂ›®XC§oe∆üﬁbÀ4+.H™‘ùºuâpì◊%…˘`!DªÔíl∏`^5äêR.Ù√±¥:ÖGP2Á∆ë∫√D£¶1h¨ıF&(já¨ØΩrÒm EZºê~˜˛ˆˇ˚øˇu¡Ú)∫>º ∏?º≥^Pé}º˛÷WûlÚ±<aZO{v.˝{H+776;vŸ€P1-SÆV´‰õ*≥z{ƒßzD©i<Qb√{…p2ìÔ…Fˆ(Iæ¿hP˝¨ZÜ≥jY9ûºòá≈@Æ◊ 2gÍ≤«F*RIåINåÍÜãIöÖ¿b`A¡)-X…,Ì›¢BΩs˝Ä©¿∏OOÈûrZ-X(aÓ155Ü‹»SX«Ω˝åMßõÊÍ¬dnó— HÌ)…‰J∑W≤oÌeèúHàI∫ÊW&ÂÊEÏÎ·êë/Åïö˚ÇÌ£≈‡∫‡ajMHÉ˜ñE[/¥}ıf'Áˆè:’,eK{Å˙jkû•…h;yeÓøÑÖœ£≈€:§∆†ÍçôªÀﬁÃ -¶—Ç◊u‚ñ‘-jªÖ!»=¥DMvAä†¯qpûL'˙‚ˆ/mÖvfMCÍêF≥√ﬂËL}6ç0
+úƒ¡ †ŸBC)frP{)L¿Æ¸xD£ãcKL{ñK‚_¢Ñ_◊lhXTNt∏¥¿ÄfÆ{æ≤Ù£Ö&ªº≠e’”îØ∂¶ﬂãÚú˜8ç–≈Gçº*ãéc™céﬂ9ïMóPT8Ãu6ƒÁÕU-Ö"Â(=%£Y^µ§≥]nF´0ªÂ3Á◊e9‹„AÒ®øDˇ8Gê∫Ò§±n[]“†—ÖÒ{'&uÆCãÒÀ◊∫SÓCJ|ä°Fyˇ~ANúÕ>≤êëy9™xóÃZÉMõ∂ﬁÂ©Ã;ıVT≈≈“∆˘üä_ﬂbòbåÖdÿâÄ°üÍé°µB=BçWdπ∞}Bl&π˚á|Lö—ÿˆWéˆÁÉ˘ì◊«ñfî±+Ì¨Iã‡∫f9C¸ÈA#Î•‘ dÕÎê‡Ç°…¢d Z∂∂ih˚≤g∆ã
+kW?ˇ£ÌïÕ«Àw^,ÆònµzäY!≈hΩRËbë€ƒS#{ÿ7¨ÊπÑÄû$,ä£Ã≈1HÇßt`ù!H~‰Â4çÎ^¿”‹)s9˜rﬁ˘X7˙ìπ{ÿõö˚ñÓEÜ€êˇæ?àA˛|QTØ–,ÈA•!mùYãeŸÙ¿P≈tqŸÏÚ…\„≤ùº¢`·„AÅC+”ËnÏ¯˚7ùπe9B´æMÌùbW/¥l–‹ÿ2õ1˘’+Ò?g+Ñéd„Û•œ[„◊üÉÒyzz‘óÊÈˇ-¨ØŒΩ∞òÿì0£¬>:e€<Añü{~–2:ÓÇ$W
+∂h(ËtœM ‹óiö˙|≈Çc›itAÁù—øù≠ 9cîH»]^[˙ˇëéç1é&œ¸jÈ/Ö'‹Ç¯ ‚c√/»_LÒq¬1‰}∞`ƒ«œ >.òÒπ4T`kõ“~’åL◊„◊j7[ñÍÆ©¡)∏ªäI√œ¡#ºßJäwsÂ¬`„®L$iÉnQïñI€»Œ∏qw5Ø•hÚÉ≈I∫h´ôÕA<5¯Õ
+õ¡¡≠ﬂ][⁄za2™‡ã8˜≠$é HÄSo*ˇ¶
+•ŸTã≤)JaT«Ù7≈~MÒ€äjI1g[R@fA·¬uﬂ;ËJ—ƒÁÉQ|ˇùc+x®Ú‘WBÓ‚•X∞FçuâUq˚]9⁄⁄˚B¿∂2ÿ^Ü–˙	©ŸN^LN¨bj%(3ﬁçE˜%‹ˇ1ÊO§4÷»∑@›÷8∂<7”„#BÑy±wÍ˚Èi0äN”`8ÁlCïK·üu)~Ì{;â¥wﬂ·$:e˛
+îq:5;ò˝ÇÈcô…]ø0É≈òv}Yi:-ìçkâõñÚ`∑ï`
+¥€Ωà⁄]∞æ÷rÄÎº¥Ã˝™‡kùçMõM%0™uç£–∑Æï#RwÄ^ã@cŒd„‘Ù‡ºèß·Vîˆ‚Î±úè…Êœ)
+ôé¥`4
+´,OSØUé…É4È9a îCˇÈ®TÎRu–ÖU™Ö*ÍHI…wı‘ºPaŸKlêJÕA©ræÊ–—\:6«Aää®i¯ªËvé⁄]V∏,s÷*Û9÷®°(≥m6ªV¿J3áë¬‡◊k^~mSÒ´#ú‘{V¿h£≈õµ…q3k–#y·-¢”W¬‡ÿ¯±<6›Æ-›t„≥”¯Õ‘∫¿ƒ&∏Ïj‘∫Jç¢Ü¡˜ú|ï] n÷¡r?çßzë@DÁc⁄•Ó√ÑÜ*É<®ÜΩLÏ ãoCJõ'ÙñÁ∂∞PÛ1”W“˙lFi—A0”∫∆5«q£πÇ!5≠\{´3äB˝Õç2öÉBZØœÇx
+´ûq}–cÿF°Ô‘„ ∆·¬À2Nhs÷	Eaù¥[ÿÒKè^≠∆ú√+Æ›P∑]§˛N[
+|å÷+ØÈH¥˚ôì√qòó£äí9
+6Ö;6 [hP)„È-‚©÷yÕP§°Û∑\ö‘Fc≤õˆ…IÄµa~jXK™∏ﬂ¥/ Å)"OibπÀ€·QoÍ^ñ%N≈5+gP9·Ãl9'$QtZ¢x'√ï˘ï¯ıI2ÖïW.Ÿªu†{\ÃhÕ»œztJ˚¨vê« ÏpÚ»˙¨4J≈4¿∏U|Û#Z˙$éÀ´í;+.“ ›cX¬√cËﬂ€hı˘[Ì√Ï˛`Ÿ2%“ò˜*öñ IW]ı¨p≠”yb{n®Sàáÿ©Ùú–ÉN=n*LÓÎK¨≠.±˝ìÃãy©E)fxK^›_,;Æ∫J»˘c˚ÚòE-¿ØiûONruAEÈM¶Ã¬ä£–·M`öˇE„ãÇ(£feÑ9ﬂSéÒYAÄÓbkC_]EÍ=±6å^UT'#∞€U2rÿØ\ÉSùvZvÔ I'AÏ çkIÃP	˘Ÿ(ˇà«Du˛AªäóŒ`å´åŒá´º(˝Îñ+ˇkÆ0«ë,p¨«`Ã¥Z»∏e’PìéÉ<{`a’5„zäb’X∑∑DI.äW˘uŒ-ãY‘≠Ø∆L¯õÌ!Ï€A∂›§2ï≈.Õº~µ∏Ülû≠‰Úﬂî◊æ›
+3âËwÜeÈ∆ 7£√≤ (lîvÍˆ@V0DM—∆3¡dërÑÔE¿T¥K£„)¢éU·ˆJ;M£>¡–çõ¡ÆÕÜ˘◊û¿˘◊ÂÇÈΩŒt…w‹mABBn0 	–íˇfO.á4?ñ≠‘#?´%T	òWlDÀìà1∑·ﬂ}ºª˛vZ ˘zaÍ3õËôØºÃ¶I∞≈N"…IõKäø,gôF6èF ßƒ%÷Z|jy∆(˜}mEÕ{:Ïü≥MÍy¶’õ‹ÙΩV‹Æ∏‚ΩŸq—ûE∑ú¢G†—Mí∆#bJ®ÑÁjhß
+Ñô÷•5ñVÜ‡fÍ´#¥À:óÊ&É»TÁ*≠ÿ˛|}ïŸ%¸áF†òKrGç‹ü∞}´ßWﬁr¡ç)2òÄ1 –≈WËië—M‚pıﬂ1œjª¡°˘ﬁÄgAö$|–©Ö?Õì%◊˙ıG£;Cmù+tL5±∂XÜ¢m8%ÁÂ◊qÌ·∑_˝Î_Ç§SîÑ·8¨d`y`5Ó5‘’ç3¯…Àög‘èÃ≥Ä&=Åv>‰PHA®°ø˝ıò7ôT#Ö£Ày’^	Üb2å™ÿõ{Á@}K¬6˚tÎÇaC°≈;É)‚ªb5œ+ÍÑhæ≠"#–$Œ"å∂©Ó:ÇÕÒ1|S ﬁ∞Ö˙OÚpzó[ƒıûôÕu∆´4`˘”‡=+ﬁπæû§,G©ø√®øHò'v[ŒU/‚€"ûÎ=4&‰iAìdö—“h|ie$@'ñy	h,öHØ6+:¡Ùú¡fö«”·€ﬁ¬§‡ë–l…Ã™g[øeæ-˜Xqﬂ≠™ﬂŒÓApör¬„¢˝¬Í)˜fÂöü‚º2«;Ë¨ŸPù_´Ó€9;∑"„1…<t˜åUd¢ÖÃ9˜°=ÿDÀŸ@ªÆ¨¸öﬂÄÊ<√Pıqø˛wˇ˛ˇ¢Ô˚›øˇ}ç∫≈Rß∆~E√H!r¬™)∫Ï˙*€ŸE«Ncwy”=4TåÖÕ’…ÎXÉaÌ9k'©¡ŒM⁄±mø≥TÓ´’yOÓ¬ªjà=‘yÚœá]&yq2∏N¢Ê»ÌMLÆªn+Nk;ı¢Ï⁄›%!7eíﬂ5€°¥JÙl}Î†;w›÷‰POªÌÎµ¢
+™ ˇ±D-SKÍêº˜˛‰8Èü{Ù”ÃC√^&ﬂ<â⁄nELˆ)F&YùôÑ}ﬁ9>	˚|«(%Óó~áX%ÏSÄX¬>»e=VBØœä√Äh†KF-L…ø?È˚6,˜0%Dì s˝ w)z©à A7∏ÁX*ÎpI*∫õº™≥ø•Wç;d ˇ)Ê5‡J5ú∞Ò±¥s≥¨»AY>’ëów†‹d¨€tJ≈WôŸd,ipÎ´¿áú¶#Ô]	Ü R(ÇC£s4¬å^òª§˜EÌagDª¬Eœòà“[Æøâ‰¸îIpw™ÏxfoáµôíO‹,Ô¨ß „˜√¨<®4÷pÖ∑¿ÆõôÜìA»h¿}˘1˙Ú%ËO•»5Ç$E .Ôîhp∑Z{[a,Å#«äÊ“çZí}8f¶ÛÊÓf}(óÑ·Ïîré2“˚çÀ◊%â"j£METº&m⁄#rxıkL_™wag˙lÚ3ë„=EˇÕ*íIâáR|fÄDükB#)èœë$>PI‚c8Oy O1\å„åZ]“<¶ˆ&–œ”’IÊ«Xbü
+¢ï9©jí“›4{∂ 6)s‹*˜]oZÖxãúÂ‚£Ce9ÁªéØsæ´@câá»⁄eıê”òg§Fu@ÎÒw>[Æ∫x74gˆ)[qá^c∆√Iîﬁ»Ñ•A¶# ºã){K…ﬂgU√èáõPh≤!∑±~@Kuµ∏ÔÔ⁄W]dÒEã/Î.«ù≠U”ÀßipNÌ—•Ó˘“Bkóê*»îx)}IåY?tPFx˚ÃPc-Ã‘ü†©ë›ÉÍÖÉ‡4bu◊¥W“°=0õº¥Ô9Shí5˝«Q“¡üw√,√ük±.œ'G¨»ZzıÜF"z>Óz=`_ﬂá,û€∆„∂’ﬁ¥çv€¨mìÖI•ã…0vò`MØbıù"±⁄zÀÃñWœâiø’oÄ-7º:Yº˝äk⁄_Ωv◊˚X5-¿vs0¥‹Î¯ëa»9~pÁÇÆ„…5í'ç–¬Vï”3,√"¨ûTIä(è"ÕC) ¢%™æ¡ù<‚{˛∆3Õ|™•9W≤ür[´¡Ë1≤Ñ—6>≠äO]t◊[Wú“◊NåP⁄®™%m”∞´òg¿≤ˆ9…∂T#m±Q¢]µ*é±iq(O+ë’∏A˜-Ì`“râòWí  %ö*¯MÃb]ä_Nπ4«…=Êñ£ñ{üEµå6ÖÎf∂m√BfxÖ…‡ä∑éœˆZ—Ú:ì…µí¡ï◊≥-‹ie´mV‰p%j!‰ÆsYˇvÿE√‹ÙÁ´µ‚±öîm«Bõ©5nZ"'£AµKπ¸{⁄ÕÂ¿¯oqˆ˙œàzÉ ®éä®ÊÅ‚§Ø˝√≈Z_ˆUÚ¬F€5@4‰
+Oä∂oô/ÙÅä`)≥4{˜ù¡∂ó¢∂hm–}ƒg∞xWÂë
+kò⁄ÀxÓ~»¬Oolœdù¥ïLá¥Ìê ∫ ”Îe≈uU∫ÑuRè—=|zçÖ`['È"®ÿ_a2ôUQî`ø…iú’liO¶y“x]xÈé:á‚‹ªâ,±VLòÀ:Y} ‹øŒVc·˛bÆõø¡e)›”≠Çó*
+≈Ó˛ˆÊŒŸ‹ﬁ&üÌ˛§}®¢6m2ã¡Afò±û7HÉy7˚6÷ª«Tç`÷Ç¯¡≈9Ò¶ıG5Û|·Ê	~œí˘s¯:ö>ØûÈ—k–R¢¨€∆˘óùå>gy,(wçÜ∑ñ
+P∑Ie2Ω√∆äÿ›Áº|#µ‡&4Ôp‰rﬁ˙˜¶;°FiyOÁnÙY	úhÀÅÃ©Ñ¥œV÷A9yssA%ãÀÔ~˘ÔÀﬁΩâ‹Ÿã⁄kπßDågbaç°âÑÂ:—ø¸·‰’0úôéSHÓÄr÷Ì≈Êíù¡¡‚∏Ô~Ó˘å^úÊYA‘˝ˆó£¿ßGUÍªj–:ÕüG:ga0Ø‹-–\Ö∏m†3Á#qÂı–_\π=∂ÍØ‘eÀ„5m’ﬂØ\m•Wo(Mh¢Èﬂ¶4û<c˛>¬œ f…qÛi;^x†¶∞ŒØr‹Ÿ‘¯‹JÀﬂÁM©ÙcfÒ4ï‰@t˙∞-ÏŸ®nƒ¿PhÕh≠t)àÉ„0.∑ ô!JZåÌ0∏˚ã¥πÇ◊Ÿ∞s˙Gõkøﬁ ?€|˙≥Õ"ÔØ^ŒUmKÆ_éßà≠H;kæ+à}'n$«ÖÒµ‡?Æ–Æ°£ôcÕs˘™y	[n`»9pJÚèøgrÊ%ø√U∑∑ø˚V‹˛≥zÿ9‹ˆ˝,:+Z	~’j≥,∆Ôl%~œÀ∞L◊©p˙îû"3Øsﬂ*Ø|ˆ∞UÓ%îÃi”±ΩY≤¶Ô{ÈX∏gÓg‘ËWE„Œ◊>?∏ç’ÔEı‰`’ÿ .®Ç‹ÔÂÌëµÏÛB
+‘≥Q!^äÂ©çú∆@„–ÓcµYDyÃ∑•¬£yIøÖìh‘g=âjÅ/(3±˙K\Ëmõﬁ©Vü†](æù∆ê£˙D˛Iã√cHêr(‚Õl.Êäö5´\hø˘f±Ä˘'c∫Aÿ©’6òr≥*t#éO-˜Q£që=Q‡|6PIhö"êÀâœÏÍ+‚LhN_π¸kâ#
+ÔB“;tÀ‡F:aœ≤|{_«˜œ;(åO;É'¸"x˛]ÖöûE$ÅÔ,¯)à£ÏÍçÔ∞*„ñ≈ÚÖ%]<B/ÎI8ùáeó¢Îıèß√„dûÏF#¯fÅ'´üÔÑÒ“ˆ÷óVg‡∂%9D3≈¬.c8’Ö_ó<∆€Vπvkk¿¸„:Q.åMNA©Îî•g⁄IÑ'¬ÃçL‰«Ω¶#ø;ˆ»‰OwKKÆ¥Ôvs¨œ$ÉWJ™}Iº÷Y ≠¶ïæÕä|GÇ˛Ô·&Ë˝€¬é„’«Y∂QJDÒ˜QwÏ 5 ®0[Û˝ÿ≤x€w∞
+√ú\“+Î[VIVô±º ¿ÄtÍX=≠ÁÍsb^∏ﬂJÖXCåÖG.ÛJ	Ω
+…´pSqÛÂó`Àdÿ∑!∏∑•Vt?7˚Œ¿e◊s_Û√(n2e_äº¸:V]K¸OÊ€Y^≤Í‰éÌ·î¢¨
+‹‰ËπõàmëE¿P£4Pf'i}Ï™‡°P=ó[)(d9õ˘/äó∫Ω›9ö…M™¡'?8´çY˚éù’z$-ˆÉ«˙f=÷ÖûΩY|◊≥x¨Û`+#ÛEëf|∆[;Í˜‹Mù«ä‰1u˛ﬁ∞£:Å3<’y¢èAôæ
+oÔ£å¬∞˛<°¬r$ùß°;ù…Ü¡[Û‹˝≤◊—Òé]‹?8∂Ài˝Écõ&ﬁÍ˜Ï÷÷3çÓVPÈú[Òı9˝‰¶@Ìï?xºo‹„-æ?éÓ∑\êﬂ˘j¸¡ÎÌx‚;1µ˝‡˚ÊÁF¯G‡ˇ66g·^∂6n·›7Ó7NMºˇ¯>Ô—~MÊ8É´õæÊ˝pexÎ‹bÌM∫≥+H¥øónÌ\ÿ≥ŸOw?˝ÈOü‹◊˙ñx'.ÏYNYœ\Ÿ7Ê ﬁÏM¶¿¶ÿ>l}º3?ˆª›
+Ôã?€vF‰çXåË.ÍÎ‡MàÙl,fûr ¯˚(9E<^_äˆÏTË∞´R¿Y›ûËg.î
+ÿám„÷±œ»&©;	&”	Ÿ?∏˙≈·&9|:s)”‹R•ê)ºpöç√Q?EdÛ·8I±T≠9Áyyﬂ]i”r—ìb$mê[˙6dÄOnTIˆq’ÿj)X1≤»Ve†#.AB£l1Gß∑Ì'&lüœ'ÎµäÎ* \1˛ËÜÜôß¬„…VÈ7h“ﬂê]ƒK|
+4q◊‘aE≠_˛Ÿ‹:Í<&ã§ªπ≥yÿπ˙98º˙E∑Ωwƒjm˝oˇ3ÈÏâ{€G¯’{®Ω“ÄÎóÍë3œ∆˝¿ßê9ÉgVsgqé‡°ñWªVLçlpqyı˚é´…∏˚∑Gù§.ÿ©˜4∞fØ˝¨6^Û¥”>‹<‹z˙3Ú¯Ÿ,√˝Ωj°6£ï(‡
+Db
+w3{ƒM¢v4q≈‘(!7Ú¶¶/∆ﬂLq‰çi£«ô8¡…Ì≤¡“—~Ù√F4™©c≈|,[ïÕïÍwç5¬wˆsòKuó`ùV*pT¨\˚qœ1«^Ï	eh¡qñƒSU†€)KÁì<¬ùPQ
+0ûÒ{ŸA9ﬁêú(Z∫Íı⁄ªq≈ô (H< hë€ë¥
+>Ì∂ÈQ@∞–ÈüNÉXrÿß'‹(Ï8f(kZQà™å}pÙ˚ D…h'ﬂ¸ÑºÏ&”¨!Übîﬁ £ÿ·~Ÿ‹'Ã
+˝“˘R†i6{ ¿n#ÃÚ’¶Öd⁄kß⁄.Äı¢ëSuëΩjù’,≥YŒi,†$z‡πrH};H£ü∞òßs^[Å◊ö69ÛÓ∏Ëc•ât√^Ja≥RFl &J∫ÖŸUN˚C°~”“·¢hµ#Zg∂jm¶ªnA0èúnœ„Î∞¸v:◊ƒ«Í∫∫Ô‡úñ’Íö5{eÑ≥x}!ìŒµÂ™QŒfŸ^?◊0ˇÓ∫ Ì	‡\ŒÍ?éà”NrÄÙ–åd.,N´^x{jªΩ”>jì≠Õ£ˆì˝√üë≠˝Ω«ù√›ÕÍÚìpo%ƒÌŸÈ»N≠Yd')2È%XÕUÊƒz]∆òWÜØÍ©ú|C¬Ü3Dê„›— TwD∆'÷^±á¥‰‰ìº˘f:tƒÀ¢˙⁄YßÍS,|~Üˇ„qzıõI¯%æ¥ëFC÷ÿWo® îû§…Ë‘Íî((V{X≥∂ìj0ÙŸá˜èSó[`î∑%íc`KΩAHãÆÀ*Y.ü¿m!¥?¬ëû·%∏7Ö·Éxãﬂ0÷1“ô gà≈r∆(¢V0<òâ>k∆•CŒ¸ñ·¯[•*E‰S Ë¶<$ºV•}E÷<|ãÛ√Å€Ë@7G0Î(‘πÀ…≈ŒPF!ˇ1ZD#YÓNØ”SnÔ®Jù"kòãN ìùûáWoX\˜Ñ˚Æ¨áÌ∆f∑€y≤bÍÓ˛ßÌôRÍQ≤Tˇ·,˝√≤C|¶Ã≠èm›§˘TôﬂwÎ√Ót"A	ã≥ˇÆcBòÑALy‹[Y6?no¡∂Gˆˆü}⁄ﬁ|¸Èov⁄òn¢Óg•íÜz’g¸æ™Ê[É$ "*‚åÑ°G™Á},ÎWÃΩŒ˚˜Ni÷f®J ¨•B≥#ü∏”jìQﬁ“Ç¶=L¡Èqb¢–/%ÁÌ´7'p4Ñ%Aò◊ø|ã¿ÀíêÀ¢é∫º‡>ÔwµΩ¢Æ1d≠™„9:\ª ¡c÷ΩfJcAzπ è…^Çë|[·éÄ°‚†!C∏î2·-0Íèö$»@”ñPj£ãcO“S8\O”`8QÑÅ‰÷€qê"F¸	(¶x_ƒå
+/›Ñ0EKñ¢môlÔÉP\vkÛpª"⁄∑´‹ƒÔ•P%Oœ≈uS∞ròpVFrˆ[VÆî^ü†•	Y+<˜w g“Ÿ‡Öï0.•-îœÜ˝çqcù¯s#çØ∏h∂b–Q_A*’E5w•íôe∂5*≥°¨Ÿ\¬å•Y¥œ5ÂÑõ91‹[ç‰KxÛ€IÖ∫?Z†$MN"¢—I‚"øÀ&@’Œ^„|”ø”‰d«„ØF°Qaçåè1ˇú-ø„J\ªRZ˘Íå†”0—ò	ﬁ\”v≠
+ÑÆ™'’™€Èyﬂ|&i$Açæ‚πŸ_Y≠;œS˛Gn(πΩÂ»n◊åÓJz˚¨…ÌÖî∏,≤OFÒ•¿ª)äëtipıH? ∆qpM…!éØG“ı£ÙA-ùƒ5€vHÈPË^ÍF—·“…0π àœ7˘Õ_|ÛÁ‰Î_}Û_ˇ¸˜´o˛ÚÎ7‰õI/¸óØˇæ‡üp€ø¯ÊØæ˘k¯⁄ Ìünµwv⁄{[m_?Ωiﬁo_K)q	¥ÚW«Ú>≥Ù¢ú{ØZÜB–@ñi!zùi_£Ë†oΩeíîîV™>>–ØAãë%o¯Wªæˇ°y£#«(›ﬂ¯QOyW√«Ö_† W¿nû'‡ÖÃ$†™d?qr˛QÕ^è«Ωõê=uiM¬G—)»ñ˝SwxØπ„(Ö‚Ñ–
+ORt*V’Í∏E9qòÒtG –ÀŒ^ümßJºÂåb4Ë^ΩÈMSäO¡2|ÄˆªW¸'ÿ™†eúó®‰åÎ˙G0lZ…ZbDgØÓ„≤éıúZl≤‡fVÉ≤¨5œiU¥¡ºs‡©T˚ÎÄæ–ø¸ù≥RäËêYè@VÁïûQﬂÇì	=·jbEÒ’#r¬å≥H™8È‰‘&…zi««A⁄‡k—èfpçπÍ$;}ÚÄÎe;‹⁄:¸∂Qæ´•„√ãæÏç~Ω‚—”Ü|¨‚@‰ø’x84˚’XKé<CßÇ\ë–ÆEıÌWˇÍ∑§ãÒ?‰#≤9Eàßw÷∑rÕ9ß´/À◊Gi¯˝ŒöT¬ÌÈ”{˘~Œ"/ª-∫í˙≈)[v==ˇåWà}ú§‹4Îd{sq8:ùπK7ø † ƒsvºw€VÔ‹˚9Ôﬂ~ıoI∂0Jí⁄I3ÿ√ÌÉNıΩ[pPl>"Õr∞ﬂŸ;ÍB≥;˚O∫‰cÚxˇp◊qJxyû≥˙rIztìƒß Wñ.Ω^"πå¸0é÷∂íx:ƒ˙©Ø—f<:EpòÚÏ.⁄UÙQÓ†! L§Ñ©/ÂÀÏ?tW"îØjÍƒ‚J¨≤\©@h3Èëı°…V™dsÒFã|èd√YÕ;°¸){øDÜ«˙#≠”Iëç†¨«Éû€ËÒ„6ﬂ_¨ÃíM_—ñÖ√(◊Ì≈∏óº’ﬁ7'†ãOa¸…≠ˇ˝)u=	Æ~Ö˛ºi”H„åó$«≥\FŒ¶óïŸ˝¢ß˙hmG≤-ƒÒ∏2óg∆º®¨–ƒeú˝fÌ·£ Ω˙ı0$áç√˝gw»6È6∫Ìü<;Ï]˝¢À¢xØîÁ.œ«sL8Ÿ§ªµﬁ,H∞3é ®#ªN≥8f¶dôM7VﬁOY]”»ä[[rùÍØyê}N®âs¶Á◊y*àOQ&Ì«Mˇ&•—;ﬁvíZÔ¡$µåIZ/ú§ıäìt˜F'©ı}NR„}ÿJ±óx®ké‰OE$EonvﬂÎjº{®!6ë®˛Ìò˛KÈ‹‹]Ω…ππ˛Œπ&N¿Õ·T]ÎÃ16aaà(>Â@‚=¿õ@ﬂºƒJìWŸÉãeˇ$hπBèÉ$£1C≈öΩÊíˇ“éq¢∏$"¸Ôy≥È˙rüô“E5<py}=Ωi∂°ΩjyI\NQ*.H,Áq>lS ˝É•ˇ®ÄrS+èóÁ±O1.ï˚∑B¶cÂ·6g›Ûı¡ô~¥¢®;Z‹4øfâôïu-æ⁄È›J4ﬁºà<o§óªß÷∑Y¥TÒ µX‰41£ÎˆË1ˇ,°ÇzHµM°°Ó$ßß®†‡Âòw:ªzÁ¶4H⁄OE25Ù—˜)áÕò≈18ÖørWDÅÊËq
+‹*≤„+õé⁄Ù´ﬁÀÕaÙ\öÉ–áõ„‘Rã5i—x´◊å∆üÕi3e99I´)Ïì>FH∆∑9—sm÷≠Æ8®Á∞*eEçP¨D6·1P¿âë&f‘8-Ï*Ù·h”E9√◊„yı_WDcç≤É$C4÷◊c÷$:è ¡X£l/<’ª_¸XN¶È®y	iHcLa ó∫lÁé÷‘J®B+ZH—álú&àÀb”¬q¡E”Ã®â‰‹°J‚¸N-®‘ZØ ÿ…or‘.âj¡k«Qü.ﬁ{ÊæCû&bh®g≤¬+ Ê9¨rÙÀnÅ%ı˝Z˘˛E˙¸C]<…åé'‡_©_%…îfŸ#¨¡%˘›?˚;vÇ«¿:ÖØ»6¸Y◊Ê&…NÇ',^ÓNPä™#É(Üv´LùB4'yì·ÜΩx©J“≈ÆoX4eaUﬁàOs’«µOöKï–éú€Fy÷h§m°¶Cq5B$´l)æb%C„ﬁpyç∫æÛodÏ˘ô”QoRq äêô ÖΩ≠:ü)±¯?Zdª”›ÍÏtˆ6F…gõá{ùΩ'dª}¥ŸŸÈVÒÑÓ√Jë<+k∂@ÃR‰π˜W"<†…8£x∑˜SÄì`òß;∆†ˇk-:˘€yMôòËïÌ¢LÎöyF?óWÃË3ï%)iÕÌGSﬂø˝Í´ø+â%≥)G∫õ¥ã∫ùNeG≠»Uhøáp ¢Wfë¸”´7iÇ9>ΩÇ2†EÄÄ≈yÒ¢Àw‹'l©®=F"s<ôíî.b∂Ü∫ÜOítW≤ËtPh&ä√}¬Ç≥ „ÌaF4fc w”≠YÌeñ~—}v'‘µ7
+–É≥“\
+Œh¢ï∂kVã+®¨Í§<Ä['rceK«6	DæÅ3>ﬂ±ã‚ıãæãH^§—Á‹QgÎvP´¿R‘pÇI˘d∂p÷ÇZWrÅ¿ƒe|€ñÅ¡V+´≈"æÎîEäãOgtB#í—Ìsæ£Àz=X-ÈÛı%˚“^£ºçÆgÖˇ∞ÓSúG*πcX1øXD,FS(åóJu¯‘åxÄS —¨ºäï|≈øøb≠d-&›%ﬁ_[m⁄Ã≤Èœ√…$B∆<kÛ`Ó·F?√¬nÖÆù*ÎªÈ∏ÄÚ>àdˇ	‡J&ùI&^ﬁ O7uv:G/©À"é*I¬F@’ıBÉÄ—öÖ "Éhb%∆ƒ=U;@b-+⁄W’Ó*’ïÔ2[lÂÚÉ‚πÀz¸Yç4›1ºO–Tò¡JG[bü=∫7hÒ¨âôk.ê´_†$ëF=*˘íá
+í8«¶O‘9]Ë#rô“‘ÉΩ(ö•ÑEñ©äqˆ™3$)Ç∂‹˙£Ê‚£÷‚”Ê\ü˘<†‹€Wo‚ËÙ∞“\_\j-∂ñZ´ÙêÅ•r∫r˘N1BxÒ9R˝TP0®-9ﬁØ4·…P$‰‘2¨∫e®h∏d[‰(ŒÇ(∂÷îZÿ˛ëÆ[%>Çı€'¡¥úÜÔl’ÊÊLä·ïÙ<¿h41‡˚OßQˆ√b%ÀA–üF4Ñ3ùFp ¸#]´
+!⁄å†ä?	‚1BH}ks´›}w\ñÒRälG∆·d˜•Êbìr’µÔf°2|ˆU≠8∏≠3Ê5ƒÀóË&¡|cÑÃ	”k/‘k`„„ >8hìÕ8Nx§LÜ•,|K˚üƒ∑ùHY8·òÍêtΩ§…$‰»√ ⁄ªkÿH|=mGã‰πì¬ælÅl ◊êé·A‘Ôcpøôs2É~¡fò§>0ú∑I¶î=¥s‚ä≠@ìÅn⁄ZÜÛ|™≥rq2òµçÌ0EWø∆¿v>œ◊i•è"¯v6E|´¢Á·◊‘ø≥Á‰˛‰8ÈüWü1‹Ö?ŒbΩ0fﬂ–∑ÜædTZ8{‰èßßSjèÜë,-wC¿√óñ©¿<˚”>uæ0Èr≠=|¥øW‹z—¸|_$~îL&p¨>I“DÇ´ø%·Sá†¨_á‘Õ’E†6;. µJô]∂öÅcı‡=îAcÿhﬂp4£L~-r/-.≠!πWÆKÓ\¬˚ÍüëOØ~qÿy‹iﬁ ’oî∂;”QHÚ…txı˛Û„4˘9û¢qò]ã∂-Œ5ﬁÂRﬁk?{|}™¬o~∆?‚*+⁄*]6Ïï7∂∂qr:Â5%(ŒÆÑ›§∞÷añÒØZÜÈÅÚíIù£ŸlÇVSﬁ#ºN√·—Üewª rû« !ÃUDïg}`¯≈Ãkˆ˚á€V	ñM5ÎªPsp⁄<–H@c~°ÁwWÁ	r’.˙≠Éﬂﬁ§˜Z√ÕIR•ŸbπB≈AbÚäËj–9∞9S0ñÎJ Å‰ln&S«ë∞m◊Üq'8ã√Å€ZÑ'{†·(tQlV…j«C¨‰Ô¥±µÒ˙öáCﬂ?JÉl–“ıéu≈zÊ
+£˜©ê^√µ˚ÌpØ„Ì£∞»bµ âÆ¬ê8∆)Œæìø∫ë∫‹–XJØÃÍ Â5sı◊pˆ5haÄÏÍˇIë[¬ó8âR•6@?Ô1+Êh≤TGπ ⁄Ë]8=j]Ï2G7s˝àø»⁄4§pÍ—âå¡Ë!rÇÎaÍBù≥J10ÇWEÀQ#O¯b&∆0›(o Æ∞ÎD˝êô†ø8ZYM–8 -$bæ=ZëÙ¢´7¥Ç>ßÈ’,î¡Ô
+ /B™±ÆS˜\í&Ω^0Ghó ¯	˚Yı¬39^_å´lFQ+0N˝Ë7â•ßÈ¡wº{zûÙiB<(`8v÷)·7v€È
+
+Ä·uñß˛˙7_ˇßØˇO
+dg‡⁄’È˜ﬂ~˝+ºAB€}˝ﬂ·ÎØ)∏|E¨ªøÇ;†óu® ¡»µ%Zï‚¥G	Hg±g8ﬂ¸ão˛Ç|˝øCß~C†≥øÅ?ˇ˘◊øE‰æø"–Òˇ˛ıØø˛Õ7ˇú|ÛÁﬂ¸5˘˙Ôø˛èﬂ¸9<¯-˝√±Cﬂ¸Ω˙¿8≈Ü°˛KºÚıﬂ+ê~_•?Më4¢_¡ã˛ÚÎÄ˚°ø˙˙øaõˇ¸Ò_=¯Åˇ DÑÆˇ_â/#–’ˇÚÕü„ygúI3Ì1oaíe)m¯ÿE•*£y°õu˙kï‹Tµí"4g5ç®Ωiö%iÉ∆A[»0’Îã˙jöê‚Ï∞ÍÙ_á=ê◊4‚:Œ™ôi-é¢ºËâù·˚NilÁÚÒ‡ºÍƒÔä≥k&ÚW/‰Í“3Ø£j/òª˜¡Â,.íF£Åÿﬂœv⁄dmÉln∫	|fõ!Äovü>⁄G¯o∏ÈÉì©¿πi˜8	“˛ßQ¯
+ñf9±¥§ÁyÌ˜y‹íèÂ◊‰ôf!÷ÙQ‡ÇÈyXØÌ?Î÷hT>¶0J˙Ï·ˆ∑˙d]¶Å`˙Gßª/Ú>2X¨a}iû‹ôS€ÄÄf-&£≠>UØhm√Ü_ZRF∞˜z—ü≤Gˇ8ˇÆ=à…ß`Iµœ®?„È/úÜ¸ \u•u∏oñºr˝eôÛﬁnkˆXﬁÀæFqî±∞ô∫⁄6	a_ÙÉN|>3,"äíûØïOÚ^Û+˘ïˆdùßáT•m‰M*}/É´ˆrv∑˙rvÂö/‘™ˆrv∑˙rv•‚ÀÂ€ˇtd—fØ\áÕø>¢9˙"Ÿ&ñ»d˝˙'œ6ª≤πµ’Ÿ∆*ﬂÛ∏Iyl>¬hT÷º£ÂŒo”n/(ÌÆ£=Ÿ«º=Ÿ‡‰Ñì]€zò$I^ØÁo˝1°€6Y‘¡˛ç<ı÷úúõ⁄“pÊº˚ì”
+oSˆ1ﬂl/ìoÎÇtÏ' bu;GÌ.ã(œX@9KˆƒR$õß_zprM*Ì•LêºúSóKìL÷√pú§Ë@]…0e7¢ó9€ »î2∆Êû#üz.ÏéÚêà˙§óûè'…úÖ˝d¯ÏYgª>7/o»(,∞s„`rYw∑ÉicuÂÜ £AøJúïoà?Ú_Â7Ù»V¶kC˝"Ó∏dº∏«dÕSNònpNŒüÇ2£Bïl?ÊKΩü¡Ë\4etçp^{HÏÛ*cOÊU∆7ÿU ñ.i'µ‰[€¥&ïæu][<n¥V–#’4≤^™ÊP—F$≈å÷
+ç~œˇh{eÛÒÚùò„„O8®R`≈•æå~Api$4≠áπ¿eÿUÚÂ«’YE⁄A3Ì)Xgú¬™z9M„˙á«¡¶?7°\ŒΩúw>÷çæÑßj=ÏMÕ}À/Í∑—XnÿÃoñ t.oU√Eß·IÇ¥ Ñ&…Y+bYœµEﬁñÕpò|2◊DÅ∏¢§ûË&Ó°iMªˇ(H∑ê≥-Î÷¨´∞¶T6”Mò∂?ƒñ\uõ(3˚ŸòÕL»˜7<g´Ñéf„Û•œAgˇ|˛KOè¯Ëˇ-¨ØŒΩ∞T»É(N(Hâ¥:(µ(ô0˜-£ﬂR∫˝⁄Ü‚]-bÒÓí5hÍÛké°+ò¢Ω'î0LÕBõ·GdxıÜ·≤(i±˛ç°ç¶Ã¸j’
+„¿39˜Tï;∆L.ÓÅÀ8¸H%sïÒ-√û=$´ rECfæEíÈ°kô¡”–ıç+¢QVØF áü>kì';˚è6w⁄Æ*[∂°OûZÛ+ìÂæ2+˘˙"3=ïˆÀ‘l≥Ñón∏)…ÇhYï˚(olÅ6®ºé¢AÇÈk\ºè”´7∞Ray÷ÏÂ59Qª?I√Qˇ¡≈8H≥qúì˙‰’)<€tL≥’aŒFZíˇtM‡mèÛ÷gÍﬂì48√¯~WÔNKzwJ·ﬁ™ÙÔâ£≈ƒá˝A”
+’E.´A…^∆@e›&g9M„Æ˘O0mπøgM?¬N(OÙ+´ „‡üœóZ´8∞·q£iŒ”`àÿÌ}¨õ º∞ŒKW(‹I53OT¡!+á©UÃzﬁj1÷Qmÿv≥–Cô x∞b‡”«+ÔT*Ddï¸Â3˚Œx…ÁÀK‚Ånœ/Ø„ˇ/-,œQ>_¡n»ajòTÕ¶ñ{JˇƒtaÉıY“ÖT‹ ∞˙•Éó∫vü7[K?‚Œ'+¯W∫§ÙG:x∂®G	VîqòàÉ.g†Ã·M	…º≤)ëœ·äÜ©\!∆`÷â[π;ﬂlÆŒ∑ZÔxÊ§·†ÚÃ1o|˘‘)ië≥Õ^G⁄2vQ<K£0æ¡)î€êñ;˘&`•ÚJæ[iWóÊ[K+Û≠Ê;ûE›ƒ4Î&lñÃ$'“ÚÃ3â6fî≠eœnl[b'∂ñÙtñú£øé⁄\õoÆØŒ7[w˘îﬁLÍÜQ˘`÷ΩY6£Ç^≥oŒ]ô›ùañ-ÿ≠dà¶'zß S\4ÁÊ ±¿ZKùKq¿¨<DáiEpu‚≥pßyv•∞.3c`V€™*´xÉxJ¬,(Y)élÅaq‘≥&†÷ë‡4 ≤`4a®Ô°Q=ıû2Ÿ‹<¡4ä7i@3ÃåF–û¡&i˙1f¯á·Ñ(ÿSztŒ ™≥©é≈—]"¨KXa~¯ÊhÑ‘ƒf◊ºﬂ¿ô–◊ßgπÛ≥‹“&CÎO©H-í∆Óx+¨¢—ƒÓ°≈ÕÄÑá¬z°·«STØT‰l—à9-
+ÜIoÌ°kcVó÷ÂÆé∆qxı§Iƒ„Y3ò<2c}Èëb6Ø8B]^Ûl¨vª¢tÆeDöL∆$lÓ5.ÙÎìq,1F~bˆfçÄ˛0ƒ…‡Af˛G52q!ÛoÈÉH˙‡Bz
+,m˝>®¢¿|ÅÒ<•⁄bª"ˆEà÷ Ö—=®-ìe€M=Ö=å8=˘◊ÅØ¡öyP˚£ìÊ…Í…]≥;†ÚßõØ#ÉÛìzÅ^ª∏X–Æ˙‡‚nA÷VÓ¨¨€O∆†≤w0ƒ/
+n∞Ò3Á ﬁ∑^%I<â∆VC=”ÜÆ⁄∆oÒ…M’[Iú§§ˆGÕfsΩuG3hÀª)ÎÇõ(_ıﬂqg∫ZjÕµÒkÁ}ÇÇxœíÁûûË—……âÛÜq–«Ìåm¥úm8B’òÖÅm .≈¥ııì‡§Wõ')Ô5à÷É6Õaµu±ò©WÆ∆[xpŒ<…ˇ{q	tNŸÇi≠:†ÛÕÕ_GìÙ|ûD¿|_{°•ÓoÅlÌ∏Nò}Ô%⁄o^–F|`ÙHÉ>HYjM|Nü'?‚ﬁI&Tæ0\÷û–W
+Îiiı∏øÓ#«9[·˙â∞‹’sGË≥çsÊ»îW’O
+£˛E5OﬁU+˝ÌÄoF$≥ z_Úˇöf3∑˚à§tMŒØ-øΩx·	I˜à2˙à¥GgQöåXpMì˙»˙§ywŒË`ô§Q±VØF¬’%CuB?ô)ÈZ«:›}“—™©uNè_-fJ≠ÛÆµ±™yô5∏:úK—qÍõ∂∏hÕÏYTBXÿw;ò©ÓÃ€Ö˙]òG¥O¬ﬁ¿zÌ
+µh¶káˇ„\·√≈ö–˚Gﬂ'AñD1a 7A‹‹œÊßnñ˛%Ù›˘C†ÓA2Õ2ö›ûë˙Q˜¿‰5◊¢∞j_ˆíxiDùí|∫¯≤à∑ØﬁÙ·$#GitıÊFñ±z¯˘©ºæZB„ÕNﬁÔÃ:·ñG*„“î∆++o—ú«Qn'Øl2ãHÑE±aµëÉÌ«d7e”0V6æŸ3oñ%Î·pòAÜ±·ÛÄ°=Üa¿Öh4ûNåG1ºÚAm/ò¢µ® ƒ¢’L…ŸYÌá›ZV„«ô≠D«∫Í¨´’F‚Å+Œ ^íhÎf$}y—˜2sO%pZåôÙ◊û¿—C<3®E<VôG-ZΩN„:£â9≠¨Ï¸˚>πñ,keüï°ÙêWOQ^jU==æ1¿Âò9ˇã>Ë(ﬁd∆8
+zxêMó∫¢œî„±òÁº√·ì†úÛ…’õ0haÎ1˝2q8QË¨ßú(”`d»å"CcòipögË‚¬?hÿ˛ÅÅ,Û\nyﬂa…˜ƒ˝Í˙‹ãã˘3sè7ÛI~„%K!)åíU∆u˚`Ùb…SÊP˚„R—≤ñ{¬n+K¨	5£V·=îàyŒé‰3v t—:Î¶%¿≥_ “Î	‡X—GàFæ.CßÈDkeöDtÅÛk¡GÃ¢eW!©¡¡ÈK/5Ó£˜J…åR≈15ç7Ô›≈K∑§”Ù u˘%¶/Ë.`Ù∏>!5”í@£∆ËEÑ îjî
+Q≠f4Í˙º%ÀË,”å6&ø|‘Ÿú_t®ˆqkaÂGt0çÊBÎG5/≈+9◊Œ¯“Ú∂A,Sê{ﬂ[´nÔ{±g—c‡jÆ—pëöùß˝©%ŒÌµ?£ôrÌü¥èx]ó¶ÀÂ‹µ3}ézÁèh∞z˝ÇÊWd£<”Ç¶&¸ô»∞∏‘RÍr¬–6ÈüZ*ùlõ˛ˆ¸≈C6µ<ÛL˚1c,µhS Ç∫ùGö,iëa"ﬂ[˜4 ´Íà¸$D&bxÏou⁄‰<Yv9∑ßÔËØIÂÕ¢ñA1Oûø–ÏË˘Ã^oa‰—s´⁄hêg◊p¬Çò§\ƒ?rÇD'Ëœõ6äÔÒÓb>qyJG~ÿèÕ‰Bkü£¿øßÅgÜ§¿€±&ÖÚÉ>ÛzÉ4ZKÛ^ xnUo4∞xTFËÆ¸÷hyt¡qË∆ß¿˚4Õz?S6-[áù£Œ?y÷6≈Âºÿo*‡`·Œ|l√ÒägáO0SÕ∏SºB±ºËï+Ö/"ºhì6˘ì¶Ë©>§∫täÌ.≠<ƒ•U`•øOWQA Kït;/ªÇñ5CU¡ø◊m‹úu¶î¢¸∫]5¢í’G®)ò°aTŸ„√,N√À2ãçù[-\V>˙”'ªIázFt6H^=Ü#â2.ˇ¢•S∑±öwL˜ΩøÉi¸˛”p∑‹B~ä‹ûÒdı™‡»‚˝¿Y{ˆv˙ßˆÓZMøóïÕ°∂„ê?£^*Œ‚ñ•·	h≠ı°#ÒˆûÑıI‹ï%§%íÃùdRÿ'!öÍÊÏ=ÏV÷5<61db·$MÜ4QºNÍîñå◊Få—F†5c`¶:˝ÖIÚóÔ,_Ã)O£!thnn!Õ ôTMÔ¢”!ì:˘”cœ√ÖÓgåˆÙ9˝ı;…+˘˙h‘ãß∞sÍl“Ù_©ñoÒ!ıMG†Õ„|M”ôöæÁÍ2£+=»’5†ÁÇN“)Vz)'*;rµñú˜âÆV'ËZÁÿÕósoìe©ÊW≤îÀZ%¨‘ïÎJ~õQs„1i¨T‚Ãg»H]Rœ)ºLÕo+0∫»Ω*∏T'◊ó∫ı
+c„ç ˘57n«rï‹‹ SlÄÒòM‚iÊ `3"√úÜ!ù-˛ò˛îW¿Ê´Ó Ö±ä£Ë∑M¨U7⁄√vW7?(¥ø)¨ÓCPˇ°°AH>"è#¸_•hˆ8Hù∫*gÈu™Ë,ÔÖ¡∆îM¯Ïx„›W®FŸ\l¶Rzü”Z!˚aŸ4X`Ê≈'M©pì@ˆ”µ-F¡ît∂π∞H_'gœ1c–Uå√å ◊≤ÒõìΩv‡„±«)≥ØñßW:≥asßêhC'>4◊õfr/ÒØV-⁄Ä$ó¿{çueÂ¡jì£`’&I}‚›N÷Îõö&…≥JP=]iØçÅ?é»NÒìüv∂ûÌlv€§—p%¶‚ÁBì„DP›©'ñNÀãÖ€df,˛mGöÚ¥”=⁄?D5ìlÌÔÏ¥è∞4ﬁm∑ÌÈ°Æf¶–≤kÖﬁcÈê[πeZJg,Áâíõ/Æö@¸'µzkÀ÷)K4*ı∏πÎ(.ÌWˇˆ!òû≤$ô†≥rpÙòüÇï”çYπ€,ÏÇﬁÃè8–„å-»Õº§~°IË"°ÜpâAí b5úhhÒHﬂ—\˝)ÿ…•ªQ2=Û@óï1ãP7˘˝-EM.⁄YŸŒ>ºz√ÌJQf‡öπÕåµoö⁄=rìSÓ9Ä™fπ7∫˙Ë3|i˛~¶00ÇUı'4Rá)>Sà˜i:ü+™ˆÄpM]iQ0öP›îëÖÆ∑¿4IC◊ªä¬‡a©]£∫8∑áf{ÿ,ªöÚºDXí•{zNú¶’(w¡èRñ»:€∑ôõn‘[≥ÍÿHÆyQpn}œ!\ÙÂÂuÆ}Ëä[÷âÉ9£2¨Ë"+Ro ÕÚW´i;Ç⁄∆≠ø›S6tV‡Í¶íÛÌ}∂À[z8~Q…_âﬂŸ∞£+«≥\xO™ oÈ ™ﬁ`%`∂ä™œ◊Ñ∫0gA¡Ëj‡π9é≤¬ÏÜP.è&6qr∏qø1û∆˛Ìv_Vò¯ˆ´ˇk≤∑øb“ﬁ„˝√›65À“í≥õ”I‚!!˝ïøg£›ı+ŸÕF«ÎPÓwø¸I¥Îíi∆r∫ƒmº?Xô-¶∑ºÿN>üØÔÉ◊)NúΩ^}jÆ\_Ω°&
+~JÖõ˘ÿUZ®⁄”e7û∫∑ÿõ…?Doô6\ù◊, Ê/≠ºuxık»…Ovg≤≥ÉÒi¡J“@„Îü≥Y¯"äìa#9/Oji∂¯≈∞hcO®Á≤-+,˛òPiçz%∫”·0HœΩ∞ÜmPÛ[≥‡=&AT‡îr≈Óì˛∆÷û£L÷eÂhxÈR¥(o¯Ë≠¿ÅBcôûéã˘◊\3Û$Í˚≥ÁËqíΩÃïâæ˝◊˛jÊ™¯kQ9åßv;ü"_<êS∞E;(Ù‹0g¥*çkáòvﬁY1óÊgC:œW5ﬂπD/€˘BÒ7ËÀEÙaa„ÁB6NG*¿ˇÓóˇkÌí˛™EΩôü¢ÌÏÆ:_Pã≥íêÔpM@‚?¬ÊFL›ƒô¨4Zuá
+Qpf˛N%N0f9ı¬Îÿ¡ìıß`UîeÜüJ6º§ˆñvΩ?ç’ﬁ#„kÙ£¨á&a#*XØfF	tWa`K^>@g»ßS∆0ÍÕìQØS¬h„à1z˚ÂC¯_æÃÓ/∆ëˇ˝Ó≈à3ç}áäG(s¥UÊ]≥(¡8>§8-/qpç^Á4√±¸ıª\Ö™Dô*ÔÛÍIaÓí ßxBNÍGöŒX,∞†(ó	 CΩπ∏ÉÎ÷3˜œπ"è≥¶vá#W’!≈Ñ7*p-3›ü⁄í†q2˛«≈t∏W©:SÍ_µ1è‚SõÌªıÔ~˘Ô´⁄]÷¿Ω⁄Aê@BX≠$£Ó¥|+Tsù•<ò§nò◊ÿ«&≥}W<¿Tˆ”ö±„Çh˜.Ú·≤–O˘uÉá…ú%Qﬂ˛DÃáÉpZÙÕB¨±Ù!!gQ•ßõ·,†∆≥A ´'4ó8ÇwÆ8m`“≠iäßgYò¬¬ÓÃuBx#ù"⁄cú!kÁFéF.Új{,ZÔÈ4ä—·‹¶µy"‰áar9o=vıZ!NΩÉQ8E¿#8˙Fïû˝IºÜ©˘àt£”Q ™(êÓ˛ﬁ˛aª‚€{Xñ—Ö?"OŒaãÇ4¨Ùh˜<õ\˝zH°,∂;{õO™Ωs[wÇW øGa\È·ˆÎI4¢J∆È’õùáë3å9âÆﬁx€x¡ È-<˙npÜˆÏ ;ı4,z§ΩÖÎV±Ã…ùM£Íµˆ·a˚Ÿ!ÖùmÚÈ’vIé„Ë4ò$0∂Öö	ƒC}ÿ˘ßƒ)w˙–òΩîÏ∑Ï”~“ï˘I°icØûø–ùØkÿ_\$îv®]—ÕmuOC”ÇvuÏ0±óX˚Œü—B"Ÿ√¨ÑpôÚDvÒíı6s–Ô´o`¡Ÿsy˜:'ÿ<›∞0LY£'Ü6Oã˜bˆ~/àc8=”ËÙ≠è0Ω»Ü[®@2{∞dËOØíÙO∆r°hTú3BÁTíÓ‡2Œ
+ËlÑ¯—eoƒµçÉr íÚ&Î€ÉY*" üÅé<¸ÀÁõœéˆt†0ç/»a8ºz”èÄ Å«'‚
+ÛÇ‘·˘·Ö±7úQpó§AÑJ.%|¯≤œ€dY¯9‹Zø=Onœ]*˜Ï†ØÀî˘)RAîq‰KSË≈Yî!ã¿≈πH6'aåÉ⁄Ωz”®èæ¶R†r¶‡?£}ä«èIk˛âéˇCÎnù;∏Ùñ°ªÁXRë≈n:Åní«I†Ù!Å’ç:ˆ˙?a={xÜ£<’KCËksRÒD‰^ä’ƒˇgíû++(xzﬂ]˘"´èE"aÃÔ%µ≥wˆ∫Ì≠£Œ˛ö‹“‰ﬁﬁ;l?ÈtèØ~—&∑˛dÙ'£g£Pl'∫‚˙∑ß4Æí´7∏ºÆﬁa⁄‰Œp‹—nœ"	N"Z[Çd⁄O1bJ]i®Kf”ËV˛•©í2j-B¸ó°ˆ%Èa»&©ái:ß˜dáp9IÎ5Ù0∞ÒÅ6…jçbgÄâ¡—Ñè ˆ7#!∫9åcEÿÄπ‹EgY ª†XGå"g	⁄CayLq•cˆŒ-qÿ„EJfıYäxXEw'ñ+UÖOX√`SÁ∫b%â§!=ƒåŸ S^A–ƒ^ôÂCV$Nhá{A"	¯cZµW”f`ó®>◊à(xáÙî©®Y5].".rb¶¢”wVàSºôÙo∑1ŸaÉ‘Ç€Ø7»Œ”Ì∆ ™'»—8´“°JAL)Rı=™ƒUΩ¡Çx'≥≠ªhÜ◊úÏ"ÏÅÔx!®3¨∫xJ¶ÿR€SÆ©ïÖ`‰“¨[}Eîanπ◊«ªX4#
+´ªå„$öòAQé’·ä]˝Nß_ù|;ˆ¢ ∂fB´±°π‰jll#º§û
+©^Q≈Æ©‚’≠«vXh’µ§áÁÃ¸øzÉ¡ˇDıtbΩ°î™0p.k#’™Õ5±pËÛÈπç®>ûaXµMÑ\Yå∞‘_F¨+∑^ÿ∆¿QÙﬁÒ"˜O= ∑ÃkˆSéu ÕY⁄KÀÊhYUﬂ£ ,1<¡ÂQæ‹iD‹}»ú©™øMñ)Û'ﬁÂ¯NüaSıJ8û[3›ÉñÈ◊È÷∑£ä1éÆˆêExm\^@k∞é¯p∫|∑¢¥W ÏÆÄÅ9¢Ù‹!K•)∑ö3œ’¨Dn€–ı:M3‚Â†Y©%gÕØ"îBÂî‰¿¥ñÄÁ¶Ú◊/.Ø∫∫>bçÑﬁRÍTEπY¸1Êﬁ–_∞’><Í<ÓlmRÌa<y˝‰z∑›Ì‚5VDÙÊﬁJ~º®xpmO„ }LOCjÒœzIJÌ:‘VBÀRf—ó»‹ök‘¸.1}@üèÉ›§èøq„ áÛ°m C£2‰=Ÿ÷ÈdIÎ“Ô˜x€ü®∑“Ê?—†ƒ{‡Íqz~0í@?¢Z)"oÜ Îÿœ•<ô3cˆ0DCΩ+∑∂Ú[{Hä·IòR{»“"?F•i∞p–ÅøXC ›q0á}:∏ôﬁ8åFX˘yû^£—á“BM£ŒaŸìì8–Ê¨Ω∫AÍZÎãhÔöÉ>h∑)]A∏Ïß¿Úsâ)¨wùæBR´å∂ˆó´2›ÄCU÷∏üùùrà˚$ı•Ä∏ÁﬂTæ-°Ui2a!_™í›£¸Ve>ØY+8_S:w_O\∞ÈR/rtˆã|’"FıÚÚJsuµ¶bQ€}∆áïQÔ°P⁄5EÏuóé{∑£k`÷Œõ5.¥5Êæì-[—d~≈æ±Ï{¡VûµjDÀk∂*,Êá5ŸËÁßπ– HgH#ôNÊ˘;…“¬*ªZÛƒ>¿Jı dHæà)®º
+∞≥xåÿäa‹2ÕYÍKSˇêêNy}[ñ^P÷bI7û◊kÇíÎ]2∂/üP-ÈÎÅÈÔ“î]?ÜÅ"ö !‰
+RñÜP$fÈ—™ ÄÔ∆ùxå=¬°˙˘˛£ùŒz∆vÈ!¥œºÉ∞∞dYkÓqÏoê€ñ^níhﬁfÊ˛shﬁ∆Cz∫–‰◊a¨”∏≥–‚ó&—œø€¨Üs$ú¬Zà˘-öËˆn4äÜ”!Y!ô˘ £”kÇvw¸2L¢å7ríÜ¨&6—ﬁÎ>kÔÏà)ÄH^ÕnŸö∆p–Llk_Ùò™»G¡1üVønÙÿ›∑?‡e≤”~4™Jûªy6±t–†≥ù¡=ç¬B˙¥}u&∫AÍl≤ñÛ)Ri¬^Î¢E?
+‚‰tŒJé;+9∂yK4t6ìÍr!A÷I_>uÉ¥»ª“5˚°REæ€Eò/∆Q&àíU_$MsQ¿RúÒìÉNVFÜrä‹U‚Øí±ƒ˙Q/¿êÖå=n.=A˜jÜmS¢°'Î˙‰rVáv–kêù˚	ÑØ,lÑ£≥ÇUDÒ˝ÀÈuàm]ΩÅQk%¶ØKOÍ{Ó&◊ïVf¡A†¨—j/l}Á¢i"h†;1™∫¢÷-
+m≈WˇôÚA\S„D“ˇì€Ã-Í$“‹G›â„4Jò	ÎÈÊ≥£6È'Çí´ﬂ†ÕÑ¶!]o‘…Ÿ\e^ŒkÆ(—-Ê˚u±ÈRZ•·∞•æàÓ©æó≠%!S2€“…dﬂFZîÙ1.
+HCÇ—à©‘ß<dkœA†ÕΩΩ2˙∏#~HÓä≥⁄E®1ç≠„∑∫	¢˝ñﬁ–‡∆™RkÕﬁÄWoÆﬁ»ˆ‘™en™È∑
+©œi;Z‰™z∂}‚ûj¿“`'»7·HMì√˜Ç3†¬y€
+ "≈-§>¡˜0Ö^F'ﬁsÈı&^%5uß«–QÜZ©\–BoS@œ6˘3‡ÇR¯e AË◊`ƒÁ˚∑˛∫t˚a]<ÓB0€nß·ó·'zô9J^aúëå—*_bË√+åá|<ç„üÖAZüªl|x¡G¯oªà‚Naös„†ﬂ≈¨›zkû‹^¬ÿT‡Í6:9∂√	ÇZÁÛÀ⁄2ê°ª€—iÄFˆÑá5£\–‡€)KË.…-=áar‰=Ò+=ƒºøﬁı¸x	”ÖpôÎ¯Ø@»{à›œî“ÔŒ◊C /ÈxÁ…ªÌÙCå°ΩtÙñcB)˝ÂW≈≥vL[Ìsn9S˚j\Ωk]dëPO‚‰8à]vπKD‘—Rü«	Õ £˝ﬁakÄ„KY=tÔÌÀÙ4ˇÆçt¶w˛k∂÷◊¨ÿTâ«Òõµrq7#tÓd˙øZ∑á}g≠àoZ+pı≥0¸">gøôÎM∂ï“üwB™Wú`å˘”Ç„»!(*ç j™›Ñ4»JkO^’Õµ^Òªú‰º›˛â:∫˘’74µ+œåS¥OOx∫.‚¥¥∆Ú•¢«æ!¶Kèá≥çÅêÅ
+Àﬁ1¨›®ÖÉ-»x∫^£µz«b…gú∏ÛDe¯äŒ‡zu˝µy(Y•ÆÒ‡≤-⁄ëK“ø†ãå∆Ã±ÅRô)¿p9•N%D?äI™P™ƒ3ÎÕJ/ÿê≈d¿XÂ|‰}aÓq>ze∏ ±ó_U(∞°ÿºâÛ2—#ßÑÓ%©û´ÑÓµ°aå4LR™«Å† ¶¶¥»Kü…,H*“ó§Ú='—àÜã7ËOÕÏ∏¸ÄSLÿ—á„È$¥wI∆ñ>LZåI4ı∫Ü¥Õ˜ÊqmØj?£*
+48Ÿ∑RŸ ÓIBy¯Z2ÑhπúÔüàv˘„vW„ É´‚N¸]ï“óybwaû,içM@wé°µ¨3/∂€Ø“¥˚Y#wGÿı∑Áû/iq¯·®øÇΩfôTm∂ÀÕó˜>–©ïÜ√ B¶õwü˙za◊ÎÓëECƒˆmpÍ¸ˇ   ˇˇÏΩ[oYñ.¯ﬁøb[ùï"´$J§$€RZ2hâ∂Y%SjRrUµaÿ!2$E%…`Eê∂ï*˝0hüó∆Èj‡ g8Öh?0Ã£˛I˛Å9?aˆ⁄˜kDê¢ÏÃlG°“b\ˆuÌµ◊^óo±ﬂ`ê∏8o‹'ˇ‘6Àe≠FLÉD∏°‰Gµó48-ùæh¸∂]oA»“ÔéNöuzªﬁÍ4È+OéNWÎˇ¯èçˆí÷s,êRÖ2' ´îÆ—cQ%è?ÿAU≠Iñ róÖ˘òÍO}Óò&èøLè(˙+R∑µãJΩ3¨@hA<zÏ}T„ªjbO tD¢ôÚû^}8|G≈E˘nc¯OdG
+†%ıÌë‘ñØKÔÌ¥§œ#£%£çàè¸-ü‘+düek«'ŒŸ`´1¶K†À√´á,pÙ) ∂˛¢ïo Â¶‘û1J≠È—p_g?IÇÉåVﬁcoàÊ6l‘ ﬁ©\¢Ù˜Ê*ü+g∂ÖqÕªk
+c
+G(;[îê@Í€=“|ú†˝&>xj√PQ÷§"π K%≤:XèóÎo^6ZÕˆÚw ˚Ω0‚âmávçèìkÅYìÏÍ˚p&Ñ“¥bFIåè”ëËÇ≈_Ò∞®Ôï>çe3»ÔTQ)>´D4Ûáev1=¸«LkÅãÖpŒ≥æ3^")ô	‘¥Œ}DPû`@ *,•ƒÀãÅÆ@(É5Kßv¸–yíVR6–˙ßı&ﬁQè4€ﬂ§ãkì≥fïKâ'$m¢¿ÁM—IÇF¨ÖjTf•‰÷+Ì¡*™æF;2]/å—Ïí0‚S≥s‡9ô‹|b™?¯ïNàïìL‚„1ﬁp'‰Iójﬂﬂ ∆m–ô‹€eÛ^÷ˆRA˛ÌF˝∞Ÿi,ÀèYDî°»3Pê!j¯äl¥ﬁ¥'ıˆAëBkÎ¿NK¨πk¢µè¿”•æé™[e_≠4øÑ]•˚ms’Kød•• Ú“çvã´V`q—Õõìo`“m¿Ë6»\K%‘ºE3{]t14sÀóY§—⁄ÆÄ_¿¯2mô^3à˙a¢‚¶`À=7[Ó1íÎeíwØyﬂ¶VJËÍΩ/DÔº_I˛NI^7™g–{Æt$=úÓ.MÇª$GH˚≤¬2∆ífhbyû»Sº"JÕ‰©®Ôà1D*£‡]ÿe.‡&ê~•‰ÖR≤√Á·ñø<ÆsBMB%EÃ:,∆¨ã◊Aâô<øOf.@¢∫SGøL>|Â”wH›äüäM’ó—≈Â>~¨(çƒˆ?roˇ#∂˝èt°ﬂgn)LD\Sñ·Hb>·)ÚÿC	k@◊OA“˝¨Ÿ⁄o¿xïÀÊ“ |-|å{.;≈˚ÁÍ—à]ÔùU£˝¢Ÿ¬¢2ö“ÇA˙)¥ÀØ=}™’¿n?N√ﬁ¨Ì€U€WVöŒÙ¬©8¶'"hKÒ˚‡{DTÊJ”ySûP?à;ÊÑXıiSJöe·È|«]ÊîAN 31›®p∂á†wí¡eﬁYoù´˚“n.á1Ï·#dº^òË›2+]u◊gıSÙÆZ1ªCEY¶⁄öìxÑˆ¬Ä)õùcöb»«ú“ﬁﬂóuØ1uÃ⁄@’fb.<Ò,”@T≠Æ†ç™BÍ¶Q±¶h%ŒkHë§{WR[69Û-b3ÛºßºQIπ≠KΩ©¿ä¨Ÿ-!£.Ìƒï.¿\¶ñØuà©;èÜaØn"opíòë≠0øâ∆uÖQ∂´?⁄?<:9m„Gnı8/Ô^Bò0i¶ˇM∆)’ASøS_Âzw)Q–ÒÌz¥+gJ!c{ÅiÜΩ6K·•˚öÚ”R∞ÇŒ_:S§#pæë≈ö’fËZ}Új˝µ,ŸÕ£=∂TŒ·pœîÍYë~qíwÈõkΩO”≤õ∂] –ju.&[üt'√ê.Ωç·0	/¢t\ÔpC ˚™5>Ï©)ùŒ(«©≠ê∆ÈáyÛ7>L MF¸2›çÍZµ∂¶àg`±”_>üÕ–J\·™˙WÌ(˝æŒ≠¬∑‘0ü	Æ`ˆùÊÃj?≥⁄»¬j/jˆìï∂ÿΩN»($π⁄'∞ú‡Ã7gu‚~D ¨ïüÆÔbÌsÌÑÈö<ê&Zá»ëVÙ~j˜<<·s¥ésNÃÜ\M“K≈a+Ïiˇ≠ÉÛ)øH«VºÃd≈CÃ+n∆†æc¬€™√ú±£ Ä=º˘áπŸö÷ÍÊÉ∫á$b¢8VÏ†*Øå“À™Òlév–ø√Ëm“v∞u≈áŒÿÔyÀ^L‹yç◊§∏y∆oñE)DaÖAOß+à{√N“∞Af∑dbï™˛Íî’sê2$ú˝.g%’WT0 óãg	•:¥≠ò~Û∫◊©øJÕŸ|}Ö´¨·ˇfµö~∞>ˇN&¶ß9ƒ{˙¢úò
+πâóÜ1ƒ£(“vùﬂ1_ﬂÖTc¶8 â[ÊÀ3ªA©éCoÇlœ!ı˝EyE±Bü€fp∏≈o9ºmÈ∑∑qµÏèâÈq/V√G[aåtﬁ%ßS,o…©T]]ıâQx¶2%
+‰C(oEºk; 8Ëú9›ëØ‘@ÕøVãπ⁄∫¬VÂZ∞D√·K{O⁄$ë~éπ®åÈÙ°’◊∑ÂFªbã(—2≥3N®ÉÖ∫{¬É_ÒâR˘S)ìˇ)˛ˇ⁄W¨Ukk®ﬁÖ›
+ÜˆÅê∏fq◊8,$ù≠éÉ3¡_ÖF ⁄¥‚d@›ÓÍÕÂûÌÉ‹ßèÖ9	pup˘bq¿1WƒM∆°ﬂ‹÷ÓMEÛüÜ@‡7Œ\»°˝åÒÈhﬁ¡á≈•/@ô¬A]∫~˝0rò¥	tUY•«7ÒlÆøéoî˚Í"≠ òT@√o»PVtúƒ h[¡‰\z•
+x3±®ÂKVS*Æºe•F1HuŸ8‹≥P>˝
+£“Cpè hæ2bù◊ àxÔdƒ=âw|—OåùÌIo™ˆÖå¶–F–Ω,¡qd7M:gùyE¶RôYØÊQÈ·_%^∆¨¡Áú :µ‰%#4,$aãerPr1´ Z—”KLUAZ[g∫4 ÷≠∂^©Œç‚Ils]¡ h(‰zÅ´ç	sî!Vòi([$‡Ù"LãÛm¢@T‚-Bûâ’∞ Ö’∏X ´ÀÕ-‹ÖÍ&˛œv°5Ø $Ò*îX¸xyEm˝+ÖEÎﬂ≤îÌ¨Bf„!ò^Ñ¯¥äŒÆËû¿\Çç!%è“N»U›¯/ﬂ™ËA¿ã5L›9¯w Z^∫¨à∏EU˚ÇgjûØ∂g¯»däDÉJî .◊‰®réÈ£$JëJ„[∂^@nJ]Za˝ìg±7∑¿ƒ„{•÷ŸF"› è+† Ë Äçx¸≠€äÛ¥∫	%¡ò›∂§m(h˚÷Â¢°xñ¬La	¶€Í
+∂•ëœ:X—û»M	ä4±Ω*2—-(›÷ËÆ Z£1Æ%ﬁmUNÛvm°R⁄∏Ìˆr	:$à@R;HÍ‹gÃΩB0 Ôf›*!YrÖ€»-ÑzTiL?pÈÀ∞èœ0©ãÈv!CB¬˛8‡!«V\¸´´4 ;ª≤_±¿¨•’%Í;”¢ﬂ~ß|ßŸí†–¨¢ﬂ R€
+™j/Ø‡4Ì¢‚åXXG/3Lniùá\0 %à·øÇÄª·ÄÂ)ò*J¬c"‹Ø‡äd6ÄëQ˜P[72˚»déçic´å„√P5hîÙÈ<Y}⁄∆ƒvMΩÉñ˙Òﬂ Ì'˛Ö'üXªKx]ËYFÙ#Èµ^ó⁄	ÂàV.	∫⁄'ã#myÒQS⁄ZˇÖ‹X¡«„_Q¯õT√¬Ç/K¬SJ‡‹I=ä¢«îY:
+~®>Æpæ£Òø_ﬂ˝ﬂ8ﬂ&-±ﬁﬁºΩÌzπˆwv]¡A˝h¯Ω∫»dèËM˚
+π≥»õá¯ErV&Xë†úã{" ßº#ì51– §@p8]ñìÂT¢a∑?È¡aËAekπ,,º2‘èˇ¸ØËe%DØ¶T•w'ƒΩ,"Ÿ´HçK¸f∫ƒôkF]Àr›Û¥ñ”–M‹∑à¡òâÈËfEZµô_Ø–âja8∆cù_˛vë~Qó(ú¸Ã/˙~•
+Ö{á∞kr™FÃ¯™·—àv–áx(“ñ›åœ˛Vﬂs2o—Yæ™™ÎôΩ@®¨ßãè	C°ç§êLóì≥"”û;ˆò¨‚·ê"ò©Óõí∆ÄS˜ØV©rPé+îá¯M9ìi ÷ví˘êlPÁ*ÌÌ>‹*£`ÿC¡®s9‹|ÍG1Sñ=XóÃ©k£\»Ñg¿¨ñû∑@G‚‰±gWÙÀﬂkîπÊæ∂mæıZ*µôVùtÚ)È„ÆŸnZ,≥-wÅv5Ω∑ã†–∑D˙¶M’>cUÑrúfÆ„z∞Ó©œËnx∂{åë©*I—Î«¿À *—ùHÖëQﬂ"‘HU‚àbUT÷‰π.9ÙÿoŸØ
+`]r¿q•”Åaßzõo˜•>1&a	_πˇÍ5ªî]QfÅ◊ÈaàÕ]¢MÍü˛¿nãõˆ©∫ŒSÒ¡(+u·h¥L˙øJ∂/:ÁR{jO 5˘.5±Ãéw≤Û(ÙÏkêjÍ«˙7¡1—Êú¨8¶öLBU§m€3µ,S≤eÁ ˛yB¸I®´Kmõ≠MåâmT=M„.¥i2$∆`cTõtÛ7éÔ»≠B∏»‘âÎlM"[n—V°5Ü‡ı\PËZ%?Ê•R≠›n‘#ÊEòÀn>%±ˆÊèˇ∆Ó“ù∑@{· æLœ*Ÿb
+è`ìXàÎfÛÍáÉºœzx { Ê9&’f9‘†#T¯ƒ§S§›µ˚«ˇÒ7‘ô$ÔBñmA.üa‘Á…˘9^1x-ëÒï.≤Ê9dYÌ‘UÚ+ë!í∂7l…ÛÊ∞Ÿ9Yêq#ßùgyyh§|ª^˚5zêÁ‡[<†‹M—Ø◊D¢a(Fj$Ùls<CÉH1«“É∞‰6tyms]…‡†Ccz;‰Ô$~oe±2œ›Gn^dÁæåzx)(9$$"8«W5‡ápA⁄›êNo'IøÙÕıYÄg.ëÿá”Ú€ÁgùË»ÊÿÖ˙ó‹Ø«{úa|À˜≤∏û.+ò'	>fä¡¯≥=3SòïòoCÊ8ﬂX7¶Í’ﬂl÷ün<xÈœ)6ø£eà±rÅ≥iMv™Û˙{Ã◊Ä‹Gó¯ˇN‹ O‚H›méπwYse L;‰œö0˝=…Ê°$ëiG^Q‹p“ôù7Îoj£o‚ˇ'gñØ»ˇ*X≤{Ì»«˛‚ËÚ4å§Óº3b\óˆöù#wÜôGkó5Îû+SUb£:ª?7 `º
+z	Ú]ñ5º,∑◊≠é„ﬂlZwˆõx… \ ˚É)—pÛˇ@ıT¸"Z¸)‹ÍÛ(árR§#kIfe´':/≥≈ı[≤∂F´UXL*ô”≈¡2÷`ı~õ¢oTV¢·Œ„•%@ˆ◊ä¸EÙﬁ|Ôæ»pD†Ë!©{á¸Æ©YÃ £^Ì∏#Wïëë Ä8ï∏§z∫≥Î´U¡áÒ0Ñ\k˜!AœÜ<π8¸V"=·Nwí§q≤JŒU$]Å1Û∂kºEqè˘¯ı"ÃW«ÒjÇ¿&É’ìá€˜◊˜_#|Or.5˜¡÷∫L9 ˇí\Ø∂ÆtÕÃ&àƒe$@ó∞Ï∏Ú.ê©ΩØø"s1h’ËY¨Ù•Ú¥ÅûµèNè⁄r∞S7ÕC)ıˆÁI+¢˘_©Ö]«ı6⁄^où4Ì;†’Pˇ≥§•_iÜ]œÒ)‰®1æw@1‹%Ô'H.˛åáä®]+BUºì_IäSäHÂ≠6Ò`”¸Î≠˙·;PO›Jg˙_2ä^~%AN+˚A‘>I<>¨∑ZÕ÷≥L˙”Œ ˙	Œù£”ŒÍQÎŸa„UwπM9Ö\{Â]f‡;´Hév#µ6ˆ…Å≥N¥UùõODë6I∏U;9Ajÿy˙…œk•˚@ÙêÍ¨—ñ8—#∏zÇ”ë‘,(ï'£¬ [;·Ãˇk±≈9•¥Z5ÿ\˙8÷îs$∞äŸDˇ“ÒR◊eM,Ò“˝u˚à©|Ò@˝¬>s*#l›G„>[‚›9Jn>uo>ıå‘{pŸ*»É˚.âáá·˘ÿë¨÷ëü÷≈Ú…}cûI«ÿc6ΩÈ–OxÙ/Yú[W|ôå¸¨c&gWÑyG£›<:h†äÖb7≈©ÊÒ¶‹√ú÷Øøö9›ü£Ω◊ñÉë=È>’îK7˚b˙∫ñ0X∆Æ‚Î®)o≥êL•πÁúΩ¢)œù∏ÙÍÂÚ|ªuˆöŸ“ù”uΩ]XbÜr_M%@wÍÛ|:TË†Pì.7-B|†ﬁ∆∫±ìﬁ'_Ÿ§áLÍµ»’§gØ6ípNñuB–˚`πéísÒ9Êw,8aAÊ®~–h£ÊSÚñ…	Êö%î±rØõªƒEı¸LM)ÔÂœjS≤8˙ı+\AØâ”dÙÔH≈u}^Ì^GSÉu=ÙZ∆Ça4ÄM ¨úãtõYÈbg`mµƒ¥ª6KÜƒ5zø∫!W—ú{ïJ’{≠—≠ ÊbŒ∫p=`H⁄∏ØW∆zıÚKoZUcB´7Hæx¿åı~µ∂πÓ:˜◊≤±YZ/ÅK®·Oe,ã∆ïs√rnÿ@øÖ\Ó4èåæﬁC`/≠˛EÅ•E+ñÊ!ªÁ˘$√‘Ï1HZvfmM©“£y®1<9õÂ,B«3d-Ã-Á¬‰|Ÿ4√n9y: Z∆`vÚñ6Áw›wH÷x√‹Ä≥™ØáY˜]‹3ŸÊ™eàˆô¨7L€∑º•Ì‘÷´›ùÒ»Ê‰ŸÂÜ-HúA”Û˚ìÄ—uc!‚:\ùzÎ‰Ê#¯h‹|‹?m7·G˝ù¥Î/ÎÕCOœ.7úÎŸì}»‚ﬁíg¿
+úÖ6≥{ùÎ	oØkÚ5â°Ò}Nü∫ø$~ÆªK‘so_˙›∏óâÛ]9¸Ær◊‹√`:f€µá‹‡3œÏÈkÖ
+ó˙˘Üãó
+gRœÄ —’GoÓëpz¡çã˚q¢Ö:Ì√ùR÷$ïWº≈IGò}Z0ñ¯g+{Z›zõQ>©πÀﬁ\˜ñm"ËÂ]í'ıì”ºå’&ê”tN<´’∑*˝lzÕk·ïó.]b◊‘ﬁµyÙﬁÖL’ﬂd^ıÏnX‰uÓœÙ ﬁ•ÈÂp‡0Œa€ˆ9ÃT_;}>2*U¬-Û|Ê–7‰úœ¯Â“9¿Â#‚ÉõOƒ◊R≥`¢Gı$âﬂ;t‡sv	ˇuËËÂSﬂ—gNÅ¬G˜\P§ûC_Eç¯√Aò˝qÆ\Ñ®®ó˜s’Vsqëﬂ€\7}’∑sDF4åE∆≠ü≥»¯¢ﬁ™?kºh¥NP£ı≤Ÿ>jµ»Ø˙ó≠P»ŸƒE˙˘WqÒ'-.™ì¥hqQ+{¡‚¢^ˆı&| .™‹ˇ´¿®\ø8Åq˚´ºh…ã∏·¬ÑE•∞üã§(öÃ≈Dr√ñ≈{9‚ˆ/L><h†√:˙á”˙!(ø∏xhb_Ã&nÚ¬·ˆ›…Ü€w'nq…p˚´`∏`¡P∞¸ØR°r˝\•BÁM„Æj˚ﬁ'∂oLﬁ˝0òåÛ p9Œ—‚‰n˙œíÇ$JJê,œ°Ç"ﬂúNN	!ﬂØ÷où˚ò.Ï∞@›¥†€ºn¸u;ˆ÷|€Áì ŸøíÒÜNz¬ıù‘ü6ÍßhˇË≈qΩ]?i>≈BPGNuúîÁëÄ‹^úèÉ\ó‹&º·Á˜≠,—mü Àﬁ|"y84º\rﬂŒèTœÓa“Éøˇ@"c›≥?ÜeÂ~®ì+¯3"≈RC?a"D√’˜´ØÓo¡–˘Êv|=#z4N¥©‡\~ÊSCëΩ¿ÂY$"Ëı©5¯.“ß⁄œÖ}˝$„†…Ç∞—RWhNƒè÷∆ó≥Ø ç$HùzP,™0¢€ZTa€*ãI`œèû‘≥
+ƒœﬂûïAóè∆gqÔJ#Lº†0°≠^!ù+RF·©]#<VÄÊ=™{5¬cØπ‰Åá> À†ªk	[BÅÃIÜ9óÉ0ø$hÄSõ@S¯øØmßa~tb˛iY(À´êBK±où>*˛zU ]µÀnë[ƒ∂QÇy¥Õ+† tnv…¿kIJ/úm∆Äj¿2Óÿ.qÜÖæÍ˛∞Ü‡nÏÇ∂ø3Ë^Äpç'[ô∫ﬁäû.ï]aì¨wÖÈ{dâÖ)VDsLÖ÷{\…Â™·$´zΩy%by—ŒÜµ±wt‘í:N_,“¡úwLÖÖ_£gû	≥N=Ù UG(ç)&,ë´ïêW1˝ÑØÜiıaÜrB©Öà∏ÍË"êµh¶j6≤t ¸Ú®,‰ïG@ôõ[”_ÂëLÜnTæÛï~≠F†ﬂÇWyÕLøÜ›ıÆËWØÊÛ—ouÛ+˝~A˙-¶ñ◊Ã‰ª˝Y®w˚ÀÔˆ⁄ÖäÆ4∏Æ3⁄Ω¶y-Ä™•–Ω8BV ú÷¸∂≠‹B¥´úa‘ê◊"»’≤t®≠¯tÏ?»√Â=UMÀSﬂ9	‘ Ìaˇ®’9:l‹|DÌ£ﬂ;ùX+4m’í √îFc|dpx=g,1{çnZß C¡Íµ93˝DÊÇ∂˙ÌoYÊºx€ùiÀîêäM,≤‚Áüw–j≈Qu∂v€æìüµ›‹sb∂F[˝ªlsf”Ú˜áÅ›π„Ã`√:ŸªO¡ù«ªÎX⁄+«I9w?*∂©iZÀó}
+ÓPÖ™€ €ª2˜≠ÏÌƒ±_jSÊîΩãe≠ÉL54®ö›ñSbêYòÌÙÄÿN€7ü“…‡ÊÅ'◊2DÑcwfà9Çãµ∏˝ZfpÒ±⁄Ñ˘› •eñYq≈·s¶æΩµ.Añ≈]üœÕ¥“#LF∆´><ë—ÈÖ1ê‹_É"‘à≠®9b+lw£Ÿ¬, “§˚=xàô&B¢	˚Œm˛'è.7ogm.≤%5['ÙÙ®çˇªﬂ@/éöT˙Ò„ˇân˝™ÏiÚÂÊåûsÏ/ﬂ^+IK*˝pxπ‘vw—∫†‘1“µÙl¥¢q–è∫sŸ™ÎìÓd≤Ù8à	"â
+¢ÛËÊ~D…*ÿ3ø »¿◊`µè`yùªÅ9¥A$6â—πH‘aBuËæIÖëœ»Ç 2g∞∫†¨a√Ì¡°∞ÑLW†ÉÑè¶÷+[9gı9Å¥ä
+∏pÈS0·pgçì\SGÅ£†õ“ã8f‘TbóF”∂hˇ(	'Ô¬T¶È©ñ+¬T\Z"]\"Ÿ§ñˆ’$¬¡®O°Âı€≥Ç¯c/ód/8ÁTÁñv<ùµ-`˘∏∆t2Íéê^&—˚’ºy'cTËLPDZ ËqŸÕòù‚ŸQıbRŒ›äIúÜÜ‹AnÈBπ•I‰Œ7Xª§¨And
+‚ì,)£ﬁìÒI√ãüéú¡˚Êmv˝çÄ	æ∏˘xÿ<j”|•o˚„Ô–Éı/'eòπÀæú®qOGƒ˜≠À2 •x¯yB¸ìàd0XÛ	VWA‚>ï8Ç?âÉrM‹¡#kpf≥4róøÙi!RæÛsñ2Í4WYB2\√Ÿ;®q~v«ìê‰®JÉ(çD Iëh-Àè˝3äÇÕ{¿-<≠?3¡¬y3C˘B”¯Q◊0j:°¡a1ou?D!SU÷ÔÙå¥[s^™H‰gä\∆Gºãπ ò\>rAµÏxkë)…™¥" ˝¸â^åè…†7èÔ<À2‰ÃxFY~
+‡¶p?w‡"·Í§qª_D2Ù%" ãπ}¯ÊÏH˘ﬁõoÆŒ['œo˛KßÅ:'XB∫˘¯“W†ÁÕFªﬁﬁn‰≤Pö9kp¶ûMÃ—˙1	qa“Ã`å9÷¬@ﬂˆè⁄íYÏ®ıÙ®˝Ç†æÅﬂ3¨}fsk¸aøqxÿhÌõŸ‘.œ∫y;ﬂI	õFZ6√twm©œßø ö+˚}ö}WG—œiòD˙’LØµ¢ÿÉ∑ãl3–`YrÖu»?∑Œs∞’™µïÍÉ≠ï≠≠ïı ¶3ø~¸˜ør¢8nﬂ¸◊t|t⁄Fëà∆kJèÒ¢»«I|ëÑiäŒÇ§»¡X»åÓ¯",qc¬Á9›Ø…‹≠Fxmfù©3í∫ŸWg»Ë&/Ôj/Ò{I;f:gÊˆÄ}NAµó{›∫TŸõ–”tf]#»Íñì !#¢ß—‹ñâ0±è/âQ8∞„‚Wêm.õ˛Í≠œFÁÜÂıâfÓÿd∏€(-¬lˆécê ôNhá¡ﬁñ∂¡î@(∫YiÉˇ&‡•˛ôπOëGùpıiF\Ú√≠v9„öuùe¨Å v·π∆ø˙9ÜÙIêÚò∑eH:<ÄË≤û˛∆9È’∞{ôƒ√(%∑ôŸÅ∞àù√ﬂ^K‹˙ 8>åªAú¯BEø|û¨>mª¢ù…Ò»…ÈûƒìqLRW_‹|äâÔM–Aú¶êh∫∑LgÃ≥Ï÷«RÏ‡#È¿î%3Ö«/#.Zí 	˝ÀW|fÅÚ‡®”¡¬#à[«Ì∆ÈÀFGŸ@!√+KÔÍ≈«»XØ∫ÅAÿã&Éå5≤a≠ë˚ŸR„3Jy·@„=Fv«OQ|~u£∞âÌ'›Ò$¡À`D≥#Å≈(2xvÒ!¥kÃÑ!VV8∆g¡ã¶œ88U≤f(ÅÄ$∏á!^K!Y;«Ωs˜.—ãRpËÌ^èzÁá4IÄ˚M"«Ägyiø*[∑Ÿ[i¸{üø¡¢˝˘{õz@d€R€.1Õ‰˙·wi%V≤ÆkøüDÅ+aƒpÔƒx-Gc@ Ó±≤áÒ™äﬂá÷·.ü=[L_ñZ9Ci”œ1Ö^Óøwƒπ;ECc¯3∞Ë∂˚ÏÊcÎÊ#S 7Z¯lv⁄ÓT*ïlE“#OπYJË¨>ç^ø∫˙7só˛◊ˇ¸ÎˇÜXø0<lHf∏,Œsˆœ}Ñ·;di√¸’¡ BP®íÈY˝D˙ÏöI⁄j;Z∫‘Ï4mˇdÓDm†k¢…pbÛTÏƒ]CF‡=®ÅäÏ&qøèW$o°±√˘"vM™ÛÒa÷i=≤cx™ËÍAê §æºlOV¢≈πŒ”Ÿ‹ç(`Ë‰„˜I‡_K≠êŸá^8	úûÔ y"\;ô⁄TYΩÑ±–| 3NO%™•HCú	ç
+f…èe3±4w‹ëØnV¢{^:“Ã 4K6ıÿcQ÷¨	{ú>hÌÙ‰zqåÙ,DéP‘_Œ)úÀ··∂V¬osve¢QæÎ–rg GS∑MjªÓç'€Ìtì∫ùÊfg˙)¡ˆΩ®Í÷£-8C¢Áh’¯√Ò·QÛÑ
+L'çvªﬁl9ÖØˆ¬•ñØ˘ÙÚn≥Î‡aÔtÆg<jˆ"⁄îÖ©ùéÒ—/ÇRzÀ7üﬁ˝	W=rﬂ
+¢È©dkn$¬ÚômØ´éJ∂NB¬ûÕ≠û@7˘É	âŒ<Vûº)S‡tº‘Ó\ïµÎâÕt=1N∑D~˙:«ÖÊò°›~é5/Zœ,;"¬æŒÚÁòÂÌM≤å©ÛÃ∞>ó3¡Ef›Œ»QôBP—Ê«ÏgW\Œ+«\”\∏xpı,mT˙ÀLw∂¥ßR˙ÂÚ%æ”∆ÅK¯|M]·az3dÊ“
+≠	‰´ú&PKOÅ&l˚Z†É4kÿŒØ€S=Mr:åìÅ∆ã‚HEi„¶8Ã–.
+Ÿü-¸Y˙
+>Æ‡∆ºFècôp:±§2Q§§Î$/L˜õÙIÛ¶ÖW
+Û≈@‘ÓN>ßWÜö>å◊•\i®£^%·;¢«πF¯XøVêúätn)s3Õ
+Gt!˜‚≥Næ_™°sëˆù"∫ÛßƒÜ–}∏nÌË-ÿÊΩ’˘†m≥B@oÁ√ ®øíûÆØ%>Ë¶0óçÊ<•ÉBÒã8£Kï∞ÆÏ8W˜±à?Õt%-6>uV∆åﬂãB»πe47]‡ËE!q
+En[•Êcâ‹"lö*qv©êjÂóãHÈª$f`` ∫íäPÖUë?!R /	ec√k"â«~ïy˜¯sBÛVfêØ‘Mz^PÎŒp[Ûh∏Ã8°’q^÷k±õÈõXﬁRWfÔÏä¢{°Å…ÜôËüpQ¢øoœc
+CIã9ƒ˜ [ûñ$úÛ!.NªïÖN	WÑJ1åD 0*4É4∂\gìΩô—ÎñÁ ÿ¯å£PÊ¶FØñÍÙN6˜˙,oÂ,4nª˛"Ô›^?Y®9pY‰P¨y¢BƒªZÃòs◊^4˙®Ÿπq.≤gÓX2˚=Æ	„ÕPJiÓ√æ_R–£F,¬y∆îòMéŒ∆·pÇ∑	qõÜ™ø>L—hú.ûò
+Aß—+S¥…OÀGK£◊òi¨]©álq@z~Ù¬ã¢®±
+
+!’5ÇS£W.®Ωf¶Pö	üm*Úó;|…ºä”fn`òˆZÓ{öÔ¯èÔ∏U∏◊;ºñÌn
+Oæg≠8Ø»pÍ÷ØoüüˆÓ ˝öq}Jüm’¶ikQ.dπZ)π8⁄≥R!ıÉúÉ •º°›ñX´ó…–Ø ûG}lzvôc'qôﬁ…â ùÙµñˆq	´Ω(Ì¢Qü{¢Òm9±u*Æøw∏K“e(pb)çíw+h‘Ï}(gárΩÏGI9›ª∆•L≠ı£b…Üu¨M˙ã•Y8\!p√cGŒ∫É∏7Èªt˘éÔ≈i-Û\™4Ãƒu<‰+BıÀPã∆√V.∫ '~ﬁ‰ 88+4‰pÂü.ü™lﬁú‡
+CO2Å™°ˇ,∆•oÓ¢´}üﬂæ≤íjŸÔ⁄« µÊñìë¿Ç¬≠ŒUvvrºB≠∞Î.öN¨Õ√Ò…&ù"Ã¶”x8˙,Â?c>±/ì	ÏQg$ﬂ3òW∞vcˇË≈ãzÎÄx'–:ì$Ù„∞1É’s€∂OZ§rä(úí3"v“\ïY7—ˇ˝ﬂ√q(∂ƒ(â‚◊%!ö$0‚∏@“hÿã∫∏DÃË¿Aè¯ªF
+aÒ}7ácÚ]¯!¬≈ti∫≤ÆÇ~’ÏπbJú¢àœo~∂HRœÙQ!	ª+(…§J^µ¡^ÿöU’â›«,â†f…GI#M J‚¿–{Ü÷KÔddÑÑkG)pÀ(L$5cıÕõ’Ã©ÛìQ5äÒeÔ«ˇ˛/πË‰Ò5ûÀi^¸Çw7qÀoû|õÜ~k!¡;Ëy≥sr‘&¿ô°óX,«´¯œìpÓ‡Ö}<I‹7wØL«°·àhñâÎ˝Ï¡ä≥zPœ±{YÑ9Ø÷≤HF»Ÿ-µy':^≤„&ÛGî/[‰
+¢∏}Ñ>:æèÀ`xÅ_*Ö‹·9Ωbao
+„
+))
+ÜW9—Kƒ4"aúz\«Í+ßèE∫ﬂ◊:v[",Ø(ëmìÏ“	^ØK{_,L(ÈEQâ"5î≠—NSf‹éo‚U“@ù)ü”T”©ø|õ≠a“!Tbr+[Í˝y-·Ì[N∏ÄëÆ(˜„Fß≈Y#ú;Âı´çtUkÃuÎÃKkÍkuÊ>&ŸÆGd≈∑Œ^ƒQ
+z◊9\Fd◊Ü	†ﬂøÖvı∫î≠!˚€Ã+ ‰ÑgÒÂÿA$gÖWŸ±⁄Œ )Øªò„æGr≈≥Gpú¬âÔ¨ÔZı≈∏Âà†≤vû·}˝Dy˜'‘;?Ë~ÜCÆ-&|˛√Ì#í›∫ûÑÅÔd{ÛÒÂ—·)Í«;ÅíÍ∏∞§J◊ rö‚7⁄-≤C≤yŸ ÎÑknó´jà;ééYè⁄¯0àœXX@â2àÜö	ÊÜ›%<‚øZBó!‡i±_éˆBzO‹]wY™¬†í+º"∞<xfèvPu‚†¿¥Åˇ◊ƒÑˇ8ãÒ˙‡?—‘ÌOæèk”(>É®∞Àæﬂá&à«Ó“⁄Xbwwı-ÈÔ766´[[Ñ∞˛>¨ÖœÒ.‰∞˘C˝fa–èﬂa~º´π>Ü°ØËÌÕ`„Ï!-˙˛ÊÉÕág∏h†≥NÙ~π∫>EcÃ∏aàvØœÉ~˙j˛#≠90XØ úz}˝ıt˛z›’úƒqç‹˚˛”x'€4eŸêÙñ≠üW‘⁄≤sr-˘¨Htq;KqLYv)Ì†MR¸z3,Ôª]W]–DRk∫{#pÌÓ!náÁa˙òuÑwıá[bócY≤	xa>A‘«∞VàÃà•b
+ï £¡“
+:è˙}h/+jEL<]]£òZ&a€ãGK∏ÈûÜíˆçØF!˙0C®∫§}Ó•øÑÜÑìà†Ä%_g~O∏∆ı∆ìÒ:ÅázÛ’S/~•zvCT_]≤˝∞zW’oµoÎïo<yX{zû ≠	ñiÜ8ÿÒ≠dHr ¡IΩ√W9‡n‰ ∂Ô˘ı€áçóx£WE/≠Œi„p÷ù› û∞[Bí9ÄudH UÃ˚¡è¡ Ææ_}ÖEd|pmı„À0pÊ@“ÛÊqï¬ÍŸlπ ”q1@€[”ûÔ“&às®£?r‹¯“Ã∞IT$K{ ì=Z_ŒˆùûM	AΩ}A,ŒÒˆm/†úìFÎ†ﬁ⁄o¯ qgÕÇ∑ùdˆàd““ËØ	L7´WEuı±è%mjtƒQ¿Ÿk:∫ÉÙDri•\ù’Âbf“àﬂØ†àY4‹îO}µ!t®øGªH+Â˛≠¢ÍÎÔ–⁄¬GıqÿCAä«üÄiÃ=,Ú\D›†ﬂø (Ùì˙ª\>¥IFË˝±ü4ZN¸Í(£5¥·6ÀF”ByÛ£˚S≠Bπ≈´Qnâ™\∞ffU⁄ãŒœqçºC´ºáı~05xºö¯s¸ù•õQªµ˜„?ˇ+Í÷Àt[Ó∆FÁ®Dö∫ájÂÃ,ia«ñ…Âüˇ™kyNJø°∏ûdÛ&uîâ◊k9≥=! ¶àF=B´ÖZ≈‚ç&˝=	¢X kJ∆DFÈ>ûCÃI^ Lnêû8êQ f€ÑÉ≤ß¨ú@ºoy’L‘à®VZ,\œÃåM–;ôÒ¢•8[´nÖ_óóqÙ1"˘»<∆?—ú·{Z“P,l*9´Ô»ﬂòIı—ËÎ€o}·Dx1≈Aó,3ËÉ@X"ZP0˘ùs:œÚôô-∑™+≥w&Ö Õ!H˝™SXì¨ê0Ú;™êDÁkµm/¨2\¶`{”˘2~:®\éSû‘†Œ¥†æSüÛßﬂDΩπÉÍ≠˙·;ú>€FÉ˛U:øÅ˙y£~@Yçws‚\\∏‘O„ÃZ1™ B°Î◊πå¬~è‰‚ö3˛Ÿı‹ø–÷™n(º@®v˝¯¯®}¢êµL¡‡Xsv≥¢c˛ÙA≥¯xuBP¯Ü‡Øu}ôÜÌpÑÖx\û@¬7+x¯¿hzûM∆Y¯ÿ+ËıÇ´¥<ú`÷uÒ5ÖÔÙ„·˛yâÚs'‹ﬁÂJ•≤<EA·ñ<çÜw◊ké,ü≥</·î∑(/	v.GÁqex÷!Èú∞TAò%@Î=FÎSñÂ	¨≤püxô⁄9ÉÇfpÁ9√H¸œ(Œ2&;‘+Ë2û¿ç⁄j/∫à∆A4úåCÂ÷l”°®Qõ√tr~•ê€ Ì¥n2∞h‹´>§UÕuÓæâjI—<™ﬂ^å»eÙV úÂö¯ú‰≥Ú*øDZ$∆Úhüâ\xp‘j›|ltP≥’9}˙¥	 ;¯(lA˘ãÁÉ`ÜßÇöxlDˇ ∫c¯>€©ËòX@ΩåFIå{÷ãB/≤ìÒÇä”€ƒÈ« ú ÀÛ9'ìr$$xBû{P¡üÍçTŸr˘#Ÿ>!≥¢jÄ—û+Øñ¶°¥[ä'î.M‹˜&¸3‹Ut†ïö•ú*‡œ¢›qámÿn‡Sh^äæ—ßAEˆŒ¿o†À°ﬁO¿'h:DmL¡∏0Ì∫º)<Vêﬂ5∞ÿ{‘BáGıÉfÎÍú‘OLI‘h6ÊU˜TŒú	Hª$˙lû¥v˝†…6#ÙÒñÓïÓÒˇÈ6Œâhõ1=÷∂§ÿ¬™ ¨˘¨U?˝:∏˘xÇ‹|ÏÃÄ¶ÊB∂…ƒçìà{ã˘2Yßi∂råYIn¯ï4∫ì,åbÍäbˆÇ±@,Y1#,kÉ=ÄÿÉ◊mÇ(j"Ω`àÃà{§s}góf√tÙXv‹…,ÿ™⁄DDZÕ≠≈9z“j~W_…RÈcæ7sû≠˝À∞˚˝~îtM¡™ä78¯è• 0ìß7W¥#!¥éÌ°	.Å`¡ßÅln$á$á%Éœn7ü∆af∫·ˇNÈôŒ›4/íáÁ¿π»x\%Ks|Ü∑Ÿw,éâï+x√Úc$ÕpåªÅÖ®≥o»Ïµ¨∞!|ƒ¡bâ¬'ä"ø¬ëâéK?v!!Ó=œ»dÂ©1oœn‰C$s¨Ibô√?2år‘ntÙ.B‚-Öv…¢ ä…m/û„àä,°&…c	≈vÉ§˜Ñ.Á]ß·õî¬7[]+•æ…k5ö ó©LAΩÔ´å?∏◊ï!>T™‹o7O¿GaπúÅ(eCÇì:
+[¯	“Ø./˘£Ns«
+d©xÌ∏´’-u0‡.¯sãñØŒ©4áô#R?l¥Ofè8ÅxmHÿ-eTÿù,‚(0¨9ºnk@ÿ6&Ï◊¸√rr“hÅå5€»à–410ÚmûÎo3,2ºééä‘#ËÉ"#Áî∞∫Ã!ÒE˛Á†Â ë∞$/ï(¸™®˛¸õk9F”b˛[∆!ö5mã£◊¸ó>OíÛ=§àÑÌgÉ ¯1“ÏËµ"»g∂‘ô∆T<Få∂§Ù◊r5- Ì˝˜,ß/E¬`ÈÂPëË¬MQùà~]8*íV^EßbÆ/‚$ sõgˆ≤0¬fòºπr)É7A±˛≥L0∑Ì~>ñ
+0çÄÕCﬂ¢É0Ì&—»”bïõãyqhÄdh(∆_>|üG¯'…ÀÁ»J©üHKzr∏¶9XB≈ÊÅ„ï^DCaöâÅ{Û‰Z˘Â«Û|êâÁi´†r¯@.∏}%Õ|∞0’Üºxﬁ‘F´›x÷Ïú¥âµ°DÇ√0qù⁄π=˜ÚŸÆΩ)eÂ•µi.h(â¸0≤ê4m[K≥F¿◊ƒ)í¸Å-	W0Ê"—ŸÍ:˝=Çø
+ “f95?\77CL∞±πÂÔç3Ä‰yÙô‘yÇé∆ ¿#G\ ÁD	]Ú:UÇí∞ä.ˆ*º<NbpèÕ˜Ú¨Ÿ\ïw9F¥ cAä€# er?%‡|S¸·£ppg“%Rú¢´ô.=Z«d—(ëàˆéÄõPA(≤Ï¿g˚Ú#äi’ﬂ˚|òbÜQX
+}™à,‘é¢‰	ƒ/„(A=| √<Ö‡≈Ö  ì/T√5ÆXÅ!,DyêzπÖì9L Ø9d˛èƒÉúQÊPÊ5K˛Pâ(Pï„E4Ë˙Wÿ=pÕ,°ƒÌVUÓ.â%óÌÎ`^Àkí∆»o+ã˚Ωb“F¢°LÂpëyÆ«¿=7‘ﬁå(G∆–ŸØéèö≠ì˛ß”<i>uYB9Ö—>&Ò•Á4m≠ÛÔ…÷≈9˚ß◊ •x9®NŒ`5«møA‚Û5´®s∏2å£ÃŸQkô…W¸-£‚ˆHÜ"ÂÉ´E6∂öì∑:e«ÃÑÛ0Yõß*Yrìpe#†ôH™‘M°àµÍ∫√…®~Kwì§*D	U¯Õ`4?˛˚_Á„2≥xg}ïüÅ™ê˛’•p…Oê≠pçäÎ[z∂ËŸ Ÿò‹ö√ÌkU uÑˇ_ÓNÑ[˝.ËáìE©œ2^p:ÃVE'n•c¬›ËQx…Ã≠2'?œb0ˇ|~çª·ìg´ÑWÍoèN€9‚Ñ0Åœ∫ﬁ†ÏgÃ•ÁÀ˙˘≈6ÒìÑΩûé{8Ÿ≤Ì…ΩÕNú~œæö;ÀÑœˆÖ‚ÛÁwêOØœñOØúCé?DøŸ:hÓ◊Oßm8{vz|ÿÀ˙!.·£Ã)ô,¥–„ˆÕ«˝õèç÷…Ç
+Œ¡geyÉŸ2¬Òy3nîOØœöOØLRrrw" èÛBıÈ≈£óÎ¬ójç+õôÑqºì}º⁄Je¸†€ü‡ïVZÊŒWÀôÏ‡!•œ‚∏G Âm§nœÎßùNÉDÏ›SZêUxs®ç≈üö•>©7°‘≤R/…){´BYSïB	<Vf^9·tE0£L_P3.oö˙’˚Ùëq/o»”´&`p[˘Òüˇ5ÛmËª∑≥Ÿ˙%µíˇñY	“«Åç!URµÖŸ¨„â%⁄SÏo˚kÒ$√±.≈u»K]≈«ÊØ_xl$˙µ‚&‰¯^> û,™/îKˆ{˜¡‹Ç#ò†Ä˘Ëˆ”ÎZe±î⁄9±Éê`3ËsßÛ¡8'5éﬂ@ã€Eïå∞?œÚNöñ≈ÓÊyÄä(=ñBTNÿÔd¬∏2:1©o€ùP¨.‰LÁ6ê+˝<N¬nÿÉZÔ≤ß~‹Å|ö]êgÛN#¸±†E¯ör_20ú{±1@Êèañt
+WÜº‰œW„_m˛hQ*áMç‘™wûùp@X¿ﬁ ‘9 (H⁄∆"«ø™æÑ∫¡ë;^âñ‚sjB˚v/ÍÕñçJê5ì`#” P‘ÀDîaΩefÂbæXå ÁÂ◊qÃÔo•`ıe&/q\â=$´«ª∆5ΩÍ”ØSøê©gËäãôz7)sÚö“◊…ˇrìøΩ¿πW ¨2'~{˛yüQP—ﬂ1ÆÁ á¥µÉéÎ≠ƒ›4l}'ÕFÀq»S£~0‚≠∫(Ùî%;zash!QÈy:7ül‡$!Åã â‹6Öíâ<ıK ¶‰ uÄL¯êËÚOAÏ('rîÓk?S≤ôŸÙ˚ı√FÎ†›`2,m=9l>c©1≈ﬁ|‹~Ûëâ0ïö-∑d4W™_Ó{¶¶”ı?Êd¢%-µòØüÈ>Ãg∫πnCv]zµÈíñWP•Rë)ê^CŒôIqıDﬂ(øz]f—≥cèâﬂîºYp1pŸŸoéÉ )ØpeÆØú2∑â¢…FïÒlì#••≥‘Œ˘EØ«|ûz¶Ä’qºä©#âx1=y∏}}ˇ5¬˜
+$Œ·´ø·3Ä|∂:.lP◊^Âúxü´È
+0 ~˚ÊS:‹|Bò!oB Èÿ {]*9å=/ì—∏1lác8Óäint/Cj2:è˙ò,J!î¿Ú©èÈÓ÷hΩi7NÍÌÉÂ2s¯ŒW√)…Ô9c˘ßÌgç÷I~·ıó·0Jf,º˛Êe£’lÁóﬁ	îœå≈∑uÃ\JÒZ˘UxŒ!πÜ˙ !y”{Hvl¸[ÆçﬂRò‰;ERükäéæAn=‘∂|fs—ﬁp œ>•âˇ†êÄÎwñ"S√¬úÑ±ƒGÈ=SåuÛ∫ÏL‚·¸R<iâÊ§DÓ%m’f‰ıÀ‘ñ+‡ÜfS¸ kñ#†jE”.◊˜Ô˝œ˚øgÒø8y´,l≠;{ˆÿZ26_JæZ¸æé°Â¿≠ö∏ŒÑ≥;≠p%Èïßﬁ‹ª_l9J„§g=“˝·Œ£ò ”n˙P[éî>∏•—5s5jf[c‡r◊„èˇ„oˇﬂˇÛ/?ø˘≈ııÖi=_ô„§Óπî;7ˇÑàPsÁK¬S®/	*ò-`I–åÁÆSgN6_•P˜ òa√ÌÈÁ?vÊ{˝y?˛ÀˇıãX{Ÿhk∫»7#⁄⁄g⁄iºÒarØiﬂ|Å˛Ê„ùØ-ﬁm√QFSY_Ïh≤¿=«bÔ:yq˘;è3˛c]Ø„¶f@üñK∫›Z=<Ôì√ÛaîÏÅëÎCdÆ#≥h◊…’⁄èFg1>ê»/üW’,◊Oö'ı'ÕCbÃ›?jù4[ß®tmünùq^∫Õ€Âh Q¡Ö›Kè´*=§«g¯hé_™»)t¯^◊Gr>'XMº÷Ö&.‰¯XªB:èÌ◊!€sô2â; ŸﬂƒÅ◊!Ù‘£Ñq:Íù^(™ù—~8€!qFv|°¯NöΩ‡™ûÇ]∏5‹ö9ÙDF¥≥µ\(z
+6]	ÖçÁ˜îÊ+`•Ö:ÔEbãru¿^ﬁò^H7¢€éœºXn~GùL7›˛d
+!^$7°.`⁄ı<Gœ:j\1 Ø¨áVπªë}ÅkñÓæ]k√Îüß‡ÿÅ”(˙>ü§ÄPuûÑŒÄ(ò”n÷À˘s√(e∏b$¡uºÙTdÖ!≈6÷g±¿‰8E¬íÇ1œtE,7ÈÚ´î’cöã9Xf6€øÉÉ¿[ƒ]Æ˜Á>%ehJ’?ÔëÒãòú∏¯¬n)cÕÓË
+v”¯ÍÅı’mFÿ∆$ÃÒ∞ÕÏºX˘XHe«ŒKƒßÏ¡YâÒ2m2—bJ`ø8J`6B†3X˝∫Ô v5é..«sDØ„ô/Ωûïóä˘…ììÚ\¡
+∏qÛg üGn>ë0òàœ¬ÎqiÆ‹
+®ú0úN¢(N‡L^j3"Hê›ÿùùÆ@4ÄΩvã$%Ûœ˙qw/â+˘ÕG1g;ÛpÛ[°7¿	aƒö¬œ≤”"‡ä,VgûÆóH≠ä'I⁄1_é”Èüx÷Œ€≤ÿüÙ§Ñ…0∫˘è$OàÄc¸ﬂb⁄o≥–ÉÖ	˜¯À_–2I∑¢^<BﬁÄpòÑQ:NèÂÌ›<”#"‰«h4ñºEÖ« cm»πsF«?t«¬œ˝˛„ˇƒë@pÃ7(Y.ƒÏûúÄ‚Ò8 ‹Ÿ	ﬁvÈ¡˝[tøGOàèóı€å,ë6«îÌå≤†ó≤…Ô7Ìy®.–9Crrü»™$Ã∞ÿfñªŒÁ⁄™≤1:óˆ(ÏØ`Dbêio|ËBú`Ü‡ö#‘ÂÄD˙a!At‚®ê@Ñ.Xm
+˜£eE‡Î<òŸ≥pgs1ÙêåƒÚÙ‹?€ 5Y«sñ@÷O:ãﬁ©Àïú’	›äÿ3„ÙfÙÈ;`fâöI—RoI‡jéa¬TceF 9T\E¢Á~6èÿoÍPº¢Î≠÷i„uNõ/õ‡mÜ∞ïÆE¶“r/πßì~ˇèaêî Nãáv«	⁄h∞1≥·rZL— ¶x:!Q7Ëw'˝õO)8ovi¢!íf≤Uk≤ºÉk?$∆¡°ÇCzìºèÇëƒ√Öˇæ˘ÑzÀì!Pd3È≈¯N≈Ë»»ÿ˘‹û°‹≤2åﬂ£]ôœ’¢uÊ$Iìœ√–¡€Ò{}03?"ÎõΩÚCr«˜…ÉP$Øñ~[o-≠†•ß7_¬ø/Ím¯ß˛≤M5·üﬂû6[ÏﬂCÚÙËÊ?Å?:çc¯Áhü¸jë"n>Ó/Ω∂ÃG¥ˆ`“ã∆)Ê2∏Úﬁ4∂NÓ¯Zk¶ùRøÏœ|eÑ√wxD¢qIr’Í¯⁄¯‹´›œ1÷m†t†πòj∂ª˚∫jµ∆PGæt≥◊r ®5o Á·œp‰ô}J%Ä}4≤ªk“ç;^ö˛tÇ« d_ÔÕÚÌ‡w·˛ÓÌ7◊
+uOWøπfŸä°¿ﬂ†jπ2
+z@É,’V–Ú˙ry˙÷É˚"Ï})áÛ–4¶&Ûp7N"?7ˇÑﬁÅìÕíß^0Y›„C·á&a›¶çÀ¥Œ]úK¡Ê,W4¬ä†ap‘	*)ø©ΩEÒ¸÷„2ƒGÜ¸qÖ¿k¶øè0Äy(ª=¥≠∂”%Ö€ÓXw¢i±^§˛^§9ΩHo◊ºÆ¡úm,{Õ—<´·°ª·§eanÀ2õ6é«Aøﬁ%‰¡	Â7bÿCöûïíM~ø∑ãÓg°‰ÿÎƒB¨tÖãd ”ãf?Ú"	¬¥f◊fk∂‚¡z˚F„Yã¬~^õgiütxZ≠πö¶dHœH0ÊæÎºùÉîôrLÄ8>9¸
+ù·ø.˝™aµ.p¥W√í-0£•à‹Òa8Ñ¡?Rz&?„ÛÛ4ÛáÏóËçûaqõû≥353ü¬Ê–|s≠ıŒ∫‹±4oyF"`Ãkéqhqﬁı˝•¶ƒ'¿óÃTD‘îñ=WZjˇ±?t(Ád õ„Eå39™÷k!=V<¶ ÚΩ•· ı»âb„¬ØqGpÎ_S'>Ô7Œ nqóÖoù√9>¿¢É∏;´ßò˘øà{AˇwS¬2Cºü·q≈oÏà◊öiå˛B"∆°MpáëœOÿÂ%PÌ`¶∫ÉËπÍ]ıËÌN.ÏÈ∑q”Œ'√.QW[-+]+MZïØVxôh∫„È›´∏0‹†•Åp! E˜∞ú¿õŒw˘^p•ù˙*„óô‡[Æ§£~4.-ü,ó_≠”ì˝∞ûì˛xü¶êª"ç⁄Á˘‰¥ZÀ<sËÒc—5„ˆÚq˚høqp⁄n,gV“ÇÕõÔ>j¡C˘@+YøølóH˝ö=≥°¸∂ﬁNÂÆ£,∏vêPlKd4≠H~áæn˘2LR ΩòwÏÆVírs˘]µ≤ÓhQDê	Í0G6ΩuÙ&–hΩyŸ|v⁄8m€≈ u¥√w∆« b;~ÒÜP=Gò∞O»˝°¥•ÂΩ∞D¸Ò–r‡O´µ≤Us;LGFµê—øB0äµ·08¶Îf'[ªVöÒ¿Q⁄8°≈1«‘8Jå∆$n(-Ú©xÃÇ ~º∆•cÚÉ©KTl Êˆ≠NrKØM‹Z^^!üâı∂cÆ^˙\Æö{Â±"ÿRÿ1}úí•†¨zõ—ËéAﬁÏFûµ“GqÌƒH_SÊ|G•Vàú√ïËSeJv¥9Ö«”≤6;Q˜üF˝êNê¸≠Œ—#∏¡∂àΩ¸W°h^»i“WÀ¿?µ"R¬}E!ÍDÀ`j=≈∑‚ÅZ<˛9cÒ¯gÒòI'ÇB…Ø¨¬]E∆ ûãBÿoç“…‚P?úå˙¯5LxæSÚÌ©vKk≈pg1≥∏¥µ5¢fbG#ÄÖ˝6W¿-ÄÁoˆÎßùFÁÕã˙±h%~˛…Æ˘Qxu•ñã+UÒ
+⁄ÔápÛ.›ôË!>'‡XÀX^[ ];µıÍ√e,µY/0%Ò2˘/o¡ÀÀËáﬁ˘é-r¨‚gç®ÖFl≠"‘ßK˝Ì7◊≤ëSbê`£ÛÕuóªœ·*‡uÙyÀKP9F°bÿó”ÔÃ’Egó—+©“y´ô.∂^‹ñC)´ºÉå¢4|tç&Iüﬂˇ∑f¿†Èû9Xƒ’ŸU° À„\º©,ó+£xƒ’≤L°;éì‡Ûôs¸IûóÿçÙ∂«$∞ÙMî∆kﬂ\ìNÒ¿òºΩ«RlÂõkQÁÙ≠V2ÌÌIê~4K~<πá‡À1 +…∫WHkπ∆óM)àklJ%L¸qˇnV˛)Ïé5E´¨©Ç˜`!G/◊ﬂÄjÎ"Ï-Øà•tå“Àxl©kiÀGl±¡ÒW+g–ˆ8·ûá¯h◊CkH<#˙“π2˙5™ÆØ´ÚæµÜK/ÇÒeÖúªJº™≤rDò*-Åıêf“~≥Úç ΩvëmÒ`sêÄ4º¢1∫«Ò˚!¥‰¥}XRMÙœ9ªÈÇ”ÒãÕKâêÈ
+%OAyÑ¸E∑¯âÜﬁ¢è¶ Ú¿Û‘Î‘‘ Òçı,|ºÉ⁄a–W+∆Á=u⁄HÙBÖêú–›ç”∏ ¿˛H8‰À†—‰b¢§{\8°<†ÇóŸ†Tñ˙1≠∏Â√ê
+)`‘‰kÖÿÆî˝∂"Ò‚)U≥Œ;™‰báØ∫ó·$Í˜√PJ!≤p√áòçÄsj«ÏqÜ˙â"ø£x^°õ™‰9O-ë«[q@ƒ#0éÑ\rÛâI·E[ ö†H7≤J„>∂¸¢=ºä…RÆm≤T-©5<Ï{D¸°0ıéº›ﬁ|¬ˇ§¯nu˝≈ìäö8@mû\ÇÖÊ-‰‰·èıLﬂ)ùπE¸Â/Ëﬁ´ÂQÔ|y-cÍdˇ|X~-ì‡˜ ˛nu¬I?%V[÷ò<E·˝>Nz®T¡ÖØ†JéÚﬂeî∆C0)Çäiö€g65∫ÑTÇ¸Ï√qr%⁄«˝Êq6"G÷nr5«Ãû{Ò‡Ù¥y áLîŸÖΩS¬•xÈzƒBÒ˛!L^
+‚m√´Û¡pµÌæ§I÷QOΩq¥ê D6Mco°i|4µ1¬ìq\¡'¯mŸ»J•"_‚¶ãµ!÷-`ÏJ;‰∞B˜ì0†áÛ‹Ãüêc9kPø¬P~¥ó¶⁄‡Öè:Ùt¨{gï…à(ı\äÃ°2,b-˚Ç(-Ëı‘¢ÆaÙd0É¯„ %ñ7kòK“ SpÒS8¶v/…ˆ^÷<∆Î=§Î/C@ALÉ…ª"Hz°‹d0£ﬂ¡æÊ5Ëkó}€èÍkh≈»Ì™ÇƒÆ~õi\ÖâX∂S<˘√†ﬂø2Ÿ3_©Ú¸BW4ù.Õ–a9⁄F∞ÏAçøé~X}µçØ◊äâÇe‘¸v“AÜ´!˚	∞çÈ`ÑDˆß+=˚ì√πà⁄áåê>ö;,',‹∏ƒM]w˘⁄,›iM©…¿7(&	Ò]|ˆB∫k5∞"4´ã¢˛&±Òq‹9t°∑à§=VßÃû]ﬂ9÷zpù¿™ã;·Æ
+≠!D	ãûáÙ6´ròë—Jà*Ê3∫ÈŒ—gáÇÃìÈèü[7≠"oC>d>oCû©∏ã°√Úq-µ‹¯L|Û±GÏk¿ñ	0”÷„g·h•0M7ˇ—˘À˚xa‚;≠mq·f∫|‚˙9]¢±6&…C¯K·Iz˜Ò∞ç¬°ÓWÕTû5Æx¿HEÁ µı•Öíı≤hW90¬Dó•Ù¥πp∏‹ä1C&zÕ¶ü•Ó§g˚]:úrÖ#.€sÙ"{ﬁ{ª◊äéJ≈H¶™¶NΩP÷±2Ø[–Idd©©Q(ø≠jπ50f‹ˆÇ5˝R%{i—÷lf:/ÉaÅ˝õúBwØ’3È‘dr‹ÉtÀ⁄/◊S∑^Ω¢ù¬Ê†õ¶∂L”=‹x=„@sXM√AD¨ØÓ%gGN?™˜√d|íD¡¬Ãç®¨:⁄úu}ª0J"úEv€bë¥çnR≠@º`íÁ)¨DûôΩDòôí‹”ı˙ÄªS´üXj ∑I\¯Œ,Ì˝⁄=§©∆Õh8öò∏¥„´+‘Ùv¿≤ !q}⁄ΩÆn≠õ¸˛]–üÑtÒK=á˘ÊDg∂{∫
+ÍÀ-5TñFn¶a>˛RÅ√2éπg7º$Ï|w)¸@Ùõ›õO=∞‰√Ò~ÇøÜ≥eO∆7ˇ1aÕÆŸâ:9tÜìMYÎEaC:£RZß∏(HÎÓ$›¡πkuCvÀ‹Ú˘m.WÍÃNÔŒöÉ≥î_Cﬂ¢ç
+⁄∆7ü®˘[jÇÕ^	TçÊ˝ÍÜ™ÅÍîzÃx†‚ãÌs,7§6uæïÊYk¿µBPÆY5öGÿmêYñèbÆ4ñ>[jﬁ.gìª[&˝å}.8VL“tÿóéèõ'Õ8m,Ìâ?≠—wÚ?ÊN¯c¸ÁÕG¯ª¯◊áı÷¢≥‡_Ë`ô˝.\»A≥Ω¥áˇÉJMHbÜ≈Œ.ï…€Q˙ÁIòñó‘n<kvN†/¸ØŸzr‹nºl¥ .áw¶A€≤õÖ{⁄‹ﬁxs|‘9¡M!?HIªpıS“ÚèÔ#ºx…Çtäsp«üÛ"çÏ∆√nòo>})ñ:3ËÕ¬ª®#ÑÕ∂t/°ˇ‘|Ü`i˛ãD4^ùÕ•=¸ü¬ùæh¸∂]o·5%˛,¸ÒÔéNöı•=˙Ôu÷[ù&¥îˇU¯”'Gß´ı¸«fç‚œπÿÄu√ê£ˆÖyuH)?·£Ñ“V\G‹ç ∂~ëß	'{∞§fãÃ=¯ qÅ`ß—xÉÌBÀ¿G`3—O*Á—∞WäI$1Xx¿=ó·¬’¯ìı‘cÙPZ |ΩpÒÆTÔhËc¯ØÍ{πÉƒ®…ªVAS´ÈSslL—Z∏˙ö_⁄[]Â9ûúl¥∫Í„◊:âÄ'!g*V-˜√3ı¶ú ŸOgh<Îª}»}Õ≤3ûÿ¨ Õó6ÒynL0‘ªı[‘VÃÎã?„˝‘‰ ﬁÔE@.}Iñ∆ƒfÃóÛv‚ëpÕ’ç⁄p∂€¯≥af”◊ÚE˜üe™ÎˆZΩª§T≈!Áv‘™˘œJ±†œS«ÏyßÒã'`ÎÜ¡‹Ôc~˛†¬ eÃt“wÈóœﬁYœÔr˝=Ííñ‹Ú∞À<¯ùZ:÷’ˇ‘G]VCíJ±ø	‰˜Àfá(¶ p˚Ê#˝U¸$˙§stÿ u˘ÎÊøÃ†âzQo˝>æû,ÌÒønØè˙©≠«cáÂÁ‹–¿;+C≥|Co∑l—56∑üÕ¢]ÃVÂáa˝)iF‘VÆ°„õOI4∏˘èq]v)=†Ê 	£»$~üÓ^oò†òPÒ"»3°™ò¨yÍí,JUC∏f3ß™#ì^«ó7ü∆—ü'4	H¯!∫ ÿ∑TÛ˚´T~a∆U`£h3ZÖéºÿÖÙ#gÒáú%·q¨@£ô«Õ\Q~ª?oö9áQowIÈI†bÕ3‹‰@ÑÄï/nC¿Zî° `VùÉÑm¥3>^åôx¬LC aŸ≥ìARÆu9Ùq∑É7C3*∂Tª°7Lçbp◊P7LÎ Ë√÷@K
+£ço>¡÷}—'ŒAîœ˘‹‘Nb7i\ÍP=\A∂_Cœ§Y…∫ËF!,ΩEa?¬„ JËG#’9\óxà^0 ∫åJ˘Oh‰√*z|Ä¯êOLP=6⁄›k%öı€o—=%¿ˆ+¬_LYõ”ú·M√ûrWgÓGÓn;∞˝
+˚÷‚Yô¡ë¡	‹ABÖO $≈±‡eÓg;ìëí,aï’´ª∫-Ì]+æÄT,ÿ˚ü`e˙¡â}â∫º–ßî”«.‘ı}4Ï≈Ô+Ò(ñ‘ÈÂ7g˝`¯˝rN¶Ù%;@ˇBL∑Ã¸ÕÔg@I./
+ûÏá'uM¡~<Ñÿì0qåùÇ‘ï–lö}P‚ﬁÚˆ2Œ:^@–°›	pòçwóH∞âU"°Jˆã,[‹^5©∆-¯ù>ÆºZ‘∆°GÃK¶/±xWÛ-À*‰Ã‡ú$=Dº¨»_òP¿°ù˛˝ÅﬂU˘Õx˚Z∞b¯!	Üæix¡À$ß¶høæ¡^70s≥U«◊32Sm‰8 €}û⁄/«Y÷Ö˘àà	˚ﬁ\¬b{ã‹]î8Nº≈Ïhù!AST∫∂C◊PIK,õßTS™ïß÷ñTh^Î∞Aß»àäa—˝√‹Ω¥)	Œ$∑ro*ÑÅ7ÜÔ‚é5<¸L.àLD<¡≤/«BjF.IÍ§¨¿ÙW≥ÓFGe‡ç<]*æÙ‰©øåz=<æ»Æ≠˘Ò‚Ù 'g‰_Æ$Úá‘óåπË«™ﬁ$!≤(¡)s÷óéØ˙òm^„Ì≠7æ$	ÊpæuÒ5kÅ{ÿM¬÷sCÃ≠S…ñ"‹Á%¿çÒÇ∏ˆ3-Ö√;9ñ|“Cñ‰ê¡Q(Ü√H\SMâk2£9\ë˙·∆!•œÔP;…‡Ô\Ç(<~)âÀ0«oéÒπÔüÃ≈Û.
+Ù ∫»òbΩG6	ƒNÒ‚Y≠V≠†ô#–'ë˚,ëùsÎh	≤ÁG9ÙÿÂ_·cI.)ü-ßöæÆ∂e˛<¿–√Q@ 5.…3v¶£hòu.¿õÀ?2óüá[xÛ-⁄≈9ˆ{±Àh°|≤Ω}@¢—Ë¡?ë{4:ç´≤é.VßLØ[>∑pa÷˘oÂ°Å=h¸•4≥HIÁ{tAÜÖÔ	åQ]¸‘ åñ{AzI≤˝.ÉÀË ˛yâ~ñ˜J #˝	Œwã ‘¸ßVÆÊÉäÀ"ˇ⁄≈Ë/•Ú[o É!÷†å˛¢a±_ LîQ√¸R⁄LnhïIS¢püÖD;‘2÷h;K(=§h1%fπ<í˝’ÎΩ“´◊j`Ÿ§√À˙ám }ÇôÌ#‡∏Ò9Cj’‡…W{^,¨æÇÉÂ¬¿bhG0Y»-ÿc‚Uã"Ë+MΩåﬂÉ˙ë∂ñ˝»F‘R'ÒGÒ”7@ﬁéPª_ÿ;∞ï–„¶≥TSSEÍ“2ú¶äÒæºWRö•pßﬁDÄÒtÔ^I˝‰uÂw%â˚Z´~¢ŸzÛº” à⁄⁄Gƒ†ÇÏ$Ë∑≈'ù”„F˚˘∞¯G9Ø'Œ“ÀÍX ΩÄBô‰>ﬁÔ @ÀÈ )I≈
+axVx·I@1<8oP≈#ÿ^Œ£aÿC; ;j)xQ•b&Tb/âÚ%¬êx^Çœ‰}≤0Jû£$ø∞q¶+*«{M
+èK„¸–†‘Q·«A&p≈\©adƒ0ﬂúä™¯ì◊eóÈ S:Å◊ê–L∏ª'1ΩØÃ¯LLÌjÏ(îﬁﬁ¸Wº∆Wﬂ≈ìÅˇﬂ¬ˇè~·#1ñãíh†ÔzDæD«xu,nq	=~´ ÿ®h1
+îGè∑\†y®%iP,Ê»¯†:|`*‡tp`œ3∞:p€ »6Á+Õ^'ët8rG€¿\s?å&ò»˛K<X=˝;ïû"öDÔE0r”vô¯‘ˆàG-CïìPò¬'\C¡$a$∆%Û∑ÅñŒ%ˆvŒaÖ©Mx¡_(ôÕ]Ò.eˆá∫é≈frB`ÅxàÕÕô7˘∑jNB@âÉ
+áæO_ ˜ÿ„≤@∂:B÷µ§a${œ	^	:Z_O}ëójæJ°rZA´‘+;™d7]7å˙•ò4∆e™XZÿ´ç˚‰–.}ß\0ﬂBÍ„Y˙;E3Jûã):„Û|Ω∏´è"ä’ìqÄ.˘é	,	F\®‚~/!ÆñÈ;rmN…L≤À,ôæ3k…€˘o{Àùc∆Ñ≈ÏA„x»d{¢§ç^•G¯ËŸõÑt“8d2˘N¡LÜ∂√cŸ˚‡]lí˝±.¨>˜Z–Lë“.Ë¥⁄AO) ∏±Á 2(–ú u∆â§]I∞;à;É·áIäe˜Òe8D‹œå˝T◊‰6Xba–6∑É·˜‡(€≈ß^!ªÇ(àÎû@ÍZÊï.Ô†*Â¨ÀºJ|´∆n)’‚ªÚ.üß¥π"÷.kÓßæ8_Åﬂ\¥Ø+b©¨†≥≤â0äœÈﬂ◊!!çË—+Ó`IÃ€€ﬂo?—ﬂ>sΩsKKÜi%_â˘§˜WÈ]Ü∆∏!¶4hã√kåÿ˝ ZjµZ[›®.g|ç:+˙k©Æ“èªx˜Ü-7H(~R∂ê^±‡€„ÑIÛmÓ‚ıâIÙ+íÍñnä⁄Sr.+mcòaÒ“ZT?ΩÛ≠'°ï’…ó†ï¿$C©™kqlÂ°»$#∞dËœáÎ¶Ÿöﬁﬂ0,‘7ˇƒ\DmEÅ°*G.ïNﬁGDåìÉ£ ØÅN[;¢HG“ñ[ˆö[ùDø˘ªÁ¸âÌD!l5uéÆ"#Ìüd"wÿ;¿Ö=ÉvØhç—#·≥[ºCº√>ÕDßŒπŒÃ≈;'wÅ;ÏôÕÈæ’3ÈZ≈nÄf.4-sº≈E˙»@Ë≠æI)µ ú 7?ﬁG£3Ã≥Eì8rÉ´{	$ˇ   ˇˇ bœExúÏΩ[sGñ0¯ﬁø"ÕvõH"K4IDBntÛ"§øÓ—*¨"P$ PË™%Fƒºjˆq&b#6æáyŸkˆi#Êaˆi˚G˙Ï_ÿsÚVôYôUàrÀ˛ånã@UﬁÛ‹Ú‰πƒ‰Ûı˘Ô˝Ïı√[˛ïêﬁ–OíSÏØLÍIM«˝†_æŸÿâÉ—r≈˝ ÊÍ˛Ë
+˛›ŸÿXﬂﬁ …¿ÔGØÍØá$Ü~ﬁ$∫‚Î!<Ñ˝~0&i:≠'2®?⁄ÿXëΩ&Èõa∞?õ…Ñ\˘ΩÔoh˜ùëÏíó”xË}:ªÚ«„ nøÓ√a0ÓÛ⁄À5kµn¯‘ZÈ·VÏEûEIòÜ—ã„T+7Às ·B©$ß˘CΩπAÆá¡k˙OΩ…®øKø«—+¸¶¡(©≥N»w”$Øﬂ‘ØÇÙU ´r„OÍVî!ö=%ø‘ﬂ‘7µR˘rtZ_ÿ∂YÍAÉcmØ_◊∑»‰MΩ)w¸z:í´õl∑÷l∞˝cõæπ±a √Ûﬂm∑ûn}Òb}áó|ﬁ‹òº~AÆ£qZø¬≤ìÈdƒ=?	H√Ôp|SˆÉ$•ª“è£	ú∆ıdî3!'Q:Hß{F∫©?Ó˚qﬂú◊:NÏ=f˚j ´∑˛h√ÄTÁL∑ﬂ{¶£æ@Îúg◊·ˆ±√"˚˚˚dı‚Ï≤ªJ√óhöêaêÄ· Y%ª$+:Ø∞.{Î <∆£AS]&:≥M¿Ád¥Køo¡˜Ú)∆lIËR;Dn5v»s∂ƒtÓªﬂn|ª9y˝ÌC¯/æπÚΩç5˙ø∆√ù⁄ã<ÙPÌâ≠ƒ√N“!Æoπ∑NÄ≥|íÌC~ã¬Ò0uúçeìˆûFCh¸lh`ˆ™˛‘øX!Îπ‰◊ûÉÈ¡WÌÓEÁÏîù^û¥O/ZùÛ6Çº}M„…$∑ÅØπ03∂}0\óõÄ› ÛÊé4a7∂s;bŸêØ¢)Ÿ±‰òÙ£ﬁt;Ìáq∞ Ÿ à~F&q‘ª{◊ü∆´øöëoÚ«n€ò”D£Ñl•‘'W”4ç∆Z•h|8{ﬂÔœºŸ? 3c|Iê∂˚@È«7GQœÆ◊æÃÈ√†ó˝ã`4AƒwDØûFÒ»K„i`òÎ®ßùHt∂Ú∞z˚˝÷¨ûFıò\«—†Ú…√G6_ê€–W`JH¶´)†π
+jäùw¢Ë Ÿ‚ÓUﬁ“qê$ı&∞0(3f±Ó=‰¯0º±`±‡a*õ!ΩiúDq}ÖÙa2à√Ò˜uÖœ´‹îÓÂ≥!1e∂e∂s(Ûˇ˝?ˇ+9E(Ûß¬4(a@°j√t ö≠Np˚êü¯CEö%|c…gü/kÍàwàØh•Á@¬’˛,˚ÆA ¡iñ ¶ñBéí¿¡*Ã]˚√ƒ∫R¯Æ›s}<]ˇ6Ë€«3å¸˛ëü˙û´æ‹Ω⁄\]ıÇ≈÷|ÏﬂÜ7>Ò.¸´!›÷Ä“h≤Nƒz'd‰èˇ6ı·[ÕêWsB∂^≈˛ƒ¶™®µΩ‚ÈÏäLÍM@[! <Öa 
+D*^€πzÍõ’Í°\˘MºÚV˚~2∏ä@÷Y≠πhÀÏ%ó$.*#Ñ12PâiÎ»Ô%Mˇ‘§µæ:ìW≤·Áÿ&1∞¢
+m”…_@‡æt¯2ˆësÂ⁄•±öMù.>Äüå÷'Ä7ŸÓÈÌŒ_Œ›dÎi8.†Ω*§ÀÄo+’z/ ëHÚÀêl¯ø" iÉ8ΩàC|'ñ
+Pb°yƒõ…ÔÇj'êön“¡ºVÖ˚…ﬂH|ÈÇqÅ(V»iÂSdvö]˜ßiD&WpÇ˘@wŸ˘©ƒDó§G√·ïkÑoÊ=ggó5≤⁄=È‡ü3pˇtﬁ:m„è?ü]uZÏqÎ¥€aEûú]÷[ˇÙOÌÛ’ƒI!'i≠1Ú'^Çò‡È´nABæﬁ Î5ODyîz*OO^R3ã®¥MQ…çHTæ÷—Ö2véGîQï!
+!∆Ÿ/…®é"yúXQÃ—îˆæ»ê¬≠˝IFfO:ûòòÇRóy∞Ö/‰∏›%›ŒEªã[c˜ÚÇÜ≤e%≤ﬂ!lÄ5°$®InˆmSï›\Ãêä]ùC—Ø}Hœu-Ú˜˛7≤M[Ám“Ωh]t5dÃ∑yá}Çˇ†b)∞ﬁÏf?∑s2çú'ó4wI˚î|”˘Í≤}yntd;Ig‹aãùMÇQ˚√>l≥#‚ÖÑÒÄE4eò)ÖπÂ§»hÀv7’=\C”Ã44àü≈⁄1ôá+ 1◊ {â]ød’H®ƒAY∆¶πZ_‰¥K‚ÕvmA€Ω√A–˚˛0å{&kŸ÷≤cQ7∏÷á∆TFi∏l≈l˙!*VfIÍß…„F0˛&ºô”ò<~L6Ê÷Å∏îÊÍ°ÊŸd=è‡6∏ ¯i/€ºIÖ»+l⁄‹%wˇLŒÔﬁ~”È∂K—	XEü—¥j“%.±ü`∞è/Æ‹ÜI¿÷∂F»RUéêäO¶p~D¢∫∫
+î˘£≈?∂ ˚Ëäø£SZˇ§¢Km>è{ÏπÛÜ¿ıGèsz2å”Äb	ÑìfG7∂AxûÔﬂΩõ@wÔÇ{¿∑≠]r“:˝¬ó¨ƒº‚¿¬∏°D4¸Ò´`X8ä.'‚Ã∞<≤`[MuÖÚàÇOùhRp˙˘—Ö√@Ü,ŸlIl·kV∆öFŸVΩ7™lÔí√≥ìg«wo/.è⁄À KÂÉ ûéÒ¯"Ï(ﬁ¡·˙Ó]:ÌÆõ˚öxì].mnΩ8Ø°∂\8Ù
+wıg¡‚∫^∂UpbQv≠ Eë‘üæ¶´–≈l≤Rõˇ¡ÖQF_Øå[Ë¶¢b•o™VÇ€8 ÿæ ™ÈÉ˙QÖ∏ÎKÎÿ8‹˜ß1’f”[ÀAû}äWÖÏëéö‚úœ¯ŸÜÌ0œ>ªÂù<‹)ÈDÎã∫Y’éÜé¢Ê—_|Ñπ|Lª‰Âß≥¢Qœˇ“ºWcü™òPH´Ñ‡∆iT˙FÇ:€ûI†‘πù¿™x⁄9æ8ow…#«ùÓÖI¬]ö€…ü©≤»ïóÚÅ˜≥ZŸ&¯üqõYÃG‹¨G~ä'5Æ˜ ç˝}5ï˝]¯ªQ¨¶‰˝X9åbäôÕN+t^ª.Œ2{nÓ	˚ªDËLá˛U0‹•V‘⁄cæÊÆ`˙Ì6Ø©‘C£ˆ¨¥js;_ï=+≠˙(_Ûë´‚™∆Á’∏|¨ \ˆ°*›q#Ï€…ãK∑K7¡√z®Kˆ«orj^ˆ1îΩÃT®‡ﬁ$	F·}©|ŸÁ:/’?‚òK®ˆ2≤«é¡eƒ˛~/Oƒ«Œ!l¨‡l‹†Äe´aS	≥O-∑…61ö”c`B”ÙWH~ÿƒÓâ˛îPüˆÈ∑\›¨Tkè…-”¯Wn}{ﬁ¶∫5•Ó›?ìòÎJ{¶µÅ•Í]«B;Q\ˇÏI˜Ï∏}—V*ü]%—Óß4(Æ)îJMq/†}ñ+,ˆ)•}…¬¥èAÄó¸bà«EzÔıı√k≤{•~ñG91R(*®Ç!!«aíÊà‚mÅÄ‹¿>òêú?/77ŸÚqbπ¨˛aG#â¶ÿ∂”√Åﬂt}4>⁄óF£Qæ45º}å‚4ËK≠øÅßêπÒ≥O[ú‘çÜˆ)0é˛3‚lIiƒ;2∫™o⁄µ⁄·…∞ Ω¢L'kâÍ [”ﬁt,óHC4ΩΩ{G¸€†Gz∞	Ω8LÔ~ä≠w2’k+Ì$Òﬂ?‡mı√ÎñÕ°ë|P+”ÄZFØ·ó1ï§"jÑìP¬“®vê√˝/€`„~ñrzı∫÷v?ãüô	X»`Õl¨¯°∆‰ª»(Ÿ'7A˙'¸z¿Ñ†6÷lÙauû≈Qo@µ˝@äsÊ´¯â·pè≠úß@%¬Yv„b>Ü˚»É≈@›a[∞ì≥K-—=äÉ±B#X”ôΩ∫Lún*+÷…Ÿ…≤˚`æe’8±R◊'~ˇ¿è⁄yI”›|ëµ£›ŸCkÕ‚
+Å&aö3ƒ∆Â‘`óô‘©±‡ÊŒ{*?ïÖBp£ÿ{Ïb~rj·ˆ>&œÂÁ‹≠‚A˛“§XiÃ∫eo¢8Ã9s|,ìæNës6Ä?Ú3¶è+N8±¯∏‰LÅD¡˜Y˚Pç*˚\ÑÈ0(∆–¡Vé_QÆË‘ê3˙SWd«UZ‘-ä—«áJXıd<Ω)\G∫äi‹Ø`∞ÎÉ≠í©w¿óPV.=°6⁄Ö≥/c÷(%SÁ(6¬”±òíﬂ◊Aø|J Pä&fë$ƒ´¢˝v“o2I·»©é√’_'%d˛õ ¶˜‚ü‡‘`·hº8≈/T≈Í´]Œ ƒ†v·7g æõ{®ﬁÊ‡‹≤s¿-Z·†"Â9Pg]Ωª8´UΩÀ*xÕèïüë#Ëp˝»8˘·œ0˜∫+≈€Ä#ù≈P_~“•‚ 
+q5◊}≥{,ÏŒ]y™–Ÿúê®õ4.–%ªr-Èì÷∂*¥a>≥Ÿ≠¿” }(Øs¢q§+*8ÑÂVa^≠ﬂ“Õ°N/EØgLÑˇı∫xó¯~´Ø0ÎQZﬂhÏTÿ>Ç=Î˘’⁄øu©Ò6í“õøˇÔˇNf'~:h¯WâGØÕ˘IN\pﬁ„~’m≈#ﬂ>Ÿzø≤S#õ≥UÃOMãj˘a(Ä˛û√(Ü¨˜áŒí˙U(,∫¶ Èæ'b
+í+’Åo∫πqπÅÆ®a_∆0ÆHõ}]Î´p«ÀF4	∆ûﬁ·'kdı[«ﬂõ.:˘èÕM]Wø:Eo©v§OöNa‹°¿µﬂf`Á∆˘[W‰⁄OÀ‚SJNü˘x§Ü]WÖ^≤¸◊™ë“?ﬂD!™~_‚ùu™J≥O1ÜT çwdÛ£ªo¢`”⁄5™y+€*x/õ´’Eˆ©´ô¿úWãä√b-Ëœ∞≈†∂á€¥,úûp%e!ı-ŒYò\&A‹Íè¬
+Ç€RÑl‡è˚√‡ ,DﬁŸ‚Ê∏*⁄ô~l$Î"ˆì¡ÊÚÙ™;ùL‚pÙa)U!'/xÈ|e!Û*∑KZ„ΩˆS˜◊º¥6we<åÆ’"<Á∞ïyï.„∞ïø√…È≤ÀMÀ]∆≤…(3≤ÇÔå¨\w={6O2ÈH0ÇÉ’¡W≈;©ÍKÒ ÈrÔµ›6-eÓm€œˇ˙.=Ç`¸∑iò9ËlÊÊ[EˇÑFÿñëgñÿ—’Ä ÅuÇ!aËìëü∆!∆4Y^á74\	^!R}tB„)¿¥E»ìÑL@≤GiÑ™3óﬂìøô4î[∂[\gî#+÷Ënû˜
+H6n˚0òåàÍë≥ﬂs{+À´@/©ëª'=X4É¸Âè@õIgé€ÿ<?ºˇFÅ—9Ïpc*)⁄{8ÚPÔ‚Ω·ÊÎl	d∑qlW∫ß’<Ú˛˛?˛ïHPÏ;Z"ÿ≤$†g’¡ˆRæz›àHlc0+†¢◊4·®GG’ø˚O™•á≤@‘“(aîŸU0√ƒ‰Ó
+Ã@\∆wÔà∑$b÷LÃ¥*û´XÁ5
+’X~,ˆZ3ºùUÌ<w77öW◊êÜı¬m¸©V•vûXuG©Í6˛T´>≤‘tr”O$£¿!˚â]wãË9xÂm¡~∂5^äM§ Ea#˜ÜS ÷Y/:®öEå	ØâóZ	JM‹ï„·ÍÀºﬁ£‡&ùÓ&3Tï#ÄüÛEÆäø	ò\eJí´Í◊é∂+,,,ª¿ n©úˆÜ’≈Ÿ∑≈”≈#C˝´ÍîsÒ∂ÀÒŒ}1∫°pLÊÓëãÓ∞–È•Ëä»<ùW
+êáÔŒ)∫UáEÍ∫˚≤b…MQ€K·◊	˚Øk.«lÁä?–J—Èsqì)€,jG‚>7.r[S≈@ƒVÔ˝núhã.ªbCV‡ä˝E±ºYÈÚaÒÿ8∂èºüR™Øtπc£	EpXJ‹ØA~®l≤®∏TjÛPuée|ZF$+4¨∞Q2„&!wQ…j¿4`ù®Ê T¯Zã2˚)v∑†ﬁßÈ<ã„î ô¶’oqIã ¸R·7ªDÁÀ°XG…õÚã˜>≥#êÕ˝03”WÊò
+i\Ï=7∂'QòÃ…˛Ωœâóﬂæó¢PÓÿYlHBARπ*„ÀËtÀÓ *IµV ]D‡FU¨∫¿UDÈeÑ©ÉŒ«Ë“eI%4ª#ﬁvÖSUU.{‹‘Qˇûo *∆JÕ0zÍ!Uπ%BÔ{kü´]€_ÊJ*9^‰†∆‘IÁﬁé@a¸π|-œ˜ªÎÈòi$ÅËLÉ£0f:Ñ.˚„Õê‰x∞ÌrÇ%›^Ñ™ä9∞m˙f=mæ4^?Üì?E €dÓyç"';Ó>è±õd±ÉˆòºÄÉ/¥ÑFB¡û>àÁ/ºÁ/Ë
+⁄ô¶bMißµBãπ „¿c’f¬ÑÜπ≈x÷¥ùNˆ[mHâEÀ+Ú∏tòk
+E°
+f£AÇsêë—‡k†◊Äæ¥xßœ⁄‘üiÕ@C.Ws”	∫´<ã£ÿ∂ ó⁄#≠±ÒIÉ≥1vÂÄÙÎ¬øZÀ¢rÚ'ZS´_µO€Á≠„U\˜ˆÈ≈yÕY·˚Q˚ê:¨±_œ:Ì√6›QæFµÎÎ,b1mLŸnxñm6ˇ±ÿVcœÇ8å˙Y+¸∑∂’´πZh@ómÙSıâVsº¢∆v^≠ëFùÓYón¸JÄ?ﬁ∆in‘Ã∆´AŸºÚLÎ ÒÏq£&¿~ﬁ i$?˛HÿC¥Ï‚œ’‘˛ÿmÁÊ¬L≤e§?ı|v‹:Ì<Ì¥€t£Œ€≠„Nóˇ8<>ª∏Ñ≈ñ/rãÏ«iÿ'®ø VZyX≤‹›ixr€öl† √í˙á8oQmjBØ÷^+`cyW“Ä»ıü'°
+2¯ª§Vk
+‰ =˚Y6o?ìküŒ1õ∑Ú∞§>@MM„^ê®Äƒï‘=õL¢8ùéQ,k´KÍ?	‡¸I∂º≤ë‹õ2dzT‰ÕÜ!üh`*ûñ2
+hùƒ.„°lëˇ^ÑûäfÎ¥vAÖÜdKHÉøcï}ÙçÓ}Ô©“++
+|‘áB˝´∆ç‡ër¢^∆ π` ˘®áıËrÂy˛π¢ÌJ⁄tEÌAiI$5l¸"’"ı¨òÔ.∆Hÿ|Me¬/ÿa>ÌÎk°6õl û¨ö={°Æp&∂¥0oµ	É¡™Bª¬T™OÔΩ¸t¶hòÕSh„ØÅ{µy˝ÎOôUg/áûßó;B1Ä¡¸7“¨ëu≤Uõø‘{ê‹`@,¥~i˙Ntrn“fb#¬ﬁÍI0∫‚ÓÉCü»f◊TÛ˝;Y#áÉ‡Z˙ö}*îY‡3)†∑π2ú¢Êû3¢ô{¨Rƒ‹Àå‡Â^©‘,˜2G•r%$ÙÖ‘ƒìÇ>ØtAÃx©IVötà£`
+3]BAı-A4lëX‰eÌ*ímvµ7Hmø†EêÈuÍZÄê±cÊËÙ£ê Ïx7&Ï-hÆ∫D≠X'HÔâi±ÍwaÎòcLÅπQ¸®äBX’äcˇM#LË_úõÚ≤F˝I„;Ä:√”KR˝%V∂¡Ëîütmû¡V}<≤€feC«∏—À?e˘+Çˆk˙«÷î¿Z∫}»1'Ng‹—õ-æ-u8F”≈ü1{b› Õa¢ O∫‡AB«÷R7¸~∑)\ñ=∂U“àD‹àîü≠Q0#˝ÃV5OB‚∆ï˘¨{Úu∑mtI^ –≈w,Ë¢6±∞∫∆ bà„˛-ædÇáÉŸjùF£|≠•i‘"ƒÜŒÖv‰∆Oﬁå{ƒêË¿>7ÿ¢µoa’ˆ˛xqr‹O¶iõôI‰d%Eh$h§!≈ÎÚ y‹xæÒÇ
+oæ?¡á‚¢õﬂq„s|‹HﬂLÍ©≤ÍO&CÑbÿÅıIˇzµ&Uä>ﬁÁx´ﬂ”p8~P--–et,Ï≤â?%%RÚÏËiC,ë]„wnò]˛wpTΩêı'4Ÿ%/©ﬁ‰€OgH˝„Ëà//øTöJR “ÿ⁄kh.Æ=˛`çWMæÌzæ˛Èåu<_◊⁄É÷Èöåd§∞√ZgzÖ?˘≈W˙„…¿@´Èàí÷¨ˇ5∫+5æ“YÕ`4_êU$Ø¡∑åıWÖ˘Ñóå˝I2àRC£À∆0·P	#†BU|z≤N„
+tÅö Î éL¥#ﬂ•QÍÈàk‰s(0S´Â¡^Ù$IZébÀ"X7˙Œ[mCÁ”ò§ %wÔ–≠ê≈ÊËQ‘´£K‹·cË?k-
+á4ﬁuéÖ¬fKàCúc%Ë´ÃÅcúuç˚—´16Å$pÛï"‡’ëx|~Ï)*ó‡MàJ≤î6ÌÖ(âíêW8#uÁò:”AcZ˝æ†≠˘3Ö!ÿÒˆçÜ~ÂœgT=`@Ò5¢»ÏΩ∞a_ôÃ¿‚4û]ûwW˘_8…t¶Í8√q?xΩKòb)ˆw—J ∫&ˆ£ÔπıáS;ÄÊ(‰îˆÅ4Êπ9AN#yâÁ¥o<”Œp)ÙßÙ‘cy±À∫√…XìWsL¯<E∑Ó	Ìí6raÂ}ªFBZ+§Dú∂Vstﬁù^ç®Ñk≤Ïà2•ˇ†1≤	œéÇkÑO#á·“4˚[~‚2’èFTåÂ2Ï÷êbßW∞çﬁÊy`êwUB§qäˆâ©tk¿˘1Í±∂ »Lp6ì¥˝‘ƒí=âÄT˘cAûEÎoÕL¡aÅ#AÿËÄ¬˝.ëöY˛îÛÏÖ–∑ÚwRÇgo3Ω™®´Lb77SŸØ[ÊÂ√QàºR©åÀ™⁄táŸƒ,bÆú'UJ6Øâ∑¨W	äI ≥|™BP–lã ÀJ+Í?±‹K¯rõÙÃ%›≤‚öJê◊∞À≥¨|^ò≠FF)Mï∑XN15cïrYA°÷sñ…6+I5w®ÅAß+ÛúŸã÷5∂F-@≈èG‚˚Y1ê™µ`®EX/ãÚªN™¨…π"á™M(B'ÂΩ˝+NàuƒÙ “r¬4'¡0	Ú’ŸòåÍF’ﬂŸx5cN≥`ÍˆÿLÙ[¿öq+Ë9Ë2Û√ Ë2Ã13lùÑ0Üïª‡¨ﬂ¢ÂDr˜ü1j®‡«Ω$·zDzA
+≠≤}ÇQ{LÈ+Üa3áqÃ¨Ä≥±R≥lCüé2∑R…ØHı5a≤L~e.¢õõ°dóAílùbFRMq@†«¡Y5±@.–6≥ìËïı¶ ñéSz –+?◊˙|¡ï'ötQRïÕScıˆ˘IÁ¥MÌ’3ij7{¡/Fíò≥‚5êh¢òõ˙¸ûÄZ3ñ.gçN`l∑é⁄Á‰º˝Õeõ¡ˇ;Á<dvït†ÀF¥ŒåH≥¥˜7ôóÍzŒUDZã≠Ô®ÊNÆ96}Õ™YPÔ√	ÕHF˝J,^WFvÎúôàÕQL∑˘vß07ö6Õ2Ë~uıÛè[ó]ö ö Û–ÕôM«Æ|¸Ù2{¡Ìú°#mìªw(lÖC27%…õ$Ω˚iDI->	Bj˚•
+Ä∆coü/≈ÜHˇä5Ê+A>£é⁄ÿ”V¨bæY@Xﬁ`mrÙî±Ø8±ËF/—ò	˚3/∞‰7î˙ vX±∆ÉU)Åˇë√E˚›x ÌØ+\“4≥¨Î®7Mv£iJ£Dç£q¿ô·‚
+ÚHG,P[ñ‘´ØËé<{Î¨La≈ÓIgÂ ˛©TX¶Ø\98õéÇÔ‡ÃT™»R]Æ¸9·◊ØÿÀââ]°≠Ÿ(¨TM¶œ\9xMÎ≠~¿Z˘ä{Î∆™g¢’.Zúê„2ò≥[‚)A–lñxî&&ﬂ¨ö∫63–Nvñz∆Wµ¬£Ÿ áC.bikΩ`Ærñ‚*ß´ä€3”]∫ù +8@J‘^`«Óáù˘⁄˝
+Rs#œÊÇ'Û@¥∆⁄Yh=%#X≠“I[z}√qŸ6#Î¡8n‡–å∂êÃK∞'º.^Å˘`d^ñ@JLJ”±œèW»¸u'&éA˙S¥i¡kJ)aòPˆ‰É‰Ñ±{Ò˜Õ0LvwF'ÿN¡Xœv¶wÔêW9g•õ>jæà’2ç–£Ó>¶ ?\ÖèöeUåV/r´øÔíç/m0´qêÙ¶ÖÌpMNá‘ó¥*6◊J˙¢˛g=Ï∆?K¶®Í◊ıq≠Ñ:zÇ?∂æ¬Dÿ3¢ŒL7m§£éAD7\YÕ+åwà1"Èr®ïiƒêÃõâ{dºtÒl[Úx≠ÿV.Ñ˘Æ—ßº∂v…}c≤˛Ë•3Y¿÷ìññH6ëYnÁÇC#∆ö9\5≠h‘Ì,∂Ü9V¬IGπÈ(.Ó#]Ãteä[‹≠Ô˚–sˇÿ˝F‰Œ*?›îπDÙ’ÍÓ(4=A°√f>~±S@‡˚ıÈ,C*Kv‘Ï3∞Ôˆ<-Ú4)qƒ≥ÖÈPR|kC/Ú-e¶&s¸"¨Iìóˇı0O˘d˛íÂÇ]bEQdäc‚Jß
+Êûπ®”ﬁ°º\1/àôáB∑w; ¶¡˛9mfÿ“¨¢zí¿qÑÜ> z2Écô‹n∆UŒ≠ãO@B®å?d∆…wœø≈'L„ıEb¥RèÆYlè–ÍËifò|ˆôiÒ√˘1≤◊¬òV,¶¨7≥Vü´ó#^R´#°”≈HÿÌıU5+ê3pä\$ªÌJ¡ÇÏ˘Œïƒ¡ıæ´M∑'SÏØ∞pÖnè•8ÓØå#vG–Z¯8ïÆ∆©)#˜0FÆ≤Ú¡©π(‰Ω‚S‡ÁÑ˜(hPàënEú˙a€T?VN™Ï€€p¡t°À†5¸õ0yŸæR≤””ÆÍ~mËî™πœ•°}ÂÓ-å÷U IJÛ˝äùÍä˝‚ñXgvΩ„°¥π‹BÛÏ≈Î€F`=~¢ó˝€÷Ë\üΩ–JÀ¯uÆµ-nﬁœ∂⁄y«1O9z=f°òw…Ú˚sºì…j”¡pS∑1^∆8÷=/ìß]≤îãE∫∑≈ïÄ’¡>iLˆÀŒ7rt˜ñª¬¡Éìì÷˘_≠!Ñã[≤≈œ7Ÿ˘lá¬{.miëﬁÀ„ﬂÖãæ)àM—p…ê: Er*)˙Ø¥n—¥BfØ:¢í(j
+Ûäâ3õÑ]‰"ªÆŒtùAUÖÃ…:ôÈ êR9±d›VP„™ô˘
+•ªE›àÛk`T«.`•r+XÒêkf∞~∏lÎ¢PÖAtÙ{EÎ^ö»⁄- YÚ7g˚‚»’å'ï_l≥äh…·ŸÈE˚Ù©…E´s||˜ñxág««≠g›Œì„vÕJST“Èê∂ùJQó\Húˆ . ΩGa*v}(>YÂn
+∂t™πΩ°1<;¡\Xñ~ƒNT2∏d¥Qßá£+öƒßF©†œCÃ”É˘›;:ªÑÏVâbª\êlY…Y9â Üûuu^êw¶,ÇMfUúO~·õ©ò≤,ÎlípKóÙm•√Ëæœ≤Yëœ»üüu>$˛ŸóÌóÈÖıﬂ®Ûªw|>åt≤I}∏Ω2ñÔmí”Ìæ[ôy1∆±ÌØ˙£ªwŸ‰>‹Æπ÷Ûmü√æy‹÷õÚ393¥:c≥˚pªg_Œ˚ﬂª¢»g4ibvÑG£g
+†ôzyO/rV %7.qú•	*ä6[∫øÊΩè
+h‹"RvR«¿’ì!lùôÖã-¿L?ºY~ˆsW∞WzWCŒ•)Në§éÇ⁄t¿œ*\EóÖ™Er≈èÛN{ë¨	&i®@¯ï[·ËJ#¥9VæZR6'ÊoÊÕùf∞9*¬#yA€˘hóyZ˚Á\ı\)æ,‹b	É^.∞¿):%Ix3æ{∑ö)Ü0ãYΩiÍb(Ω_k-ñØM˘V»™V5,£„¿Ê ‡≈ˇ PFEj±•'˜}Ω¥9Ñ√:“T}:´ 5∏S6[¨
+Uﬂ√lIΩ)6g≤ñ0=Rª‘íJ;úø,€Írhûπ÷◊ê&{†øÔﬁRwëˆ)aæ#Â°ÖÀ√AV¿W‘«“ /≠M∫¢EV…W§ZÈÕ¢EÚo(¯úúµé…”≥ÛìÀ„VÁºMNœ.øi∑…:π{{‘°ÃãE1ﬁU¬,')öÙ	HxA
+»¯ÕU¢Jæ·7‡o?é&hG£mô;Z8ˇâW RÛ¸&o≥j¢‘@’m£M◊}3√ÿÌ◊Ï€†˛¸—∆Ì‡ÖôâŸƒm
+Z≈.L≈¯»2Lu∏ªê)v⁄≤99m›
+Nà⁄⁄?»3ÕÂ-›
+ç®ê¸W¡ò¿u1U%Qπ€ÑæÿÂáoÖ·˛π /ÂQ‹ÕªR§€…ÎÆày-|Ü¨d e|µÑÀê¯t}`√I1º˚)eYü˙4såå∆§˜Ã¸⁄íΩaÅm±E‚∞R,˚Cá†ëøŒ˚´¥›i7òJÍzÜ™∂;ÔERY‰/’RâŸYìÌ®äÑi4πh=ÈñR	äµn2°Å≠¥\z¿ØU%Ÿbû ñÏ!.,´ñÈ=Äex°5 ∆´`àiz‰´ªw £ Â8≤ı–ö"¸lVs≥A⁄cÍAS+UŒ‚’f’∑ i∑®2oõ’‹nêg·›OΩÄ¸âÇö<9Û•˛ï˝(ÍñºÈ©ÍYMπ	¡ËF¿ÿhm€—/èQzå'÷≤›é}4…¸JÊØCÎ|ËpC–V>„àÊ+p»⁄Z,b*¯±±9ƒ)îßÁ:É¿ª§’]Yìé|‚Sßd7uêGX[É6Å◊FëÈRò±ÿÉ8$SS‘t&9<9; õõÏ! `ëQÑœ˚57I∏iä˚ªìxAÁ@àHsóp\∂ËÀf˘çÕBI[ıcK›(/kÁB˜D3ÀáØñ∏ÃE¶¨≤ƒòèÌÛΩu⁄ñÀû&Ôõ}Ñ/,π‚:aX}bEP∆*±Ÿß¿¿„ë√9\éÅ∑¢ÜJ≥¶Y¬6˚8OMV∑X¯7sã%ﬁW0¨IP≥˚ì:€*ˆîuV´Ó3Îl¢ä˜lAˇ’¸hùTı®Uêæµ∂wEFÂ˜étœò3|@<}±π±˘†˛ıV≠˘B1ËX∆A±kóÍîfrç'RêóáEZEƒTÖù∏;ÅcN0Ä5	‚˝ïv∂$öíïÈ◊t>6‘∑öT˝Ã`Ee ™@ÄÑìP¬NBÔTËåÛ˛@%£i-
+VYå›äÄıdX∏<SDﬁw/Ù∏sÚw≥¯
+/ìT ≠g_Ôﬁ∂‰p¬èMGﬁ‚◊≈õÓ«+á«wˇ_Kõ¯àò§tã#ÎÍU◊«¬%ï!-ä	j®Ôe∏%ÜDÓO’»uøq…Ñ/’“KÓﬁ¡Ÿô&´ˆc™_º„õ)»Âµ	g™∏•ågaôKÓæ¨‡≈ÙºàhRm•eY∞$Yh4øê´Ù8ªa°1ÿ‹%\áG5„’¥2ÈT%≠Åô‡Á÷4$oÈ≠È‹´Ôb\¡ﬁ¸8p9…∆—´d∂ÈXUÚP¿ñ?‘‹À‡ ìêd&	∆‰ˇ˝◊ÈmÃ/%2+#∂DÍ‚∞ı˙ï‡Ãœ~õ¢Ÿ¶˚cD,L_ìêôå'‰3ºÊ_=aO^B∫Ô-ÒxÖJ[ŒãeÄÛÓÌm4ú™VmwÔnX:ü‹å‚ÃOÖkdÃØ˚i‹íﬂ t! ›j›¯^ı* ñπ˛ıN·È›ªü	yîÁ%‘64S 2@áG∫0I1®cB.û6◊»≈WkÄöΩÈ^0wı^!É‡‡ßibààﬂÄl €nª„ÄÖ˛˝Lp∆˝	3û\g)({3Nw?%å”“ò[>0X©YodöÎ”ﬁ~ÉµÖ`m8.,.Ö5‰#¯AAí–{Èœà¬èÚégP÷Ω˙Ó’Ω≤ñK°Yó)ï8ˆÓ
+N©RMU∫¯>“hJ„Öåjˆ¢—h:ˆßÃkØ0c
+ÿ¸ÒA¥”À¯æ˜/À,∞¯Ó)Y∏ñ€ªñÇW”>‘_√T	Ê\ÇSÙ»G‘	É·ØcÎñt◊∫œ”[ªDöµT<M+iõÔ˘<}_‰ M™ﬂãX;®Q˘+ºëbÊ˚FF5-«‚Ë®Â∑[!_˘Âàå.˜+°üE—˛>¨˚”˝¨ïK„≤8êÂ3!.i'Q0åe‚ìZüN|xRé>käêÙ+á¿Í±˘dÏÍ"?¡r˚m√"‹-1ÊÄﬂp6,7	-dÏÉi†#<»À-°;]miT…õÈ…¬J|À¨ƒÌ©Ã∆í}å∏ÚJz:7V|ÄÇÜmdÂÄÇ’Ç©xpÊcÃÀ`ÇÖ—[ﬂ“—úõA¶vnkahµ"O_¯Xbœ-∫‹1xzò˙∞˝ƒå‘U≈oSâL_Ä"<$º\‚„R…(√Äå"§…Áj9úı–ÈF%Ò)äŸ´/Óbû∏¥CÈi[‰,_)¯YïÒ⁄ÊYÓASﬂV∂k¶∫1f»œI…Ôq0C˝º8¨Ï∞¢g5ö&>VáO=’£∑®üÁä÷Q±∑∆G[4–x≥"ü
+û≤∂ é’(o‡~ºKn¡≈ß¸6\|∏†ó9Uóîœâx∂|•∏ßkdï6àπl´
+{Ï£â|«!0‡·›;.ÌeTl]di£ˆ#I—]ü¯I{˚®¥∑)Ç⁄ﬁìº«>%‡Sz8NFπ¿èhLHZñ4häÀçu≤œ"P•4º8lÂÙÄ•ˆ<ŸgYáP7 jJ·ÊCÔ1?pøªKõ|Ô}eq®rop˜o•˚[h@ö}îM+Nﬁê}Ÿ5÷fn€ LM≥œG∏ˆÑ›ÙSd£\9± lGùMÒ»+"dA’ñäåI’R%bFIw,É{
+V∞†{{ó0ˇ ä*lÓå˘!ı◊‘—~ŸS«vÖ£›ﬁ3µ&√–àr˝D“áÊ!ﬁûmLΩSÀ1ÿ÷N8ñ,&+Z˛≥ÎÎ∞C.≥1ÔvÔŸ—”⁄ﬁ˙`€ŸèÎîº≠§5(€L»–}ñÆ7¯O∂ì8Í›˝î‘·…ï?D?óhL b†]n·Ûo©¢@$ô^$öó~Z›(’|Q)l]æapùÖ´9€àLQRó‡:wf´…`TÊ)ÊzEÅ≤e∏(v8éßc4Z9–v£Ù@\B¸dc%	JhSn<~X¢•ΩbFY5A	~ORÇüÇ–p Ñ1≤T-4ú‹≥ÇVãY—7Q2"G∂¸,…ÖÏ;ù`íÁgqtÉw‰‡4/¬ë¯ä(‘}DI/Fπ|Ïöí»Á+∂†Ê˙r∞–ÊEàYÇ4Ö˙,30IÆsíJ∫é∂}ÖÈ≈ﬂ˙¸ME8¶¬£ã D¨Ô•XwRs…`Cè§»¢´∑HÆì_=&´Á¡àû®®Çò'Rb!*v…j∂É≈©≥¯¬âå≈GPvÙºãN‡~ØLÄ˘ì…ê_ˇ≠O˙◊Öw*¸Ï¬-îº“e©tß¬—l—+:Áe—˚Kπ" ÷ŸÖ%»ìEäH≥P˘Ä¸óyÖ[Mºx@ë*!zÙ =ÔÅwY$Y˝"Kñe
+c€∂∂∆¿!Ç<˚rÎzÀñ/°6lÀß/√˚2,ôXZ¨ÅÛ÷ D<bŸ¶4ò5¢â(´-2SZ2æzÀOÈÕ!∆ÁqE“™≈Ço{ÎH¯‘gF!3Úùˆ¨ˆÂÔ [ØAÃ§áw9¶#?–PfﬁåL˘|ó∞oª®!ÛMÃrŸv;ÌÓ.¡Xœ_ê}Ú|µ{“Y]#´2`˛`°ÿc«øÀê´/æî¬nadöÿ‡¥7^ÙËˆjç4Ítœ∫)»l7+|ºç5ÚEç&åeµüáIƒ‚b¨1$Âøph0¥?ˆX$(πΩ≥±—‹%P™€ÛúF@ˇRºmnΩ}‰x9'?R—Î¿√Õ±˝ %äﬂà¡Òüñ—a∫Ë]mp∂¨œ˚·#O1>•Úúè5˜¸ëÒx˛¸≈Å˜¸Ö6,d,–”1˚Æ»ÉìHPÀ6Ë˘ƒø	∞‹E8“÷’ÀˆJ-Œ7K”.≥ﬂÓ⁄≤˙ı4aåö-ö @%&”¨˚˜¸ãB5∞Óü|k€øÁ/-≤åÿl∏'˛d–äˆ˜ÿ¶¨NX∂ƒ∂˘≠ Ûò≈lŒSÛ‰’îéqXŒYú9¬5º%öíıº
+∂öuö˝ƒ˛VµÙﬁ·5Ò>¡Vk<©≤ò…Á	ù‚€N∏C@˛“',Â¨¸ŸÛáΩ)“‚~+}¨b"ñP¯KµgæéœG/jJ∆ÒÏ)Æà∂§–§∫ö‚'[»2≠ö5ıV	€SÚ}≥yP´™q
+åC›‡!C≈>x¢‡Hàk€ÔhU\GuÉË√5m#jº5èAﬁ¬≠∞˝ÀZy¥L#èD¥û;˚åöñ5`Qè/í0j kL=˘ÕhûæCªdî≈vS˜([ÛFˆÿ( ˜œ,JEYK>R
+ŒŸÕÅL†I¬H !0tå¨Í˘…õqèx
+§Ò	~úD—Ní52Ä5e†_Ÿ ÈWîˇ Sg;tÈl@'^ÁØï!Fk8î#ÚV1r0<3jkjΩ hqŒd•U`zﬂ2 [#[ãUcµpµGf≠2¥Æ S=∂l∆;—¢Öp{r}X+´¨>P‡^‡'y™7 ^«5mÛ¢a–ÄáQÏ≠¥aqß1ú∆‹‡îçè∫ZK·fweç`+ºaÑ§5…£ËŒpÊ@‘ææÜJû
+<√ Â!˚ ê1r^+9g∆-âó ≤\ácÄò7ZÉå6≤&kj;ÏL¡áY”Eä)<©1Ó>]uîko˝°—∞ŒkMÓL'˛`É|Nöñ`‰ÖÕ≥ìmÓ@ìπv9!“[êIÁ*ô—0cŸg6◊ZAGF Ÿñj√„{∫æN∫@q4é–Pèc+5∂
+Kû@?§	Bnü}›í$ÜÜ\É’Ûa¥T‰•îüö“:(≈¨Î_È:Zöèí/ÛuSºx⁄¥∏…ﬁï˝ı%é¸7I7˜Çc?I[=ÊRôØ‰è£ë?É‰l
+á¨4»hâ7;∏á∞ÃûèìÙl∫˚˚t5PµËãÄÂ®o\=owœé/Wk‹∞PÌ4∏∆ÃgôÜ=∂Â„\ót]ΩKùgy˛πbñuW4<Õ$Ä›G∞±ﬁÈ¯∞Íæ˙N[	8é√ ñÉÄaÈ„|æÒÎ°Ø°«¿O∫SvK4N9P∞m«‰'P#ø∆Ï≈ÔT‹‡yä∏[H í4°
+cÊº$?t…Å!Ø~”>ø†‚^Î‰	ú°€˘ŸÂWm˙≠}˙mÎ‚¢}z?˜yY~vAY,7Öå¨≤ˆ…æ÷Ü†√ *mÅÕw1&åê| Ôö¸é≠y6XgÀ_Ïd-Ô∏ﬁ¥5Ã÷CPxï˛ÃËjr9rá@îßò¥ñÔa-$k˘›_]3⁄#IMk»FIUz‚≥wx∞Ùß®'8Ô\tææd˚wy˛,<€^∫ù≥”’/©≤#ÁB<Õ·ë˚Ö"˘Òìê°¨à¶b]õ†ÅÍv∑‹:<Ï—éΩä:è…„4˘Ôa:4Êw<Ê>„`JøJ. ±?|¬ç…4HŸ2?u!qyæ¸tfkx.ßÈ%5“®¿H˛˛œˇ&¨Í¬—ËÓ]?Ùi(j`˜R2R\€‡O¸ˆ¯<ÄˆÂj=˙c˜C.◊$#Ù8ﬂâ5WÉ8X©ç‚€ÑYŸﬁbØëO´:Qã2 ‰·µ¨…09ıO=Y≠Ênö˜Q0Òì$g¢Îa2ìáΩ4∆—+‡Àıl5≤N> ±å1p¥¶ ·wƒ≥1©´π0pàœCÄ•’9ÕÀÑõ/S3‘k∑±¿€)ı∞iÓ∞!;vøıí.uîóL4ÍM)û†ËÄo<99YXˇ¯oS™Ú‰2Œœœ“áFÇsDVº¬ﬂË,ƒ˝ªî›`§¨ÊÉº´O⁄úÑ‹Ü®›ªÁ9àvı)¯∑AèÙ≥pì∑Ã∂è¡¥®üxnáåÛ£R#˘£!4w⁄q∆{œ„Pœ @ÿY%'HÔ#ÛÏíOg≈#ôˇ¡mì8DøÏ7p≤•™AÙv	p!˝ªdsç»ÒÌí-∆Sƒ|πGiπﬂ`Û{à¨>øœï\?L }ﬁ} °¯eBï≥£Í‡¬ÑgœøˇïD ∂0zTº5˚‰·éµ,=˚U,˚»ZÙK+\ã)@@8¯ª.ªê…UΩπâ◊Ã OΩg†÷¯¥‘(£p\‘ì^8“}ojπ)ÃnıÕáŸçO”»ª‚hƒÿ∞>ôe◊ÆAÛ;ﬁ±\åÕû–m≠ëmÿv∞?Ã˚´(*s}F€˜:#›<œºŒX¬Õ˙AanúA˝¡ˆ˝ˇC˜P≤$˜€ù“YFÕ4‘r!÷√±Ñ∑ÿ˙ŒFΩ6—˙›«\X&∑/íyû†'≠”S¯S'TVEJZóÅˇ.‡ä∑Õó«˜®Mé[‰ŸqÎ¢ç…C‘NZﬁC√ÓëéÁ°œÛÕ∆NåLãyYâi√≤+≈8@}¬m>í1q=âÄ≠LëﬂKÔ∂ï ◊¬¯EÅ@‘{ﬁ–·wF@'ÅØM„°˜ÈÏ Gu\˚u√xç{¡ºˆrÕZ≠˛ µVz8á{ëgª8≈bÃŒ3+7´ÏÜ“,Îß\∞ XQµZ2¶ΩptCí∏∑?‰Dè£õé√√WäáüÆË®Ûà;a◊1´πés&'9C†|“>aï»¶4ûóŸ†¥X¬?`Œf˛∞úŸC˚/áò–ÏÙ∞çA∆ÙÈ‰åëróÃ{ÉfŒ	çÄKËwD◊‚q¶·Õ µ¬˘f>Ò„√>◊5ÕJò/jnØ.ZOé€≠K$OŒŒè»QÁº}àbï6›ASõ≠Àä7≥ƒô)=µNüDc<p¨z>RÌ§–`ƒÂ«ç1⁄.°öJÜW]∆ûò\ÛY8å®ÿr>âπ°W°7T<“f4…Ò
+'2«C∫?“˙O«Hí√Î:U  e¢øhä!0≠É¥ñKag3uqYéo“‘ŒÇÑ&£B`Iˆ@≥öÖ≥"uI˛!0sÕ)◊–ç4:¶:B<˛rÉÇ’Î∏˛Ù|ouÅÃ~ﬂ˜Òñuço‡—õ¿è·◊N3qÿÉ#TdÔYaÒZK=h√(€ú6u42ËÖú_ïI·è¸§ ïò0™ﬁoBÙu;≈Cè|T<Ó2PÚØ'¿Ê¶i4™o4ÿÜ?º‡Ô @ÄÊ&1Ü\O£zLÆc(öÕÛ6ÙUﬂ˝(K√ôóI©‡…ÒŸ!i“cq˜¢uqy8ﬂ%;‰è-ê⁄Á]ÉÛ[˝#T©]wï’æZ≤=πqvL∆ij*8Æï€<ﬁΩÖÈ—…eS“pr÷È·µ£Ïÿ`≥`√äΩ07…&r»%HOüÃL^î0xfm†‹˘∞=‹„ÖºP⁄ÓÎÍÊöQ>wû”—)˜P§≠¶]8Ribﬂé.&ã”†K^6Èè&Õô[Ê#â∑p„øÅb.cäv_—N*∫N∏MvMV˜
+d¢¸gäDôco	;ï…¯L4‘X5‘lÎã,ÆãB#ï∆0†ò¿Í6ë’md¨N?~3 u˙–ö#ÖcÆ…πcÓò÷∂oDr“bè≠
+Y99£
+˙·tƒCÉ∏'6¶!^«L%(st¬ bêºìµ˙2Uü)Yá]±‹)´QÖÂAãÌ≠Ã√1*§Ø´è”nG˝•ˆ¿∞™fjπ+øúŒ¬pK•¶ÏvÕhñ•„∆P‚,éﬂfŸ∞Òß%Áﬂnæ}v…fm_pm5„∂“{`ÌEOÆ'
+WZè∞ç/mK”è“'7K≠ =MΩtnéÅ≥	"Ã.4¸l˜y•|6ﬂoFÍé)-≥÷∂WsÃí[sÎ[∑ÂZÅ	˜õÅ£ü≤ÖÏv}ü|±c]vu]≥-<ÿXf„pCvH%Vô§L"—2éñ$üŒ@ôﬂª¸ëÀÓi°ZÖH˙XEïŸK´¨Ç˜Y@@ÊRNyY‡=∂¥†Úà•Z÷≤ﬂø‹2{πòJ)∂â4\Ñì¿'9œ¸Â‹Èî•PªﬂR©byÉÁ=jNE∫wÔ‡¯KÔÍÚ.E¥ëèÜU·ØH	¥ìIÕ,,ùVÃñxö›òö	o¿∞˝˘:e°¨ƒTΩxp9Ç®É‹+™˜;{9´Òçπôûπ?e1qŸô-.£ ∫∫ã.Àí∫¿iˆíä†jŒ7πÎ¶
+/ ÃbhDß8ªLt·pE)Xâˇ™íìLzÒ¥Y©iço}<‘‡r±≠IØõç4zæ˙^≥Ü‘ë6µ‰~∏¯Í√ÕˇÊ¶øxº’Ê}]é≤Zâ©rÑ_í¶Ítì 	[1≤ª≈Sæ±+B‹TT‘Ãh˛›=ë”ümÅ§Õ/âÑQÂÇ´4{i[&NO≠&õ(q+'Còuì‘aµ@≤≤EÆuwDÖ%v•¯∏û{éD˛àãíªw∑wÔ∏Q±ç‡ﬂèbÇJ2Jàmï»ôÓQ,•¬ï€l
+ÄÉÌIŒ®⁄X∂hp2êÄ„ñ≠¨Sj–:'û„-⁄°9¢&ªßÁé[∂ÃBFCŸt`s∂Ä†Â°¶-öªÏg'õÙ‚‰Ïç$:wo©È€WÁgóœLìâèÌ‚‰ö{ñﬁöòS˚Øˇ≥É7›≥„Œ—›€™∑&ëJŸ…[ZûÈ˜&üdFu&∆,fıƒ‚gkt•—ó”‹Kˆk1˘“µ÷ˇIWKn◊çå™®	^’7qC7∑mÁ–,FD∂ÃÍ˘√q∑ê7ò⁄&–èRw3;ªX€∞+lÙÕ ”è•ˆ’≤óyVÑìFx∑+çXWπœ√Æ≈VìÃ◊Jö~Ñ∂&ò˚^iè‹-<≤6¿@”„≠ö{ wôàÆ;Ï•∫”/≠‰Ú˙Õ◊Gô˙˚‡0F1¥É≠1sTX¯≠4J*¸˘Ù˘”ùGÌç'TÇ˘}˚È6|V]Õ˜¬∏7]1µ?⁄ ˚9Ï≥|€ﬁp’Î˚… ∫æNúùﬁ»Áƒk¢≈/iÓj_Ê%Á’©ä‚tïóFÛÕŒÔãÚxÅÖ«|1§E +4ü•6¥n›LID˘Ω‰ˆÜù˙˜gÕÊÊú4P‡?TÊÖ
+¥'ı8Jô˛§(2ÓÀ0 Ω◊˚≥ù–“ˆ7ﬁümoÃ9dÌØ¸>ÿ^o¨ˇùJ\á√!Ô˝÷∆ia$9ﬁùÛ=)*Ò¶¨|A>≠ôÇ8Â≈≥IÕ/Giª∑ƒèc¶•!I˘àé$ÇÌœ2d+ØwéÉû?Ep/°	XÕ∫Àí D£z4-ò≠[Ω†]QoñôÎÑcòi›4aX≥\Ç∞Õ¥IUHÌöˇaÈ∞hEØ[Í`F©HvS®õWBô∫yF#AB‹™|EŒı&Ó#8∆›hÏ@ÎåW—/Ä‡Á@—gÇÅa&‘ˇıúL“d±k≥õóJ*⁄m3='PÀaBSrí.ª7‘œµÑjﬁßœtgì¸È1dÂ·ÓvL[ƒºçnsg›EÇOeÇô¯ªw8zﬂr6‚8Í2w≈œﬂˇ«øä£Õ≥Ûªπ œŒ.œIÎÚ®sÅ'ü‹A2ès∂SÆÛÇÀfÖôÖ&S◊¡2›n0áÃ7ñ&_Öé]⁄—l“w¯•”~ís¿¨@ƒFWCñJiãIåIïŸñ<j?Ã£Û=:?;Îú^t…QÊXˆëõ—ŸÎ"˝Òç“– OœuXûéeEÜlk„D≠ÇË»®òË˙XÕ∞:≥◊∂€ö;Léã¶ÏË]>(≤f£òsÄXIu?Ñ“qtY•ÜOË ImV√î'MhT
+ò@|˜ÉRÎ|Y+¨È¢Z
+Û:?∑≈ÙêÊc`*ëÁ»<ú)∆J¬Æ s∑Df~"›øsT"3Õël£ö≈nò›pcG'“¶eQ≥%a#bµ˘SêÎlZëîX∑⁄CŸ°zS˙ôV˜ —Ï°”—uÀÎ˚Û>/–…¢F|uÑQ3hq©˛gŸé⁄√Ò;Ì	Ï*⁄ë…≥Ù}‘•¥ûåß7±óé»ôz»5†J&EÃIæs0¶mJXÄ\µ–Ô0[ÃL¸£ÊLÿö∏úî≥•ª∑ﬂú_RnÀ˝,jﬁ-xu~JÕ‰qÚNæïf,kè^S◊U¿äÃ+…Î¶õ	Y<ë
+¿’v!xåÓA˛d@ÖíUm)ˆ…›ø≥LÌ1fd›º˚iƒ„g(f∏z6Å‹Å£‘xGΩ…ŒåÜ&Å·LÉ!êŒô‚≥»1«pª1‹r,õ…?ñyövh{<al√!s0Ñvò.jÿ∆V§2jss#G˜P€@Ω·0êÇøØ@Ìúå¸¯&£EKMvIsgç9ﬁÏíÕç5ÍäC„'2Áú]≤CÊªwË„-*Ü_°*⁄‘™¨lë≠ïº&+ÇŸÜ)p®ç∆C´’Ãﬁ_ZØCS«N„œ¿€V¸lŸ◊ÉÌ/∂^Ÿä î°ø**l$8{ﬂcˆπ‚˝ôgÛFÆDˆYLÑQ$ù0ıVÎ´Ö1~hﬂt7Ûæ+z˚4
+Ü‰≈èì†3NYSœ7^‘÷àÒ¨˘„≥4◊H”1)A`„±(Dqö°ë‚fÔ√Æ„˝éluÊ˘*6¯+Çêûëè¸¿ê·≈<∑˚˙^[õ∫à¢aN,cA©ho7Ô.ù}2˜f™…Dç˛5˝¨Êo7hyfÉ+ 2Ñ(,{ç›’åÉë£dO¥∑q›¸b”wîkÅmmN^;{}›•d	ämêÌ…kÚ ˛´7·ü¯Ê «H¸ˇçfÕ⁄F≈=<∏≤âî• wl$7ô	
+n*†–°m≤i+Gÿ#	§i®0–?U10ÌÇ˜pÁ0C™W∆≈e›·πêMXáâÙk_B∫Zu˙«4µÇé/ç∆¡JFﬁ≤¿®+dLôãºóSË)S07[F'≈IHl;Ã´tOØÈ‘Ó˘Ÿ}s„…£áM£˚Õ˚Í˛ë—˚#ΩÛ≠'7ü>XºÛΩu…Vªn·µE“Ä[†>osŸFS:êßpx‹∫Ï∂…£∆VMï™iåwn¥À˛–ËÈ˚‘—{N¢1ÀB«BSÓœ¥HïtíJÔπ§	MÎá¶’î:5n&W‰Hxd—Ä™Ùé35¯wÅÀqméÚ∑m·è∞T#,Qc<L∞%WI_{Ì´§˛ú∫:êj1√tÇ£ê˛9ã◊÷eq˛ÇÙ©¸©EYßq($,ÓÌè´Ü-gÕ\ºô®Õ‡O≠VÍ∂/œ;"˙‚7ùÛ≥””ˆâ‚˜ıeÎﬂ⁄∫äŸdh?|bZ'Ïôò∫å‡æt ˜0K]±f§≤–Íe!hyEë˚ÄéáVm´O
+m	äøæNP0£¡©∂V,<<Ãvèˇ»Ì¨#&–vì‰¡)√{™=“wÆ˙Ü…ífoá––MáYgÚâ÷◊à-aÓÚü∏e‹:y6çoÇ\´‹<kT<∞∑ô´ÑπcbYõ˝¨X3	`© e≥9eœ*∂Ú,éÆ¸Œ8LeÚâ÷¬)UÂ–wwuÀlÎ´ÿø’ö,-·+{+'A2Íä…‹dC ≥™ÛíÅ!;˝lj √E÷Áúc¸SÂAŸÍl⁄VGmàˇ.Zõ\JaŸéÚ¨2‘•A$/Óÿk˝Ú¥Õçö≠]÷ZÎF<¥vÂÂ:Ùµº"Ï‰“o`{@ú˛
+«!Øè± ÂØf¢◊aˆÜù≈ƒT)çö—4˙S'H-.ûR⁄s“Í\úw∫å4ù=Èû∑%bErÎ¬-?Õñ%{Êﬁ@Ÿè#râÒ E(Ã√ÏôßÙ&≠˛(C±O>Ò‘zòjN˘›à£°*{t“9˝ˆèt>?jÖDä›jÉ¸·π¨“Ω|÷>ˇñV¨^©§xlm]À6ÇúîtVì® ‰ı0≠å\=CPÒ2©ÑGå•r√cöôÑ”>Ÿ%Y%Œk&á∞(€Lzê:—)F‹‡ëjcjŒS#h÷=+îq1:Ç¨]%>kœ_ªüÔÖàjIÿü¢TG?∆7ìå>)Ô>'∞
+å‚dOk®≈|gcæ≥1ﬂ÷XM∆ﬁãåÉœûÊ#Èc\xU<Ã÷†8Ë?á
+O6"ûhât Z˝âüì’‚+ÅÈ0$≈,/:hiÚîñ¯;!9aâJD68 IBv®Ç&îÁªƒ|HN»)hà)ΩûAt¡$˜X7rÔ§¡9<1ÖÛπ¬„Ûç)å€ﬁ@góƒ`∞ÊcÖ_™¥GâÍ’∫¡%B"hÆcì∞ƒ˚‡cÓÈ15)˚“¯±p±™j≤ñ“œß0t$bxYìjû=IpÌ"Ú`ãÒ.—OE8[,n$E»S@Zx7z‚;´∞ ⁄ƒüÃË1œÀ‰¿¶∏—ß_:Ùê}ZÀ™(CÀ~=ãRv6ZÎeË´§üÑ>´‚¬ÀXPÇ¬*≤∂P’◊ aˇBÌ{w‚á ù@ŒÅVÂ6æã¬±∑˙øåWÈÂNÓΩû¬F`Z OÁ àÃ
+Í8HFúgbñ“*%!*˚eﬂtN<bÍ‘Ñ_π)	Ê≠XÄ†ÿ»k&‹†˙L<∑çÉ”ÉX≈ßØÑ6@ÛŸØ„<†VD¸£ d/ºP·ôû¬æHèP”#ˆÚ*˜£WÓ◊!êòïªIÉ§~ã67…›∆xˇ	?ÜQìd:ôƒòXì0ı^ñ 0ÎèWjz5ñ
+ÿ~üG'?0&%#ê"I‰&”•4≥…òt–øÅãál©2©  ñ§G¡µ?¶û∆8ÏS¸¡;:~qÈQ\q! àG4±ÀAÀ§ÿLÕÚ$A⁄Î)É&˛ö∑w?À«bxA©Õ·O3 …ﬁ)
+^BRJV ”±˜9j» I≠âå52»
+q’àË…J¯x∑ä"Ñ∑Pº]rJÛ˘yö÷£ÜGé‹È]4c–A≠	A.ï¯π]‘6H⁄Æ∂œr§
+c”yfê5yÏ∞L.#O˘È¡ªJ≥s¥¡I°{z
+ΩcWïŸëG°tbcπˆA)ì£\YQ©E∞J…áVvRi4ä∑ê=”÷í£8Z …—Ù•ŸôMã)Ω0àÖV©ˆ◊n…dh4UNÆ±^‰3™⁄h´öhÃMüÜxëÁ6ÑN@r;ÿnÖÂ/sçú”¨SVÿ 5qN3Ã…&P1!éèO–b><Pä‘ö’«WË≠ı([˛ú±›b&ÂM ß±c	˚lÒ.@Î≈(°-24}∞ù(ÀmÅ∞ÛÒ7i<”ú]4Pü^ÿZoÜk£¯AÎ÷j»®+πÛè[I§K.%{í_À¨‰≤ãi=ãüì≥ø∂OZ<3≈á]#%ö\%Ò,øNjim•*Øì“Ç∂RO[ù'«9(Só)Gc0Àë$r£ƒx∑Ú[N€ã‰ä&∏“NjôÇ-—g’Ô∆≠·¥&≥%{∏U}1z®2)‚—;ˇ œ&[ÿ‰íÄÏﬁD⁄äG˘Q Î¡Êr˜ñxè™Æƒ=`ÔÇSµÛã¸4Ì¸¢{˜ñÇ8NíöòTBΩƒÅ7p@¨îqΩ…›å+%v£5PP>´GÅ©CQvkhÒ,–ÜW¬ÓElıÌ‡Íπ÷uKu¢Ω3µ«˚ÊÚPàÓKìë3E≠û»baÒekÒ,9·,˚ñ˜†—ll÷–xDö-ôâgzPóü;Ω≥Æò⁄¢;Ä”&Û¢q&∑Kös,:o’È^ú∑i,¯ÛN‰π.˘å¥∫œ⁄á]ÚµûË£rñÍ§
+±…àå¸◊uä∆ƒ·∫«TNË|«N›…í∫(|¡m\ÊON&A/ÖØ„€0∆—4a›Ùı˙ﬂ¶˛£Æa©d
+«yZïüpQ?3ÚÔ˛/¶ õ¯4’3ãπ<
+1¿OCõrQå´iöFjåÈh|ƒÌ˚˝ô¶ùVmˇ 1I˝D!ãˇ›»Y,\EVW!gqø“·çˆKÈG?›≈º7çì(ÆSÔ3¨ÍHÈ!›ÿ‰¥5†yÜ9K›2N1éò?Â
+x	"wÔî›`ÀÔˆ≠|⁄9¶âú⁄4ü@zá¯yÎYﬁÕ!ﬁè+â≥±¨$jb*W(ãáÖﬂ≤Ωä˝I]Xíò3„4ß”∞ ÿÂÈåÙ#ÖÃâær@Ô≠Ò¿ˆ ¶ √íN≠r˜gŸÂ§iZH8@Ú±?ÛÿççfΩÁç3ªß⁄ê∏’7Q&ìmfŒÉ4ÛÒR\ÿ$lÏË¶í
+vJﬂõÎ®7Mv£iJ•øq4¯#ÉÍÜ 9˚’hB)$[õºÖ]9∏@çÙÕ•±∑Œ îTÌût`KN:ãü]û¥ˇtﬁ:mØúMG¡w@0ÇäUˇ|vy‘i≠¸9öˆCør≠”n«x6E⁄4
++V|rvYo˝”?µœWûD”zÎáÇÿ^ ëÇùÖﬂﬂø∏¥¢∞€Ù%+WG,˝?¢‡—>!ä<µ™∏¬ï Ä0YiOäúUõ—◊+mUúaÕ±Ûv≈Ê¯9{Â‡k.±6πõ(Äx„g1{≤xkmç¬X≠%´øpò´ÑÑ*¢aÿ¶ŸCK(À\g\Pâ¶mÅvKSz-æ%ßQXåıùjÎ!ô˝’ìS°€˚˚€ˇ5‡-ç‘:∏9Âbñg./◊ù˘Áƒr7^´1ΩΩÿ	ÙÀ∂•$ÄGñ0;AeÇÂå€‘kN¿y}Ñ–k®JÆUö‹.œƒ˙0ß∫◊˜Ëá¡àãz≠ÆçÜ}ˆh°√µ%&GÈÏñôé=éÑ˚€D%≥Æ-¬c”àÂ3SÌñûcÛŸY ~•å˘2±•ëhzµÄãÉÜÈ<ú;2V94C√¬í"⁄PˇÅ~ÃãñÉc·!ØX-ŸÿQŸ≠AÚ=<—ﬂ‹	¢ıpvhÉõƒ∞»ï≠≠Üó˙Åœún(4Ode‚	£©†ÀîxÖÃHngR€î·‰s–ΩBkg:àΩt¯}ßƒeÀ°eäî∂ÿ
+LΩ∆W‚™å{≤Åƒ˘át|:‚o≥”›°¢Îg‰ê&E#åΩıtPµ	flÅj)föÅi,™÷÷#Ñâ_@Sa6±»@N2“âP ›√PŒÔﬁ	^µ»hãXõª∑Ω¡›;‹[zD‹¬ÿ^ûÊ∂K<Ê°Ù*ÍkI(? ‹Íoˇ"Ak˝Å∫§4@c≈NG{Órê(É¥ÃâÚç",àgVèı¨fnp_bâªØ09RIçùŸmÁ>˚Ã˘jO^¬Ã∆ü¯¥uÕLÒ±4=Al‹˜&∏ÚìFÿß\^/å‘Õ -qb#≈R‚¡"≈–≤äHÚ¶@∂5˛D]⁄“‰§}¬≥Ùp∫◊”hRxrA•Ú?wkÓK>0ø0Â„CØ_Ê±-à5IIx·P≠ú)LÂx£g“FÚwÎö≥%¯|÷xA∆S3¢ØÒà)∏lx¥ ¨†Áé ñr Üm(:-Ä-Ú¶-ë£à≈‘9ﬂÕwS<*ÁAÌ[ì™–óïÄõﬂ±‰í*YiyZ„r/]n√≤xzÂ“4f∫rPú≈fE…ÚÈôìkúYLŸóìí=k£¬òÿyHË›;f”iÀn	Z4∂E˜\=HeªNÒÉÅ√8BZµ ë+Kg∆kï$ß02€à-ûYyÔú‹˝o∏\˚ùì˝r
+DÛ.ÕrÊ{ûê0ßQ1°)zΩËv‰œµI˝ÃJ›(É7˝¯ô˚ 37“ÈPÈŒ¶ı~òÙ˝?VtC®_≥º ⁄ñqsîTleÅãJ;Ì°	≥§4≥ÏÍ0,äô:¡Ëe}:,†…Œ¨,ºvI2$-7K¿ØöaÖÔﬁıË≠•%ß1ÄπÍ`ç©∏V∆∫rjSA¿,Q9∏e7só¬ˆ)˚
+evïü·l¸∞ı¨EéCN⁄K∞æÄÑoiÈãËZ5˙AÙÄ™∫ãC©XroÃ˙M∏≥cãA∫’ÔIº—@˚Dª3Aj°˝»C§Â‚ä.•‚é˛¬TÓﬁ‚}`z8ÃLø≠z±%vE4˝t&œ°"—ö∏»Ú¨)¡≈ô÷™9Ñ˚ƒÃqvùì¨O w´^˚îú∑/ZÁGµ’¢É≈G,]ï%©vé¥hçÕè‘"3GX›õ’ãy£Æ_¶LÇuoÙ3©qFˇBèRú7.ÕäÈäÂ¢$m1¬PÓﬁ¬ÿãÀñ0Í [QmTÕiõÛüôbQ¬õ´Ì†côc¢á⁄ííM,›FıvPøxDïqÂvôÏq°ΩîªŸŒê≈Âãwî`t_?—„	Wﬂ’j˚∫¨Éë«´ ‹¢4√œ“ ®R5/ÌÈEB’ãÀLæ§YÑœéZ«√_∑:Ámrzv˘ﬁbÆìª∑Gúé]f™wôJº/‚sD”À î0?–»˚ MΩÒ{ﬂ˜„hRøNcÃ_J(ë>À´ï7˘´ï¢üJ◊=¸Ü‰~‘ü?⁄∏º0¨≥{nÖÒõF#À0mí˙˜ÌK¡∫ìCmi-ıjV¶a1≠Èº_} ÿˆ†ƒ∏XÙmΩå–sÍ–ÜÆPüY9$xfü`E∏ôÊ˛àg& /	£“u“¢&ƒ‘Œô 4R≈Eo"TY<3Ò¡di€Ï/µØ±J)ÆD?•—ØÈÏòú«†G>&ˇfacËh2â‚t:F]YB˛¯pÎ$+{íü™˘@›|À‡TVW–¸ZOΩw&ˆ2N•ﬁj›XõÃ≈2˚øX≤qX†◊Œ)ly{˜h~∑hÃ‹Ó≈E>˚57Q=sh1®£.MÁı/ÓcêI“‹% Ωj_¥z√jIºL¢»mYp!5çú´—‡,—πq‚îv}£+<¿R#‡œ˜÷i÷∂≠&éÏ#yà ;Û∂;ä@-ySGı»ﬁR˛Í~a√GëALúó1mdá∏±òQØµ“"¶Ω÷™¯:˙ÆjÊk≠^›ÿóW∑@ä7ˆ,› .sõ¢{@ÜÏ¢n1îPBU≥fü_ ^,i¿kmÏ}Õx≠ç.nÃÀõ˘ ZaF·:O¶v∞fa¡±S˚È1˛6c;√¸(8!√¿,ÜY.#®06¿J1 ∆k`◊ñ@]k‰<¯.H2 i-dëõE“."úÿçÜ}∆∫UMomáæL≤Ÿ‹Õ¨º÷àà@¨›∏ñÀ5Æ§c¢Ï=ÉyvGM1?,eè]K√£0∏ãhFãAªå∑∞SËÜ√ òô?¡	Í(aäD ıC|DCvcm<≈§1˙_†W&¿›/‹≠ W]Ëﬁt
+›n–}/‡Â∆ï°ÙØ,ÑÿBò-á⁄∏’ óÃ•àsA.è^X	n-ê{8ò¶Ã¿s1⁄zÆìØ¸HΩfágı”≥M'ê~d`Í»ÚÏ’bıû(ë!?HSB¥-
+nj ÃeaÓÓm/ˆ*¨°jc:Ú”0ÅxéÓòW¸Ø‰*=vÀ]ñ7◊Ïõ÷ÒeãÍ©;ßùãNÎ∏]A0–]≥w6™¯d;Sò⁄:(U÷VJçiµ…CÏriDWö¢*
+•ës_j/Ω.§	7aØ§∏t\—´Å€ú˜ÙK3¡dÙèdÇY¸A≈3ÄxÕ˙v≠åHúƒ5"#£€-Jb≤Xπ<†ùAg¨Qù‘ßàVT∏&°¥bSÿãQja'Œ2Ìx;kŒö§NŒ˝e¬ŒàôúKÙLπf6Áõ–Ã≥(IBtáŒzÄ%!ûæá%ÁÌ\[[ÛÉ-lãèÑxOc∆º“E[⁄ûlCKprOB«LEºgAíqysÓ¸œŒ¿YlÕÜ"¿„¢ò!cBó!è˙C
+ºæA#BØÖ@πØÓﬁç·Ô¢@»Q„$ÍﬂΩ@ÜÊZq|˜≤√¨ú«ñƒê.4S`F^gåVwÃõi"‡;X_˝‘Gìjûp÷;∫{◊ª˚)YoızÙîÀÔ`aﬁ}*=.QXÏí[T°œµn¸ËT÷¡˙ì…ñö¶fÛ–zc"°ÒÓ†[yÅ››ˆÌ˙âËUÇêR¶üPBI/¶¢Pcº/©•àbÍú·Ãøz ≠›Lá>>˚}s„ÀL]¡z¯io0{›–'W~ÃæOPŸ”Ú¿®¶Û
+£ ˆW˝q’øi4~Nan¬tü¶©⁄BÒpàzÔåí&‹ãHß∏√-,’©Ÿ*û?*x© ÕVÑ´¸D€‹ë2ˆ0SºiXÊµx@Ω©/K@ƒ/qkÃÒ _ñ∏àRß⁄:"ÚùøãÏ√ûœ‰Ê/HŒ‰<ãpπΩSõ´—r#)YóK√G$ä Êò÷tAD{?è™+ÃºÔV*ô$ñ’‡¿ÃÎ›ìN}ccN1®BÊIπ¨rØHµ‚øÈp¨:úÛª∑›Œ—e˚¯◊¨∆Q£gª59õ∫&G	 ¢˚$I¯î8Eæøé∂j˜Æ∆Å’[JãÉ…{~S‚∏ö˘Mâ#ﬂ|P%Œ√ûec5NÃ¯MãÛõGwoZréi
+%=¶FØOñ±£’8·œjG´N‡lz¢e1’éöπÆíH~¬≥é˘?ß*Âû! ÅVì ﬂ–MÛ˝¿@d‘ZdB¬ﬂ `) êÆµô€Ì« “—wa`êŸ$] a}haSOœŒ.⁄Á§EœŒ‰…Â≈≈Ÿi∑ Q9≈≥2a∫Ñsôçk9]Y§∞◊∂eXŒi»¸RÒm-p⁄ ·àﬁ2ÔŒú∏_Z„Òtƒñmuyóñ-[BΩÖlÀ¶OˇÅ}˙?[fà
+ﬁø∂À˚„µE–TÍìóêQ‘ó9@ÍçßñË£ı
+∫ÓÒ'O;◊⁄[Pmo)í˙¨ƒwV{V˚ÚwÛﬂ˝n}’œ?X˙‰ÏËÚ∏ΩKŒû¸	u`O1” !&7Î∫=
+Qí>n]v€‰Ac≥∂`ü◊”1”∂ü]}Btxù‚…qÄ◊câ∏X@@-ùΩñ/·Ÿ«tˆòÕ2ÿc	q<ñÁ]…»¯<ã2ø¶áë◊ÍÛ¸?VŒ¬fÎ*≥°=…πiâßt¬œ_xœ_®M(ûÃkRõQrZÚääEÛkJpÒÃ=òÜL<_ñ˙
+6ÙÎià¡ „Ë&ƒGdµà˛0Î˜oXËÇ2>⁄Á◊ŸÔÍ˝È≠}'ûiúµ∆~k≠±LòﬁFÆ2On*+≥ﬂ˙^∑Oø=<ª<g˚›∫∏hw¯Êûûù~´˛n=iù·ˆ„vÀZrÅP†ôUÉDÅ7ëXı„”˙«–^˜§£™û,8ÔÛ§O¢:úÍ…€ïﬁ:„4L·d_‚Åj´πzáCﬁáAV3{§◊‚`È∂è‘TÏÒSÌQI◊(…  3+ê476Ãf.«¢Ok%{§·é1¥z)UU√èÀ¡UàûG¡ÿßÍìíÖ†Áêﬁ ¿¿∫ZeÒ∞§æzœõ¨ŸnÅÕ,3Ö±Â¨\2c≥LÎ ayÜ^û òµËá¡Ûî`æ√ ≈Ù X§’∏Q(9„R^∆íXI∆;gyí1fõRHxÌ÷≤úúW"ü»&≤î¢{¯#Óò#zu)!Mı|ü5vÁ,€53"ÀIxÿ*Àè∏¶≥◊¨Ú∂d∞BÌÎk®¶ØèñCŸHV≈NJò◊îV1Ûı~øO≥ΩÉÃåaz´˝´zèV]]3⁄‚5EÏ^⁄,o&F U.÷ŒZåÍÖ
+‚V_Ó{Üâß@-Hô1txô±,zò=Ûjπ¨˜»æiˆjπ.3±/ìŒX¢∫Ãlª4€<:‚Ç@O€cfâI…{úöÄ'°ÄKyìäø#óNÍ ı∑äøÆ‡aD s5Æﬁé‡KÇzê<€QX…sï\EÖgH˛@Ú¨@íbßÚûQSRoØRíQmüÉqˇÏ˙ØÅØß(e%‰ªttg•Å◊lÆë≠fæ{AˇΩ¨NÈ l‘_–yb°Ë:ç·H°G’Òb‡T(a◊…2≠û∂”x‰≤∑ÍA√â@÷ﬁ%öPYåVPﬁπ4≥◊ë0)–@ºu5p“c;cïêˇp¬2Í…ü¥›BËfçäünH«r∑Ÿo'‘cπ©¸Yà Yì‚ë#∞d_¸*Ä[QN<(ÇQ,´Op≠ä +(1≠J∑ù~]
+BÈ±„íñ* ™r`“ÅT9˚Æ≤rÃ1áû +Ïﬂ‚–¸‰Õ∏G<zª‰˜“.e•  É∆$ŸQpÌOá© H(√|¢ú˝jú=≥∑˛+∞8#;3j≥˜îZç∞ø&e}~ªÑ_ª*G¬⁄/ ¶∏KîvåU·À™∞T]…Øçsã£∞@{G^-[$YÃ8∂g`·µ¥e$4´‚Æ¥>\ìœ3J≈ﬁ*áMYFê&V¬V,#N¨`FªrE3∫$⁄øsE“$∑ﬂ8Ù)•3≈ŒËó£·hÂsJI™XÎŸIM+!àTVH d9ç@±Ç˙ÈKñT(+ßêÆ‹§dg(˛J`¡ú√$»CTèJ¢:D˝=øAè=6÷ó©ÀI)öë“∞øKòA!°H˘YÍ^áÒ»[π˚ó4HÍ∑{!π˚œMIn—q!åI""uíÜñ„ L∫›6yºR≥Pœ>ÑÎa_∑4Oßsc&¿=Ë‚$‘JŸπX7]èª ØæPy˚´0ÌDçllÙJ#ìÇwï˝£\[ÊzºV…ÁÆœ'Q√˚¢Ôﬂh…ÏÒw>f™(µµ±r–>%t(‹jÛKmúBªrﬂ√6ßÍPÈ≥ˇ  ˇˇÏ]€rI}Á+
+Ç¡ÚÜo¯¨a 4∂òUåçΩ∂`wcÜ©±4k[ZIléÿWﬁ˜xıwËOˆK∂≤Óó¨Íj]lC¨@ñ‘’’ŸŸUy9yR‡PÌÈöøÜ)ãY°36cB”ûµL]©)«(iÂdÈÑHl¬:h5u]êπ√eøñj~¬:õàÈåæX≥Eßﬂ<∞Kº⁄LŒ¢èL/√ˆ•¥Y5‡ûö=¢~∂º˛N°FGÅ∂ÅXÎ#Cæ9KVÊh≤O;m˛z›Êµ.äî8)óæSm-“Ü`¥`oS$∞kw,âàè|Åøu‰¡ØeÙÖî˛ú*	Ábo‡RÒ¡øLı;Î"G_òä√Erf∑{˛5z˚k£~“8áv_ÊÊËìWWˆ	œ6,ê∑n¯üŒûÀæ„=R•WBVÃhTóéπ[¥ñòJjx≤Ã«ù'":p&F`ú÷/ ∫ƒﬂ∑œ º∂@∫Û∆U,/ì_ˆ´:g6Ä∂∆tC•ßT)T—RFG]≥≥≠ŒyØÔ˛ÃåéwÑÔ+◊gÚ∆™µU&7s,c˛º≠ù∏ãD›ÙD≠^ñ±x^ø|‹Òˆ◊:ˆÁ|~,?ü'ãd-8<ü°sl|ñÜÙy˜É›zXbZªîÏÓ€7BÍ	3#Mmk2 ’G/A¢ﬁY;Îep>∫tÑ”“,ÿŒ0ÁOU)·}9˝°|˚¬SG};Ô9ãG®˙âzz˝ÙóJyªr KáÿS¥ÀÎÑe<•RàëÙr»˝ïÕ˚}⁄‹dÔ{ùObe£∑†7Äœ£›.ÿ≈˝ÂW q…\xıKHﬂ•ç’ê}jY±>Ö8Ò ‡o2Ü∂¡†n≠«˚5‹°§ü54È¡KïdK2
+ÔÀ≠«ﬁyíH∂M¯çbÍÔá˚Œ ¬!ˇ˝˜∏Ü
+¨ƒHÏx]kü∑Ê_≥ó1`ìzå≈$ª9√°HñÍiRÈ¥ÃF™9$HS%°ll
+ÀTøç2CΩäSò™œµl¡m‹µUÿóáœ™Ø9∑≈.cÜ§≈Éó5ñ·ûBÊs@WŒ>^øPàylﬁÂ1¯ñ«‰Yì_Yóo—@wR5~õDR¸=*"xp}RÇU%PG3æ„©ÚO»oåk≠UXcTãñª*˜P_+Ô£±MiM1‘«©¶Í„!ka(÷¡]56H◊é˝™	÷æºN˜Âu_fûkiq¢¬jbGrÀà}$≠µ'Ÿ;+ÍÆïkádÔ]Â‡]µÚ∑àÅÊîJ≠⁄\!Î®ù3“Ïπıh£‹(0Ó[∏Xª.ïÜ◊˙[9v™∞ôs:Äé°t‘‹
+m˜œóçàq¶H¶rFò#9æH‰ŸÑP¥cz◊ƒb∆SSDSnÒ¯¢1œ(ƒc¯⁄wM>X–∞tœ€¥Iı¨Œ÷ß“£„¡Û5r⁄iCÕÏ∏Ú“3P §¸Ï®¥¸ïn∑\}Cv™á5`˙(lŒ⁄u{J)œ4≤Jvu—èﬂQ
+∫o´˚yaw[C{≥ÀΩ-|crê˘J¶˚&cktœ£Ó€™Ì™`ùKÔmËÜ≥ÆîœUÍœì˙GÍ©µF◊%ü1√ı≠ºëxÏŒÈ∂Ïã˚Ò™’:“ù†Ωcæ4†ˇú^V@ß$ùãJê+Œ+ƒﬂ‹}/Ww”Rñ©]%âô:¶-@2YsE‡‡À62ÏeKæÁöÁ[o®'nÊ≤œ§OG|ÙØÛŒ‡9fâo¯yõ£ÎèÌ≥64‚ x,îwUfiVg*Œ#Ï6svÔ˝ì™‰‚%oÙ£·uO3Ç±KtH·ÙKDsu†ÿ#‡¢Ç#≈‹a€˝=∫4œ3ƒ√Ø–ëœ≈tA@NMC#Ô‘èèÈC™é·¡K˜5¥Ãé"#ë¿˘Ána£ó3±ncÁbêª¶”Ck√-€{&BX |“Œ‡ÅàÏù„ë=˙y°»^Ïå™5ºhıl˙Z4∆Î5InÆÿBÌ‰¶LΩ†Öï´·FØ—N∂C	ˆåuÿåwë˙)Q!kﬂ⁄S∞ïR¶Ùu ıÒ
+ñºä^±à`”…‰`†&LPbx–°^KÚ˙…cj„\¯≥˜ëô†»ß˚7[—Ë∂–•S]g±πÁà.. cIúôå∏Ej
+I€®∂îÙ/s≈Ù¶sFz¨‹ünﬁ`8n9œBRaˆ"ˆ-“ﬁì.0òÂ»Õ7÷æ‚›2◊≈îÜ´$d7ÜΩ ì¯]EîÕÛ‡•∆œm
+	GèÒÇàJ(rò´ºÌK<Ö+2@n]íÅûªık“À DódZ\ì]S¸°˜S—ŸbºDÍá>^_á÷á“≈yIúËBW‘Å∆„›Aƒº	ﬂﬂp$ô∑>i>™w;˝Á2È∆≤ô'zL0Ã™⁄´j3ÎÌ∑ô?¬∫xKÕN{÷,51-µUôÂÃGDö{õØ†˘ã	Jq’Vk8≤„ƒX1∆1ﬁÑπ ^ë£_Ú˜íW˛âR·Æ≠0*‹#ÍõâÀ»ªÓ‹€â∂O◊/øë∫9x‰1íÓÜüNx6˜ˆ~>®íü ‰ë‡j¡HZƒpŒS%àj®øÒiÒÈ™É;¿ºé5∑Û7kënf˛ÒêR‘Îà/∑ÖHRï/—“∆´AÄËàë}Í®Qûö‡cªÑ(b1∑=Ù+≤LÜéì~≈?—»ˆ+RJœˇÍá+´òN˛Æ„/2ììÏõÛÊú0a\ÿÙÒÖNù~x‘–<ªÁvÛº«∞lâ~_6âWê0Ø‹µÊô≥°ü˘álzg3ë âgîÆ…8ß”8„ƒì©_ ŸÊ¥7ˇ˘’Q|ÅÌ.OË˝íOÌÊ†µIéJ|DÆbG£Ù–¸UPªÅ	ECãyO˛ÀÌ—5´vÃ“»\KMæ;˙˙ªu∞¸R†9-7KS0]å›™πD-≤’0XÃ
+2W…óCÏÖi≤–iL©{ﬂ}6"VëB7O¬0¯-%ÒÓæ®√Jü†ª–CeÙï¸Qkj∑õ¨	»I]T4ël  Ä¬É≈¥–ÿÎ"™¢Søˇ&Bçw°ª'Ôöﬁæ˘Õ∞}„úÖ≈~}®Yi{`¬:hVÚÂ’[º≤º9´h€$2>î`c
+π÷´˜Ì¨·4ƒY1É_°	v‹	€ÅpìL*ÎÎÂàˇ˙∂∫ıyªø]ÆU¥W∞ª∑]ﬁ1ºÅ°Q°m˚ﬂﬁÍﬁæ†^]˚¨üW»g∫ÆÆºáµèÆÀO›Ãrˇ4í‡ÊeqgC˛˙¥~±¯	í⁄¬`5P‘µL}∏©í‚A0±M∫êÓ∏SS(@i≠]+aΩÜùÑ8Zı˘:¯ŸıÊèÖVüa”+–˜◊òÇK∑±˝˙i8wπ@ƒÛw{Uÿ†´¬≤*‡kfΩÄ‚ZzÈúT@"˛É.	©aPOb<ºñU‚àM„ 8+/≤2Ò™f"}MR‚§}õ÷ ‡xûÊ7Ü:è¨oÆﬂ ”/ß!ÂeLÿ™ﬂd›‘œ.±/#$¿€kL`€Ò5©9Ó yt±”Í•c›d∂N$a|}I!jéŸ˘3VF^âVë`«Û^ÚA
+›KAüíÇ◊ûÂ≠,
+’Nc∏ı`“;a~á[8ãpÖQÅù|®Ìpj¢”œ.#vïrË¯PìÜ∞j;’kc1TÉg*äb'ö"Ou¬.ä”Tœà§Z¬ÌÓ:Yı*Ñ$}–¸8l‘≥t≤T¶A#m8	ØﬂÓÏê≠É
+¯À§≤]≠˘ÇAS|+Çé*_2X‚Ù<Ü5Â1ÄsÄªßóãœfÎ-¨√~Ë'&∆/∆ƒéÓÍ˙,N•ü¥Ü°EC6sÿ€9«à‰ó¨7ıªáIƒ¥eÄÜú¸6g·;ÈÂ40Xßç˝DëP∏áïÍc	ËUnqÁ"´ÎÙk:u·¶Bûˆ-‰£MÊ∏•¥F∞=7ŸØ"¡w£˜¯.˚n¸/‹qS[_ﬁSõÇ∫°ÆL[¢Zî*„xçvbâ¥[3∫©¯e∫ÚÂYﬂ°Ïá3úeü€≠oñ√°ª…Ô)∆f„Åƒùa»yßbÈèÆ·:°ø†Y˙mËÓ¿HB9´p¸¥6?%¬ï¬ˇí+°ùËê–R8äÂh«p√¡Ü°;¥›ôXà%tÙ’|`‡@ÓmŒ–òÓO(¯[®Ï9pPz˘s`Äî2Ë‡π” °áßñE´√É›Ìn∞]„Ñx*U
+2ÖJC¥ã5{2x”„ﬂ‚√1V-v`∞…j≤É≠ÕV√‹µ6l?@f≥ÈÖhËªf◊,¶ÔuRk3Ø˚8µ]»≥•«‰È“*>ÕªÙpL÷må¿h\O{*Un»ŸÛep/Ãâ¢á4&?Ln2∫¶∆V-ÊÛ%ÚTË`t›ÑyÅ	6®ü_Ä,>äé…çL€æ≠Ù›YÉ‘y˚Ÿ—WÚyt›Î‰DÇnYÈftœ”-	ﬂÅ22f˚œXßT)A!≠R‰˜„ËUMË“k≠Kµ◊‰MÁÙCèÅd˙µ≤†€yü∑}[Pá M-ù €vﬁ˝ºˇ›(ÿıPE.íg 'jN Ê§”;âT”≈ˆZ≥ICÅÑ‚]Rµ€Ó.ﬁÙëúÇ¢Ñ≠™T=–d‚≈‘¿h¡Q‹‰˙aÅ¥H∑{∫†˜ƒoŸÍ∫¡’E!æçFå±∆®∆-ﬂ·2É~8—V∑zì[Îè›dïƒŒw°+6«£“2›ÔÁ∆˙aKø˚‹œ]´≤Ú∆‰˚ŸttAíV›ëÏ˚—Ù√og©1;µ›≤≠dL•òjômΩ∆P˝£ﬁ∫¨ìΩ%R⁄¶3m0(+ˇo5≈µá£Â¶í,Bı¬˜Ω0VÔn›∫ƒ∞yåﬁD(Ω©‡Ù&EÍ%ƒÊ—ùO„ÁËÀé†cﬂ}ªS´ÓÔT»vÖÏÔîﬂíÌ9Y¸ÃRΩ•◊’ù⁄¡ËÀ!9¨T∑jºÛ∆~˘ÄVkïy§BzÍ°8Dì ü.Ω”`%ñµfÈÈÛû OÎ¸{ÿu-ï˛d `™µ∏ˆƒÖe©‚
+újhd∑Yj\‰∑UûZ^œ|åÙ.|)8qÉ§ó∫L Õ6Ï+ÃÏb|oætóÇ5=.¡õ~•_*£sÉ|}F¢›ﬂjeçf@˚‡u[jü5NŒõYüç∂Å‰>W\.ıYå¢πk»ÅKF´∏¬fâ|qÛ§“˘–πàñQYr˛8T‚åW('Y‰ãuzî˚ï8€|ÓQ°æºKKKHwq[ﬁÁp{xmû›◊2÷BˇΩ/hF@·Ú'˝>ZÎmmÎía¡zz‡dÍÂ64>YÃ«ÍÍW§Jêà¬Ï_á
+nsıû?PÍëçF=í_è¥≥‡Î¯õ   Rp}Ω∑W´DHDΩ"}-Ñ£«_≈)¶à†OÅ3‚zøõ…î@Ùw<ˇ$p˘…yMÄL˜Ö1ÔtÅıÿ €3¯ﬂ)ÉsúmﬂÑü¸6gˆöD¡≥ƒÊ[ü—á˝Í}˝  ˇˇ C”
