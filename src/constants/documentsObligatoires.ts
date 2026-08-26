@@ -15,8 +15,8 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
   {
     titre: 'Politique HSE de l\'entreprise',
     categorie: 'POLITIQUE',
-    normeLabel: 'ISO 45001:2018 — Clause 5.2',
-    clauseId: '45001-7.2',
+    normeLabel: 'ISO 45001:2018 — Clause 5.2 / 7.5',
+    clauseId: '45001-7.5',
     site: 'TOUS',
     version: 'v1.0',
     dateProchRevision: '',   // Sera calculée à l'initialisation
@@ -210,8 +210,8 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
   {
     titre: 'Registre des aspects environnementaux',
     categorie: 'REGISTRE',
-    normeLabel: 'ISO 14001:2015 — Clause 6.1',
-    clauseId: '14001-6.1',
+    normeLabel: 'ISO 14001:2015 — Clause 6.1.2',
+    clauseId: '14001-6.1.2',
     site: 'TOUS',
     version: 'v1.0',
     dateProchRevision: '',
@@ -262,8 +262,8 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
   {
     titre: 'Politique Qualité',
     categorie: 'POLITIQUE',
-    normeLabel: 'ISO 9001:2015 — Clause 5.2',
-    clauseId: '9001-8.5',
+    normeLabel: 'ISO 9001:2015 — Clause 5.2 / 7.5',
+    clauseId: '9001-7.5',
     site: 'TOUS',
     version: 'v1.0',
     dateProchRevision: '',

@@ -84,7 +84,7 @@ export interface EquipementCritiqueEtalonnage {
   id: string;
   nom: string;
   type: 'DETECTEUR_4GAZ' | 'ANEMOMETRE' | 'BALANCE_PESAGE' | 'SONOMÈTRE' | 'AUTRE';
-  site: Site;
+  site: Site | 'TOUS';
   dateDernierEtalonnage: string;
   dateProchainEtalonnage: string;
   certificatUrl?: string;

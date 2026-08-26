@@ -3793,7 +3793,9 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
       doc.setFontSize(8);
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(100, 116, 139);
-      const matchedClauseDef = ISO_CLAUSES_MAP.find(c => c.clause === clause.clause);
+      const matchedClauseDef = ISO_CLAUSES_MAP.find(c => c.id === clause.clauseId) ||
+                               ISO_CLAUSES_MAP.find(c => c.norme === normeScoreResult.norme && c.clause === clause.clause) ||
+                               ISO_CLAUSES_MAP.find(c => c.clause === clause.clause);
       const desc = matchedClauseDef ? matchedClauseDef.description : clause.detail;
       doc.text(doc.splitTextToSize(`Exigence : ${desc}`, 174), 18, y + 13);
 
@@ -3812,20 +3814,27 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
       // Recommendation if under 70%
       if (clause.pourcentage < 70) {
         const clauseRecommendations: Record<string, string> = {
-          '7.2': 'Intensifier les sensibilisations HSE — objectif minimum 4 par site par mois. Saisir chaque session dans le module Culture & Formations.',
-          '7.4': 'Planifier et enregistrer les dialogues sécurité manquants — objectif 8 par site par mois.',
-          '7.5': 'Compléter le registre documentaire ISO — vérifier les documents manquants ou obsolètes dans le module Gestion Documentaire.',
+          '5.4': 'Organiser et formaliser les dialogues de sécurité terrain pour garantir la consultation et la participation active des travailleurs.',
+          '6.1.2': 'Actualiser le registre d\'évaluation des risques et aspects environnementaux/qualité avec cotation de criticité.',
+          '6.1.3': 'Mettre à jour le registre des obligations de conformité légale et vérifier le respect des arrêtés miniers et environnementaux.',
+          '6.2': 'Définir et suivre des indicateurs chiffrés pour chaque objectif SSE et qualité mensuel/annuel.',
+          '7.2': 'Intensifier les formations et compétences HSE — objectif minimum 4 par site par mois dans le module Culture & Formations.',
+          '7.3': 'Sensibiliser les équipes au droit de retrait sans représailles (clause 7.3.f) et assurer le traitement rigoureux des arrêts de travail pour danger grave.',
+          '7.4': 'Planifier et enregistrer les dialogues sécurité et formaliser la communication externe avec les autorités et parties prenantes.',
+          '7.5': 'Compléter le registre documentaire ISO — vérifier les documents obligatoires manquants ou en révision dans la Gestion Documentaire.',
           '8.1': 'Associer un plan d\'action correctif à chaque anomalie signalée. Vérifier les CAPA en retard dans le module Plans d\'Actions.',
-          '8.8': 'Encourager le signalement des quasi-accidents — zéro signalement ne signifie pas zéro risque. Rappeler aux équipes que c\'est un acte de responsabilité.',
-          '9.1': 'Saisir les heures travaillées et les indicateurs TF1/TG dans le module Pilotage pour le mois en cours.',
-          '9.2': 'Planifier les audits terrain manquants — objectif minimum 2 audits par site par mois. Enregistrer dans le module Audits HSE.',
-          '10.2': 'Chaque anomalie signalée doit avoir un plan d\'action associé. Ouvrir les CAPA manquantes dans le module Plans d\'Actions.',
-          '6.1': 'Saisir les relevés environnementaux manquants — minimum 2 relevés par site par mois dans le module Environnement.',
-          '8.7': 'Enregistrer et clôturer les anomalies opérationnelles dans le module Field Records.',
-          '9.3': 'Effectuer la revue de direction annuelle et l\'enregistrer dans la plateforme.',
-          '10.3': 'Clôturer les plans d\'action ouverts avec une date de résolution et documenter l\'amélioration obtenue.',
+          '8.2': 'Tester et formaliser les exercices d\'évacuation et plans d\'urgence fond/surface (incendie, secours, pollution accidentelle).',
+          '8.5': 'Assurer la traçabilité des vérifications des équipements critiques, métrologie et étalonnage des détecteurs de gaz.',
+          '8.7': 'Enregistrer, analyser et clôturer les non-conformités opérationnelles dans le module Field Records.',
+          '8.8': 'Encourager le signalement des presqu\'accidents et situations dangereuses sans démarche punitive.',
+          '9.1': 'Saisir les heures travaillées, indicateurs TF1/TG et relevés de surveillance terrain (qualité d\'air, eaux d\'exhaure).',
+          '9.1.2': 'Mettre à jour les visites médicales d\'aptitude du personnel et les vérifications de conformité aux normes réglementaires.',
+          '9.2': 'Planifier les audits internes et terrain — objectif minimum 2 audits par site par mois dans le module Audits HSE.',
+          '9.3': 'Effectuer la revue de direction périodique formelle et l\'enregistrer dans le registre des revues.',
+          '10.2': 'Chaque anomalie ou non-conformité signalée doit faire l\'objet d\'une analyse de cause racine et d\'un plan d\'action.',
+          '10.3': 'Clôturer les actions d\'amélioration continue et documenter les gains de sécurité et d\'efficacité opérationnelle.',
         };
-        const recommendation = clauseRecommendations[clause.clause] || 'Compléter la saisie des enregistrements terrain requis pour cette clause.';
+        const recommendation = (clause.clauseId && clauseRecommendations[clause.clauseId]) || clauseRecommendations[clause.clause] || 'Compléter la saisie des enregistrements terrain requis pour cette clause.';
         doc.setFont('helvetica', 'bolditalic');
         doc.setFontSize(7.5);
         doc.setTextColor(239, 68, 68);
@@ -3836,21 +3845,28 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
     }
   };
 
-  // Render Section 45001 (7 clauses: 7.2, 7.4, 8.1, 9.1, 9.2, 10.2, 8.8)
+  // Render Section 45001 (Clauses ISO 45001:2018)
   renderNormeSection("SECTION ISO 45001:2018 — SANTÉ ET SÉCURITÉ AU TRAVAIL", iso45001, [212, 175, 55]);
 
-  // Render Section 14001 (4 clauses: 6.1, 8.1, 9.1, 10.2)
+  // Render Section 14001 (Clauses ISO 14001:2015)
   renderNormeSection("SECTION ISO 14001:2015 — MANAGEMENT ENVIRONNEMENTAL", iso14001, [16, 185, 129]);
 
-  // Render Section 9001 (4 clauses: 8.5, 8.7, 9.1, 10.3)
+  // Render Section 9001 (Clauses ISO 9001:2015)
   renderNormeSection("SECTION ISO 9001:2015 — MANAGEMENT DE LA QUALITÉ", iso9001, [59, 130, 246]);
 
   // -------------------------------------------------------------
   // ANNEXES — Database Data Extraction
   // -------------------------------------------------------------
-  const sensibilisations = db.getSensibilisations().filter(s => s.date?.startsWith(selectedMois)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  const audits = db.getAudits().filter(a => a.date?.startsWith(selectedMois)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  const anomalies = db.getAnomalies().filter(a => a.date?.startsWith(selectedMois)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const isAllSites = site === 'TOUS';
+  const sensibilisations = db.getSensibilisations()
+    .filter(s => (isAllSites || s.site === site) && s.date?.startsWith(selectedMois))
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const audits = db.getAudits()
+    .filter(a => (isAllSites || a.site === site) && a.date?.startsWith(selectedMois))
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const anomalies = db.getAnomalies()
+    .filter(a => (isAllSites || a.site === site) && a.date?.startsWith(selectedMois))
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
   // ANNEXE A — Registre des sensibilisations
   doc.addPage();
@@ -3861,7 +3877,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);
-  doc.text(`Preuves de sensibilisation enregistrées pour le mois ${selectedMois} (${sensibilisations.length} entrée(s))`, 14, 25);
+  doc.text(`Preuves de sensibilisation enregistrées pour le mois ${selectedMois} (${siteLabel}) — ${sensibilisations.length} entrée(s)`, 14, 25);
   doc.line(14, 28, 196, 28);
 
   const sensiRows = sensibilisations.slice(0, 50).map(s => [
@@ -3897,7 +3913,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);
-  doc.text(`Audits terrain et visites réalisés en ${selectedMois} (${audits.length} entrée(s))`, 14, 25);
+  doc.text(`Audits terrain et visites réalisés en ${selectedMois} (${siteLabel}) — ${audits.length} entrée(s)`, 14, 25);
   doc.line(14, 28, 196, 28);
 
   const auditRows = audits.slice(0, 30).map((a: any) => [
@@ -3933,7 +3949,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);
-  doc.text(`Anomalies et plans d'action associés pour ${selectedMois} (${anomalies.length} entrée(s))`, 14, 25);
+  doc.text(`Anomalies et plans d'action associés pour ${selectedMois} (${siteLabel}) — ${anomalies.length} entrée(s)`, 14, 25);
   doc.line(14, 28, 196, 28);
 
   const anomalyRows = anomalies.slice(0, 30).map(an => {
@@ -3975,14 +3991,14 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   doc.setTextColor(26, 26, 46);
   doc.text("ANNEXE D — REGISTRE DOCUMENTAIRE ISO", 14, 20);
 
-  const docsIso = db.getDocumentsIso();
-  const docsStats = db.getDocumentsIsoStats();
+  const docsIso = db.getDocumentsIso(isAllSites ? undefined : site);
+  const docsStats = db.getDocumentsIsoStats(isAllSites ? undefined : site);
 
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);
   doc.text(
-    `${docsIso.length} document(s) enregistré(s) · Taux de complétude : ${docsStats.tauxCompletude}% · En vigueur : ${docsStats.enVigueur} · Manquants : ${docsStats.manquants}`,
+    `${siteLabel} · ${docsIso.length} document(s) enregistré(s) · Complétude : ${docsStats.tauxCompletude}% · En vigueur : ${docsStats.enVigueur} · Manquants : ${docsStats.manquants}`,
     14, 26
   );
   doc.setDrawColor(212, 175, 55);

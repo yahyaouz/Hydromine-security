@@ -2016,7 +2016,7 @@ class DB {
   getEquipementsEtalonnage(site?: Site | 'TOUS'): EquipementCritiqueEtalonnage[] {
     const all = this.get<EquipementCritiqueEtalonnage>('equipements_etalonnage') || [];
     if (!site || site === 'TOUS') return all;
-    return all.filter(e => e.site === site);
+    return all.filter(e => e.site === site || e.site === 'TOUS');
   }
 
   async saveEquipementEtalonnage(data: EquipementCritiqueEtalonnage) {
@@ -2470,19 +2470,30 @@ class DB {
           ];
         }
       } else if (clause.id === '45001-8.8') {
-        // Quasi-accidents
+        // Quasi-accidents & Culture de signalement (Clause 8.8)
+        const isQuasiAccident = (t: string) => t === 'QUASI_ACCIDENT' || t === 'QUASI ACCIDENT' || t === 'PRESQU_ACCIDENT' || t === 'PRESQU ACCIDENT';
         const items = this.getEvenements().filter(e => {
           const matchSite = isAllSites || e.site === site;
           const matchDate = Boolean(e.date && e.date.startsWith(mois));
-          const matchType = e.type === 'QUASI_ACCIDENT';
+          const matchType = isQuasiAccident(e.type);
           return matchSite && matchDate && matchType;
         });
         const nb = items.length;
-        scoreObtenu = nb > 0 ? clause.points : 0;
-        detail = nb > 0 ? `${nb} quasi-accident(s) signalé(s)` : "0 quasi-accident signalé";
-        preuves = nb > 0 
-          ? [`${nb} quasi-accident(s) signalé(s) — culture de signalement active`] 
-          : ["Aucun quasi-accident signalé ce mois — vérifier la culture terrain"];
+        if (isAllSites) {
+          const sitesWithQuasi = new Set(items.map(e => e.site)).size;
+          const ratioSites = numSites > 0 ? (sitesWithQuasi / numSites) : 1;
+          scoreObtenu = Math.round(ratioSites * clause.points * 10) / 10;
+          detail = `${nb} quasi-accident(s) signalé(s) sur ${sitesWithQuasi}/${numSites} site(s)`;
+          preuves = sitesWithQuasi > 0 
+            ? [`Culture de signalement active sur ${sitesWithQuasi}/${numSites} site(s) (${nb} signalement(s) total)`] 
+            : ["Aucun quasi-accident signalé ce mois sur l'ensemble des sites — vérifier la culture terrain"];
+        } else {
+          scoreObtenu = nb > 0 ? clause.points : 0;
+          detail = nb > 0 ? `${nb} quasi-accident(s) signalé(s)` : "0 quasi-accident signalé";
+          preuves = nb > 0 
+            ? [`${nb} quasi-accident(s) signalé(s) — culture de signalement active`] 
+            : ["Aucun quasi-accident signalé ce mois — vérifier la culture terrain"];
+        }
       } else if (clause.id === '45001-6.1.2') {
         const todayStr = `${mois}-28`;
         const allRisks = this.getRegistreRisques(site === 'TOUS' ? undefined : site).filter(r => r.typeRisque === 'SECURITE' || !r.typeRisque);
@@ -2771,7 +2782,7 @@ class DB {
         const items = this.getAnomalies().filter(a => {
           const matchSite = isAllSites || a.site === site;
           const matchDate = Boolean(a.date && a.date.startsWith(mois));
-          const matchEnv = a.categorie === 'Environnement' || a.categorie === 'ENV' || (a as any).type === 'ENV' || (a.description && a.description.toLowerCase().includes('env'));
+          const matchEnv = a.categorie === 'Environnement' || a.categorie === 'ENV';
           return matchSite && matchDate && matchEnv;
         });
         const total = items.length;
@@ -2839,7 +2850,8 @@ class DB {
           ];
         }
       } else if (clause.id === '14001-9.1') {
-        // Conformité des relevés environnementaux
+        // Surveillance et mesure environnementale (Clause 9.1)
+        const targetReleves = (clause.objectifMensuel?.parSite || 4) * numSites;
         const items = this.getEnvMonitoring().filter(m => {
           const matchSite = isAllSites || m.site === site;
           const matchDate = Boolean(m.date && m.date.startsWith(mois));
@@ -2849,13 +2861,18 @@ class DB {
         const conformes = items.filter(m => m.conforme === true).length;
         if (total === 0) {
           scoreObtenu = 0;
-          detail = "Aucun relevé environnemental enregistré ce mois — non-conformité (surveillance requise par la clause 9.1)";
-          preuves = ["0 relevé environnemental enregistré — obligation de surveillance non satisfaite"];
+          detail = `Aucun relevé environnemental enregistré ce mois (${targetReleves} attendu(s)) — non-conformité clause 9.1`;
+          preuves = [`0 relevé environnemental enregistré sur ${targetReleves} attendu(s) — obligation de surveillance non satisfaite`];
         } else {
-          const ratio = conformes / total;
-          scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
-          detail = `${conformes} relevé(s) conforme(s) sur ${total} (${Math.round(ratio * 100)}% de conformité)`;
-          preuves = [`${conformes} relevé(s) conforme(s) sur ${total} (${Math.round(ratio * 100)}% de conformité)`];
+          const ratioConformite = conformes / total;
+          const ratioQuantite = Math.min(total / Math.max(targetReleves, 1), 1);
+          const ratioFinal = (ratioConformite * 0.6) + (ratioQuantite * 0.4);
+          scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
+          detail = `${conformes}/${total} relevé(s) conforme(s) (${Math.round(ratioConformite * 100)}%), ${total}/${targetReleves} relevé(s) réalisé(s) (${Math.round(ratioQuantite * 100)}%)`;
+          preuves = [
+            `Surveillance environnementale : ${conformes}/${total} relevé(s) conforme(s) aux seuils réglementaires (${Math.round(ratioConformite * 100)}%)`,
+            `Volume de surveillance terrain : ${total}/${targetReleves} relevé(s) attendu(s) pour la période`
+          ];
         }
       } else if (clause.id === '14001-9.1.2') {
         // Évaluation de la conformité réglementaire environnementale
@@ -2893,7 +2910,7 @@ class DB {
         const items = this.getEvenements().filter(e => {
           const matchSite = isAllSites || e.site === site;
           const matchDate = Boolean(e.date && e.date.startsWith(mois));
-          const matchEnv = e.type === 'INCIDENT_ENV' || (e.description && e.description.toLowerCase().includes('env')) || (e.causeDirecte && e.causeDirecte.toLowerCase().includes('env'));
+          const matchEnv = e.type === 'INCIDENT_ENV' || e.type === 'ENVIRONNEMENT' || (e as any).type === 'ENV' || (e as any).categorie === 'Environnement' || (e as any).categorie === 'ENV';
           return matchSite && matchDate && matchEnv;
         });
         const total = items.length;
@@ -3135,11 +3152,14 @@ class DB {
           ];
         }
       } else if (clause.id === '9001-8.7') {
-        // Elements non-conformes
+        // Éléments et produits non conformes (qualité & opérations)
         const items = this.getAnomalies().filter(a => {
           const matchSite = isAllSites || a.site === site;
           const matchDate = Boolean(a.date && a.date.startsWith(mois));
-          return matchSite && matchDate;
+          const matchQualite = a.categorie === 'Qualité' || a.categorie === 'Production' || 
+                               a.categorie === 'Engins' || a.categorie === 'Matériel' || 
+                               a.categorie === 'Équipement' || a.categorie === 'QUALITE' || (a as any).type === 'QUALITE';
+          return matchSite && matchDate && matchQualite;
         });
         const total = items.length;
         if (total === 0) {
