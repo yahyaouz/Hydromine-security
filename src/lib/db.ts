@@ -2504,15 +2504,17 @@ class DB {
           preuves = ["0 registre de conformité légale SST disponible dans le système documentaire"];
         } else {
           const ratioDocs = docsEnVigueur / totalDocs;
-          const ratioHab = nbTravailleurs > 0 ? (habilitationsValides / nbTravailleurs) : 1;
-          const ratioMedical = nbTravailleurs > 0 ? (aptitudeMedicaleValide / nbTravailleurs) : 1;
+          const ratioHab = nbTravailleurs > 0 ? (habilitationsValides / nbTravailleurs) : 0;
+          const ratioMedical = nbTravailleurs > 0 ? (aptitudeMedicaleValide / nbTravailleurs) : 0;
           const ratioFinal = (ratioDocs * 0.5) + (ratioHab * 0.3) + (ratioMedical * 0.2);
           scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
-          detail = `Registre légal SST à jour (${docsEnVigueur}/${totalDocs} doc(s) en vigueur), habilitations : ${Math.round(ratioHab * 100)}%, aptitude médicale certifiée : ${Math.round(ratioMedical * 100)}%`;
+          detail = nbTravailleurs > 0
+            ? `Registre légal SST à jour (${docsEnVigueur}/${totalDocs} doc(s) en vigueur), habilitations : ${Math.round(ratioHab * 100)}%, aptitude médicale certifiée : ${Math.round(ratioMedical * 100)}%`
+            : `Registre légal SST (${docsEnVigueur}/${totalDocs} doc(s) en vigueur) — Aucun travailleur enregistré pour ce site — non-conformité (impossible de vérifier habilitations et aptitude médicale)`;
           preuves = [
             `Registre de conformité légale SST : ${docsEnVigueur}/${totalDocs} documents EN_VIGUEUR (${Math.round(ratioDocs * 100)}%)`,
-            nbTravailleurs > 0 ? `Habilitations du personnel fond/surface : ${habilitationsValides}/${nbTravailleurs} agents qualifiés` : "Effectif mineur qualifié",
-            nbTravailleurs > 0 ? `Suivi médical d'aptitude réglementaire (Arrêté Minier) : ${aptitudeMedicaleValide}/${nbTravailleurs} certifiés aptes (${nbTravailleurs - aptitudeMedicaleValide} sans dossier valide)` : "Aptitude médicale vérifiée"
+            nbTravailleurs > 0 ? `Habilitations du personnel fond/surface : ${habilitationsValides}/${nbTravailleurs} agents qualifiés` : "0 travailleur enregistré sur ce site — habilitations non vérifiables",
+            nbTravailleurs > 0 ? `Suivi médical d'aptitude réglementaire (Arrêté Minier) : ${aptitudeMedicaleValide}/${nbTravailleurs} certifiés aptes (${nbTravailleurs - aptitudeMedicaleValide} sans dossier valide)` : "0 travailleur enregistré sur ce site — aptitude médicale non vérifiable"
           ];
         }
       } else if (clause.id === '45001-9.2') {
@@ -2982,13 +2984,15 @@ class DB {
           preuves = ["0 plan d'intervention d'urgence environnementale dans le système documentaire"];
         } else {
           const ratioDocs = docsEnVigueur / totalDocs;
-          const ratioAlerts = alertsEnv.length > 0 ? 1 : 0.85;
+          const ratioAlerts = alertsEnv.length > 0 ? 1 : 0;
           const ratioFinal = (ratioDocs * 0.7) + (ratioAlerts * 0.3);
           scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
-          detail = `${docsEnVigueur}/${totalDocs} plan(s) d'urgence environnementale en vigueur (${Math.round(ratioDocs * 100)}%), ${alertsEnv.length} exercice(s)/alerte(s) tracée(s)`;
+          detail = alertsEnv.length > 0
+            ? `${docsEnVigueur}/${totalDocs} plan(s) d'urgence environnementale en vigueur (${Math.round(ratioDocs * 100)}%), ${alertsEnv.length} exercice(s)/alerte(s) tracée(s)`
+            : `${docsEnVigueur}/${totalDocs} plan(s) d'urgence en vigueur (${Math.round(ratioDocs * 100)}%), aucun exercice d'urgence environnementale tracé ce mois (non-conformité partielle)`;
           preuves = [
             `Plans d'urgence environnementale (Digue/Produits chimiques/Pollution) : ${docsEnVigueur}/${totalDocs} documents EN_VIGUEUR (${Math.round(ratioDocs * 100)}%)`,
-            alertsEnv.length > 0 ? `${alertsEnv.length} simulation(s)/alerte(s) d'urgence environnementale enregistrée(s)` : "Dispositif d'urgence environnementale opérationnel",
+            alertsEnv.length > 0 ? `${alertsEnv.length} simulation(s)/alerte(s) d'urgence environnementale enregistrée(s)` : "Aucun exercice/simulation d'urgence environnementale tracé ce mois — non-conformité partielle",
             docs.map(d => `${d.titre} [${d.statut}]`).slice(0, 3).join(' | ')
           ];
         }
