@@ -2788,8 +2788,33 @@ class DB {
       let detail = '';
       let preuves: string[] = [];
 
-      if (clause.id === '14001-5.2') {
+      if (clause.id === '14001-4.1') {
+        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-4.1');
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '14001-4.2') {
+        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-4.2');
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '14001-4.3') {
+        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-4.3');
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '14001-5.1') {
+        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-5.1');
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '14001-5.2') {
         const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-5.2');
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '14001-5.3') {
+        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-5.3');
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
@@ -3194,8 +3219,33 @@ class DB {
       let detail = '';
       let preuves: string[] = [];
 
-      if (clause.id === '9001-5.2') {
+      if (clause.id === '9001-4.1') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-4.1');
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '9001-4.2') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-4.2');
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '9001-4.3') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-4.3');
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '9001-5.1') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-5.1');
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '9001-5.2') {
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-5.2');
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '9001-5.3') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-5.3');
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
@@ -3349,7 +3399,6 @@ class DB {
           ];
         }
       } else if (clause.id === '9001-9.1') {
-        // Performance mensuelle & Satisfaction Client/Donneur d'Ordre (Clause 9.1 & 9.1.2)
         const stats = this.getStatsHeures().filter(s => {
           const matchSite = isAllSites || s.site === site;
           const matchPeriod = Boolean(s.periode && s.periode.startsWith(mois));
@@ -3357,23 +3406,22 @@ class DB {
         });
         const sitesCount = new Set(stats.map(s => s.site)).size;
         const ratioStats = sitesCount / numSites;
-
-        // Satisfaction client / donneurs d'ordre
+        scoreObtenu = Math.round(ratioStats * clause.points * 10) / 10;
+        detail = `Performance déclarée (${sitesCount}/${numSites} sites) — données stats heures`;
+        preuves = [`Données de performance opérationnelle renseignées pour ${sitesCount} site(s) sur ${numSites}`];
+      } else if (clause.id === '9001-9.1.2') {
         const satisfactions = this.getSatisfactionClients(site);
         const avgSatisfaction = satisfactions.length > 0
           ? Math.round(satisfactions.reduce((acc, s) => acc + (s.tauxSatisfaction || 85), 0) / satisfactions.length)
-          : 0; // Aucune enquête réalisée = absence de surveillance, non-conformité
+          : 0;
         const ratioSatisfaction = satisfactions.length > 0 ? Math.min(avgSatisfaction / 100, 1) : 0;
-
-        const ratioFinal = (ratioStats * 0.5) + (ratioSatisfaction * 0.5);
-        scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
+        scoreObtenu = Math.round(ratioSatisfaction * clause.points * 10) / 10;
         detail = satisfactions.length > 0
-          ? `Performance déclarée (${sitesCount}/${numSites} sites), satisfaction client donneur d'ordre : ${avgSatisfaction}%`
-          : `Performance déclarée (${sitesCount}/${numSites} sites) — Aucune enquête de satisfaction client réalisée ce mois (non-conformité clause 9.1.2)`;
-        preuves = [
-          `Données de performance opérationnelle renseignées pour ${sitesCount} site(s) sur ${numSites}`,
-          `Indice de satisfaction et conformité livraisons donneurs d'ordre : ${avgSatisfaction}% (Clause 9.1.2)`
-        ];
+          ? `Satisfaction client/donneur d'ordre : ${avgSatisfaction}% (${satisfactions.length} évaluation(s))`
+          : `Aucune enquête de satisfaction client réalisée ce mois (non-conformité clause 9.1.2)`;
+        preuves = satisfactions.length > 0
+          ? [`Indice de satisfaction moyen : ${avgSatisfaction}% sur ${satisfactions.length} évaluation(s)`]
+          : [`0 enquête de satisfaction client enregistrée ce mois`];
       } else if (clause.id === '9001-9.2') {
         // Audits internes qualité & Impartialité (Clause 9.2.2 / ISO 19011)
         const target = 1 * numSites;

@@ -195,6 +195,54 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
 
   // ─── ISO 14001:2015 ─────────────────────────
   {
+    id: '14001-4.1',
+    norme: 'ISO_14001',
+    clause: '4.1',
+    titre: 'Contexte de l\'organisme',
+    description: 'Enjeux environnementaux internes et externes',
+    points: 10,
+    collection: 'documents_iso',
+    calcDescription: 'Document d\'analyse du contexte environnemental en vigueur',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '14001-4.2',
+    norme: 'ISO_14001',
+    clause: '4.2',
+    titre: 'Parties intéressées',
+    description: 'Besoins et attentes des parties intéressées environnementales',
+    points: 10,
+    collection: 'documents_iso',
+    calcDescription: 'Registre des parties intéressées environnementales en vigueur',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '14001-4.3',
+    norme: 'ISO_14001',
+    clause: '4.3',
+    titre: 'Périmètre du système',
+    description: 'Scope du système de management environnemental',
+    points: 10,
+    collection: 'documents_iso',
+    calcDescription: 'Document de périmètre SME en vigueur',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '14001-5.1',
+    norme: 'ISO_14001',
+    clause: '5.1',
+    titre: 'Leadership et engagement',
+    description: 'Engagement actif de la direction pour l\'environnement',
+    points: 15,
+    collection: 'documents_iso',
+    calcDescription: 'Preuve documentée d\'engagement direction environnement en vigueur',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
     id: '14001-5.2',
     norme: 'ISO_14001',
     clause: '5.2',
@@ -203,6 +251,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     points: 10,
     collection: 'documents_iso',
     calcDescription: 'Disponibilité et validité de la Politique environnementale en vigueur signée par la Direction',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '14001-5.3',
+    norme: 'ISO_14001',
+    clause: '5.3',
+    titre: 'Rôles et responsabilités',
+    description: 'Organigramme des responsabilités environnementales',
+    points: 10,
+    collection: 'documents_iso',
+    calcDescription: 'Organigramme des responsabilités environnementales en vigueur',
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
   },
@@ -320,6 +380,54 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
 
   // ─── ISO 9001:2015 ─────────────────────────
   {
+    id: '9001-4.1',
+    norme: 'ISO_9001',
+    clause: '4.1',
+    titre: 'Contexte de l\'organisme',
+    description: 'Enjeux internes et externes affectant la qualité',
+    points: 10,
+    collection: 'documents_iso',
+    calcDescription: 'Document d\'analyse du contexte qualité en vigueur',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '9001-4.2',
+    norme: 'ISO_9001',
+    clause: '4.2',
+    titre: 'Parties intéressées',
+    description: 'Besoins et attentes des clients et parties prenantes qualité',
+    points: 10,
+    collection: 'documents_iso',
+    calcDescription: 'Registre des parties intéressées qualité en vigueur',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '9001-4.3',
+    norme: 'ISO_9001',
+    clause: '4.3',
+    titre: 'Périmètre du système',
+    description: 'Scope du système de management de la qualité',
+    points: 10,
+    collection: 'documents_iso',
+    calcDescription: 'Document de périmètre SMQ en vigueur',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '9001-5.1',
+    norme: 'ISO_9001',
+    clause: '5.1',
+    titre: 'Leadership et engagement',
+    description: 'Engagement de la direction et orientation client',
+    points: 15,
+    collection: 'documents_iso',
+    calcDescription: 'Preuve documentée d\'engagement direction qualité en vigueur',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
     id: '9001-5.2',
     norme: 'ISO_9001',
     clause: '5.2',
@@ -328,6 +436,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     points: 10,
     collection: 'documents_iso',
     calcDescription: 'Disponibilité et validité de la Politique qualité en vigueur signée par la Direction',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '9001-5.3',
+    norme: 'ISO_9001',
+    clause: '5.3',
+    titre: 'Rôles et responsabilités',
+    description: 'Organigramme des responsabilités qualité',
+    points: 10,
+    collection: 'documents_iso',
+    calcDescription: 'Organigramme des responsabilités qualité en vigueur',
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
   },
@@ -389,6 +509,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     collection: 'stats_heures',
     calcDescription: 'Ratio de sites ayant des données de stats heures saisies (heures > 0) pour le mois en cours',
     threshold: { excellent: 100, acceptable: 80, critique: 60 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '9001-9.1.2',
+    norme: 'ISO_9001',
+    clause: '9.1.2',
+    titre: 'Satisfaction client',
+    description: 'Suivi et évaluation de la perception client/donneur d\'ordre quant à la satisfaction de leurs besoins et attentes',
+    points: 20,
+    collection: 'satisfaction_clients',
+    calcDescription: 'Taux de satisfaction moyen déclaré par les clients/donneurs d\'ordre, absence d\'enquête = non-conformité',
+    threshold: { excellent: 90, acceptable: 75, critique: 60 },
     applicableSites: 'ALL'
   },
   {
