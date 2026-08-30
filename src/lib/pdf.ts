@@ -2284,6 +2284,11 @@ export const generateAuditPDF = (data: Audit, returnDocOnly?: boolean): any => {
   doc.text(`Secteur : ${data.secteur || 'SMI - Fond de Mine'}`, 18, 66);
   doc.text(`Chantiers : ${data.chantier || 'Tout site'}`, 18, 70);
   doc.text(`Travaux : ${data.typeTravaux || 'Opérations de production/soutènement'}`, 18, 74);
+  let porteeLabel = 'Sécurité & Santé (SST)';
+  if (data.portee === 'QUALITE') porteeLabel = 'Qualité (ISO 9001)';
+  else if (data.portee === 'ENVIRONNEMENT') porteeLabel = 'Environnement (ISO 14001)';
+  else if (data.portee === 'MULTIPLE') porteeLabel = 'Intégré / Multi-domaines';
+  doc.text(`Portée : ${porteeLabel}`, 18, 78);
   
   // Right Column (x = pageWidth / 2 + 10)
   doc.setFont('helvetica', 'bold');

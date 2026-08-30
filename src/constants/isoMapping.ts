@@ -195,6 +195,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
 
   // ─── ISO 14001:2015 ─────────────────────────
   {
+    id: '14001-5.2',
+    norme: 'ISO_14001',
+    clause: '5.2',
+    titre: 'Politique environnementale',
+    description: 'Politique environnementale formelle signée par la direction, affichée et communiquée aux parties intéressées',
+    points: 10,
+    collection: 'documents_iso',
+    calcDescription: 'Disponibilité et validité de la Politique environnementale en vigueur signée par la Direction',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
     id: '14001-6.1.2',
     norme: 'ISO_14001',
     clause: '6.1.2',
@@ -307,6 +319,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
   },
 
   // ─── ISO 9001:2015 ─────────────────────────
+  {
+    id: '9001-5.2',
+    norme: 'ISO_9001',
+    clause: '5.2',
+    titre: 'Politique qualité',
+    description: 'Politique qualité formelle signée par la direction, affichée et communiquée aux parties intéressées',
+    points: 10,
+    collection: 'documents_iso',
+    calcDescription: 'Disponibilité et validité de la Politique qualité en vigueur signée par la Direction',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
   {
     id: '9001-6.1',
     norme: 'ISO_9001',

@@ -251,6 +251,24 @@ export interface Sensibilisation {
   };
 }
 
+export interface DialogueSecurite {
+  id: string;
+  site: Site;
+  date: string;
+  animateur: string;
+  chantier?: string;
+  secteur?: string;
+  theme: string;
+  pointsAbordes?: string;
+  commentairesSalaries?: string;
+  actionsRetenues?: string;
+  participantsCount: number;
+  dureeMinutes: number;
+  statut: "FAIT" | "EN_COURS" | "PLANIFIE";
+  synced?: boolean;
+  createdAt?: string;
+}
+
 export interface DialogueEditLog {
   id: string;
   dialogueId: string;

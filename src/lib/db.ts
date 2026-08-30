@@ -1,4 +1,4 @@
-import { Site, Sensibilisation, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, DocumentIso, RevueDirection, RisqueRegistre, ObjectifCible, NiveauProbabilite, NiveauGravite, SatisfactionClientDonneurOrdre, EquipementCritiqueEtalonnage } from '../types';
+import { Site, Sensibilisation, DialogueSecurite, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, DocumentIso, RevueDirection, RisqueRegistre, ObjectifCible, NiveauProbabilite, NiveauGravite, SatisfactionClientDonneurOrdre, EquipementCritiqueEtalonnage } from '../types';
 import { ISO_CLAUSES_MAP, IsoClause, getIsoScoreStatus } from '../constants/isoMapping';
 import { DOCUMENTS_OBLIGATOIRES, DocumentTemplate } from '../constants/documentsObligatoires';
 import { LAWS_DATA } from '../constants/laws';
@@ -2093,12 +2093,85 @@ class DB {
   }
 
   // ─── ISO CERTIFICATION ENGINE ─────────────────────────
-  getDialogues(): any[] {
-    return this.get<any>('dialogues');
+  getDialogues(): DialogueSecurite[] {
+    const list = this.get<DialogueSecurite>('dialogues') || [];
+    return list;
+  }
+
+  async addDialogue(d: DialogueSecurite): Promise<DialogueSecurite> {
+    const validated: DialogueSecurite = {
+      ...d,
+      participantsCount: Math.max(1, Number(d.participantsCount) || 1),
+      dureeMinutes: Math.max(5, Number(d.dureeMinutes) || 15),
+      createdAt: d.createdAt || new Date().toISOString(),
+      synced: false
+    };
+    const current = this.getDialogues();
+    this.save('dialogues', [validated, ...current]);
+    const success = await this.pushToFirebase('dialogues', validated);
+    if (success) {
+      const updated = this.getDialogues().map(item => item.id === validated.id ? { ...item, synced: true } : item);
+      this.save('dialogues', updated);
+    }
+    return validated;
+  }
+
+  async updateDialogue(id: string, updates: Partial<DialogueSecurite>): Promise<void> {
+    const data = this.getDialogues();
+    const idx = data.findIndex(i => i.id === id);
+    if (idx > -1) {
+      const updated = { ...data[idx], ...updates, synced: false };
+      data[idx] = updated;
+      this.save('dialogues', data);
+      try {
+        await updateDoc(doc(firestore, 'dialogues', id), updates);
+        const dataLatest = this.getDialogues();
+        const latestIdx = dataLatest.findIndex(i => i.id === id);
+        if (latestIdx > -1) {
+          dataLatest[latestIdx].synced = true;
+          this.save('dialogues', dataLatest);
+        }
+      } catch (e) {
+        handleFirestoreError(e, OperationType.UPDATE, 'dialogues');
+      }
+    }
+  }
+
+  async deleteDialogue(id: string): Promise<void> {
+    const current = this.getDialogues();
+    this.save('dialogues', current.filter(d => d.id !== id));
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+      try {
+        await deleteDoc(doc(firestore, 'dialogues', id));
+      } catch (e) {
+        handleFirestoreError(e, OperationType.DELETE, 'dialogues');
+      }
+    }
   }
 
   getIsoScores(): IsoScoreResult[] {
     return this.get<IsoScoreResult>('iso_scores');
+  }
+
+  private getEndOfMonthDate(mois: string): Date {
+    const parts = (mois || "").split("-").map(Number);
+    const y = parts[0] || new Date().getFullYear();
+    const m = parts[1] || (new Date().getMonth() + 1);
+    return new Date(y, m, 0, 23, 59, 59);
+  }
+
+  private getEndOfMonthDateStr(mois: string): string {
+    const parts = (mois || "").split("-").map(Number);
+    const y = parts[0] || new Date().getFullYear();
+    const m = parts[1] || (new Date().getMonth() + 1);
+    const lastDay = new Date(y, m, 0).getDate();
+    const monthStr = String(m).padStart(2, "0");
+    const dayStr = String(lastDay).padStart(2, "0");
+    return `${y}-${monthStr}-${dayStr}`;
+  }
+
+  private normalizeStatut(val?: string): string {
+    return (val || "").trim().replace(/[\s_-]+/g, "_").toUpperCase();
   }
 
   private calculateDocumentScore(
@@ -2330,7 +2403,7 @@ class DB {
           preuves = ["0 CAPA créée ce mois — données insuffisantes pour valider l'efficacité"];
         } else {
           const todayDateStr = new Date().toISOString().slice(0, 10);
-          const evalDateStr = `${mois}-28`;
+          const evalDateStr = this.getEndOfMonthDateStr(mois);
           const refDateStr = todayDateStr < evalDateStr ? todayDateStr : evalDateStr;
 
           const fermees = items.filter(p => p.statut === 'TERMINE' || (p as any).statut === 'RESOLU' || (p as any).statut === 'CLOTURE').length;
@@ -2482,7 +2555,7 @@ class DB {
           preuves = ["0 anomalie signalée ce mois — donnée insuffisante pour évaluation"];
         } else {
           const todayDateStr = new Date().toISOString().slice(0, 10);
-          const evalDateStr = `${mois}-28`;
+          const evalDateStr = this.getEndOfMonthDateStr(mois);
           const refDateStr = todayDateStr < evalDateStr ? todayDateStr : evalDateStr;
 
           const resolues = items.filter(a => a.statut === 'RESOLU').length;
@@ -2529,7 +2602,7 @@ class DB {
             : ["Aucun quasi-accident signalé ce mois — vérifier la culture terrain"];
         }
       } else if (clause.id === '45001-6.1.2') {
-        const todayStr = `${mois}-28`;
+        const todayStr = this.getEndOfMonthDateStr(mois);
         const allRisks = this.getRegistreRisques(site === 'TOUS' ? undefined : site).filter(r => r.typeRisque === 'SECURITE' || !r.typeRisque);
         const activeRisks = allRisks.filter(r => r.statut === 'ACTIF' || r.statut === 'MAITRISE');
 
@@ -2562,7 +2635,7 @@ class DB {
           ];
         }
       } else if (clause.id === '45001-6.2') {
-        const today = new Date(`${mois}-28T23:59:59`);
+        const today = this.getEndOfMonthDate(mois);
         const threeMonthsAgo = new Date(today);
         threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
         const threeMonthsAgoStr = threeMonthsAgo.toISOString().slice(0, 10);
@@ -2610,7 +2683,7 @@ class DB {
           ];
         }
       } else if (clause.id === '45001-9.3') {
-        const targetEnd = new Date(`${mois}-28T23:59:59`);
+        const targetEnd = this.getEndOfMonthDate(mois);
         const targetStart = new Date(targetEnd);
         targetStart.setMonth(targetStart.getMonth() - 12);
         const targetStartStr = targetStart.toISOString().slice(0, 10);
@@ -2637,8 +2710,14 @@ class DB {
         } else if (revues.length > 0) {
           const recent = revues.sort((a, b) => new Date(b.dateRevue).getTime() - new Date(a.dateRevue).getTime())[0];
           const totalDecisions = recent.decisions ? recent.decisions.length : 0;
-          const terminesDecisions = recent.decisions ? recent.decisions.filter(d => d.statut === 'TERMINE').length : 0;
-          const enCoursDecisions = recent.decisions ? recent.decisions.filter(d => d.statut === 'EN_COURS' || (d as any).statut === 'EN COURS').length : 0;
+          const terminesDecisions = recent.decisions ? recent.decisions.filter(d => {
+            const st = this.normalizeStatut(d.statut);
+            return st === "TERMINE" || st === "CLOTURE" || st === "CLOTUREE" || st === "RESOLU";
+          }).length : 0;
+          const enCoursDecisions = recent.decisions ? recent.decisions.filter(d => {
+            const st = this.normalizeStatut(d.statut);
+            return st === "EN_COURS" || st === "A_FAIRE" || st === "ACTIF";
+          }).length : 0;
           
           // Tenue de la revue annuelle = socle de 80%, suivi des décisions = 20%
           const ratioDecisions = totalDecisions > 0 ? ((terminesDecisions * 1.0) + (enCoursDecisions * 0.8)) / totalDecisions : 1;
@@ -2709,8 +2788,13 @@ class DB {
       let detail = '';
       let preuves: string[] = [];
 
-      if (clause.id === '14001-6.1.2') {
-        const todayStr = `${mois}-28`;
+      if (clause.id === '14001-5.2') {
+        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-5.2');
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '14001-6.1.2') {
+        const todayStr = this.getEndOfMonthDateStr(mois);
         const allRisks = this.getRegistreRisques(site === 'TOUS' ? undefined : site).filter(r => r.typeRisque === 'ENVIRONNEMENT');
         const activeRisks = allRisks.filter(r => r.statut === 'ACTIF' || r.statut === 'MAITRISE');
 
@@ -2749,7 +2833,7 @@ class DB {
           ];
         }
       } else if (clause.id === '14001-6.2') {
-        const today = new Date(`${mois}-28T23:59:59`);
+        const today = this.getEndOfMonthDate(mois);
         const threeMonthsAgo = new Date(today);
         threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
         const threeMonthsAgoStr = threeMonthsAgo.toISOString().slice(0, 10);
@@ -2826,7 +2910,7 @@ class DB {
           preuves = ["0 anomalie environnementale signalée ce mois — évaluation incomplète"];
         } else {
           const todayDateStr = new Date().toISOString().slice(0, 10);
-          const evalDateStr = `${mois}-28`;
+          const evalDateStr = this.getEndOfMonthDateStr(mois);
           const refDateStr = todayDateStr < evalDateStr ? todayDateStr : evalDateStr;
 
           const resolues = items.filter(a => a.statut === 'RESOLU').length;
@@ -2984,7 +3068,7 @@ class DB {
           preuves = ["0 incident environnemental signalé ce mois — données insuffisantes pour évaluation"];
         } else {
           const todayDateStr = new Date().toISOString().slice(0, 10);
-          const evalDateStr = `${mois}-28`;
+          const evalDateStr = this.getEndOfMonthDateStr(mois);
           const refDateStr = todayDateStr < evalDateStr ? todayDateStr : evalDateStr;
 
           const fermees = items.filter(e => Boolean(e.planAction && (e.planAction.statut === 'TERMINE' || (e.planAction as any).statut === 'RESOLU')) || e.statut === 'CLOTURE').length;
@@ -3006,7 +3090,7 @@ class DB {
           ];
         }
       } else if (clause.id === '14001-9.3') {
-        const targetEnd = new Date(`${mois}-28T23:59:59`);
+        const targetEnd = this.getEndOfMonthDate(mois);
         const targetStart = new Date(targetEnd);
         targetStart.setMonth(targetStart.getMonth() - 12);
         const targetStartStr = targetStart.toISOString().slice(0, 10);
@@ -3033,8 +3117,14 @@ class DB {
         } else if (revues.length > 0) {
           const recent = revues.sort((a, b) => new Date(b.dateRevue).getTime() - new Date(a.dateRevue).getTime())[0];
           const totalDecisions = recent.decisions ? recent.decisions.length : 0;
-          const terminesDecisions = recent.decisions ? recent.decisions.filter(d => d.statut === 'TERMINE').length : 0;
-          const enCoursDecisions = recent.decisions ? recent.decisions.filter(d => d.statut === 'EN_COURS' || (d as any).statut === 'EN COURS').length : 0;
+          const terminesDecisions = recent.decisions ? recent.decisions.filter(d => {
+            const st = this.normalizeStatut(d.statut);
+            return st === "TERMINE" || st === "CLOTURE" || st === "CLOTUREE" || st === "RESOLU";
+          }).length : 0;
+          const enCoursDecisions = recent.decisions ? recent.decisions.filter(d => {
+            const st = this.normalizeStatut(d.statut);
+            return st === "EN_COURS" || st === "A_FAIRE" || st === "ACTIF";
+          }).length : 0;
           
           const ratioDecisions = totalDecisions > 0 ? ((terminesDecisions * 1.0) + (enCoursDecisions * 0.8)) / totalDecisions : 1;
           const ratioFinal = 0.80 + (0.20 * ratioDecisions);
@@ -3104,8 +3194,13 @@ class DB {
       let detail = '';
       let preuves: string[] = [];
 
-      if (clause.id === '9001-6.1') {
-        const todayStr = `${mois}-28`;
+      if (clause.id === '9001-5.2') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-5.2');
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '9001-6.1') {
+        const todayStr = this.getEndOfMonthDateStr(mois);
         const allRisks = this.getRegistreRisques(site === 'TOUS' ? undefined : site).filter(r => r.typeRisque === 'QUALITE');
         const activeRisks = allRisks.filter(r => r.statut === 'ACTIF' || r.statut === 'MAITRISE');
 
@@ -3138,7 +3233,7 @@ class DB {
           ];
         }
       } else if (clause.id === '9001-6.2') {
-        const today = new Date(`${mois}-28T23:59:59`);
+        const today = this.getEndOfMonthDate(mois);
         const threeMonthsAgo = new Date(today);
         threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
         const threeMonthsAgoStr = threeMonthsAgo.toISOString().slice(0, 10);
@@ -3232,7 +3327,7 @@ class DB {
           preuves = ["0 anomalie qualité détectée ce mois — données insuffisantes pour évaluation"];
         } else {
           const todayDateStr = new Date().toISOString().slice(0, 10);
-          const evalDateStr = `${mois}-28`;
+          const evalDateStr = this.getEndOfMonthDateStr(mois);
           const refDateStr = todayDateStr < evalDateStr ? todayDateStr : evalDateStr;
 
           const resolues = items.filter(a => a.statut === 'RESOLU').length;
@@ -3267,12 +3362,14 @@ class DB {
         const satisfactions = this.getSatisfactionClients(site);
         const avgSatisfaction = satisfactions.length > 0
           ? Math.round(satisfactions.reduce((acc, s) => acc + (s.tauxSatisfaction || 85), 0) / satisfactions.length)
-          : 90; // Standard de conformité par défaut
-        const ratioSatisfaction = Math.min(avgSatisfaction / 100, 1);
+          : 0; // Aucune enquête réalisée = absence de surveillance, non-conformité
+        const ratioSatisfaction = satisfactions.length > 0 ? Math.min(avgSatisfaction / 100, 1) : 0;
 
         const ratioFinal = (ratioStats * 0.5) + (ratioSatisfaction * 0.5);
         scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
-        detail = `Performance déclarée (${sitesCount}/${numSites} sites), satisfaction client donneur d'ordre : ${avgSatisfaction}%`;
+        detail = satisfactions.length > 0
+          ? `Performance déclarée (${sitesCount}/${numSites} sites), satisfaction client donneur d'ordre : ${avgSatisfaction}%`
+          : `Performance déclarée (${sitesCount}/${numSites} sites) — Aucune enquête de satisfaction client réalisée ce mois (non-conformité clause 9.1.2)`;
         preuves = [
           `Données de performance opérationnelle renseignées pour ${sitesCount} site(s) sur ${numSites}`,
           `Indice de satisfaction et conformité livraisons donneurs d'ordre : ${avgSatisfaction}% (Clause 9.1.2)`
@@ -3321,7 +3418,7 @@ class DB {
           preuves = ["0 plan d'action créé ce mois — évaluation incomplète"];
         } else {
           const todayDateStr = new Date().toISOString().slice(0, 10);
-          const evalDateStr = `${mois}-28`;
+          const evalDateStr = this.getEndOfMonthDateStr(mois);
           const refDateStr = todayDateStr < evalDateStr ? todayDateStr : evalDateStr;
 
           const termines = items.filter(p => p.statut === 'TERMINE' || (p as any).statut === 'RESOLU' || Boolean(p.clotureDate || p.commentaireCloture)).length;
@@ -3342,7 +3439,7 @@ class DB {
           ];
         }
       } else if (clause.id === '9001-9.3') {
-        const targetEnd = new Date(`${mois}-28T23:59:59`);
+        const targetEnd = this.getEndOfMonthDate(mois);
         const targetStart = new Date(targetEnd);
         targetStart.setMonth(targetStart.getMonth() - 12);
         const targetStartStr = targetStart.toISOString().slice(0, 10);
@@ -3369,8 +3466,14 @@ class DB {
         } else if (revues.length > 0) {
           const recent = revues.sort((a, b) => new Date(b.dateRevue).getTime() - new Date(a.dateRevue).getTime())[0];
           const totalDecisions = recent.decisions ? recent.decisions.length : 0;
-          const terminesDecisions = recent.decisions ? recent.decisions.filter(d => d.statut === 'TERMINE').length : 0;
-          const enCoursDecisions = recent.decisions ? recent.decisions.filter(d => d.statut === 'EN_COURS' || (d as any).statut === 'EN COURS').length : 0;
+          const terminesDecisions = recent.decisions ? recent.decisions.filter(d => {
+            const st = this.normalizeStatut(d.statut);
+            return st === "TERMINE" || st === "CLOTURE" || st === "CLOTUREE" || st === "RESOLU";
+          }).length : 0;
+          const enCoursDecisions = recent.decisions ? recent.decisions.filter(d => {
+            const st = this.normalizeStatut(d.statut);
+            return st === "EN_COURS" || st === "A_FAIRE" || st === "ACTIF";
+          }).length : 0;
           
           const ratioDecisions = totalDecisions > 0 ? ((terminesDecisions * 1.0) + (enCoursDecisions * 0.8)) / totalDecisions : 1;
           const ratioFinal = 0.80 + (0.20 * ratioDecisions);

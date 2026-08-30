@@ -325,6 +325,19 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     delaiRevisionMois: 24
   },
   {
+    titre: 'Politique Environnementale',
+    categorie: 'POLITIQUE',
+    normeLabel: 'ISO 14001:2015 — Clause 5.2',
+    clauseId: '14001-5.2',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Direction Générale',
+    description: 'Politique environnementale signée par la direction générale : engagements de prévention des pollutions minières, conformité réglementaire environnementale et amélioration continue.',
+    obligatoire: true,
+    delaiRevisionMois: 12
+  },
+  {
     titre: 'Politique Qualité',
     categorie: 'POLITIQUE',
     normeLabel: 'ISO 9001:2015 — Clause 5.2',
