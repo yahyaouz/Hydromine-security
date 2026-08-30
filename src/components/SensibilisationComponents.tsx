@@ -1,0 +1,1245 @@
+import { compressImage } from "./SettingsModule";
+import React, { useState, useEffect, useRef, cloneElement, useCallback } from "react";
+import {
+  Shield, Home, BookOpen, AlertTriangle, Slash, BarChart2, BarChart3, CheckCircle, RefreshCcw, User,
+  MapPin, Clock, ChevronRight, ChevronLeft, ChevronDown, PlusCircle, Edit2, UserPlus, FolderTree,
+  Move, TrendingDown, TrendingUp, Triangle, Users, Settings, Plus, Sparkles, FileText, Filter,
+  Search, Trash2, ChartArea, FileDown, ClipboardCheck, Activity, Newspaper, ShieldCheck, BrainCircuit,
+  Award, Camera, Timer, History, Edit, Lock, Globe, Calendar, Zap, Wind, Flame, Lightbulb,
+  ArrowLeft, ArrowRight, ShieldAlert, Book, HelpCircle, Scale, ExternalLink, AlertOctagon, Mic,
+  MessageSquare, Square, Play, Pause, Circle, RotateCcw, Cpu, XCircle, Bell, TriangleAlert,
+  Moon, Sun, Trophy, Sliders, PanelLeftOpen, PanelLeftClose, LogOut, Send, Eye, Megaphone,
+  Info, Mail, Monitor, Smartphone, Wifi, WifiOff, RefreshCw, FolderOpen, Paperclip, ChevronUp,
+  Upload, X, Target, Check, Layers
+} from "lucide-react";
+import { motion, AnimatePresence } from "motion/react";
+import {
+  Site, AuditSection, Sensibilisation, Evenement, Avertissement, StatsHeures, Travailleur, Audit,
+  PlanAction, UserProfile, Anomaly, EmergencyAlert, Take5, VehicleCheck, EnvMonitoring, LockedMonth,
+  LegalReference, LawCategory, SafetyFlash, SafetyToolTemplate, EnrichedSafetyTheme, SafetyQuizQuestion,
+  Witness, RisqueRegistre, ObjectifCible, NiveauProbabilite, NiveauGravite, VLEP, SiteConfig,
+  ChecklistItemConfig, AuditPointage, PointageExplanation, PlannedDay, DialogueEditLog, HierarchyCategory,
+  MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, HseWeeklyReport,
+  IsoObligation, ObligationFrequence, ObligationStatut, ObligationEcheance, DocumentIso, DocCategorie,
+  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog
+} from "../types";
+import { db, SecurityThreat, BannedUser } from "../lib/db";
+import { sanitizeInput, detectThreat, validateImageFile, buildThreatReport } from "../lib/security";
+import { auth, db as firestore, storage } from "../lib/firebase";
+import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
+import { doc, onSnapshot, collection } from "firebase/firestore";
+import { PDFDownloadLink } from "./PDFDownloadLink";
+import { ISO_DETAILS } from "../constants/isoData";
+import { ISO_CLAUSES_MAP, getIsoScoreStatus, getIsoScoreColor, getIsoScoreLabel } from "../constants/isoMapping";
+import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calculerDateRevision } from "../constants/documentsObligatoires";
+import { LAWS_DATA } from "../constants/laws";
+import { VLEP_DATA } from "../constants/vlep";
+import { SAFETY_FLASHES, SAFETY_TOOLS, ENRICHED_THEMES } from "../constants/safetyCulture";
+import {
+  generateSensibilisationPDF,
+  generateEvenementPDF,
+  generateSafetyHighlightsPDF,
+  generateAuditPDF,
+  generateAnomalyPDF,
+  generateDailyAnomalyPDF,
+  generateMonthlyHSEReport,
+  generateLegalAuditPDF,
+  generateIsoAuditPdf,
+} from "../lib/pdf";
+import { Pagination } from "./CommonUI";
+import bannerExcellence from "../assets/images/Banner excellence.jpg";
+
+const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
+const THEMES = [
+  "Gestion des parois et purge (Puits/Galeries)",
+  "Risques Gaz : CO, NO2 et méthane au fond",
+  "Ventilation : Circuit d'air et barrages",
+  "Manipulation des explosifs et tirs de mine",
+  "Consignation et Lock-Out électrique",
+  "Circulation des engins en rampe et galeries",
+  "Soutènement : Boulonnage, Grillage et Gunitage",
+  "Incendie au fond : Utilisation des auto-sauveteurs",
+  "Stabilité des haldes et versements",
+  "Travail en hauteur sur échelles et plateformes",
+  "Manutention manuelle et ergonomie en milieu exigu",
+  "Risques liés aux convoyeurs et points rentrants",
+  "Signalisation et communication au fond (Radio/Codes)",
+  "Lutte contre la poussière : Abattage et Arrosage",
+  "Premiers secours en milieu souterrain",
+  "Gestion des effluents et huiles usagées",
+  "Vérification des engins avant poste (Prise en main)",
+  "Consignes en cas de perte de visibilité (Fumée/Poussière)",
+  "Sécurité du personnel en zone de tir",
+  "Gestion des déchets et propreté des galeries",
+];
+
+export function SensibilisationModule() {
+  const FormComponent = SensibilisationForm as any;
+  const [showForm, setShowForm] = useState(false);
+  const [editingItem, setEditingItem] = useState<Sensibilisation | null>(null);
+  const [showJournal, setShowJournal] = useState(false);
+  const [historyLogs, setHistoryLogs] = useState<DialogueEditLog[]>(
+    db.getDialogueEditLogs()
+  );
+  const [search, setSearch] = useState("");
+  const [filterSite, setFilterSite] = useState<string>("TOUS");
+  const [items, setItems] = useState<Sensibilisation[]>(
+    db.getSensibilisations(),
+  );
+
+  const refresh = () => {
+    setItems(db.getSensibilisations());
+    setHistoryLogs(db.getDialogueEditLogs());
+  };
+
+  useEffect(() => {
+    db.onChange(refresh);
+  }, []);
+
+  const filteredItems = items
+    .filter((item) => filterSite === "TOUS" || item.site === filterSite)
+    .filter((item) => item.theme.toLowerCase().includes(search.toLowerCase()))
+    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+
+  const updateStatus = (
+    id: string,
+    statut: "A FAIRE" | "EN COURS" | "FAIT",
+  ) => {
+    db.updateSensibilisation(id, { statut });
+    refresh();
+  };
+
+  return (
+    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
+      <div 
+        className="p-6 rounded-[2rem] border border-[#D4AF37]/40 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300 relative overflow-hidden shadow-md text-slate-900"
+        style={{
+          backgroundImage: `url(${bannerExcellence})`,
+          backgroundSize: "cover",
+          backgroundPosition: "left center",
+        }}
+      >
+        <div className="flex items-center gap-3.5 relative z-10">
+          <div className="p-3 rounded-2xl bg-black/30 border border-[#D4AF37]/60 text-[#D4AF37] shadow-sm backdrop-blur-md">
+            <Users className="w-6 h-6 font-bold" />
+          </div>
+          <div>
+            <h2 className="text-xl font-black text-white uppercase tracking-wider [text-shadow:_0_2px_8px_rgba(0,0,0,0.85)]">
+              Dialogues de Sécurité & Causeries
+            </h2>
+            <p className="text-[11px] font-bold uppercase tracking-widest text-amber-200/90 [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
+              Sensibilisations terrain & rituels HSE
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3 relative z-10">
+          <button
+            onClick={() => setShowJournal(true)}
+            className="flex items-center gap-2 px-4 py-3 bg-white/90 hover:bg-white text-slate-900 border border-[#D4AF37]/40 rounded-xl font-black text-[10px] uppercase tracking-wider shadow-sm transition-all cursor-pointer active:scale-95 shrink-0 backdrop-blur-md"
+            title="Journal des modifications"
+          >
+            <History className="w-4 h-4 text-[#B8960C]" />
+            <span>Journal des Modifs ({historyLogs.length})</span>
+          </button>
+          <button
+            onClick={() => {
+              setEditingItem(null);
+              setShowForm(true);
+            }}
+            className="w-12 h-12 bg-mines text-white rounded-xl flex items-center justify-center shadow-md active:scale-95 transition-all cursor-pointer border border-[#D4AF37]/50"
+            title="Nouvelle sensibilisation"
+          >
+            <Plus className="w-6 h-6 font-black" />
+          </button>
+        </div>
+      </div>
+
+      <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-4">
+        <div className="relative">
+          <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
+          <input
+            type="text"
+            placeholder="RECHERCHER UNE CAUSERIE..."
+            className="w-full bg-slate-50 border-transparent rounded-2xl pl-14 pr-5 py-5 text-[10px] font-black uppercase tracking-widest text-slate-900 placeholder:text-slate-300"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+          {["TOUS", ...SITES].map((s) => (
+            <button
+              key={s}
+              onClick={() => setFilterSite(s)}
+              className={`px-6 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-widest border transition-all shrink-0 ${filterSite === s ? "bg-slate-900 border-slate-900 text-white shadow-md" : "bg-white border-slate-100 text-slate-400"}`}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <Pagination
+          items={filteredItems}
+          itemsPerPage={5}
+          renderItem={(item) => (
+            <motion.div
+              key={item.id}
+              layout
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="p-6 bg-white border border-gray-100 rounded-[2.5rem] shadow-sm hover:shadow-md transition-all relative overflow-hidden group"
+            >
+              <div className="flex justify-between items-start mb-6">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[8px] font-black bg-blue-50 text-blue-600 px-2.5 py-1 rounded-full uppercase tracking-widest">
+                      {item.site}
+                    </span>
+                    <span className="text-[9px] font-bold text-gray-300 font-mono italic">
+                      {new Date(item.date).toLocaleDateString()}
+                    </span>
+                    <select
+                      value={item.statut || "FAIT"}
+                      onChange={(e) =>
+                        updateStatus(item.id, e.target.value as any)
+                      }
+                      className={`text-[8px] font-black px-2 py-0.5 rounded-full uppercase tracking-widest border-0 cursor-pointer ${
+                        item.statut === "FAIT"
+                          ? "bg-emerald-50 text-emerald-600"
+                          : item.statut === "EN COURS"
+                            ? "bg-orange-50 text-orange-600"
+                            : "bg-slate-50 text-slate-400"
+                      }`}
+                    >
+                      <option value="A FAIRE">À FAIRE</option>
+                      <option value="EN COURS">EN COURS</option>
+                      <option value="FAIT">FAIT</option>
+                    </select>
+                  </div>
+                  <h4 className="font-black text-gray-800 text-sm leading-tight mt-2">
+                    {item.theme}
+                  </h4>
+                </div>
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+                  <PDFDownloadLink
+                    generateFn={() => generateSensibilisationPDF(item, true)}
+                    filename={`TBT_${(item.theme || 'thematique').replace(/[\/\\?%*:|"<>]/g, '_')}_${item.site || 'site'}.pdf`}
+                    className="relative overflow-hidden flex items-center gap-2 px-5 py-3 bg-white text-slate-800 border border-slate-200/80 rounded-2xl font-black text-[10px] uppercase tracking-wider shadow-sm hover:shadow-md hover:border-slate-300 transition-all cursor-pointer group active:scale-95 shrink-0"
+                  >
+                    {/* Continuous white/sky luminous sweep effect */}
+                    <motion.div
+                      className="absolute inset-0 w-[200%] h-full bg-gradient-to-r from-transparent via-white/80 via-amber-100/40 via-white/80 to-transparent -skew-x-12"
+                      initial={{ x: "-100%" }}
+                      animate={{ x: "100%" }}
+                      transition={{
+                        repeat: Infinity,
+                        repeatType: "loop",
+                        duration: 2.5,
+                        ease: "easeInOut",
+                      }}
+                    />
+                    <FileDown className="w-4 h-4 text-mines shrink-0 z-10 group-hover:scale-110 transition-transform" />
+                    <span className="relative z-10 font-bold text-slate-700">Télécharger PDF</span>
+                  </PDFDownloadLink>
+
+                  <button
+                    onClick={() => {
+                      setEditingItem(item);
+                      setShowForm(true);
+                    }}
+                    className="flex items-center gap-2 px-5 py-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-2xl font-black text-[10px] uppercase tracking-wider shadow-sm hover:shadow-md transition-all cursor-pointer active:scale-95 shrink-0"
+                  >
+                    <Edit className="w-4 h-4 text-indigo-600 shrink-0" />
+                    <span className="font-bold">Modifier</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-6">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 bg-gray-50 rounded-lg flex items-center justify-center text-gray-400">
+                    <Users className="w-4 h-4" />
+                  </div>
+                  <span className="text-[10px] font-black text-gray-600">
+                    {item.presents}{" "}
+                    <span className="text-[8px] opacity-40 uppercase">
+                      Agents
+                    </span>
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 bg-gray-50 rounded-lg flex items-center justify-center text-gray-400">
+                    <Clock className="w-4 h-4" />
+                  </div>
+                  <span className="text-[10px] font-black text-gray-600">
+                    {item.duree}
+                    <span className="text-[8px] opacity-40 uppercase">min</span>
+                  </span>
+                </div>
+              </div>
+
+              {/* standard 4 steps and photo view inside lists */}
+              {item.details && (Object.values(item.details).some(v => v)) && (
+                <div className="mt-4 border-t border-dashed border-slate-200 pt-4 space-y-3">
+                  <p className="text-[9px] font-black uppercase text-mines tracking-wider">Plan en 4 étapes associé :</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs leading-relaxed">
+                    {item.details.esprit && (
+                      <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100">
+                        <p className="text-[8px] font-black uppercase text-slate-400 tracking-wider">🛡️ 1. Esprit de sécurité</p>
+                        <p className="text-[11px] font-semibold text-slate-800 mt-1 whitespace-pre-wrap" dir="ltr">{item.details.esprit}</p>
+                      </div>
+                    )}
+                    {item.details.risques && (
+                      <div className="bg-red-50/40 p-3 rounded-2xl border border-red-100">
+                        <p className="text-[8px] font-black uppercase text-red-500 tracking-wider">⚠️ 2. Analyse des Risques du Sujet</p>
+                        <p className="text-[11px] font-semibold text-red-900 mt-1 whitespace-pre-wrap" dir="ltr">{item.details.risques}</p>
+                      </div>
+                    )}
+                    {item.details.prevention && (
+                      <div className="bg-emerald-50/40 p-3 rounded-2xl border border-emerald-100">
+                        <p className="text-[8px] font-black uppercase text-emerald-600 tracking-wider">🔍 3. Actions de Prévention & Consignes</p>
+                        <p className="text-[11px] font-semibold text-emerald-900 mt-1 whitespace-pre-wrap" dir="ltr">{item.details.prevention}</p>
+                      </div>
+                    )}
+                    {item.details.urgence && (
+                      <div className="bg-amber-50/40 p-3 rounded-2xl border border-amber-100">
+                        <p className="text-[8px] font-black uppercase text-amber-600 tracking-wider">🚨 4. Conduite à Tenir en Cas d'Urgence</p>
+                        <p className="text-[11px] font-semibold text-amber-900 mt-1 whitespace-pre-wrap" dir="ltr">{item.details.urgence}</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {item.photo && (
+                <div className="mt-4 rounded-3xl overflow-hidden max-h-60 border border-slate-100 shadow-inner">
+                  <img
+                    src={item.photo}
+                    className="w-full h-full object-cover"
+                    alt="Preuve terrain photographique de sensibilisation"
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
+              )}
+
+              <div className="absolute top-0 right-0 p-8 opacity-[0.02] group-hover:opacity-[0.05] transition-opacity pointer-events-none">
+                <BookOpen className="w-24 h-24" />
+              </div>
+            </motion.div>
+          )}
+        />
+      </div>
+
+      <AnimatePresence>
+        {showForm && (
+          <motion.div
+            initial={{ y: "100%" }}
+            animate={{ y: 0 }}
+            exit={{ y: "100%" }}
+            className="fixed inset-0 z-50 overflow-y-auto bg-black/60 shadow-2xl pt-20"
+          >
+            <div className="min-h-full">
+              <div className="sticky top-0 p-4 flex justify-end">
+                <button
+                  onClick={() => {
+                    setShowForm(false);
+                    setEditingItem(null);
+                  }}
+                  className="w-12 h-12 bg-white/20 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black text-xl hover:bg-white/30 transition-all shadow-lg"
+                >
+                  ✕
+                </button>
+              </div>
+              <FormComponent
+                key={editingItem ? `edit-${editingItem.id}` : "new-sensib"}
+                editingItem={editingItem}
+                onSuccess={() => {
+                  setShowForm(false);
+                  setEditingItem(null);
+                  refresh();
+                }}
+              />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showJournal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm p-4 md:p-12 flex justify-center items-center"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="w-full max-w-5xl bg-white border border-slate-200 shadow-2xl rounded-[2.5rem] flex flex-col max-h-[85vh] overflow-hidden"
+            >
+              {/* Header */}
+              <div className="p-6 md:p-8 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <div className="flex items-center gap-3">
+                  <div className="p-3 bg-amber-50 rounded-2xl text-amber-600 border border-amber-100">
+                    <History className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl md:text-2xl font-black text-slate-900 uppercase tracking-tight font-tech">
+                      Journal des Modifications • Dialogues de sécurité
+                    </h3>
+                    <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider mt-1">
+                      Registre des actions d'édition • Traçabilité HSE EXCELLENCE
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setShowJournal(false)}
+                  className="px-5 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 font-black rounded-xl text-[9px] uppercase tracking-wider cursor-pointer transition-all active:scale-95 flex items-center gap-1.5 shadow-sm"
+                >
+                  ✕ Quitter
+                </button>
+              </div>
+
+              {/* Table / Content */}
+              <div className="flex-1 overflow-y-auto p-6 md:p-8 space-y-4 custom-scrollbar">
+                {historyLogs.length === 0 ? (
+                  <div className="py-20 text-center space-y-3">
+                    <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto text-slate-300 animate-pulse">
+                      <History className="w-8 h-8" />
+                    </div>
+                    <p className="text-sm font-bold uppercase tracking-wider text-slate-400">
+                      Aucun enregistrement de modification trouvé
+                    </p>
+                    <p className="text-[10px] text-slate-300 uppercase tracking-widest font-black">
+                      Les futures éditions de séances s'afficheront ici de manière transparente.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto rounded-3xl border border-slate-150 bg-white shadow-inner">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-150 text-[9px] font-black uppercase tracking-widest text-slate-400 font-tech">
+                          <th className="p-4 pl-6">Date de Modif</th>
+                          <th className="p-4">Modifié Par</th>
+                          <th className="p-4">Dialogue Concerné</th>
+                          <th className="p-4">Détails des Changements</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
+                        {historyLogs.map((log) => (
+                          <tr key={log.id} className="hover:bg-slate-50/30 transition-colors">
+                            <td className="p-4 pl-6 font-mono text-[9.5px] text-slate-500 font-bold whitespace-nowrap">
+                              {new Date(log.modifiedAt).toLocaleString("fr-FR")}
+                            </td>
+                            <td className="p-4 font-black text-rose-700 text-[10px] uppercase tracking-tight whitespace-nowrap">
+                              👤 {log.modifiedBy}
+                            </td>
+                            <td className="p-4 space-y-1">
+                              <span className="text-[8px] font-black bg-blue-50 text-blue-600 px-2 rounded-full uppercase tracking-widest inline-block">{log.site}</span>
+                              <p className="font-extrabold text-[11px] text-slate-800 uppercase leading-tight">{log.theme}</p>
+                            </td>
+                            <td className="p-4">
+                              <div className="space-y-1.5 max-w-md">
+                                {log.changes.map((ch, idx) => (
+                                  <div key={idx} className="bg-amber-50/30 border border-amber-100 rounded-lg p-2 flex flex-col gap-1 text-[9.5px]">
+                                    <span className="font-black text-[8px] uppercase tracking-wider text-amber-700">{ch.field}</span>
+                                    <div className="flex items-center gap-1.5 font-semibold text-slate-600 flex-wrap">
+                                      <span className="line-through text-slate-400 bg-slate-50 px-1 py-0.5 rounded border border-slate-100">{ch.oldVal}</span>
+                                      <span className="text-slate-400 font-bold">➔</span>
+                                      <span className="text-emerald-700 font-extrabold bg-emerald-50 px-1 py-0.5 rounded border border-emerald-100">{ch.newVal}</span>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Footer */}
+              <div className="p-6 md:p-8 border-t border-slate-100 flex justify-end bg-slate-50 gap-3">
+                <button
+                  onClick={() => setShowJournal(false)}
+                  className="px-8 py-4 bg-slate-900 hover:bg-slate-800 text-white font-black rounded-2xl text-[10px] uppercase tracking-widest shadow-xl cursor-pointer transition-all active:scale-95 flex items-center gap-2"
+                >
+                  Retourner aux Dialogues
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+const THEME_PRESETS: Record<string, { risques: string[]; prevention: string[]; urgence: string }> = {
+  "Gestion des parois et purge (Puits/Galeries)": {
+    risques: [
+      "Éboulements rocheux imprévus avec chutes de blocs depuis la voûte.",
+      "Instabilité des parements non purgés sous l'effet du temps ou des infiltrations.",
+      "Vibrations intenses induites par le passage répété des engins lourds de fond."
+    ],
+    prevention: [
+      "Purger méticuleusement du haut vers le bas, toujours à l'abri d'un réseau soutenu.",
+      "Arroser abondamment les parements avant la purge pour détecter les fissures masquées.",
+      "Mettre en place un balisage rouge d'exclusion physique strict pour la zone."
+    ],
+    urgence: "Excellence exige un retrait instantané face à tout bruit suspect de la roche au front. Ne travaillez jamais seul ou sous une zone non purgée !"
+  },
+  "Risques Gaz : CO, NO2 et méthane au fond": {
+    risques: [
+      "Intoxication mortelle rapide par les gaz inodores et invisibles du tir (CO, NO2).",
+      "Asphyxie instantanée au front par chute brutale du taux d'oxygène disponible.",
+      "Risque d'inflammation ou explosion du méthane accumulé en cul-de-sac souterrain."
+    ],
+    prevention: [
+      "Attendre au moins 30 minutes après le tir avant d'autoriser l'accès au chantier.",
+      "Étalonner et tester quotidiennement le bon état des détecteurs multigaz portatifs.",
+      "S'assurer du débit d'air et du fonctionnement continu de la ventilation secondaire."
+    ],
+    urgence: "En cas d'alarme de détection de gaz ou de malaise, évacuez instantanément le chantier vers la galerie principale d'entrée d'air frais !"
+  },
+  "Ventilation : Circuit d'air et barrages": {
+    risques: [
+      "Stagnation de chaleur excessive et d'émanations viciées au front de taille.",
+      "Court-circuit aérologique majeur causé par une porte ou un barrage laissé ouvert.",
+      "Perte subite du débit de renouvellement d'air aux chantiers les plus profonds."
+    ],
+    prevention: [
+      "Fermer systématiquement toutes les portes d'aérage de sas après chaque passage.",
+      "Inspecter quotidiennement les gaines de ventilation et scotcher toute déchirure.",
+      "Remonter immédiatement à l'encadrement toute sensation de baisse notable d'aérage."
+    ],
+    urgence: "En cas d'arrêt prolongé des ventilateurs de surface, arrêtez les engins diesel et regroupez-vous calmement à l'entrée d'air principale."
+  },
+  "Manipulation des explosifs et tirs de mine": {
+    risques: [
+      "Explosion soudaine lors du transport, de la manipulation ou de la pose des tirs.",
+      "Impact mortel par projection de blocs rocheux dans le réseau de galeries voisines.",
+      "Présence critique de ratés de tir non détonés restés dans le front après coup."
+    ],
+    prevention: [
+      "Autoriser uniquement le boutefeu qualifié à manipuler et connecter les détonateurs.",
+      "Balisier physiquement et poster des gardiens inflexibles à chaque accès au secteur.",
+      "Laver copieusement le front à l'eau sous pression après le tir pour déceler les ratés."
+    ],
+    urgence: "Au moindre doute sur la présence d'un raté après un tir, interdisez l'accès et relancez la procédure sécurisée avec le boutefeu agréé."
+  },
+  "Consignation et Lock-Out électrique": {
+    risques: [
+      "Contact électrique direct provoquant des brûlures ou une électrocution fatale.",
+      "Redémarrage intempestif de l'engin ou de la pompe pendant la phase de maintenance.",
+      "Départ d'incendie technique dans les armoires ou coffrets de distribution du fond."
+    ],
+    prevention: [
+      "Appliquer impérativement son cadenas personnel sur l'organe d'isolement principal.",
+      "Réaliser systématiquement une vérification d'absence de tension (VAT) avant d'opérer.",
+      "Suspendre et protéger tous les câbles d'alimentation pour éviter l'écrasement par engin."
+    ],
+    urgence: "Chez Excellence, pas de consignation, pas de travail ! Verrouiller les énergies à la source est notre absolue loi de sécurité active."
+  },
+  "Circulation des engins en rampe et galeries": {
+    risques: [
+      "Collision mortelle avec un compagnon à pied liée à la visibilité restreinte en cabine.",
+      "Perte de contrôle motrice ou de freinage lors de la descente ou montée en rampe.",
+      "Écrasement de personnel par manque d'espace de dégagement ou repli latéral."
+    ],
+    prevention: [
+      "Établir un signal visuel ou un accord radio limpide avant d'approcher un engin de mine.",
+      "Tester impérativement les freins, le klaxon et le gyrophare au début de chaque quart.",
+      "Se replier systématiquement dans les niches de sécurité lors du passage de véhicules."
+    ],
+    urgence: "Gardez à l'esprit que le piéton a toujours la priorité absolue de passage ! Veillez à ce que vos vestes rétroréflechissantes soient propres."
+  },
+  "Soutènement : Boulonnage, Grillage et Gunitage": {
+    risques: [
+      "Effondrement brutal de la voûte en l'absence de consolidation rapide du rocher.",
+      "Glissement de plaques de roche et rupture des boulons d'ancrage défectueux.",
+      "Chutes de béton projeté ou projection de grillage sous tension élastique au toit."
+    ],
+    prevention: [
+      "Suivre scrupuleusement le plan géotechnique d'espacement des boulons prescrit au site.",
+      "Respecter sans déviation le temps de malaxage chimique et de prise de la résine.",
+      "Toujours avancer de manière rétrograde, en se tenant constamment sous toit renforcé."
+    ],
+    urgence: "Ne faites jamais de reconnaissance, de travail ou même un passage sous un toit non soutenu. Le soutènement sauve nos vies !"
+  },
+  "Incendie au fond : Utilisation des auto-sauveteurs": {
+    risques: [
+      "Asphyxie fulgurante par inhalation des fumées grasses issues de feux moteurs ou pneus.",
+      "Perte totale d'orientation thermique suite à l'opacité extrême du nuage de suie.",
+      "Risque d'asphyxie au monoxyde de carbone pour le personnel démuni de protection."
+    ],
+    prevention: [
+      "Conserver son auto-sauveteur de protection accroché obligatoirement à la ceinture.",
+      "S'exercer régulièrement pour maîtriser la pose réglementaire en moins de 15 secondes.",
+      "Connaître l'emplacement des lignes de vie et le chemin des chambres de refuge du secteur."
+    ],
+    urgence: "En cas de perception d'émanation de fumée noire au fond : ouvrez l'auto-sauveteur, serrez le pince-nez et évacuez sans panique !"
+  },
+  "Stabilité des haldes et versements": {
+    risques: [
+      "Rupture de talus extérieur ou glissement en masse suite à des pluies ou surcharges.",
+      "Basculement du dumper lors du déchargement sur une falaise friable ou instable.",
+      "Déstabilisation du terrain de fondation sous le poids élevé des chargeurs en action."
+    ],
+    prevention: [
+      "Conserver un merlon de retenue solide à la crête, d'au moins la mi-hauteur des pneus.",
+      "Déverser impérativement les matériaux en retrait de la bordure et pousser au bouteur.",
+      "Observer quotidiennement l'apparition d'éventuelles fissures de traction à la crête."
+    ],
+    urgence: "Si des crevasses ou des affaissements anormaux se forment à la crête active, stoppez instantanément la co-activité et évacuez les abords."
+  },
+  "Travail en hauteur sur échelles et plateformes": {
+    risques: [
+      "Chute de hauteur mortelle due à une glissade, une perte d'appui ou un déséquilibre.",
+      "Chute accidentelle d'accouplements ou outils lourds sur les mineurs au rez-de-chaussée.",
+      "Renversement de plateforme mobile mal calée ou chargée au-delà des limites admises."
+    ],
+    prevention: [
+      "S'ancrer systématiquement à l'aide d'un harnais double longe sur un point d'ancrage testé.",
+      "Équiper toutes les structures surélevées de plinthes, rails et garde-corps rigides.",
+      "Balisier rigoureusement les abords au sol pour interdire le passage sous la zone."
+    ],
+    urgence: "Tout dépassement d'une hauteur de 1,80m sans harnais de sécurité est formellement proscrit. Votre vie dépend de cet ancrage !"
+  },
+  "Manutention manuelle et ergonomie en milieu exigu": {
+    risques: [
+      "Lumbagos, hernies ou affections articulaires aiguës par effort brutal au dos.",
+      "Écrasement ou coincement des mains lors de l'assemblage de barres ou de tuyauteries.",
+      "Fatigue physique par l'adoption prolongée de postures forcées ou inconfortables."
+    ],
+    prevention: [
+      "Fléchir les jambes et garder le dos rectiligne pour soulever les matériels de fond.",
+      "Savoir demander de l'aide à son équipe ou privilégier les appareils de levage.",
+      "Porter des gants renforcés de manutention et s'accorder de courtes pauses d'étirement."
+    ],
+    urgence: "Respectez les capacités physiques de votre corps ! Pour toute manipulation de charge supérieure de 25 kg, l'aide mécanique est obligatoire."
+  },
+  "Risques liés aux convoyeurs et points rentrants": {
+    risques: [
+      "Happement corporel irréversible par contact direct avec les tambours en rotation active.",
+      "Chute de blocs minéralisés défilant à haute cadence le long de la bande transporteuse.",
+      "Départ d'incendie dû au frottement anormal du tapis de gomme sur un tambour grippé."
+    ],
+    prevention: [
+      "Garantir la présence de grilles et cages de protection sur l'ensemble des points d'engrènement.",
+      "Interdire le nettoyage manuel ou la maintenance tant que le convoyeur est en service.",
+      "S'assurer du fonctionnement et de l'accessibilité permanente du cordon de déclenchement d'urgence."
+    ],
+    urgence: "Au moindre frottement suspect ou signe d'accumulation sur le tapis : tirez sans délai le câble d'arrêt d'urgence et signalez !"
+  },
+  "Signalisation et communication au fond (Radio/Codes)": {
+    risques: [
+      "Incompréhension des consignes radio provoquant des comportements accidentogènes.",
+      "Collision aux intersections de galeries par omission d'annonce radio obligatoire.",
+      "Retard de détection d'alertes dues au brouillage ou à la non-maîtrise du matériel."
+    ],
+    prevention: [
+      "Suivre la règle de la communication fermée : répéter la consigne entendue avant d'agir.",
+      "S'annoncer systématiquement par son nom et son engin à chaque approche stratégique.",
+      "Respecter scrupuleusement le code normalisé des coups de klaxon avant tout mouvement."
+    ],
+    urgence: "La radio est le lien opérationnel direct avec la sécurité générale. Laissez les canaux d'appel dégagés de toute conversation secondaire."
+  },
+  "Lutte contre la poussière : Abattage et Arrosage": {
+    risques: [
+      "Inhalation de silice cristalline invisible à long terme causant la silicose de mineur.",
+      "Perte de visibilité critique pour les conducteurs d'engins dans les chantiers de marinage.",
+      "Encrassement rapide des équipements et risques d'aspiration de poussières combustibles."
+    ],
+    prevention: [
+      "Utiliser continuellement les buses d'arrosage et brumisateurs lors de l'abattage.",
+      "Arroser à grande eau le front de taille après le tir pour fixer les microparticules au sol.",
+      "Porter son demi-masque respiratoire de classe FFP3 avec rigueur tout au long du poste."
+    ],
+    urgence: "La poussière de silice est un danger silencieux et irréversible. Protégez vos poumons aujourd'hui pour être en bonne santé demain !"
+  },
+  "Premiers secours en milieu souterrain": {
+    risques: [
+      "Aggravation d'un traumatisme médullaire lors de déplacements intempestifs d'une victime.",
+      "Retard de déploiement des secours extérieurs liée à une description floue du sinistre.",
+      "Infection ou contamination du personnel blessé suite au manque d'hygiène locale."
+    ],
+    prevention: [
+      "Mémoriser l'emplacement des brancards, valises médicales et trousses de secours.",
+      "Former chaque poste pour maintenir au moins deux secouristes du travail (SST) actifs.",
+      "Formuler une alerte radio structurée : Qui ? Où précisément ? Quel type d'atteinte ? Combien de blessés ?"
+    ],
+    urgence: "Face à l'accident : sécurisez le lieu (sécurité d'abord), protégez le blessé contre d'autres chutes, puis lancez l'appel d'urgence."
+  },
+  "Gestion des effluents et huiles usagées": {
+    risques: [
+      "Infiltration irrémédiable d'hydrocarbures altérant la qualité de l'eau souterraine.",
+      "Accumulation de graisses combustibles à proximité des zones de mécanique du fond.",
+      "Chutes et glissades de compagnons par pellicule d'huile projetée sur la piste."
+    ],
+    prevention: [
+      "Placer des plateaux et cuves d'égouttage sous les engins lors de chaque vidange.",
+      "Entreposer tous les fûts de liquides techniques dans les zones de rétention étanches.",
+      "Épandre des absorbants d'origine minérale sur toute flaque résiduelle décelée."
+    ],
+    urgence: "Notre de devoir de mineur intègre la protection de la nappe hydraulique. Contenez toute fuite d'huile d'engin par de la sciure !"
+  },
+  "Vérification des engins avant poste (Prise en main)": {
+    risques: [
+      "Perte subite des capacités de freinage ou d'articulation de la machine en rampe d'accès.",
+      "Départ de feu compartiment moteur par frottement ou tuyau de lubrification fuyard.",
+      "Défaut d'éclairage empêchant le repérage à temps de compagnons à pied au fond."
+    ],
+    prevention: [
+      "Compléter soigneusement et sans omettre de ligne son livret d'autonomie (Take 5).",
+      "Éprouver l'efficacité des freins de service, d'urgence, du klaxon et de l'extincteur.",
+      "Alerter sans attendre le contremaître mécanique pour tout dommage ou fuite d'huile."
+    ],
+    urgence: "Une machine défectueuse ou présentant un défaut de freinage ne doit en aucun cas rouler au fond. Bloquez l'engin et alertez !"
+  },
+  "Consignes en cas de perte de visibilité (Fumée/Poussière)": {
+    risques: [
+      "Collisions graves entre matériels mobiles du fond ou écrasement de piétons à pied.",
+      "Désorientation totale au sein des chantiers adjacents et asphyxie par les gaz.",
+      "Inquiétude collective menant à des manœuvres hâtives ou dangereuses d'engins."
+    ],
+    prevention: [
+      "Ralentir ou garer l'équipement en sécurité latérale, gyrophares allumés de suite.",
+      "Pour s'évacuer, suivre toujours visuellement ou manuellement la conduite principale d'air.",
+      "Se déplacer à vitesse contrôlée, tête baissée, sous l'éclairage de sa lampe individuelle."
+    ],
+    urgence: "Si l'atmosphère devient brumeuse avec présence avérée de gaz de combustion : ouvrez l'auto-sauveteur, ajustez le pince-nez et évacuez !"
+  },
+  "Sécurité du personnel en zone de tir": {
+    risques: [
+      "Destruction tissulaire ou mort par surpression de l'onde de détonation de tir.",
+      "Projections de minerais propulsés à haute énergie par le tir de développement.",
+      "Intoxication violente par exposition soudaine aux fumées de dynamitage de front."
+    ],
+    prevention: [
+      "Évacuer la zone d'influence et se poster au point de ralliement réglementaire.",
+      "Mettre en place des têtes de barrière constituées de gardiens physiques inamovibles.",
+      "Attendre la levée d'alerte ainsi que le feu vert formel et écrit du boutefeu en chef."
+    ],
+    urgence: "La zone de tir est un espace mortel tant que l'autorisation de retour n'est pas proclamée. Ne franchissez jamais les balises de tir !"
+  },
+  "Gestion des déchets et propreté des galeries": {
+    risques: [
+      "Chutes de plain-pied, entorses ou lésions par encombrement des voies par des ferrailles.",
+      "Propagation accélérée d'incendie favorisée par le stockage sauvage de détritus secs.",
+      "Développement de parasites attirés par des résidus organiques de repas laissés."
+    ],
+    prevention: [
+      "Éliminer les restes d'emballages de produits ou de repas à chaque fin de poste actif.",
+      "Entreposer sélectivement les déchets métalliques et plastiques dans les bacs du garage.",
+      "Garantir le désencombrement total et permanent des accès de secours et des refuges."
+    ],
+    urgence: "L'ordre et la netteté évitent les chutes de plain-pied et facilitent une évacuation rapide. Rangez méthodiquement vos chantiers !"
+  }
+};
+
+export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () => void; editingItem: any }) {
+  const [data, setData] = useState<Partial<Sensibilisation>>(() => {
+    if (editingItem) {
+      return {
+        ...editingItem,
+        details: {
+          esprit: editingItem.details?.esprit || "",
+          risques: editingItem.details?.risques || "",
+          prevention: editingItem.details?.prevention || "",
+          urgence: editingItem.details?.urgence || "",
+        },
+      };
+    }
+    return {
+      site: "SMI",
+      date: new Date().toISOString().slice(0, 16),
+      theme: THEMES[0],
+      duree: 15,
+      presents: 0,
+      statut: "FAIT",
+      details: {
+        esprit: "",
+        risques: "",
+        prevention: "",
+        urgence: "",
+      },
+      photo: null,
+    };
+  });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [customFieldsTouched, setCustomFieldsTouched] = useState({
+    esprit: !!editingItem,
+    risques: !!editingItem,
+    prevention: !!editingItem,
+    urgence: !!editingItem,
+  });
+
+  const [lastTheme, setLastTheme] = useState<string>("Soutènement de galeries");
+
+  // Charger le thème discuté lors de la dernière sensibilisation
+  useEffect(() => {
+    try {
+      const all = db.getSensibilisations();
+      if (all && all.length > 0) {
+        const sorted = [...all].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+        setLastTheme(sorted[0].theme);
+      }
+    } catch (e) {
+      console.warn(e);
+    }
+  }, []);
+
+  // Détermination dynamique des modèles de textes pré-remplis
+  const dateObj = new Date(data.date || "");
+  const formattedDate = isNaN(dateObj.getTime())
+    ? new Date().toLocaleDateString("fr-FR")
+    : dateObj.toLocaleDateString("fr-FR");
+  const formattedTime = !isNaN(dateObj.getTime())
+    ? dateObj.toLocaleTimeString("fr-FR", { hour: '2-digit', minute: '2-digit' }).replace(':', 'H')
+    : "14H00";
+
+  const defaultEsprit = `• CADRE & CONTEXTE DE LA SÉANCE :
+Dans le cadre de l'animation active de notre culture « Zéro Accident » chez EXCELLENCE, nous avons tenu notre causerie hebdomadaire sur le thème prioritaire : « ${data.theme || ""} ». La séance du ${formattedDate} à ${formattedTime} GMT s'est déroulée de manière interactive et constructive pour un retour d'expérience optimal. Nous avons débuté par une récapitulation des engagements pris lors du thème précédent (« ${lastTheme} ») afin d'assurer un suivi continu et robuste de nos actions Sécurité sur le terrain.
+
+• ANIMATION & ÉCHANGES PARTICIPATIFS :
+La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Les discussions ont favorisé une prise de parole libre et proactive de la part de l'ensemble de l'équipe. Chacun a pu contribuer activement en partageant ses observations opérationnelles directes et ses remarques pragmatiques sur les meilleures pratiques de terrain.`;
+
+  const preset = THEME_PRESETS[data.theme || ""] || null;
+
+  const defaultRisques = preset
+    ? `⚠️ DIAGNOSTIC DES RISQUES MAJEURS & IMPACTS SÉCURITÉ :
+• Danger ou menace principale identifiée : ${preset.risques[0]}
+• Facteur d'exposition ou action risquée au chantier : ${preset.risques[1]}
+• Impact redouté sur la santé et l'intégrité de l'agent : ${preset.risques[2] || "Non spécifié"}`
+    : `⚠️ DIAGNOSTIC DES RISQUES MAJEURS & IMPACTS SÉCURITÉ :
+• Danger ou menace principale identifiée : Risque majeur de chute de roches, glissement de blocs ou éboulis depuis le toit ou les parements.
+• Facteur d'exposition ou action risquée au chantier : Travail actif sous toit non purgé, manque de vigilance ou coactivité mal régulée au front.
+• Impact redouté sur la santé et l'intégrité de l'agent : Blessures corporelles graves par écrasement matériel, choc physique direct, ou lésions articulaires sévères.`;
+
+  const defaultPrevention = preset
+    ? `🔍 BARRIÈRES DE DÉFENSE & DISPOSITIFS DE MAÎTRISE :
+• Élimination collective (Sécurisation de la zone) : ${preset.prevention[0]}
+• Consigne opérationnelle systématique : ${preset.prevention[1]}
+• Protection individuelle et auto-contrôle de l'agent : ${preset.prevention[2] || "Non spécifié"}`
+    : `🔍 BARRIÈRES DE DÉFENSE & DISPOSITIFS DE MAÎTRISE :
+• Élimination collective (Sécurisation de la zone) : Foration et arrosage systématique de la zone pour tasser la poussière, couplés à une purge soignée et rigoureuse.
+• Consigne opérationnelle systématique : Respect rigoureux du plan géotechnique et pose rapide de soutènement adéquat (Split Set, grillage).
+• Protection individuelle et auto-contrôle de l'agent : Signalement en temps réel de toute anomalie détectée au chef de section et port strict et continu des EPI adéquats.`;
+
+  const defaultUrgence = preset
+    ? `🚨 CONDUITE À TENIR EN CAS D'URGENCE & ENGAGEMENTS :
+• Consignes de repli immédiates : ${preset.urgence}
+• Engagement collectif de l'équipe : Nous réaffirmons formellement notre devoir de vigilance partagée et notre autonomie d'exercice de notre droit de retrait en cas de situation à risque non maîtrisée.`
+    : `🚨 CONDUITE À TENIR EN CAS D'URGENCE & ENGAGEMENTS :
+• Consignes de repli immédiates : Face à un bruit suspect ou vibrations anormales, arrêt immédiat du travail, repli ordonné sous une zone consolidée sûre et alerte instantanée de l'ingénieur de quart ou superviseur HSE.
+• Engagement collectif de l'équipe : Nous réaffirmons formellement notre devoir de vigilance partagée et notre autonomie d'exercice de notre droit de retrait en cas de situation à risque non maîtrisée.`;
+
+  // Mettre à jour dynamiquement les textes si l'utilisateur ne les a pas modifiés manuellement
+  useEffect(() => {
+    setData((prev) => {
+      const details = { ...prev.details };
+      let changed = false;
+
+      if (!customFieldsTouched.esprit && details.esprit !== defaultEsprit) {
+        details.esprit = defaultEsprit;
+        changed = true;
+      }
+      if (!customFieldsTouched.risques && details.risques !== defaultRisques) {
+        details.risques = defaultRisques;
+        changed = true;
+      }
+      if (!customFieldsTouched.prevention && details.prevention !== defaultPrevention) {
+        details.prevention = defaultPrevention;
+        changed = true;
+      }
+      if (!customFieldsTouched.urgence && details.urgence !== defaultUrgence) {
+        details.urgence = defaultUrgence;
+        changed = true;
+      }
+
+      return changed ? { ...prev, details } : prev;
+    });
+  }, [data.date, data.presents, data.theme, lastTheme, customFieldsTouched, defaultEsprit, defaultRisques, defaultPrevention, defaultUrgence]);
+
+  const handleDetailChange = (field: 'esprit' | 'risques' | 'prevention' | 'urgence', val: string) => {
+    setCustomFieldsTouched((prev) => ({ ...prev, [field]: true }));
+    setData((prev) => ({
+      ...prev,
+      details: {
+        ...(prev.details || { esprit: "", risques: "", prevention: "", urgence: "" }),
+        [field]: val,
+      },
+    }));
+  };
+
+  const handleCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const validation = await validateImageFile(file);
+      if (!validation.isValid) {
+        const activeUser = db.getCurrentUser();
+        await db.logSecurityThreat({
+          userId: activeUser?.id || "unknown",
+          userEmail: (activeUser as any)?.email || "unknown",
+          userRole: (activeUser as any)?.actualRole || activeUser?.role || "unknown",
+          userSite: activeUser?.site || "unknown",
+          threatType: validation.threatType || "MALICIOUS_FILE_UPLOAD",
+          field: "dialogue_security_photo_upload",
+          rawValue: `Nom: ${file.name}, MIME: ${file.type}, Taille: ${file.size}`,
+          sanitizedValue: "BLOCKED",
+          blocked: true,
+          severity: "HIGH",
+          deviceInfo: navigator.userAgent
+        });
+        window.dispatchEvent(new CustomEvent("security-alert", { detail: validation.error || "Fichier malveillant ou non autorisé." }));
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const rawResult = reader.result as string;
+        compressImage(rawResult).then((compressedResult) => {
+          setData(prev => ({ ...prev, photo: compressedResult }));
+        });
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleSave = async () => {
+    if (!data.site || !data.theme) {
+      alert("ERREUR : Le site et le thème sont obligatoires.");
+      return;
+    }
+
+    if (data.date && new Date(data.date) > new Date()) {
+      alert("ERREUR : La date de la causerie ne peut pas être située dans le futur.");
+      return;
+    }
+
+    if (!data.presents || data.presents < 1) {
+      alert("ERREUR : Le nombre de participants présents doit être d'au moins 1 personne.");
+      return;
+    }
+
+    if (!data.duree || data.duree < 5) {
+      alert("ERREUR : La durée de la sensibilisation doit être d'au moins 5 minutes.");
+      return;
+    }
+
+    if (!data.photo) {
+      alert("ERREUR CRITIQUE : Une photo preuve terrain est obligatoire (OBLIGATOIRE) pour enregistrer la causerie de sécurité.");
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      if (editingItem) {
+        // Detect differences for journal logs
+        const changes: { field: string; oldVal: string | number; newVal: string | number }[] = [];
+        if (editingItem.site !== data.site) {
+          changes.push({ field: "Site", oldVal: editingItem.site, newVal: data.site || "" });
+        }
+        if (editingItem.theme !== data.theme) {
+          changes.push({ field: "Thème", oldVal: editingItem.theme, newVal: data.theme || "" });
+        }
+        if (editingItem.presents !== data.presents) {
+          changes.push({ field: "Présents", oldVal: editingItem.presents, newVal: data.presents || 0 });
+        }
+        if (editingItem.duree !== data.duree) {
+          changes.push({ field: "Durée", oldVal: editingItem.duree, newVal: data.duree || 0 });
+        }
+        if (editingItem.statut !== data.statut) {
+          changes.push({ field: "Statut", oldVal: editingItem.statut, newVal: data.statut || "" });
+        }
+        if (editingItem.photo !== data.photo) {
+          changes.push({ field: "Photo", oldVal: "Ancienne Photo", newVal: "Nouvelle Photo" });
+        }
+        if (editingItem.details?.esprit !== data.details?.esprit) {
+          changes.push({ field: "Esprit de sécurité", oldVal: "Texte modifié", newVal: "Texte modifié" });
+        }
+        if (editingItem.details?.risques !== data.details?.risques) {
+          changes.push({ field: "Risques", oldVal: "Texte modifié", newVal: "Texte modifié" });
+        }
+        if (editingItem.details?.prevention !== data.details?.prevention) {
+          changes.push({ field: "Prévention", oldVal: "Texte modifié", newVal: "Texte modifié" });
+        }
+        if (editingItem.details?.urgence !== data.details?.urgence) {
+          changes.push({ field: "Urgence", oldVal: "Texte modifié", newVal: "Texte modifié" });
+        }
+
+        if (changes.length > 0) {
+          const logItem: DialogueEditLog = {
+            id: crypto.randomUUID(),
+            dialogueId: editingItem.id,
+            modifiedAt: new Date().toISOString(),
+            modifiedBy: "Yahya Ouzrirou",
+            site: (data.site as Site) || editingItem.site,
+            theme: data.theme || editingItem.theme,
+            changes,
+          };
+          await db.addDialogueEditLog(logItem);
+        }
+
+        const updatedItem: Sensibilisation = {
+          ...editingItem,
+          site: data.site as Site,
+          date: data.date!,
+          theme: data.theme!,
+          duree: data.duree!,
+          presents: data.presents!,
+          statut: (data.statut as any) || "FAIT",
+          details: data.details as any,
+          photo: data.photo,
+          synced: false,
+        };
+        await db.updateSensibilisation(editingItem.id, updatedItem);
+        generateSensibilisationPDF(updatedItem, false);
+      } else {
+        const newItem: Sensibilisation = {
+          id: crypto.randomUUID(),
+          site: data.site as Site,
+          date: data.date!,
+          theme: data.theme!,
+          duree: data.duree!,
+          presents: data.presents!,
+          statut: (data.statut as any) || "FAIT",
+          details: data.details as any,
+          photo: data.photo,
+          synced: false,
+        };
+
+        db.addSensibilisation(newItem);
+        generateSensibilisationPDF(newItem);
+      }
+      onSuccess();
+    } catch (err) {
+      alert("Erreur lors de l'enregistrement.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="p-4 space-y-6 bg-white rounded-t-3xl shadow-inner max-w-4xl mx-auto">
+      <h2 className="text-xl font-bold flex items-center gap-3 text-gray-800">
+        <BookOpen className="text-hydro" /> {editingItem ? "Modifier le Dialogue de sécurité" : "Nouvelle Sensibilisation"}
+      </h2>
+
+      <div className="space-y-5">
+        <div className="grid grid-cols-1 gap-4">
+          <div className="space-y-1">
+            <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">
+              Site EXCELLENCE
+            </label>
+            <select
+              className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-4 font-semibold text-slate-800"
+              value={data.site}
+              onChange={(e) =>
+                setData({ ...data, site: e.target.value as Site })
+              }
+            >
+              {SITES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-1">
+            <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">
+              Date & Heure
+            </label>
+            <input
+              type="datetime-local"
+              className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-4 text-xs font-medium text-slate-800"
+              value={data.date}
+              onChange={(e) => setData({ ...data, date: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">
+              Durée (min)
+            </label>
+            <input
+              type="number"
+              className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-4 font-bold text-slate-800"
+              value={data.duree}
+              onChange={(e) =>
+                setData({ ...data, duree: parseInt(e.target.value) || 0 })
+              }
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">
+            Thématique abordée
+          </label>
+          <select
+            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-4 font-semibold text-slate-800"
+            value={data.theme}
+            onChange={(e) => setData({ ...data, theme: e.target.value })}
+          >
+            {THEMES.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">
+            Statut du Dialogue
+          </label>
+          <div className="flex gap-2">
+            {(["A FAIRE", "EN COURS", "FAIT"] as const).map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setData({ ...data, statut: s })}
+                className={`flex-1 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest border transition-all ${data.statut === s ? "bg-slate-900 border-slate-900 text-white shadow-lg" : "bg-white border-slate-100 text-slate-400"}`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">
+            Nombre de Travailleurs
+          </label>
+          <input
+            type="number"
+            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-4 font-bold text-slate-800"
+            placeholder="Ex: 20"
+            value={data.presents || ""}
+            onChange={(e) =>
+              setData({ ...data, presents: parseInt(e.target.value) || 0 })
+            }
+          />
+        </div>
+
+        {/* Plan en 4 étapes Excellence */}
+        <div className="space-y-4 pt-4 border-t border-gray-50">
+          <p className="text-[10px] font-black text-hydro uppercase tracking-widest leading-none">
+            Standard de Sensibilisation en 4 Étapes
+          </p>
+
+          <div className="space-y-3">
+            <div className="flex justify-between items-center mb-1">
+              <label className="text-[10px] font-bold text-gray-500 uppercase flex items-center gap-1">
+                <span className="text-hydro">🛡️</span> 1. Esprit de sécurité
+              </label>
+            </div>
+            <textarea
+              dir="ltr"
+              className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3 text-sm font-medium min-h-[120px] text-slate-800 focus:bg-white focus:ring-1 focus:ring-slate-300"
+              placeholder="Nous nous sommes réunis..."
+              value={data.details?.esprit}
+              onChange={(e) => handleDetailChange('esprit', e.target.value)}
+            />
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex justify-between items-center mb-1">
+              <label className="text-[10px] font-bold text-gray-500 uppercase flex items-center gap-1">
+                <span className="text-red-500">⚠️</span> 2. Analyse des Risques du Sujet
+              </label>
+            </div>
+            <textarea
+              dir="ltr"
+              className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3 text-sm font-medium min-h-[120px] text-slate-800 focus:bg-white focus:ring-1 focus:ring-slate-300"
+              placeholder="Dangers et risques identifiés..."
+              value={data.details?.risques}
+              onChange={(e) => handleDetailChange('risques', e.target.value)}
+            />
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex justify-between items-center mb-1">
+              <label className="text-[10px] font-bold text-gray-500 uppercase flex items-center gap-1">
+                <span className="text-emerald-600">🔍</span> 3. Actions de Prévention & Consignes
+              </label>
+            </div>
+            <textarea
+              dir="ltr"
+              className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3 text-sm font-medium min-h-[120px] text-slate-800 focus:bg-white focus:ring-1 focus:ring-slate-300"
+              placeholder="Règles de sécurité et actions de prévention active..."
+              value={data.details?.prevention}
+              onChange={(e) => handleDetailChange('prevention', e.target.value)}
+            />
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex justify-between items-center mb-1">
+              <label className="text-[10px] font-bold text-gray-500 uppercase flex items-center gap-1">
+                <span className="text-amber-600">🚨</span> 4. Conduite à Tenir en Cas d'Urgence
+              </label>
+            </div>
+            <textarea
+              dir="ltr"
+              className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3 text-sm font-medium min-h-[120px] text-slate-800 focus:bg-white focus:ring-1 focus:ring-slate-300"
+              placeholder="Engagement permanent ou réflexe d'urgence..."
+              value={data.details?.urgence}
+              onChange={(e) => handleDetailChange('urgence', e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">
+            Preuve visuelle (Obligatoire)
+          </label>
+          <label
+            className={`w-full h-44 border-2 border-dashed rounded-3xl flex flex-col items-center justify-center gap-3 transition-all cursor-pointer overflow-hidden ${data.photo ? "border-hydro bg-hydro/5" : "border-gray-200 bg-gray-50"}`}
+          >
+            {data.photo ? (
+              <img
+                src={data.photo}
+                className="w-full h-full object-cover"
+                alt="Capture terrain"
+              />
+            ) : (
+              <>
+                <div className="p-4 bg-white rounded-full shadow-sm text-hydro">
+                  <Camera className="w-8 h-8" />
+                </div>
+                <span className="text-xs text-gray-500 font-bold uppercase tracking-tight">
+                  Prendre la photo du groupe
+                </span>
+              </>
+            )}
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={handleCapture}
+            />
+          </label>
+        </div>
+
+        <button
+          onClick={handleSave}
+          disabled={isSubmitting}
+          className="w-full py-5 bg-hydro text-white font-black rounded-2xl shadow-xl shadow-hydro/30 active:scale-95 transition-all mt-6 uppercase tracking-widest flex items-center justify-center gap-2 cursor-pointer text-sm"
+        >
+          {isSubmitting ? "Enregistrement..." : editingItem ? <>VALIDER LA MODIFICATION</> : <>AJOUTER & GÉNÉRER PDF</>}
+        </button>
+      </div>
+    </div>
+  );
+}
+

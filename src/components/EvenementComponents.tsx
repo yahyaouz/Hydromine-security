@@ -1,0 +1,1469 @@
+import { compressImage } from "./SettingsModule";
+import { BirdPyramidWidget, HistoryView } from "./SafetyCultureComponents";
+import { EvenementReportModal, compressAudioToWavBase64 } from "./EvenementReportModal";
+import React, { useState, useEffect, useRef, cloneElement, useCallback } from "react";
+import {
+  Shield, Home, BookOpen, AlertTriangle, Slash, BarChart2, BarChart3, CheckCircle, RefreshCcw, User,
+  MapPin, Clock, ChevronRight, ChevronLeft, ChevronDown, PlusCircle, Edit2, UserPlus, FolderTree,
+  Move, TrendingDown, TrendingUp, Triangle, Users, Settings, Plus, Sparkles, FileText, Filter,
+  Search, Trash2, ChartArea, FileDown, ClipboardCheck, Activity, Newspaper, ShieldCheck, BrainCircuit,
+  Award, Camera, Timer, History, Edit, Lock, Globe, Calendar, Zap, Wind, Flame, Lightbulb,
+  ArrowLeft, ArrowRight, ShieldAlert, Book, HelpCircle, Scale, ExternalLink, AlertOctagon, Mic,
+  MessageSquare, Square, Play, Pause, Circle, RotateCcw, Cpu, XCircle, Bell, TriangleAlert,
+  Moon, Sun, Trophy, Sliders, PanelLeftOpen, PanelLeftClose, LogOut, Send, Eye, Megaphone,
+  Info, Mail, Monitor, Smartphone, Wifi, WifiOff, RefreshCw, FolderOpen, Paperclip, ChevronUp,
+  Upload, X, Target, Check, Layers
+} from "lucide-react";
+import { motion, AnimatePresence } from "motion/react";
+import {
+  Site, AuditSection, Sensibilisation, Evenement, Avertissement, StatsHeures, Travailleur, Audit,
+  PlanAction, UserProfile, Anomaly, EmergencyAlert, Take5, VehicleCheck, EnvMonitoring, LockedMonth,
+  LegalReference, LawCategory, SafetyFlash, SafetyToolTemplate, EnrichedSafetyTheme, SafetyQuizQuestion,
+  Witness, RisqueRegistre, ObjectifCible, NiveauProbabilite, NiveauGravite, VLEP, SiteConfig,
+  ChecklistItemConfig, AuditPointage, PointageExplanation, PlannedDay, DialogueEditLog, HierarchyCategory,
+  MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, HseWeeklyReport,
+  IsoObligation, ObligationFrequence, ObligationStatut, ObligationEcheance, DocumentIso, DocCategorie,
+  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog
+} from "../types";
+import { db, SecurityThreat, BannedUser } from "../lib/db";
+import { sanitizeInput, detectThreat, validateImageFile, buildThreatReport } from "../lib/security";
+import { auth, db as firestore, storage } from "../lib/firebase";
+import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
+import { doc, onSnapshot, collection } from "firebase/firestore";
+import { PDFDownloadLink } from "./PDFDownloadLink";
+import { ISO_DETAILS } from "../constants/isoData";
+import { ISO_CLAUSES_MAP, getIsoScoreStatus, getIsoScoreColor, getIsoScoreLabel } from "../constants/isoMapping";
+import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calculerDateRevision } from "../constants/documentsObligatoires";
+import { LAWS_DATA } from "../constants/laws";
+import { VLEP_DATA } from "../constants/vlep";
+import { SAFETY_FLASHES, SAFETY_TOOLS, ENRICHED_THEMES } from "../constants/safetyCulture";
+import {
+  generateSensibilisationPDF,
+  generateEvenementPDF,
+  generateSafetyHighlightsPDF,
+  generateAuditPDF,
+  generateAnomalyPDF,
+  generateDailyAnomalyPDF,
+  generateMonthlyHSEReport,
+  generateLegalAuditPDF,
+  generateIsoAuditPdf,
+} from "../lib/pdf";
+import { Pagination } from "./CommonUI";
+import bannerExcellence from "../assets/images/Banner excellence.jpg";
+
+const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
+const THEMES = [
+  "Gestion des parois et purge (Puits/Galeries)",
+  "Risques Gaz : CO, NO2 et méthane au fond",
+  "Ventilation : Circuit d'air et barrages",
+  "Manipulation des explosifs et tirs de mine",
+  "Consignation et Lock-Out électrique",
+  "Circulation des engins en rampe et galeries",
+  "Soutènement : Boulonnage, Grillage et Gunitage",
+  "Incendie au fond : Utilisation des auto-sauveteurs",
+  "Stabilité des haldes et versements",
+  "Travail en hauteur sur échelles et plateformes",
+  "Manutention manuelle et ergonomie en milieu exigu",
+  "Risques liés aux convoyeurs et points rentrants",
+  "Signalisation et communication au fond (Radio/Codes)",
+  "Lutte contre la poussière : Abattage et Arrosage",
+  "Premiers secours en milieu souterrain",
+  "Gestion des effluents et huiles usagées",
+  "Vérification des engins avant poste (Prise en main)",
+  "Consignes en cas de perte de visibilité (Fumée/Poussière)",
+  "Sécurité du personnel en zone de tir",
+  "Gestion des déchets et propreté des galeries",
+];
+
+export function EvenementModule() {
+  const user = db.getCurrentUser();
+  const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
+  const defaultSite = isUserAdmin ? "TOUS" : (user?.site || "SMI");
+
+  const [showForm, setShowForm] = useState(false);
+  const [editingItem, setEditingItem] = useState<Evenement | null>(null);
+  const [viewHistory, setViewHistory] = useState<Evenement | null>(null);
+  const [viewingReport, setViewingReport] = useState<Evenement | null>(null);
+  const [items, setItems] = useState<Evenement[]>(db.getEvenements());
+  const [filterSite, setFilterSite] = useState<string>(defaultSite);
+  const [search, setSearch] = useState("");
+
+  const refresh = () => setItems(db.getEvenements());
+
+  const getElapsedHours = (item: Evenement) => {
+    let dateObj: Date;
+    if (item.createdAt) {
+      dateObj = new Date(item.createdAt);
+    } else if (item.date) {
+      const [year, month, day] = item.date.split("-").map(Number);
+      const [hours, minutes] = (item.heure || "12:00").split(":").map(Number);
+      dateObj = new Date(year, month - 1, day, hours, minutes);
+    } else {
+      return 0;
+    }
+    if (isNaN(dateObj.getTime())) return 0;
+    const now = new Date().getTime();
+    return (now - dateObj.getTime()) / (1000 * 60 * 60);
+  };
+
+  useEffect(() => {
+    db.onChange(refresh);
+  }, []);
+
+  const filteredItems = items
+    .filter((item) => {
+      // Non-admins are strictly locked to their site and can never bypass it
+      if (!isUserAdmin) {
+        return item.site === (user?.site || "SMI");
+      }
+      return filterSite === "TOUS" || item.site === filterSite;
+    })
+    .filter(
+      (item) =>
+        item.localisation.toLowerCase().includes(search.toLowerCase()) ||
+        item.nom.toLowerCase().includes(search.toLowerCase()) ||
+        item.type.toLowerCase().includes(search.toLowerCase()),
+    )
+    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+
+  const toggleStatut = (id: string) => {
+    const item = items.find((i) => i.id === id);
+    if (item && item.planAction) {
+      const newStatus = item.planAction.statut === "FAIT" ? "A FAIRE" : "FAIT";
+      db.updateEvenement(id, {
+        planAction: { ...item.planAction, statut: newStatus },
+        statut: newStatus === "FAIT" ? "CLOTURE" : "OUVERT",
+      });
+      refresh();
+    }
+  };
+
+  return (
+    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
+      <div className="flex items-center justify-between">
+        <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase font-tech leading-none">
+          Flash Accidents
+        </h2>
+        <button
+          onClick={() => {
+            setEditingItem(null);
+            setShowForm(true);
+          }}
+          className="w-14 h-14 bg-mines text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all"
+        >
+          <Plus className="w-8 h-8 font-black" />
+        </button>
+      </div>
+
+      <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-4">
+        <div className="relative">
+          <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
+          <input
+            type="text"
+            placeholder="RECHERCHER UNE ALERTE..."
+            className="w-full bg-slate-50 border-transparent rounded-2xl pl-14 pr-5 py-5 text-[10px] font-black uppercase tracking-widest text-slate-900 placeholder:text-slate-300"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+          {(isUserAdmin ? ["TOUS", ...SITES] : [user?.site || "SMI"]).map((s) => (
+            <button
+               key={s}
+              onClick={() => setFilterSite(s)}
+              className={`px-6 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-widest border transition-all shrink-0 ${filterSite === s ? "bg-mines border-mines text-white shadow-md" : "bg-white border-slate-100 text-slate-400"}`}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <BirdPyramidWidget site={filterSite} />
+
+      <div className="space-y-4">
+        <Pagination
+          items={filteredItems}
+          itemsPerPage={5}
+          renderItem={(item) => (
+            <motion.div
+              key={item.id}
+              layout
+              className="p-6 bg-white border border-gray-100 rounded-[2.5rem] shadow-sm relative overflow-hidden group"
+            >
+              <div className="flex justify-between items-start mb-6">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`text-[8px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest ${
+                        item.type === "ACCIDENT"
+                          ? "bg-red-50 text-red-600"
+                          : "bg-orange-50 text-orange-600"
+                      }`}
+                    >
+                      {item.type}
+                    </span>
+                    <span className="text-[9px] font-black text-gray-300 uppercase tracking-widest">
+                      {item.site}
+                    </span>
+                  </div>
+                  <h4 className="font-black text-gray-800 text-sm leading-tight mt-2">
+                    {item.nom} {item.prenom}
+                  </h4>
+                  <div className="flex items-center gap-3">
+                    <p className="text-[10px] text-gray-400 font-medium flex items-center gap-1">
+                      <MapPin className="w-3 h-3" /> {item.localisation}
+                    </p>
+                    {item.descriptionAudio && (
+                      <div className="flex items-center gap-1 px-2 py-0.5 bg-red-50 rounded-lg">
+                        <Mic className="w-2.5 h-2.5 text-red-500 animate-pulse" />
+                        <span className="text-[7px] font-black text-red-500 uppercase tracking-widest">
+                          Dictée Audio
+                        </span>
+                      </div>
+                    )}
+                    {item.temoins && item.temoins.length > 0 && (
+                      <div className="flex items-center gap-1 px-2 py-0.5 bg-blue-50 rounded-lg">
+                        <Users className="w-2.5 h-2.5 text-blue-500" />
+                        <span className="text-[7px] font-black text-blue-500 uppercase tracking-widest">
+                          {item.temoins.length} Témoins
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <div className="flex flex-col items-end gap-2">
+                  <div className="flex items-center gap-1">
+                    {user.role === "ADMIN_HSE" &&
+                      item.history &&
+                      item.history.length > 0 && (
+                        <button
+                          onClick={() => setViewHistory(item)}
+                          className="p-2 bg-hydro/10 text-hydro rounded-lg hover:bg-hydro hover:text-white transition-all shadow-sm"
+                          title="Historique des modifications"
+                        >
+                          <History className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    {(() => {
+                      const elapsed = getElapsedHours(item);
+                      const isEditable = user.role === "ADMIN_HSE" || elapsed <= 48;
+                      if (!isEditable) {
+                        return (
+                          <button
+                            onClick={() => alert("Désolé mon ami, la modification de cet accident après 48h est verrouillée. Seul l'administrateur HSE a le droit de modifier ce rapport.")}
+                            className="p-2 bg-slate-100/50 text-slate-300 rounded-lg cursor-not-allowed"
+                            title="Verrouillé après 48h (Droit d'accès réservé à l'Admin)"
+                          >
+                            <Lock className="w-3.5 h-3.5" />
+                          </button>
+                        );
+                      }
+                      return (
+                        <button
+                          onClick={() => {
+                            setEditingItem(item);
+                            setShowForm(true);
+                          }}
+                          className="p-2 bg-slate-100 text-slate-600 rounded-lg hover:bg-slate-200 transition-all shadow-sm"
+                          title="Modifier"
+                        >
+                          <Edit className="w-3.5 h-3.5" />
+                        </button>
+                      );
+                    })()}
+                    <PDFDownloadLink
+                      generateFn={() => generateEvenementPDF(item, true)}
+                      filename={`Event_${item.type}_${(item.id || 'err').slice(0,5)}.pdf`}
+                      className="p-2 bg-gray-50 text-gray-900 rounded-lg hover:bg-red-600 hover:text-white transition-all shadow-sm flex items-center justify-center"
+                    >
+                      <FileDown className="w-3.5 h-3.5" />
+                    </PDFDownloadLink>
+                    {user.role === "ADMIN_HSE" && (
+                      <button
+                        onClick={async () => {
+                          if (window.confirm("Êtes-vous sûr de vouloir supprimer définitivement ce rapport d'accident ? Cette action est irréversible et supprimera le rapport de la base de données.")) {
+                            await db.deleteEvenement(item.id);
+                            refresh();
+                          }
+                        }}
+                        className="p-2 bg-red-50 text-red-500 rounded-lg hover:bg-red-600 hover:text-white transition-all shadow-sm"
+                        title="Supprimer définitivement"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <span
+                    className={`text-[8px] font-black px-3 py-1.5 rounded-full ${item.statut === "CLOTURE" ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-600"}`}
+                  >
+                    {item.statut || "OUVERT"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="p-4 bg-gray-50 rounded-2xl space-y-3">
+                <p className="text-[11px] text-gray-600 font-medium leading-relaxed italic">
+                  "{item.causeDirecte}"
+                </p>
+
+                {item.planAction && (
+                  <div className="pt-3 border-t border-gray-200 mt-2 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest">
+                        Plan d'action
+                      </p>
+                      <button
+                        onClick={() => toggleStatut(item.id)}
+                        className={`text-[8px] font-black px-3 py-1 rounded-full transition-all border ${
+                          item.planAction.statut === "FAIT"
+                            ? "bg-emerald-500 border-emerald-500 text-white"
+                            : "bg-white border-gray-300 text-gray-500"
+                        }`}
+                      >
+                        {item.planAction.statut === "FAIT"
+                          ? "RÉSOLU"
+                          : "MARQUER RÉALISÉE"}
+                      </button>
+                    </div>
+                    <p className="text-[10px] font-black text-gray-800">
+                      {item.planAction.description}
+                    </p>
+                    <div className="flex gap-4">
+                      <span className="text-[8px] font-bold text-gray-400 uppercase">
+                        Resp: {item.planAction.responsable}
+                      </span>
+                      <span className="text-[8px] font-bold text-gray-400 uppercase">
+                        Délai: {item.planAction.delai}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-3 border-t border-gray-100/80 flex items-center justify-between">
+                <button
+                  onClick={() => setViewingReport(item)}
+                  className="flex items-center gap-1.5 px-4 py-2 bg-slate-900 text-white rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-mines hover:text-white transition-all shadow-sm active:scale-95"
+                >
+                  <BookOpen className="w-3.5 h-3.5" /> Consulter l'Étude d'Accident
+                </button>
+                <span className="text-[8px] font-bold text-gray-400 font-mono tracking-wide">
+                  Enregistré : {item.date} • {item.heure}
+                </span>
+              </div>
+
+              <div className="absolute top-0 right-0 p-8 opacity-[0.02] group-hover:opacity-[0.05] transition-opacity pointer-events-none">
+                <AlertTriangle className="w-24 h-24" />
+              </div>
+            </motion.div>
+          )}
+        />
+      </div>
+
+      <AnimatePresence>
+        {showForm && (
+          <motion.div
+            initial={{ y: "100%" }}
+            animate={{ y: 0 }}
+            exit={{ y: "100%" }}
+            className="fixed inset-0 z-50 overflow-y-auto bg-black/60 shadow-2xl pt-20"
+          >
+            <div className="min-h-full">
+              <div className="sticky top-0 p-4 flex justify-end">
+                <button
+                  onClick={() => {
+                    setShowForm(false);
+                    setEditingItem(null);
+                  }}
+                  className="w-12 h-12 bg-white/20 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black"
+                >
+                  ✕
+                </button>
+              </div>
+              <EvenementForm
+                initialData={editingItem || undefined}
+                onSuccess={() => {
+                  refresh();
+                  setShowForm(false);
+                  setEditingItem(null);
+                }}
+              />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {viewHistory && (
+          <motion.div
+            initial={{ y: "100%" }}
+            animate={{ y: 0 }}
+            exit={{ y: "100%" }}
+            className="fixed inset-0 z-50 overflow-y-auto bg-black/60 shadow-2xl pt-20"
+          >
+            <HistoryView
+              item={viewHistory}
+              onClose={() => setViewHistory(null)}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {viewingReport && (
+          <EvenementReportModal
+            item={viewingReport}
+            onClose={() => setViewingReport(null)}
+            onEdit={() => {
+              setEditingItem(viewingReport);
+              setViewingReport(null);
+              setShowForm(true);
+            }}
+            isEditable={user.role === "ADMIN_HSE" || getElapsedHours(viewingReport) <= 48}
+            generatePDF={generateEvenementPDF}
+          />
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+export function VoiceRecorder({
+  onRecordingComplete,
+  label,
+}: {
+  onRecordingComplete: (base64: string) => void;
+  label: string;
+}) {
+  const [isRecording, setIsRecording] = useState(false);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [duration, setDuration] = useState(0);
+  const timerRef = useRef<any>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+
+  const startRecording = async () => {
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error(
+          "L'API MediaDevices n'est pas supportée par ce navigateur.",
+        );
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm")
+        ? "audio/webm"
+        : "audio/mp4";
+      const mediaRecorder = new MediaRecorder(stream, { mimeType });
+      mediaRecorderRef.current = mediaRecorder;
+      chunksRef.current = [];
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunksRef.current.push(e.data);
+      };
+
+      mediaRecorder.onstop = async () => {
+        const audioBlob = new Blob(chunksRef.current, { type: "audio/webm" });
+        const url = URL.createObjectURL(audioBlob);
+        setAudioUrl(url);
+
+        try {
+          const compressed = await compressAudioToWavBase64(audioBlob);
+          onRecordingComplete(compressed);
+        } catch (e) {
+          console.error("Failed to compress voice, falling back to raw reader:", e);
+          const reader = new FileReader();
+          reader.readAsDataURL(audioBlob);
+          reader.onloadend = () => {
+            onRecordingComplete(reader.result as string);
+          };
+        }
+      };
+
+      mediaRecorder.start();
+      setIsRecording(true);
+      setDuration(0);
+      timerRef.current = setInterval(() => setDuration((d) => d + 1), 1000);
+    } catch (err: any) {
+      console.error("Mic error:", err);
+      alert(
+        `Erreur micro : ${err.message || "Assurez-vous d'autoriser l'accès au micro."}`,
+      );
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop();
+      mediaRecorderRef.current.stream
+        .getTracks()
+        .forEach((track) => track.stop());
+      setIsRecording(false);
+      clearInterval(timerRef.current);
+    }
+  };
+
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, "0")}`;
+  };
+
+  return (
+    <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 flex flex-col gap-3 group/voice transition-all hover:bg-slate-100/50">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Mic
+            className={`w-3 h-3 ${isRecording ? "text-red-600" : "text-slate-400"}`}
+          />
+          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+            {label}
+          </span>
+        </div>
+        {isRecording && (
+          <div className="flex items-center gap-2 bg-red-50 px-2 py-0.5 rounded-full border border-red-100">
+            <div className="w-1.5 h-1.5 bg-red-600 rounded-full animate-pulse" />
+            <span className="text-[10px] font-black text-red-600 tabular-nums">
+              {formatTime(duration)}
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div className="flex items-center gap-2">
+        {!isRecording ? (
+          <button
+            type="button"
+            onClick={startRecording}
+            className="p-4 bg-white border border-slate-200 text-slate-900 rounded-[1.5rem] shadow-sm hover:shadow-md hover:border-hydro/30 transition-all flex items-center justify-center gap-3 flex-1 group/btn"
+          >
+            <div className="w-8 h-8 rounded-full bg-hydro/10 flex items-center justify-center group-hover/btn:bg-hydro group-hover/btn:text-white transition-all">
+              <Mic className="w-4 h-4" />
+            </div>
+            <div className="text-left">
+              <p className="text-[10px] font-black uppercase tracking-widest leading-none mb-0.5">
+                Démarrer la dictée
+              </p>
+              <p className="text-[8px] font-bold text-slate-400 uppercase tracking-tighter">
+                Autorisez le micro si demandé
+              </p>
+            </div>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={stopRecording}
+            className="p-4 bg-slate-900 text-white rounded-[1.5rem] shadow-xl hover:bg-slate-800 transition-all flex items-center justify-center gap-3 flex-1 animate-shimmer"
+          >
+            <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
+              <Square className="w-4 h-4 fill-white" />
+            </div>
+            <div className="text-left">
+              <p className="text-[10px] font-black uppercase tracking-widest leading-none mb-0.5">
+                Arrêter & Sauvegarder
+              </p>
+              <p className="text-[8px] font-bold text-white/50 uppercase tracking-tighter">
+                Enregistrement en cours...
+              </p>
+            </div>
+          </button>
+        )}
+
+        {audioUrl && !isRecording && (
+          <div className="flex items-center gap-2">
+            <audio src={audioUrl} controls className="h-10 rounded-lg w-40" />
+            <button
+              type="button"
+              onClick={() => {
+                setAudioUrl(null);
+              }}
+              className="p-3 bg-red-50 text-red-600 rounded-xl hover:bg-red-100 transition-all"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function EvenementForm({
+  onSuccess,
+  initialData,
+}: {
+  onSuccess: () => void;
+  initialData?: Evenement;
+}) {
+  const [workers] = useState<Travailleur[]>(db.getTravailleurs());
+  const [isSaving, setIsSaving] = useState(false);
+  const [manualWorkerMode, setManualWorkerMode] = useState(() => {
+    if (!initialData) return false;
+    const initialNom = (initialData.nom || "").trim().toLowerCase();
+    const initialPrenom = (initialData.prenom || "").trim().toLowerCase();
+    if (!initialNom && !initialPrenom) return true;
+    return !workers.some(w => {
+      const wNom = (w.nom || "").trim().toLowerCase();
+      const wPrenom = (w.prenom || "").trim().toLowerCase();
+      return wNom === initialNom && wPrenom === initialPrenom;
+    });
+  });
+  
+  const [data, setData] = useState<Partial<Evenement>>(() => {
+    if (initialData) {
+      return {
+        ...initialData,
+        nom: initialData.nom || "",
+        prenom: initialData.prenom || "",
+        localisation: initialData.localisation || "",
+        date: initialData.date || new Date().toISOString().slice(0, 10),
+        heure: initialData.heure || "12:00",
+        causeDirecte: initialData.causeDirecte || "",
+        causeRacine: initialData.causeRacine || "",
+        equipement: initialData.equipement || "",
+        photo: initialData.photo || "",
+        temoins: initialData.temoins || [],
+        typeLesion: initialData.typeLesion || "",
+        partieCorps: initialData.partieCorps || "",
+        ishikawaMatiere: initialData.ishikawaMatiere || "",
+        ishikawaMateriel: initialData.ishikawaMateriel || "",
+        ishikawaMilieu: initialData.ishikawaMilieu || "",
+        ishikawaMethode: initialData.ishikawaMethode || "",
+      };
+    }
+    return {
+      type: "ACCIDENT",
+      site: "SMI",
+      gravite: 1,
+      estLTA: false,
+      date: new Date().toISOString().slice(0, 10),
+      heure: new Date().toTimeString().slice(0, 5),
+      nom: "",
+      prenom: "",
+      localisation: "",
+      causeDirecte: "",
+      causeRacine: "",
+      equipement: "",
+      photo: "",
+      temoins: [],
+      typeLesion: "",
+      partieCorps: "",
+      ishikawaMatiere: "",
+      ishikawaMateriel: "",
+      ishikawaMilieu: "",
+      ishikawaMethode: "",
+    };
+  });
+
+  const [newWitness, setNewWitness] = useState<Partial<Witness>>({
+    nomComplet: "",
+    fonction: "",
+    matricule: "",
+    telephone: "",
+    statut: "En attente",
+  });
+
+  const addWitness = () => {
+    if (!newWitness.nomComplet) return;
+    const witness: Witness = {
+      id: crypto.randomUUID(),
+      nomComplet: newWitness.nomComplet!,
+      fonction: newWitness.fonction || "",
+      matricule: newWitness.matricule || "",
+      telephone: newWitness.telephone || "",
+      statut: (newWitness.statut as any) || "En attente",
+      audioDescription: newWitness.audioDescription,
+    };
+    setData({ ...data, temoins: [...(data.temoins || []), witness] });
+    setNewWitness({
+      nomComplet: "",
+      fonction: "",
+      matricule: "",
+      telephone: "",
+      statut: "En attente",
+    });
+  };
+
+  const removeWitness = (id: string) => {
+    setData({
+      ...data,
+      temoins: (data.temoins || []).filter((w) => w.id !== id),
+    });
+  };
+
+  const siteWorkers = workers.filter((w) => w.site === data.site);
+
+  const handleCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const validation = await validateImageFile(file);
+      if (!validation.isValid) {
+        const activeUser = db.getCurrentUser();
+        await db.logSecurityThreat({
+          userId: activeUser?.id || "unknown",
+          userEmail: (activeUser as any)?.email || "unknown",
+          userRole: (activeUser as any)?.actualRole || activeUser?.role || "unknown",
+          userSite: activeUser?.site || "unknown",
+          threatType: validation.threatType || "MALICIOUS_FILE_UPLOAD",
+          field: "incident_accident_photo_upload",
+          rawValue: `Nom: ${file.name}, MIME: ${file.type}, Taille: ${file.size}`,
+          sanitizedValue: "BLOCKED",
+          blocked: true,
+          severity: "HIGH",
+          deviceInfo: navigator.userAgent
+        });
+        window.dispatchEvent(new CustomEvent("security-alert", { detail: validation.error || "Fichier malveillant ou non autorisé." }));
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const rawResult = reader.result as string;
+        compressImage(rawResult).then((compressedResult) => {
+          setData({ ...data, photo: compressedResult });
+        });
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleWorkerSelect = (fullName: string) => {
+    if (!fullName) return;
+    const [prenom, ...rest] = fullName.split(" ");
+    const nom = rest.join(" ");
+    setData({ ...data, prenom, nom });
+  };
+
+  const handleSave = async () => {
+    if (!data.nom) {
+      alert("ERREUR : Le nom de la personne concernée est obligatoire.");
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const newItem: Evenement = {
+        id: initialData?.id || crypto.randomUUID(),
+        type: data.type as any,
+        site: data.site as Site,
+        nom: data.nom!,
+        prenom: data.prenom!,
+        localisation: data.localisation || "Secteur non spécifié",
+        date: data.date!,
+        heure: data.heure!,
+        causeDirecte: data.causeDirecte!,
+        causeRacine: data.causeRacine!,
+        gravite: data.gravite!,
+        estLTA: data.type === "ACCIDENT" ? !!data.estLTA : false,
+        joursPerdus:
+          data.type === "ACCIDENT" && data.estLTA
+            ? Number(data.joursPerdus) || 0
+            : 0,
+        typeLesion: data.typeLesion || "",
+        partieCorps: data.partieCorps || "",
+        ishikawaMatiere: data.ishikawaMatiere || "",
+        ishikawaMateriel: data.ishikawaMateriel || "",
+        ishikawaMilieu: data.ishikawaMilieu || "",
+        ishikawaMethode: data.ishikawaMethode || "",
+        equipement: data.equipement!,
+        photo: data.photo || undefined,
+        descriptionAudio: data.descriptionAudio,
+        temoins: data.temoins || [],
+        statut: (initialData?.statut as any) || "OUVERT",
+        planAction: data.planAction?.description
+          ? ({
+              id: initialData?.planAction?.id || crypto.randomUUID(),
+              originId: initialData?.id || "",
+              originType: "INCIDENT",
+              site: data.site as Site,
+              description: data.planAction.description,
+              responsable: data.planAction.responsable || "A désigner",
+              delai: data.planAction.delai || data.date!,
+              statut: initialData?.planAction?.statut || "A FAIRE",
+            } as any)
+          : null,
+        synced: false,
+        history: initialData?.history || [],
+        createdAt: initialData?.createdAt || new Date().toISOString(),
+      };
+
+      if (initialData) {
+        await db.updateEvenement(initialData.id, newItem);
+      } else {
+        await db.addEvenement(newItem);
+      }
+
+      // Alerte automatique gravité >= 4 → tous les sites
+      if (newItem.gravite >= 4) {
+        const existingAlerts = db.getEmergencyAlerts();
+        const alreadyAlerted = existingAlerts.some(
+          (al) => al.message.includes(`Accident de niveau ${newItem.gravite}`) && al.message.includes(newItem.nom)
+        );
+        if (!alreadyAlerted) {
+          const alertId = crypto.randomUUID();
+          await db.addEmergencyAlert({
+            id: alertId,
+            site: 'TOUS',
+            message: `⚠️ ALERTE DE SÉCURITÉ GOBALE INTER-SITES (${newItem.site}) : Accident grave de niveau ${newItem.gravite}/5 signalé à ${newItem.localisation}. Agent impacté : ${newItem.prenom} ${newItem.nom}. Type lésion : ${newItem.typeLesion || 'Non défini'}. Redoublez d'efforts sur la purge (Boutrefeu / Purgeurs) !`,
+            date: newItem.date,
+            emetteur: "Expert HSE Senior / Alerte Automatique",
+            niveau: newItem.gravite >= 5 ? 'CRITIQUE' : 'URGENT'
+          });
+        }
+      }
+
+      generateEvenementPDF(newItem);
+      onSuccess();
+    } catch (e: any) {
+      console.error("Error saving accident report:", e);
+      alert(`Erreur lors de l'enregistrement de l'accident: ${e.message || e}`);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="p-4 space-y-6 bg-white rounded-t-[2.5rem] shadow-[0_-10px_40px_rgba(0,0,0,0.05)] scroll-smooth mb-10">
+      <div className="flex items-center justify-between px-2">
+        <h2 className="text-xl font-black flex items-center gap-3 text-gray-800 tracking-tighter">
+          <div className="p-2 bg-mines/10 rounded-xl">
+            <AlertTriangle className="text-mines w-5 h-5" />
+          </div>
+          Déclaration Terrain
+        </h2>
+        <span className="text-[10px] font-black bg-red-50 text-red-600 px-3 py-1.5 rounded-full uppercase tracking-widest border border-red-100">
+          Flash
+        </span>
+      </div>
+
+      <div className="space-y-6 pb-10">
+        <div className="space-y-3">
+          <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">
+            Nature de l'événement
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            {["ACCIDENT", "INCIDENT", "QUASI ACCIDENT", "SOIN"].map((t) => (
+              <button
+                key={t}
+                onClick={() => setData({ ...data, type: t as any })}
+                className={`py-4 rounded-2xl border-2 transition-all text-[10px] font-black tracking-tight ${
+                  data.type === t
+                    ? "bg-mines border-mines text-white shadow-xl shadow-mines/20 scale-[1.02]"
+                    : "bg-gray-50 border-transparent text-gray-400"
+                }`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="bg-gray-50/50 p-6 rounded-[2rem] border border-gray-100 space-y-5">
+          <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-4">
+            Informations primaires
+          </p>
+
+          <div className="space-y-1">
+            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
+              Site
+            </label>
+            <select
+              className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-gray-700 shadow-sm"
+              value={data.site}
+              onChange={(e) =>
+                setData({
+                  ...data,
+                  site: e.target.value as Site,
+                  nom: "",
+                  prenom: "",
+                })
+              }
+            >
+              {SITES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <div className="flex items-center justify-between pb-1">
+              <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
+                Salarié impliqué
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setData({ ...data, nom: "", prenom: "" });
+                  setManualWorkerMode(!manualWorkerMode);
+                }}
+                className="text-[9px] font-black text-mines uppercase tracking-wider underline"
+              >
+                {manualWorkerMode ? "Sélectionner par liste" : "Saisir manuellement"}
+              </button>
+            </div>
+            
+            {!manualWorkerMode ? (
+              <select
+                className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-gray-700 shadow-sm"
+                value={data.nom ? `${data.prenom} ${data.nom}` : ""}
+                onChange={(e) => handleWorkerSelect(e.target.value)}
+              >
+                <option value="">-- Sélectionner dans les effectifs --</option>
+                {siteWorkers.map((w) => (
+                  <option key={w.id} value={`${w.prenom} ${w.nom}`}>
+                    {w.prenom} {w.nom} ({w.poste})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 mt-2">
+                <input
+                  type="text"
+                  placeholder="Prénom"
+                  className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-xs"
+                  value={data.prenom || ""}
+                  onChange={(e) => setData({ ...data, prenom: e.target.value })}
+                />
+                <input
+                  type="text"
+                  placeholder="Nom"
+                  className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-xs"
+                  value={data.nom || ""}
+                  onChange={(e) => setData({ ...data, nom: e.target.value })}
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1">
+              <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
+                Date
+              </label>
+              <input
+                type="date"
+                className="w-full bg-white border border-gray-100 rounded-[1.25rem] px-5 py-3 text-xs font-bold shadow-sm"
+                value={data.date}
+                onChange={(e) => setData({ ...data, date: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
+                Heure
+              </label>
+              <input
+                type="time"
+                className="w-full bg-white border border-gray-100 rounded-[1.25rem] px-5 py-3 text-xs font-bold shadow-sm"
+                value={data.heure}
+                onChange={(e) => setData({ ...data, heure: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1 pt-2">
+            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
+              Gravité réelle (1-5)
+            </label>
+            <div className="flex gap-1 h-12">
+              {[1, 2, 3, 4, 5].map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setData({ ...data, gravite: v })}
+                  className={`flex-1 rounded-xl font-black text-xs transition-all ${
+                    data.gravite === v
+                      ? "ring-4 ring-gray-900/10 scale-105 z-10"
+                      : "opacity-30 grayscale"
+                  }`}
+                  style={{
+                    backgroundColor:
+                      v < 3 ? "#10b981" : v < 5 ? "#f59e0b" : "#ef4444",
+                    color: "white",
+                  }}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {data.type === "ACCIDENT" && (
+          <div className="bg-amber-50 p-6 rounded-[2rem] border border-amber-100 flex items-center justify-between">
+            <div>
+              <p className="text-[10px] font-black text-amber-700 uppercase tracking-widest leading-none">
+                Accident avec arrêt (LTA)
+              </p>
+              <p className="text-[9px] text-amber-600 font-medium mt-1">
+                Cochez si l'accident entraîne des jours d'arrêt de travail.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setData({ ...data, estLTA: !data.estLTA })}
+              className={`w-14 h-8 rounded-full p-1 transition-all ${data.estLTA ? "bg-amber-500" : "bg-gray-200"}`}
+            >
+              <div
+                className={`w-6 h-6 bg-white rounded-full shadow-sm transition-transform ${data.estLTA ? "translate-x-6" : "translate-x-0"}`}
+              />
+            </button>
+          </div>
+        )}
+
+        {data.type === "ACCIDENT" && data.estLTA && (
+          <div className="space-y-1">
+            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
+              Jours perdus déclarés
+            </label>
+            <input
+              type="number"
+              className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-gray-700 shadow-sm"
+              value={data.joursPerdus || ""}
+              placeholder="Nombre de jours..."
+              onChange={(e) =>
+                setData({ ...data, joursPerdus: parseInt(e.target.value) || 0 })
+              }
+            />
+          </div>
+        )}
+
+        {(data.type === "ACCIDENT" || data.type === "SOIN") && (
+          <div className="bg-slate-50 p-6 rounded-[2rem] border border-slate-100 space-y-4">
+            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none flex items-center gap-2">
+              🚑 Diagnostic Physique & Blessures
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <label className="block text-[9px] font-black text-slate-500 uppercase ml-1">
+                  Type de lésion constatée
+                </label>
+                <select
+                  className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 text-xs font-bold shadow-sm text-slate-700"
+                  value={data.typeLesion || ""}
+                  onChange={(e) => setData({ ...data, typeLesion: e.target.value })}
+                >
+                  <option value="">-- Choisir type de lésion --</option>
+                  <option value="Brûlure">Brûlure</option>
+                  <option value="Fracture / Fêlure">Fracture / Fêlure</option>
+                  <option value="Coup / Contusion / Hématome">Coup / Contusion / Hématome</option>
+                  <option value="Coupure / Écorchure">Coupure / Écorchure</option>
+                  <option value="Intoxication de gaz (CO, NO2, etc.)">Intoxication de gaz (CO, NO2, etc.)</option>
+                  <option value="Entorse / Foulure">Entorse / Foulure</option>
+                  <option value="Électrisation">Électrisation</option>
+                  <option value="Corps étranger (Yeux / Peau)">Corps étranger (Yeux / Peau)</option>
+                  <option value="Asphyxie">Asphyxie</option>
+                  <option value="Autre">Autre</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-[9px] font-black text-slate-500 uppercase ml-1">
+                  Partie du corps touchée
+                </label>
+                <select
+                  className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 text-xs font-bold shadow-sm text-slate-700"
+                  value={data.partieCorps || ""}
+                  onChange={(e) => setData({ ...data, partieCorps: e.target.value })}
+                >
+                  <option value="">-- Choisir partie du corps --</option>
+                  <option value="Tête / Yeux / Visage">Tête / Yeux / Visage</option>
+                  <option value="Mains / Doigts">Mains / Doigts</option>
+                  <option value="Bras / Épaules / Coudes">Bras / Épaules / Coudes</option>
+                  <option value="Pieds / Jambes / Genoux">Pieds / Jambes / Genoux</option>
+                  <option value="Tronc / Dos / Poitrine">Tronc / Dos / Poitrine</option>
+                  <option value="Voies respiratoires">Voies respiratoires</option>
+                  <option value="Corps entier (Multiples)">Corps entier (Multiples)</option>
+                  <option value="Autre">Autre</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Voice Dictation for Description */}
+        <div className="space-y-3">
+          <label className="block text-[10px] font-black text-gray-400 uppercase ml-1 tracking-widest">
+            Dictée Vocale : Description des Faits
+          </label>
+          <VoiceRecorder
+            label="Enregistrement Animateur HSE"
+            onRecordingComplete={(audio) =>
+              setData({ ...data, descriptionAudio: audio })
+            }
+          />
+        </div>
+
+        <div className="space-y-5">
+          <div className="space-y-2">
+            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
+              Si vous disposez d'une photographie de l'événement, veuillez la
+              joindre ici
+            </label>
+            <label
+              className={`w-full h-48 border-2 border-dashed rounded-[2rem] flex flex-col items-center justify-center gap-3 transition-all cursor-pointer overflow-hidden ${data.photo ? "border-mines bg-mines/5" : "border-gray-200 bg-gray-50"}`}
+            >
+              {data.photo ? (
+                <img
+                  src={data.photo}
+                  className="w-full h-full object-cover"
+                  alt="Preuve"
+                />
+              ) : (
+                <>
+                  <Camera className="w-10 h-10 text-gray-300" />
+                  <span className="text-[10px] text-gray-400 font-black uppercase tracking-widest">
+                    Prendre une photo
+                  </span>
+                </>
+              )}
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={handleCapture}
+              />
+            </label>
+          </div>
+
+          <div className="space-y-5">
+            <div className="space-y-1">
+              <label className="block text-[10px] font-black text-gray-400 uppercase ml-1 tracking-widest">
+                Localisation précise
+              </label>
+              <div className="relative">
+                <MapPin className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-300" />
+                <input
+                  type="text"
+                  placeholder="Ex: Galerie 400, Niveau 2"
+                  className="w-full bg-white border border-gray-100 rounded-2xl pl-14 pr-5 py-5 font-bold shadow-sm text-gray-700"
+                  value={data.localisation}
+                  onChange={(e) =>
+                    setData({ ...data, localisation: e.target.value })
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-[10px] font-black text-gray-400 uppercase ml-1 tracking-widest">
+                Équipement impliqué
+              </label>
+              <div className="relative">
+                <Settings className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-300" />
+                <input
+                  type="text"
+                  placeholder="Ex: Chargeuse LHD-02"
+                  className="w-full bg-white border border-gray-100 rounded-2xl pl-14 pr-5 py-5 font-bold shadow-sm text-gray-700"
+                  value={data.equipement}
+                  onChange={(e) =>
+                    setData({ ...data, equipement: e.target.value })
+                  }
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          <div className="space-y-1">
+            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1 tracking-widest">
+              Description des faits
+            </label>
+            <textarea
+              className="w-full bg-white border border-gray-100 rounded-[2rem] px-6 py-6 h-32 text-sm font-medium shadow-sm"
+              placeholder="Décrivez l'enchaînement des événements..."
+              value={data.causeDirecte}
+              onChange={(e) =>
+                setData({ ...data, causeDirecte: e.target.value })
+              }
+            />
+          </div>
+
+          {/* Witnesses Section */}
+          <div className="bg-slate-50 p-6 rounded-[2.5rem] border border-slate-100 space-y-6">
+            <div className="flex items-center justify-between">
+              <p className="text-[10px] font-black text-slate-900 uppercase tracking-[0.2em] flex items-center gap-2">
+                <Users className="w-3.5 h-3.5" /> Témoins & Déclarations
+              </p>
+              <span className="text-[10px] font-bold text-slate-400">
+                {(data.temoins || []).length} Témoin(s)
+              </span>
+            </div>
+
+            <div className="space-y-4">
+              {/* Added Witnesses List */}
+              {(data.temoins || []).map((w) => (
+                <div
+                  key={w.id}
+                  className="bg-white p-4 rounded-2xl border border-slate-200 flex justify-between items-center shadow-sm"
+                >
+                  <div className="space-y-1">
+                    <p className="text-xs font-black text-slate-900">
+                      {w.nomComplet}
+                    </p>
+                    <p className="text-[9px] font-bold text-slate-400 uppercase">
+                      {w.fonction} • {w.matricule}
+                    </p>
+                    {w.audioDescription && (
+                      <div className="flex items-center gap-1 text-emerald-600">
+                        <Mic className="w-3 h-3" />
+                        <span className="text-[8px] font-black uppercase">
+                          Témoignage Audio Enregistré
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`text-[8px] font-black px-2 py-1 rounded-full uppercase ${w.statut === "Déclaration recueillie" ? "bg-emerald-50 text-emerald-600" : "bg-amber-50 text-amber-600"}`}
+                    >
+                      {w.statut}
+                    </span>
+                    <button
+                      onClick={() => removeWitness(w.id)}
+                      className="p-2 text-red-300 hover:text-red-600"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+
+              {/* Add New Witness Form */}
+              <div className="bg-white p-6 rounded-3xl border-2 border-dashed border-slate-200 space-y-4">
+                <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest italic">
+                  Nouveau Témoin
+                </p>
+                <div className="grid grid-cols-2 gap-3">
+                  <input
+                    placeholder="Nom Complet"
+                    className="col-span-2 bg-slate-50 border-none rounded-xl px-4 py-3 text-xs font-bold"
+                    value={newWitness.nomComplet}
+                    onChange={(e) =>
+                      setNewWitness({
+                        ...newWitness,
+                        nomComplet: e.target.value,
+                      })
+                    }
+                  />
+                  <input
+                    placeholder="Fonction"
+                    className="bg-slate-50 border-none rounded-xl px-4 py-3 text-xs font-bold"
+                    value={newWitness.fonction}
+                    onChange={(e) =>
+                      setNewWitness({ ...newWitness, fonction: e.target.value })
+                    }
+                  />
+                  <input
+                    placeholder="Matricule"
+                    className="bg-slate-50 border-none rounded-xl px-4 py-3 text-xs font-bold"
+                    value={newWitness.matricule}
+                    onChange={(e) =>
+                      setNewWitness({
+                        ...newWitness,
+                        matricule: e.target.value,
+                      })
+                    }
+                  />
+                  <input
+                    placeholder="Téléphone"
+                    className="bg-slate-50 border-none rounded-xl px-4 py-3 text-xs font-bold"
+                    value={newWitness.telephone}
+                    onChange={(e) =>
+                      setNewWitness({
+                        ...newWitness,
+                        telephone: e.target.value,
+                      })
+                    }
+                  />
+                </div>
+
+                <VoiceRecorder
+                  label="Dictée Vocale du Témoin"
+                  onRecordingComplete={(audio) =>
+                    setNewWitness({
+                      ...newWitness,
+                      audioDescription: audio,
+                      statut: "Déclaration recueillie",
+                    })
+                  }
+                />
+
+                <button
+                  type="button"
+                  onClick={addWitness}
+                  className="w-full py-4 bg-slate-900 text-white text-[10px] font-black uppercase tracking-widest rounded-2xl flex items-center justify-center gap-2"
+                >
+                  <Plus className="w-4 h-4" /> Ajouter ce Témoin au Dossier
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-mines/[0.03] border border-mines/5 p-6 rounded-[2.5rem] space-y-4">
+            <p className="text-[10px] font-black text-mines uppercase tracking-[0.2em] flex items-center gap-2">
+              <Shield className="w-3.5 h-3.5" /> Analyse de l'expert HSE
+            </p>
+            <div className="space-y-1">
+              <label className="block text-[9px] font-bold text-mines/60 uppercase ml-1">
+                Cause Racine (RCA)
+              </label>
+              <textarea
+                className="w-full bg-white border border-mines/10 rounded-2xl px-5 py-5 h-24 text-sm font-medium text-mines"
+                placeholder="Pourquoi est-ce arrivé ? (ex: défaut de calage)"
+                value={data.causeRacine}
+                onChange={(e) =>
+                  setData({ ...data, causeRacine: e.target.value })
+                }
+              />
+            </div>
+
+            <div className="bg-white p-5 rounded-3xl border border-mines/15 space-y-4 shadow-sm">
+              <p className="text-[10px] font-black text-mines uppercase tracking-[0.1em] flex items-center gap-1.5 border-b border-rose-50 pb-2">
+                🌳 Arbre des Causes Ishikawa (4M)
+              </p>
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="block text-[8px] font-black text-rose-500 uppercase tracking-wider ml-1">
+                    🌳 MATIÈRE (Blocs, roches instables, explosifs, gaz...)
+                  </label>
+                  <textarea
+                    placeholder="ex: Blocs de roches instables non purgés..."
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold h-16 text-slate-800"
+                    value={data.ishikawaMatiere || ""}
+                    onChange={(e) => setData({ ...data, ishikawaMatiere: e.target.value })}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[8px] font-black text-amber-600 uppercase tracking-wider ml-1">
+                    🚜 MATÉRIEL (Outils, chargeuses, perforateurs, rase-mottes...)
+                  </label>
+                  <textarea
+                    placeholder="ex: Pistolet d'ancrage défaillant ou câblage dénudé..."
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold h-16 text-slate-800"
+                    value={data.ishikawaMateriel || ""}
+                    onChange={(e) => setData({ ...data, ishikawaMateriel: e.target.value })}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[8px] font-black text-emerald-600 uppercase tracking-wider ml-1">
+                    🌌 MILIEU (Température, ventilation, éclairage, obscurité...)
+                  </label>
+                  <textarea
+                    placeholder="ex: Galerie peu éclairée et présence de fumées CO/NO2..."
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold h-16 text-slate-800"
+                    value={data.ishikawaMilieu || ""}
+                    onChange={(e) => setData({ ...data, ishikawaMilieu: e.target.value })}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[8px] font-black text-amber-600 uppercase tracking-wider ml-1">
+                    🛡️ MÉTHODE (Purge, règles de sécurité, consignation...)
+                  </label>
+                  <textarea
+                    placeholder="ex: Absence d'ancrage de sécurité complémentaire pour la purge..."
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-semibold h-16 text-slate-800"
+                    value={data.ishikawaMethode || ""}
+                    onChange={(e) => setData({ ...data, ishikawaMethode: e.target.value })}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white p-5 rounded-2xl border border-mines/10 space-y-4 shadow-sm">
+              <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest">
+                Plan d'Action Corrective (CAPA)
+              </p>
+              <div className="space-y-3">
+                <input
+                  placeholder="Action à entreprendre..."
+                  className="w-full bg-gray-50 border-transparent rounded-xl px-4 py-3 text-xs font-bold"
+                  value={data.planAction?.description || ""}
+                  onChange={(e) =>
+                    setData({
+                      ...data,
+                      planAction: {
+                        ...(data.planAction || {
+                          description: "",
+                          responsable: "",
+                          delai: "",
+                          statut: "A FAIRE",
+                        }),
+                        description: e.target.value,
+                      },
+                    })
+                  }
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    placeholder="Responsable"
+                    className="w-full bg-gray-50 border-transparent rounded-xl px-4 py-3 text-[10px] font-bold"
+                    value={data.planAction?.responsable || ""}
+                    onChange={(e) =>
+                      setData({
+                        ...data,
+                        planAction: {
+                          ...(data.planAction || {
+                            description: "",
+                            responsable: "",
+                            delai: "",
+                            statut: "A FAIRE",
+                          }),
+                          responsable: e.target.value,
+                        },
+                      })
+                    }
+                  />
+                  <input
+                    type="date"
+                    className="w-full bg-gray-50 border-transparent rounded-xl px-4 py-3 text-[10px] font-bold"
+                    value={data.planAction?.delai || ""}
+                    onChange={(e) =>
+                      setData({
+                        ...data,
+                        planAction: {
+                          ...(data.planAction || {
+                            description: "",
+                            responsable: "",
+                            delai: "",
+                            statut: "A FAIRE",
+                          }),
+                          delai: e.target.value,
+                        },
+                      })
+                    }
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button
+          onClick={handleSave}
+          disabled={isSaving}
+          className={`w-full py-6 text-white font-black rounded-3xl shadow-2xl active:scale-95 transition-all mt-4 uppercase tracking-[0.25em] text-xs flex items-center justify-center gap-3 ${isSaving ? "bg-slate-400 cursor-wait shadow-none" : "bg-mines shadow-mines/30"}`}
+        >
+          {isSaving ? (
+            <>
+              <Clock className="w-5 h-5 animate-spin" /> Enregistrement dans la base Firebase...
+            </>
+          ) : (
+            <>
+              <FileText className="w-5 h-5" /> {initialData ? "Enregistrer les modifications" : "Diffuser le Rapport de Flash"}
+            </>
+          )}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// --- MODULE 3: AVERTISSEMENTS ---
+// --- MODULE: ANOMALIE (CHASSE AUX ANOMALIES) ---

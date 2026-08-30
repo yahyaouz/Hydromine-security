@@ -1,0 +1,1206 @@
+import { compressImage } from "./SettingsModule";
+import React, { useState, useEffect, useRef, cloneElement, useCallback } from "react";
+import {
+  Shield, Home, BookOpen, AlertTriangle, Slash, BarChart2, BarChart3, CheckCircle, RefreshCcw, User,
+  MapPin, Clock, ChevronRight, ChevronLeft, ChevronDown, PlusCircle, Edit2, UserPlus, FolderTree,
+  Move, TrendingDown, TrendingUp, Triangle, Users, Settings, Plus, Sparkles, FileText, Filter,
+  Search, Trash2, ChartArea, FileDown, ClipboardCheck, Activity, Newspaper, ShieldCheck, BrainCircuit,
+  Award, Camera, Timer, History, Edit, Lock, Globe, Calendar, Zap, Wind, Flame, Lightbulb,
+  ArrowLeft, ArrowRight, ShieldAlert, Book, HelpCircle, Scale, ExternalLink, AlertOctagon, Mic,
+  MessageSquare, Square, Play, Pause, Circle, RotateCcw, Cpu, XCircle, Bell, TriangleAlert,
+  Moon, Sun, Trophy, Sliders, PanelLeftOpen, PanelLeftClose, LogOut, Send, Eye, Megaphone,
+  Info, Mail, Monitor, Smartphone, Wifi, WifiOff, RefreshCw, FolderOpen, Paperclip, ChevronUp,
+  Upload, X, Target, Check, Layers
+} from "lucide-react";
+import { motion, AnimatePresence } from "motion/react";
+import {
+  Site, AuditSection, Sensibilisation, Evenement, Avertissement, StatsHeures, Travailleur, Audit,
+  PlanAction, UserProfile, Anomaly, EmergencyAlert, Take5, VehicleCheck, EnvMonitoring, LockedMonth,
+  LegalReference, LawCategory, SafetyFlash, SafetyToolTemplate, EnrichedSafetyTheme, SafetyQuizQuestion,
+  Witness, RisqueRegistre, ObjectifCible, NiveauProbabilite, NiveauGravite, VLEP, SiteConfig,
+  ChecklistItemConfig, AuditPointage, PointageExplanation, PlannedDay, DialogueEditLog, HierarchyCategory,
+  MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, HseWeeklyReport,
+  IsoObligation, ObligationFrequence, ObligationStatut, ObligationEcheance, DocumentIso, DocCategorie,
+  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog
+} from "../types";
+import { db, SecurityThreat, BannedUser } from "../lib/db";
+import { sanitizeInput, detectThreat, validateImageFile, buildThreatReport } from "../lib/security";
+import { auth, db as firestore, storage } from "../lib/firebase";
+import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
+import { doc, onSnapshot, collection } from "firebase/firestore";
+import { PDFDownloadLink } from "./PDFDownloadLink";
+import { ISO_DETAILS } from "../constants/isoData";
+import { ISO_CLAUSES_MAP, getIsoScoreStatus, getIsoScoreColor, getIsoScoreLabel } from "../constants/isoMapping";
+import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calculerDateRevision } from "../constants/documentsObligatoires";
+import { LAWS_DATA } from "../constants/laws";
+import { VLEP_DATA } from "../constants/vlep";
+import { SAFETY_FLASHES, SAFETY_TOOLS, ENRICHED_THEMES } from "../constants/safetyCulture";
+import {
+  generateSensibilisationPDF,
+  generateEvenementPDF,
+  generateSafetyHighlightsPDF,
+  generateAuditPDF,
+  generateAnomalyPDF,
+  generateDailyAnomalyPDF,
+  generateMonthlyHSEReport,
+  generateLegalAuditPDF,
+  generateIsoAuditPdf,
+} from "../lib/pdf";
+import { Pagination } from "./CommonUI";
+import bannerExcellence from "../assets/images/Banner excellence.jpg";
+
+const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
+const THEMES = [
+  "Gestion des parois et purge (Puits/Galeries)",
+  "Risques Gaz : CO, NO2 et méthane au fond",
+  "Ventilation : Circuit d'air et barrages",
+  "Manipulation des explosifs et tirs de mine",
+  "Consignation et Lock-Out électrique",
+  "Circulation des engins en rampe et galeries",
+  "Soutènement : Boulonnage, Grillage et Gunitage",
+  "Incendie au fond : Utilisation des auto-sauveteurs",
+  "Stabilité des haldes et versements",
+  "Travail en hauteur sur échelles et plateformes",
+  "Manutention manuelle et ergonomie en milieu exigu",
+  "Risques liés aux convoyeurs et points rentrants",
+  "Signalisation et communication au fond (Radio/Codes)",
+  "Lutte contre la poussière : Abattage et Arrosage",
+  "Premiers secours en milieu souterrain",
+  "Gestion des effluents et huiles usagées",
+  "Vérification des engins avant poste (Prise en main)",
+  "Consignes en cas de perte de visibilité (Fumée/Poussière)",
+  "Sécurité du personnel en zone de tir",
+  "Gestion des déchets et propreté des galeries",
+];
+
+export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => void }) {
+  const [showForm, setShowForm] = useState(false);
+  const [mode, setMode] = useState<"individual" | "journalier">("individual");
+  const [items, setItems] = useState<Anomaly[]>(db.getAnomalies());
+  const [filter, setFilter] = useState<
+    "TOUS" | "A FAIRE" | "EN COURS" | "RESOLU"
+  >("TOUS");
+
+  const currentUser = db.getCurrentUser();
+  const isHseAdmin = !!(currentUser && (currentUser.role === "ADMIN_HSE" || (currentUser as any).actualRole === "SUPER_ADMIN" || (currentUser as any).actualRole === "ADMIN"));
+  const userSite = isHseAdmin ? "SMI" : (currentUser?.site || "SMI");
+  const availableSites = isHseAdmin ? SITES : [userSite as Site];
+
+  // Advanced Filters
+  const [selectedSite, setSelectedSite] = useState<string>(isHseAdmin ? "TOUS" : userSite);
+  const [selectedCategory, setSelectedCategory] = useState<string>("TOUS");
+  const [selectedCriticite, setSelectedCriticite] = useState<string>("TOUS");
+  const [timeFilter, setTimeFilter] = useState<"TOUS" | "SEMAINE" | "MOIS" | "ANNEE">("TOUS");
+
+  // Editing state
+  const [editingAnomaly, setEditingAnomaly] = useState<Anomaly | null>(null);
+
+  const refresh = () => setItems(db.getAnomalies());
+
+  useEffect(() => {
+    db.onChange(refresh);
+  }, []);
+
+  // Helper function to resolve zones dynamically from settings config
+  const getZonesForSite = (siteName: string) => {
+    try {
+      const cfg = db.getSiteConfig(siteName as Site);
+      if (cfg && cfg.secteurs && cfg.secteurs.length > 0) {
+        return cfg.secteurs;
+      }
+    } catch (e) {
+      console.error("Erreur récupération zones configs:", e);
+    }
+    if (siteName === "SMI") {
+      return ["Imiter 1", "Imiter 2", "Imiter Est"];
+    }
+    return [
+      "Galerie Nord",
+      "Galerie Sud",
+      "Niveau 300",
+      "Niveau 450",
+      "Laverie",
+      "Atelier Fond",
+      "Zone Dynamitage",
+      "Puits Principal"
+    ];
+  };
+
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const today = new Date();
+
+  // Multi-criteria filter execution
+  const filtered = items.filter((i) => {
+    const matchStatus = filter === "TOUS" || i.statut === filter;
+    
+    // Admin site filter or User locked site
+    const currentItemSite = i.site || "SMI";
+    const matchSite = selectedSite === "TOUS" 
+      ? (isHseAdmin ? true : currentItemSite === userSite)
+      : currentItemSite === selectedSite;
+
+    const matchCategory = selectedCategory === "TOUS" || i.categorie === selectedCategory;
+    const matchCriticite = selectedCriticite === "TOUS" || i.criticite === selectedCriticite;
+
+    let matchTime = true;
+    if (timeFilter !== "TOUS" && i.date) {
+      const itemDate = new Date(i.date);
+      const diffTime = today.getTime() - itemDate.getTime();
+      const diffDays = diffTime / (1000 * 60 * 60 * 24);
+
+      if (timeFilter === "SEMAINE") {
+         matchTime = diffDays <= 7 && diffDays >= 0;
+      } else if (timeFilter === "MOIS") {
+         matchTime = itemDate.getFullYear() === today.getFullYear() && itemDate.getMonth() === today.getMonth();
+      } else if (timeFilter === "ANNEE") {
+         matchTime = itemDate.getFullYear() === today.getFullYear();
+      }
+    }
+
+    return matchStatus && matchSite && matchCategory && matchCriticite && matchTime;
+  });
+
+  // Category counts for current month and selected site
+  const getCategoryCount = (cat: string) => {
+    return items.filter((i) => {
+      const currentItemSite = i.site || "SMI";
+      const matchSite = selectedSite === "TOUS"
+        ? (isHseAdmin ? true : currentItemSite === userSite)
+        : currentItemSite === selectedSite;
+      
+      let matchTime = true;
+      if (i.date) {
+        const itemDate = new Date(i.date);
+        matchTime = itemDate.getFullYear() === today.getFullYear() && itemDate.getMonth() === today.getMonth();
+      }
+      return i.categorie === cat && matchSite && matchTime;
+    }).length;
+  };
+
+  // Recurrence rule logic (site, zone, category in last 30 days)
+  const getRecurrenceCount = (ano: Anomaly) => {
+    const anoDate = new Date(ano.date);
+    return items.filter((prev) => {
+      if (prev.id === ano.id) return false;
+      const sameSite = (prev.site || "SMI") === (ano.site || "SMI");
+      const sameZone = (prev.zone || "").toLowerCase().trim() === (ano.zone || "").toLowerCase().trim();
+      const sameCat = prev.categorie === ano.categorie;
+      
+      if (!sameSite || !sameZone || !sameCat) return false;
+
+      const prevDate = new Date(prev.date);
+      const diffTime = anoDate.getTime() - prevDate.getTime();
+      const diffDays = diffTime / (1000 * 60 * 60 * 24);
+      return diffDays >= 0 && diffDays <= 30;
+    });
+  };
+
+  // Group by Site & Date for daily consolidated reports
+  const groupedReportsMap: Record<string, { site: Site; date: string; anomalies: Anomaly[] }> = {};
+  items.forEach((ano) => {
+    const site = ano.site || "SMI";
+    const dateStr = ano.date || new Date().toISOString().slice(0, 10);
+    const key = `${site}_${dateStr}`;
+    if (!groupedReportsMap[key]) {
+      groupedReportsMap[key] = { site, date: dateStr, anomalies: [] };
+    }
+    groupedReportsMap[key].anomalies.push(ano);
+  });
+
+  const groupedReportsList = Object.values(groupedReportsMap).sort(
+    (a, b) => (b.date || "").localeCompare(a.date || "")
+  );
+
+  return (
+    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
+      {/* Title block */}
+      <div className="flex items-center justify-between">
+        <div className="space-y-1">
+          <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase">
+            REGISTRE DES ANOMALIES TERRAIN
+          </h2>
+          <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">
+            Suivi continu de la maîtrise des écarts et risques critiques
+          </p>
+        </div>
+        <button
+          onClick={() => setShowForm(true)}
+          className="w-14 h-14 bg-hydro text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all"
+        >
+          <Plus className="w-8 h-8 font-black" />
+        </button>
+      </div>
+
+      {/* Mode selectors */}
+      <div className="flex bg-white p-1 rounded-2xl border border-slate-200/80 max-w-md shadow-sm">
+        <button
+          onClick={() => setMode("individual")}
+          className={`flex-1 py-3 text-[10px] font-black uppercase tracking-wider rounded-xl transition-all ${mode === "individual" ? "bg-slate-900 text-white shadow-md font-black" : "text-slate-400"}`}
+        >
+          Saisies Individuelles
+        </button>
+        <button
+          onClick={() => setMode("journalier")}
+          className={`flex-1 py-3 text-[10px] font-black uppercase tracking-wider rounded-xl transition-all ${mode === "journalier" ? "bg-slate-900 text-white shadow-md font-black" : "text-slate-400"}`}
+        >
+          Rapports Journaliers
+        </button>
+      </div>
+
+      {mode === "individual" && (
+        <>
+          {/* Category counts slider */}
+          <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+            <h3 className="text-xs font-black text-slate-900 uppercase tracking-widest flex items-center gap-2">
+              <Activity className="w-4 h-4 text-hydro" /> Compteurs Anomalies ce Mois
+            </h3>
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+              {["Soutènement", "Chute de blocs", "Électricité", "Incendie", "Engins", "Explosifs", "Ventilation"].map((cat) => {
+                const count = getCategoryCount(cat);
+                return (
+                  <div
+                    key={cat}
+                    className={`p-4 rounded-3xl border transition-all flex flex-col justify-between h-24 ${
+                      count > 0 
+                        ? "bg-red-50 border-red-200 text-red-950 shadow-sm" 
+                        : "bg-slate-50/50 border-slate-100 text-slate-400"
+                    }`}
+                  >
+                    <span className="text-[9px] font-black uppercase tracking-wider truncate block" title={cat}>
+                      {cat}
+                    </span>
+                    <div className="flex items-baseline justify-between mt-2">
+                      <span className={`text-2xl font-black ${count > 0 ? "text-red-600" : "text-slate-400"}`}>
+                        {count}
+                      </span>
+                      {count > 0 && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping" />
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Filters Area */}
+          <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100/90 shadow-sm space-y-4">
+            <div className="flex items-center gap-2.5 text-slate-800">
+              <Filter className="w-4 h-4 text-hydro" />
+              <h3 className="text-xs font-black uppercase tracking-widest leading-none">Filtres Multicritères Avan_cés</h3>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* Site */}
+              <div className="space-y-1.5">
+                <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider ml-1">Site</label>
+                <select
+                  className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-[10px] font-black uppercase text-slate-800 focus:outline-none focus:ring-1 focus:ring-hydro disabled:opacity-75"
+                  value={selectedSite}
+                  onChange={(e) => setSelectedSite(e.target.value)}
+                  disabled={!isHseAdmin}
+                >
+                  {!isHseAdmin ? (
+                    <option value={userSite}>{userSite}</option>
+                  ) : (
+                    <>
+                      <option value="TOUS">-- SMI + TOUS LES SITES --</option>
+                      {SITES.map((s) => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </>
+                  )}
+                </select>
+              </div>
+
+              {/* Category */}
+              <div className="space-y-1.5">
+                <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider ml-1">Catégorie HSE</label>
+                <select
+                  className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-[10px] font-black uppercase text-slate-800 focus:outline-none focus:ring-1 focus:ring-hydro"
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
+                >
+                  <option value="TOUS">-- TOUTES LES CATÉGORIES --</option>
+                  <option value="Chute de blocs">Chute de blocs</option>
+                  <option value="Soutènement">Soutènement</option>
+                  <option value="Électricité">Électricité</option>
+                  <option value="Incendie">Incendie</option>
+                  <option value="Engins">Engins</option>
+                  <option value="Explosifs">Explosifs</option>
+                  <option value="Ventilation">Ventilation</option>
+                </select>
+              </div>
+
+              {/* Criticite */}
+              <div className="space-y-1.5">
+                <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider ml-1">Criticité</label>
+                <select
+                  className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-[10px] font-black uppercase text-slate-800 focus:outline-none focus:ring-1 focus:ring-hydro"
+                  value={selectedCriticite}
+                  onChange={(e) => setSelectedCriticite(e.target.value)}
+                >
+                  <option value="TOUS">-- TOUTES LES CRITICITÉS --</option>
+                  <option value="Faible">Faible</option>
+                  <option value="Moyenne">Moyenne</option>
+                  <option value="Haute">Haute</option>
+                  <option value="CRITIQUE">CRITIQUE</option>
+                </select>
+              </div>
+
+              {/* Date/Temporal */}
+              <div className="space-y-1.5">
+                <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider ml-1">Période</label>
+                <select
+                  className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-[10px] font-black uppercase text-slate-800 focus:outline-none focus:ring-1 focus:ring-hydro"
+                  value={timeFilter}
+                  onChange={(e) => setTimeFilter(e.target.value as any)}
+                >
+                  <option value="TOUS">-- TOUT SANS LIMITE --</option>
+                  <option value="SEMAINE">CETTE SEMAINE</option>
+                  <option value="MOIS">CE MOIS-CI</option>
+                  <option value="ANNEE">CETTE ANNÉE</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Status filtering tabs */}
+            <div className="flex gap-2 overflow-x-auto pt-2 border-t border-slate-100 scrollbar-hide">
+              {["TOUS", "A FAIRE", "EN COURS", "RESOLU"].map((f) => (
+                <button
+                  key={f}
+                  onClick={() => setFilter(f as any)}
+                  className={`px-6 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-wider border transition-all shrink-0 ${filter === f ? "bg-slate-900 border-slate-900 text-white shadow-md" : "bg-slate-50 border-slate-100 text-slate-400 hover:bg-slate-100"}`}
+                >
+                  {f === "TOUS" ? "TOUS STATUTS" : f}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <Pagination
+              items={filtered}
+              itemsPerPage={5}
+              renderItem={(a) => {
+                const isOverdue = a.statut !== "RESOLU" && a.delai && a.delai < todayStr;
+                const recurrences = getRecurrenceCount(a);
+                const hasRecurrence = recurrences.length > 0;
+
+                return (
+                  <motion.div
+                    key={a.id}
+                    layout
+                    className={`p-6 bg-white border rounded-[2.5rem] shadow-sm relative overflow-hidden transition-all duration-300 ${
+                      isOverdue 
+                        ? "border-red-300 bg-red-50/5 shadow-red-100" 
+                        : "border-gray-100 hover:shadow-md"
+                    }`}
+                  >
+                    <div className="flex justify-between items-start mb-4">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[8px] font-black bg-gray-900 text-white px-3 py-1 rounded-full uppercase tracking-widest">
+                            {a.ref}
+                          </span>
+                          <span className="text-[8px] font-black bg-slate-100 text-slate-500 px-2.5 py-1 rounded-full uppercase tracking-widest font-mono">
+                            {a.categorie}
+                          </span>
+                           {isOverdue && (
+                             <span className="text-[8px] font-black bg-red-600 text-white px-2.5 py-1 rounded-full uppercase tracking-widest animate-pulse">
+                               ⚠️ DÉLAI DÉPASSÉ
+                             </span>
+                           )}
+                        </div>
+                        <p className="text-[10px] text-gray-400 font-bold uppercase pt-2">
+                          {a.zone} • {a.site}
+                        </p>
+                        <h4 className="text-sm font-black text-gray-800 leading-tight">
+                          {a.description}
+                        </h4>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => setEditingAnomaly(a)}
+                          className="p-3 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-xl transition-all shadow-sm"
+                          title="Modifier les détails de cette anomalie"
+                        >
+                          <Edit className="w-3.5 h-3.5" />
+                        </button>
+                        <div
+                          className={`px-3 py-1.5 rounded-xl font-black text-[9px] uppercase ${
+                            a.criticite === "CRITIQUE"
+                              ? "bg-red-600 text-white shadow-lg"
+                              : a.criticite === "Haute"
+                                ? "bg-orange-500 text-white"
+                                : a.criticite === "Moyenne"
+                                  ? "bg-yellow-400 text-gray-900"
+                                  : "bg-green-500 text-white"
+                          }`}
+                        >
+                          {a.criticite}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Recurrence Warning Banner */}
+                    {hasRecurrence && (
+                      <div className="my-3 p-3.5 bg-amber-50 border border-amber-200/50 rounded-2xl flex items-start gap-2.5">
+                        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5 animate-bounce" />
+                        <div className="space-y-0.5">
+                          <p className="text-[9px] font-black text-amber-800 uppercase tracking-widest">
+                            ALERTE DE RÉCURRENCE D'ÉCART (30 JOURS)
+                          </p>
+                          <p className="text-[11px] text-amber-700 leading-normal">
+                            Une anomalie similaire de type <strong className="font-bold">"{a.categorie}"</strong> a déjà été signalée dans la zone <strong className="font-bold">"{a.zone}"</strong> il y a moins de 30 jours (Réf: {recurrences.map(r => r.ref).join(', ')}).
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="mt-4 flex flex-col justify-between py-1">
+                      <div className="space-y-1">
+                        <p className="text-[9px] font-black text-gray-400 uppercase">
+                          Responsable
+                        </p>
+                        <p className="text-[11px] font-bold text-gray-800">
+                          {a.responsable}
+                        </p>
+                      </div>
+                      <div className="space-y-1 mt-4">
+                        <p className="text-[9px] font-black text-gray-400 uppercase">
+                          Statut
+                        </p>
+                        <select
+                          value={a.statut}
+                          onChange={(e) => {
+                            const newStatut = e.target.value as any;
+                            if (newStatut === "RESOLU" && !a.actionImmediate && !a.actionCorrective) {
+                              alert("Pour marquer une anomalie comme RÉSOLU, une action immédiate ou une action corrective doit être renseignée dans la fiche.");
+                              return;
+                            }
+                            db.updateAnomaly(a.id, { statut: newStatut });
+                            setItems(db.getAnomalies());
+                          }}
+                          className={`w-full py-4 text-[10px] font-black uppercase rounded-2xl border-transparent ${
+                            a.statut === "RESOLU"
+                              ? "bg-emerald-500 text-white font-black"
+                              : "bg-gray-100 text-gray-400 font-black"
+                          }`}
+                        >
+                          <option value="A FAIRE" className="text-slate-900 font-bold">À FAIRE</option>
+                          <option value="EN COURS" className="text-slate-900 font-bold">EN COURS</option>
+                          <option value="RESOLU" className="text-slate-900 font-bold">RÉSOLU</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="mt-6 pt-4 border-t border-gray-50 flex justify-between items-center">
+                      <span className={`text-[9px] font-black uppercase ${isOverdue ? "text-red-600 font-black" : "text-gray-400"}`}>
+                        Délai: <span className="text-mines font-mono">{a.delai}</span>
+                      </span>
+                      
+                      <div className="flex items-center gap-2">
+                        {onTabChange && (
+                          <button
+                            onClick={() => {
+                              onTabChange("capa");
+                            }}
+                            className="flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-3 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest cursor-pointer transition-all shadow-xs"
+                          >
+                            <ClipboardCheck className="w-3.5 h-3.5 text-emerald-500" />
+                            LIEN CAPA
+                          </button>
+                        )}
+
+                        <PDFDownloadLink
+                          generateFn={() => generateAnomalyPDF(a, true)}
+                          filename={`Rapport_Anomalie_${a.ref}_${a.site}.pdf`}
+                          className="flex items-center gap-2 text-[9px] font-black text-hydro uppercase tracking-widest cursor-pointer hover:underline"
+                        >
+                          <FileDown className="w-3 h-3" /> Fiche PDF
+                        </PDFDownloadLink>
+                      </div>
+                    </div>
+                  </motion.div>
+                );
+              }}
+            />
+          </div>
+        </>
+      )}
+
+      {mode === "journalier" && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {groupedReportsList.length === 0 ? (
+            <div className="p-8 text-center text-slate-400 font-bold bg-white rounded-3xl border border-slate-100 col-span-full">
+              Aucun rapport journalier disponible
+            </div>
+          ) : (
+            groupedReportsList.map((r, idx) => (
+              <motion.div
+                key={`${r.site}_${r.date}`}
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: idx * 0.05 }}
+                className="p-6 bg-white border border-slate-100 rounded-[2.5rem] shadow-sm flex flex-col justify-between min-h-[160px] relative overflow-hidden"
+              >
+                <div>
+                  <div className="flex justify-between items-start mb-3">
+                    <span className="text-[9px] font-black bg-hydro/15 text-hydro px-3 py-1 rounded-full uppercase tracking-widest">
+                      {r.site}
+                    </span>
+                    <span className="text-[10px] text-slate-500 font-bold flex items-center gap-1 font-mono">
+                      <Calendar className="w-3.5 h-3.5" />
+                      {r.date}
+                    </span>
+                  </div>
+                  <h4 className="text-sm font-black text-slate-800 tracking-tight pt-1">
+                    RAPPORT JOURNALIER CAA
+                  </h4>
+                  <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wide mt-1">
+                    {r.anomalies.length} CHASSE(S) AUX ANOMALIES ENREGISTRÉE(S)
+                  </p>
+                </div>
+                
+                <div className="mt-6 pt-4 border-t border-slate-50 flex justify-end">
+                  <PDFDownloadLink
+                    generateFn={() => generateDailyAnomalyPDF(r.site, r.date, r.anomalies, true)}
+                    filename={`Excellence-CAA-${r.date.replace(/[\/\\?%*:|"<>]/g, '-')}-${r.site}.pdf`}
+                    className="flex items-center gap-2 text-[10px] font-black text-emerald-600 uppercase tracking-widest bg-emerald-50 hover:bg-emerald-100/80 px-4 py-2.5 rounded-xl transition-all shadow-sm cursor-pointer"
+                  >
+                    <FileDown className="w-3.5 h-3.5" /> Rapport Journalier (PDF)
+                  </PDFDownloadLink>
+                </div>
+              </motion.div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* Creation Modal Form */}
+      <AnimatePresence>
+        {showForm && (
+          <motion.div
+            initial={{ y: "100%" }}
+            animate={{ y: 0 }}
+            exit={{ y: "100%" }}
+            className="fixed inset-0 z-50 bg-black/60 pt-20 overflow-y-auto"
+          >
+            <div className="min-h-full">
+              <div className="sticky top-0 p-4 flex justify-end">
+                <button
+                  onClick={() => setShowForm(false)}
+                  className="w-12 h-12 bg-white/40 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black"
+                >
+                  ✕
+                </button>
+              </div>
+              <AnomalyForm
+                onSuccess={() => {
+                  refresh();
+                  setShowForm(false);
+                }}
+                getZonesForSite={getZonesForSite}
+              />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Editing Modal Form */}
+      <AnimatePresence>
+        {editingAnomaly && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.95, y: 20 }}
+              className="bg-white rounded-[2.5rem] w-full max-w-2xl overflow-hidden shadow-2xl relative"
+            >
+              <div className="bg-slate-900 px-8 py-6 text-white flex justify-between items-center">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 bg-hydro rounded-xl">
+                    <Edit className="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <h3 className="text-md font-black uppercase tracking-tight">Modifier Fiche d'Anomalie</h3>
+                    <p className="text-[10px] text-slate-300 font-bold uppercase tracking-wider">{editingAnomaly.ref}</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setEditingAnomaly(null)}
+                  className="w-10 h-10 bg-white/10 hover:bg-white/20 text-white rounded-full flex items-center justify-center font-black transition-all"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="p-8 space-y-5 max-h-[70vh] overflow-y-auto">
+                {/* Site & Zone */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Site</label>
+                    <select
+                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs"
+                      value={editingAnomaly.site}
+                      onChange={(e) => {
+                        const s = e.target.value as Site;
+                        const nextZones = getZonesForSite(s);
+                        setEditingAnomaly({ 
+                          ...editingAnomaly, 
+                          site: s,
+                          zone: nextZones[0] || ""
+                        });
+                      }}
+                    >
+                      {availableSites.map((s) => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Zone / Secteur</label>
+                    <select
+                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs"
+                      value={editingAnomaly.zone}
+                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, zone: e.target.value })}
+                    >
+                      {getZonesForSite(editingAnomaly.site).map((z) => (
+                        <option key={z} value={z}>{z}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Catégorie & Criticité */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Catégorie HSE</label>
+                    <select
+                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs"
+                      value={editingAnomaly.categorie}
+                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, categorie: e.target.value as any })}
+                    >
+                      <option value="Chute de blocs">Chute de blocs</option>
+                      <option value="Soutènement">Soutènement</option>
+                      <option value="Électricité">Électricité</option>
+                      <option value="Incendie">Incendie</option>
+                      <option value="Engins">Engins</option>
+                      <option value="Explosifs">Explosifs</option>
+                      <option value="Ventilation">Ventilation</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Criticité</label>
+                    <select
+                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs"
+                      value={editingAnomaly.criticite}
+                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, criticite: e.target.value as any })}
+                    >
+                      <option value="Faible">Faible</option>
+                      <option value="Moyenne">Moyenne</option>
+                      <option value="Haute">Haute</option>
+                      <option value="CRITIQUE">CRITIQUE</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Description */}
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Description Technique constatée</label>
+                  <textarea
+                    className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-medium text-xs h-20"
+                    value={editingAnomaly.description}
+                    onChange={(e) => setEditingAnomaly({ ...editingAnomaly, description: e.target.value })}
+                  />
+                </div>
+
+                {/* Action corrective & Délai */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Action Corrective Immédiate</label>
+                    <input
+                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-bold text-xs"
+                      value={editingAnomaly.actionCorrective}
+                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, actionCorrective: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Délai de Résolution</label>
+                    <input
+                      type="date"
+                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-bold text-xs"
+                      value={editingAnomaly.delai}
+                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, delai: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                {/* Responsable & Statut */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Responsable de l'Action</label>
+                    <input
+                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-bold text-xs"
+                      value={editingAnomaly.responsable}
+                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, responsable: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Statut d'Avancement</label>
+                    <select
+                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs"
+                      value={editingAnomaly.statut}
+                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, statut: e.target.value as any })}
+                    >
+                      <option value="A FAIRE">À FAIRE</option>
+                      <option value="EN COURS">EN COURS</option>
+                      <option value="RESOLU">RÉSOLU</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-8 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
+                <button
+                  onClick={() => setEditingAnomaly(null)}
+                  className="px-6 py-4 bg-slate-200 text-slate-700 font-bold rounded-2xl text-[10px] uppercase shadow-sm active:scale-95 transition-all"
+                >
+                  Annuler
+                </button>
+                <button
+                  onClick={async () => {
+                    if (editingAnomaly.statut === "RESOLU" && !editingAnomaly.actionImmediate && !editingAnomaly.actionCorrective) {
+                      alert("Impossible de marquer l'anomalie comme RÉSOLU sans préciser une action immédiate ou une action corrective.");
+                      return;
+                    }
+                    await db.updateAnomaly(editingAnomaly.id, editingAnomaly);
+                    setEditingAnomaly(null);
+                    refresh();
+                  }}
+                  className="px-6 py-4 bg-hydro text-white font-black rounded-2xl text-[10px] uppercase shadow-md active:scale-95 transition-all"
+                >
+                  Enregistrer les corrections
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+export function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => void; getZonesForSite: (site: string) => string[] }) {
+  const [workers] = useState<Travailleur[]>(db.getTravailleurs());
+  const [manualResponsable, setManualResponsable] = useState(false);
+  const [sessionAnomalies, setSessionAnomalies] = useState<Partial<Anomaly>[]>([]);
+
+  const currentUser = db.getCurrentUser();
+  const isHseAdmin = !!(currentUser && (currentUser.role === "ADMIN_HSE" || (currentUser as any).actualRole === "SUPER_ADMIN" || (currentUser as any).actualRole === "ADMIN"));
+  const userSite = isHseAdmin ? "SMI" : (currentUser?.site || "SMI");
+  const availableSites = isHseAdmin ? SITES : [userSite as Site];
+
+  const initialSite = isHseAdmin ? "SMI" : (userSite as Site);
+  const initialZones = getZonesForSite(initialSite);
+
+  const [data, setData] = useState<Partial<Anomaly>>({
+    site: initialSite as any,
+    date: new Date().toISOString().slice(0, 10),
+    heure: new Date().toTimeString().slice(0, 5),
+    description: "",
+    zone: initialZones[0] || "",
+    categorie: "Chute de blocs",
+    criticite: "Faible",
+    responsable: "",
+    actionCorrective: "",
+    delai: new Date(Date.now() + 86400000 * 7).toISOString().slice(0, 10),
+    statut: "A FAIRE",
+    photo: "",
+  });
+
+  const handleCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const validation = await validateImageFile(file);
+      if (!validation.isValid) {
+        const activeUser = db.getCurrentUser();
+        await db.logSecurityThreat({
+          userId: activeUser?.id || "unknown",
+          userEmail: (activeUser as any)?.email || "unknown",
+          userRole: (activeUser as any)?.actualRole || activeUser?.role || "unknown",
+          userSite: activeUser?.site || "unknown",
+          threatType: validation.threatType || "MALICIOUS_FILE_UPLOAD",
+          field: "anomalies_photo_upload",
+          rawValue: `Nom: ${file.name}, MIME: ${file.type}, Taille: ${file.size}`,
+          sanitizedValue: "BLOCKED",
+          blocked: true,
+          severity: "HIGH",
+          deviceInfo: navigator.userAgent
+        });
+        window.dispatchEvent(new CustomEvent("security-alert", { detail: validation.error || "Fichier malveillant ou non autorisé." }));
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const rawResult = reader.result as string;
+        compressImage(rawResult).then((compressedResult) => {
+          setData((prev) => ({ ...prev, photo: compressedResult }));
+        });
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  // Filter workers based on the selected site
+  const filteredWorkers = workers.filter(w => w.site === data.site);
+  const displayWorkers = filteredWorkers.length > 0 ? filteredWorkers : workers;
+
+  const handleAddAnomalyToSession = () => {
+    if (!data.description) {
+      alert("ERREUR : La description de l'anomalie est obligatoire.");
+      return;
+    }
+
+    const ref = `ANO-${data.site}-${new Date().getFullYear()}-${Math.floor(Math.random() * 900) + 100}`;
+    const newAnomaly: Partial<Anomaly> = {
+      ...(data as any),
+      id: crypto.randomUUID(),
+      ref,
+      responsable: data.responsable || `${data.site} - À désigner`,
+      synced: false,
+    };
+
+    setSessionAnomalies((prev) => [...prev, newAnomaly]);
+
+    // Keep fields like site, zone, date, workers, delay etc. but RESET description, actionCorrective and photo so they can quickly type the next one!
+    setData((prev) => ({
+      ...prev,
+      description: "",
+      actionCorrective: "",
+      photo: "",
+    }));
+  };
+
+  const handleRemoveFromSession = (index: number) => {
+    setSessionAnomalies((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleFinalSave = () => {
+    const finalSession = [...sessionAnomalies];
+    // If user filled out description on screen, treat it as the last anomaly of the session
+    if (data.description) {
+      const ref = `ANO-${data.site}-${new Date().getFullYear()}-${Math.floor(Math.random() * 900) + 100}`;
+      finalSession.push({
+        ...(data as any),
+        id: crypto.randomUUID(),
+        ref,
+        responsable: data.responsable || `${data.site} - À désigner`,
+        synced: false,
+      });
+    }
+
+    if (finalSession.length === 0) {
+      alert("ERREUR : Veuillez d'abord consigner au moins une anomalie avec une description.");
+      return;
+    }
+
+    // Save all of them to the local DB / firebase!
+    finalSession.forEach((ano) => {
+      db.addAnomaly(ano as Anomaly);
+    });
+
+    onSuccess();
+  };
+
+  const activeZones = getZonesForSite(data.site || "SMI");
+
+  return (
+    <div className="p-6 bg-white rounded-t-[2.5rem] shadow-2xl space-y-6 pb-12">
+      <div className="flex items-center gap-3">
+        <div className="p-4 bg-hydro text-white rounded-2xl shadow-lg">
+          <Search className="w-6 h-6" />
+        </div>
+        <h3 className="text-xl font-black text-slate-900 tracking-tighter uppercase">
+          Chasse aux Anomalies (CAA)
+        </h3>
+      </div>
+
+      <div className="space-y-4">
+        {/* Site & Zone */}
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+              Site d'intervention
+            </label>
+            <select
+              className="w-full bg-slate-900 text-white font-black rounded-2xl px-5 py-4 text-xs focus:outline-none focus:ring-2 focus:ring-hydro border-transparent shadow disabled:opacity-75"
+              style={{ color: '#ffffff' }}
+              value={data.site}
+              onChange={(e) => {
+                const s = e.target.value;
+                const nextZones = getZonesForSite(s);
+                setData({ ...data, site: s as any, zone: nextZones[0] || "" });
+              }}
+              disabled={!isHseAdmin}
+            >
+              {availableSites.map((s) => (
+                <option key={s} value={s} className="bg-slate-900 text-white font-bold">
+                  {s} {s === "SMI" ? "(SAISIE AUTO)" : ""}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+              Zone / Quartier
+            </label>
+            <select
+              className="w-full bg-white border border-slate-200 text-slate-900 rounded-2xl px-5 py-4 font-black focus:outline-none focus:ring-2 focus:ring-hydro text-xs shadow-sm"
+              value={data.zone}
+              onChange={(e) => setData({ ...data, zone: e.target.value })}
+            >
+              {activeZones.map((z) => (
+                <option key={z} value={z}>
+                  {z}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Categorie & Criticite */}
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+              Catégorie HSE
+            </label>
+            <select
+              className="w-full bg-white border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
+              value={data.categorie}
+              onChange={(e) => setData({ ...data, categorie: e.target.value as any })}
+            >
+              <option value="Chute de blocs">Chute de blocs</option>
+              <option value="Soutènement">Soutènement</option>
+              <option value="Électricité">Électricité</option>
+              <option value="Incendie">Incendie</option>
+              <option value="Engins">Engins</option>
+              <option value="Explosifs">Explosifs</option>
+              <option value="Ventilation">Ventilation</option>
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+              Criticité
+            </label>
+            <select
+              className="w-full bg-white border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
+              value={data.criticite}
+              onChange={(e) =>
+                setData({ ...data, criticite: e.target.value as any })
+              }
+            >
+              <option value="Faible">Faible</option>
+              <option value="Moyenne">Moyenne</option>
+              <option value="Haute">Haute</option>
+              <option value="CRITIQUE">CRITIQUE</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Description */}
+        <div className="space-y-1">
+          <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+            Description Technique constatée
+          </label>
+          <textarea
+            className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-4 font-medium text-slate-800 text-xs h-20 focus:outline-none focus:ring-2 focus:ring-hydro"
+            placeholder="Décrivez précisément l'anomalie... (ex: Absence de grillage, purges à effectuer, défaut électrique)"
+            value={data.description}
+            onChange={(e) => setData({ ...data, description: e.target.value })}
+          />
+        </div>
+
+        {/* Responsable & Photo Option */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center justify-between">
+              <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+                Responsable de l'action
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setData({ ...data, responsable: "" });
+                  setManualResponsable(!manualResponsable);
+                }}
+                className="text-[9px] font-black text-hydro uppercase tracking-wider underline hover:text-amber-600 transition-colors"
+              >
+                {manualResponsable ? "Sélection" : "Saisie Manuel"}
+              </button>
+            </div>
+            
+            {!manualResponsable ? (
+              <select
+                className="w-full bg-white border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
+                value={data.responsable || ""}
+                onChange={(e) => setData({ ...data, responsable: e.target.value })}
+              >
+                <option value="">-- Choisir un responsable --</option>
+                {displayWorkers.map((w) => (
+                  <option key={w.id} value={`${w.prenom} ${w.nom}`}>
+                    {w.prenom} {w.nom} ({w.poste})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
+                placeholder="Prénom & Nom du responsable"
+                value={data.responsable || ""}
+                onChange={(e) =>
+                  setData({ ...data, responsable: e.target.value })
+                }
+              />
+            )}
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+              Preuve Visuelle (Optionnelle)
+            </label>
+            <label
+              className="w-full h-[52px] border-2 border-dashed rounded-2xl flex items-center justify-center gap-3 transition-all cursor-pointer overflow-hidden bg-slate-50 border-slate-200 hover:border-hydro"
+            >
+              {data.photo ? (
+                <div className="flex items-center gap-2 px-3 w-full h-full bg-slate-100">
+                  <img
+                    src={data.photo}
+                    className="w-10 h-10 object-cover rounded-lg border border-slate-300"
+                    alt="Preuve"
+                  />
+                  <span className="text-[10px] text-emerald-600 font-bold block truncate max-w-[120px]">✓ Photo ajoutée</span>
+                  <button 
+                    type="button" 
+                    onClick={(e) => { e.preventDefault(); setData({...data, photo: ""}); }} 
+                    className="ml-auto text-[9px] font-black text-red-500 bg-red-100 px-2 py-1 rounded"
+                  >
+                    Effacer
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-3">
+                  <Camera className="w-5 h-5 text-slate-400" />
+                  <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wide">
+                    Associer une photo
+                  </span>
+                </div>
+              )}
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={handleCapture}
+              />
+            </label>
+          </div>
+        </div>
+
+        {/* Action corrective & Délai */}
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+              Action Corrective Immédiate
+            </label>
+            <input
+              className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
+              placeholder="Ce qui doit être fait..."
+              value={data.actionCorrective}
+              onChange={(e) =>
+                setData({ ...data, actionCorrective: e.target.value })
+              }
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+              Délai de Résolution
+            </label>
+            <input
+              type="date"
+              className="w-full bg-white border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
+              value={data.delai}
+              onChange={(e) => setData({ ...data, delai: e.target.value })}
+            />
+          </div>
+        </div>
+
+        {/* Session anomalies list */}
+        {sessionAnomalies.length > 0 && (
+          <div className="p-4 bg-slate-50 border border-slate-200/60 rounded-[2.2rem] space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[9px] font-black text-slate-700 uppercase tracking-wider block">
+                📋 Séance : {sessionAnomalies.length} Anomalie(s) en attente
+              </span>
+              <button
+                type="button"
+                onClick={() => setSessionAnomalies([])}
+                className="text-[9px] font-black text-red-600 uppercase underline"
+              >
+                Tout vider
+              </button>
+            </div>
+            <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+              {sessionAnomalies.map((ano, idx) => (
+                <div key={ano.id || idx} className="bg-white p-3 rounded-xl border border-slate-100 flex items-center justify-between gap-3 shadow-sm">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[10px] font-black text-slate-800 line-clamp-1 truncate">
+                      <span className="text-hydro mr-1 font-mono">[{ano.zone}]</span> {ano.description}
+                    </p>
+                    <p className="text-[8px] text-slate-400 font-bold font-mono">
+                      Catégorie : {ano.categorie} · Resp : {ano.responsable}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveFromSession(idx)}
+                    className="text-[9px] font-black text-red-500 hover:text-red-700 px-2 py-1 bg-red-50 rounded-lg shrink-0"
+                  >
+                    Effacer
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Action Buttons */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4">
+          <button
+            type="button"
+            onClick={handleAddAnomalyToSession}
+            className="py-5 bg-slate-900 text-white font-black rounded-3xl shadow-md uppercase tracking-wider text-[11px] hover:bg-slate-800 active:scale-95 transition-all flex items-center justify-center gap-2"
+          >
+            <Plus className="w-4 h-4 font-black" /> Consigner & ajouter une autre
+          </button>
+          
+          <button
+            type="button"
+            onClick={handleFinalSave}
+            className="py-5 bg-hydro text-white font-black rounded-3xl shadow-xl uppercase tracking-wider text-[11px] hover:bg-amber-600 active:scale-95 transition-all flex items-center justify-center gap-2"
+          >
+            <CheckCircle className="w-4 h-4" /> Enregistrer & Quitter ({sessionAnomalies.length + (data.description ? 1 : 0)})
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+

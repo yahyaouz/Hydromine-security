@@ -1,0 +1,3175 @@
+import React, { useState, useEffect, useRef, cloneElement, useCallback } from "react";
+import {
+  Shield, Home, BookOpen, AlertTriangle, Slash, BarChart2, BarChart3, CheckCircle, RefreshCcw, User,
+  MapPin, Clock, ChevronRight, ChevronLeft, ChevronDown, PlusCircle, Edit2, UserPlus, FolderTree,
+  Move, TrendingDown, TrendingUp, Triangle, Users, Settings, Plus, Sparkles, FileText, Filter,
+  Search, Trash2, ChartArea, FileDown, ClipboardCheck, Activity, Newspaper, ShieldCheck, BrainCircuit,
+  Award, Camera, Timer, History, Edit, Lock, Globe, Calendar, Zap, Wind, Flame, Lightbulb,
+  ArrowLeft, ArrowRight, ShieldAlert, Book, HelpCircle, Scale, ExternalLink, AlertOctagon, Mic,
+  MessageSquare, Square, Play, Pause, Circle, RotateCcw, Cpu, XCircle, Bell, TriangleAlert,
+  Moon, Sun, Trophy, Sliders, PanelLeftOpen, PanelLeftClose, LogOut, Send, Eye, Megaphone,
+  Info, Mail, Monitor, Smartphone, Wifi, WifiOff, RefreshCw, FolderOpen, Paperclip, ChevronUp,
+  Upload, X, Target, Check, Layers
+} from "lucide-react";
+import { motion, AnimatePresence } from "motion/react";
+import {
+  Site, AuditSection, Sensibilisation, Evenement, Avertissement, StatsHeures, Travailleur, Audit,
+  PlanAction, UserProfile, Anomaly, EmergencyAlert, Take5, VehicleCheck, EnvMonitoring, LockedMonth,
+  LegalReference, LawCategory, SafetyFlash, SafetyToolTemplate, EnrichedSafetyTheme, SafetyQuizQuestion,
+  Witness, RisqueRegistre, ObjectifCible, NiveauProbabilite, NiveauGravite, VLEP, SiteConfig,
+  ChecklistItemConfig, AuditPointage, PointageExplanation, PlannedDay, DialogueEditLog, HierarchyCategory,
+  MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, HseWeeklyReport,
+  IsoObligation, ObligationFrequence, ObligationStatut, ObligationEcheance, DocumentIso, DocCategorie,
+  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog
+} from "../types";
+import { db, SecurityThreat, BannedUser } from "../lib/db";
+import { sanitizeInput, detectThreat, validateImageFile, buildThreatReport } from "../lib/security";
+import { auth, db as firestore, storage } from "../lib/firebase";
+import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
+import { doc, onSnapshot, collection } from "firebase/firestore";
+import { PDFDownloadLink } from "./PDFDownloadLink";
+import { ISO_DETAILS } from "../constants/isoData";
+import { ISO_CLAUSES_MAP, getIsoScoreStatus, getIsoScoreColor, getIsoScoreLabel } from "../constants/isoMapping";
+import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calculerDateRevision } from "../constants/documentsObligatoires";
+import { LAWS_DATA } from "../constants/laws";
+import { VLEP_DATA } from "../constants/vlep";
+import { SAFETY_FLASHES, SAFETY_TOOLS, ENRICHED_THEMES } from "../constants/safetyCulture";
+import {
+  generateSensibilisationPDF,
+  generateEvenementPDF,
+  generateSafetyHighlightsPDF,
+  generateAuditPDF,
+  generateAnomalyPDF,
+  generateDailyAnomalyPDF,
+  generateMonthlyHSEReport,
+  generateLegalAuditPDF,
+  generateIsoAuditPdf,
+} from "../lib/pdf";
+import { Pagination } from "./CommonUI";
+import bannerExcellence from "../assets/images/Banner excellence.jpg";
+
+const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
+const THEMES = [
+  "Gestion des parois et purge (Puits/Galeries)",
+  "Risques Gaz : CO, NO2 et méthane au fond",
+  "Ventilation : Circuit d'air et barrages",
+  "Manipulation des explosifs et tirs de mine",
+  "Consignation et Lock-Out électrique",
+  "Circulation des engins en rampe et galeries",
+  "Soutènement : Boulonnage, Grillage et Gunitage",
+  "Incendie au fond : Utilisation des auto-sauveteurs",
+  "Stabilité des haldes et versements",
+  "Travail en hauteur sur échelles et plateformes",
+  "Manutention manuelle et ergonomie en milieu exigu",
+  "Risques liés aux convoyeurs et points rentrants",
+  "Signalisation et communication au fond (Radio/Codes)",
+  "Lutte contre la poussière : Abattage et Arrosage",
+  "Premiers secours en milieu souterrain",
+  "Gestion des effluents et huiles usagées",
+  "Vérification des engins avant poste (Prise en main)",
+  "Consignes en cas de perte de visibilité (Fumée/Poussière)",
+  "Sécurité du personnel en zone de tir",
+  "Gestion des déchets et propreté des galeries",
+];
+
+export function SettingsModule({
+  user,
+  setUser,
+  onSuccess,
+  messagesOfficiels = [],
+  messagesReponses = [],
+}: {
+  user: UserProfile;
+  setUser: (u: UserProfile) => void;
+  onSuccess?: (m: string) => void;
+  messagesOfficiels?: MessageOfficiel[];
+  messagesReponses?: MessageReponse[];
+}) {
+  const [name, setName] = useState(user.name);
+  const [role, setRole] = useState(user.role);
+  const [site, setSite] = useState(user.site);
+
+  const [accounts, setAccounts] = useState<any[]>([]);
+  const [accountsLoading, setAccountsLoading] = useState(true);
+
+  const [activeTab, setActiveTab] = useState<"PROFIL" | "ACCES" | "HEURES" | "CHANTIERS" | "MESSAGERIE" | "CYBER" | "IA_ANALYSE">("PROFIL");
+
+  // Cybersecurity Admin States
+  const [securityThreats, setSecurityThreats] = useState<SecurityThreat[]>([]);
+  const [selectedThreatDetails, setSelectedThreatDetails] = useState<SecurityThreat | null>(null);
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [bannedList, setBannedList] = useState<BannedUser[]>([]);
+  const [threatFilterSeverity, setThreatFilterSeverity] = useState<string>("TOUS");
+  const [threatFilterType, setThreatFilterType] = useState<string>("TOUS");
+  const [banEmail, setBanEmail] = useState("");
+  const [banReason, setBanReason] = useState("");
+  const [selectedTraceUser, setSelectedTraceUser] = useState<string>("TOUS");
+  const [selectedLeaderboardUser, setSelectedLeaderboardUser] = useState<string | null>(null);
+  const [leaderboardMonthFilter, setLeaderboardMonthFilter] = useState<string>("TOUS");
+
+  const isSuperAdmin = (user as any).actualRole === "SUPER_ADMIN" || (user.role as string) === "SUPER_ADMIN" || (user as any).email === "yahyaouzrirou@gmail.com" || user.name === "Ouzrirou Yahya";
+  const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
+
+  // Load real-time stats for Cybersecurity
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    setSecurityThreats(db.getSecurityThreats());
+    setBannedList(db.getBannedUsers());
+
+    const unsubThreats = db.onSecurityThreatsChange(() => {
+      setSecurityThreats(db.getSecurityThreats());
+    });
+    const unsubBanned = db.onBannedUsersChange(() => {
+      setBannedList(db.getBannedUsers());
+    });
+
+    // Listen to audit logs for Module 4/5 view
+    const auditLogsRef = collection(firestore, "auditLogs");
+    const unsubAudits = onSnapshot(auditLogsRef, (snap) => {
+      const logs: any[] = [];
+      snap.forEach((doc) => {
+        logs.push({ id: doc.id, ...doc.data() });
+      });
+      // Sort by timestamp desc
+      logs.sort((a, b) => {
+        const tA = (a.timestamp && a.timestamp.seconds) || (a.timestamp && a.timestamp.getTime ? a.timestamp.getTime() / 1000 : 0) || 0;
+        const tB = (b.timestamp && b.timestamp.seconds) || (b.timestamp && b.timestamp.getTime ? b.timestamp.getTime() / 1000 : 0) || 0;
+        return tB - tA;
+      });
+      setAuditLogs(logs);
+    });
+
+    return () => {
+      unsubThreats();
+      unsubBanned();
+      unsubAudits();
+    };
+  }, [isSuperAdmin]);
+
+  const handleBanUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!banEmail.trim() || !banReason.trim()) return;
+    try {
+      await db.rawBanEmail(banEmail.trim().toLowerCase(), banReason.trim(), (user as any).email || user.name, true);
+      setBanEmail("");
+      setBanReason("");
+      alert(`L'utilisateur ${banEmail} a été banni avec succès.`);
+    } catch (e: any) {
+      alert(`Erreur lors du bannissement: ${e.message}`);
+    }
+  };
+
+  const handleUnbanUser = async (email: string) => {
+    if (!confirm(`Voulez-vous réhabiliter (débannir) ${email} ?`)) return;
+    try {
+      await db.rawUnbanEmail(email);
+      alert(`L'utilisateur ${email} a été réhabilité.`);
+    } catch (e: any) {
+      alert(`Erreur lors du débannissement: ${e.message}`);
+    }
+  };
+
+  const [msgTitre, setMsgTitre] = useState("");
+  const [msgContenu, setMsgContenu] = useState("");
+  const [msgImportance, setMsgImportance] = useState<"INFO" | "URGENT" | "CRITIQUE">("INFO");
+  const [msgDestinataires, setMsgDestinataires] = useState<"TOUS" | Site>("TOUS");
+  const [isSendingMsg, setIsSendingMsg] = useState(false);
+  const [composerBanner, setComposerBanner] = useState("");
+
+  const [activeTracksMsgId, setActiveTracksMsgId] = useState<string | null>(null);
+  const [activeRepliesMsgId, setActiveRepliesMsgId] = useState<string | null>(null);
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!msgTitre.trim() || !msgContenu.trim()) {
+      alert("Veuillez remplir le titre et le contenu du message.");
+      return;
+    }
+
+    const sanitizedTitre = sanitizeInput(msgTitre.trim());
+    const sanitizedContenu = sanitizeInput(msgContenu.trim());
+
+    // Threat detection before submission
+    const threatTitre = detectThreat(sanitizedTitre);
+    const threatContenu = detectThreat(sanitizedContenu);
+    if (threatTitre.isThreat || threatContenu.isThreat) {
+      const threatType = threatTitre.isThreat ? threatTitre.type : threatContenu.type;
+      const threatField = threatTitre.isThreat ? "msgTitre" : "msgContenu";
+      const rawVal = threatTitre.isThreat ? msgTitre : msgContenu;
+      
+      await db.logSecurityThreat({
+        userId: user.id || "unknown",
+        userEmail: (user as any).email || "unknown",
+        userRole: (user as any).actualRole || user.role || "unknown",
+        userSite: user.site || "unknown",
+        threatType: threatType,
+        field: `settings_messages_${threatField}`,
+        rawValue: rawVal,
+        sanitizedValue: sanitizeInput(rawVal),
+        blocked: true,
+        severity: "CRITICAL",
+        deviceInfo: navigator.userAgent
+      });
+      alert(`🚨 ACTIVITÉ SUSPECTE BLOQUÉE\n\nTentative de ${threatType} détectée sur le champ "${threatField}". L'incident a été tracé et signalé à l'administrateur.`);
+      return;
+    }
+    
+    setIsSendingMsg(true);
+    setComposerBanner("");
+    try {
+      await db.sendMessageOfficiel({
+        titre: sanitizedTitre.slice(0, 100),
+        contenu: sanitizedContenu.slice(0, 1000),
+        importance: msgImportance,
+        auteur: user.name || "Administrateur HSE",
+        auteurUid: user.id || "admin",
+        destinataires: msgDestinataires,
+      });
+
+      // Log HSE Audit Event
+      await db.logAuditEvent(
+        "ENVOI_MESSAGE_OFFICIEL",
+        `Diffusion de message [${msgImportance}] - "${sanitizedTitre.slice(0, 30)}..." vers ${msgDestinataires}`
+      );
+
+      // On Success
+      const destLabel = msgDestinataires === "TOUS" ? "TOUS LES SITES" : msgDestinataires;
+      setComposerBanner(`✓ Message envoyé à ${destLabel}`);
+      if (onSuccess) onSuccess(`✓ Message envoyé à ${destLabel}`);
+      
+      // Clear Form Fields
+      setMsgTitre("");
+      setMsgContenu("");
+      setMsgImportance("INFO");
+      setMsgDestinataires("TOUS");
+      
+      // Clear banner after 3000 ms
+      setTimeout(() => {
+        setComposerBanner("");
+      }, 3000);
+    } catch (error) {
+      console.error("Error sending official message:", error);
+      alert("Erreur lors de la publication du message.");
+    } finally {
+      setIsSendingMsg(false);
+    }
+  };
+
+  const loadAccounts = async () => {
+    setAccountsLoading(true);
+    const list = await db.getAccounts();
+    setAccounts(list);
+    setAccountsLoading(false);
+  };
+
+  const handleUpdateAccount = async (uid: string, field: string, value: any) => {
+    let success = false;
+    if (field === "active") {
+      success = await db.updateAccount(uid, "active", value);
+      if (success) {
+        // Enregistrer la désactivation ou l'activation manuelle pour distinguer de l'attente initiale
+        await db.updateAccount(uid, "deactivatedManually", !value);
+      }
+    } else {
+      success = await db.updateAccount(uid, field, value);
+    }
+
+    if (success) {
+      db.logAuditEvent(`MODIFICATION_COMPTE_${field.toUpperCase()}`, `${uid}: ${value}`);
+      if (onSuccess) onSuccess("Compte mis à jour !");
+    } else {
+      alert("Erreur lors de la mise à jour");
+    }
+  };
+
+  const handleApproveUser = async (uid: string, name: string, site: string) => {
+    try {
+      await db.approveUser(uid);
+      if (onSuccess) onSuccess(`Compte approuvé — ${name} a été activé sur ${site}`);
+      db.logAuditEvent("APPROBATION_COMPTE", `${name} (${uid}) activé pour site ${site}`);
+    } catch (e: any) {
+      console.error("Error approving user:", e);
+      alert("Erreur lors de l'approbation du compte");
+    }
+  };
+
+  const handleRejectUser = async (uid: string, name: string) => {
+    if (confirm(`Êtes-vous sûr de vouloir refuser et supprimer le compte de ${name} ?`)) {
+      try {
+        await db.rejectUser(uid);
+        if (onSuccess) onSuccess(`Compte refusé — Le compte de ${name} a été supprimé.`);
+        db.logAuditEvent("REFUS_COMPTE", `Compte de ${name} (${uid}) a été supprimé.`);
+      } catch (e: any) {
+        console.error("Error rejecting user:", e);
+        alert("Erreur lors du refus du compte");
+      }
+    }
+  };
+
+  useEffect(() => {
+    setAccountsLoading(true);
+    const unsubscribe = onSnapshot(
+      collection(firestore, "accounts"),
+      (snapshot) => {
+        const list: any[] = [];
+        snapshot.forEach((doc) => {
+          list.push({ uid: doc.id, ...doc.data() });
+        });
+        setAccounts(list);
+        setAccountsLoading(false);
+      },
+      (error) => {
+        console.error("Error setting up dynamic accounts listener:", error);
+        setAccountsLoading(false);
+      }
+    );
+    return () => unsubscribe();
+  }, []);
+
+  const [stats, setStats] = useState<StatsHeures[]>(db.getStatsHeures());
+  const [locked, setLocked] = useState<LockedMonth[]>(db.getLockedMonths());
+  
+  const [hoursFilterSite, setHoursFilterSite] = useState<string>('TOUS');
+  const [hoursFilterYear, setHoursFilterYear] = useState<string>('TOUS');
+
+  const [monthToLock, setMonthToLock] = useState(
+    new Date().toISOString().slice(0, 7),
+  );
+  const [siteHours, setSiteHours] = useState<Record<Site, number>>({
+    SMI: 0,
+    OUMEJRANE: 0,
+    KOUDIA: 0,
+    OUANSIMI: 0,
+    "BOU-AZZER": 0,
+  });
+
+  // Site Config variables
+  const [configSite, setConfigSite] = useState<Site>("SMI");
+  const [currentConfig, setCurrentConfig] = useState<SiteConfig>(
+    db.getSiteConfig("SMI"),
+  );
+
+  // Sync current config when selected site changes
+  useEffect(() => {
+    setCurrentConfig(db.getSiteConfig(configSite));
+  }, [configSite]);
+
+  // States to add new items
+  const [newSector, setNewSector] = useState("");
+  const [newItemCategory, setNewItemCategory] = useState(
+    "Génie Minier & Soutènement",
+  );
+  const [newItemLabel, setNewItemLabel] = useState("");
+  const [newItemConforme, setNewItemConforme] = useState("");
+  const [newItemEcart, setNewItemEcart] = useState("");
+
+  // Handlers
+  const handleAddSector = () => {
+    const trimmed = newSector.trim();
+    if (!trimmed) return;
+    if (
+      currentConfig.secteurs
+        .map((s) => s.toUpperCase())
+        .includes(trimmed.toUpperCase())
+    ) {
+      alert("Ce secteur existe déjà !");
+      return;
+    }
+    const updated: SiteConfig = {
+      ...currentConfig,
+      secteurs: [...currentConfig.secteurs, trimmed],
+    };
+    setCurrentConfig(updated);
+    db.saveSiteConfig(updated);
+    setNewSector("");
+    if (onSuccess)
+      onSuccess(`Secteur "${trimmed}" ajouté avec succès pour ${configSite}`);
+  };
+
+  const handleDeleteSector = (secToDelete: string) => {
+    if (!confirm(`Voulez-vous supprimer le secteur "${secToDelete}" ?`)) return;
+    const updated: SiteConfig = {
+      ...currentConfig,
+      secteurs: currentConfig.secteurs.filter((s) => s !== secToDelete),
+    };
+    setCurrentConfig(updated);
+    db.saveSiteConfig(updated);
+    if (onSuccess) onSuccess("Secteur supprimé et sauvegardé");
+  };
+
+  const handleAddChecklistItem = () => {
+    const trimmedLabel = newItemLabel.trim();
+    if (!trimmedLabel) return;
+    const newItem: ChecklistItemConfig = {
+      id: crypto.randomUUID(),
+      category: newItemCategory,
+      label: trimmedLabel,
+      conformeDefault: newItemConforme.trim() || "Conforme",
+      ecartDefault: newItemEcart.trim() || "boulonnage à planifier",
+    };
+    const updated: SiteConfig = {
+      ...currentConfig,
+      checklist: [...currentConfig.checklist, newItem],
+    };
+    setCurrentConfig(updated);
+    db.saveSiteConfig(updated);
+    setNewItemLabel("");
+    setNewItemConforme("");
+    setNewItemEcart("");
+    if (onSuccess) onSuccess("Point de contrôle ajouté et sauvegardé");
+  };
+
+  const handleUpdateChecklistItem = (
+    id: string,
+    field: "label" | "conformeDefault" | "ecartDefault" | "category",
+    value: string,
+  ) => {
+    const updated: SiteConfig = {
+      ...currentConfig,
+      checklist: currentConfig.checklist.map((item) => {
+        if (item.id === id) {
+          return { ...item, [field]: value };
+        }
+        return item;
+      }),
+    };
+    setCurrentConfig(updated);
+    db.saveSiteConfig(updated);
+  };
+
+  const handleDeleteChecklistItem = (idToDelete: string) => {
+    if (!confirm("Voulez-vous supprimer ce point de contrôle ?")) return;
+    const updated: SiteConfig = {
+      ...currentConfig,
+      checklist: currentConfig.checklist.filter(
+        (item) => item.id !== idToDelete,
+      ),
+    };
+    setCurrentConfig(updated);
+    db.saveSiteConfig(updated);
+    if (onSuccess) onSuccess("Point de contrôle supprimé");
+  };
+
+  const refresh = () => {
+    setStats(db.getStatsHeures());
+    setLocked(db.getLockedMonths());
+  };
+
+  useEffect(() => {
+    db.onChange(refresh);
+  }, []);
+
+  useEffect(() => {
+    const hours = db.getStatsHeures().filter((h) => h.periode === monthToLock);
+    const newSiteHours = {
+      SMI: 0,
+      OUMEJRANE: 0,
+      KOUDIA: 0,
+      OUANSIMI: 0,
+      "BOU-AZZER": 0,
+    };
+    hours.forEach((h) => {
+      newSiteHours[h.site] = h.heures;
+    });
+    setSiteHours(newSiteHours);
+  }, [monthToLock]);
+
+  const saveHours = () => {
+    SITES.forEach((s) => {
+      if (siteHours[s] > 0) {
+        db.saveStatsHeure({
+          id: `${s}_${monthToLock}`,
+          site: s,
+          periode: monthToLock,
+          heures: siteHours[s],
+          joursPerdus: 0,
+        });
+      }
+    });
+    refresh();
+    alert("Heures enregistrées pour la période " + monthToLock);
+  };
+
+  const handleLock = () => {
+    if (
+      confirm(
+        "Voulez-vous clore le mois " +
+          monthToLock +
+          " ? Cette action protégera les données contre toute modification.",
+      )
+    ) {
+      db.lockMonth(monthToLock, user.name);
+      refresh();
+      if (onSuccess) onSuccess("Mois " + monthToLock + " clôturé avec succès");
+    }
+  };
+
+  const handleGenerateMonthly = async () => {
+    const data = {
+      sites: SITES,
+      getSiteStats: (s: Site | "TOUS") => ({
+        score: db.getSafetyScore(s, monthToLock),
+        tf1: db.getTF1(s, monthToLock),
+        tf2: 0,
+        daysSinceLast: db.getDaysSinceLastAccident(s, monthToLock),
+      }),
+      sensibs: db
+        .getSensibilisations()
+        .filter((s) => s.date && s.date.startsWith(monthToLock)),
+      anomalies: db
+        .getAnomalies()
+        .filter((a) => a.date && a.date.startsWith(monthToLock)),
+      events: db
+        .getEvenements()
+        .filter((e) => e.date && e.date.startsWith(monthToLock)),
+      averts: db
+        .getAvertissements()
+        .filter((a) => a.date && a.date.startsWith(monthToLock)),
+      plans: db.getPlanActions(),
+      audits: db
+        .getAudits()
+        .filter((au) => au.date && au.date.startsWith(monthToLock)),
+    };
+    await generateMonthlyHSEReport(monthToLock, data);
+  };
+
+  const pendingCount = accounts.filter(
+    (acc) =>
+      acc.active === false &&
+      acc.email !== "yahyaouzrirou@gmail.com" &&
+      !acc.deactivatedManually
+  ).length;
+
+  const pendingActivation = accounts.filter(
+    (acc) =>
+      acc.active === false &&
+      acc.email !== "yahyaouzrirou@gmail.com" &&
+      !acc.deactivatedManually
+  );
+
+  const deactivatedAccounts = accounts.filter(
+    (acc) =>
+      acc.active === false &&
+      acc.email !== "yahyaouzrirou@gmail.com" &&
+      acc.deactivatedManually === true
+  );
+
+  const activeAccounts = accounts.filter(
+    (acc) =>
+      acc.active === true || acc.email === "yahyaouzrirou@gmail.com"
+  );
+
+  // Stats calculations for Cybersecurity Shield
+  const totalThreats = securityThreats.length;
+  const threats24h = securityThreats.filter(t => {
+    const timestamp = t.timestamp && (t.timestamp as any).toDate ? (t.timestamp as any).toDate() : new Date(t.timestamp);
+    return Date.now() - timestamp.getTime() < 86400000;
+  });
+  const criticalThreats = securityThreats.filter(t => t.severity === "CRITICAL" || t.severity === "HIGH").length;
+  
+  // Find most targeted field
+  const fieldCounts: Record<string, number> = {};
+  securityThreats.forEach(t => {
+    if (t.field) fieldCounts[t.field] = (fieldCounts[t.field] || 0) + 1;
+  });
+  let mostTargetedField = "Aucun";
+  let maxFieldCount = 0;
+  Object.entries(fieldCounts).forEach(([f, count]) => {
+    if (count > maxFieldCount) {
+      mostTargetedField = f;
+      maxFieldCount = count;
+    }
+  });
+
+  // Filter threats for Cyber Tab and security analysis
+  const filteredThreats = securityThreats.filter(t => {
+    const matchSeverity = threatFilterSeverity === "TOUS" || t.severity === threatFilterSeverity;
+    const matchType = threatFilterType === "TOUS" || t.threatType === threatFilterType;
+    return matchSeverity && matchType;
+  });
+
+  return (
+    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
+      <div 
+        className="p-6 rounded-[2rem] border border-[#D4AF37]/40 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300 relative overflow-hidden shadow-md text-slate-900"
+        style={{
+          backgroundImage: `url(${bannerExcellence})`,
+          backgroundSize: "cover",
+          backgroundPosition: "left center",
+        }}
+      >
+        <div className="flex items-center gap-3.5 relative z-10">
+          <div className="p-3 rounded-2xl bg-black/30 border border-[#D4AF37]/60 text-[#D4AF37] shadow-sm backdrop-blur-md">
+            <Settings className="w-6 h-6 font-bold" />
+          </div>
+          <div>
+            <h2 className="text-xl font-black text-white uppercase tracking-wider [text-shadow:_0_2px_8px_rgba(0,0,0,0.85)]">
+              Administration Système & Sécurité HSE
+            </h2>
+            <p className="text-[11px] font-bold uppercase tracking-widest text-amber-200/90 [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
+              Gouvernance, comptes utilisateurs, cyber-protection & configuration
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Sub-tabs bar - Scrollable and responsive */}
+      <div 
+        className="flex gap-2 overflow-x-auto pb-1.5 scrollbar-none" 
+        style={{ WebkitOverflowScrolling: "touch" }}
+      >
+        <button
+          onClick={() => setActiveTab("PROFIL")}
+          className={`flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-3 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
+            activeTab === "PROFIL"
+              ? "bg-slate-900 border-slate-900 text-white shadow-md shadow-slate-950/20"
+              : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
+          }`}
+        >
+          <User className="w-3.5 h-3.5" />
+          MON PROFIL
+        </button>
+
+        <button
+          onClick={() => setActiveTab("ACCES")}
+          className={`flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-3 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
+            activeTab === "ACCES"
+              ? "bg-slate-900 border-slate-900 text-white shadow-md shadow-slate-950/20"
+              : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
+          }`}
+        >
+          <Users className="w-3.5 h-3.5" />
+          ACCÈS {pendingCount > 0 ? `(${pendingCount})` : ""}
+        </button>
+
+        <button
+          onClick={() => setActiveTab("HEURES")}
+          className={`flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-3 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
+            activeTab === "HEURES"
+              ? "bg-slate-900 border-slate-900 text-white shadow-md shadow-slate-950/20"
+              : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
+          }`}
+        >
+          <Clock className="w-3.5 h-3.5" />
+          HEURES & CLÔTURES
+        </button>
+
+        <button
+          onClick={() => setActiveTab("CHANTIERS")}
+          className={`flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-3 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
+            activeTab === "CHANTIERS"
+              ? "bg-slate-900 border-slate-900 text-white shadow-md shadow-slate-950/20"
+              : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
+          }`}
+        >
+          <Settings className="w-3.5 h-3.5" />
+          CONFIGURATION
+        </button>
+
+        <button
+          onClick={() => setActiveTab("MESSAGERIE")}
+          className={`flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-3 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
+            activeTab === "MESSAGERIE"
+              ? "bg-slate-900 border-slate-900 text-white shadow-md shadow-slate-950/20"
+              : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
+          }`}
+        >
+          <MessageSquare className="w-3.5 h-3.5" />
+          MESSAGERIE
+        </button>
+
+        {isSuperAdmin && (
+          <button
+            onClick={() => setActiveTab("CYBER")}
+            className={`flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-3 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
+              activeTab === "CYBER"
+                ? "bg-slate-950 border-slate-950 text-red-500 shadow-md shadow-slate-950/20"
+                : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
+            }`}
+          >
+            <Shield className="w-3.5 h-3.5 text-red-505 animate-pulse" />
+            🔒 CYBERSÉCURITÉ
+          </button>
+        )}
+
+        {isSuperAdmin && (
+          <button
+            onClick={() => setActiveTab("IA_ANALYSE")}
+            className={`flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-3 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
+              activeTab === "IA_ANALYSE"
+                ? "bg-slate-950 border-slate-950 text-cyan-400 shadow-md shadow-slate-950/20"
+                : "bg-white border-slate-200 text-indigo-500 hover:bg-indigo-50"
+            }`}
+          >
+            <BrainCircuit className="w-3.5 h-3.5 text-cyan-400 animate-pulse" />
+            🤖 EXPERT IA & TRAÇABILITÉ
+          </button>
+        )}
+      </div>
+
+      {/* Tab 1: Mon Profil */}
+      {activeTab === "PROFIL" && (
+        <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
+          <div className="flex items-center justify-between">
+            <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+              <User className="w-3 h-3 text-hydro" /> Mon Profil Expert
+            </h3>
+            <button
+              onClick={() => db.login()}
+              className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-xl text-[9px] font-black text-slate-600 hover:bg-slate-50 transition-all shadow-sm"
+            >
+              <img
+                src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
+                alt=""
+                className="w-3 h-3"
+              />
+              AUTHENTIFICATION GOOGLE
+            </button>
+          </div>
+          <div className="flex items-center gap-6">
+            <div className="w-16 h-16 bg-slate-900 text-hydro rounded-2xl flex items-center justify-center text-xl font-black shadow-xl shrink-0">
+              {name
+                .split(" ")
+                .map((n) => n[0])
+                .join("")}
+            </div>
+            <div className="flex-1 space-y-4">
+              <div className="space-y-1">
+                <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
+                  Nom complet
+                </label>
+                <input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full bg-slate-50 border-transparent rounded-xl px-4 py-3 text-xs font-black"
+                  placeholder="NOM COMPLET"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
+                  Rôle HSE
+                </label>
+                <select
+                  value={role}
+                  onChange={(e) => setRole(e.target.value as any)}
+                  className="w-full bg-slate-50 border-transparent rounded-xl px-4 py-3 text-[10px] font-black uppercase"
+                >
+                  <option value="ADMIN_HSE">
+                    ADMINISTRATEUR HSE (YAHYA OUZRIROU)
+                  </option>
+                  <option value="CHEF_SITE">CHEF DE SITE</option>
+                  <option value="INSPECTEUR">ANIMATEUR HSE / INSPECTEUR</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
+                  Affectation Site
+                </label>
+                <select
+                  value={site}
+                  onChange={(e) => setSite(e.target.value as any)}
+                  className="w-full bg-slate-50 border-transparent rounded-xl px-4 py-3 text-[10px] font-black uppercase"
+                >
+                  <option value="TOUS">TOUS LES SITES</option>
+                  {SITES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button
+                onClick={() => {
+                  setUser({ ...user, name, role, site: site as any });
+                  if (onSuccess)
+                    onSuccess("Profil mis à jour : " + name + " (" + role + ")");
+                }}
+                className="w-full py-2.5 bg-hydro hover:bg-slate-800 text-white text-[9px] font-black uppercase tracking-widest rounded-xl transition-all cursor-pointer"
+              >
+                Mettre à jour le profil
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 2: Gestion des Accès with automatic snapshot update */}
+      {activeTab === "ACCES" && (
+        <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
+          <div className="flex items-center justify-between border-b pb-4">
+            <div className="flex items-center gap-2">
+              <Users className="w-4 h-4 text-hydro" />
+              <h3 className="text-sm font-black text-slate-800 uppercase tracking-tight">
+                Gestion de Comptes Souterrains & Rôles
+              </h3>
+            </div>
+            <div className="px-3 py-1 bg-emerald-50 text-emerald-700 font-mono text-[9px] font-bold rounded-lg uppercase select-none flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
+              Synchronisé en Temps Réel
+            </div>
+          </div>
+
+          {accountsLoading ? (
+            <div className="py-8 text-center text-xs text-slate-400">
+              Chargement des comptes utilisateurs depuis Firestore...
+            </div>
+          ) : (
+            <div className="space-y-8">
+              {/* Demandes en attente first with Orange/Amber badges */}
+              {pendingActivation.length > 0 ? (
+                <div className="space-y-3">
+                  <h4 className="text-[10px] font-black text-amber-500 uppercase tracking-wider pl-1 flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+                    Demandes d'activation en attente d'approbation ({pendingActivation.length})
+                  </h4>
+                  <div className="divide-y divide-slate-100 bg-amber-50/10 border border-amber-200/50 rounded-3xl p-4">
+                    {pendingActivation.map((acc: any) => (
+                      <div key={acc.uid} className="py-4 first:pt-0 last:pb-0 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-black text-slate-800">{acc.name}</span>
+                            <span className="px-2 py-0.5 rounded-full text-[8px] font-bold font-mono bg-amber-100 text-amber-800 border border-amber-200/40 tracking-wider uppercase animate-pulse">
+                              En attente
+                            </span>
+                          </div>
+                          {acc.fonction && (
+                            <div className="text-[9px] font-black uppercase text-amber-605 bg-amber-50 px-2 py-0.5 rounded-md inline-block border border-amber-200/30">
+                              {acc.fonction}
+                            </div>
+                          )}
+                          <p className="text-[10px] text-slate-400 italic">{acc.email}</p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-4">
+                          {/* Site assigned */}
+                          <div className="space-y-1">
+                            <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Site Minier</span>
+                            <select
+                              value={acc.site || "SMI"}
+                              onChange={(e) => handleUpdateAccount(acc.uid, "site", e.target.value)}
+                              className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
+                            >
+                              <option value="TOUS">TOUS LES SITES</option>
+                              <option value="SMI">SMI</option>
+                              <option value="BOU-AZZER">BOU-AZZER</option>
+                              <option value="KOUDIA">KOUDIA</option>
+                              <option value="OUANSIMI">OUANSIMI</option>
+                              <option value="OUMEJRANE">OUMEJRANE</option>
+                            </select>
+                          </div>
+
+                          {/* Role assigned */}
+                          <div className="space-y-1">
+                            <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Privilèges</span>
+                            <select
+                              value={acc.role || "HSE_AGENT"}
+                              onChange={(e) => handleUpdateAccount(acc.uid, "role", e.target.value)}
+                              className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
+                            >
+                              <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+                              <option value="ADMIN">ADMIN</option>
+                              <option value="HSE_AGENT">HSE_AGENT</option>
+                            </select>
+                          </div>
+
+                          {/* Options */}
+                          <div className="space-y-1">
+                            <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Actions d'accès</span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleApproveUser(acc.uid, acc.name, acc.site || "SMI")}
+                                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[9px] font-black uppercase cursor-pointer whitespace-nowrap shadow-sm transition-all"
+                              >
+                                Approuver
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRejectUser(acc.uid, acc.name)}
+                                className="px-3 py-1.5 bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 rounded-lg text-[9px] font-black uppercase cursor-pointer whitespace-nowrap transition-all"
+                              >
+                                Refuser
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="p-6 bg-slate-50 border border-slate-100 rounded-3xl text-center text-xs text-slate-500 font-medium">
+                  Aucun compte utilisateur en attente d'approbation.
+                </div>
+              )}
+
+              {/* Comptes actifs */}
+              <div className="space-y-3">
+                <h4 className="text-[10px] font-black text-emerald-600 uppercase tracking-wider pl-1 flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                  Comptes Actifs ({activeAccounts.length})
+                </h4>
+                <div className="divide-y divide-slate-100 bg-white border border-slate-100 rounded-3xl p-4">
+                  {activeAccounts.map((acc: any) => (
+                    <div key={acc.uid} className="py-4 first:pt-0 last:pb-0 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-black text-slate-800">{acc.name}</span>
+                          <span className="px-2 py-0.5 rounded-full text-[8px] font-bold font-mono tracking-wider bg-emerald-100 text-emerald-800 uppercase">
+                            Compte Actif
+                          </span>
+                        </div>
+                        {acc.fonction && (
+                          <div className="text-[9px] font-black uppercase text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md inline-block border border-amber-250/30">
+                            {acc.fonction}
+                          </div>
+                        )}
+                        <p className="text-[10px] text-slate-400 italic">{acc.email}</p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-4">
+                        {/* Site assigned */}
+                        <div className="space-y-1">
+                          <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Site Minier</span>
+                          <select
+                            value={acc.site || "SMI"}
+                            disabled={acc.email === 'yahyaouzrirou@gmail.com'}
+                            onChange={(e) => handleUpdateAccount(acc.uid, "site", e.target.value)}
+                            className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
+                          >
+                            <option value="TOUS">TOUS LES SITES</option>
+                            <option value="SMI">SMI</option>
+                            <option value="BOU-AZZER">BOU-AZZER</option>
+                            <option value="KOUDIA">KOUDIA</option>
+                            <option value="OUANSIMI">OUANSIMI</option>
+                            <option value="OUMEJRANE">OUMEJRANE</option>
+                          </select>
+                        </div>
+
+                        {/* Role assigned (SUPER_ADMIN, ADMIN, HSE_AGENT) */}
+                        <div className="space-y-1">
+                          <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Privilèges</span>
+                          <select
+                            value={acc.role || "HSE_AGENT"}
+                            disabled={acc.email === 'yahyaouzrirou@gmail.com'}
+                            onChange={(e) => handleUpdateAccount(acc.uid, "role", e.target.value)}
+                            className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
+                          >
+                            <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+                            <option value="ADMIN">ADMIN</option>
+                            <option value="HSE_AGENT">HSE_AGENT</option>
+                          </select>
+                        </div>
+
+                        {/* Activation Toggle (active: true/false) */}
+                        <div className="space-y-1">
+                          <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Activation</span>
+                          <button
+                            type="button"
+                            disabled={acc.email === 'yahyaouzrirou@gmail.com'}
+                            onClick={() => handleUpdateAccount(acc.uid, "active", !acc.active)}
+                            className="px-3 py-1.5 text-[9px] font-bold rounded-lg uppercase cursor-pointer bg-red-50 text-red-600 hover:bg-red-100 border border-red-200/50"
+                          >
+                            Désactiver
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Comptes Désactivés */}
+              {deactivatedAccounts.length > 0 && (
+                <div className="space-y-3">
+                  <h4 className="text-[10px] font-black text-red-600 uppercase tracking-wider pl-1 flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-red-500"></span>
+                    Comptes Désactivés ({deactivatedAccounts.length})
+                  </h4>
+                  <div className="divide-y divide-slate-100 bg-red-50/5 border border-red-100/50 rounded-3xl p-4">
+                    {deactivatedAccounts.map((acc: any) => (
+                      <div key={acc.uid} className="py-4 first:pt-0 last:pb-0 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-black text-slate-800">{acc.name}</span>
+                            <span className="px-2 py-0.5 rounded-full text-[8px] font-bold font-mono tracking-wider bg-red-100 text-red-850 uppercase border border-red-200/30">
+                              Désactivé
+                            </span>
+                          </div>
+                          {acc.fonction && (
+                            <div className="text-[9px] font-black uppercase text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md inline-block border border-amber-250/30">
+                              {acc.fonction}
+                            </div>
+                          )}
+                          <p className="text-[10px] text-slate-400 italic">{acc.email}</p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-4">
+                          {/* Site assigned */}
+                          <div className="space-y-1">
+                            <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Site Minier</span>
+                            <select
+                              value={acc.site || "SMI"}
+                              onChange={(e) => handleUpdateAccount(acc.uid, "site", e.target.value)}
+                              className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
+                            >
+                              <option value="TOUS">TOUS LES SITES</option>
+                              <option value="SMI">SMI</option>
+                              <option value="BOU-AZZER">BOU-AZZER</option>
+                              <option value="KOUDIA">KOUDIA</option>
+                              <option value="OUANSIMI">OUANSIMI</option>
+                              <option value="OUMEJRANE">OUMEJRANE</option>
+                            </select>
+                          </div>
+
+                          {/* Role assigned */}
+                          <div className="space-y-1">
+                            <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Privilèges</span>
+                            <select
+                              value={acc.role || "HSE_AGENT"}
+                              onChange={(e) => handleUpdateAccount(acc.uid, "role", e.target.value)}
+                              className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
+                            >
+                              <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+                              <option value="ADMIN">ADMIN</option>
+                              <option value="HSE_AGENT">HSE_AGENT</option>
+                            </select>
+                          </div>
+
+                          {/* Activation Toggle */}
+                          <div className="space-y-1">
+                            <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Activation</span>
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateAccount(acc.uid, "active", true)}
+                              className="px-3 py-1.5 text-[9px] font-bold rounded-lg uppercase cursor-pointer bg-emerald-50 text-emerald-600 hover:bg-emerald-100 border border-emerald-200"
+                            >
+                              Réactiver
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab 3: Heures de Travail & Clôture */}
+      {activeTab === "HEURES" && (
+        <div className="space-y-8 animate-fade-in">
+          {/* Saisie heures block */}
+          <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                <Clock className="w-3 h-3 text-orange-500" /> Saisie des Heures & Clôture
+              </h3>
+              <input
+                type="month"
+                value={monthToLock}
+                onChange={(e) => setMonthToLock(e.target.value)}
+                className="bg-slate-50 border-transparent rounded-lg px-3 py-1.5 text-[9px] font-black"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+              {SITES.map((s) => (
+                <div key={s} className="p-3 bg-slate-50 rounded-xl space-y-1">
+                  <p className="text-[8px] font-black text-slate-400 uppercase">
+                    {s}
+                  </p>
+                  <input
+                    type="number"
+                    placeholder="H. Travail"
+                    className="w-full bg-white border border-slate-100 rounded-lg px-3 py-2 text-[10px] font-black"
+                    value={siteHours[s] || 0}
+                    onChange={(e) =>
+                      setSiteHours({
+                        ...siteHours,
+                        [s]: parseInt(e.target.value) || 0,
+                      })
+                    }
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div className="flex gap-2 pt-2">
+              <button
+                onClick={saveHours}
+                className="flex-1 py-4 bg-slate-800 hover:bg-slate-900 text-white text-[9px] font-black uppercase tracking-widest rounded-2xl flex items-center justify-center gap-2 cursor-pointer transition-all"
+              >
+                <ClipboardCheck className="w-4 h-4" /> Sauver Heures
+              </button>
+              <button
+                onClick={handleLock}
+                disabled={db.isMonthLocked(monthToLock + "-01")}
+                className={`flex-1 py-4 border-2 text-[9px] font-black uppercase tracking-widest rounded-2xl flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                  db.isMonthLocked(monthToLock + "-01")
+                    ? "border-emerald-100 bg-emerald-50 text-emerald-500 cursor-not-allowed"
+                    : "border-slate-100 bg-white text-slate-400 hover:border-mines hover:text-mines"
+                }`}
+              >
+                <ShieldCheck className="w-4 h-4" />{" "}
+                {db.isMonthLocked(monthToLock + "-01")
+                  ? "MOIS CLÔTURÉ"
+                  : "CLÔTURER MOIS"}
+              </button>
+            </div>
+          </div>
+
+          {/* Historique block */}
+          <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-50 pb-4">
+              <div className="space-y-1">
+                <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                  <ClipboardCheck className="w-3.5 h-3.5 text-mines" /> Historique des Saisies & Clôtures
+                </h3>
+                <p className="text-xs font-black text-slate-800 uppercase tracking-tight">
+                  Consulter, filtrer et gérer les heures de travail par chantier
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {/* Filter by Site */}
+                <select
+                  value={hoursFilterSite}
+                  onChange={(e) => setHoursFilterSite(e.target.value)}
+                  className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[9px] font-black uppercase text-slate-700 outline-none"
+                >
+                  <option value="TOUS">CHANTIER: TOUS</option>
+                  {SITES.map(s => <option key={s} value={s}>{s}</option>)}
+                </select>
+
+                {/* Filter by Year */}
+                <select
+                  value={hoursFilterYear}
+                  onChange={(e) => setHoursFilterYear(e.target.value)}
+                  className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[9px] font-black uppercase text-slate-700 outline-none"
+                >
+                  <option value="TOUS">ANNÉE: TOUTES</option>
+                  <option value="2026">2026</option>
+                  <option value="2025">2025</option>
+                  <option value="2024">2024</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto rounded-2xl border border-slate-100">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-100">
+                    <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider">Chantier</th>
+                    <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider">Période</th>
+                    <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider">Heures de Travail</th>
+                    <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider">Statut Clôture</th>
+                    {user.role === 'ADMIN_HSE' && <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider text-right">Actions</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {stats.filter(s => {
+                    const sSite = hoursFilterSite === 'TOUS' || s.site === hoursFilterSite;
+                    const sYear = hoursFilterYear === 'TOUS' || s.periode.startsWith(hoursFilterYear);
+                    return sSite && sYear;
+                  }).sort((a,b) => b.periode.localeCompare(a.periode) || a.site.localeCompare(b.site))
+                  .map((st) => {
+                    const isLocked = locked.some(l => l.periode === st.periode);
+                    return (
+                      <tr key={st.id} className="border-b border-slate-50 hover:bg-slate-50/50 transition-colors">
+                        <td className="py-3 px-4 text-xs font-black text-slate-900">{st.site}</td>
+                        <td className="py-3 px-4 text-xs font-medium text-slate-600 font-mono">{st.periode}</td>
+                        <td className="py-3 px-4 text-xs font-black text-slate-800">{st.heures.toLocaleString()} h</td>
+                        <td className="py-3 px-4">
+                          {isLocked ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-600 text-[8px] font-black uppercase tracking-wider">
+                              <CheckCircle className="w-3 h-3" /> Clôturé
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-orange-50 text-orange-600 text-[8px] font-black uppercase tracking-wider">
+                              <Clock className="w-3 h-3" /> Disponible
+                            </span>
+                          )}
+                        </td>
+                        {user.role === 'ADMIN_HSE' && (
+                          <td className="py-3 px-4 text-right">
+                            <button
+                              disabled={isLocked}
+                              onClick={async () => {
+                                if (window.confirm(`Voulez-vous supprimer l'enregistrement des heures de ${st.site} pour ${st.periode} ?`)) {
+                                  await db.deleteStatsHeure(st.id);
+                                  refresh();
+                                  if (onSuccess) onSuccess("Enregistrement d'heures supprimé.");
+                                }
+                              }}
+                              className={`p-1.5 rounded-lg border transition-all ${
+                                isLocked 
+                                  ? 'border-slate-100 text-slate-200 cursor-not-allowed' 
+                                  : 'border-rose-200 text-rose-500 hover:bg-rose-50 cursor-pointer'
+                              }`}
+                              title={isLocked ? "Verrouillé car le mois est clôturé" : "Supprimer"}
+                            >
+                              <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                  {stats.filter(s => {
+                    const sSite = hoursFilterSite === 'TOUS' || s.site === hoursFilterSite;
+                    const sYear = hoursFilterYear === 'TOUS' || s.periode.startsWith(hoursFilterYear);
+                    return sSite && sYear;
+                  }).length === 0 && (
+                    <tr>
+                      <td colSpan={user.role === 'ADMIN_HSE' ? 5 : 4} className="py-8 text-center text-[10px] text-slate-400 font-bold uppercase italic0">
+                        Aucune saisie d'heures trouvée pour les filtres sélectionnés
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 4: Configuration Chantiers */}
+      {activeTab === "CHANTIERS" && (
+        <div className="space-y-8 animate-fade-in">
+          {/* Visites of terrain parameters block */}
+          <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-8">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-50 pb-5">
+              <div className="space-y-1">
+                <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                  <Settings className="w-3.5 h-3.5 text-mines" /> Paramétrage des Visites de Terrains
+                </h3>
+                <p className="text-xs font-black text-slate-800 uppercase tracking-tight">
+                  Zones de travail & Points de contrôle critiques
+                </p>
+              </div>
+
+              {/* Site tabs selector */}
+              <div className="flex flex-wrap gap-1 bg-slate-50 p-1.5 rounded-2xl border border-slate-100">
+                {SITES.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setConfigSite(s)}
+                    className={`px-4 py-2 text-[9px] font-black uppercase tracking-wider rounded-xl transition cursor-pointer ${
+                      configSite === s
+                        ? "bg-slate-900 text-white shadow-sm"
+                        : "text-slate-500 hover:text-slate-900 hover:bg-slate-200/50"
+                    }`}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Secteurs area */}
+            <div className="space-y-4">
+              <h4 className="text-[10px] font-black text-mines uppercase tracking-wider flex items-center gap-2 px-1">
+                <MapPin className="w-3 h-3" /> Secteurs de la Mine ({configSite})
+              </h4>
+
+              <div className="flex flex-wrap gap-2">
+                {currentConfig.secteurs.map((sec, idx) => (
+                  <span
+                    key={idx}
+                    className="inline-flex items-center gap-2 px-3 py-1.5 bg-slate-100 text-slate-700 rounded-xl text-[10px] font-bold uppercase transition hover:bg-rose-50 hover:text-rose-600 cursor-pointer group"
+                    onClick={() => handleDeleteSector(sec)}
+                    title="Cliquer pour supprimer"
+                  >
+                    {sec}
+                    <Trash2 className="w-3.5 h-3.5 text-slate-400 group-hover:text-rose-500" />
+                  </span>
+                ))}
+                {currentConfig.secteurs.length === 0 && (
+                  <p className="text-[10px] text-slate-400 font-bold uppercase italic p-1">
+                    Aucun secteur configuré pour ce chantier
+                  </p>
+                )}
+              </div>
+
+              <div className="flex gap-2 max-w-md pt-1">
+                <input
+                  type="text"
+                  placeholder="Ex: IMITER 2, IMITER EST..."
+                  value={newSector}
+                  onChange={(e) => setNewSector(e.target.value)}
+                  className="flex-1 bg-slate-50 border border-slate-150 rounded-xl px-4 py-2.5 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-mines text-slate-800"
+                />
+                <button
+                  onClick={handleAddSector}
+                  className="px-4 py-2.5 bg-slate-800 text-white text-[9px] font-black uppercase tracking-wider rounded-xl flex items-center gap-1.5 hover:bg-slate-900 active:scale-95 transition cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Ajouter
+                </button>
+              </div>
+            </div>
+
+            {/* Grille de Contrôle checklist */}
+            <div className="space-y-6 pt-4 border-t border-slate-50">
+              <h4 className="text-[10px] font-black text-mines uppercase tracking-wider flex items-center gap-2 px-1">
+                <CheckCircle className="w-3 h-3" /> Grille de Contrôle ({configSite})
+              </h4>
+
+              <div className="space-y-4">
+                {[
+                  "Aérage & Environnement",
+                  "Génie Minier & Soutènement",
+                  "Matériels & Équipements de Sécurité",
+                  "Risques Généraux",
+                ].map((cat) => {
+                  const catItems = currentConfig.checklist.filter(
+                    (item) => item.category === cat,
+                  );
+                  return (
+                    <div
+                      key={cat}
+                      className="space-y-2 bg-slate-50/70 p-4 rounded-3xl border border-slate-100"
+                    >
+                      <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest pl-1">
+                        {cat}
+                      </p>
+
+                      <div className="space-y-2">
+                        {catItems.map((item) => (
+                          <div
+                            key={item.id}
+                            className="bg-white p-3 rounded-2xl border border-slate-150 flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
+                          >
+                            <div className="flex-1 min-w-[200px]">
+                              <input
+                                type="text"
+                                value={item.label}
+                                onChange={(e) =>
+                                  handleUpdateChecklistItem(
+                                    item.id,
+                                    "label",
+                                    e.target.value,
+                                  )
+                                }
+                                className="w-full bg-transparent border-b border-transparent hover:border-slate-200 focus:border-slate-400 focus:outline-none text-xs font-black text-slate-800 uppercase"
+                              />
+                            </div>
+
+                            <div className="flex flex-col sm:flex-row gap-2">
+                              <div className="flex items-center gap-1 bg-emerald-50 px-2.5 py-1 rounded-xl">
+                                <span className="text-[8px] font-black text-emerald-600 uppercase">
+                                  OUI:
+                                </span>
+                                <input
+                                  type="text"
+                                  value={item.conformeDefault}
+                                  onChange={(e) =>
+                                    handleUpdateChecklistItem(
+                                      item.id,
+                                      "conformeDefault",
+                                      e.target.value,
+                                    )
+                                  }
+                                  className="bg-transparent border-0 focus:ring-0 p-0 text-[10px] font-bold text-emerald-800 w-28 placeholder-emerald-400/60"
+                                  placeholder="Conforme"
+                                />
+                              </div>
+
+                              <div className="flex items-center gap-1 bg-red-50 px-2.5 py-1 rounded-xl">
+                                <span className="text-[8px] font-black text-red-600 uppercase">
+                                  NON:
+                                </span>
+                                <input
+                                  type="text"
+                                  value={item.ecartDefault}
+                                  onChange={(e) =>
+                                    handleUpdateChecklistItem(
+                                      item.id,
+                                      "ecartDefault",
+                                      e.target.value,
+                                    )
+                                  }
+                                  className="bg-transparent border-0 focus:ring-0 p-0 text-[10px] font-bold text-red-800 w-28 placeholder-red-400/60"
+                                  placeholder="Écart"
+                                />
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteChecklistItem(item.id)}
+                              className="p-2 text-slate-400 hover:text-red-600 transition self-center cursor-pointer"
+                              title="Supprimer ce point"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                        {catItems.length === 0 && (
+                          <p className="text-[9px] text-slate-400 italic pl-1">
+                            Aucun point de contrôle pour cette catégorie
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Form to add control point */}
+              <div className="bg-slate-50/70 p-5 rounded-[2rem] border border-slate-100 space-y-4">
+                <p className="text-[9px] font-black text-slate-500 uppercase tracking-wider">
+                  Ajouter un nouveau point de contrôle
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-[8px] font-black text-slate-400 uppercase pl-1">
+                      Libellé / Point de contrôle
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Ex: Carré four boulonné"
+                      value={newItemLabel}
+                      onChange={(e) => setNewItemLabel(e.target.value)}
+                      className="w-full bg-white border border-slate-150 rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[8px] font-black text-slate-400 uppercase pl-1">
+                      Catégorie
+                    </label>
+                    <select
+                      value={newItemCategory}
+                      onChange={(e) => setNewItemCategory(e.target.value)}
+                      className="w-full bg-white border border-slate-150 rounded-xl px-3.5 py-2 text-xs font-black uppercase"
+                    >
+                      <option value="Aérage & Environnement">Aérage & Environnement</option>
+                      <option value="Génie Minier & Soutènement">Génie Minier & Soutènement</option>
+                      <option value="Matériels & Équipements de Sécurité">Matériels & Équipements de Sécurité</option>
+                      <option value="Risques Généraux">Risques Généraux</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[8px] font-black text-emerald-600 uppercase pl-1">
+                      Texte automatique si OUI (Conforme)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Ex: Boulonné"
+                      value={newItemConforme}
+                      onChange={(e) => setNewItemConforme(e.target.value)}
+                      className="w-full bg-white border border-slate-150 rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[8px] font-black text-red-600 uppercase pl-1">
+                      Texte automatique si NON (Écart)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Ex: Boulonnage à planifier"
+                      value={newItemEcart}
+                      onChange={(e) => setNewItemEcart(e.target.value)}
+                      className="w-full bg-white border border-slate-150 rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  onClick={handleAddChecklistItem}
+                  className="px-4 py-2 bg-slate-800 text-white text-[9px] font-black uppercase tracking-wider rounded-xl hover:bg-slate-900 transition flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Enregistrer ce point de contrôle
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Rapports HSE Officiels */}
+          <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
+            <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+              <FileDown className="w-3 h-3 text-mines" /> Rapports HSE Officiels
+            </h3>
+            <button
+              onClick={handleGenerateMonthly}
+              className="w-full py-6 bg-mines hover:bg-red-750 text-white text-[10px] font-black uppercase tracking-widest rounded-[2rem] shadow-xl shadow-mines/20 flex items-center justify-center gap-4 transition-transform active:scale-95 cursor-pointer"
+            >
+              <FileText className="w-6 h-6" /> Générer Rapport Souterrain Professionnel
+            </button>
+            <p className="text-[8px] text-slate-400 font-bold uppercase text-center italic">
+              Priorité Sécurité & Excellence Opérationnelle -{" "}
+              <span className="text-amber-400">Hydro</span>
+              <span className="text-red-900">Mines</span> Group
+            </p>
+          </div>
+
+          {/* KPIs table block */}
+          <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 space-y-4">
+            <h4 className="text-[10px] font-black text-slate-900 uppercase tracking-widest px-2">
+              Tableau des KPIs ({monthToLock})
+            </h4>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[10px]">
+                <thead>
+                  <tr className="border-b border-slate-50 text-slate-400">
+                    <th className="py-2 font-black uppercase tracking-widest">Site</th>
+                    <th className="py-2 font-black uppercase tracking-widest text-center">Score Sécurité</th>
+                    <th className="py-2 font-black uppercase tracking-widest text-center">Taux Fréquence</th>
+                    <th className="py-2 font-black uppercase tracking-widest text-center">J. Sans Acc.</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {SITES.map((s) => (
+                    <tr key={s} className="border-b border-slate-50 last:border-0 font-extrabold text-slate-800">
+                      <td className="py-3 font-black text-slate-800">{s}</td>
+                      <td className="py-3 text-center font-black text-emerald-600">
+                        {db.getSafetyScore(s, monthToLock)} %
+                      </td>
+                      <td className="py-3 text-center font-black text-slate-600">
+                        {db.getTF1(s, monthToLock)}
+                      </td>
+                      <td className="py-3 text-center font-black text-emerald-500">
+                        {db.getDaysSinceLastAccident(s, monthToLock)} j
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 5: Messagerie Officielle (Fully functional Composer or Inbox based on roles) */}
+      {activeTab === "MESSAGERIE" && (
+        <div className="space-y-6">
+          {user && ((user.role as any) === 'SUPER_ADMIN' || user.role === 'ADMIN_HSE' || (user as any).actualRole === 'SUPER_ADMIN' || (user as any).actualRole === 'ADMIN') ? (
+            // ADMIN SENDER VIEW
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start text-left">
+              {/* Compose Form col-span-5 */}
+              <div className="lg:col-span-5 bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+                <div className="flex items-center gap-3 pb-3 border-b border-dashed border-slate-150">
+                  <div className="p-2.5 bg-red-50 rounded-xl text-[#E82127]">
+                    <Megaphone className="w-5 h-5 animate-bounce" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-black uppercase text-slate-800 tracking-wider">DIFFUSION SÉCURISÉE</h3>
+                    <p className="text-[9px] font-bold text-[#E82127] uppercase">Messagerie Officielle Tracée</p>
+                  </div>
+                </div>
+
+                {composerBanner && (
+                  <motion.div 
+                    initial={{ opacity: 0, y: -5 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl text-[10px] font-black uppercase text-center"
+                  >
+                    {composerBanner}
+                  </motion.div>
+                )}
+
+                <form onSubmit={handleSendMessage} className="space-y-4">
+                  {/* Titre */}
+                  <div className="space-y-1">
+                    <div className="flex justify-between items-center text-[9px] font-black uppercase tracking-widest text-slate-400">
+                      <label htmlFor="msg-title" className="cursor-pointer">Titre du Message</label>
+                      <span>{msgTitre.length}/100</span>
+                    </div>
+                    <input
+                      id="msg-title"
+                      type="text"
+                      required
+                      maxLength={100}
+                      placeholder="Ex: Arrêt immédiat de la purge manuelle"
+                      value={msgTitre}
+                      onChange={(e) => setMsgTitre(e.target.value)}
+                      className="w-full text-xs font-bold px-4 py-2.5 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:border-hydro"
+                    />
+                  </div>
+
+                  {/* Destinataires */}
+                  <div className="space-y-1">
+                    <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400">Destinataires</span>
+                    <div className="flex flex-wrap gap-1">
+                      {["TOUS", "SMI", "OUMEJRANE", "KOUDIA", "BOU-AZZER", "OUANSIMI"].map((siteDest) => (
+                        <button
+                          key={siteDest}
+                          type="button"
+                          onClick={() => setMsgDestinataires(siteDest as any)}
+                          className={`px-3 py-1.5 text-[8.5px] font-black uppercase tracking-wider rounded-lg border transition-all cursor-pointer ${
+                            msgDestinataires === siteDest
+                              ? "bg-slate-900 border-slate-900 text-white shadow-sm"
+                              : "bg-slate-50 border-slate-100 text-slate-600 hover:bg-slate-100"
+                          }`}
+                        >
+                          {siteDest === "TOUS" ? "TOUS LES SITES" : siteDest}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Importance */}
+                  <div className="space-y-1">
+                    <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400">Degré de Priorité</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { val: "INFO", label: "INFO", color: "border-blue-200 text-blue-600 bg-blue-50/50", active: "bg-blue-600 border-blue-600 text-white shadow-sm" },
+                        { val: "URGENT", label: "URGENT", color: "border-amber-200 text-amber-600 bg-amber-50/50", active: "bg-amber-600 border-amber-600 text-white shadow-sm" },
+                        { val: "CRITIQUE", label: "🚨 CRITIQUE", color: "border-red-200 text-red-600 bg-red-50/50 animate-pulse", active: "bg-red-600 border-red-600 text-white shadow-sm animate-pulse" },
+                      ].map((imp) => (
+                        <button
+                          key={imp.val}
+                          type="button"
+                          onClick={() => setMsgImportance(imp.val as any)}
+                          className={`py-2 text-[9px] font-black uppercase tracking-wider rounded-xl border text-center transition-all cursor-pointer ${
+                            msgImportance === imp.val ? imp.active : `${imp.color} hover:opacity-80`
+                          }`}
+                        >
+                          {imp.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Contenu */}
+                  <div className="space-y-1">
+                    <div className="flex justify-between items-center text-[9px] font-black uppercase tracking-widest text-slate-400">
+                      <label htmlFor="msg-content" className="cursor-pointer">Contenu du Message Officiel</label>
+                      <span>{msgContenu.length}/1000</span>
+                    </div>
+                    <textarea
+                      id="msg-content"
+                      required
+                      rows={5}
+                      maxLength={1000}
+                      placeholder="Saisissez les consignes impératives..."
+                      value={msgContenu}
+                      onChange={(e) => setMsgContenu(e.target.value)}
+                      className="w-full text-xs font-medium px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:border-hydro leading-relaxed"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isSendingMsg}
+                    className={`w-full py-4 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2 shadow-md transition-all ${
+                      isSendingMsg 
+                        ? "bg-slate-300 text-slate-500 cursor-not-allowed" 
+                        : "bg-[#E82127] hover:bg-red-700 text-white cursor-pointer"
+                    }`}
+                  >
+                    {isSendingMsg ? (
+                      <>
+                        <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                        PUBLICATION FIRESTORE...
+                      </>
+                    ) : (
+                      <>
+                        <Send className="w-3.5 h-3.5" />
+                        DIFFUSER LE MESSAGE TRACÉ
+                      </>
+                    )}
+                  </button>
+                </form>
+              </div>
+
+              {/* History Sent Panel col-span-7 */}
+              <div className="lg:col-span-7 bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-dashed border-slate-150">
+                  <div>
+                    <h3 className="text-xs font-black uppercase text-slate-800 tracking-wider">REGISTRE DES TRANSMISSIONS</h3>
+                    <p className="text-[9px] font-bold text-slate-400 uppercase">Suivi en temps réel des accusés de lecture</p>
+                  </div>
+                  <span className="px-3 py-1 bg-slate-50 border rounded-lg text-[9px] font-mono font-black text-slate-500">
+                    {messagesOfficiels.length} MESSAGES
+                  </span>
+                </div>
+
+                {messagesOfficiels.length === 0 ? (
+                  <div className="text-center py-24 border border-dashed border-slate-150 rounded-[2rem] bg-slate-50/50">
+                    <MessageSquare className="w-10 h-10 text-slate-300 mx-auto mb-2" />
+                    <p className="text-xs text-slate-500 font-bold uppercase">Aucun message envoyé actuellement</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4 max-h-[550px] overflow-y-auto pr-1">
+                    {messagesOfficiels.map((msg) => {
+                      const activeOnSite = accounts.filter(acc => acc.active === true && (msg.destinataires === 'TOUS' || acc.site === msg.destinataires));
+                      const totalConcerned = activeOnSite.length;
+                      const activeUids = activeOnSite.map(a => a.uid);
+                      const readCount = msg.lu ? msg.lu.filter(uid => activeUids.includes(uid)).length : 0;
+                      const readRate = totalConcerned > 0 ? Math.round((readCount / totalConcerned) * 100) : 0;
+
+                      return (
+                        <div key={msg.id} className="p-4 rounded-3xl border border-slate-100 hover:shadow-xs transition-all space-y-3">
+                          <div className="flex items-start justify-between gap-2 text-left">
+                            <div className="space-y-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className={`px-2 py-0.5 rounded text-[8px] font-black uppercase font-mono tracking-wider ${
+                                  msg.importance === 'CRITIQUE'
+                                    ? "bg-[#E82127] text-white animate-pulse"
+                                    : msg.importance === 'URGENT'
+                                    ? "bg-amber-500 text-white"
+                                    : "bg-blue-600 text-white"
+                                }`}>
+                                  {msg.importance}
+                                </span>
+                                <span className="px-2 py-0.5 bg-slate-100 text-slate-500 rounded text-[8px] font-black uppercase font-mono">
+                                  {msg.destinataires === 'TOUS' ? 'TOUS LES SITES' : msg.destinataires}
+                                </span>
+                              </div>
+                              <h4 className="text-[11px] font-black text-slate-800 tracking-tight uppercase">
+                                {msg.titre}
+                              </h4>
+                            </div>
+                            <span className="text-[8px] font-mono text-slate-400 font-black shrink-0">
+                              {new Date(msg.dateEnvoi).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          </div>
+
+                          <p className="text-[10px] text-slate-600 font-medium leading-relaxed whitespace-pre-wrap text-left">
+                            {msg.contenu}
+                          </p>
+
+                          <div className="pt-3 border-t border-dashed border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50/50 p-2.5 rounded-2xl">
+                            <span className="text-[9px] text-slate-400 font-bold uppercase">
+                              Auteur: <strong className="text-slate-600">{msg.auteur}</strong>
+                            </span>
+
+                            <div className="flex items-center gap-3 shrink-0">
+                              <div className="w-20 bg-slate-150 h-1.5 rounded-full overflow-hidden">
+                                <div 
+                                  className={`h-full rounded-full ${readRate === 100 ? 'bg-emerald-500' : 'bg-hydro'}`}
+                                  style={{ width: `${readRate}%` }}
+                                />
+                              </div>
+                              <span className="text-[9px] font-black text-slate-700 font-mono tracking-wider uppercase">
+                                Lu par {readCount} / {totalConcerned} agents ({readRate}%)
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Action Buttons: Tracking & Responses */}
+                          <div className="flex gap-2 pt-1 border-t border-slate-50">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveTracksMsgId(activeTracksMsgId === msg.id ? null : msg.id);
+                                setActiveRepliesMsgId(null);
+                              }}
+                              className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 text-[8.5px] font-black uppercase rounded-xl tracking-wider border cursor-pointer transition-all ${
+                                activeTracksMsgId === msg.id
+                                  ? "bg-slate-900 border-slate-350 text-white shadow-xs"
+                                  : "bg-slate-50 border-slate-100 text-slate-600 hover:bg-slate-100"
+                              }`}
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              Suivi des Lectures
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveRepliesMsgId(activeRepliesMsgId === msg.id ? null : msg.id);
+                                setActiveTracksMsgId(null);
+                              }}
+                              className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 text-[8.5px] font-black uppercase rounded-xl tracking-wider border cursor-pointer transition-all ${
+                                activeRepliesMsgId === msg.id
+                                  ? "bg-slate-900 border-slate-350 text-white shadow-xs"
+                                  : "bg-slate-50 border-slate-100 text-slate-600 hover:bg-slate-100"
+                              }`}
+                            >
+                              <MessageSquare className="w-3.5 h-3.5" />
+                              Réponses ({messagesReponses.filter(r => r.messageId === msg.id).length})
+                            </button>
+                          </div>
+
+                          {/* Option C: Panel Suivi des Lectures */}
+                          <AnimatePresence>
+                            {activeTracksMsgId === msg.id && (
+                              <motion.div
+                                initial={{ opacity: 0, height: 0 }}
+                                animate={{ opacity: 1, height: "auto" }}
+                                exit={{ opacity: 0, height: 0 }}
+                                className="overflow-hidden border-t border-slate-100 pt-3 space-y-2.5 text-left"
+                              >
+                                <div className="flex justify-between items-center bg-slate-50 px-3 py-1.5 rounded-xl border border-dashed border-slate-150">
+                                  <span className="text-[9px] font-black uppercase text-slate-600 tracking-wider">Statut Détaillé par Agent</span>
+                                  <span className="text-[8.5px] font-mono font-black text-slate-500">CONCERNÉS: {totalConcerned}</span>
+                                </div>
+                                
+                                {activeOnSite.length === 0 ? (
+                                  <p className="text-[9px] font-black uppercase text-center text-slate-400 py-3">Aucun agent configuré pour ce périmètre</p>
+                                ) : (
+                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-1">
+                                    {activeOnSite.map((acc) => {
+                                      const lu = msg.lu?.includes(acc.uid);
+                                      return (
+                                        <div key={acc.uid} className="flex items-center justify-between p-2 rounded-xl bg-slate-50/50 border border-slate-100">
+                                          <div className="min-w-0">
+                                            <p className="text-[9px] font-black uppercase text-slate-700 truncate">{acc.name || acc.email}</p>
+                                            <p className="text-[8px] font-semibold text-slate-400 uppercase tracking-tight">{acc.role} • {acc.site}</p>
+                                          </div>
+                                          {lu ? (
+                                            <span className="px-2 py-0.5 bg-emerald-50 border border-emerald-200 text-emerald-700 text-[7.5px] font-mono font-black rounded-md shrink-0">
+                                              LU ✓
+                                            </span>
+                                          ) : (
+                                            <span className="px-2 py-0.5 bg-slate-100 border border-slate-200 text-slate-400 text-[7.5px] font-mono font-black rounded-md shrink-0">
+                                              NON LU
+                                            </span>
+                                          )}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+
+                          {/* Option A: Panel Réponses Reçues */}
+                          <AnimatePresence>
+                            {activeRepliesMsgId === msg.id && (
+                              <motion.div
+                                initial={{ opacity: 0, height: 0 }}
+                                animate={{ opacity: 1, height: "auto" }}
+                                exit={{ opacity: 0, height: 0 }}
+                                className="overflow-hidden border-t border-slate-100 pt-3 space-y-2 text-left"
+                              >
+                                <div className="flex justify-between items-center bg-slate-50 px-3 py-1.5 rounded-xl border border-dashed border-slate-150">
+                                  <span className="text-[9px] font-black uppercase text-slate-600 tracking-wider">Réponses reçues des Mineurs</span>
+                                  <span className="text-[8.5px] font-mono font-black text-slate-500">TOTAL: {messagesReponses.filter(r => r.messageId === msg.id).length}</span>
+                                </div>
+
+                                {messagesReponses.filter(r => r.messageId === msg.id).length === 0 ? (
+                                  <div className="text-center py-6 border border-dashed border-slate-150 rounded-2xl bg-slate-50/50">
+                                    <MessageSquare className="w-5 h-5 text-slate-300 mx-auto mb-1" />
+                                    <p className="text-[9px] text-slate-400 font-bold uppercase">Aucune réponse écrite pour cette directive</p>
+                                  </div>
+                                ) : (
+                                  <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                                    {messagesReponses
+                                      .filter((r) => r.messageId === msg.id)
+                                      .map((rep) => {
+                                        const isArabic = /[\u0600-\u06FF]/.test(rep.contenu);
+                                        return (
+                                          <div key={rep.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1.5">
+                                            <div className="flex items-center justify-between text-[8px] font-black uppercase text-slate-400 font-mono">
+                                              <span>{rep.userName} • {rep.userSite}</span>
+                                              <span>{new Date(rep.dateReponse).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                                            </div>
+                                            <p 
+                                              className="text-[9.5px] text-slate-700 font-bold leading-relaxed pr-1"
+                                              style={{ direction: isArabic ? "rtl" : "ltr", textAlign: isArabic ? "right" : "left" }}
+                                            >
+                                              {rep.contenu}
+                                            </p>
+                                          </div>
+                                        );
+                                      })}
+                                  </div>
+                                )}
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            // REGULAR AGENT VIEW
+            <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4 text-left">
+              <div className="flex items-center justify-between pb-3 border-b border-dashed border-slate-150">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-gradient-to-tr from-[#E82127] to-amber-500 text-white rounded-xl">
+                    <Megaphone className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-black uppercase text-slate-800 tracking-wider">MESSAGES OFFICIELS</h3>
+                    <p className="text-[9px] font-bold text-slate-400 uppercase">Alertes et directives HSE de l'Administration</p>
+                  </div>
+                </div>
+                <span className="px-3 py-1 bg-slate-50 border rounded-lg text-[9px] font-mono font-black text-slate-500">
+                  {messagesOfficiels.length} REÇUS
+                </span>
+              </div>
+
+              {messagesOfficiels.length === 0 ? (
+                <div className="text-center py-24 border border-dashed border-slate-150 rounded-[2rem] bg-slate-50/50">
+                  <MessageSquare className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+                  <h4 className="text-xs font-black uppercase text-slate-800 tracking-tight">Aucun message officiel</h4>
+                  <p className="text-[10px] text-slate-500 font-medium max-w-sm mx-auto mt-1 text-center">
+                    Les directives et alertes critiques adressées à votre site s'afficheront en temps réel dans cet onglet.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {messagesOfficiels.map((msg) => {
+                    const hasRead = msg.lu?.includes(user?.id || "");
+                    return (
+                      <div 
+                        key={msg.id} 
+                        className={`p-5 rounded-[2rem] border transition-all relative overflow-hidden flex flex-col justify-between gap-4 ${
+                          hasRead 
+                            ? "bg-white border-slate-100" 
+                            : msg.importance === 'CRITIQUE'
+                            ? "bg-red-50/60 border-red-200 shadow-sm" 
+                            : msg.importance === 'URGENT'
+                            ? "bg-amber-50/40 border-amber-200 shadow-sm" 
+                            : "bg-blue-50/20 border-blue-100 shadow-sm"
+                        }`}
+                      >
+                        {!hasRead && (
+                          <div className="absolute top-0 right-0 bg-[#E82127] text-white text-[7px] font-black uppercase px-3 py-1 rounded-bl-3xl tracking-widest animate-pulse">
+                            Nouveau
+                          </div>
+                        )}
+                        
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className={`px-2 py-0.5 rounded text-[8px] font-black uppercase font-mono tracking-wider ${
+                              msg.importance === 'CRITIQUE'
+                                ? "bg-[#E82127] text-white animate-pulse"
+                                : msg.importance === 'URGENT'
+                                ? "bg-amber-500 text-white"
+                                : "bg-blue-600 text-white"
+                            }`}>
+                              {msg.importance}
+                            </span>
+                            <span className="text-[9px] font-mono text-slate-400 font-bold">
+                              {new Date(msg.dateEnvoi).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          </div>
+
+                          <h4 className="text-xs font-black text-slate-800 uppercase tracking-tight">
+                            {msg.titre}
+                          </h4>
+
+                          <p className="text-xs text-slate-600 font-medium leading-relaxed whitespace-pre-wrap">
+                            {msg.contenu}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-3 pt-3 border-t border-dashed border-slate-100">
+                          <span className="text-[9px] text-slate-400 font-bold uppercase">
+                            Auteur Admin: <strong className="text-slate-600">{msg.auteur}</strong>
+                          </span>
+
+                          {!hasRead && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await db.markMessageAsRead(msg.id, user.id);
+                                if (onSuccess) onSuccess("✓ Lecture validée");
+                              }}
+                              className="px-3.5 py-1.5 bg-slate-900 hover:bg-black text-white rounded-lg text-[9px] font-black uppercase tracking-wider cursor-pointer flex items-center gap-1.5 transition-all shadow-xs"
+                            >
+                              <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
+                              ACCUSER RÉCEPTION
+                            </button>
+                          )}
+                          {hasRead && (
+                            <span className="text-[9px] text-emerald-600 font-black uppercase tracking-widest font-mono flex items-center gap-1 select-none">
+                              ✓ Lu & Validé
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === "CYBER" && isSuperAdmin && (
+        <div className="space-y-6 text-left font-sans">
+          {/* Dashboard Header Banner */}
+          <div 
+            className="text-slate-100 p-6 rounded-[2.5rem] border border-amber-500/40 shadow-2xl relative overflow-hidden"
+            style={{
+              backgroundImage: `url(${bannerExcellence})`,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+            }}
+          >
+            <div className="absolute top-4 right-6 flex items-center gap-2">
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 mr-0.5"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+              </span>
+              <span className="text-[10px] font-mono tracking-widest text-emerald-400 font-bold uppercase">
+                SHIELD SECURE CONNECTED
+              </span>
+            </div>
+
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Shield className="w-5 h-5 text-red-500 animate-pulse" />
+                  <h3 className="text-sm font-mono tracking-widest text-slate-100 font-black uppercase">
+                    EXCELLENCE • CYBER SHIELD
+                  </h3>
+                </div>
+                <p className="text-[10px] text-slate-400 uppercase font-mono">
+                  Console d'administration de cybersécurité opérationnelle en temps réel
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="px-3 py-1 bg-red-950/40 border border-red-900/50 rounded-lg text-[9px] font-mono text-red-500 font-bold">
+                  SUPER_ADMIN ACTIVE ACCESS
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Real-time stats Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            {/* Total Threats */}
+            <div className="bg-slate-950 rounded-3xl p-5 border border-slate-900 flex flex-col justify-between h-32">
+              <span className="text-[9px] font-mono tracking-wider text-slate-400 uppercase font-bold">Menaces Détectées</span>
+              <div className="flex items-baseline justify-between">
+                <span className="text-3xl font-mono font-black text-white">{totalThreats}</span>
+                <span className="text-[9px] font-mono text-emerald-400 font-bold">BLOCKED ✓</span>
+              </div>
+            </div>
+
+            {/* Last 24h Alerts */}
+            <div className="bg-slate-950 rounded-3xl p-5 border border-slate-900 flex flex-col justify-between h-32">
+              <span className="text-[9px] font-mono tracking-wider text-slate-400 uppercase font-bold">Alertes Récentes (24h)</span>
+              <div className="flex items-baseline justify-between">
+                <span className="text-3xl font-mono font-black text-white">{threats24h.length}</span>
+                {threats24h.length > 0 ? (
+                  <span className="px-2 py-0.5 bg-red-950 border border-red-800 text-red-400 text-[8px] font-mono rounded animate-pulse">
+                    ATTENTION ⚠️
+                  </span>
+                ) : (
+                  <span className="text-[9px] font-mono text-slate-500 font-medium">Aucune</span>
+                )}
+              </div>
+            </div>
+
+            {/* Critical/High Threats */}
+            <div className="bg-slate-950 rounded-3xl p-5 border border-slate-900 flex flex-col justify-between h-32">
+              <span className="text-[9px] font-mono tracking-wider text-slate-400 uppercase font-bold">Niveau Élevé / Critique</span>
+              <div className="flex items-baseline justify-between">
+                <span className="text-3xl font-mono font-black text-red-500">{criticalThreats}</span>
+                <span className="text-[9px] font-mono text-red-500 font-bold">RISQUE SÉCURITÉ</span>
+              </div>
+            </div>
+
+            {/* Most Targeted Field */}
+            <div className="bg-slate-950 rounded-3xl p-5 border border-slate-900 flex flex-col justify-between h-32 min-w-0">
+              <span className="text-[9px] font-mono tracking-wider text-slate-400 uppercase font-bold">Champ le Plus Visé</span>
+              <div className="space-y-0.5">
+                <p className="text-xs font-mono font-black text-amber-500 truncate">{mostTargetedField}</p>
+                <p className="text-[8px] font-mono text-slate-500 uppercase">{maxFieldCount} tentatives bloquées</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Threat Logger Panel (col-span-8) */}
+            <div className="lg:col-span-8 bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-dashed">
+                <div>
+                  <h4 className="text-xs font-black uppercase text-slate-800 tracking-wider">LOG DES TENTATIVES DE PIRATAGE</h4>
+                  <p className="text-[9px] font-bold text-slate-400 uppercase">Tracé immuable des requêtes de menaces interceptées</p>
+                </div>
+
+                {/* Filters */}
+                <div className="flex items-center gap-2">
+                  <select 
+                    value={threatFilterSeverity} 
+                    onChange={(e) => setThreatFilterSeverity(e.target.value)}
+                    className="bg-slate-50 border px-2.5 py-1.5 rounded-lg text-[9px] font-bold text-slate-700"
+                  >
+                    <option value="TOUS">GRAVITÉ (TOUS)</option>
+                    <option value="CRITICAL">CRITIQUE</option>
+                    <option value="HIGH">ÉLEVÉ</option>
+                    <option value="MEDIUM">MOYEN</option>
+                    <option value="LOW">BAS</option>
+                  </select>
+                </div>
+              </div>
+
+              {filteredThreats.length === 0 ? (
+                <div className="text-center py-24 border border-dashed rounded-[2rem] bg-slate-50/50">
+                  <ShieldCheck className="w-10 h-10 text-emerald-400 mx-auto mb-2" />
+                  <p className="text-xs font-black uppercase text-slate-500">Aucun incident de sécurité enregistré</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs text-slate-500">
+                    <thead>
+                      <tr className="border-b uppercase text-[9px] font-black tracking-widest text-slate-400">
+                        <th className="py-2.5">Date / Heure</th>
+                        <th>Type / Champ</th>
+                        <th>Utilisateur</th>
+                        <th>Gravité</th>
+                        <th>Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y font-mono">
+                      {filteredThreats.map((threat) => {
+                        const date = threat.timestamp?.toDate ? threat.timestamp.toDate() : new Date(threat.timestamp);
+                        return (
+                          <tr key={threat.id} className="hover:bg-slate-50/50 text-[11px]">
+                            <td className="py-3 font-mono font-semibold">
+                              {date.toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                            </td>
+                            <td>
+                              <div>
+                                <span className="font-mono font-bold text-red-650 uppercase bg-red-50 px-1.5 py-0.5 rounded text-[9px] border border-red-200">
+                                  {threat.threatType}
+                                </span>
+                                <p className="text-[9px] text-slate-400 font-mono mt-0.5 font-bold">{threat.field}</p>
+                              </div>
+                            </td>
+                            <td>
+                              <div>
+                                <p className="font-semibold text-slate-750 truncate max-w-[120px]">{threat.userEmail}</p>
+                                <p className="text-[8px] uppercase font-bold text-slate-400">{threat.userSite}</p>
+                              </div>
+                            </td>
+                            <td>
+                              <span className={`px-2 py-0.5 rounded font-mono font-black text-[8px] uppercase ${
+                                threat.severity === "CRITICAL"
+                                  ? "bg-red-600 text-white animate-pulse"
+                                  : threat.severity === "HIGH"
+                                  ? "bg-red-100 border border-red-205 text-red-850"
+                                  : "bg-amber-100 border border-amber-205 text-amber-855"
+                              }`}>
+                                {threat.severity}
+                              </span>
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedThreatDetails(threat)}
+                                className="px-2.5 py-1 text-white bg-slate-900 hover:bg-black rounded-lg text-[9px] font-bold uppercase tracking-wider text-center cursor-pointer"
+                              >
+                                Analyser
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {/* Ban list & Controls Panel (col-span-4) */}
+            <div className="lg:col-span-4 space-y-6">
+              {/* Ban Form */}
+              <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+                <div className="flex items-center gap-2 pb-2 border-b border-dashed">
+                  <Lock className="w-4 h-4 text-red-600" />
+                  <h4 className="text-xs font-black uppercase text-slate-800 tracking-wider">PROSCRIRE UN UTILISATEUR</h4>
+                </div>
+
+                <form onSubmit={handleBanUser} className="space-y-4 text-xs font-semibold">
+                  <div className="space-y-1">
+                    <label className="text-[9px] font-black uppercase tracking-widest text-slate-400">Email Cible</label>
+                    <input 
+                      type="email" 
+                      required
+                      placeholder="Ex: hacker@cyber.com"
+                      value={banEmail}
+                      onChange={(e) => setBanEmail(e.target.value)}
+                      className="w-full px-3 py-2.5 bg-slate-50 border rounded-xl"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[9px] font-black uppercase tracking-widest text-slate-400">Motif d'Exclusion</label>
+                    <textarea 
+                      required
+                      rows={2}
+                      placeholder="Ex: Tentatives de script XSS répétés..."
+                      value={banReason}
+                      onChange={(e) => setBanReason(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border rounded-xl"
+                    />
+                  </div>
+
+                  <button 
+                    type="submit"
+                    className="w-full py-3 bg-red-600 hover:bg-red-700 text-white font-black uppercase tracking-widest rounded-xl text-[9px] cursor-pointer"
+                  >
+                    Bannir et Forcer Déconnexion
+                  </button>
+                </form>
+              </div>
+
+              {/* Banned Users list */}
+              <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+                <h4 className="text-xs font-black uppercase text-slate-800 tracking-wider">LISTE DES BANNIS</h4>
+                
+                {bannedList.length === 0 ? (
+                  <p className="text-[10px] text-slate-400 text-center py-6 block uppercase font-bold">Aucun utilisateur banni</p>
+                ) : (
+                  <div className="divide-y max-h-60 overflow-y-auto pr-1">
+                    {bannedList.map((bu) => (
+                      <div key={bu.id} className="py-3 flex flex-col gap-1.5 text-left text-[11px]">
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono font-bold text-red-650 break-all pr-2">{bu.email}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleUnbanUser(bu.email)}
+                            className="px-2 py-0.5 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded text-[9px] font-bold cursor-pointer"
+                          >
+                            Réhabiliter
+                          </button>
+                        </div>
+                        <p className="text-slate-400 leading-relaxed text-[10px]">Raison: <strong className="text-slate-600">{bu.reason}</strong></p>
+                        <span className="text-[8px] font-mono text-slate-400 uppercase font-black">Exclu par: {bu.bannedBy}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Audit Logs section (Module 4 & 5) */}
+          <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between pb-3 border-b gap-2">
+              <div>
+                <h4 className="text-xs font-black uppercase text-slate-800 tracking-wider">LOG DE CONNEXIONS & AUDIT EVENT ENRICHI</h4>
+                <p className="text-[9px] font-bold text-slate-400 uppercase">Enregistrements détaillés des traces d'audit géographiques et de profils matériels</p>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs text-slate-500 font-mono">
+                <thead>
+                  <tr className="border-b uppercase text-[9px] font-black tracking-widest text-slate-400">
+                    <th className="py-2.5">Date / Heure</th>
+                    <th>Action / Événement</th>
+                    <th>Email</th>
+                    <th>Fuseau Horaire / Langue</th>
+                    <th>Système / Résolution</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y font-mono text-[10px]">
+                  {auditLogs.slice(0, 15).map((log) => {
+                    const date = log.timestamp?.toDate ? log.timestamp.toDate() : new Date(log.timestamp);
+                    const isNewDevice = log.deviceInfo?.includes("NOUVEAU DEVICE") || log.deviceInfo?.screenResolution && log.action === "CONNEXION" && !localStorage.getItem("device_" + log.id);
+                    const suspiciousFlag = log.sessionInfo?.suspiciousDetails || log.suspiciousFlag;
+                    return (
+                      <tr key={log.id} className={`hover:bg-slate-50/50 ${suspiciousFlag ? 'bg-red-50/50' : ''}`}>
+                        <td className="py-2.5 text-slate-700">
+                          {date.toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                        </td>
+                        <td>
+                          <div>
+                            <span className="font-bold text-slate-800 uppercase">{log.action || "CONNEXION"}</span>
+                            {isNewDevice && (
+                              <span className="ml-2 px-1.5 py-0.5 bg-red-105 bg-red-100 text-red-700 rounded text-[8px] font-sans font-black animate-pulse">
+                                NOUVEAU DEVICE 🔴
+                              </span>
+                            )}
+                            {suspiciousFlag && (
+                              <span className="ml-2 px-1.5 py-0.5 bg-red-600 text-white rounded text-[8px] font-sans font-black">
+                                🚨 SUSPECT: {suspiciousFlag}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="text-slate-650 font-semibold">{log.email}</td>
+                        <td>
+                          <div className="text-[9px]">
+                            <p>{log.deviceInfo?.timezone || "UTC"}</p>
+                            <p className="text-slate-400">{log.deviceInfo?.language || "fr-FR"}</p>
+                          </div>
+                        </td>
+                        <td>
+                          <div className="text-[9px]">
+                            <p className="text-slate-650 truncate max-w-xs">{log.deviceInfo?.platform || log.deviceInfo || "WebBrowser"}</p>
+                            <p className="text-slate-400">{log.deviceInfo?.screenResolution || "Inconnue"}</p>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <p className="text-[8px] text-slate-400 font-mono mt-2 uppercase">* Seuls les 15 derniers événements d'audit sont affichés pour de meilleures performances</p>
+            </div>
+          </div>
+
+          {/* Incident details Modal */}
+          {selectedThreatDetails && (
+            <div className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+              <div className="bg-slate-950 text-slate-100 border border-slate-800 w-full max-w-2xl rounded-3xl overflow-hidden shadow-2xl flex flex-col font-mono max-h-[90vh]">
+                <div className="bg-slate-900 px-6 py-4 flex items-center justify-between border-b border-slate-850">
+                  <div className="flex items-center gap-2">
+                    <Shield className="w-5 h-5 text-red-500 animate-pulse" />
+                    <span className="text-[11px] font-black tracking-widest text-[#E82127] uppercase">ANALYSE COMPLET DE L'INCIDENT</span>
+                  </div>
+                  <button 
+                    onClick={() => setSelectedThreatDetails(null)}
+                    className="p-1 px-3 bg-red-950 hover:bg-red-900 border border-red-850 rounded text-red-400 text-xs font-black transition-all cursor-pointer"
+                  >
+                    × FERMER
+                  </button>
+                </div>
+                
+                <div className="p-6 overflow-y-auto space-y-4 text-left text-xs leading-relaxed">
+                  <div className="grid grid-cols-2 gap-4 border-b border-slate-900 pb-4">
+                    <div>
+                      <p className="text-slate-400 text-[9px] uppercase tracking-wider">Identifiant Menace</p>
+                      <p className="text-slate-100 font-black">{selectedThreatDetails.id}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-400 text-[9px] uppercase tracking-wider">Gravité de la menace</p>
+                      <span className="px-2 py-0.5 bg-red-650 text-white text-[9px] font-black rounded uppercase">
+                        {selectedThreatDetails.severity}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4 border-b border-slate-900 pb-4">
+                    <div>
+                      <p className="text-slate-400 text-[9px] uppercase tracking-wider">Emetteur UID</p>
+                      <p className="text-slate-350">{selectedThreatDetails.userId}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-400 text-[9px] uppercase tracking-wider">Site de l'utilisateur</p>
+                      <p className="text-slate-350 uppercase">{selectedThreatDetails.userSite}</p>
+                    </div>
+                  </div>
+
+                  <div className="border-b border-slate-900 pb-4 space-y-1">
+                    <p className="text-slate-400 text-[9px] uppercase tracking-wider">Charge Utile Brute Interceptée (RAW)</p>
+                    <div className="bg-red-950/20 text-red-400 p-3 rounded-xl border border-red-950 font-mono text-[10px] break-all max-h-40 overflow-y-auto">
+                      {selectedThreatDetails.rawValue}
+                    </div>
+                  </div>
+
+                  <div className="border-b border-slate-900 pb-4 space-y-1">
+                    <p className="text-slate-400 text-[9px] uppercase tracking-wider">Version Assainie Sécurisée (SANITIZED)</p>
+                    <div className="bg-slate-900 text-slate-300 p-3 rounded-xl border border-slate-850 font-mono text-[10px] break-all">
+                      {selectedThreatDetails.sanitizedValue || "[VIDE]"}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <p className="text-slate-400 text-[9px] uppercase tracking-wider">Détails Système Appareil (USER AGENT)</p>
+                    <p className="text-slate-400 text-[10px] bg-slate-900 p-2.5 rounded-xl border border-slate-850 truncate" title={selectedThreatDetails.deviceInfo}>
+                      {selectedThreatDetails.deviceInfo}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-4 bg-slate-900 border-t border-slate-850 flex items-center justify-between text-[10px]">
+                  <span className="text-slate-500">BLOCKED STATUS: TRUE</span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBanEmail(selectedThreatDetails.userEmail);
+                        setBanReason(`Suite à tentative de piratage ${selectedThreatDetails.threatType}`);
+                        setSelectedThreatDetails(null);
+                      }}
+                      className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-black rounded-xl transition-all cursor-pointer"
+                    >
+                      Bannir Direct
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedThreatDetails(null)}
+                      className="px-4 py-2 bg-slate-800 hover:bg-slate-750 text-slate-300 rounded-xl transition-all cursor-pointer"
+                    >
+                      Fermer
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === "IA_ANALYSE" && isSuperAdmin && (
+        <div className="space-y-6 text-left font-sans">
+          
+          {/* Main AI Banner with white background */}
+          <div 
+            className="text-slate-900 p-8 rounded-[2.5rem] border border-amber-500/40 shadow-xl relative overflow-hidden"
+            style={{
+              backgroundImage: `url(${bannerExcellence})`,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+            }}
+          >
+            <div className="absolute top-4 right-6 flex items-center gap-2">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 mr-0.5"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              </span>
+              <span className="text-[10px] font-mono tracking-widest text-emerald-600 font-bold uppercase">
+                COGNITIVE HSE CORE ONLINE
+              </span>
+            </div>
+
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
+              <div className="space-y-2">
+                <div className="flex items-center gap-3">
+                  <BrainCircuit className="w-6 h-6 text-indigo-650 animate-pulse" />
+                  <h3 className="text-base font-black tracking-widest uppercase text-slate-900 leading-tight">
+                    AGENT IA DE SUPERVISION INTERNE & AUDIT GLOBAL
+                  </h3>
+                </div>
+                <p className="text-[11px] text-slate-500 uppercase tracking-wide max-w-2xl leading-relaxed">
+                  ANALYSEUR COMPORTEMENTAL, DIAGNOSTIC HSE MULTI-CHANTIER ET CONSOLE DE TRACE EN TEMPS RÉEL DE L'EXPERT SENIOR CERTIFIÉ « MEILLEUR HSE DU MONDE »
+                </p>
+              </div>
+              <div className="bg-indigo-50/70 border border-indigo-100 p-3 rounded-2xl text-center shrink-0">
+                <p className="text-[9px] font-mono text-indigo-600 font-black uppercase">CERTIFICATE</p>
+                <p className="text-xs font-black text-indigo-950">MEILLEUR HSE DU MONDE</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Diagnostics Panel (KPI Dashboard for rapid reading) */}
+          {(() => {
+            const totalActiveMinutes = accounts.reduce((acc, current) => {
+              const timingKey = "excellence_active_sec_" + current.uid;
+              const parsedSec = Number(localStorage.getItem(timingKey) || "0");
+              const safeSec = isNaN(parsedSec) ? 0 : parsedSec;
+              const safeDbMin = isNaN(current.activeMinutes) ? 0 : (current.activeMinutes || 0);
+              return acc + Math.max(safeDbMin, Math.floor(safeSec / 60));
+            }, 0);
+
+            const totalTracedActions = auditLogs.length;
+            const totalThreatsDetected = securityThreats.length;
+
+            return (
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                {/* Metric 1 */}
+                <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex items-start gap-3 transition-all hover:border-slate-200">
+                  <div className="p-2.5 bg-emerald-50 rounded-xl text-emerald-600 shrink-0">
+                    <Activity className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Chantiers Actifs</p>
+                    <p className="text-sm font-black text-slate-800 leading-none">5 CHANTIERS</p>
+                    <p className="text-[9px] text-slate-400 uppercase">SMI, Bou-Azzer & Plus</p>
+                  </div>
+                </div>
+
+                {/* Metric 2 */}
+                <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex items-start gap-3 transition-all hover:border-slate-200">
+                  <div className="p-2.5 bg-indigo-50 rounded-xl text-indigo-600 shrink-0">
+                    <Clock className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Vigilance Cumulée</p>
+                    <p className="text-sm font-black text-slate-800 leading-none font-mono">
+                      {totalActiveMinutes} MINS
+                    </p>
+                    <p className="text-[9px] text-slate-400 uppercase">Durée de connexion générale</p>
+                  </div>
+                </div>
+
+                {/* Metric 3 */}
+                <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex items-start gap-3 transition-all hover:border-slate-200">
+                  <div className="p-2.5 bg-cyan-50 rounded-xl text-cyan-600 shrink-0">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Traces Enregistrées</p>
+                    <p className="text-sm font-black text-slate-800 leading-none font-mono">
+                      {totalTracedActions} ACTIONS
+                    </p>
+                    <p className="text-[9px] text-slate-400 uppercase">Historique d'audit des chefs</p>
+                  </div>
+                </div>
+
+                {/* Metric 4 */}
+                <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex items-start gap-3 transition-all hover:border-slate-200">
+                  <div className="p-2.5 bg-rose-50 rounded-xl text-rose-600 shrink-0">
+                    <ShieldAlert className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Menaces Bloquées</p>
+                    <p className="text-sm font-black text-rose-650 leading-none font-mono">
+                      {totalThreatsDetected} ALERTE{totalThreatsDetected > 1 ? "S" : ""}
+                    </p>
+                    <p className="text-[9px] text-slate-400 uppercase font-bold text-rose-600">FILTRAGE IA ACTIF</p>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Grid: 1. Leaderboard & Stats, 2. Dynamic Draft Sla/Typing */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            {/* Section Left: Report and Leaderboard */}
+            <div className="lg:col-span-8 space-y-6">
+              
+              {/* 1. REPORT OF TECHNICAL CHANGES (RAPPORT DES SUGGESTIONS DE MODIFICATIONS) */}
+              <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+                <div className="border-b border-dashed pb-3">
+                  <h4 className="text-xs font-black uppercase text-slate-800 tracking-wider flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-cyan-600 animate-spin-slow" />
+                    RAPPORT DES SUGGESTIONS DE MODIFICATIONS (AUDIT HSE IA SENIOR)
+                  </h4>
+                  <p className="text-[9px] font-bold text-slate-400 uppercase">
+                    Propositions d'actions immédiates par l'Expert HSE Senior d’EXCELLENCE (Focalisé sur la lecture rapide)
+                  </p>
+                </div>
+
+                {/* Sub-grid of sites */}
+                <div className="space-y-4">
+                  {["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"].map((siteName) => {
+                    const siteAnomalies = db.getAnomalies().filter(a => a.site === siteName);
+                    const siteSensibilisations = db.getSensibilisations().filter(s => s.site === siteName);
+                    const critCount = siteAnomalies.filter(a => a.criticite === "CRITIQUE" || a.criticite === "Haute").length;
+
+                    return (
+                      <div key={siteName} className="p-5 bg-slate-50/50 rounded-2xl border border-slate-100 hover:border-slate-200 transition-all space-y-3">
+                        <div className="flex items-center justify-between border-b pb-2 border-slate-200/60">
+                          <span className="text-xs font-black text-slate-800 uppercase tracking-widest flex items-center gap-1.5">
+                            <span className="w-2.5 h-2.5 rounded-full bg-[#1A365D]"></span>
+                            CHANTIER : {siteName}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="px-2 py-0.5 bg-slate-100 border border-slate-200 rounded text-[8px] font-bold text-slate-600 uppercase">
+                              {siteAnomalies.length} Anomalies
+                            </span>
+                            <span className="px-2 py-0.5 bg-slate-100 border border-slate-200 rounded text-[8px] font-bold text-slate-600 uppercase">
+                              {siteSensibilisations.length} Sensibilisations
+                            </span>
+                            {critCount > 0 && (
+                              <span className="px-2 py-0.5 bg-red-100 border border-red-200 rounded text-[8px] font-black text-red-650 uppercase animate-pulse">
+                                {critCount} Critiques ⚠️
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Suggestions from senior expert - Super legible bold structure */}
+                        <div className="text-xs space-y-2 text-slate-600">
+                          <p className="font-bold text-slate-850 uppercase text-[9px] tracking-wider text-indigo-950 flex items-center gap-1">
+                            <span>🚀 ACTIONS CONCRÈTES SUGGÉRÉES :</span>
+                          </p>
+                          <ul className="space-y-1.5 pl-1">
+                            <li className="flex items-start gap-1.5">
+                              <span className="text-indigo-600 font-bold">●</span>
+                              <span>
+                                {siteAnomalies.length > 0 
+                                  ? <>Priorité de fermeture impérative sur les <strong>{siteAnomalies.length} anomalies actives</strong>. Concentrer les ressources sur les <strong>zones de fond</strong>.</>
+                                  : <><strong>Zéro écart critique actif</strong>. Continuer le programme de surveillance autonome.</>
+                                }
+                              </span>
+                            </li>
+                            <li className="flex items-start gap-1.5">
+                              <span className="text-indigo-600 font-bold">●</span>
+                              <span>
+                                {siteName === "SMI" || siteName === "BOU-AZZER" 
+                                  ? <><strong>Risques d'éboulement</strong> : Exécuter systématiquement un <strong>contrôle de purge géoréférencé</strong> sous la supervision du <strong>Boutefeu d'EXCELLENCE</strong>.</>
+                                  : <><strong>Risques mécaniques</strong> : Vérifier minutieusement l'état des <strong>EPI</strong> et le pointage d'habilitation horaire.</>
+                                }
+                              </span>
+                            </li>
+                          </ul>
+
+                          {/* Authentic Moroccan Arabic Darija translation block */}
+                          <div className="bg-indigo-950/[0.03] p-4 rounded-xl border border-indigo-950/10 space-y-2 text-right" dir="rtl">
+                            <h5 className="text-[10px] font-black text-indigo-900 uppercase tracking-wider text-right font-sans">
+                              ⚠️ تحذير وإرشاد السلامة العملياتية بالدريجة (لهجة المناجم فEXCELLENCE) :
+                            </h5>
+                            
+                            <div className="space-y-1.5 text-slate-700 text-xs font-sans">
+                              <p><strong className="text-indigo-950">1. الروح د السيكوريتي (R-ROU7 D S-SEKURITÉ) :</strong> الصحّة والسلامة هي اللولى فخدمتنا اليومية فEXCELLENCE.</p>
+                              <p><strong className="text-indigo-950">2. الخطر (L-KHATAR) :</strong> تساقط الأحجار كيهدد حياة الخدامة فالمناجم ولازم نردو ليه البال مزيان.</p>
+                              <p><strong className="text-indigo-950">3. الوقاية (L-WI7TAYA) :</strong> لازم تركيب Soutènement صحيح ومراقبة مستمرة ديال البلاصة قبل ما يدخل حتى واحد للعمل.</p>
+                              <p><strong className="text-indigo-950">4. يلا كان الخطر (ILA KAN L-KHATAR) :</strong> حبس الخدمة فالبلاصة، خرّج الخدامة للبرّا، وعلم البوتباف وإدارة السلامة فالحين.</p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 2. LEADERBOARD OF CHEFS & CONTRIBUTORS */}
+              <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+                
+                {/* Header with integrated filter tabs */}
+                <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between border-b border-dashed pb-4">
+                  <div>
+                    <h4 className="text-xs font-black uppercase text-slate-800 tracking-wider flex items-center gap-2">
+                      <Trophy className="w-4 h-4 text-amber-500" />
+                      CLASSEMENT D'ENGAGEMENT SÉCURITÉ (HEURES & CONTRIBUTIONS)
+                    </h4>
+                    <p className="text-[9px] font-bold text-slate-400 uppercase">
+                      Classement des profils d'EXCELLENCE les plus actifs dans la culture de sécurité
+                    </p>
+                  </div>
+
+                  {/* Period Filter for interactive tracking */}
+                  <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl self-start sm:self-auto border border-slate-200">
+                    <button
+                      type="button"
+                      onClick={() => setLeaderboardMonthFilter("TOUS")}
+                      className={`px-3 py-1.5 text-[9px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer ${
+                        leaderboardMonthFilter === "TOUS"
+                          ? "bg-[#1A365D] text-white shadow"
+                          : "text-slate-500 hover:text-slate-900 hover:bg-slate-50"
+                      }`}
+                    >
+                      Historique Global
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLeaderboardMonthFilter("CE_MOIS")}
+                      className={`px-3 py-1.5 text-[9px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer ${
+                        leaderboardMonthFilter === "CE_MOIS"
+                          ? "bg-[#1A365D] text-white shadow"
+                          : "text-slate-500 hover:text-slate-900 hover:bg-slate-50"
+                      }`}
+                    >
+                      Juin 2026 (Ce mois)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLeaderboardMonthFilter("MOIS_DERNIER")}
+                      className={`px-3 py-1.5 text-[9px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer ${
+                        leaderboardMonthFilter === "MOIS_DERNIER"
+                          ? "bg-[#1A365D] text-white shadow"
+                          : "text-slate-500 hover:text-slate-900 hover:bg-slate-50"
+                      }`}
+                    >
+                      Mai 2026 (Mois d'avant)
+                    </button>
+                  </div>
+                </div>
+
+                {/* Score system explanation banner - Clear barème for the user */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-indigo-50/40 p-3 rounded-2xl text-[9px] text-[#1D4ED8]">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8]"></span>
+                    <span><strong>1 Action HSE enregistrée</strong> = +30 Points</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8]"></span>
+                    <span><strong>1 Minute de vigilance active</strong> = +5 Points</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8]"></span>
+                    <span><strong>Bonus Zéro Menace Cyber</strong> = +50 Points d'honneur</span>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto text-xs text-slate-650">
+                  <table className="w-full text-left">
+                    <thead>
+                      <tr className="border-b uppercase text-[9px] font-black text-slate-400 tracking-widest">
+                        <th className="py-2.5">Rang</th>
+                        <th>Nom d'Utilisateur</th>
+                        <th>Email / Profil</th>
+                        <th>Chantier</th>
+                        <th>Minutes Passées</th>
+                        <th>Actions HSE</th>
+                        <th>Score d'Honneur (Auteur)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y text-xs font-sans">
+                      {accounts
+                        .filter((acc) => isUserAdmin || (acc.site || "SMI") === (user?.site || "SMI"))
+                        .map((acc) => {
+                          const timingKey = "excellence_active_sec_" + acc.uid;
+                          const parsedSec = Number(localStorage.getItem(timingKey) || "0");
+                          const safeSec = isNaN(parsedSec) ? 0 : parsedSec;
+                          const dbMin = isNaN(acc.activeMinutes) ? 0 : (acc.activeMinutes || 0);
+                          const totalMin = Math.max(dbMin, Math.floor(safeSec / 60));
+
+                          const userLogs = auditLogs.filter(log => 
+                            log.userId === acc.uid || 
+                            log.email?.toLowerCase().trim() === acc.email?.toLowerCase().trim()
+                          );
+
+                          // Filter based on selected month filter
+                          const filteredLogsForScore = userLogs.filter(log => {
+                            if (leaderboardMonthFilter === "TOUS") return true;
+                            const date = log.timestamp?.toDate ? log.timestamp.toDate() : new Date(log.timestamp);
+                            const isJune = date.getFullYear() === 2026 && date.getMonth() === 5;
+                            const isMay = date.getFullYear() === 2026 && date.getMonth() === 4;
+                            if (leaderboardMonthFilter === "CE_MOIS") return isJune;
+                            if (leaderboardMonthFilter === "MOIS_DERNIER") return isMay;
+                            return true;
+                          });
+
+                          const displayMin = leaderboardMonthFilter === "MOIS_DERNIER" ? 0 : totalMin;
+                          const hasCyberThreat = securityThreats.some(t => 
+                            t.userId === acc.uid || 
+                            t.userEmail?.toLowerCase().trim() === acc.email?.toLowerCase().trim()
+                          );
+
+                          // HIGHLY RECOGNIZED ACCURATE & FAIR gamification formula
+                          const pointsFromActions = filteredLogsForScore.length * 30;
+                          const pointsFromMinutes = displayMin * 5;
+                          const pointsCyberBonus = (!hasCyberThreat && (filteredLogsForScore.length > 0 || displayMin > 0)) ? 50 : 0;
+                          const score = pointsFromActions + pointsFromMinutes + pointsCyberBonus;
+
+                          return { 
+                            ...acc, 
+                            stats: { 
+                              minutes: displayMin, 
+                              actions: filteredLogsForScore.length, 
+                              score,
+                              hasCyberThreat,
+                              pointsFromActions, 
+                              pointsFromMinutes, 
+                              pointsCyberBonus
+                            } 
+                          };
+                        })
+                        .sort((a, b) => b.stats.score - a.stats.score)
+                        .map((acc, idx) => {
+                          const medal = idx === 0 ? "👑" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : "👤";
+                          const isBest = idx === 0;
+                          const isSelected = selectedLeaderboardUser === acc.uid;
+
+                          return (
+                            <tr 
+                              key={acc.uid} 
+                              onClick={() => setSelectedLeaderboardUser(isSelected ? null : acc.uid)}
+                              className={`cursor-pointer transition-all border-l-4 ${
+                                isSelected 
+                                  ? "bg-indigo-50 border-l-indigo-600 font-semibold" 
+                                  : isBest 
+                                    ? "bg-amber-50/30 hover:bg-amber-50/50 border-l-amber-500 font-medium" 
+                                    : "hover:bg-slate-50/80 border-l-transparent"
+                              }`}
+                            >
+                              <td className="py-3 font-mono font-black text-center">{medal} {idx + 1}</td>
+                              <td className="text-slate-900 font-bold max-w-xs truncate">{acc.name || "Collaborateur"}</td>
+                              <td className="font-mono text-[10px] text-slate-500">{acc.email || "—"}</td>
+                              <td>
+                                <span className="px-2 py-0.5 bg-slate-100 rounded text-[9px] font-bold uppercase text-slate-600 font-sans">
+                                  {acc.site || "SMI"}
+                                </span>
+                              </td>
+                              <td className="font-mono font-black text-slate-700">{acc.stats.minutes} min</td>
+                              <td className="font-mono font-bold text-indigo-650">{acc.stats.actions} actions</td>
+                              <td>
+                                <div className="flex items-center gap-1.5 font-sans">
+                                  <span className="font-mono font-black text-emerald-600">{acc.stats.score} pts</span>
+                                  {isBest && (
+                                    <span className="px-1.5 py-0.5 bg-amber-500 text-white rounded text-[8px] font-black uppercase tracking-wider animate-pulse font-sans">
+                                      MEILLEUR HSE 🏅
+                                    </span>
+                                  )}
+                                  {isSelected && (
+                                    <span className="px-1.5 py-0.5 bg-indigo-600 text-white rounded text-[8px] font-black uppercase tracking-wider font-sans">
+                                      ÉVALUÉ 🔎
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Clicked user activity summary breakdown */}
+                {(() => {
+                  if (!selectedLeaderboardUser) return null;
+                  const selectedUserAcc = accounts.find(a => a.uid === selectedLeaderboardUser);
+                  if (!selectedUserAcc) return null;
+
+                  const timingKey = "excellence_active_sec_" + selectedUserAcc.uid;
+                  const parsedSec = Number(localStorage.getItem(timingKey) || "0");
+                  const safeSec = isNaN(parsedSec) ? 0 : parsedSec;
+                  const dbMin = isNaN(selectedUserAcc.activeMinutes) ? 0 : (selectedUserAcc.activeMinutes || 0);
+                  const totalMin = Math.max(dbMin, Math.floor(safeSec / 60));
+
+                  const userLogs = auditLogs.filter(log => 
+                    log.userId === selectedUserAcc.uid || 
+                    log.email?.toLowerCase().trim() === selectedUserAcc.email?.toLowerCase().trim()
+                  );
+
+                  // Filter logs of clicked user for the chosen month filter
+                  const filteredLogsForDetails = userLogs.filter(log => {
+                    if (leaderboardMonthFilter === "TOUS") return true;
+                    const date = log.timestamp?.toDate ? log.timestamp.toDate() : new Date(log.timestamp);
+                    const isJune = date.getFullYear() === 2026 && date.getMonth() === 5;
+                    const isMay = date.getFullYear() === 2026 && date.getMonth() === 4;
+                    if (leaderboardMonthFilter === "CE_MOIS") return isJune;
+                    if (leaderboardMonthFilter === "MOIS_DERNIER") return isMay;
+                    return true;
+                  });
+
+                  const displayMin = leaderboardMonthFilter === "MOIS_DERNIER" ? 0 : totalMin;
+                  const hasCyberThreat = securityThreats.some(t => 
+                    t.userId === selectedUserAcc.uid || 
+                    t.userEmail?.toLowerCase().trim() === selectedUserAcc.email?.toLowerCase().trim()
+                  );
+
+                  // Breakdowns
+                  const ptsActions = filteredLogsForDetails.length * 30;
+                  const ptsMinutes = displayMin * 5;
+                  const ptsCyber = (!hasCyberThreat && (filteredLogsForDetails.length > 0 || displayMin > 0)) ? 50 : 0;
+                  const calculatedScoreForPeriod = ptsActions + ptsMinutes + ptsCyber;
+
+                  return (
+                    <motion.div 
+                      initial={{ opacity: 0, y: 10 }} 
+                      animate={{ opacity: 1, y: 0 }} 
+                      className="mt-4 bg-slate-50 border border-slate-200/60 rounded-[2rem] p-6 space-y-4 text-left font-sans"
+                    >
+                      {/* Summary Header */}
+                      <div className="flex items-center justify-between border-b border-slate-200/60 pb-3">
+                        <div className="flex items-center gap-2.5">
+                          <div className="p-2 bg-[#1A365D] text-white rounded-xl">
+                            <User className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <h5 className="text-xs font-black text-slate-800 uppercase tracking-widest">
+                              RÉSUMÉ INTERNE : {selectedUserAcc.name || "Collaborateur"}
+                            </h5>
+                            <p className="text-[9px] font-bold text-slate-400 uppercase">
+                              Email: {selectedUserAcc.email} | Chantier : {selectedUserAcc.site || "SMI"}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Close button */}
+                        <button 
+                          type="button"
+                          onClick={() => setSelectedLeaderboardUser(null)}
+                          className="px-2.5 py-1 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl text-[9px] font-black text-slate-500 hover:text-slate-900 transition-all flex items-center gap-1 cursor-pointer"
+                        >
+                          ✕ FERMER
+                        </button>
+                      </div>
+
+                      {/* Detail blocks */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div className="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-xs space-y-1">
+                          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Points Gagnés ({leaderboardMonthFilter === "TOUS" ? "Global" : leaderboardMonthFilter === "CE_MOIS" ? "Juin 2026" : "Mai 2026"})</p>
+                          <p className="text-emerald-600 text-lg font-black font-mono leading-none">{calculatedScoreForPeriod} PTS</p>
+                        </div>
+                        <div className="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-xs space-y-1">
+                          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Assiduité en ligne</p>
+                          <p className="text-slate-800 text-sm font-black font-mono leading-none">{displayMin} MIN</p>
+                          <p className="text-[8px] text-slate-400 uppercase">({ptsMinutes} pts accumulés)</p>
+                        </div>
+                        <div className="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-xs space-y-1">
+                          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Actions Recensées</p>
+                          <p className="text-slate-800 text-sm font-black font-mono leading-none">{filteredLogsForDetails.length} ACTIONS</p>
+                          <p className="text-[8px] text-slate-400 uppercase">({ptsActions} pts accumulés)</p>
+                        </div>
+                        <div className="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-xs space-y-1">
+                          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Statut Cybersécurité</p>
+                          {hasCyberThreat ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-rose-50 border border-rose-100 rounded-lg text-[8px] font-black text-rose-600 uppercase">
+                              ⚠️ ALERTE ACTIVE
+                            </span>
+                          ) : (
+                            <div>
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 border border-emerald-100 rounded-lg text-[8px] font-black text-emerald-600 uppercase">
+                                ✓ SÉCURISÉ
+                              </span>
+                              <p className="text-[8px] text-emerald-500 font-bold uppercase mt-0.5">Bonus +50 pts actif</p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Timeline of Logs */}
+                      <div className="space-y-2">
+                        <p className="text-[9px] font-black text-indigo-950 uppercase tracking-wider flex items-center gap-1">
+                          <Activity className="w-3.5 h-3.5 text-indigo-650" />
+                          HISTORIQUE COMPORTEMENTAL DE LA PÉRIODE ({filteredLogsForDetails.length}) :
+                        </p>
+
+                        {filteredLogsForDetails.length === 0 ? (
+                          <div className="bg-white p-6 rounded-2xl border border-dashed border-slate-200 text-center text-[10px] text-slate-400 uppercase font-black">
+                            Aucune trace enregistrée pour ce collaborateur sur la période sélectionnée.
+                          </div>
+                        ) : (
+                          <div className="max-h-40 overflow-y-auto space-y-2 pr-1 scrollbar-none">
+                            {filteredLogsForDetails.map((log, lIdx) => {
+                              const date = log.timestamp?.toDate ? log.timestamp.toDate() : new Date(log.timestamp);
+                              const formattedDate = date.toLocaleString("fr-FR", {
+                                day: "2-digit",
+                                month: "2-digit",
+                                year: "numeric",
+                                hour: "2-digit",
+                                minute: "2-digit"
+                              });
+
+                              return (
+                                <div key={log.id || lIdx} className="bg-white p-3 rounded-xl border border-slate-100 flex items-start justify-between gap-3 text-[10px] hover:border-slate-200 transition-colors">
+                                  <div className="space-y-0.5 text-left">
+                                    <p className="text-slate-800 font-bold uppercase tracking-tight">
+                                      {log.action || "Action HSE"}
+                                    </p>
+                                    <p className="text-[9px] text-slate-500 font-medium">
+                                      {log.details || "—"}
+                                    </p>
+                                    {log.userAgent && (
+                                      <p className="text-[7.5px] text-slate-400 font-mono truncate max-w-sm sm:max-w-md">
+                                        Explorateur: {log.userAgent}
+                                      </p>
+                                    )}
+                                  </div>
+
+                                  <div className="text-right shrink-0">
+                                    <p className="font-mono font-bold text-slate-600">{formattedDate}</p>
+                                    {log.ip && (
+                                      <p className="text-[8px] text-slate-400 font-mono">IP: {log.ip}</p>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Real Pro Recommendation */}
+                      <div className="bg-indigo-950/[0.03] p-3 rounded-2xl border border-indigo-950/10 text-[10px]">
+                        <p className="font-black text-[#1A365D] uppercase tracking-wider mb-1">
+                          📋 BILAN EXCLUSIF DE L'EXPERT HSE SENIOR :
+                        </p>
+                        <p className="text-slate-600 leading-relaxed uppercase tracking-tight">
+                          {userLogs.length >= 10
+                            ? `Collaborateur ${selectedUserAcc.name} est un maillon fort de l'arbre comportemental d'EXCELLENCE. Excellence observée.`
+                            : `Preuve d'implication modérée. Encourager des interventions opérationnelles régulières sur le terrain (causeries).`
+                          }
+                        </p>
+                      </div>
+
+                    </motion.div>
+                  );
+                })()}
+
+              </div>
+
+            </div>
+
+            {/* Section Right: Perfect Traceability & text scanner */}
+            <div className="lg:col-span-4 space-y-6">
+
+              {/* 3. PERFECT TRACEABILITY OF MOVEMENTS */}
+              <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+                <div className="border-b border-dashed pb-2">
+                  <h4 className="text-xs font-black uppercase text-slate-800 tracking-wider flex items-center gap-2">
+                    <History className="w-4 h-4 text-emerald-500" />
+                    TRAÇABILITÉ DES MOUVEMENTS DE SÉANCE
+                  </h4>
+                  <p className="text-[9px] font-bold text-slate-400 uppercase font-sans">
+                    Parcours chronologique précis des actions de l'utilisateur de sa connexion à sa déconnexion
+                  </p>
+                </div>
+
+                {/* Filter and User selection */}
+                <div className="space-y-4">
+                  <div className="space-y-1">
+                    <label className="text-[9px] font-black uppercase text-slate-400 font-sans">Filtrer par Collaborateur</label>
+                    <select 
+                      value={selectedTraceUser} 
+                      onChange={(e) => setSelectedTraceUser(e.target.value)}
+                      className="w-full bg-slate-50 border p-2.5 rounded-xl text-xs font-bold text-slate-700 cursor-pointer font-sans"
+                    >
+                      <option value="TOUS">Tous les utilisateurs ({accounts.length})</option>
+                      {accounts.map(acc => (
+                        <option key={acc.uid} value={acc.uid}>{acc.name || "Collaborateur"} ({acc.email || "—"})</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Log stream list */}
+                  <div className="space-y-3.5 max-h-96 overflow-y-auto scrollbar-none pr-1">
+                    {auditLogs
+                      .filter(log => selectedTraceUser === "TOUS" || log.userId === selectedTraceUser)
+                      .slice(0, 30)
+                      .map((log) => {
+                        const date = log.timestamp?.toDate ? log.timestamp.toDate() : new Date(log.timestamp);
+                        const isThreatTyped = log.action === "SAISIE_TEXTE_SUSPECT" || log.suspiciousAlert === "HIGH";
+                        
+                        return (
+                          <div 
+                            key={log.id} 
+                            className={`p-3.5 rounded-2xl border transition-all text-xs text-left font-sans ${
+                              isThreatTyped 
+                                ? "bg-red-50 border-red-150" 
+                                : "bg-slate-50/50 border-slate-100 hover:bg-slate-50"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between text-[9px] text-slate-400 mb-1 font-mono">
+                              <span className="font-bold">
+                                {date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                              </span>
+                              <span className="font-sans uppercase font-black px-1.5 py-0.5 rounded bg-slate-200/60 text-slate-500">
+                                {log.role || "VISITEUR"}
+                              </span>
+                            </div>
+                            <p className="font-black text-slate-800 uppercase text-[10px] tracking-wide mb-1 flex items-center gap-1.5 font-sans">
+                              {isThreatTyped ? "🚨 COMPORTEMENT BLOQUÉ" : log.action}
+                              {log.suspiciousAlert === "HIGH" && <span className="text-red-650 lowercase text-[8px] animate-pulse">!cyber_shield!</span>}
+                            </p>
+                            <p className="text-slate-500 font-medium mb-1 break-all text-[11px] font-sans">
+                              {log.email} • {log.suspicionReason || `Action HSE enregistrée sur la plateforme.`}
+                            </p>
+                            <div className="flex items-center gap-1 bg-slate-100 p-1.5 rounded-lg text-[9px] font-mono text-slate-500 truncate">
+                              <Monitor className="w-3 h-3 text-slate-400 shrink-0" />
+                              <span>{log.screenResolution || "Auto. Resolution"} | {log.platform || "WebOS"}</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </div>
+                </div>
+              </div>
+
+              {/* 4. REAL-TIME INPUT TEXT DRAFT SCANNER */}
+              <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+                <div className="border-b border-dashed pb-2">
+                  <h4 className="text-xs font-black uppercase text-slate-800 tracking-wider flex items-center gap-2">
+                    <Zap className="w-4 h-4 text-cyan-500 animate-pulse" />
+                    CONSOLES DES TEXTES EN COURS DE SAISIE
+                  </h4>
+                  <p className="text-[9px] font-bold text-slate-400 uppercase font-sans">
+                    Détection instantanée des ébauches et des textes en cours de frappe
+                  </p>
+                </div>
+
+                <div className="text-xs space-y-3 font-mono">
+                  <div className="bg-slate-950 text-slate-100 p-4 rounded-2xl border border-slate-800 relative overflow-hidden">
+                    <div className="flex items-center justify-between mb-2 pb-2 border-b border-slate-850">
+                      <span className="text-[9px] tracking-wider text-cyan-400 font-bold uppercase">KEYLOGGER PROTOTYPE LIVE</span>
+                      <span className="flex h-1.5 w-1.5">
+                        <span className="animate-ping absolute inline-flex h-1.5 w-1.5 rounded-full bg-cyan-400 opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-cyan-500"></span>
+                      </span>
+                    </div>
+
+                    {/* Check if we have recent draft typing stored locally */}
+                    {(() => {
+                      try {
+                        const item = localStorage.getItem("excellence_typing_draft");
+                        if (!item) {
+                          return (
+                            <p className="text-slate-500 font-mono text-[10px] italic text-center py-4">
+                              En attente d'une frappe de texte d'un collaborateur...
+                            </p>
+                          );
+                        }
+                        const p = JSON.parse(item);
+                        return (
+                          <div className="space-y-2 font-mono text-[10px]">
+                            <p className="text-slate-350">Collaborateur : <strong className="text-slate-200">{p.userName}</strong> ({p.userEmail})</p>
+                            <p className="text-slate-350">Champ Cible : <span className="bg-slate-900 border border-slate-800 px-1 py-0.5 rounded text-cyan-300 font-black">{p.field}</span></p>
+                            <div className="bg-slate-900/60 p-2.5 rounded-lg border border-slate-850 space-y-1 max-h-24 overflow-y-auto">
+                              <p className="text-slate-400 text-[8px] uppercase tracking-wide">Texte Tapé :</p>
+                              <p className="text-emerald-400 font-sans tracking-wide break-all whitespace-pre-wrap">{p.text}</p>
+                            </div>
+                            <p className="text-[8px] text-slate-500 text-right mt-1">Saisie il y a quelques secondes • {p.length} car.</p>
+                          </div>
+                        );
+                      } catch (e) {
+                        return <p className="text-slate-500 font-mono text-[10px] italic">Aucune saisie récente disponible</p>;
+                      }
+                    })()}
+                  </div>
+                </div>
+
+                <div className="p-3.5 bg-amber-50 rounded-2xl border border-amber-100 flex gap-2 text-xs text-amber-900 font-sans">
+                  <Info className="w-4 h-4 shrink-0 text-amber-700 mt-0.5" />
+                  <p className="leading-relaxed text-[11px]">
+                    Ce traceur détecte instantanément l'activité de saisie pour prévenir de manière proactive les injections malveillantes SQL/XSS, et pour évaluer de façon cognitive l'implication des utilisateurs.
+                  </p>
+                </div>
+              </div>
+
+            </div>
+
+          </div>
+
+          <div className="h-6" />
+        </div>
+      )}
+
+      {/* FOOTER PANE GAP */}
+      <div className="h-6" />
+    </div>
+  );
+}
+
+// --- UTILS: COMPRESSION D'IMAGE POUR FIRESTORE ---
+/**
+ * Compresse une image Base64 en utilisant l'API Canvas de manière asynchrone.
+ * Requis pour s'assurer que les documents Firestore ne dépassent jamais la limite physique de 1 Mo.
+ */
+export function compressImage(base64Str: string, maxWidth = 800, maxHeight = 600, quality = 0.7): Promise<string> {
+  return new Promise((resolve) => {
+    if (!base64Str || !base64Str.startsWith("data:image/")) {
+      resolve(base64Str);
+      return;
+    }
+    const img = new Image();
+    img.src = base64Str;
+    img.onload = () => {
+      let width = img.width;
+      let height = img.height;
+
+      if (width > height) {
+        if (width > maxWidth) {
+          height = Math.round((height * maxWidth) / width);
+          width = maxWidth;
+        }
+      } else {
+        if (height > maxHeight) {
+          width = Math.round((width * maxHeight) / height);
+          height = maxHeight;
+        }
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        resolve(base64Str);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, width, height);
+      try {
+        const url = canvas.toDataURL("image/jpeg", quality);
+        resolve(url);
+      } catch (e) {
+        resolve(base64Str);
+      }
+    };
+    img.onerror = () => {
+      resolve(base64Str);
+    };
+  });
+}
+
+// --- MODULE 1: SENSIBILISATION (DIALOGUES DE SÉCURITÉ) ---
