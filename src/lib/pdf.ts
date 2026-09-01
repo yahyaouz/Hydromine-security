@@ -167,6 +167,80 @@ const getSidebarLogoBase64 = (): string => {
   return '';
 };
 
+export const hasArabicCharacters = (text?: string | null): boolean => {
+  if (!text || typeof text !== 'string') return false;
+  return /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(text);
+};
+
+export const renderArabicTextToCanvasImage = (
+  text: string,
+  maxWidthMm: number = 170,
+  fontSizePt: number = 8.5,
+  colorHex: string = '#1e293b'
+): { dataUrl: string; widthMm: number; heightMm: number } => {
+  if (typeof document === 'undefined') {
+    return { dataUrl: '', widthMm: maxWidthMm, heightMm: 10 };
+  }
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    return { dataUrl: '', widthMm: maxWidthMm, heightMm: 10 };
+  }
+
+  // 3x scale for crisp PDF rendering
+  const scale = 3;
+  const maxWidthPx = Math.round(maxWidthMm * 3.7795 * scale);
+  const fontPx = Math.round(fontSizePt * 1.333 * scale);
+  const lineHeightPx = Math.round(fontPx * 1.6);
+
+  ctx.font = `${fontPx}px "Noto Sans Arabic", "Amiri", "Cairo", "Segoe UI", Arial, sans-serif`;
+
+  const paragraphs = text.split('\n');
+  const lines: string[] = [];
+
+  for (const para of paragraphs) {
+    if (!para.trim()) {
+      lines.push('');
+      continue;
+    }
+    const words = para.split(' ');
+    let currentLine = '';
+    for (const word of words) {
+      const testLine = currentLine ? `${currentLine} ${word}` : word;
+      const metrics = ctx.measureText(testLine);
+      if (metrics.width > maxWidthPx - (16 * scale) && currentLine) {
+        lines.push(currentLine);
+        currentLine = word;
+      } else {
+        currentLine = testLine;
+      }
+    }
+    if (currentLine) lines.push(currentLine);
+  }
+
+  const canvasHeightPx = Math.max(lines.length * lineHeightPx + (10 * scale), 24 * scale);
+  canvas.width = maxWidthPx;
+  canvas.height = canvasHeightPx;
+
+  ctx.font = `${fontPx}px "Noto Sans Arabic", "Amiri", "Cairo", "Segoe UI", Arial, sans-serif`;
+  ctx.fillStyle = colorHex;
+  ctx.textAlign = 'right';
+  ctx.direction = 'rtl';
+
+  let y = lineHeightPx;
+  for (const line of lines) {
+    if (line) {
+      ctx.fillText(line, maxWidthPx - (8 * scale), y);
+    }
+    y += lineHeightPx;
+  }
+
+  const dataUrl = canvas.toDataURL('image/png');
+  const heightMm = canvasHeightPx / (3.7795 * scale);
+
+  return { dataUrl, widthMm: maxWidthMm, heightMm };
+};
+
 const addHeader = (doc: jsPDF, title: string, isFirstPage: boolean = true) => {
   // Professional Brand Header (White Background as requested by user - No Arabic text)
   const headerHeight = isFirstPage ? 55 : 30;
@@ -3167,11 +3241,23 @@ export const generateSensibilisationPDF = async (dataInput: Sensibilisation, ret
       borderColor: number[],
       bgColor: number[]
     ) => {
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8.5);
+      const isArabic = hasArabicCharacters(text);
       const maxWidth = 170; // width (182) - safety padding
-      const textLines: string[] = doc.splitTextToSize(text, maxWidth);
-      const textHeight = textLines.length * 4.2;
+      
+      let textHeight = 10;
+      let textLines: string[] = [];
+      let arabicImg: { dataUrl: string; widthMm: number; heightMm: number } | null = null;
+
+      if (isArabic) {
+        arabicImg = renderArabicTextToCanvasImage(text, maxWidth, 8.5, '#1e293b');
+        textHeight = arabicImg.heightMm;
+      } else {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        textLines = doc.splitTextToSize(text, maxWidth);
+        textHeight = textLines.length * 4.2;
+      }
+
       const padding = 5;
       const headerHeight = 7.5;
       const cardHeight = headerHeight + textHeight + padding;
@@ -3202,15 +3288,27 @@ export const generateSensibilisationPDF = async (dataInput: Sensibilisation, ret
       doc.setLineWidth(0.3);
       doc.line(21, cardStartY + 7.5, 190, cardStartY + 7.5);
 
-      // Print wrapped texts line by line
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8);
-      doc.setTextColor(30, 41, 59);
-      let textY = cardStartY + 11.5;
-      textLines.forEach((line) => {
-        doc.text(line, 21, textY);
-        textY += 4.2;
-      });
+      // Print wrapped texts line by line or render Arabic RTL Canvas Image
+      if (isArabic && arabicImg && arabicImg.dataUrl) {
+        try {
+          doc.addImage(arabicImg.dataUrl, 'PNG', 21, cardStartY + 9, maxWidth, textHeight, undefined, 'FAST');
+        } catch (e) {
+          console.warn("Failed to insert Arabic text canvas in PDF, falling back to text", e);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8);
+          doc.setTextColor(30, 41, 59);
+          doc.text(text, 21, cardStartY + 12);
+        }
+      } else {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(30, 41, 59);
+        let textY = cardStartY + 11.5;
+        textLines.forEach((line) => {
+          doc.text(line, 21, textY);
+          textY += 4.2;
+        });
+      }
 
       cardStartY += cardHeight + 4.5; // Update next starting point
     };

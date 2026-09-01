@@ -48,6 +48,7 @@ import {
 } from "../lib/pdf";
 import { Pagination } from "./CommonUI";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
+import { getCurrentLocalDateTimeString } from "../lib/dateUtils";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 const THEMES = [
@@ -86,6 +87,8 @@ export function SensibilisationModule() {
   const [items, setItems] = useState<Sensibilisation[]>(
     db.getSensibilisations(),
   );
+  const currentUser = db.getCurrentUser();
+  const isHseAdmin = !!(currentUser && (currentUser.role === "ADMIN_HSE" || (currentUser as any).actualRole === "SUPER_ADMIN" || (currentUser as any).actualRole === "ADMIN"));
 
   const refresh = () => {
     setItems(db.getSensibilisations());
@@ -253,6 +256,21 @@ export function SensibilisationModule() {
                     <Edit className="w-4 h-4 text-indigo-600 shrink-0" />
                     <span className="font-bold">Modifier</span>
                   </button>
+
+                  {isHseAdmin && (
+                    <button
+                      onClick={async () => {
+                        if (window.confirm("Êtes-vous sûr de vouloir supprimer définitivement cette sensibilisation ?")) {
+                          await db.deleteSensibilisation(item.id);
+                          refresh();
+                        }
+                      }}
+                      className="p-3 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border border-red-200 rounded-2xl transition-all shadow-sm cursor-pointer active:scale-95 shrink-0"
+                      title="Supprimer définitivement"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -757,7 +775,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
     }
     return {
       site: "SMI",
-      date: new Date().toISOString().slice(0, 16),
+      date: getCurrentLocalDateTimeString(),
       theme: THEMES[0],
       duree: 15,
       presents: 0,

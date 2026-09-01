@@ -48,6 +48,7 @@ import {
 } from "../lib/pdf";
 import { Pagination } from "./CommonUI";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
+import { getTodayLocalDateString, getCurrentLocalTimeString } from "../lib/dateUtils";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 const THEMES = [
@@ -87,6 +88,7 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
   const availableSites = isHseAdmin ? SITES : [userSite as Site];
 
   // Advanced Filters
+  const [searchTerm, setSearchTerm] = useState<string>("");
   const [selectedSite, setSelectedSite] = useState<string>(isHseAdmin ? "TOUS" : userSite);
   const [selectedCategory, setSelectedCategory] = useState<string>("TOUS");
   const [selectedCriticite, setSelectedCriticite] = useState<string>("TOUS");
@@ -100,6 +102,12 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
   useEffect(() => {
     db.onChange(refresh);
   }, []);
+
+  // Normalization helper for accent-insensitive and safe string matching
+  const normalizeText = (text?: string | null): string => {
+    if (!text || typeof text !== "string") return "";
+    return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  };
 
   // Helper function to resolve zones dynamically from settings config
   const getZonesForSite = (siteName: string) => {
@@ -129,7 +137,7 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
   const todayStr = new Date().toISOString().slice(0, 10);
   const today = new Date();
 
-  // Multi-criteria filter execution
+  // Multi-criteria filter execution with safe text search
   const filtered = items.filter((i) => {
     const matchStatus = filter === "TOUS" || i.statut === filter;
     
@@ -157,7 +165,27 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
       }
     }
 
-    return matchStatus && matchSite && matchCategory && matchCriticite && matchTime;
+    let matchSearch = true;
+    if (searchTerm.trim()) {
+      const query = normalizeText(searchTerm);
+      const refText = normalizeText(i.ref);
+      const descText = normalizeText(i.description);
+      const zoneText = normalizeText(i.zone);
+      const catText = normalizeText(i.categorie);
+      const detectorText = normalizeText(i.detecteur);
+      const actionText = normalizeText(i.actionCorrective);
+      const respText = normalizeText(i.responsable);
+
+      matchSearch = refText.includes(query) ||
+        descText.includes(query) ||
+        zoneText.includes(query) ||
+        catText.includes(query) ||
+        detectorText.includes(query) ||
+        actionText.includes(query) ||
+        respText.includes(query);
+    }
+
+    return matchStatus && matchSite && matchCategory && matchCriticite && matchTime && matchSearch;
   });
 
   // Category counts for current month and selected site
@@ -285,9 +313,32 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
 
           {/* Filters Area */}
           <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100/90 shadow-sm space-y-4">
-            <div className="flex items-center gap-2.5 text-slate-800">
-              <Filter className="w-4 h-4 text-hydro" />
-              <h3 className="text-xs font-black uppercase tracking-widest leading-none">Filtres Multicritères Avan_cés</h3>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-slate-800">
+                <Filter className="w-4 h-4 text-hydro" />
+                <h3 className="text-xs font-black uppercase tracking-widest leading-none">Filtres Multicritères & Recherche</h3>
+              </div>
+              
+              {/* Search Bar */}
+              <div className="relative flex-1 max-w-md">
+                <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Recherche (réf, zone, description, détecteur...)"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200/80 rounded-xl pl-9 pr-8 py-2 text-xs font-bold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-hydro focus:bg-white transition-all"
+                />
+                {searchTerm && (
+                  <button
+                    onClick={() => setSearchTerm("")}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+                    title="Effacer la recherche"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -812,8 +863,8 @@ export function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => v
 
   const [data, setData] = useState<Partial<Anomaly>>({
     site: initialSite as any,
-    date: new Date().toISOString().slice(0, 10),
-    heure: new Date().toTimeString().slice(0, 5),
+    date: getTodayLocalDateString(),
+    heure: getCurrentLocalTimeString(),
     description: "",
     zone: initialZones[0] || "",
     categorie: "Chute de blocs",

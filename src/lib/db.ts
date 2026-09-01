@@ -336,12 +336,34 @@ class DB {
         });
 
         const localData = this.get<any>(col);
-        const unsyncedLocal = localData.filter(item => item && item.synced === false);
-        const serverIds = new Set(serverData.map(item => item.id));
-        const merged = [
-          ...serverData,
-          ...unsyncedLocal.filter(item => !serverIds.has(item.id))
-        ];
+        
+        // Build map of pending local items (not yet pushed/synced to server)
+        const unsyncedMap = new Map<string, any>();
+        localData.forEach(item => {
+          if (item && item.synced === false) {
+            const key = item.id || item.matricule || `${item.site}_${item.periode}`;
+            if (key) {
+              unsyncedMap.set(key, item);
+            }
+          }
+        });
+
+        // Merge: take server item unless a local unsynced pending modification exists
+        const merged = serverData.map(sItem => {
+          const key = sItem.id || sItem.matricule || `${sItem.site}_${sItem.periode}`;
+          if (key && unsyncedMap.has(key)) {
+            return unsyncedMap.get(key);
+          }
+          return sItem;
+        });
+
+        // Prepend any new unsynced local items that don't exist on server yet
+        const serverKeySet = new Set(serverData.map(item => item.id || item.matricule || `${item.site}_${item.periode}`));
+        unsyncedMap.forEach((localItem, key) => {
+          if (!serverKeySet.has(key)) {
+            merged.unshift(localItem);
+          }
+        });
 
         this.save(col, merged);
       }, (error) => {
@@ -776,6 +798,22 @@ class DB {
       const updated = { ...data[idx], ...updates, synced: false };
       data[idx] = updated;
       this.save('anomalies', data);
+
+      // Si le statut de l'anomalie change, synchroniser également l'action CAPA liée si existante
+      if (updates.statut) {
+        const manualActions = this.get<PlanAction>('plan_actions');
+        const mIdx = manualActions.findIndex(p => p.originId === id || p.id === id || p.id === `capa-${id}`);
+        if (mIdx > -1) {
+          const capaStatus = updates.statut === 'RESOLU' ? 'TERMINE' : (updates.statut === 'EN COURS' ? 'EN COURS' : 'A FAIRE');
+          manualActions[mIdx].statut = capaStatus;
+          if (capaStatus === 'TERMINE') {
+            manualActions[mIdx].clotureDate = new Date().toISOString().slice(0, 10);
+          }
+          this.save('plan_actions', manualActions);
+          this.pushToFirebase('plan_actions', manualActions[mIdx]).catch(() => {});
+        }
+      }
+
       try {
         await updateDoc(doc(firestore, 'anomalies', id), updates);
         const dataLatest = this.getAnomalies();
@@ -787,6 +825,21 @@ class DB {
       } catch (e) {
         handleFirestoreError(e, OperationType.UPDATE, `anomalies/${id}`);
       }
+    }
+  }
+
+  async deleteAnomaly(id: string) {
+    const data = this.getAnomalies().filter(a => a.id !== id);
+    this.save('anomalies', data);
+
+    // Supprimer également l'action CAPA associée si présente
+    const manualActions = this.get<PlanAction>('plan_actions').filter(p => p.originId !== id && p.id !== id && p.id !== `capa-${id}`);
+    this.save('plan_actions', manualActions);
+
+    try {
+      await deleteDoc(doc(firestore, 'anomalies', id));
+    } catch (e) {
+      handleFirestoreError(e, OperationType.DELETE, `anomalies/${id}`);
     }
   }
 
@@ -964,6 +1017,16 @@ class DB {
       } catch (e) {
         handleFirestoreError(e, OperationType.UPDATE, `sensibilisations/${id}`);
       }
+    }
+  }
+
+  async deleteSensibilisation(id: string) {
+    const data = this.getSensibilisations().filter(s => s.id !== id);
+    this.save('sensibilisations', data);
+    try {
+      await deleteDoc(doc(firestore, 'sensibilisations', id));
+    } catch (e) {
+      handleFirestoreError(e, OperationType.DELETE, `sensibilisations/${id}`);
     }
   }
 
@@ -1285,11 +1348,30 @@ class DB {
     }
 
     const manualActions = this.get<PlanAction>('plan_actions');
-    const mIdx = manualActions.findIndex(p => p.id === id);
+    const mIdx = manualActions.findIndex(p => p.id === id || p.originId === id);
     if (mIdx > -1) {
       manualActions[mIdx] = { ...manualActions[mIdx], ...finalUpdates };
       this.save('plan_actions', manualActions);
       await this.pushToFirebase('plan_actions', manualActions[mIdx]);
+
+      // If this action originated from an anomaly, sync back the anomaly status
+      const actionObj = manualActions[mIdx];
+      if (actionObj.originId || actionObj.id.startsWith('capa-')) {
+        const anoId = actionObj.originId || actionObj.id.replace(/^capa-/, '');
+        const anosList = this.getAnomalies();
+        const aIndex = anosList.findIndex(a => a.id === anoId || a.id === actionObj.originId);
+        if (aIndex > -1) {
+          const statusMap: Record<string, any> = { 'A FAIRE': 'A FAIRE', 'EN COURS': 'EN COURS', 'TERMINE': 'RESOLU' };
+          if (finalUpdates.statut) {
+            anosList[aIndex].statut = statusMap[finalUpdates.statut] || anosList[aIndex].statut;
+            if (finalUpdates.statut === 'TERMINE' && finalUpdates.commentaireCloture) {
+              anosList[aIndex].actionCorrective = `${anosList[aIndex].actionCorrective || ''} (Clôturé: ${finalUpdates.commentaireCloture})`;
+            }
+            this.save('anomalies', anosList);
+            await this.pushToFirebase('anomalies', anosList[aIndex]);
+          }
+        }
+      }
       return;
     }
   }
@@ -1396,36 +1478,55 @@ class DB {
     return !!this.getLockedMonths().find(m => m.periode === periode);
   }
 
+  // Normalization helper for midnight comparison without timezone drift
+  private normalizeDateToMidnight(dateInput: string | Date): Date {
+    if (typeof dateInput === 'string') {
+      const parts = dateInput.split('T')[0].split('-');
+      if (parts.length === 3) {
+        return new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+      }
+    }
+    const d = new Date(dateInput);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+
   // Last Accident Logic
   getDaysSinceLastAccident(site: Site | 'TOUS', periode: string = 'TOUS'): number {
     const allAccidents = this.getEvenements()
       .filter(e => e.type === 'ACCIDENT' && e.estLTA !== false)
       .filter(e => site === 'TOUS' || e.site === site);
     
-    allAccidents.sort((a,b) => (b.date || "").localeCompare(a.date || ""));
+    allAccidents.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     if (allAccidents.length === 0) return 365;
+
+    const todayMidnight = this.normalizeDateToMidnight(new Date());
 
     // Filter by period if requested and accidents exist
     if (periode && periode !== 'TOUS') {
       const filtered = allAccidents.filter(e => e.date && e.date.startsWith(periode));
       if (filtered.length > 0 && filtered[0].date) {
-        const last = new Date(filtered[0].date);
-        if (!isNaN(last.getTime())) {
-          const diff = new Date().getTime() - last.getTime();
-          return Math.max(0, Math.floor(diff / (1000 * 60 * 60 * 24)));
+        const lastMidnight = this.normalizeDateToMidnight(filtered[0].date);
+        if (!isNaN(lastMidnight.getTime())) {
+          const diffTime = todayMidnight.getTime() - lastMidnight.getTime();
+          return Math.max(0, Math.round(diffTime / (1000 * 60 * 60 * 24)));
         }
       }
     }
     
     // Default to overall last accident
     if (allAccidents[0] && allAccidents[0].date) {
-      const last = new Date(allAccidents[0].date);
-      if (!isNaN(last.getTime())) {
-        const diff = new Date().getTime() - last.getTime();
-        return Math.max(0, Math.floor(diff / (1000 * 60 * 60 * 24)));
+      const lastMidnight = this.normalizeDateToMidnight(allAccidents[0].date);
+      if (!isNaN(lastMidnight.getTime())) {
+        const diffTime = todayMidnight.getTime() - lastMidnight.getTime();
+        return Math.max(0, Math.round(diffTime / (1000 * 60 * 60 * 24)));
       }
     }
     return 365;
+  }
+
+  // Alias for ISO / Dashboard calculations
+  getJoursSansAccident(site: Site | 'TOUS', periode: string = 'TOUS'): number {
+    return this.getDaysSinceLastAccident(site, periode);
   }
 
   getTF1(site: Site | 'TOUS', periode: string = 'TOUS'): number {
@@ -1574,7 +1675,9 @@ class DB {
     const collections = [
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
-      'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 'revues_direction', 'registre_risques'
+      'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 
+      'revues_direction', 'registre_risques', 'hierarchy_categories', 'locked_months',
+      'objectifs_cibles', 'satisfaction_clients', 'equipements_etalonnage'
     ];
     let count = 0;
     collections.forEach(col => {
@@ -1595,7 +1698,9 @@ class DB {
     const collections = [
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
-      'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 'revues_direction', 'registre_risques'
+      'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 
+      'revues_direction', 'registre_risques', 'hierarchy_categories', 'locked_months',
+      'objectifs_cibles', 'satisfaction_clients', 'equipements_etalonnage'
     ];
     
     let totalSynced = 0;
@@ -1613,11 +1718,11 @@ class DB {
           if (success) {
             totalSynced++;
             const currentItems = this.get<any>(col);
-            const updated = currentItems.map((i: any) => 
-              i.id === item.id || (item.matricule && i.matricule === item.matricule) 
-                ? { ...i, synced: true } 
-                : i
-            );
+            const updated = currentItems.map((i: any) => {
+              const currentKey = i.id || i.matricule || `${i.site}_${i.periode}`;
+              const itemKey = item.id || item.matricule || `${item.site}_${item.periode}`;
+              return (currentKey && currentKey === itemKey) ? { ...i, synced: true } : i;
+            });
             this.save(col, updated);
           }
         }
@@ -2531,17 +2636,21 @@ class DB {
         const avgScore = items.length > 0 ? Math.round(items.reduce((acc, curr) => acc + (curr.score || 0), 0) / items.length) : 0;
         const ratioQualite = items.length > 0 ? Math.min(avgScore / 100, 1) : 0;
         
-        // Contrôle d'impartialité : audits réalisés par un auditeur indépendant du chantier audité
-        const auditeurImpartial = items.filter(a => a.auditeur && a.auditeur.trim().length > 0).length;
-        const ratioImpartialite = items.length > 0 ? (auditeurImpartial / items.length) : 1;
+        // Contrôle d'impartialité (ISO 19011) : rotation croisée inter-sites ou admin central
+        const itemsAvecCreateur = items.filter(a => a.createurSite !== undefined);
+        const auditeurImpartial = itemsAvecCreateur.filter(a => {
+          if (a.createurSite === 'TOUS') return true; // Admin/direction considéré neutre
+          return a.createurSite !== a.site; // Rotation croisée réelle : créateur ≠ site audité
+        }).length;
+        const ratioImpartialite = itemsAvecCreateur.length > 0 ? (auditeurImpartial / itemsAvecCreateur.length) : 0;
 
         const ratioFinal = items.length > 0 ? (ratioQuantite * 0.5 + ratioQualite * 0.3 + ratioImpartialite * 0.2) : 0;
         scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
-        detail = `${nbAudits} audit(s) réalisé(s) sur ${target} planifié(s), score moyen terrain ${avgScore}%, impartialité auditeur : ${Math.round(ratioImpartialite * 100)}%`;
+        detail = `${nbAudits} audit(s) réalisé(s) sur ${target} planifié(s), score moyen terrain ${avgScore}%, impartialité : ${auditeurImpartial}/${itemsAvecCreateur.length} audits réalisés par une personne extérieure au site (rotation croisée)`;
         preuves = [
           `${nbAudits} audit(s) réalisé(s) sur ${target} planifié(s)`,
           items.length > 0 ? `Score moyen terrain : ${avgScore}%` : "Aucun audit réalisé ce mois",
-          `Objectivité et indépendance de l'auditeur (ISO 19011 / Clause 9.2.2) : ${auditeurImpartial}/${nbAudits || 1} missions validées`
+          `Objectivité et indépendance de l'auditeur (ISO 19011 / Clause 9.2.2) : ${auditeurImpartial}/${itemsAvecCreateur.length} missions validées en rotation croisée`
         ];
       } else if (clause.id === '45001-10.2') {
         // Non-conformités et CAPA
@@ -3070,16 +3179,20 @@ class DB {
           const ratioQuantite = Math.min(nbAudits / Math.max(target, 1), 1);
           const avgScore = Math.round(items.reduce((acc, curr) => acc + (curr.score || 0), 0) / nbAudits);
           const ratioQualite = Math.min(avgScore / 100, 1);
-          const auditeurImpartial = items.filter(a => a.auditeur && a.auditeur.trim().length > 0).length;
-          const ratioImpartialite = auditeurImpartial / nbAudits;
+          const itemsAvecCreateur = items.filter(a => a.createurSite !== undefined);
+          const auditeurImpartial = itemsAvecCreateur.filter(a => {
+            if (a.createurSite === 'TOUS') return true;
+            return a.createurSite !== a.site;
+          }).length;
+          const ratioImpartialite = itemsAvecCreateur.length > 0 ? (auditeurImpartial / itemsAvecCreateur.length) : 0;
 
           const ratioFinal = (ratioQuantite * 0.5) + (ratioQualite * 0.3) + (ratioImpartialite * 0.2);
           scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
-          detail = `${nbAudits} audit(s) environnemental(aux) réalisé(s) sur ${target} planifié(s), score moyen ${avgScore}%, indépendance auditeur ${Math.round(ratioImpartialite * 100)}%`;
+          detail = `${nbAudits} audit(s) environnemental(aux) réalisé(s) sur ${target} planifié(s), score moyen ${avgScore}%, impartialité : ${auditeurImpartial}/${itemsAvecCreateur.length} audits réalisés par une personne extérieure au site (rotation croisée)`;
           preuves = [
             `${nbAudits} audit(s) environnemental(aux) réalisé(s) sur ${target} planifié(s)`,
             `Score moyen terrain environnement : ${avgScore}%`,
-            `Objectivité et indépendance de l'auditeur (ISO 19011 / Clause 9.2) : ${auditeurImpartial}/${nbAudits} missions validées`
+            `Objectivité et indépendance de l'auditeur (ISO 19011 / Clause 9.2) : ${auditeurImpartial}/${itemsAvecCreateur.length} missions validées en rotation croisée`
           ];
         }
       } else if (clause.id === '14001-10.2') {
@@ -3444,16 +3557,20 @@ class DB {
           const ratioQuantite = Math.min(nbAudits / Math.max(target, 1), 1);
           const avgScore = Math.round(items.reduce((acc, curr) => acc + (curr.score || 0), 0) / nbAudits);
           const ratioQualite = Math.min(avgScore / 100, 1);
-          const auditeurImpartial = items.filter(a => a.auditeur && a.auditeur.trim().length > 0).length;
-          const ratioImpartialite = auditeurImpartial / nbAudits;
+          const itemsAvecCreateur = items.filter(a => a.createurSite !== undefined);
+          const auditeurImpartial = itemsAvecCreateur.filter(a => {
+            if (a.createurSite === 'TOUS') return true;
+            return a.createurSite !== a.site;
+          }).length;
+          const ratioImpartialite = itemsAvecCreateur.length > 0 ? (auditeurImpartial / itemsAvecCreateur.length) : 0;
 
           const ratioFinal = (ratioQuantite * 0.5) + (ratioQualite * 0.3) + (ratioImpartialite * 0.2);
           scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
-          detail = `${nbAudits} audit(s) qualité réalisé(s) sur ${target} planifié(s), score moyen ${avgScore}%, indépendance auditeur ${Math.round(ratioImpartialite * 100)}%`;
+          detail = `${nbAudits} audit(s) qualité réalisé(s) sur ${target} planifié(s), score moyen ${avgScore}%, impartialité : ${auditeurImpartial}/${itemsAvecCreateur.length} audits réalisés par une personne extérieure au site (rotation croisée)`;
           preuves = [
             `${nbAudits} audit(s) qualité réalisé(s) sur ${target} planifié(s)`,
             `Score moyen des audits qualité : ${avgScore}%`,
-            `Impartialité et compétence des auditeurs (ISO 19011) : ${auditeurImpartial}/${nbAudits} missions validées`
+            `Impartialité et compétence des auditeurs (ISO 19011) : ${auditeurImpartial}/${itemsAvecCreateur.length} missions validées en rotation croisée`
           ];
         }
       } else if (clause.id === '9001-10.3') {

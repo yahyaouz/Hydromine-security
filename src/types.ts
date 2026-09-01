@@ -161,6 +161,8 @@ export interface Audit {
   portee?: 'SECURITE' | 'QUALITE' | 'ENVIRONNEMENT' | 'MULTIPLE';
   poste?: string;
   pointages?: AuditPointage[];
+  createurUid?: string;
+  createurSite?: Site | 'TOUS';
   deleteRequested?: boolean;
   deleteRequestedBy?: string;
   deleteRequestedAt?: string;

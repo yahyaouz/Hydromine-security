@@ -50,6 +50,7 @@ import {
 } from "../lib/pdf";
 import { Pagination } from "./CommonUI";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
+import { getTodayLocalDateString, getCurrentLocalTimeString } from "../lib/dateUtils";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 const THEMES = [
@@ -635,8 +636,8 @@ export function EvenementForm({
       site: "SMI",
       gravite: 1,
       estLTA: false,
-      date: new Date().toISOString().slice(0, 10),
-      heure: new Date().toTimeString().slice(0, 5),
+      date: getTodayLocalDateString(),
+      heure: getCurrentLocalTimeString(),
       nom: "",
       prenom: "",
       localisation: "",

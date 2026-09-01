@@ -1,7 +1,7 @@
 import {
   BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell
 } from "recharts";
-import React, { useState, useEffect, useRef, cloneElement, useCallback } from "react";
+import React, { useState, useEffect, useRef, cloneElement, useCallback, useMemo } from "react";
 import {
   Shield, Home, BookOpen, AlertTriangle, Slash, BarChart2, BarChart3, CheckCircle, RefreshCcw, User,
   MapPin, Clock, ChevronRight, ChevronLeft, ChevronDown, PlusCircle, Edit2, UserPlus, FolderTree,
@@ -50,6 +50,7 @@ import {
 } from "../lib/pdf";
 import { Pagination } from "./CommonUI";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
+import { getCurrentLocalDateTimeString } from "../lib/dateUtils";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 const THEMES = [
@@ -107,6 +108,34 @@ export function AuditModule({
   const [showCalendar, setShowCalendar] = useState<boolean>(true);
   const [isEditingSchedule, setIsEditingSchedule] = useState<boolean>(false);
   const [tempPlannedDays, setTempPlannedDays] = useState<PlannedDay[] | null>(null);
+
+  // Calcul des retards de rotation croisée trimestrielle (90 jours) par site
+  const rotationDelays = useMemo(() => {
+    const active = audits.filter(a => !a.deleted);
+    const now = new Date().getTime();
+    const delays: { site: Site; message: string; daysAgo?: number }[] = [];
+
+    SITES.forEach(s => {
+      // Recherche des audits croisés réels pour ce site (créateur extérieur ou direction centrale)
+      const crossAudits = active
+        .filter(a => a.site === s && a.createurSite !== undefined && (a.createurSite === 'TOUS' || a.createurSite !== s))
+        .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+
+      if (crossAudits.length === 0) {
+        delays.push({ site: s, message: "aucun audit croisé enregistré" });
+      } else {
+        const lastDate = new Date(crossAudits[0].date).getTime();
+        if (!isNaN(lastDate)) {
+          const diffDays = Math.floor((now - lastDate) / (1000 * 60 * 60 * 24));
+          if (diffDays > 90) {
+            delays.push({ site: s, message: `dernier audit croisé il y a ${diffDays} jours`, daysAgo: diffDays });
+          }
+        }
+      }
+    });
+
+    return delays;
+  }, [audits]);
 
   const refresh = () => {
     setAudits(db.getAudits());
@@ -458,6 +487,28 @@ export function AuditModule({
       </div>
 
       <div className="space-y-4">
+        {/* Bandeau d'alerte Rotation Trimestrielle Croisée (ISO 19011) */}
+        {rotationDelays.length > 0 && subTab === "active" && (
+          <div className="p-5 bg-amber-500/10 border border-amber-500/30 rounded-[2.5rem] flex items-start gap-4 shadow-sm">
+            <div className="p-2.5 bg-amber-500 text-white rounded-2xl shadow-sm shrink-0 mt-0.5">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+            <div className="flex-1 space-y-1">
+              <h4 className="text-xs font-black text-amber-950 uppercase tracking-wider flex items-center gap-2">
+                Rotation d'audit croisé en retard (Exigence Trimestrielle ISO 19011)
+              </h4>
+              <p className="text-[11px] font-semibold text-amber-900 leading-relaxed">
+                {rotationDelays.map((r, idx) => (
+                  <span key={r.site}>
+                    <strong className="font-black text-amber-950">{r.site}</strong> ({r.message})
+                    {idx < rotationDelays.length - 1 ? ", " : ""}
+                  </span>
+                ))}
+              </p>
+            </div>
+          </div>
+        )}
+
         {filteredAudits.length === 0 ? (
           <div className="text-center py-20 bg-white rounded-[2.5rem] border border-gray-100 border-dashed">
             {subTab === "trash" ? (
@@ -1707,7 +1758,7 @@ export function AuditForm({
       : "Forage (relevage des bosses)",
   );
   const [date, setDate] = useState<string>(
-    auditToEdit ? auditToEdit.date : new Date().toISOString().slice(0, 16),
+    auditToEdit ? auditToEdit.date : getCurrentLocalDateTimeString(),
   );
   const [auditeur, setAuditeur] = useState<string>(
     auditToEdit ? auditToEdit.auditeur : db.getCurrentUser().name,
@@ -1741,14 +1792,16 @@ export function AuditForm({
       return;
     }
     const config = db.getSiteConfig(site);
+    const validSecteurs = config.secteurs || [];
     if (site === "SMI") {
-      setSecteur("IMITER 1");
+      setSecteur(validSecteurs.includes("IMITER 1") ? "IMITER 1" : (validSecteurs[0] || ""));
       setChantier("1328 AC, 1203 AC");
       setPersonnes("Un mineur et son aide (Mr.Imaghri et Mr.Ouhdi)");
       setObjet("Contrôle des terrains et sensibilisations");
       setTravaux("Forage (relevage des bosses)");
     } else {
-      setSecteur(config.secteurs[0] || "");
+      const defaultSecteur = validSecteurs[0] || "";
+      setSecteur(defaultSecteur);
       setChantier("Chantier Principal");
       setPersonnes("");
       setObjet("Visite de sécurité terrain");
@@ -1942,6 +1995,7 @@ export function AuditForm({
       });
       updateTravailleurPoints(pointagesList, auditToEdit.pointages || [], auditToEdit.id, date, auditeur);
     } else {
+      const currentUser = db.getCurrentUser();
       db.addAudit({
         id: auditId,
         site,
@@ -1958,6 +2012,8 @@ export function AuditForm({
         poste,
         portee,
         pointages: pointagesList,
+        createurUid: currentUser?.id,
+        createurSite: currentUser?.site,
       });
       updateTravailleurPoints(pointagesList, [], auditId, date, auditeur);
     }
