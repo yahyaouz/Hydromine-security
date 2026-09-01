@@ -70,6 +70,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     applicableSites: 'ALL'
   },
   {
+    id: '45001-6.3',
+    norme: 'ISO_45001',
+    clause: '6.3',
+    titre: 'Planification des changements',
+    description: 'Gestion structurée des changements affectant le système de management SST (nouveaux procédés, équipements, organisation)',
+    points: 15,
+    collection: 'changements_sme',
+    calcDescription: 'Ratio de changements correctement évalués avant mise en œuvre et vérifiés en efficacité après implémentation',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
     id: '45001-7.2',
     norme: 'ISO_45001',
     clause: '7.2',
@@ -291,6 +303,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     applicableSites: 'ALL'
   },
   {
+    id: '14001-6.3',
+    norme: 'ISO_14001',
+    clause: '6.3',
+    titre: 'Planification des changements',
+    description: 'Gestion structurée des changements environnementaux selon exigence ISO 14001:2026 (nouveaux procédés, équipements, organisation)',
+    points: 15,
+    collection: 'changements_sme',
+    calcDescription: 'Ratio de changements environnementaux correctement évalués avant mise en œuvre et vérifiés en efficacité après implémentation',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
     id: '14001-6.1.3',
     norme: 'ISO_14001',
     clause: '6.1.3',
@@ -472,6 +496,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     points: 15,
     collection: 'objectifs_cibles',
     calcDescription: 'Ratio d\'objectifs qualité actifs mis à jour récemment (3 mois) et taux d\'objectifs atteints ou en bonne voie',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '9001-6.3',
+    norme: 'ISO_9001',
+    clause: '6.3',
+    titre: 'Planification des changements',
+    description: 'Planification des modifications du SMQ garantissant son intégrité, l\'allocation des ressources et la réallocation des responsabilités',
+    points: 15,
+    collection: 'changements_sme',
+    calcDescription: 'Ratio de modifications qualité correctement évaluées avant mise en œuvre et vérifiés en efficacité après implémentation',
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
   },

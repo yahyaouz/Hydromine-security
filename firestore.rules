@@ -170,6 +170,13 @@ service cloud.firestore {
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
+    match /changements_sme/{id} {
+      allow get: if canAccessSite(existing().site);
+      allow list: if isHseAgent() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create, update: if canAccessSite(incoming().site);
+      allow delete: if isAdmin() && canAccessSite(existing().site);
+    }
+
     match /satisfaction_clients/{id} {
       allow get: if canAccessSite(existing().site);
       allow list: if isHseAgent() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));

@@ -16,7 +16,7 @@ import {
   Site, AuditSection, Sensibilisation, Evenement, Avertissement, StatsHeures, Travailleur, Audit,
   PlanAction, UserProfile, Anomaly, EmergencyAlert, Take5, VehicleCheck, EnvMonitoring, LockedMonth,
   LegalReference, LawCategory, SafetyFlash, SafetyToolTemplate, EnrichedSafetyTheme, SafetyQuizQuestion,
-  Witness, RisqueRegistre, ObjectifCible, NiveauProbabilite, NiveauGravite, VLEP, SiteConfig,
+  Witness, RisqueRegistre, ObjectifCible, ChangementSME, NiveauProbabilite, NiveauGravite, VLEP, SiteConfig,
   ChecklistItemConfig, AuditPointage, PointageExplanation, PlannedDay, DialogueEditLog, HierarchyCategory,
   MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, HseWeeklyReport,
   IsoObligation, ObligationFrequence, ObligationStatut, ObligationEcheance, DocumentIso, DocCategorie,
@@ -1477,6 +1477,717 @@ export function ObjectifsCiblesModule() {
                   className="px-6 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-sky-950 cursor-pointer"
                 >
                   {editingObjectif ? 'Enregistrer les modifications' : 'Créer l\'objectif SSE'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ChangementsSmeModule() {
+  const [filterSite, setFilterSite] = useState<Site | 'TOUS'>('TOUS');
+  const [filterType, setFilterType] = useState<'TOUS' | 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE'>('TOUS');
+  const [filterStatut, setFilterStatut] = useState<'TOUS' | 'PLANIFIE' | 'EN_COURS' | 'MIS_EN_OEUVRE' | 'ANNULE'>('TOUS');
+  const [filterNature, setFilterNature] = useState<'TOUS' | 'PROCEDE' | 'EQUIPEMENT' | 'ORGANISATION' | 'REGLEMENTAIRE' | 'AUTRE'>('TOUS');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [changements, setChangments] = useState<ChangementSME[]>([]);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingChangement, setEditingChangement] = useState<ChangementSME | null>(null);
+
+  // Form states
+  const [formSite, setFormSite] = useState<Site | 'TOUS'>('SMI');
+  const [formType, setFormType] = useState<'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE'>('ENVIRONNEMENT');
+  const [formNature, setFormNature] = useState<'PROCEDE' | 'EQUIPEMENT' | 'ORGANISATION' | 'REGLEMENTAIRE' | 'AUTRE'>('PROCEDE');
+  const [formIntitule, setFormIntitule] = useState('');
+  const [formMotif, setFormMotif] = useState('');
+  const [formConsequences, setFormConsequences] = useState('');
+  const [formRessources, setFormRessources] = useState('');
+  const [formResponsabilites, setFormResponsabilites] = useState('');
+  const [formRisquesOpportunites, setFormRisquesOpportunites] = useState('');
+  const [formDateEvaluation, setFormDateEvaluation] = useState(new Date().toISOString().slice(0, 10));
+  const [formDateMiseEnOeuvre, setFormDateMiseEnOeuvre] = useState(new Date().toISOString().slice(0, 10));
+  const [formStatut, setFormStatut] = useState<'PLANIFIE' | 'EN_COURS' | 'MIS_EN_OEUVRE' | 'ANNULE'>('PLANIFIE');
+  const [formEfficaciteVerifiee, setFormEfficaciteVerifiee] = useState(false);
+  const [formResponsable, setFormResponsable] = useState('');
+
+  const loadData = useCallback(() => {
+    const list = db.getChangementsSme();
+    setChangments(list);
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const handleOpenCreate = () => {
+    setEditingChangement(null);
+    setFormSite(filterSite === 'TOUS' ? 'SMI' : filterSite);
+    setFormType('ENVIRONNEMENT');
+    setFormNature('PROCEDE');
+    setFormIntitule('');
+    setFormMotif('');
+    setFormConsequences('');
+    setFormRessources('');
+    setFormResponsabilites('');
+    setFormRisquesOpportunites('');
+    setFormDateEvaluation(new Date().toISOString().slice(0, 10));
+    setFormDateMiseEnOeuvre(new Date().toISOString().slice(0, 10));
+    setFormStatut('PLANIFIE');
+    setFormEfficaciteVerifiee(false);
+    setFormResponsable('');
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEdit = (ch: ChangementSME) => {
+    setEditingChangement(ch);
+    setFormSite(ch.site);
+    setFormType(ch.typeRisque);
+    setFormNature(ch.natureChangement);
+    setFormIntitule(ch.intitule);
+    setFormMotif(ch.motif);
+    setFormConsequences(ch.consequencesPotentielles);
+    setFormRessources(ch.ressourcesNecessaires);
+    setFormResponsabilites(ch.responsabilitesRealloques);
+    setFormRisquesOpportunites(ch.risquesOpportunitesLies || '');
+    setFormDateEvaluation(ch.dateEvaluation);
+    setFormDateMiseEnOeuvre(ch.dateMiseEnOeuvre);
+    setFormStatut(ch.statut);
+    setFormEfficaciteVerifiee(ch.efficaciteVerifiee);
+    setFormResponsable(ch.responsable);
+    setIsModalOpen(true);
+  };
+
+  const handleDelete = async (id: string, intitule: string) => {
+    if (confirm(`Confirmez-vous la suppression du changement "${intitule}" ?`)) {
+      await db.deleteChangementSme(id);
+      loadData();
+    }
+  };
+
+  const handleToggleEfficacite = async (ch: ChangementSME) => {
+    const nextVal = !ch.efficaciteVerifiee;
+    await db.updateChangementSme(ch.id, {
+      efficaciteVerifiee: nextVal,
+      statut: nextVal ? 'MIS_EN_OEUVRE' : ch.statut
+    });
+    loadData();
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formIntitule.trim() || !formMotif.trim() || !formConsequences.trim() || !formResponsable.trim()) {
+      alert("Veuillez renseigner tous les champs obligatoires (Intitulé, Motif, Conséquences potentielles, Responsable).");
+      return;
+    }
+
+    if (editingChangement) {
+      await db.updateChangementSme(editingChangement.id, {
+        site: formSite,
+        typeRisque: formType,
+        natureChangement: formNature,
+        intitule: formIntitule.trim(),
+        motif: formMotif.trim(),
+        consequencesPotentielles: formConsequences.trim(),
+        ressourcesNecessaires: formRessources.trim(),
+        responsabilitesRealloques: formResponsabilites.trim(),
+        risquesOpportunitesLies: formRisquesOpportunites.trim(),
+        dateEvaluation: formDateEvaluation,
+        dateMiseEnOeuvre: formDateMiseEnOeuvre,
+        statut: formStatut,
+        efficaciteVerifiee: formEfficaciteVerifiee,
+        responsable: formResponsable.trim(),
+      });
+    } else {
+      await db.createChangementSme({
+        site: formSite,
+        typeRisque: formType,
+        natureChangement: formNature,
+        intitule: formIntitule.trim(),
+        motif: formMotif.trim(),
+        consequencesPotentielles: formConsequences.trim(),
+        ressourcesNecessaires: formRessources.trim(),
+        responsabilitesRealloques: formResponsabilites.trim(),
+        risquesOpportunitesLies: formRisquesOpportunites.trim(),
+        dateEvaluation: formDateEvaluation,
+        dateMiseEnOeuvre: formDateMiseEnOeuvre,
+        statut: formStatut,
+        efficaciteVerifiee: formEfficaciteVerifiee,
+        responsable: formResponsable.trim(),
+      });
+    }
+
+    setIsModalOpen(false);
+    loadData();
+  };
+
+  // Filter logic
+  const filtered = changements.filter(c => {
+    if (filterSite !== 'TOUS' && c.site !== 'TOUS' && c.site !== filterSite) return false;
+    if (filterType !== 'TOUS' && c.typeRisque !== filterType) return false;
+    if (filterStatut !== 'TOUS' && c.statut !== filterStatut) return false;
+    if (filterNature !== 'TOUS' && c.natureChangement !== filterNature) return false;
+    if (searchTerm.trim()) {
+      const q = searchTerm.toLowerCase();
+      const matchText = (c.intitule + ' ' + c.motif + ' ' + c.responsable + ' ' + c.ressourcesNecessaires + ' ' + (c.risquesOpportunitesLies || '')).toLowerCase();
+      if (!matchText.includes(q)) return false;
+    }
+    return true;
+  });
+
+  // KPIs
+  const totalCount = changements.length;
+  const misEnOeuvreCount = changements.filter(c => c.statut === 'MIS_EN_OEUVRE').length;
+  const enCoursCount = changements.filter(c => c.statut === 'EN_COURS' || c.statut === 'PLANIFIE').length;
+  const efficaciteCount = changements.filter(c => c.efficaciteVerifiee).length;
+  const ratioEfficacite = totalCount > 0 ? Math.round((efficaciteCount / totalCount) * 100) : 100;
+
+  const getTypeBadge = (type: string) => {
+    switch (type) {
+      case 'SECURITE':
+        return { bg: 'bg-rose-500/20 text-rose-400 border-rose-500/30', label: 'SÉCURITÉ (SST)' };
+      case 'ENVIRONNEMENT':
+        return { bg: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30', label: 'ENVIRONNEMENT (SME)' };
+      case 'QUALITE':
+        return { bg: 'bg-blue-500/20 text-blue-400 border-blue-500/30', label: 'QUALITÉ (SMQ)' };
+      case 'MULTIPLE':
+      default:
+        return { bg: 'bg-purple-500/20 text-purple-400 border-purple-500/30', label: 'MULTIDISCIPLINAIRE' };
+    }
+  };
+
+  const getStatutBadge = (statut: string) => {
+    switch (statut) {
+      case 'PLANIFIE':
+        return { bg: 'bg-slate-500/20 text-slate-300 border-slate-500/30', label: 'PLANIFIÉ' };
+      case 'EN_COURS':
+        return { bg: 'bg-amber-500/20 text-amber-300 border-amber-500/30', label: 'EN COURS' };
+      case 'MIS_EN_OEUVRE':
+        return { bg: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30', label: 'MIS EN ŒUVRE' };
+      case 'ANNULE':
+      default:
+        return { bg: 'bg-rose-500/20 text-rose-300 border-rose-500/30', label: 'ANNULÉ' };
+    }
+  };
+
+  return (
+    <div className="space-y-8 animate-fade-in text-slate-100">
+      {/* HEADER BANNER */}
+      <div className="relative rounded-[2.5rem] overflow-hidden border border-slate-800 bg-slate-900 shadow-2xl p-8">
+        <div className="absolute inset-0 opacity-10 bg-gradient-to-r from-teal-600 via-emerald-600 to-sky-600 pointer-events-none" />
+        
+        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-teal-500/20 text-teal-300 border border-teal-500/40 flex items-center gap-1.5">
+                <RefreshCw className="w-3.5 h-3.5 animate-spin-slow" />
+                ISO 14001:2026 (Clause 6.3)
+              </span>
+              <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                ISO 45001 (6.3 & 8.1.3)
+              </span>
+              <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-500/20 text-blue-300 border border-blue-500/40">
+                ISO 9001:2015 (6.3)
+              </span>
+            </div>
+            
+            <h2 className="text-2xl md:text-3xl font-black uppercase tracking-tight text-white flex items-center gap-3">
+              <Sliders className="w-8 h-8 text-teal-400" />
+              PLANIFICATION DES CHANGEMENTS (MOC)
+            </h2>
+            <p className="text-xs text-slate-400 max-w-3xl leading-relaxed">
+              Maîtrise et traçabilité des modifications impactant les procédés miniers, équipements critiques, organisations et obligations légales. Conforme à la nouvelle exigence normative ISO 14001:2026.
+            </p>
+          </div>
+
+          <button
+            onClick={handleOpenCreate}
+            className="px-6 py-3.5 rounded-2xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg shadow-teal-950/50 flex items-center gap-2 transition-all cursor-pointer hover:scale-105 active:scale-95 shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            Nouveau Changement
+          </button>
+        </div>
+      </div>
+
+      {/* KPI STATS CARDS */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="p-5 rounded-3xl bg-slate-900/80 border border-slate-800 space-y-1 shadow-lg">
+          <div className="flex items-center justify-between text-slate-400 text-[10px] font-black uppercase tracking-wider">
+            <span>Total Changements</span>
+            <Layers className="w-4 h-4 text-teal-400" />
+          </div>
+          <p className="text-2xl font-black text-white">{totalCount}</p>
+          <p className="text-[10px] text-slate-500">Enregistrés dans le groupe Hydromines</p>
+        </div>
+
+        <div className="p-5 rounded-3xl bg-slate-900/80 border border-slate-800 space-y-1 shadow-lg">
+          <div className="flex items-center justify-between text-slate-400 text-[10px] font-black uppercase tracking-wider">
+            <span>Mis en œuvre</span>
+            <CheckCircle className="w-4 h-4 text-emerald-400" />
+          </div>
+          <p className="text-2xl font-black text-emerald-400">{misEnOeuvreCount}</p>
+          <p className="text-[10px] text-slate-500">Changements déployés sur site</p>
+        </div>
+
+        <div className="p-5 rounded-3xl bg-slate-900/80 border border-slate-800 space-y-1 shadow-lg">
+          <div className="flex items-center justify-between text-slate-400 text-[10px] font-black uppercase tracking-wider">
+            <span>En cours / Planifiés</span>
+            <Clock className="w-4 h-4 text-amber-400" />
+          </div>
+          <p className="text-2xl font-black text-amber-400">{enCoursCount}</p>
+          <p className="text-[10px] text-slate-500">En phase d&apos;instruction ou déploiement</p>
+        </div>
+
+        <div className="p-5 rounded-3xl bg-slate-900/80 border border-slate-800 space-y-1 shadow-lg">
+          <div className="flex items-center justify-between text-slate-400 text-[10px] font-black uppercase tracking-wider">
+            <span>Efficacité Vérifiée</span>
+            <Award className="w-4 h-4 text-teal-400" />
+          </div>
+          <p className="text-2xl font-black text-teal-400">{ratioEfficacite}%</p>
+          <p className="text-[10px] text-slate-500">{efficaciteCount} validé(s) post-implémentation</p>
+        </div>
+      </div>
+
+      {/* FILTERS & SEARCH */}
+      <div className="p-5 rounded-3xl bg-slate-900/80 border border-slate-800 space-y-4 shadow-lg">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+          <div className="flex-1 relative">
+            <Search className="w-4 h-4 text-slate-500 absolute left-4 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Rechercher par intitulé, motif, responsable, ressources..."
+              className="w-full pl-11 pr-4 py-2.5 rounded-2xl bg-slate-950 border border-slate-800 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-teal-500"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Site */}
+            <select
+              value={filterSite}
+              onChange={(e) => setFilterSite(e.target.value as any)}
+              className="px-3 py-2.5 rounded-2xl bg-slate-950 border border-slate-800 text-xs font-bold text-slate-300 focus:outline-none focus:border-teal-500"
+            >
+              <option value="TOUS">Tous les sites</option>
+              {SITES.map(s => <option key={s} value={s}>{s}</option>)}
+            </select>
+
+            {/* Type */}
+            <select
+              value={filterType}
+              onChange={(e) => setFilterType(e.target.value as any)}
+              className="px-3 py-2.5 rounded-2xl bg-slate-950 border border-slate-800 text-xs font-bold text-slate-300 focus:outline-none focus:border-teal-500"
+            >
+              <option value="TOUS">Tous les domaines</option>
+              <option value="SECURITE">Sécurité (SST)</option>
+              <option value="ENVIRONNEMENT">Environnement (SME)</option>
+              <option value="QUALITE">Qualité (SMQ)</option>
+              <option value="MULTIPLE">Multidisciplinaire</option>
+            </select>
+
+            {/* Nature */}
+            <select
+              value={filterNature}
+              onChange={(e) => setFilterNature(e.target.value as any)}
+              className="px-3 py-2.5 rounded-2xl bg-slate-950 border border-slate-800 text-xs font-bold text-slate-300 focus:outline-none focus:border-teal-500"
+            >
+              <option value="TOUS">Toutes natures</option>
+              <option value="PROCEDE">Procédé</option>
+              <option value="EQUIPEMENT">Équipement</option>
+              <option value="ORGANISATION">Organisation</option>
+              <option value="REGLEMENTAIRE">Réglementaire</option>
+              <option value="AUTRE">Autre</option>
+            </select>
+
+            {/* Statut */}
+            <select
+              value={filterStatut}
+              onChange={(e) => setFilterStatut(e.target.value as any)}
+              className="px-3 py-2.5 rounded-2xl bg-slate-950 border border-slate-800 text-xs font-bold text-slate-300 focus:outline-none focus:border-teal-500"
+            >
+              <option value="TOUS">Tous statuts</option>
+              <option value="PLANIFIE">Planifié</option>
+              <option value="EN_COURS">En cours</option>
+              <option value="MIS_EN_OEUVRE">Mis en œuvre</option>
+              <option value="ANNULE">Annulé</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* LIST OF CHANGEMENTS */}
+      {filtered.length === 0 ? (
+        <div className="p-12 text-center rounded-3xl bg-slate-900/50 border border-dashed border-slate-800 space-y-3">
+          <Sliders className="w-12 h-12 text-slate-600 mx-auto" />
+          <h4 className="text-sm font-black uppercase text-slate-400">Aucun changement répertorié</h4>
+          <p className="text-xs text-slate-500 max-w-md mx-auto">
+            Aucun enregistrement de changement ne correspond aux critères de filtre sélectionnés. Cliquez sur &quot;Nouveau Changement&quot; pour en ajouter un.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          {filtered.map((ch) => {
+            const typeInfo = getTypeBadge(ch.typeRisque);
+            const statutInfo = getStatutBadge(ch.statut);
+
+            return (
+              <div
+                key={ch.id}
+                className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 shadow-xl space-y-5 transition-all flex flex-col justify-between"
+              >
+                <div className="space-y-4">
+                  {/* TOP BADGES */}
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider bg-slate-800 text-teal-300 border border-slate-700 flex items-center gap-1">
+                        <MapPin className="w-3 h-3 text-teal-400" />
+                        {ch.site === 'TOUS' ? 'GROUPE (TOUS)' : `SITE ${ch.site}`}
+                      </span>
+
+                      <span className={`px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border ${typeInfo.bg}`}>
+                        {typeInfo.label}
+                      </span>
+
+                      <span className="px-2.5 py-1 rounded-xl text-[10px] font-bold uppercase tracking-wider bg-slate-950 text-slate-400 border border-slate-800">
+                        {ch.natureChangement}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <span className={`px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border ${statutInfo.bg}`}>
+                        {statutInfo.label}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* INTITULÉ & MOTIF */}
+                  <div className="space-y-1">
+                    <h3 className="text-base font-black text-white leading-snug">
+                      {ch.intitule}
+                    </h3>
+                    <p className="text-xs text-slate-400 leading-relaxed font-semibold">
+                      <strong className="text-slate-300">Motif & Objectif :</strong> {ch.motif}
+                    </p>
+                  </div>
+
+                  {/* CONSÉQUENCES & RESSOURCES */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                    <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-1">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-amber-400 flex items-center gap-1">
+                        <AlertTriangle className="w-3 h-3" />
+                        Conséquences Potentielles
+                      </span>
+                      <p className="text-slate-300 text-[11px] leading-relaxed">
+                        {ch.consequencesPotentielles}
+                      </p>
+                    </div>
+
+                    <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-1">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-sky-400 flex items-center gap-1">
+                        <Layers className="w-3 h-3" />
+                        Ressources & Responsabilités
+                      </span>
+                      <p className="text-slate-300 text-[11px] leading-relaxed">
+                        {ch.ressourcesNecessaires || 'Ressources internes standards'}
+                        {ch.responsabilitesRealloques && ` • ${ch.responsabilitesRealloques}`}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* RISQUES ET OPPORTUNITES LIES */}
+                  {ch.risquesOpportunitesLies && (
+                    <div className="p-3 rounded-2xl bg-slate-950/60 border border-slate-800/80 text-xs text-slate-400">
+                      <strong className="text-teal-400 text-[10px] font-black uppercase tracking-wider block mb-0.5">
+                        Risques & Opportunités Associés :
+                      </strong>
+                      <span className="text-[11px] text-slate-300 leading-relaxed">{ch.risquesOpportunitesLies}</span>
+                    </div>
+                  )}
+
+                  {/* METADATA FOOTER (DATES & RESPONSABLE) */}
+                  <div className="flex items-center justify-between text-[11px] text-slate-400 pt-2 border-t border-slate-800/80 flex-wrap gap-2">
+                    <div className="flex items-center gap-3">
+                      <span>Évalué le : <strong className="text-slate-200">{ch.dateEvaluation}</strong></span>
+                      <span>Déploiement : <strong className="text-slate-200">{ch.dateMiseEnOeuvre}</strong></span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <User className="w-3.5 h-3.5 text-teal-400" />
+                      <span>Resp : <strong className="text-slate-200">{ch.responsable}</strong></span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* BOTTOM ACTIONS BAR */}
+                <div className="pt-3 border-t border-slate-800 flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleEfficacite(ch)}
+                    className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider border transition-all cursor-pointer flex items-center gap-1.5 ${
+                      ch.efficaciteVerifiee
+                        ? 'bg-teal-500/20 text-teal-300 border-teal-500/40 hover:bg-teal-500/30'
+                        : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-white'
+                    }`}
+                  >
+                    <Check className={`w-3.5 h-3.5 ${ch.efficaciteVerifiee ? 'text-teal-400' : 'text-slate-500'}`} />
+                    {ch.efficaciteVerifiee ? 'Efficacité validée' : 'Vérifier l\'efficacité'}
+                  </button>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenEdit(ch)}
+                      className="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 transition-all cursor-pointer"
+                      title="Modifier le changement"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(ch.id, ch.intitule)}
+                      className="p-2 rounded-xl bg-slate-800 text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 transition-all cursor-pointer"
+                      title="Supprimer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* CREATE / EDIT MODAL */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 max-w-3xl w-full max-h-[90vh] overflow-y-auto space-y-6 shadow-2xl text-slate-100 animate-scale-up">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-wider text-teal-400">
+                  ISO 14001:2026 / ISO 45001 / ISO 9001 (Clause 6.3)
+                </span>
+                <h3 className="text-xl font-black uppercase text-white">
+                  {editingChangement ? 'Modifier la fiche de changement' : 'Nouvelle Planification de Changement (MOC)'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+              {/* Ligne 1: Site, Domaine, Nature */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Site / Périmètre *</label>
+                  <select
+                    value={formSite}
+                    onChange={(e) => setFormSite(e.target.value as any)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-teal-500 font-bold"
+                  >
+                    <option value="TOUS">GROUPE ENTIER (TOUS)</option>
+                    {SITES.map(s => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Domaine d&apos;impact *</label>
+                  <select
+                    value={formType}
+                    onChange={(e) => setFormType(e.target.value as any)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-teal-500 font-bold"
+                  >
+                    <option value="ENVIRONNEMENT">Environnement (SME - ISO 14001)</option>
+                    <option value="SECURITE">Santé & Sécurité (SST - ISO 45001)</option>
+                    <option value="QUALITE">Qualité (SMQ - ISO 9001)</option>
+                    <option value="MULTIPLE">Multidisciplinaire (SSE/SMQ)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Nature du changement *</label>
+                  <select
+                    value={formNature}
+                    onChange={(e) => setFormNature(e.target.value as any)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-teal-500 font-bold"
+                  >
+                    <option value="PROCEDE">Procédé minier / Méthode</option>
+                    <option value="EQUIPEMENT">Équipement / Installation</option>
+                    <option value="ORGANISATION">Organisationnel / RH</option>
+                    <option value="REGLEMENTAIRE">Réglementaire / Normatif</option>
+                    <option value="AUTRE">Autre modification</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Ligne 2: Intitulé du changement */}
+              <div>
+                <label className="block text-slate-400 font-semibold mb-1">Intitulé du changement *</label>
+                <input
+                  type="text"
+                  required
+                  value={formIntitule}
+                  onChange={(e) => setFormIntitule(e.target.value)}
+                  placeholder="Ex: Remplacement du floculant chimique par un réactif éco-certifié"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-teal-500"
+                />
+              </div>
+
+              {/* Ligne 3: Motif & Objectif */}
+              <div>
+                <label className="block text-slate-400 font-semibold mb-1">Motif & Objectif du changement *</label>
+                <textarea
+                  rows={2}
+                  required
+                  value={formMotif}
+                  onChange={(e) => setFormMotif(e.target.value)}
+                  placeholder="Justification technique, opérationnelle ou réglementaire du changement..."
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-teal-500"
+                />
+              </div>
+
+              {/* Ligne 4: Évaluation préalable des conséquences (ISO 6.3 requirement) */}
+              <div>
+                <label className="block text-amber-400 font-bold mb-1 flex items-center gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  Évaluation préalable des conséquences potentielles (Exigence ISO Clause 6.3) *
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={formConsequences}
+                  onChange={(e) => setFormConsequences(e.target.value)}
+                  placeholder="Analyse d'impact : rejets environnementaux, sécurité des mineurs, continuité de production, conformité..."
+                  className="w-full bg-slate-950 border border-amber-500/40 rounded-xl p-3 text-white focus:outline-none focus:border-amber-400"
+                />
+              </div>
+
+              {/* Ligne 5: Ressources nécessaires & Responsabilités réallouées */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Ressources nécessaires (matérielles, financières, formation)</label>
+                  <input
+                    type="text"
+                    value={formRessources}
+                    onChange={(e) => setFormRessources(e.target.value)}
+                    placeholder="Ex: Budget 150 kMAD, formation des opérateurs, 2 capteurs"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-teal-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Attribution / Réallocation des responsabilités</label>
+                  <input
+                    type="text"
+                    value={formResponsabilites}
+                    onChange={(e) => setFormResponsabilites(e.target.value)}
+                    placeholder="Ex: Chef de laverie, Superviseur HSE site"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-teal-500"
+                  />
+                </div>
+              </div>
+
+              {/* Ligne 6: Risques & Opportunités liés */}
+              <div>
+                <label className="block text-slate-400 font-semibold mb-1">Risques & Opportunités associés (Optionnel)</label>
+                <input
+                  type="text"
+                  value={formRisquesOpportunites}
+                  onChange={(e) => setFormRisquesOpportunites(e.target.value)}
+                  placeholder="Ex: Réduction de 40% de la toxicité des boues / Risque de temps d'adaptation initial"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-teal-500"
+                />
+              </div>
+
+              {/* Ligne 7: Dates, Responsable, Statut */}
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Date évaluation *</label>
+                  <input
+                    type="date"
+                    required
+                    value={formDateEvaluation}
+                    onChange={(e) => setFormDateEvaluation(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-teal-500 font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Date déploiement *</label>
+                  <input
+                    type="date"
+                    required
+                    value={formDateMiseEnOeuvre}
+                    onChange={(e) => setFormDateMiseEnOeuvre(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-teal-500 font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Responsable *</label>
+                  <input
+                    type="text"
+                    required
+                    value={formResponsable}
+                    onChange={(e) => setFormResponsable(e.target.value)}
+                    placeholder="Nom du pilote"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-teal-500 font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Statut *</label>
+                  <select
+                    value={formStatut}
+                    onChange={(e) => setFormStatut(e.target.value as any)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-teal-500 font-bold"
+                  >
+                    <option value="PLANIFIE">Planifié</option>
+                    <option value="EN_COURS">En cours</option>
+                    <option value="MIS_EN_OEUVRE">Mis en œuvre</option>
+                    <option value="ANNULE">Annulé</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Ligne 8: Efficacité post-implémentation */}
+              <div className="p-4 rounded-2xl bg-slate-950 border border-teal-500/30 flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <span className="text-teal-400 font-bold block">Vérification de l&apos;efficacité post-implémentation</span>
+                  <p className="text-[11px] text-slate-400">
+                    Cochez cette case dès que le changement a été évalué sur le terrain et que ses objectifs environnementaux/sécuritaires sont confirmés.
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={formEfficaciteVerifiee}
+                  onChange={(e) => setFormEfficaciteVerifiee(e.target.checked)}
+                  className="w-5 h-5 rounded bg-slate-900 border-slate-700 text-teal-500 focus:ring-0 cursor-pointer shrink-0"
+                />
+              </div>
+
+              {/* FOOTER ACTIONS */}
+              <div className="pt-4 border-t border-slate-800 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 font-semibold cursor-pointer hover:bg-slate-700"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  className="px-6 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg shadow-teal-950 cursor-pointer"
+                >
+                  {editingChangement ? 'Enregistrer les modifications' : 'Créer la fiche de changement'}
                 </button>
               </div>
             </form>

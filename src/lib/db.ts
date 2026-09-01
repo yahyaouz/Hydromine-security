@@ -1,4 +1,4 @@
-import { Site, Sensibilisation, DialogueSecurite, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, DocumentIso, RevueDirection, RisqueRegistre, ObjectifCible, NiveauProbabilite, NiveauGravite, SatisfactionClientDonneurOrdre, EquipementCritiqueEtalonnage } from '../types';
+import { Site, Sensibilisation, DialogueSecurite, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, DocumentIso, RevueDirection, RisqueRegistre, ObjectifCible, ChangementSME, NiveauProbabilite, NiveauGravite, SatisfactionClientDonneurOrdre, EquipementCritiqueEtalonnage } from '../types';
 import { ISO_CLAUSES_MAP, IsoClause, getIsoScoreStatus } from '../constants/isoMapping';
 import { DOCUMENTS_OBLIGATOIRES, DocumentTemplate } from '../constants/documentsObligatoires';
 import { LAWS_DATA } from '../constants/laws';
@@ -298,7 +298,7 @@ class DB {
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
       'vehicle_checks', 'locked_months', 'emergency_alerts', 'env_monitoring',
-      'audit_schedules', 'dialogues', 'iso_scores', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'satisfaction_clients', 'equipements_etalonnage'
+      'audit_schedules', 'dialogues', 'iso_scores', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage'
     ];
 
     if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') {
@@ -308,7 +308,7 @@ class DB {
     const siteFilteredCollections = [
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
-      'vehicle_checks', 'env_monitoring', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'satisfaction_clients', 'equipements_etalonnage'
+      'vehicle_checks', 'env_monitoring', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage'
     ];
 
     collections.forEach(col => {
@@ -714,6 +714,89 @@ class DB {
 
       this.save('hierarchy_categories', defaultCategories);
       defaultCategories.forEach(c => this.pushToFirebase('hierarchy_categories', c));
+    }
+
+    if (!localStorage.getItem(this.prefix + 'changements_sme')) {
+      const initialChangements: ChangementSME[] = [
+        {
+          id: 'chg-1',
+          site: 'SMI',
+          typeRisque: 'SECURITE',
+          intitule: "Modernisation de la ventilation secondaire et télémétrie des gaz CO/NO2",
+          motif: "Renforcement de l'aérage dans les chantiers d'approfondissement Imiter Est",
+          natureChangement: 'EQUIPEMENT',
+          consequencesPotentielles: "Perturbation temporaire du flux d'air lors du basculement des ventilateurs ; risque de surpression locale.",
+          ressourcesNecessaires: "2 ventilateurs axiaux 45kW, 4 sondes télémétriques, équipe électriciens et mécaniciens mine.",
+          responsabilitesRealloques: "Responsable Aérage Fond + Chef Secteur Imiter Est désignés référents de surveillance continue.",
+          risquesOpportunitesLies: "Opportunité de réduction drastique de l'exposition aux fumées de tir ; risque de coupure électrique transitoire.",
+          dateEvaluation: '2026-05-10',
+          dateMiseEnOeuvre: '2026-06-01',
+          statut: 'MIS_EN_OEUVRE',
+          efficaciteVerifiee: true,
+          responsable: 'Yahya O.',
+          createdAt: new Date().toISOString(),
+          synced: true
+        },
+        {
+          id: 'chg-2',
+          site: 'SMI',
+          typeRisque: 'ENVIRONNEMENT',
+          intitule: "Transition vers réactifs de flottation biodégradables (Norme ISO 14001:2026)",
+          motif: "Suppression des réactifs persistants pour réduire l'écotoxicité des rejets de décantation",
+          natureChangement: 'PROCEDE',
+          consequencesPotentielles: "Ajustement du dosage chimique au laboratoire d'usine et impact potentiel transitoire sur le rendement métal.",
+          ressourcesNecessaires: "Cuves de stockage inox, protocole d'étalonnage pompes doseuses, formation opérateurs traitement.",
+          responsabilitesRealloques: "Ingénieur Procédés Usine et Responsable Environnement SMI.",
+          risquesOpportunitesLies: "Conformité proactive ISO 14001:2026 et élimination du risque de contamination des nappes phréatiques.",
+          dateEvaluation: '2026-05-15',
+          dateMiseEnOeuvre: '2026-06-05',
+          statut: 'MIS_EN_OEUVRE',
+          efficaciteVerifiee: true,
+          responsable: 'Sara B.',
+          createdAt: new Date().toISOString(),
+          synced: true
+        },
+        {
+          id: 'chg-3',
+          site: 'OUMEJRANE',
+          typeRisque: 'SECURITE',
+          intitule: "Mise en service d'un nouveau Jumbo électro-hydraulique à commande déportée",
+          motif: "Éloignement de l'opérateur du front d'abattage lors de la foration pour éliminer le risque d'éboulement",
+          natureChangement: 'EQUIPEMENT',
+          consequencesPotentielles: "Besoin d'adaptation des gabarits de galeries et formation pointue des opérateurs.",
+          ressourcesNecessaires: "Jumbo Sandvik bi-bras, kit radio-commande, 40h de formation constructeur.",
+          responsabilitesRealloques: "Chef Atelier Matériel et Opérateurs Foration certifiés.",
+          risquesOpportunitesLies: "Suppression du risque d'exposition directe sous toit non soutenu pendant la foration.",
+          dateEvaluation: '2026-05-20',
+          dateMiseEnOeuvre: '2026-06-15',
+          statut: 'MIS_EN_OEUVRE',
+          efficaciteVerifiee: true,
+          responsable: 'Ahmed E.',
+          createdAt: new Date().toISOString(),
+          synced: true
+        },
+        {
+          id: 'chg-4',
+          site: 'KOUDIA',
+          typeRisque: 'QUALITE',
+          intitule: "Standardisation des procédures d'échantillonnage et analyse laboratoire minier",
+          motif: "Réduction des écarts de teneur minerai entre estimations de fronts et expéditions concentré",
+          natureChangement: 'PROCEDE',
+          consequencesPotentielles: "Augmentation temporaire de la charge d'échantillonnage géologique.",
+          ressourcesNecessaires: "Nouveau spectromètre XRF portable, fiches d'instructions de prélèvement étanches.",
+          responsabilitesRealloques: "Géologue en chef et Responsable Contrôle Qualité Koudia.",
+          risquesOpportunitesLies: "Optimisation de la valorisation marchande et fiabilité des bilans métallurgiques.",
+          dateEvaluation: '2026-05-25',
+          dateMiseEnOeuvre: '2026-06-10',
+          statut: 'MIS_EN_OEUVRE',
+          efficaciteVerifiee: true,
+          responsable: 'Sara B.',
+          createdAt: new Date().toISOString(),
+          synced: true
+        }
+      ];
+      this.save('changements_sme', initialChangements);
+      initialChangements.forEach(c => this.pushToFirebase('changements_sme', c));
     }
   }
 
@@ -1677,7 +1760,7 @@ class DB {
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
       'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 
       'revues_direction', 'registre_risques', 'hierarchy_categories', 'locked_months',
-      'objectifs_cibles', 'satisfaction_clients', 'equipements_etalonnage'
+      'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage'
     ];
     let count = 0;
     collections.forEach(col => {
@@ -1700,7 +1783,7 @@ class DB {
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
       'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 
       'revues_direction', 'registre_risques', 'hierarchy_categories', 'locked_months',
-      'objectifs_cibles', 'satisfaction_clients', 'equipements_etalonnage'
+      'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage'
     ];
     
     let totalSynced = 0;
@@ -2793,6 +2876,34 @@ class DB {
             `${nonAtteintsList.length} non atteint(s) / ${abandonnesList.length} abandonné(s)`
           ];
         }
+      } else if (clause.id === '45001-6.3') {
+        const allChanges = this.getChangementsSme(site === 'TOUS' ? undefined : site).filter(c => c.typeRisque === 'SECURITE' || c.typeRisque === 'MULTIPLE');
+
+        if (allChanges.length === 0) {
+          scoreObtenu = 0;
+          detail = "Aucun changement SME enregistré — non-conformité (clause 6.3 exige une gestion structurée des changements)";
+          preuves = ["Aucun changement planifié ou évalué enregistré pour ce périmètre", "Non-conformité majeure : exigence de gestion proactive des changements"];
+        } else {
+          // Composante A (50%) : Évaluation préalable (conséquences & ressources obligatoires)
+          const evalues = allChanges.filter(c => c.consequencesPotentielles && c.consequencesPotentielles.trim().length > 0 && c.ressourcesNecessaires && c.ressourcesNecessaires.trim().length > 0).length;
+          const ratioA = evalues / allChanges.length;
+
+          // Composante B (50%) : Clôture & Efficacité pour les changements mis en œuvre
+          const misEnOeuvre = allChanges.filter(c => c.statut === 'MIS_EN_OEUVRE');
+          const verifiees = misEnOeuvre.filter(c => c.efficaciteVerifiee).length;
+          const ratioB = misEnOeuvre.length > 0 ? (verifiees / misEnOeuvre.length) : 1;
+
+          const combinedRatio = (ratioA + ratioB) / 2;
+          scoreObtenu = Math.round(combinedRatio * clause.points * 10) / 10;
+          detail = `${allChanges.length} changement(s) SST géré(s) : évaluation préalable ${Math.round(ratioA * 100)}% (${evalues}/${allChanges.length}), efficacité vérifiée ${Math.round(ratioB * 100)}% (${verifiees}/${misEnOeuvre.length || 0} mis en œuvre)`;
+          preuves = [
+            `${allChanges.length} changement(s) SST recensé(s)`,
+            `Évaluation préalable (conséquences & ressources) : ${evalues}/${allChanges.length} (${Math.round(ratioA * 100)}%)`,
+            misEnOeuvre.length > 0
+              ? `Vérification d'efficacité post-implémentation : ${verifiees}/${misEnOeuvre.length} (${Math.round(ratioB * 100)}%)`
+              : "Aucun changement mis en œuvre nécessitant une revue d'efficacité à ce stade"
+          ];
+        }
       } else if (clause.id === '45001-9.3') {
         const targetEnd = this.getEndOfMonthDate(mois);
         const targetStart = new Date(targetEnd);
@@ -3014,6 +3125,34 @@ class DB {
             `${enCoursList.length} en cours (${nbEnRetardMaj} en retard de mise à jour > 3 mois)`,
             `${atteintsList.length} atteint(s)`,
             `${nonAtteintsList.length} non atteint(s) / ${abandonnesList.length} abandonné(s)`
+          ];
+        }
+      } else if (clause.id === '14001-6.3') {
+        const allChanges = this.getChangementsSme(site === 'TOUS' ? undefined : site).filter(c => c.typeRisque === 'ENVIRONNEMENT' || c.typeRisque === 'MULTIPLE');
+
+        if (allChanges.length === 0) {
+          scoreObtenu = 0;
+          detail = "Aucun changement environnemental enregistré — non-conformité (clause 6.3 ISO 14001:2026 exige une gestion structurée des modifications)";
+          preuves = ["Aucun changement environnemental planifié ou évalué enregistré pour ce périmètre", "Non-conformité majeure : exigence de gestion proactive des changements ISO 14001:2026"];
+        } else {
+          // Composante A (50%) : Évaluation préalable (conséquences & ressources obligatoires)
+          const evalues = allChanges.filter(c => c.consequencesPotentielles && c.consequencesPotentielles.trim().length > 0 && c.ressourcesNecessaires && c.ressourcesNecessaires.trim().length > 0).length;
+          const ratioA = evalues / allChanges.length;
+
+          // Composante B (50%) : Clôture & Efficacité pour les changements mis en œuvre
+          const misEnOeuvre = allChanges.filter(c => c.statut === 'MIS_EN_OEUVRE');
+          const verifiees = misEnOeuvre.filter(c => c.efficaciteVerifiee).length;
+          const ratioB = misEnOeuvre.length > 0 ? (verifiees / misEnOeuvre.length) : 1;
+
+          const combinedRatio = (ratioA + ratioB) / 2;
+          scoreObtenu = Math.round(combinedRatio * clause.points * 10) / 10;
+          detail = `${allChanges.length} changement(s) ENV géré(s) : évaluation préalable ${Math.round(ratioA * 100)}% (${evalues}/${allChanges.length}), efficacité vérifiée ${Math.round(ratioB * 100)}% (${verifiees}/${misEnOeuvre.length || 0} mis en œuvre)`;
+          preuves = [
+            `${allChanges.length} changement(s) environnemental(aux) recensé(s)`,
+            `Évaluation préalable (conséquences & ressources) : ${evalues}/${allChanges.length} (${Math.round(ratioA * 100)}%)`,
+            misEnOeuvre.length > 0
+              ? `Vérification d'efficacité post-implémentation : ${verifiees}/${misEnOeuvre.length} (${Math.round(ratioB * 100)}%)`
+              : "Aucun changement mis en œuvre nécessitant une revue d'efficacité à ce stade"
           ];
         }
       } else if (clause.id === '14001-6.1.3') {
@@ -3447,6 +3586,34 @@ class DB {
             `${nonAtteintsList.length} non atteint(s) / ${abandonnesList.length} abandonné(s)`
           ];
         }
+      } else if (clause.id === '9001-6.3') {
+        const allChanges = this.getChangementsSme(site === 'TOUS' ? undefined : site).filter(c => c.typeRisque === 'QUALITE' || c.typeRisque === 'MULTIPLE');
+
+        if (allChanges.length === 0) {
+          scoreObtenu = 0;
+          detail = "Aucune modification du SMQ enregistrée — non-conformité (clause 6.3 exige une planification des modifications)";
+          preuves = ["Aucune modification qualité planifiée ou évaluée enregistrée pour ce périmètre", "Non-conformité majeure : exigence de planification des modifications ISO 9001"];
+        } else {
+          // Composante A (50%) : Évaluation préalable (conséquences & ressources obligatoires)
+          const evalues = allChanges.filter(c => c.consequencesPotentielles && c.consequencesPotentielles.trim().length > 0 && c.ressourcesNecessaires && c.ressourcesNecessaires.trim().length > 0).length;
+          const ratioA = evalues / allChanges.length;
+
+          // Composante B (50%) : Clôture & Efficacité pour les changements mis en œuvre
+          const misEnOeuvre = allChanges.filter(c => c.statut === 'MIS_EN_OEUVRE');
+          const verifiees = misEnOeuvre.filter(c => c.efficaciteVerifiee).length;
+          const ratioB = misEnOeuvre.length > 0 ? (verifiees / misEnOeuvre.length) : 1;
+
+          const combinedRatio = (ratioA + ratioB) / 2;
+          scoreObtenu = Math.round(combinedRatio * clause.points * 10) / 10;
+          detail = `${allChanges.length} modification(s) SMQ gérée(s) : évaluation préalable ${Math.round(ratioA * 100)}% (${evalues}/${allChanges.length}), efficacité vérifiée ${Math.round(ratioB * 100)}% (${verifiees}/${misEnOeuvre.length || 0} mis en œuvre)`;
+          preuves = [
+            `${allChanges.length} modification(s) SMQ recensée(s)`,
+            `Évaluation préalable (conséquences & ressources) : ${evalues}/${allChanges.length} (${Math.round(ratioA * 100)}%)`,
+            misEnOeuvre.length > 0
+              ? `Vérification d'efficacité post-implémentation : ${verifiees}/${misEnOeuvre.length} (${Math.round(ratioB * 100)}%)`
+              : "Aucune modification mise en œuvre nécessitant une revue d'efficacité à ce stade"
+          ];
+        }
       } else if (clause.id === '9001-8.5') {
         // Maîtrise de la production, des opérations et métrologie (Clause 8.5 & 7.1.5)
         const stats = this.getStatsHeures().filter(s => {
@@ -3461,7 +3628,7 @@ class DB {
         const equipements = this.getEquipementsEtalonnage(site);
         const nbEquipements = equipements.length;
         const equipementsConformes = equipements.filter(e => e.conforme && (!e.dateProchainEtalonnage || e.dateProchainEtalonnage >= `${mois}-01`)).length;
-        const ratioEtalonnage = nbEquipements > 0 ? (equipementsConformes / nbEquipements) : 1;
+        const ratioEtalonnage = nbEquipements > 0 ? (equipementsConformes / nbEquipements) : 0;
 
         if (sitesWithData === 0) {
           scoreObtenu = 0;
@@ -3474,7 +3641,9 @@ class DB {
           detail = `Suivi opérationnel actif (${sitesWithData}/${numSites} sites, ${totalHeures.toLocaleString()} h), conformité métrologie/étalonnages : ${Math.round(ratioEtalonnage * 100)}%`;
           preuves = [
             `Suivi de production actif sur ${sitesWithData} site(s) sur ${numSites} (${totalHeures.toLocaleString()} h déclarées)`,
-            nbEquipements > 0 ? `Maîtrise métrologique (Clause 7.1.5) : ${equipementsConformes}/${nbEquipements} équipements critiques étalonnés` : "Ressources de mesure et d'étalonnage sous contrôle"
+            nbEquipements > 0 
+              ? `Maîtrise métrologique (Clause 7.1.5) : ${equipementsConformes}/${nbEquipements} équipements critiques étalonnés` 
+              : "Aucun équipement critique de mesure enregistré (détecteurs gaz, anémomètres, balances) — non-conformité clause 7.1.5"
           ];
         }
       } else if (clause.id === '9001-8.7') {
@@ -4011,6 +4180,54 @@ class DB {
     this.save('objectifs_cibles', current.filter(d => d.id !== id));
     if (typeof navigator !== 'undefined' && navigator.onLine) {
       await deleteDoc(doc(firestore, 'objectifs_cibles', id));
+    }
+  }
+
+  // Planification des changements (ISO 14001:2026 / ISO 45001 / ISO 9001 Clause 6.3)
+  getChangementsSme(site?: Site | 'TOUS'): ChangementSME[] {
+    const all = this.get<ChangementSME>('changements_sme') || [];
+    if (!site || (site as string) === 'TOUS') return all;
+    return all.filter(c => c.site === site || c.site === 'TOUS');
+  }
+
+  async createChangementSme(data: Omit<ChangementSME, 'id' | 'createdAt' | 'synced'> & { id?: string }) {
+    const current = this.get<ChangementSME>('changements_sme') || [];
+    const id = data.id || Date.now().toString();
+    const newDoc: ChangementSME = {
+      ...data,
+      id,
+      createdAt: new Date().toISOString(),
+      synced: false
+    };
+    this.save('changements_sme', [newDoc, ...current]);
+    const success = await this.pushToFirebase('changements_sme', newDoc);
+    if (success) {
+      const updated = this.get<ChangementSME>('changements_sme').map(d => d.id === newDoc.id ? { ...d, synced: true } : d);
+      this.save('changements_sme', updated);
+    }
+    return newDoc;
+  }
+
+  async updateChangementSme(id: string, updates: Partial<ChangementSME>) {
+    const current = this.get<ChangementSME>('changements_sme') || [];
+    const existing = current.find(d => d.id === id);
+    if (!existing) return;
+
+    const fullUpdates = { ...updates };
+    const updated = current.map(d => d.id === id ? { ...d, ...fullUpdates } : d);
+    this.save('changements_sme', updated);
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+      await updateDoc(doc(firestore, 'changements_sme', id), fullUpdates as any);
+      const syncedUpdated = this.get<ChangementSME>('changements_sme').map(d => d.id === id ? { ...d, synced: true } : d);
+      this.save('changements_sme', syncedUpdated);
+    }
+  }
+
+  async deleteChangementSme(id: string) {
+    const current = this.get<ChangementSME>('changements_sme') || [];
+    this.save('changements_sme', current.filter(d => d.id !== id));
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+      await deleteDoc(doc(firestore, 'changements_sme', id));
     }
   }
 }

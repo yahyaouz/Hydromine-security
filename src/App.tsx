@@ -222,7 +222,7 @@ import { WorkforceModule } from "./components/WorkforceModule";
 import { DashboardView, StatCard, EmergencyBanner } from "./components/DashboardComponents";
 import { VGPModule, VGPForm, CircularGauge } from "./components/VGPComponents";
 import { CertificationIsoModule, DocumentFormModal, DocumentsModule, RevueDirectionSection, DirectionDashboard } from "./components/IsoCertificationComponents";
-import { RegistreRisquesModule, ObjectifsCiblesModule } from "./components/RisquesObjectifsComponents";
+import { RegistreRisquesModule, ObjectifsCiblesModule, ChangementsSmeModule } from "./components/RisquesObjectifsComponents";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 const THEMES = [
@@ -1232,6 +1232,15 @@ export default function App() {
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
+          <SidebarNavItem
+            active={activeTab === "changements"}
+            icon={<Sliders />}
+            label="Planification Changements"
+            onClick={() => setActiveTab("changements")}
+            iconColor="text-teal-400"
+            teslaMode={teslaMode}
+            sidebarOpen={sidebarOpen}
+          />
           {isSuperAdmin && (
             <SidebarNavItem
               active={activeTab === "settings"}
@@ -1723,6 +1732,7 @@ export default function App() {
             {activeTab === "documents" && <DocumentsModule />}
             {activeTab === "risks" && <RegistreRisquesModule />}
             {activeTab === "objectifs" && <ObjectifsCiblesModule />}
+            {activeTab === "changements" && <ChangementsSmeModule />}
             {activeTab === "direction" && isDirectionAllowed && <DirectionDashboard user={user} />}
 
           </AnimatePresence>

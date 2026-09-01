@@ -727,3 +727,23 @@ export interface ObjectifCible {
   synced?: boolean;
 }
 
+export interface ChangementSME {
+  id: string;
+  site: Site | 'TOUS';
+  typeRisque: 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE';
+  intitule: string;
+  motif: string;
+  natureChangement: 'PROCEDE' | 'EQUIPEMENT' | 'ORGANISATION' | 'REGLEMENTAIRE' | 'AUTRE';
+  consequencesPotentielles: string;
+  ressourcesNecessaires: string;
+  responsabilitesRealloques: string;
+  risquesOpportunitesLies?: string;
+  dateEvaluation: string;
+  dateMiseEnOeuvre: string;
+  statut: 'PLANIFIE' | 'EN_COURS' | 'MIS_EN_OEUVRE' | 'ANNULE';
+  efficaciteVerifiee: boolean;
+  responsable: string;
+  createdAt: string;
+  synced?: boolean;
+}
+
