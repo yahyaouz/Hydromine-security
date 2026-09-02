@@ -97,6 +97,7 @@ import {
   Upload,
   X,
   Target,
+  Truck,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -222,7 +223,7 @@ import { WorkforceModule } from "./components/WorkforceModule";
 import { DashboardView, StatCard, EmergencyBanner } from "./components/DashboardComponents";
 import { VGPModule, VGPForm, CircularGauge } from "./components/VGPComponents";
 import { CertificationIsoModule, DocumentFormModal, DocumentsModule, RevueDirectionSection, DirectionDashboard } from "./components/IsoCertificationComponents";
-import { RegistreRisquesModule, ObjectifsCiblesModule, ChangementsSmeModule } from "./components/RisquesObjectifsComponents";
+import { RegistreRisquesModule, ObjectifsCiblesModule, ChangementsSmeModule, FournisseursModule } from "./components/RisquesObjectifsComponents";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 const THEMES = [
@@ -1241,6 +1242,15 @@ export default function App() {
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
+          <SidebarNavItem
+            active={activeTab === "fournisseurs"}
+            icon={<Truck />}
+            label="Fournisseurs & Prestataires"
+            onClick={() => setActiveTab("fournisseurs")}
+            iconColor="text-amber-400"
+            teslaMode={teslaMode}
+            sidebarOpen={sidebarOpen}
+          />
           {isSuperAdmin && (
             <SidebarNavItem
               active={activeTab === "settings"}
@@ -1733,6 +1743,7 @@ export default function App() {
             {activeTab === "risks" && <RegistreRisquesModule />}
             {activeTab === "objectifs" && <ObjectifsCiblesModule />}
             {activeTab === "changements" && <ChangementsSmeModule />}
+            {activeTab === "fournisseurs" && <FournisseursModule />}
             {activeTab === "direction" && isDirectionAllowed && <DirectionDashboard user={user} />}
 
           </AnimatePresence>

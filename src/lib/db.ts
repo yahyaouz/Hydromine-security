@@ -1,4 +1,4 @@
-import { Site, Sensibilisation, DialogueSecurite, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, DocumentIso, RevueDirection, RisqueRegistre, ObjectifCible, ChangementSME, NiveauProbabilite, NiveauGravite, SatisfactionClientDonneurOrdre, EquipementCritiqueEtalonnage } from '../types';
+import { Site, Sensibilisation, DialogueSecurite, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, DocumentIso, RevueDirection, RisqueRegistre, ObjectifCible, ChangementSME, Fournisseur, NiveauProbabilite, NiveauGravite, SatisfactionClientDonneurOrdre, EquipementCritiqueEtalonnage } from '../types';
 import { ISO_CLAUSES_MAP, IsoClause, getIsoScoreStatus } from '../constants/isoMapping';
 import { DOCUMENTS_OBLIGATOIRES, DocumentTemplate } from '../constants/documentsObligatoires';
 import { LAWS_DATA } from '../constants/laws';
@@ -3646,6 +3646,43 @@ class DB {
               : "Aucun équipement critique de mesure enregistré (détecteurs gaz, anémomètres, balances) — non-conformité clause 7.1.5"
           ];
         }
+      } else if (clause.id === '9001-8.4') {
+        const fournisseurs = this.getFournisseurs(site === 'TOUS' ? undefined : site);
+        if (fournisseurs.length === 0) {
+          scoreObtenu = 0;
+          detail = "Aucun fournisseur/sous-traitant enregistré — non-conformité (clause 8.4 exige une évaluation documentée des prestataires externes)";
+          preuves = ["0 prestataire externe enregistré pour ce périmètre — non-conformité majeure ISO 9001 clause 8.4"];
+        } else {
+          const refDateStr = this.getEndOfMonthDateStr(mois);
+          const targetEnd = this.getEndOfMonthDate(mois);
+          const target12MonthsAgo = new Date(targetEnd);
+          target12MonthsAgo.setMonth(target12MonthsAgo.getMonth() - 12);
+          const target12MonthsAgoStr = target12MonthsAgo.toISOString().slice(0, 10);
+
+          // 1. Ratio à jour pour les fournisseurs approuvés
+          const approuves = fournisseurs.filter(f => f.statut === 'APPROUVE' || f.statut === 'APPROUVE_SOUS_CONDITION');
+          const aJour = approuves.filter(f => f.dateProchaineReevaluation && f.dateProchaineReevaluation >= refDateStr);
+          const ratioAJour = approuves.length > 0 ? (aJour.length / approuves.length) : 1;
+
+          // 2. Ratio suivi critique (évaluation < 12 mois)
+          const critiques = fournisseurs.filter(f => f.criticite === 'CRITIQUE');
+          const critiquesSuivis = critiques.filter(f => f.dateEvaluation && f.dateEvaluation >= target12MonthsAgoStr);
+          const ratioCritiqueSuivi = critiques.length > 0 ? (critiquesSuivis.length / critiques.length) : 1;
+
+          // 3. Ratio traçabilité CAPA pour les rejets / à réévaluer
+          const nonConformes = fournisseurs.filter(f => f.statut === 'REJETE' || f.statut === 'A_REEVALUER');
+          const nonConformesTraces = nonConformes.filter(f => Boolean(f.planActionId && f.planActionId.trim()));
+          const ratioTracabilite = nonConformes.length > 0 ? (nonConformesTraces.length / nonConformes.length) : 1;
+
+          scoreObtenu = Math.round(((ratioAJour + ratioCritiqueSuivi + ratioTracabilite) / 3) * clause.points * 10) / 10;
+          detail = `${fournisseurs.length} prestataire(s) géré(s) : à jour ${Math.round(ratioAJour * 100)}% (${aJour.length}/${approuves.length}), critiques audités <12m ${Math.round(ratioCritiqueSuivi * 100)}% (${critiques.length > 0 ? `${critiquesSuivis.length}/${critiques.length}` : 'aucun critique'}), traçabilité CAPA ${Math.round(ratioTracabilite * 100)}% (${nonConformes.length > 0 ? `${nonConformesTraces.length}/${nonConformes.length}` : 'aucun rejet/à réévaluer'})`;
+          preuves = [
+            `${fournisseurs.length} prestataire(s) / sous-traitant(s) au registre`,
+            `${approuves.length - aJour.length} prestataire(s) approuvé(s) en retard de réévaluation`,
+            `${critiques.length - critiquesSuivis.length} prestataire(s) critique(s) sans évaluation valide sur 12 mois`,
+            `${nonConformes.length - nonConformesTraces.length} non-conformité(s) prestataire(s) sans CAPA associé(e)`
+          ];
+        }
       } else if (clause.id === '9001-8.7') {
         // Éléments et produits non conformes (qualité & opérations)
         const items = this.getAnomalies().filter(a => {
@@ -4228,6 +4265,64 @@ class DB {
     this.save('changements_sme', current.filter(d => d.id !== id));
     if (typeof navigator !== 'undefined' && navigator.onLine) {
       await deleteDoc(doc(firestore, 'changements_sme', id));
+    }
+  }
+
+  // Fournisseurs & Prestataires Externes (ISO 9001:2015 Clause 8.4)
+  getFournisseurs(site?: Site | 'TOUS'): Fournisseur[] {
+    const all = this.get<Fournisseur>('fournisseurs') || [];
+    if (!site || (site as string) === 'TOUS') return all;
+    return all.filter(f => f.site === site || f.site === 'TOUS');
+  }
+
+  private computeFournisseurScore(crit: { delaiLivraison: number; qualitePrestation: number; conformiteSecurite: number; prixCompetitivite: number }): number {
+    const sum = Number(crit.delaiLivraison || 0) + Number(crit.qualitePrestation || 0) + Number(crit.conformiteSecurite || 0) + Number(crit.prixCompetitivite || 0);
+    return Math.round((sum / 20) * 100);
+  }
+
+  async createFournisseur(data: Omit<Fournisseur, 'id' | 'createdAt' | 'scoreGlobal' | 'synced'> & { id?: string; scoreGlobal?: number }) {
+    const current = this.get<Fournisseur>('fournisseurs') || [];
+    const id = data.id || Date.now().toString();
+    const scoreGlobal = this.computeFournisseurScore(data.criteresEvaluation);
+    const newDoc: Fournisseur = {
+      ...data,
+      id,
+      scoreGlobal,
+      createdAt: new Date().toISOString(),
+      synced: false
+    };
+    this.save('fournisseurs', [newDoc, ...current]);
+    const success = await this.pushToFirebase('fournisseurs', newDoc);
+    if (success) {
+      const updated = this.get<Fournisseur>('fournisseurs').map(d => d.id === newDoc.id ? { ...d, synced: true } : d);
+      this.save('fournisseurs', updated);
+    }
+    return newDoc;
+  }
+
+  async updateFournisseur(id: string, updates: Partial<Fournisseur>) {
+    const current = this.get<Fournisseur>('fournisseurs') || [];
+    const existing = current.find(d => d.id === id);
+    if (!existing) return;
+
+    const criteres = updates.criteresEvaluation || existing.criteresEvaluation;
+    const scoreGlobal = this.computeFournisseurScore(criteres);
+    const fullUpdates = { ...updates, scoreGlobal };
+
+    const updated = current.map(d => d.id === id ? { ...d, ...fullUpdates } : d);
+    this.save('fournisseurs', updated);
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+      await updateDoc(doc(firestore, 'fournisseurs', id), fullUpdates as any);
+      const syncedUpdated = this.get<Fournisseur>('fournisseurs').map(d => d.id === id ? { ...d, synced: true } : d);
+      this.save('fournisseurs', syncedUpdated);
+    }
+  }
+
+  async deleteFournisseur(id: string) {
+    const current = this.get<Fournisseur>('fournisseurs') || [];
+    this.save('fournisseurs', current.filter(d => d.id !== id));
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+      await deleteDoc(doc(firestore, 'fournisseurs', id));
     }
   }
 }

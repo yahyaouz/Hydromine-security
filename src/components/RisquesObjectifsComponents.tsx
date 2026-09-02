@@ -9,14 +9,14 @@ import {
   MessageSquare, Square, Play, Pause, Circle, RotateCcw, Cpu, XCircle, Bell, TriangleAlert,
   Moon, Sun, Trophy, Sliders, PanelLeftOpen, PanelLeftClose, LogOut, Send, Eye, Megaphone,
   Info, Mail, Monitor, Smartphone, Wifi, WifiOff, RefreshCw, FolderOpen, Paperclip, ChevronUp,
-  Upload, X, Target, Check, Layers
+  Upload, X, Target, Check, Layers, Truck, Star, CheckSquare
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Site, AuditSection, Sensibilisation, Evenement, Avertissement, StatsHeures, Travailleur, Audit,
   PlanAction, UserProfile, Anomaly, EmergencyAlert, Take5, VehicleCheck, EnvMonitoring, LockedMonth,
   LegalReference, LawCategory, SafetyFlash, SafetyToolTemplate, EnrichedSafetyTheme, SafetyQuizQuestion,
-  Witness, RisqueRegistre, ObjectifCible, ChangementSME, NiveauProbabilite, NiveauGravite, VLEP, SiteConfig,
+  Witness, RisqueRegistre, ObjectifCible, ChangementSME, Fournisseur, NiveauProbabilite, NiveauGravite, VLEP, SiteConfig,
   ChecklistItemConfig, AuditPointage, PointageExplanation, PlannedDay, DialogueEditLog, HierarchyCategory,
   MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, HseWeeklyReport,
   IsoObligation, ObligationFrequence, ObligationStatut, ObligationEcheance, DocumentIso, DocCategorie,
@@ -2197,6 +2197,769 @@ export function ChangementsSmeModule() {
     </div>
   );
 }
+
+// ==========================================
+// MODULE 4: GESTION & ÉVALUATION DES FOURNISSEURS / PRESTATAIRES EXTERNES (ISO 9001:2015 Clause 8.4)
+// ==========================================
+export function FournisseursModule() {
+  const [fournisseurs, setFournisseurs] = useState<Fournisseur[]>([]);
+  const [plansActions, setPlansActions] = useState<PlanAction[]>([]);
+  const [selectedSite, setSelectedSite] = useState<Site | 'TOUS'>('TOUS');
+  const [selectedCriticite, setSelectedCriticite] = useState<string>('TOUTES');
+  const [selectedStatut, setSelectedStatut] = useState<string>('TOUS');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingFournisseur, setEditingFournisseur] = useState<Fournisseur | null>(null);
+
+  // Form states
+  const [formRaisonSociale, setFormRaisonSociale] = useState('');
+  const [formTypePrestation, setFormTypePrestation] = useState<Fournisseur['typePrestation']>('FOURNITURE_MATERIEL');
+  const [formSite, setFormSite] = useState<Site | 'TOUS'>('TOUS');
+  const [formCriticite, setFormCriticite] = useState<Fournisseur['criticite']>('MOYENNE');
+  const [formDateEvaluation, setFormDateEvaluation] = useState(new Date().toISOString().slice(0, 10));
+  const [formDelai, setFormDelai] = useState<number>(3);
+  const [formQualite, setFormQualite] = useState<number>(3);
+  const [formSecurite, setFormSecurite] = useState<number>(3);
+  const [formPrix, setFormPrix] = useState<number>(3);
+  const [formStatut, setFormStatut] = useState<Fournisseur['statut']>('APPROUVE');
+  const [formDateProchaineReevaluation, setFormDateProchaineReevaluation] = useState(() => {
+    const d = new Date();
+    d.setFullYear(d.getFullYear() + 1);
+    return d.toISOString().slice(0, 10);
+  });
+  const [formPlanActionId, setFormPlanActionId] = useState<string>('');
+  const [formResponsable, setFormResponsable] = useState('');
+
+  const loadData = useCallback(() => {
+    setFournisseurs(db.getFournisseurs());
+    setPlansActions(db.getPlanActions());
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  // Score live dans le formulaire
+  const currentLiveScore = Math.round(((formDelai + formQualite + formSecurite + formPrix) / 20) * 100);
+
+  const resetForm = () => {
+    setEditingFournisseur(null);
+    setFormRaisonSociale('');
+    setFormTypePrestation('FOURNITURE_MATERIEL');
+    setFormSite('TOUS');
+    setFormCriticite('MOYENNE');
+    setFormDateEvaluation(new Date().toISOString().slice(0, 10));
+    setFormDelai(3);
+    setFormQualite(3);
+    setFormSecurite(3);
+    setFormPrix(3);
+    setFormStatut('APPROUVE');
+    const d = new Date();
+    d.setFullYear(d.getFullYear() + 1);
+    setFormDateProchaineReevaluation(d.toISOString().slice(0, 10));
+    setFormPlanActionId('');
+    setFormResponsable('');
+  };
+
+  const handleOpenCreate = () => {
+    resetForm();
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEdit = (f: Fournisseur) => {
+    setEditingFournisseur(f);
+    setFormRaisonSociale(f.raisonSociale);
+    setFormTypePrestation(f.typePrestation);
+    setFormSite(f.site);
+    setFormCriticite(f.criticite);
+    setFormDateEvaluation(f.dateEvaluation);
+    setFormDelai(f.criteresEvaluation?.delaiLivraison ?? 3);
+    setFormQualite(f.criteresEvaluation?.qualitePrestation ?? 3);
+    setFormSecurite(f.criteresEvaluation?.conformiteSecurite ?? 3);
+    setFormPrix(f.criteresEvaluation?.prixCompetitivite ?? 3);
+    setFormStatut(f.statut);
+    setFormDateProchaineReevaluation(f.dateProchaineReevaluation);
+    setFormPlanActionId(f.planActionId || '');
+    setFormResponsable(f.responsable);
+    setIsModalOpen(true);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formRaisonSociale.trim()) {
+      alert("Veuillez saisir la raison sociale du fournisseur.");
+      return;
+    }
+
+    const payload = {
+      raisonSociale: sanitizeInput(formRaisonSociale),
+      typePrestation: formTypePrestation,
+      site: formSite,
+      criticite: formCriticite,
+      dateEvaluation: formDateEvaluation,
+      criteresEvaluation: {
+        delaiLivraison: Number(formDelai),
+        qualitePrestation: Number(formQualite),
+        conformiteSecurite: Number(formSecurite),
+        prixCompetitivite: Number(formPrix)
+      },
+      statut: formStatut,
+      dateProchaineReevaluation: formDateProchaineReevaluation,
+      planActionId: (formStatut === 'REJETE' || formStatut === 'A_REEVALUER') ? (formPlanActionId || undefined) : undefined,
+      responsable: sanitizeInput(formResponsable) || 'Responsable Achats/HSE'
+    };
+
+    if (editingFournisseur) {
+      await db.updateFournisseur(editingFournisseur.id, payload);
+    } else {
+      await db.createFournisseur(payload);
+    }
+
+    loadData();
+    setIsModalOpen(false);
+    resetForm();
+  };
+
+  const handleDelete = async (id: string, name: string) => {
+    if (confirm(`Confirmez-vous la suppression du fournisseur "${name}" ?`)) {
+      await db.deleteFournisseur(id);
+      loadData();
+    }
+  };
+
+  // Création rapide d'un CAPA lié au fournisseur
+  const handleQuickCreateCapa = async () => {
+    const targetSite: Site = formSite === 'TOUS' ? 'SMI' : formSite;
+    const desc = `[NC Fournisseur] Traitement et plan de redressement pour le prestataire : ${formRaisonSociale || 'Inconnu'} (Statut: ${formStatut})`;
+    const capaId = `capa-fournisseur-${Date.now()}`;
+    const newAction: PlanAction = {
+      id: capaId,
+      description: desc,
+      responsable: formResponsable || 'Responsable Achats / Auditeur HSE',
+      delai: new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().slice(0, 10),
+      statut: 'A FAIRE',
+      originId: editingFournisseur?.id || 'NOUVEAU',
+      originType: 'FOURNISSEUR',
+      site: targetSite,
+      typeMesure: 'ORGANISATIONNELLE'
+    };
+    await db.addPlanAction(newAction);
+    setFormPlanActionId(capaId);
+    loadData();
+    alert(`Plan d'action correctif (CAPA) créé avec succès et rattaché à ce fournisseur (Réf: #${capaId.slice(-6)}).`);
+  };
+
+  // Alertes critiques (> 30 jours de retard)
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const thirtyDaysAgo = new Date();
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+  const thirtyDaysAgoStr = thirtyDaysAgo.toISOString().slice(0, 10);
+
+  const fournisseursCritiquesEnRetard30j = fournisseurs.filter(f => 
+    f.criticite === 'CRITIQUE' &&
+    f.dateProchaineReevaluation &&
+    f.dateProchaineReevaluation < thirtyDaysAgoStr &&
+    (f.statut === 'APPROUVE' || f.statut === 'APPROUVE_SOUS_CONDITION')
+  );
+
+  // Filtrage et Tri par défaut : criticité décroissante (CRITIQUE > MOYENNE > FAIBLE), puis date de réévaluation la plus proche
+  const criticiteWeight: Record<Fournisseur['criticite'], number> = {
+    'CRITIQUE': 3,
+    'MOYENNE': 2,
+    'FAIBLE': 1
+  };
+
+  const filteredFournisseurs = fournisseurs
+    .filter(f => {
+      const matchSite = selectedSite === 'TOUS' || f.site === selectedSite || f.site === 'TOUS';
+      const matchCrit = selectedCriticite === 'TOUTES' || f.criticite === selectedCriticite;
+      const matchStat = selectedStatut === 'TOUS' || f.statut === selectedStatut;
+      const matchSearch = searchQuery.trim() === '' || 
+        f.raisonSociale.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        f.responsable.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchSite && matchCrit && matchStat && matchSearch;
+    })
+    .sort((a, b) => {
+      const weightDiff = (criticiteWeight[b.criticite] || 0) - (criticiteWeight[a.criticite] || 0);
+      if (weightDiff !== 0) return weightDiff;
+      return (a.dateProchaineReevaluation || '').localeCompare(b.dateProchaineReevaluation || '');
+    });
+
+  // KPI calculés
+  const totalF = fournisseurs.length;
+  const totalApprouves = fournisseurs.filter(f => f.statut === 'APPROUVE').length;
+  const totalSousCondition = fournisseurs.filter(f => f.statut === 'APPROUVE_SOUS_CONDITION').length;
+  const totalRejetes = fournisseurs.filter(f => f.statut === 'REJETE' || f.statut === 'A_REEVALUER').length;
+  const totalCritiques = fournisseurs.filter(f => f.criticite === 'CRITIQUE').length;
+
+  const getCriticiteBadge = (c: Fournisseur['criticite']) => {
+    switch (c) {
+      case 'CRITIQUE':
+        return <span className="px-2.5 py-1 rounded-full text-xs font-black bg-rose-500/20 text-rose-400 border border-rose-500/30">CRITIQUE</span>;
+      case 'MOYENNE':
+        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30">MOYENNE</span>;
+      case 'FAIBLE':
+      default:
+        return <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-700/50 text-slate-300 border border-slate-600/40">FAIBLE</span>;
+    }
+  };
+
+  const getStatutBadge = (s: Fournisseur['statut']) => {
+    switch (s) {
+      case 'APPROUVE':
+        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">APPROUVÉ</span>;
+      case 'APPROUVE_SOUS_CONDITION':
+        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">SOUS CONDITION</span>;
+      case 'REJETE':
+        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30">REJETÉ</span>;
+      case 'A_REEVALUER':
+        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-sky-500/20 text-sky-400 border border-sky-500/30">À RÉÉVALUER</span>;
+    }
+  };
+
+  const getTypePrestationLabel = (t: Fournisseur['typePrestation']) => {
+    switch (t) {
+      case 'FOURNITURE_MATERIEL': return 'Fourniture & Équipements';
+      case 'SOUS_TRAITANCE_TRAVAUX': return 'Sous-traitance Travaux Miniers';
+      case 'SERVICE_EXTERNE': return 'Service Externe / Conseil';
+      case 'TRANSPORT': return 'Transport & Logistique';
+      case 'AUTRE': default: return 'Autre Prestation';
+    }
+  };
+
+  // Liste des plans d'action filtrée selon le site sélectionné
+  const availablePlansActions = plansActions.filter(p => {
+    if (formSite === 'TOUS') return true;
+    return p.site === formSite;
+  });
+
+  return (
+    <div className="space-y-6 pb-16">
+      {/* BANNIÈRE NORMATIVE ISO 9001:2015 Clause 8.4 */}
+      <div className="p-6 rounded-3xl bg-gradient-to-r from-amber-950/40 via-slate-900 to-slate-900 border border-amber-500/30 shadow-2xl relative overflow-hidden">
+        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-amber-500/5 blur-3xl pointer-events-none" />
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
+          <div className="space-y-2">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-400">
+                <Truck className="w-6 h-6" />
+              </div>
+              <div>
+                <span className="text-[11px] font-black uppercase tracking-widest text-amber-400">ISO 9001:2015 — Clause 8.4</span>
+                <h1 className="text-2xl font-black text-white tracking-tight">Maîtrise des Prestataires Externes & Sous-Traitants</h1>
+              </div>
+            </div>
+            <p className="text-xs text-slate-300 max-w-3xl leading-relaxed">
+              Exigence de sélection, évaluation continue et réévaluation périodique des fournisseurs et sous-traitants miniers selon leur impact critique sur la sécurité, la conformité opérationnelle et la qualité globale.
+            </p>
+          </div>
+          <button
+            onClick={handleOpenCreate}
+            className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider transition-all shadow-lg shadow-amber-950 shrink-0 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            Évaluer un Fournisseur
+          </button>
+        </div>
+      </div>
+
+      {/* BANDEAU D'ALERTE CRITIQUE (> 30 JOURS DE RETARD DE RÉÉVALUATION) */}
+      {fournisseursCritiquesEnRetard30j.length > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="p-5 rounded-2xl bg-rose-950/60 border border-rose-500/50 shadow-xl flex items-start gap-4"
+        >
+          <div className="p-2 rounded-xl bg-rose-500/20 text-rose-400 border border-rose-500/30 shrink-0 mt-0.5">
+            <AlertOctagon className="w-5 h-5" />
+          </div>
+          <div className="space-y-1 flex-1">
+            <h4 className="text-sm font-black text-rose-200">
+              ALERTE CRITIQUE : {fournisseursCritiquesEnRetard30j.length} prestataire(s) à criticité CRITIQUE en retard de réévaluation (&gt; 30 jours)
+            </h4>
+            <p className="text-xs text-rose-300/90 leading-relaxed">
+              Conformément à la clause 8.4 ISO 9001:2015, les prestataires critiques ayant un impact direct sur les opérations ou la sécurité doivent faire l&apos;objet d&apos;un audit/réévaluation strict au moins tous les 12 mois.
+            </p>
+            <div className="flex flex-wrap gap-2 pt-2">
+              {fournisseursCritiquesEnRetard30j.map(fc => (
+                <span key={fc.id} className="px-2.5 py-1 rounded-lg bg-rose-900/60 border border-rose-700/50 text-rose-200 text-xs font-semibold">
+                  {fc.raisonSociale} (Site: {fc.site}, Échéance: {fc.dateProchaineReevaluation})
+                </span>
+              ))}
+            </div>
+          </div>
+        </motion.div>
+      )}
+
+      {/* KPIS DE COUVERTURE & PERFORMANCE */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 shadow-sm space-y-1">
+          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Total Prestataires</span>
+          <div className="text-2xl font-black text-white">{totalF}</div>
+          <span className="text-[10px] text-slate-400">Tous sites confondus</span>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 shadow-sm space-y-1">
+          <span className="text-[11px] font-bold text-rose-400 uppercase tracking-wider block">Criticité Critique</span>
+          <div className="text-2xl font-black text-rose-400">{totalCritiques}</div>
+          <span className="text-[10px] text-slate-400">Suivi strict &lt; 12 mois</span>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 shadow-sm space-y-1">
+          <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider block">Approuvés</span>
+          <div className="text-2xl font-black text-emerald-400">{totalApprouves}</div>
+          <span className="text-[10px] text-slate-400">Conformes aux exigences</span>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 shadow-sm space-y-1">
+          <span className="text-[11px] font-bold text-amber-400 uppercase tracking-wider block">Sous Condition</span>
+          <div className="text-2xl font-black text-amber-400">{totalSousCondition}</div>
+          <span className="text-[10px] text-slate-400">Plan d&apos;amélioration requis</span>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 shadow-sm space-y-1">
+          <span className="text-[11px] font-bold text-sky-400 uppercase tracking-wider block">Rejetés / Rééval.</span>
+          <div className="text-2xl font-black text-sky-400">{totalRejetes}</div>
+          <span className="text-[10px] text-slate-400">Traçabilité CAPA obligatoire</span>
+        </div>
+      </div>
+
+      {/* FILTRES & RECHERCHE */}
+      <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Site */}
+          <select
+            value={selectedSite}
+            onChange={(e) => setSelectedSite(e.target.value as any)}
+            className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-slate-200 focus:outline-none focus:border-amber-500"
+          >
+            <option value="TOUS">Tous les sites</option>
+            {SITES.map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+
+          {/* Criticité */}
+          <select
+            value={selectedCriticite}
+            onChange={(e) => setSelectedCriticite(e.target.value)}
+            className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-slate-200 focus:outline-none focus:border-amber-500"
+          >
+            <option value="TOUTES">Toutes les criticités</option>
+            <option value="CRITIQUE">Critique</option>
+            <option value="MOYENNE">Moyenne</option>
+            <option value="FAIBLE">Faible</option>
+          </select>
+
+          {/* Statut */}
+          <select
+            value={selectedStatut}
+            onChange={(e) => setSelectedStatut(e.target.value)}
+            className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-slate-200 focus:outline-none focus:border-amber-500"
+          >
+            <option value="TOUS">Tous les statuts</option>
+            <option value="APPROUVE">Approuvé</option>
+            <option value="APPROUVE_SOUS_CONDITION">Approuvé sous condition</option>
+            <option value="REJETE">Rejeté</option>
+            <option value="A_REEVALUER">À réévaluer</option>
+          </select>
+        </div>
+
+        {/* Recherche */}
+        <div className="relative w-full sm:w-64">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+          <input
+            type="text"
+            placeholder="Rechercher raison sociale..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-500 placeholder:text-slate-500"
+          />
+        </div>
+      </div>
+
+      {/* TABLE / LISTE DES FOURNISSEURS */}
+      <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900/40">
+        <table className="w-full text-left border-collapse">
+          <thead>
+            <tr className="border-b border-slate-800 bg-slate-950/80 text-[11px] font-black uppercase text-slate-400 tracking-wider">
+              <th className="p-3.5">Fournisseur / Raison Sociale</th>
+              <th className="p-3.5">Type & Site</th>
+              <th className="p-3.5">Criticité</th>
+              <th className="p-3.5">Score Global</th>
+              <th className="p-3.5">Statut</th>
+              <th className="p-3.5">Dernière Éval.</th>
+              <th className="p-3.5">Prochaine Échéance</th>
+              <th className="p-3.5">CAPA Associé</th>
+              <th className="p-3.5 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-800/60 text-xs">
+            {filteredFournisseurs.length === 0 ? (
+              <tr>
+                <td colSpan={9} className="p-8 text-center text-slate-400">
+                  Aucun prestataire externe enregistré pour les filtres sélectionnés.
+                </td>
+              </tr>
+            ) : (
+              filteredFournisseurs.map((f) => {
+                const isOverdue = f.dateProchaineReevaluation && f.dateProchaineReevaluation < todayStr;
+                const hasCapa = Boolean(f.planActionId && f.planActionId.trim());
+
+                return (
+                  <tr key={f.id} className="hover:bg-slate-800/30 transition-colors">
+                    <td className="p-3.5 font-bold text-white">
+                      <div>{f.raisonSociale}</div>
+                      <div className="text-[11px] font-normal text-slate-400">Resp: {f.responsable}</div>
+                    </td>
+                    <td className="p-3.5">
+                      <div className="text-slate-200 font-medium">{getTypePrestationLabel(f.typePrestation)}</div>
+                      <span className="text-[10px] text-amber-400/90 font-bold tracking-wider">{f.site}</span>
+                    </td>
+                    <td className="p-3.5">{getCriticiteBadge(f.criticite)}</td>
+                    <td className="p-3.5">
+                      <div className="flex items-center gap-2">
+                        <span className={`text-sm font-black ${
+                          f.scoreGlobal >= 75 ? 'text-emerald-400' :
+                          f.scoreGlobal >= 50 ? 'text-amber-400' : 'text-rose-400'
+                        }`}>
+                          {f.scoreGlobal}%
+                        </span>
+                        <span className="text-[10px] text-slate-500">
+                          (D:{f.criteresEvaluation?.delaiLivraison || 0} Q:{f.criteresEvaluation?.qualitePrestation || 0} S:{f.criteresEvaluation?.conformiteSecurite || 0} P:{f.criteresEvaluation?.prixCompetitivite || 0})
+                        </span>
+                      </div>
+                    </td>
+                    <td className="p-3.5">{getStatutBadge(f.statut)}</td>
+                    <td className="p-3.5 text-slate-300">{f.dateEvaluation || '-'}</td>
+                    <td className="p-3.5">
+                      <span className={`font-semibold ${isOverdue ? 'text-rose-400 underline decoration-rose-500/50' : 'text-slate-300'}`}>
+                        {f.dateProchaineReevaluation || '-'}
+                      </span>
+                      {isOverdue && <span className="block text-[10px] text-rose-400 font-bold">En retard</span>}
+                    </td>
+                    <td className="p-3.5">
+                      {hasCapa ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-400 bg-teal-500/10 border border-teal-500/30 px-2 py-0.5 rounded-md">
+                          <CheckCircle className="w-3 h-3" /> CAPA #{f.planActionId?.slice(-4)}
+                        </span>
+                      ) : (f.statut === 'REJETE' || f.statut === 'A_REEVALUER') ? (
+                        <span className="text-[10px] font-bold text-rose-400 bg-rose-500/10 border border-rose-500/30 px-2 py-0.5 rounded-md">
+                          Sans CAPA (Non-Conforme)
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-slate-600">-</span>
+                      )}
+                    </td>
+                    <td className="p-3.5 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          onClick={() => handleOpenEdit(f)}
+                          className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
+                          title="Modifier"
+                        >
+                          <Edit className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(f.id, f.raisonSociale)}
+                          className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 hover:text-rose-300 transition-colors cursor-pointer"
+                          title="Supprimer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* MODAL FORMULAIRE CRÉATION / ÉDITION */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto">
+          <div className="w-full max-w-3xl rounded-3xl bg-slate-900 border border-slate-800 shadow-2xl p-6 space-y-6 my-8">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-400">
+                  <Truck className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-black text-white">
+                    {editingFournisseur ? 'Modifier l\'évaluation du prestataire' : 'Nouvelle fiche d\'évaluation fournisseur (Clause 8.4)'}
+                  </h3>
+                  <span className="text-[11px] text-slate-400">Critères ISO 9001:2015 & Exigences Sécurité Minière</span>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsModalOpen(false)}
+                className="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {/* Ligne 1: Raison sociale & Type */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-300">Raison Sociale / Nom du Prestataire *</label>
+                  <input
+                    type="text"
+                    required
+                    value={formRaisonSociale}
+                    onChange={(e) => setFormRaisonSociale(e.target.value)}
+                    placeholder="Ex: Atlas Mining Services, Managem Supply..."
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-300">Type de Prestation</label>
+                  <select
+                    value={formTypePrestation}
+                    onChange={(e) => setFormTypePrestation(e.target.value as any)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                  >
+                    <option value="FOURNITURE_MATERIEL">Fourniture de Matériel & Équipements</option>
+                    <option value="SOUS_TRAITANCE_TRAVAUX">Sous-traitance Travaux Miniers (Fond/Jour)</option>
+                    <option value="SERVICE_EXTERNE">Service Externe / Conseil / Ingénierie</option>
+                    <option value="TRANSPORT">Transport & Logistique Minerais/Personnel</option>
+                    <option value="AUTRE">Autre Prestation</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Ligne 2: Site, Criticité & Responsable */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-300">Site d&apos;affectation</label>
+                  <select
+                    value={formSite}
+                    onChange={(e) => setFormSite(e.target.value as any)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                  >
+                    <option value="TOUS">Tous les sites (Groupe)</option>
+                    {SITES.map(s => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-300">Criticité du Prestataire</label>
+                  <select
+                    value={formCriticite}
+                    onChange={(e) => setFormCriticite(e.target.value as any)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                  >
+                    <option value="CRITIQUE">CRITIQUE (Impact direct sécurité / opérations)</option>
+                    <option value="MOYENNE">MOYENNE (Impact indirect)</option>
+                    <option value="FAIBLE">FAIBLE (Impact mineur)</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-300">Responsable / Évaluateur</label>
+                  <input
+                    type="text"
+                    value={formResponsable}
+                    onChange={(e) => setFormResponsable(e.target.value)}
+                    placeholder="Ex: Responsable Achats / Chef HSE"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+              </div>
+
+              {/* Ligne 3: Grille d'évaluation des 4 critères (1 à 5) avec Score en Temps Réel */}
+              <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Star className="w-4 h-4 text-amber-400" />
+                    <span className="text-xs font-black uppercase tracking-wider text-slate-200">
+                      Grille d&apos;Évaluation Multi-Critères (Échelle 1 à 5)
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-slate-400 font-semibold">Score Global Calculé :</span>
+                    <span className={`px-2.5 py-0.5 rounded-lg text-xs font-black ${
+                      currentLiveScore >= 75 ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
+                      currentLiveScore >= 50 ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' :
+                      'bg-rose-500/20 text-rose-400 border border-rose-500/30'
+                    }`}>
+                      {currentLiveScore}%
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="space-y-1 p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+                    <label className="text-[11px] font-bold text-slate-300 block">1. Respect Délais (1-5)</label>
+                    <select
+                      value={formDelai}
+                      onChange={(e) => setFormDelai(Number(e.target.value))}
+                      className="w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:border-amber-500"
+                    >
+                      <option value={1}>1 - Très mauvais / Retards majeurs</option>
+                      <option value={2}>2 - Insuffisant</option>
+                      <option value={3}>3 - Acceptable / Délais tenus</option>
+                      <option value={4}>4 - Bon respect</option>
+                      <option value={5}>5 - Excellent / Zéro retard</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1 p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+                    <label className="text-[11px] font-bold text-slate-300 block">2. Qualité Prestation (1-5)</label>
+                    <select
+                      value={formQualite}
+                      onChange={(e) => setFormQualite(Number(e.target.value))}
+                      className="w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:border-amber-500"
+                    >
+                      <option value={1}>1 - Non-conforme / Rebuts</option>
+                      <option value={2}>2 - Nombreuses réserves</option>
+                      <option value={3}>3 - Conforme au CDC</option>
+                      <option value={4}>4 - Qualité supérieure</option>
+                      <option value={5}>5 - Excellence / Zéro défaut</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1 p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+                    <label className="text-[11px] font-bold text-amber-400 block">3. Sécurité / HSE (1-5)</label>
+                    <select
+                      value={formSecurite}
+                      onChange={(e) => setFormSecurite(Number(e.target.value))}
+                      className="w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:border-amber-500"
+                    >
+                      <option value={1}>1 - Manquements graves HSE</option>
+                      <option value={2}>2 - EPI partiels / Risques</option>
+                      <option value={3}>3 - Respect règles site</option>
+                      <option value={4}>4 - Proactivité sécurité</option>
+                      <option value={5}>5 - Culture Zéro Accident exemplaire</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1 p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+                    <label className="text-[11px] font-bold text-slate-300 block">4. Compétitivité Prix (1-5)</label>
+                    <select
+                      value={formPrix}
+                      onChange={(e) => setFormPrix(Number(e.target.value))}
+                      className="w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:border-amber-500"
+                    >
+                      <option value={1}>1 - Hors marché / Surcoûts</option>
+                      <option value={2}>2 - Peu compétitif</option>
+                      <option value={3}>3 - Aligné aux prix du marché</option>
+                      <option value={4}>4 - Très compétitif</option>
+                      <option value={5}>5 - Meilleur rapport qualité/prix</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Ligne 4: Statut & Dates d'évaluation / réévaluation */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-300">Statut de qualification</label>
+                  <select
+                    value={formStatut}
+                    onChange={(e) => setFormStatut(e.target.value as any)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                  >
+                    <option value="APPROUVE">APPROUVÉ</option>
+                    <option value="APPROUVE_SOUS_CONDITION">APPROUVÉ SOUS CONDITION</option>
+                    <option value="REJETE">REJETÉ</option>
+                    <option value="A_REEVALUER">À RÉÉVALUER</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-300">Date d&apos;évaluation</label>
+                  <input
+                    type="date"
+                    required
+                    value={formDateEvaluation}
+                    onChange={(e) => setFormDateEvaluation(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-300">Prochaine réévaluation planifiée</label>
+                  <input
+                    type="date"
+                    required
+                    value={formDateProchaineReevaluation}
+                    onChange={(e) => setFormDateProchaineReevaluation(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+              </div>
+
+              {/* Ligne 5: Liaison CAPA (Conditionnelle si REJETÉ ou À RÉÉVALUER) */}
+              {(formStatut === 'REJETE' || formStatut === 'A_REEVALUER') && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  className="p-4 rounded-2xl bg-rose-950/40 border border-rose-500/40 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-black uppercase text-rose-300 block">
+                        Traçabilité des Actions Correctives / CAPA (Exigence ISO 9001 Clause 8.4)
+                      </span>
+                      <p className="text-[11px] text-slate-300">
+                        Tout prestataire rejeté ou à réévaluer doit obligatoirement être rattaché à un plan d&apos;action correctif tracé.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleQuickCreateCapa}
+                      className="px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-slate-950 text-xs font-bold transition-colors cursor-pointer shrink-0"
+                    >
+                      + Créer un CAPA Fournisseur
+                    </button>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-200">Sélectionner un plan d&apos;action (Site: {formSite})</label>
+                    <select
+                      value={formPlanActionId}
+                      onChange={(e) => setFormPlanActionId(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:border-rose-500"
+                    >
+                      <option value="">-- Aucun plan d&apos;action sélectionné --</option>
+                      {availablePlansActions.map(pa => (
+                        <option key={pa.id} value={pa.id}>
+                          #{pa.id.slice(-6)} - {pa.description.slice(0, 60)} ({pa.statut} - {pa.responsable})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </motion.div>
+              )}
+
+              {/* FOOTER ACTIONS */}
+              <div className="pt-4 border-t border-slate-800 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 font-semibold cursor-pointer hover:bg-slate-700"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  className="px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-950 cursor-pointer"
+                >
+                  {editingFournisseur ? 'Enregistrer les modifications' : 'Créer la fiche fournisseur'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 
 
 

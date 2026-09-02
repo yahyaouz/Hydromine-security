@@ -535,12 +535,16 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
 
   // Clause link navigation mapping
   const getClauseLinkTab = (clauseCode: string): { label: string; tab: string } | null => {
+    if (clauseCode.includes('8.4')) return { label: "→ Voir la gestion des fournisseurs (Clause 8.4)", tab: "fournisseurs" };
+    if (clauseCode.includes('8.1.3') || clauseCode.includes('8.1')) {
+      if (clauseCode.includes('8.1.3')) return { label: "→ Voir la gestion des changements (Clause 8.1.3)", tab: "changements" };
+    }
     if (clauseCode.includes('7.5')) return { label: "→ Voir la gestion documentaire", tab: "documents" };
     if (clauseCode.includes('7.3') || clauseCode.includes('7.2')) return { label: "→ Voir les sensibilisations & culture", tab: "safety-culture" };
     if (clauseCode.includes('7.4')) return { label: "→ Voir les dialogues", tab: "meeting" };
     if (clauseCode.includes('9.2')) return { label: "→ Voir les audits", tab: "audit" };
-    if (clauseCode.includes('6.1.2') || clauseCode.includes('6.1')) return { label: "→ Voir le registre des risques", tab: "registers" };
-    if (clauseCode.includes('6.2')) return { label: "→ Voir les objectifs & cibles", tab: "registers" };
+    if (clauseCode.includes('6.1.2') || clauseCode.includes('6.1')) return { label: "→ Voir le registre des risques", tab: "risks" };
+    if (clauseCode.includes('6.2')) return { label: "→ Voir les objectifs & cibles", tab: "objectifs" };
     if (clauseCode.includes('10.2') || clauseCode.includes('8.1') || clauseCode.includes('8.8')) return { label: "→ Voir le registre terrain", tab: "field-hub" };
     if (clauseCode.includes('9.1')) return { label: "→ Voir les données environnement", tab: "monthly-reports" };
     return null;

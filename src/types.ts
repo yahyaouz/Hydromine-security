@@ -109,7 +109,7 @@ export interface PlanAction {
   delai: string;
   statut: 'A FAIRE' | 'EN COURS' | 'TERMINE';
   originId: string;
-  originType: 'INCIDENT' | 'AVERTISSEMENT' | 'AUDIT' | 'ANOMALIE' | 'MANUEL' | 'VGP';
+  originType: 'INCIDENT' | 'AVERTISSEMENT' | 'AUDIT' | 'ANOMALIE' | 'MANUEL' | 'VGP' | 'FOURNISSEUR';
   site: Site;
   typeMesure?: TypeMesurePrevention;
   commentaireCloture?: string;
@@ -746,4 +746,27 @@ export interface ChangementSME {
   createdAt: string;
   synced?: boolean;
 }
+
+export interface Fournisseur {
+  id: string;
+  raisonSociale: string;
+  typePrestation: 'FOURNITURE_MATERIEL' | 'SOUS_TRAITANCE_TRAVAUX' | 'SERVICE_EXTERNE' | 'TRANSPORT' | 'AUTRE';
+  site: Site | 'TOUS';
+  criticite: 'FAIBLE' | 'MOYENNE' | 'CRITIQUE';
+  dateEvaluation: string;
+  criteresEvaluation: {
+    delaiLivraison: number;
+    qualitePrestation: number;
+    conformiteSecurite: number;
+    prixCompetitivite: number;
+  };
+  scoreGlobal: number;
+  statut: 'APPROUVE' | 'APPROUVE_SOUS_CONDITION' | 'REJETE' | 'A_REEVALUER';
+  dateProchaineReevaluation: string;
+  planActionId?: string;
+  responsable: string;
+  createdAt: string;
+  synced?: boolean;
+}
+
 

@@ -524,6 +524,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     applicableSites: 'ALL'
   },
   {
+    id: '9001-8.4',
+    norme: 'ISO_9001',
+    clause: '8.4',
+    titre: 'Maîtrise des prestataires externes',
+    description: 'Sélection, évaluation et réévaluation périodique des fournisseurs et sous-traitants selon leur criticité',
+    points: 20,
+    collection: 'fournisseurs',
+    calcDescription: 'Ratio de fournisseurs évalués à jour, pondéré par la criticité, avec traçabilité des non-conformités via CAPA',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
     id: '9001-8.7',
     norme: 'ISO_9001',
     clause: '8.7',

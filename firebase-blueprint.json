@@ -310,6 +310,24 @@
         "type": { "type": "string" },
         "conforme": { "type": "boolean" }
       }
+    },
+    "Fournisseur": {
+      "title": "Fournisseur",
+      "description": "ISO 9001:2015 Clause 8.4 External Provider and Subcontractor evaluation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "raisonSociale": { "type": "string" },
+        "typePrestation": { "type": "string", "enum": ["FOURNITURE_MATERIEL", "SOUS_TRAITANCE_TRAVAUX", "SERVICE_EXTERNE", "TRANSPORT", "AUTRE"] },
+        "site": { "type": "string" },
+        "criticite": { "type": "string", "enum": ["FAIBLE", "MOYENNE", "CRITIQUE"] },
+        "dateEvaluation": { "type": "string" },
+        "scoreGlobal": { "type": "number" },
+        "statut": { "type": "string", "enum": ["APPROUVE", "APPROUVE_SOUS_CONDITION", "REJETE", "A_REEVALUER"] },
+        "dateProchaineReevaluation": { "type": "string" },
+        "responsable": { "type": "string" }
+      },
+      "required": ["id", "raisonSociale", "typePrestation", "site", "criticite", "dateEvaluation", "scoreGlobal", "statut", "dateProchaineReevaluation", "responsable"]
     }
   },
   "firestore": {
@@ -337,6 +355,7 @@
     "/registre_risques/{id}": { "schema": "RisqueRegistre", "description": "ISO Clause 6.1.2 Risk Register" },
     "/objectifs_cibles/{id}": { "schema": "ObjectifCible", "description": "ISO Clause 6.2 Objectives and targets" },
     "/satisfaction_clients/{id}": { "schema": "SatisfactionClient", "description": "ISO Clause 9.1.2 Customer Satisfaction" },
-    "/equipements_etalonnage/{id}": { "schema": "EquipementEtalonnage", "description": "ISO Clause 7.1.5 Calibration" }
+    "/equipements_etalonnage/{id}": { "schema": "EquipementEtalonnage", "description": "ISO Clause 7.1.5 Calibration" },
+    "/fournisseurs/{id}": { "schema": "Fournisseur", "description": "ISO 9001 Clause 8.4 External Providers" }
   }
 }
