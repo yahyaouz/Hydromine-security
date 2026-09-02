@@ -102,6 +102,9 @@ export function RegistreRisquesModule() {
   });
   const [formStatut, setFormStatut] = useState<'ACTIF' | 'MAITRISE' | 'OBSOLETE'>('ACTIF');
   const [formDocumentDir, setFormDocumentDir] = useState<string>('');
+  const [formNatureRisqueOpp, setFormNatureRisqueOpp] = useState<'RISQUE' | 'OPPORTUNITE'>('RISQUE');
+  const [formClauseOrigine, setFormClauseOrigine] = useState<'4.1' | '4.2' | '6.1.2' | '6.1.3' | ''>('');
+  const [formSourceReference, setFormSourceReference] = useState<string>('');
 
   const currentUser = db.getCurrentUser();
   const isAdmin = !!(currentUser && (currentUser.role === 'ADMIN_HSE' || (currentUser as any).actualRole === 'SUPER_ADMIN' || (currentUser as any).actualRole === 'ADMIN' || (currentUser as any).role === 'SUPER_ADMIN'));
@@ -144,6 +147,9 @@ export function RegistreRisquesModule() {
     setFormDateRevision(d.toISOString().slice(0, 10));
     setFormStatut('ACTIF');
     setFormDocumentDir('');
+    setFormNatureRisqueOpp('RISQUE');
+    setFormClauseOrigine('');
+    setFormSourceReference('');
   };
 
   const handleOpenNew = () => {
@@ -170,6 +176,9 @@ export function RegistreRisquesModule() {
     setFormDateRevision(r.dateProchaineRevision || '');
     setFormStatut(r.statut || 'ACTIF');
     setFormDocumentDir(r.documentDirLie || '');
+    setFormNatureRisqueOpp(r.natureRisqueOpportunite || 'RISQUE');
+    setFormClauseOrigine(r.sourceTracable?.clauseOrigine || '');
+    setFormSourceReference(r.sourceTracable?.reference || '');
     setIsModalOpen(true);
   };
 
@@ -186,7 +195,10 @@ export function RegistreRisquesModule() {
       .map(s => s.trim())
       .filter(Boolean);
 
-    const payload = {
+    const isEnv = formTypeRisque === 'ENVIRONNEMENT';
+    const hasSource = isEnv && formClauseOrigine && formSourceReference.trim();
+
+    const payload: any = {
       site: formSite,
       typeRisque: formTypeRisque,
       categorie: formCategorie,
@@ -203,7 +215,12 @@ export function RegistreRisquesModule() {
       dateEvaluation: formDateEval,
       dateProchaineRevision: formDateRevision,
       statut: formStatut,
-      documentDirLie: formDocumentDir || undefined
+      documentDirLie: formDocumentDir || undefined,
+      natureRisqueOpportunite: isEnv ? formNatureRisqueOpp : undefined,
+      sourceTracable: hasSource ? {
+        clauseOrigine: formClauseOrigine as '4.1' | '4.2' | '6.1.2' | '6.1.3',
+        reference: formSourceReference.trim()
+      } : undefined
     };
 
     if (editingRisque) {
@@ -540,6 +557,62 @@ export function RegistreRisquesModule() {
                   />
                 </div>
               </div>
+
+              {/* SECTION ENVIRONNEMENT ISO 14001:2026 (Clause 6.1.4 - Risques & Opportunités) */}
+              {formTypeRisque === 'ENVIRONNEMENT' && (
+                <div className="p-4 bg-emerald-950/20 border border-emerald-500/30 rounded-2xl space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="font-bold text-emerald-400 uppercase tracking-wider text-[11px] block">
+                        Exigence ISO 14001:2026 — Clause 6.1.4 (Risques & Opportunités)
+                      </span>
+                      <p className="text-[11px] text-slate-400">
+                        Identification de la nature et traçabilité documentée vers la source d&apos;origine
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-slate-300 font-semibold mb-1">Nature</label>
+                      <select
+                        value={formNatureRisqueOpp}
+                        onChange={(e) => setFormNatureRisqueOpp(e.target.value as 'RISQUE' | 'OPPORTUNITE')}
+                        className="w-full bg-slate-900 border border-emerald-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-400"
+                      >
+                        <option value="RISQUE">Risque</option>
+                        <option value="OPPORTUNITE">Opportunité</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-300 font-semibold mb-1">Clause d&apos;origine</label>
+                      <select
+                        value={formClauseOrigine}
+                        onChange={(e) => setFormClauseOrigine(e.target.value as any)}
+                        className="w-full bg-slate-900 border border-emerald-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-400"
+                      >
+                        <option value="">-- Non spécifiée (Optionnel) --</option>
+                        <option value="4.1">4.1 Contexte</option>
+                        <option value="4.2">4.2 Parties intéressées</option>
+                        <option value="6.1.2">6.1.2 Aspects environnementaux</option>
+                        <option value="6.1.3">6.1.3 Obligations de conformité</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-300 font-semibold mb-1">Référence</label>
+                      <input
+                        type="text"
+                        value={formSourceReference}
+                        onChange={(e) => setFormSourceReference(e.target.value)}
+                        placeholder="Description libre de la source précise..."
+                        className="w-full bg-slate-900 border border-emerald-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-400 placeholder:text-slate-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Ligne 2: Activité, Danger, Conséquence */}
               <div className="space-y-3">

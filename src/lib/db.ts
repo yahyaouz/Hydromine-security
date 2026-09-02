@@ -3170,6 +3170,21 @@ class DB {
           detail = `${conformesLois}/${totalLois} obligations légales environnementales identifiées et conformes (registre des obligations légales, clause 6.1.3)`;
           preuves = [`${conformesLois}/${totalLois} textes légaux environnementaux marqués conformes dans le registre légal`];
         }
+      } else if (clause.id === '14001-6.1.4') {
+        const risquesEnv = this.getRegistreRisques(site === 'TOUS' ? undefined : site).filter(r => 
+          r.typeRisque === 'ENVIRONNEMENT' && (r.statut === 'ACTIF' || r.statut === 'MAITRISE')
+        );
+        if (risquesEnv.length === 0) {
+          scoreObtenu = 0;
+          detail = "Aucun risque/opportunité environnemental enregistré — non-conformité (clause 6.1.4 exige un registre distinct et traçable)";
+          preuves = ["0 risque/opportunité environnemental actif ou maîtrisé enregistré pour ce périmètre"];
+        } else {
+          const avecTracabilite = risquesEnv.filter(r => r.sourceTracable && r.sourceTracable.clauseOrigine && r.sourceTracable.reference).length;
+          const ratioTracabilite = avecTracabilite / risquesEnv.length;
+          scoreObtenu = Math.round(ratioTracabilite * clause.points * 10) / 10;
+          detail = `${avecTracabilite}/${risquesEnv.length} risques/opportunités environnementaux avec traçabilité de source documentée (clause 6.1.4)`;
+          preuves = [`${avecTracabilite}/${risquesEnv.length} entrées tracées vers leur source (4.1/4.2/6.1.2/6.1.3)`];
+        }
       } else if (clause.id === '14001-8.1') {
         // Anomalies environnementales traitées
         const items = this.getAnomalies().filter(a => {

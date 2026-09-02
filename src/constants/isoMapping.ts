@@ -328,6 +328,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     objectifMensuel: { parSite: 2, unite: 'relevés' }
   },
   {
+    id: '14001-6.1.4',
+    norme: 'ISO_14001',
+    clause: '6.1.4',
+    titre: 'Risques et opportunités environnementaux',
+    description: 'Registre distinct et traçable des risques et opportunités environnementaux, avec traçabilité vers leur source (contexte 4.1, parties intéressées 4.2, aspects 6.1.2, obligations 6.1.3) — exigence ISO 14001:2026',
+    points: 15,
+    collection: 'registre_risques',
+    calcDescription: 'Ratio de risques/opportunités environnementaux avec traçabilité de source documentée',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
     id: '14001-8.1',
     norme: 'ISO_14001',
     clause: '8.1',

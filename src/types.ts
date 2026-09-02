@@ -703,6 +703,11 @@ export interface RisqueRegistre {
   statut: 'ACTIF' | 'MAITRISE' | 'OBSOLETE';
   etapeCycleDeVie?: EtapeCycleDeVie;
   documentDirLie?: string;
+  sourceTracable?: {
+    clauseOrigine: '4.1' | '4.2' | '6.1.2' | '6.1.3';
+    reference: string;
+  };
+  natureRisqueOpportunite?: 'RISQUE' | 'OPPORTUNITE';
   createdAt: string;
   synced?: boolean;
 }
