@@ -2473,6 +2473,11 @@ class DB {
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
+      } else if (clause.id === '45001-4.4') {
+        const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-4.4');
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
       } else if (clause.id === '45001-5.1') {
         const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-5.1');
         scoreObtenu = docResult.score;
@@ -3025,6 +3030,11 @@ class DB {
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
+      } else if (clause.id === '14001-4.4') {
+        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-4.4');
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
       } else if (clause.id === '14001-5.1') {
         const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-5.1');
         scoreObtenu = docResult.score;
@@ -3502,6 +3512,11 @@ class DB {
         preuves = docResult.preuves;
       } else if (clause.id === '9001-4.3') {
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-4.3');
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '9001-4.4') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-4.4');
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;

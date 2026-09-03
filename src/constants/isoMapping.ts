@@ -29,6 +29,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
   { id: '45001-4.1', norme: 'ISO_45001', clause: '4.1', titre: 'Contexte de l\'organisme', description: 'Enjeux internes et externes affectant le SST', points: 10, collection: 'documents_iso', calcDescription: 'Document d\'analyse du contexte en vigueur', threshold: { excellent: 90, acceptable: 70, critique: 50 }, applicableSites: 'ALL' },
   { id: '45001-4.2', norme: 'ISO_45001', clause: '4.2', titre: 'Parties intéressées', description: 'Besoins et attentes des travailleurs et parties intéressées', points: 10, collection: 'documents_iso', calcDescription: 'Registre des parties intéressées en vigueur', threshold: { excellent: 90, acceptable: 70, critique: 50 }, applicableSites: 'ALL' },
   { id: '45001-4.3', norme: 'ISO_45001', clause: '4.3', titre: 'Périmètre du système', description: 'Scope du système de management SST', points: 10, collection: 'documents_iso', calcDescription: 'Document de périmètre en vigueur', threshold: { excellent: 90, acceptable: 70, critique: 50 }, applicableSites: 'ALL' },
+  { id: '45001-4.4', norme: 'ISO_45001', clause: '4.4', titre: 'Système de management SST et ses processus', description: 'Cartographie des processus SST et de leurs interactions (cycle PDCA)', points: 10, collection: 'documents_iso', calcDescription: 'Cartographie des processus SST en vigueur', threshold: { excellent: 90, acceptable: 70, critique: 50 }, applicableSites: 'ALL' },
   { id: '45001-5.1', norme: 'ISO_45001', clause: '5.1', titre: 'Leadership et engagement', description: 'Engagement actif de la direction', points: 15, collection: 'documents_iso', calcDescription: 'Preuve documentée d\'engagement direction en vigueur', threshold: { excellent: 90, acceptable: 70, critique: 50 }, applicableSites: 'ALL' },
   { id: '45001-5.2', norme: 'ISO_45001', clause: '5.2', titre: 'Politique SST', description: 'Politique HSE signée, communiquée et affichée', points: 15, collection: 'documents_iso', calcDescription: 'Politique HSE en vigueur', threshold: { excellent: 90, acceptable: 70, critique: 50 }, applicableSites: 'ALL' },
   { id: '45001-5.3', norme: 'ISO_45001', clause: '5.3', titre: 'Rôles et responsabilités', description: 'Organigramme des responsabilités SST', points: 10, collection: 'documents_iso', calcDescription: 'Organigramme des responsabilités en vigueur', threshold: { excellent: 90, acceptable: 70, critique: 50 }, applicableSites: 'ALL' },
@@ -243,6 +244,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     applicableSites: 'ALL'
   },
   {
+    id: '14001-4.4',
+    norme: 'ISO_14001',
+    clause: '4.4',
+    titre: 'Système de management environnemental et ses processus',
+    description: 'Cartographie des processus environnementaux et de leurs interactions',
+    points: 10,
+    collection: 'documents_iso',
+    calcDescription: 'Cartographie des processus SME en vigueur',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
     id: '14001-5.1',
     norme: 'ISO_14001',
     clause: '5.1',
@@ -448,6 +461,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     points: 10,
     collection: 'documents_iso',
     calcDescription: 'Document de périmètre SMQ en vigueur',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '9001-4.4',
+    norme: 'ISO_9001',
+    clause: '4.4',
+    titre: 'Système de management de la qualité et ses processus',
+    description: 'Cartographie des processus SMQ et séquence de leurs interactions',
+    points: 10,
+    collection: 'documents_iso',
+    calcDescription: 'Cartographie des processus SMQ en vigueur',
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
   },

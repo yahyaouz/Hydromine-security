@@ -52,6 +52,19 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     delaiRevisionMois: 24
   },
   {
+    titre: 'Cartographie des Processus SST et leurs Interactions',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 45001:2018 — Clause 4.4',
+    clauseId: '45001-4.4',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Direction Générale',
+    description: 'Cartographie documentée représentant l\'ensemble des processus SST (pilotage, opérationnels, support) et la matrice de leurs interactions selon le cycle PDCA.',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
     titre: 'Preuve d\'Engagement de la Direction (Leadership)',
     categorie: 'AUTRE',
     normeLabel: 'ISO 45001:2018 — Clause 5.1',
@@ -379,6 +392,19 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     delaiRevisionMois: 24
   },
   {
+    titre: 'Cartographie des Processus Environnementaux et leurs Interactions',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 14001:2015 — Clause 4.4',
+    clauseId: '14001-4.4',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Direction Générale',
+    description: 'Cartographie des processus du SME et schéma d\'articulation démontrant les flux d\'entrées/sorties et la maîtrise des aspects environnementaux significatifs.',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
     titre: 'Preuve d\'Engagement de la Direction — ISO 14001 (Leadership)',
     categorie: 'AUTRE',
     normeLabel: 'ISO 14001:2015 — Clause 5.1',
@@ -457,6 +483,19 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     dateProchRevision: '',
     responsable: 'Direction Générale',
     description: 'Définition du domaine d\'application du SMQ : processus d\'extraction, foration, transport et prestations de services miniers.',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
+    titre: 'Cartographie des Processus Qualité et Système de Management (SMQ)',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 9001:2015 — Clause 4.4',
+    clauseId: '9001-4.4',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Direction Générale',
+    description: 'Cartographie globale des processus qualité (processus de direction, réalisation opérationnelle minière, support) et séquence détaillée de leurs interactions.',
     obligatoire: true,
     delaiRevisionMois: 24
   },

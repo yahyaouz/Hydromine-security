@@ -98,6 +98,7 @@ import {
   X,
   Target,
   Truck,
+  Workflow,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -224,6 +225,7 @@ import { DashboardView, StatCard, EmergencyBanner } from "./components/Dashboard
 import { VGPModule, VGPForm, CircularGauge } from "./components/VGPComponents";
 import { CertificationIsoModule, DocumentFormModal, DocumentsModule, RevueDirectionSection, DirectionDashboard } from "./components/IsoCertificationComponents";
 import { RegistreRisquesModule, ObjectifsCiblesModule, ChangementsSmeModule, FournisseursModule } from "./components/RisquesObjectifsComponents";
+import { CartographieProcessusModule } from "./components/CartographieProcessusComponents";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 const THEMES = [
@@ -764,12 +766,16 @@ export default function App() {
   const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
   const isSuperAdmin = !!(user && ((user as any).actualRole === "SUPER_ADMIN" || (user.role as string) === "SUPER_ADMIN" || (user as any).email === "yahyaouzrirou@gmail.com" || user.name === "Ouzrirou Yahya"));
   const isDirectionAllowed = isSuperAdmin || !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "ADMIN_HSE"));
+  const isHseAgent = !!(user && (user.role === "ADMIN_HSE" || user.role === "CHEF_SITE" || user.role === "INSPECTEUR" || isUserAdmin || isSuperAdmin));
 
   useEffect(() => {
     if (activeTab === "direction" && !isDirectionAllowed) {
       setActiveTab("home");
     }
-  }, [activeTab, isDirectionAllowed]);
+    if (activeTab === "cartographie" && !isHseAgent) {
+      setActiveTab("home");
+    }
+  }, [activeTab, isDirectionAllowed, isHseAgent]);
 
   // Real-time listener for pending_requests
   useEffect(() => {
@@ -1206,6 +1212,17 @@ export default function App() {
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
+          {isHseAgent && (
+            <SidebarNavItem
+              active={activeTab === "cartographie"}
+              icon={<Workflow />}
+              label="Cartographie Processus"
+              onClick={() => setActiveTab("cartographie")}
+              iconColor="text-indigo-500"
+              teslaMode={teslaMode}
+              sidebarOpen={sidebarOpen}
+            />
+          )}
           <SidebarNavItem
             active={activeTab === "documents"}
             icon={<FolderOpen />}
@@ -1739,6 +1756,7 @@ export default function App() {
             {activeTab === "laws" && <LawModule />}
             {activeTab === "safety-culture" && <SafetyCultureModule />}
             {activeTab === "iso" && <CertificationIsoModule onNavigate={(tab) => setActiveTab(tab)} teslaMode={teslaMode} />}
+            {activeTab === "cartographie" && isHseAgent && <CartographieProcessusModule onNavigate={(tab) => setActiveTab(tab)} teslaMode={teslaMode} />}
             {activeTab === "documents" && <DocumentsModule />}
             {activeTab === "risks" && <RegistreRisquesModule />}
             {activeTab === "objectifs" && <ObjectifsCiblesModule />}
