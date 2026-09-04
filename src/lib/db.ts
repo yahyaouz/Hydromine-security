@@ -3644,6 +3644,78 @@ class DB {
               : "Aucune modification mise en œuvre nécessitant une revue d'efficacité à ce stade"
           ];
         }
+      } else if (clause.id === '9001-7.2') {
+        // Sensibilisations et formations qualité (FAIT / EFFECTUE)
+        const target = (clause.objectifMensuel?.parSite || 4) * numSites;
+        const items = this.getSensibilisations().filter(s => {
+          const matchSite = isAllSites || s.site === site;
+          const matchDate = Boolean(s.date && s.date.startsWith(mois));
+          const isDone = s.statut === 'FAIT' || (s as any).statut === 'EFFECTUE';
+          return matchSite && matchDate && isDone;
+        });
+        const nbRealise = items.length;
+        const ratio = Math.min(nbRealise / Math.max(target, 1), 1);
+        scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
+        detail = `${nbRealise} sensibilisations qualité réalisées sur ${target} attendues`;
+        const themes = Array.from(new Set(items.map(i => i.theme).filter(Boolean))).slice(0, 3);
+        preuves = [
+          `${nbRealise} sensibilisation(s) qualité réalisée(s) sur ${target} attendue(s)`,
+          themes.length > 0 ? `Thèmes : ${themes.join(', ')}` : "Aucun thème enregistré"
+        ];
+      } else if (clause.id === '9001-7.3') {
+        // Sensibilisation qualité et traitement des non-conformités qualité signalées
+        const targetSensib = 4 * numSites;
+        const sensibs = this.getSensibilisations().filter(s => {
+          const matchSite = isAllSites || s.site === site;
+          const matchDate = Boolean(s.date && s.date.startsWith(mois));
+          const isDone = s.statut === 'FAIT' || (s as any).statut === 'EFFECTUE';
+          return matchSite && matchDate && isDone;
+        });
+        const nbSensib = sensibs.length;
+        const ratioSensib = Math.min(nbSensib / Math.max(targetSensib, 1), 1);
+
+        // Non-conformités qualité signalées / situations de terrain
+        const nonConformites = this.getAnomalies().filter(a => {
+          const matchSite = isAllSites || a.site === site;
+          return matchSite && (a.criticite === 'CRITIQUE' || (a.description && a.description.toLowerCase().includes('retrait')));
+        });
+        const nonConformitesTraitees = nonConformites.filter(a => a.statut === 'RESOLU' || a.actionCorrective || (a as any).planActionId).length;
+        const ratioTraitement = nonConformites.length > 0 ? (nonConformitesTraitees / nonConformites.length) : 1;
+
+        const ratioFinal = (ratioSensib + ratioTraitement) / 2;
+        scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
+        detail = `Sensibilisation : ${nbSensib}/${targetSensib} sessions, traitement des non-conformités qualité signalées : ${Math.round(ratioTraitement * 100)}% (${nonConformitesTraitees}/${nonConformites.length || 1} situations instruites)`;
+        preuves = [
+          `Sessions de sensibilisation qualité : ${nbSensib}/${targetSensib} réalisées (${Math.round(ratioSensib * 100)}%)`,
+          `Traitement des non-conformités qualité signalées : ${nonConformitesTraitees}/${nonConformites.length || 1} situations instruites (${Math.round(ratioTraitement * 100)}%)`,
+          `Niveau de sensibilisation et maîtrise qualité : ${Math.round(ratioFinal * 100)}%`
+        ];
+      } else if (clause.id === '9001-7.4') {
+        // Communication interne & externe relative au SMQ (Clause 7.4)
+        const target = (clause.objectifMensuel?.parSite || 8) * numSites;
+        const items = this.getDialogues().filter(d => {
+          const matchSite = isAllSites || d.site === site;
+          const matchDate = Boolean(d.date && d.date.startsWith(mois));
+          return matchSite && matchDate;
+        });
+        const nbRealise = items.length;
+        const ratioDialogues = Math.min(nbRealise / Math.max(target, 1), 1);
+
+        // Communication externe (clients, parties prenantes, prestataires)
+        const messagesExternes = this.getMessagesOfficiels(site, undefined, undefined).filter(m => {
+          const matchDate = Boolean(m.dateEnvoi && m.dateEnvoi.startsWith(mois));
+          return matchDate;
+        });
+        const targetExterne = 1 * numSites;
+        const ratioExterne = Math.min(messagesExternes.length / Math.max(targetExterne, 1), 1);
+
+        const ratioFinal = (ratioDialogues * 0.7) + (ratioExterne * 0.3);
+        scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
+        detail = `Communication interne qualité : ${nbRealise}/${target} dialogues (${Math.round(ratioDialogues * 100)}%), communication externe tracée : ${messagesExternes.length}/${targetExterne} (${Math.round(ratioExterne * 100)}%)`;
+        preuves = [
+          `Communication interne qualité : ${nbRealise}/${target} dialogues/échanges tracés (${Math.round(ratioDialogues * 100)}%)`,
+          `Communication externe qualité : ${messagesExternes.length}/${targetExterne} échange(s) officiel(s) tracé(s) (${Math.round(ratioExterne * 100)}%)`
+        ];
       } else if (clause.id === '9001-8.5') {
         // Maîtrise de la production, des opérations et métrologie (Clause 8.5 & 7.1.5)
         const stats = this.getStatsHeures().filter(s => {
