@@ -3798,10 +3798,10 @@ class DB {
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '9001-8.4') {
-        const fournisseurs = this.getFournisseurs(site === 'TOUS' ? undefined : site);
+        const fournisseurs = this.getFournisseurs(site === 'TOUS' ? undefined : site).filter(f => f.typeRisque === 'QUALITE' || f.typeRisque === 'MULTIPLE');
         if (fournisseurs.length === 0) {
           scoreObtenu = 0;
-          detail = "Aucun fournisseur/sous-traitant enregistré — non-conformité (clause 8.4 exige une évaluation documentée des prestataires externes)";
+          detail = "Aucun prestataire externe évalué côté qualité — non-conformité (clause 8.4 exige une évaluation documentée des prestataires externes)";
           preuves = ["0 prestataire externe enregistré pour ce périmètre — non-conformité majeure ISO 9001 clause 8.4"];
         } else {
           const refDateStr = this.getEndOfMonthDateStr(mois);

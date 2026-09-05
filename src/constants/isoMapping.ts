@@ -695,7 +695,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
   {
     id: '9001-4.3-exclusion',
     norme: 'ISO_9001',
-    clause: '4.3',
+    clause: '4.3 (exclusion)',
     titre: 'Exclusions de périmètre justifiées',
     description: 'Déclaration formelle d\'exclusion des clauses 8.2/8.3/8.6 (non applicables — pas d\'activité de conception/fabrication de produits)',
     points: 5,
