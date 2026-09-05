@@ -755,6 +755,7 @@ export interface ChangementSME {
 export interface Fournisseur {
   id: string;
   raisonSociale: string;
+  typeRisque: 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE';
   typePrestation: 'FOURNITURE_MATERIEL' | 'SOUS_TRAITANCE_TRAVAUX' | 'SERVICE_EXTERNE' | 'TRANSPORT' | 'AUTRE';
   site: Site | 'TOUS';
   criticite: 'FAIBLE' | 'MOYENNE' | 'CRITIQUE';

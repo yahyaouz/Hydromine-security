@@ -2629,6 +2629,43 @@ class DB {
             `Détail : ${fermees} terminée(s), ${enCoursNonEchues} conforme(s) au planning, ${enRetard} hors délai(s)`
           ];
         }
+      } else if (clause.id === '45001-8.1.4') {
+        const fournisseurs = this.getFournisseurs(site === 'TOUS' ? undefined : site).filter(f => f.typeRisque === 'SECURITE' || f.typeRisque === 'MULTIPLE');
+        if (fournisseurs.length === 0) {
+          scoreObtenu = 0;
+          detail = "Aucun prestataire externe évalué côté sécurité — non-conformité (clause 8.1.4 exige une évaluation des risques SST liés aux achats)";
+          preuves = ["0 prestataire évalué côté sécurité pour ce périmètre"];
+        } else {
+          const refDateStr = this.getEndOfMonthDateStr(mois);
+          const targetEnd = this.getEndOfMonthDate(mois);
+          const target12MonthsAgo = new Date(targetEnd);
+          target12MonthsAgo.setMonth(target12MonthsAgo.getMonth() - 12);
+          const target12MonthsAgoStr = target12MonthsAgo.toISOString().slice(0, 10);
+
+          // 1. Ratio à jour pour les fournisseurs approuvés
+          const approuves = fournisseurs.filter(f => f.statut === 'APPROUVE' || f.statut === 'APPROUVE_SOUS_CONDITION');
+          const aJour = approuves.filter(f => f.dateProchaineReevaluation && f.dateProchaineReevaluation >= refDateStr);
+          const ratioAJour = approuves.length > 0 ? (aJour.length / approuves.length) : 1;
+
+          // 2. Ratio suivi critique (évaluation < 12 mois)
+          const critiques = fournisseurs.filter(f => f.criticite === 'CRITIQUE');
+          const critiquesSuivis = critiques.filter(f => f.dateEvaluation && f.dateEvaluation >= target12MonthsAgoStr);
+          const ratioCritiqueSuivi = critiques.length > 0 ? (critiquesSuivis.length / critiques.length) : 1;
+
+          // 3. Ratio traçabilité CAPA pour les rejets / à réévaluer
+          const nonConformes = fournisseurs.filter(f => f.statut === 'REJETE' || f.statut === 'A_REEVALUER');
+          const nonConformesTraces = nonConformes.filter(f => Boolean(f.planActionId && f.planActionId.trim()));
+          const ratioTracabilite = nonConformes.length > 0 ? (nonConformesTraces.length / nonConformes.length) : 1;
+
+          scoreObtenu = Math.round(((ratioAJour + ratioCritiqueSuivi + ratioTracabilite) / 3) * clause.points * 10) / 10;
+          detail = `${fournisseurs.length} prestataire(s) sécurité/multiple géré(s) : à jour ${Math.round(ratioAJour * 100)}% (${aJour.length}/${approuves.length}), critiques audités <12m ${Math.round(ratioCritiqueSuivi * 100)}% (${critiques.length > 0 ? `${critiquesSuivis.length}/${critiques.length}` : 'aucun critique'}), traçabilité CAPA ${Math.round(ratioTracabilite * 100)}% (${nonConformes.length > 0 ? `${nonConformesTraces.length}/${nonConformes.length}` : 'aucun rejet/à réévaluer'})`;
+          preuves = [
+            `${fournisseurs.length} prestataire(s) évalué(s) sur le volet Sécurité (Clause 8.1.4)`,
+            `${approuves.length - aJour.length} prestataire(s) SST approuvé(s) en retard de réévaluation`,
+            `${critiques.length - critiquesSuivis.length} prestataire(s) SST critique(s) sans évaluation valide sur 12 mois`,
+            `${nonConformes.length - nonConformesTraces.length} non-conformité(s) prestataire(s) SST sans CAPA associé(e)`
+          ];
+        }
       } else if (clause.id === '45001-8.2') {
         // Préparation et réponse aux situations d'urgence
         const docs = this.getDocumentsIso().filter(d => {
@@ -2909,6 +2946,11 @@ class DB {
               : "Aucun changement mis en œuvre nécessitant une revue d'efficacité à ce stade"
           ];
         }
+      } else if (clause.id === '45001-7.1') {
+        const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-7.1');
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
       } else if (clause.id === '45001-9.3') {
         const targetEnd = this.getEndOfMonthDate(mois);
         const targetStart = new Date(targetEnd);
@@ -3717,7 +3759,7 @@ class DB {
           `Communication externe qualité : ${messagesExternes.length}/${targetExterne} échange(s) officiel(s) tracé(s) (${Math.round(ratioExterne * 100)}%)`
         ];
       } else if (clause.id === '9001-8.5') {
-        // Maîtrise de la production, des opérations et métrologie (Clause 8.5 & 7.1.5)
+        // Maîtrise de la production et des opérations (Clause 8.5)
         const stats = this.getStatsHeures().filter(s => {
           const matchSite = isAllSites || s.site === site;
           const matchPeriod = Boolean(s.periode && s.periode.startsWith(mois));
@@ -3726,28 +3768,35 @@ class DB {
         const sitesWithData = new Set(stats.map(s => s.site)).size;
         const totalHeures = stats.reduce((acc, s) => acc + (s.heures || 0), 0);
 
-        // Étalonnage des équipements critiques de mesure (détecteurs de gaz, balances minérales, anémomètres)
-        const equipements = this.getEquipementsEtalonnage(site);
-        const nbEquipements = equipements.length;
-        const equipementsConformes = equipements.filter(e => e.conforme && (!e.dateProchainEtalonnage || e.dateProchainEtalonnage >= `${mois}-01`)).length;
-        const ratioEtalonnage = nbEquipements > 0 ? (equipementsConformes / nbEquipements) : 0;
-
         if (sitesWithData === 0) {
           scoreObtenu = 0;
           detail = `Aucun enregistrement de suivi opérationnel de production ce mois — non-conformité clause 8.5`;
           preuves = [`0 donnée de suivi opérationnel renseignée pour le mois ${mois}`];
         } else {
           const ratioHeures = sitesWithData / numSites;
-          const ratioFinal = (ratioHeures * 0.7) + (ratioEtalonnage * 0.3);
-          scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
-          detail = `Suivi opérationnel actif (${sitesWithData}/${numSites} sites, ${totalHeures.toLocaleString()} h), conformité métrologie/étalonnages : ${Math.round(ratioEtalonnage * 100)}%`;
-          preuves = [
-            `Suivi de production actif sur ${sitesWithData} site(s) sur ${numSites} (${totalHeures.toLocaleString()} h déclarées)`,
-            nbEquipements > 0 
-              ? `Maîtrise métrologique (Clause 7.1.5) : ${equipementsConformes}/${nbEquipements} équipements critiques étalonnés` 
-              : "Aucun équipement critique de mesure enregistré (détecteurs gaz, anémomètres, balances) — non-conformité clause 7.1.5"
-          ];
+          scoreObtenu = Math.round(ratioHeures * clause.points * 10) / 10;
+          detail = `Suivi opérationnel actif (${sitesWithData}/${numSites} sites, ${totalHeures.toLocaleString()} h)`;
+          preuves = [`Suivi de production actif sur ${sitesWithData} site(s) sur ${numSites} (${totalHeures.toLocaleString()} h déclarées)`];
         }
+      } else if (clause.id === '9001-7.1.5') {
+        const equipements = this.getEquipementsEtalonnage(site);
+        const nbEquipements = equipements.length;
+        if (nbEquipements === 0) {
+          scoreObtenu = 0;
+          detail = "Aucun équipement critique de mesure enregistré (détecteurs gaz, anémomètres, balances) — non-conformité clause 7.1.5";
+          preuves = ["0 équipement critique de mesure enregistré — obligation de maîtrise métrologique non satisfaite"];
+        } else {
+          const equipementsConformes = equipements.filter(e => e.conforme && (!e.dateProchainEtalonnage || e.dateProchainEtalonnage >= `${mois}-01`)).length;
+          const ratioEtalonnage = equipementsConformes / nbEquipements;
+          scoreObtenu = Math.round(ratioEtalonnage * clause.points * 10) / 10;
+          detail = `Maîtrise métrologique (Clause 7.1.5) : ${equipementsConformes}/${nbEquipements} équipements critiques étalonnés et conformes`;
+          preuves = [`${equipementsConformes}/${nbEquipements} équipements critiques de mesure étalonnés et conformes`];
+        }
+      } else if (clause.id === '9001-7.1.6') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-7.1.6');
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
       } else if (clause.id === '9001-8.4') {
         const fournisseurs = this.getFournisseurs(site === 'TOUS' ? undefined : site);
         if (fournisseurs.length === 0) {
@@ -3847,6 +3896,11 @@ class DB {
         preuves = satisfactions.length > 0
           ? [`Indice de satisfaction moyen : ${avgSatisfaction}% sur ${satisfactions.length} évaluation(s)`]
           : [`0 enquête de satisfaction client enregistrée ce mois`];
+      } else if (clause.id === '9001-4.3-exclusion') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-4.3-exclusion');
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
       } else if (clause.id === '9001-9.2') {
         // Audits internes qualité & Impartialité (Clause 9.2.2 / ISO 19011)
         const target = 1 * numSites;

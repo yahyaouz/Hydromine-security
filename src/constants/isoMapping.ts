@@ -83,6 +83,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     applicableSites: 'ALL'
   },
   {
+    id: '45001-7.1',
+    norme: 'ISO_45001',
+    clause: '7.1',
+    titre: 'Ressources',
+    description: 'Détermination et mise à disposition des ressources nécessaires au système de management SST',
+    points: 10,
+    collection: 'documents_iso',
+    calcDescription: 'Document de planification des ressources SST en vigueur',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
     id: '45001-7.2',
     norme: 'ISO_45001',
     clause: '7.2',
@@ -130,6 +142,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     collection: 'plan_actions',
     calcDescription: 'Ratio CAPA fermées dans délai vs total CAPA créées ce mois',
     threshold: { excellent: 85, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '45001-8.1.4',
+    norme: 'ISO_45001',
+    clause: '8.1.4',
+    titre: 'Achats et approvisionnements',
+    description: 'Vérification que les achats de matériel, équipements et prestations n\'introduisent pas de nouveaux risques SST — évaluation sécurité des prestataires externes',
+    points: 15,
+    collection: 'fournisseurs',
+    calcDescription: 'Ratio de prestataires SECURITE/MULTIPLE évalués à jour selon leur criticité',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
   },
   {
@@ -585,6 +609,30 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     applicableSites: 'ALL'
   },
   {
+    id: '9001-7.1.5',
+    norme: 'ISO_9001',
+    clause: '7.1.5',
+    titre: 'Ressources pour la surveillance et la mesure',
+    description: 'Maîtrise métrologique des équipements critiques de mesure (détecteurs de gaz, balances minérales, anémomètres) — étalonnage et vérification périodique',
+    points: 15,
+    collection: 'equipements_etalonnage',
+    calcDescription: 'Ratio d\'équipements critiques de mesure étalonnés et conformes',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '9001-7.1.6',
+    norme: 'ISO_9001',
+    clause: '7.1.6',
+    titre: 'Connaissances organisationnelles',
+    description: 'Identification et maintien des connaissances organisationnelles nécessaires au fonctionnement des processus qualité',
+    points: 10,
+    collection: 'documents_iso',
+    calcDescription: 'Registre des connaissances organisationnelles en vigueur',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
     id: '9001-8.5',
     norme: 'ISO_9001',
     clause: '8.5',
@@ -642,6 +690,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     collection: 'satisfaction_clients',
     calcDescription: 'Taux de satisfaction moyen déclaré par les clients/donneurs d\'ordre, absence d\'enquête = non-conformité',
     threshold: { excellent: 90, acceptable: 75, critique: 60 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '9001-4.3-exclusion',
+    norme: 'ISO_9001',
+    clause: '4.3',
+    titre: 'Exclusions de périmètre justifiées',
+    description: 'Déclaration formelle d\'exclusion des clauses 8.2/8.3/8.6 (non applicables — pas d\'activité de conception/fabrication de produits)',
+    points: 5,
+    collection: 'documents_iso',
+    calcDescription: 'Document d\'exclusion de périmètre en vigueur',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
   },
   {

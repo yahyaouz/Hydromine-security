@@ -2280,6 +2280,7 @@ export function FournisseursModule() {
   const [selectedSite, setSelectedSite] = useState<Site | 'TOUS'>('TOUS');
   const [selectedCriticite, setSelectedCriticite] = useState<string>('TOUTES');
   const [selectedStatut, setSelectedStatut] = useState<string>('TOUS');
+  const [selectedTypeRisque, setSelectedTypeRisque] = useState<string>('TOUS');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -2287,6 +2288,7 @@ export function FournisseursModule() {
 
   // Form states
   const [formRaisonSociale, setFormRaisonSociale] = useState('');
+  const [formTypeRisque, setFormTypeRisque] = useState<Fournisseur['typeRisque']>('QUALITE');
   const [formTypePrestation, setFormTypePrestation] = useState<Fournisseur['typePrestation']>('FOURNITURE_MATERIEL');
   const [formSite, setFormSite] = useState<Site | 'TOUS'>('TOUS');
   const [formCriticite, setFormCriticite] = useState<Fournisseur['criticite']>('MOYENNE');
@@ -2319,6 +2321,7 @@ export function FournisseursModule() {
   const resetForm = () => {
     setEditingFournisseur(null);
     setFormRaisonSociale('');
+    setFormTypeRisque('QUALITE');
     setFormTypePrestation('FOURNITURE_MATERIEL');
     setFormSite('TOUS');
     setFormCriticite('MOYENNE');
@@ -2343,6 +2346,7 @@ export function FournisseursModule() {
   const handleOpenEdit = (f: Fournisseur) => {
     setEditingFournisseur(f);
     setFormRaisonSociale(f.raisonSociale);
+    setFormTypeRisque(f.typeRisque || 'QUALITE');
     setFormTypePrestation(f.typePrestation);
     setFormSite(f.site);
     setFormCriticite(f.criticite);
@@ -2367,6 +2371,7 @@ export function FournisseursModule() {
 
     const payload = {
       raisonSociale: sanitizeInput(formRaisonSociale),
+      typeRisque: formTypeRisque,
       typePrestation: formTypePrestation,
       site: formSite,
       criticite: formCriticite,
@@ -2448,10 +2453,11 @@ export function FournisseursModule() {
       const matchSite = selectedSite === 'TOUS' || f.site === selectedSite || f.site === 'TOUS';
       const matchCrit = selectedCriticite === 'TOUTES' || f.criticite === selectedCriticite;
       const matchStat = selectedStatut === 'TOUS' || f.statut === selectedStatut;
+      const matchTypeRisque = selectedTypeRisque === 'TOUS' || (f.typeRisque || 'QUALITE') === selectedTypeRisque;
       const matchSearch = searchQuery.trim() === '' || 
         f.raisonSociale.toLowerCase().includes(searchQuery.toLowerCase()) ||
         f.responsable.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchSite && matchCrit && matchStat && matchSearch;
+      return matchSite && matchCrit && matchStat && matchTypeRisque && matchSearch;
     })
     .sort((a, b) => {
       const weightDiff = (criticiteWeight[b.criticite] || 0) - (criticiteWeight[a.criticite] || 0);
@@ -2635,6 +2641,19 @@ export function FournisseursModule() {
             <option value="REJETE">Rejeté</option>
             <option value="A_REEVALUER">À réévaluer</option>
           </select>
+
+          {/* Type Risque */}
+          <select
+            value={selectedTypeRisque}
+            onChange={(e) => setSelectedTypeRisque(e.target.value)}
+            className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-slate-200 focus:outline-none focus:border-amber-500"
+          >
+            <option value="TOUS">Tous les types de risque</option>
+            <option value="SECURITE">Sécurité (ISO 45001)</option>
+            <option value="ENVIRONNEMENT">Environnement (ISO 14001)</option>
+            <option value="QUALITE">Qualité (ISO 9001)</option>
+            <option value="MULTIPLE">Intégré / Multiple</option>
+          </select>
         </div>
 
         {/* Recherche */}
@@ -2686,7 +2705,19 @@ export function FournisseursModule() {
                     </td>
                     <td className="p-3.5">
                       <div className="text-slate-200 font-medium">{getTypePrestationLabel(f.typePrestation)}</div>
-                      <span className="text-[10px] text-amber-400/90 font-bold tracking-wider">{f.site}</span>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className="text-[10px] text-amber-400/90 font-bold tracking-wider">{f.site}</span>
+                        <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold ${
+                          (f.typeRisque || 'QUALITE') === 'SECURITE' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30' :
+                          (f.typeRisque || 'QUALITE') === 'ENVIRONNEMENT' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' :
+                          (f.typeRisque || 'QUALITE') === 'MULTIPLE' ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30' :
+                          'bg-sky-500/20 text-sky-300 border border-sky-500/30'
+                        }`}>
+                          {f.typeRisque === 'SECURITE' ? 'SÉCURITÉ SST' :
+                           f.typeRisque === 'ENVIRONNEMENT' ? 'ENVIRONNEMENT' :
+                           f.typeRisque === 'MULTIPLE' ? 'MULTIPLE' : 'QUALITÉ'}
+                        </span>
+                      </div>
                     </td>
                     <td className="p-3.5">{getCriticiteBadge(f.criticite)}</td>
                     <td className="p-3.5">
@@ -2774,7 +2805,7 @@ export function FournisseursModule() {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Ligne 1: Raison sociale & Type */}
+              {/* Ligne 1: Raison sociale & Périmètre/Type de Risque */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-slate-300">Raison Sociale / Nom du Prestataire *</label>
@@ -2789,19 +2820,34 @@ export function FournisseursModule() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-300">Type de Prestation</label>
+                  <label className="text-xs font-bold text-slate-300">Périmètre / Type de Risque Évalué *</label>
                   <select
-                    value={formTypePrestation}
-                    onChange={(e) => setFormTypePrestation(e.target.value as any)}
+                    value={formTypeRisque}
+                    onChange={(e) => setFormTypeRisque(e.target.value as any)}
                     className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
                   >
-                    <option value="FOURNITURE_MATERIEL">Fourniture de Matériel & Équipements</option>
-                    <option value="SOUS_TRAITANCE_TRAVAUX">Sous-traitance Travaux Miniers (Fond/Jour)</option>
-                    <option value="SERVICE_EXTERNE">Service Externe / Conseil / Ingénierie</option>
-                    <option value="TRANSPORT">Transport & Logistique Minerais/Personnel</option>
-                    <option value="AUTRE">Autre Prestation</option>
+                    <option value="SECURITE">Sécurité SST (ISO 45001 Clause 8.1.4)</option>
+                    <option value="ENVIRONNEMENT">Environnement (ISO 14001)</option>
+                    <option value="QUALITE">Qualité SMQ (ISO 9001 Clause 8.4)</option>
+                    <option value="MULTIPLE">Intégré / Multiple (SST, ENV & Qualité)</option>
                   </select>
                 </div>
+              </div>
+
+              {/* Ligne 2: Type de prestation */}
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-slate-300">Type de Prestation</label>
+                <select
+                  value={formTypePrestation}
+                  onChange={(e) => setFormTypePrestation(e.target.value as any)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-500"
+                >
+                  <option value="FOURNITURE_MATERIEL">Fourniture de Matériel & Équipements</option>
+                  <option value="SOUS_TRAITANCE_TRAVAUX">Sous-traitance Travaux Miniers (Fond/Jour)</option>
+                  <option value="SERVICE_EXTERNE">Service Externe / Conseil / Ingénierie</option>
+                  <option value="TRANSPORT">Transport & Logistique Minerais/Personnel</option>
+                  <option value="AUTRE">Autre Prestation</option>
+                </select>
               </div>
 
               {/* Ligne 2: Site, Criticité & Responsable */}

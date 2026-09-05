@@ -537,6 +537,45 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     description: 'Procédure de traitement des non-conformités opérationnelles : détection, enregistrement, analyse des causes, actions correctives, clôture et vérification d\'efficacité.',
     obligatoire: true,
     delaiRevisionMois: 24
+  },
+  {
+    titre: 'Plan de Ressources SST (humaines, matérielles, financières)',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 45001:2018 — Clause 7.1',
+    clauseId: '45001-7.1',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Direction Générale',
+    description: 'Document identifiant les ressources humaines, matérielles et financières allouées au système de management SST.',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
+    titre: 'Registre des Connaissances Organisationnelles Qualité',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 9001:2015 — Clause 7.1.6',
+    clauseId: '9001-7.1.6',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Direction Générale',
+    description: 'Document identifiant les connaissances organisationnelles nécessaires au fonctionnement des processus qualité (savoir-faire technique minier, retours d\'expérience, expertise interne critique).',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
+    titre: 'Déclaration d\'Exclusion de Périmètre ISO 9001 (Clauses 8.2/8.3/8.6)',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 9001:2015 — Clause 4.3',
+    clauseId: '9001-4.3-exclusion',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Direction Générale',
+    description: 'Document justifiant l\'exclusion des clauses 8.2 (détermination des exigences produits), 8.3 (conception et développement) et 8.6 (libération des produits/services) du périmètre du système de management qualité, Hydromines étant un prestataire de services de sous-traitance minière sans activité de conception ni de fabrication de produits physiques, conformément à la clause 4.3 qui autorise ce type d\'exclusion justifiée.',
+    obligatoire: true,
+    delaiRevisionMois: 36
   }
 ];
 
