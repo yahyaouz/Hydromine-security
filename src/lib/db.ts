@@ -3705,33 +3705,25 @@ class DB {
           themes.length > 0 ? `Thèmes : ${themes.join(', ')}` : "Aucun thème enregistré"
         ];
       } else if (clause.id === '9001-7.3') {
-        // Sensibilisation qualité et traitement des non-conformités qualité signalées
-        const targetSensib = 4 * numSites;
-        const sensibs = this.getSensibilisations().filter(s => {
-          const matchSite = isAllSites || s.site === site;
-          const matchDate = Boolean(s.date && s.date.startsWith(mois));
-          const isDone = s.statut === 'FAIT' || (s as any).statut === 'EFFECTUE';
-          return matchSite && matchDate && isDone;
-        });
-        const nbSensib = sensibs.length;
-        const ratioSensib = Math.min(nbSensib / Math.max(targetSensib, 1), 1);
-
-        // Non-conformités qualité signalées / situations de terrain
+        // Traitement des non-conformités qualité signalées (Clause 7.3, distinct de 7.2)
         const nonConformites = this.getAnomalies().filter(a => {
           const matchSite = isAllSites || a.site === site;
           return matchSite && (a.criticite === 'CRITIQUE' || (a.description && a.description.toLowerCase().includes('retrait')));
         });
         const nonConformitesTraitees = nonConformites.filter(a => a.statut === 'RESOLU' || a.actionCorrective || (a as any).planActionId).length;
-        const ratioTraitement = nonConformites.length > 0 ? (nonConformitesTraitees / nonConformites.length) : 1;
-
-        const ratioFinal = (ratioSensib + ratioTraitement) / 2;
-        scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
-        detail = `Sensibilisation : ${nbSensib}/${targetSensib} sessions, traitement des non-conformités qualité signalées : ${Math.round(ratioTraitement * 100)}% (${nonConformitesTraitees}/${nonConformites.length || 1} situations instruites)`;
-        preuves = [
-          `Sessions de sensibilisation qualité : ${nbSensib}/${targetSensib} réalisées (${Math.round(ratioSensib * 100)}%)`,
-          `Traitement des non-conformités qualité signalées : ${nonConformitesTraitees}/${nonConformites.length || 1} situations instruites (${Math.round(ratioTraitement * 100)}%)`,
-          `Niveau de sensibilisation et maîtrise qualité : ${Math.round(ratioFinal * 100)}%`
-        ];
+        
+        if (nonConformites.length === 0) {
+          scoreObtenu = clause.points;
+          detail = "Aucune non-conformité qualité critique signalée ce mois — rien à traiter";
+          preuves = ["Aucune situation de non-conformité qualité critique nécessitant une instruction"];
+        } else {
+          const ratioTraitement = nonConformitesTraitees / nonConformites.length;
+          scoreObtenu = Math.round(ratioTraitement * clause.points * 10) / 10;
+          detail = `Traitement des non-conformités qualité signalées : ${Math.round(ratioTraitement * 100)}% (${nonConformitesTraitees}/${nonConformites.length} situations instruites)`;
+          preuves = [
+            `Traitement des non-conformités qualité signalées : ${nonConformitesTraitees}/${nonConformites.length} situations instruites (${Math.round(ratioTraitement * 100)}%)`
+          ];
+        }
       } else if (clause.id === '9001-7.4') {
         // Communication interne & externe relative au SMQ (Clause 7.4)
         const target = (clause.objectifMensuel?.parSite || 8) * numSites;
