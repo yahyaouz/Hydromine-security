@@ -722,6 +722,7 @@ class DB {
           id: 'chg-1',
           site: 'SMI',
           typeRisque: 'SECURITE',
+          typeChangement: 'PLANIFIE',
           intitule: "Modernisation de la ventilation secondaire et télémétrie des gaz CO/NO2",
           motif: "Renforcement de l'aérage dans les chantiers d'approfondissement Imiter Est",
           natureChangement: 'EQUIPEMENT',
@@ -741,6 +742,7 @@ class DB {
           id: 'chg-2',
           site: 'SMI',
           typeRisque: 'ENVIRONNEMENT',
+          typeChangement: 'PLANIFIE',
           intitule: "Transition vers réactifs de flottation biodégradables (Norme ISO 14001:2026)",
           motif: "Suppression des réactifs persistants pour réduire l'écotoxicité des rejets de décantation",
           natureChangement: 'PROCEDE',
@@ -760,6 +762,7 @@ class DB {
           id: 'chg-3',
           site: 'OUMEJRANE',
           typeRisque: 'SECURITE',
+          typeChangement: 'PLANIFIE',
           intitule: "Mise en service d'un nouveau Jumbo électro-hydraulique à commande déportée",
           motif: "Éloignement de l'opérateur du front d'abattage lors de la foration pour éliminer le risque d'éboulement",
           natureChangement: 'EQUIPEMENT',
@@ -779,6 +782,7 @@ class DB {
           id: 'chg-4',
           site: 'KOUDIA',
           typeRisque: 'QUALITE',
+          typeChangement: 'PLANIFIE',
           intitule: "Standardisation des procédures d'échantillonnage et analyse laboratoire minier",
           motif: "Réduction des écarts de teneur minerai entre estimations de fronts et expéditions concentré",
           natureChangement: 'PROCEDE',
@@ -2702,10 +2706,24 @@ class DB {
           return matchSite && matchPeriod && (s.heures > 0 || (s as any).locked);
         });
         const sitesWithStatsCount = new Set(stats.map(s => s.site)).size;
-        const ratio = sitesWithStatsCount / numSites;
-        scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
-        detail = `Stats heures renseignées pour ${sitesWithStatsCount} site(s) sur ${numSites}`;
-        preuves = [`Stats heures saisies pour ${sitesWithStatsCount} site(s) sur ${numSites}`];
+        const ratioStats = sitesWithStatsCount / numSites;
+
+        // Étalonnage des équipements critiques de mesure (Clause 9.1.1) — donnée 
+        // partagée avec 9001-7.1.5, chevauchement légitime pour un système intégré
+        const equipements = this.getEquipementsEtalonnage(site === 'TOUS' ? undefined : site);
+        const ratioEtalonnage = equipements.length > 0 
+          ? equipements.filter(e => e.conforme).length / equipements.length 
+          : 0;
+
+        const ratioFinal = (ratioStats * 0.6) + (ratioEtalonnage * 0.4);
+        scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
+        detail = `Stats heures renseignées pour ${sitesWithStatsCount}/${numSites} site(s), équipements critiques de mesure étalonnés : ${equipements.length > 0 ? Math.round(ratioEtalonnage * 100) : 0}% (${equipements.filter(e => e.conforme).length}/${equipements.length})`;
+        preuves = [
+          `Stats heures saisies pour ${sitesWithStatsCount} site(s) sur ${numSites}`,
+          equipements.length > 0 
+            ? `Maîtrise métrologique (Clause 9.1.1) : ${equipements.filter(e => e.conforme).length}/${equipements.length} équipements critiques étalonnés`
+            : "Aucun équipement critique de mesure enregistré — non-conformité clause 9.1.1"
+        ];
       } else if (clause.id === '45001-9.1.2') {
         // Évaluation de la conformité réglementaire SST & Suivi médical d'aptitude
         const docs = this.getDocumentsIso().filter(d => {
@@ -2945,6 +2963,23 @@ class DB {
               ? `Vérification d'efficacité post-implémentation : ${verifiees}/${misEnOeuvre.length} (${Math.round(ratioB * 100)}%)`
               : "Aucun changement mis en œuvre nécessitant une revue d'efficacité à ce stade"
           ];
+        }
+      } else if (clause.id === '45001-8.1.3') {
+        const changesNonPlanifies = this.getChangementsSme(site === 'TOUS' ? undefined : site).filter(c => 
+          (c.typeRisque === 'SECURITE' || c.typeRisque === 'MULTIPLE') && c.typeChangement === 'NON_PLANIFIE'
+        );
+        if (changesNonPlanifies.length === 0) {
+          scoreObtenu = clause.points;
+          detail = "Aucun changement non planifié détecté ce mois — rien à traiter";
+          preuves = ["Aucun événement de changement accidentel/non planifié signalé nécessitant une action corrective"];
+        } else {
+          const traites = changesNonPlanifies.filter(c => 
+            c.consequencesPotentielles && c.consequencesPotentielles.trim().length > 0 && Boolean(c.planActionId || c.efficaciteVerifiee)
+          ).length;
+          const ratio = traites / changesNonPlanifies.length;
+          scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
+          detail = `${traites}/${changesNonPlanifies.length} changement(s) non planifié(s) correctement analysé(s) et traité(s) (clause 8.1.3)`;
+          preuves = [`${traites}/${changesNonPlanifies.length} changements accidentels avec analyse des effets négatifs et action corrective tracée`];
         }
       } else if (clause.id === '45001-7.1') {
         const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-7.1');

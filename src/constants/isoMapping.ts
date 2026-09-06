@@ -83,6 +83,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     applicableSites: 'ALL'
   },
   {
+    id: '45001-8.1.3',
+    norme: 'ISO_45001',
+    clause: '8.1.3',
+    titre: 'Gestion du changement',
+    description: 'Processus de mise en œuvre et contrôle des changements SST, y compris les changements NON planifiés (accidentels, découverts après coup) nécessitant une action corrective sur leurs effets négatifs',
+    points: 15,
+    collection: 'changements_sme',
+    calcDescription: 'Ratio de changements non planifiés correctement traités (effets négatifs analysés et action corrective engagée)',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
     id: '45001-7.1',
     norme: 'ISO_45001',
     clause: '7.1',

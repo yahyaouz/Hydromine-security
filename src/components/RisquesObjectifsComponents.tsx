@@ -1573,6 +1573,7 @@ export function ChangementsSmeModule() {
   // Form states
   const [formSite, setFormSite] = useState<Site | 'TOUS'>('SMI');
   const [formType, setFormType] = useState<'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE'>('ENVIRONNEMENT');
+  const [formTypeChangement, setFormTypeChangement] = useState<'PLANIFIE' | 'NON_PLANIFIE'>('PLANIFIE');
   const [formNature, setFormNature] = useState<'PROCEDE' | 'EQUIPEMENT' | 'ORGANISATION' | 'REGLEMENTAIRE' | 'AUTRE'>('PROCEDE');
   const [formIntitule, setFormIntitule] = useState('');
   const [formMotif, setFormMotif] = useState('');
@@ -1599,6 +1600,7 @@ export function ChangementsSmeModule() {
     setEditingChangement(null);
     setFormSite(filterSite === 'TOUS' ? 'SMI' : filterSite);
     setFormType('ENVIRONNEMENT');
+    setFormTypeChangement('PLANIFIE');
     setFormNature('PROCEDE');
     setFormIntitule('');
     setFormMotif('');
@@ -1618,6 +1620,7 @@ export function ChangementsSmeModule() {
     setEditingChangement(ch);
     setFormSite(ch.site);
     setFormType(ch.typeRisque);
+    setFormTypeChangement(ch.typeChangement || 'PLANIFIE');
     setFormNature(ch.natureChangement);
     setFormIntitule(ch.intitule);
     setFormMotif(ch.motif);
@@ -1660,6 +1663,7 @@ export function ChangementsSmeModule() {
       await db.updateChangementSme(editingChangement.id, {
         site: formSite,
         typeRisque: formType,
+        typeChangement: formTypeChangement,
         natureChangement: formNature,
         intitule: formIntitule.trim(),
         motif: formMotif.trim(),
@@ -1677,6 +1681,7 @@ export function ChangementsSmeModule() {
       await db.createChangementSme({
         site: formSite,
         typeRisque: formType,
+        typeChangement: formTypeChangement,
         natureChangement: formNature,
         intitule: formIntitule.trim(),
         motif: formMotif.trim(),
@@ -1928,6 +1933,13 @@ export function ChangementsSmeModule() {
                       <span className="px-2.5 py-1 rounded-xl text-[10px] font-bold uppercase tracking-wider bg-slate-950 text-slate-400 border border-slate-800">
                         {ch.natureChangement}
                       </span>
+
+                      {ch.typeChangement === 'NON_PLANIFIE' && (
+                        <span className="px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center gap-1 shadow-sm">
+                          <AlertTriangle className="w-3 h-3 text-amber-400" />
+                          NON PLANIFIÉ (APRÈS COUP)
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -2057,8 +2069,8 @@ export function ChangementsSmeModule() {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-              {/* Ligne 1: Site, Domaine, Nature */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* Ligne 1: Site, Domaine, Type de Changement, Nature */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
                   <label className="block text-slate-400 font-semibold mb-1">Site / Périmètre *</label>
                   <select
@@ -2082,6 +2094,18 @@ export function ChangementsSmeModule() {
                     <option value="SECURITE">Santé & Sécurité (SST - ISO 45001)</option>
                     <option value="QUALITE">Qualité (SMQ - ISO 9001)</option>
                     <option value="MULTIPLE">Multidisciplinaire (SSE/SMQ)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Type de changement *</label>
+                  <select
+                    value={formTypeChangement}
+                    onChange={(e) => setFormTypeChangement(e.target.value as any)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-teal-500 font-bold"
+                  >
+                    <option value="PLANIFIE">Planifié (en amont)</option>
+                    <option value="NON_PLANIFIE">Non planifié (après coup / accidentel)</option>
                   </select>
                 </div>
 

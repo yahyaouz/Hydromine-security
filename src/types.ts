@@ -736,6 +736,7 @@ export interface ChangementSME {
   id: string;
   site: Site | 'TOUS';
   typeRisque: 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE';
+  typeChangement: 'PLANIFIE' | 'NON_PLANIFIE';
   intitule: string;
   motif: string;
   natureChangement: 'PROCEDE' | 'EQUIPEMENT' | 'ORGANISATION' | 'REGLEMENTAIRE' | 'AUTRE';
@@ -747,6 +748,7 @@ export interface ChangementSME {
   dateMiseEnOeuvre: string;
   statut: 'PLANIFIE' | 'EN_COURS' | 'MIS_EN_OEUVRE' | 'ANNULE';
   efficaciteVerifiee: boolean;
+  planActionId?: string;
   responsable: string;
   createdAt: string;
   synced?: boolean;
