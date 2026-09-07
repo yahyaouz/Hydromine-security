@@ -389,6 +389,7 @@ export interface EnvMonitoring {
   poussieres: number; // mg/m3
   dechetsProduits: number; // kg
   conforme?: boolean;
+  aspectEnvironnementalLie?: string; // référence id de RisqueRegistre (typeRisque === 'ENVIRONNEMENT')
   synced?: boolean;
 }
 
@@ -776,5 +777,30 @@ export interface Fournisseur {
   createdAt: string;
   synced?: boolean;
 }
+
+export interface PermisTravail {
+  id: string;
+  site: Site;
+  typePermis: 'ESPACE_CONFINE' | 'TRAVAIL_CHAUD' | 'CONSIGNATION_ELECTRIQUE' | 'TRAVAIL_HAUTEUR' | 'EXCAVATION' | 'TIR_MINAGE';
+  chantier: string;
+  descriptionTravaux: string;
+  demandeur: string;
+  autorisePar: string;
+  dateEmission: string;
+  dateExpiration: string;
+  conditionsVerifiees: {
+    atmosphereTestee?: boolean;
+    isolationEnergieVerifiee?: boolean;
+    surveillanceIncendie?: boolean;
+    protectionChute?: boolean;
+  };
+  planSauvetageLie?: string;
+  statut: 'EMIS' | 'EN_COURS' | 'CLOTURE' | 'ANNULE' | 'EXPIRE';
+  incidentLie?: string;
+  responsable: string;
+  createdAt: string;
+  synced?: boolean;
+}
+
 
 

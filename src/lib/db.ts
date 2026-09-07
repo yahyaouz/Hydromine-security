@@ -1,4 +1,4 @@
-import { Site, Sensibilisation, DialogueSecurite, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, DocumentIso, RevueDirection, RisqueRegistre, ObjectifCible, ChangementSME, Fournisseur, NiveauProbabilite, NiveauGravite, SatisfactionClientDonneurOrdre, EquipementCritiqueEtalonnage } from '../types';
+import { Site, Sensibilisation, DialogueSecurite, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, DocumentIso, RevueDirection, RisqueRegistre, ObjectifCible, ChangementSME, Fournisseur, PermisTravail, NiveauProbabilite, NiveauGravite, SatisfactionClientDonneurOrdre, EquipementCritiqueEtalonnage } from '../types';
 import { ISO_CLAUSES_MAP, IsoClause, getIsoScoreStatus } from '../constants/isoMapping';
 import { DOCUMENTS_OBLIGATOIRES, DocumentTemplate } from '../constants/documentsObligatoires';
 import { LAWS_DATA } from '../constants/laws';
@@ -298,7 +298,7 @@ class DB {
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
       'vehicle_checks', 'locked_months', 'emergency_alerts', 'env_monitoring',
-      'audit_schedules', 'dialogues', 'iso_scores', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage'
+      'audit_schedules', 'dialogues', 'iso_scores', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage', 'fournisseurs', 'permis_travail'
     ];
 
     if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') {
@@ -308,8 +308,9 @@ class DB {
     const siteFilteredCollections = [
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
-      'vehicle_checks', 'env_monitoring', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage'
+      'vehicle_checks', 'env_monitoring', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage', 'fournisseurs', 'permis_travail'
     ];
+
 
     collections.forEach(col => {
       let isFirstSnapshot = true;
@@ -2506,13 +2507,24 @@ class DB {
           return matchSite && matchDate;
         });
         const nbDialogues = dialogues.length;
-        const ratioDialogues = Math.min(nbDialogues / Math.max(targetDialogues, 1), 1);
+        const ratioQuantite = Math.min(nbDialogues / Math.max(targetDialogues, 1), 1);
 
-        scoreObtenu = Math.round(ratioDialogues * clause.points * 10) / 10;
-        detail = `Consultation terrain : ${nbDialogues}/${targetDialogues} dialogues de sécurité réalisés (${Math.round(ratioDialogues * 100)}%)`;
+        // Boucle fermée consultation → participation (Clause 5.4, exigence la plus 
+        // souvent citée en non-conformité par les auditeurs)
+        const avecBoucleFermee = dialogues.filter(d => 
+          d.commentairesSalaries && d.commentairesSalaries.trim().length > 0 && 
+          d.actionsRetenues && d.actionsRetenues.trim().length > 0
+        ).length;
+        const ratioBoucleFermee = nbDialogues > 0 ? (avecBoucleFermee / nbDialogues) : 0;
+
+        const ratioFinal = (ratioQuantite * 0.5) + (ratioBoucleFermee * 0.5);
+        scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
+        detail = `Consultation terrain : ${nbDialogues}/${targetDialogues} dialogues réalisés (${Math.round(ratioQuantite * 100)}%), boucle fermée consultation→participation : ${avecBoucleFermee}/${nbDialogues || 1} dialogues avec avis salariés ET décision tracée (${Math.round(ratioBoucleFermee * 100)}%)`;
         preuves = [
-          `Dialogues de sécurité : ${nbDialogues}/${targetDialogues} réalisés (${Math.round(ratioDialogues * 100)}%)`,
-          `Participation active des travailleurs aux échanges SSE terrain`
+          `Dialogues de sécurité : ${nbDialogues}/${targetDialogues} réalisés (${Math.round(ratioQuantite * 100)}%)`,
+          nbDialogues > 0 
+            ? `Boucle fermée (Clause 5.4) : ${avecBoucleFermee}/${nbDialogues} dialogues avec avis des salariés documenté ET action retenue tracée`
+            : "Aucun dialogue réalisé — preuve de participation impossible à établir"
         ];
       } else if (clause.id === '45001-7.2') {
         // Sensibilisations (FAIT / EFFECTUE)
@@ -2587,18 +2599,18 @@ class DB {
           `Communication externe (7.4.3) : ${messagesExternes.length}/${targetExterne} échange(s) officiel(s) tracé(s) (${Math.round(ratioExterne * 100)}%)`
         ];
       } else if (clause.id === '45001-8.1') {
-        // Planification opérationnelle & Hiérarchie des mesures de prévention (Clause 8.1.2)
+        // Planification opérationnelle & Hiérarchie des mesures de prévention (Clause 8.1.2) + Permis de Travail (PTW - Clause 8.1.1)
         const items = this.getPlanActions().filter(p => {
           const matchSite = isAllSites || p.site === site;
           const matchDate = Boolean(p.createdAt && p.createdAt.startsWith(mois));
           return matchSite && matchDate;
         });
         const total = items.length;
-        if (total === 0) {
-          scoreObtenu = Math.round(0.70 * clause.points * 10) / 10;
-          detail = "0 CAPA créée ce mois — score neutre, donnée insuffisante pour conclure à une conformité totale";
-          preuves = ["0 CAPA créée ce mois — données insuffisantes pour valider l'efficacité"];
-        } else {
+        let scoreRatioCapa = 0.70;
+        let detailCapa = "0 CAPA créée ce mois";
+        let preuvesCapa: string[] = ["0 CAPA créée ce mois — données insuffisantes pour valider l'efficacité"];
+
+        if (total > 0) {
           const todayDateStr = new Date().toISOString().slice(0, 10);
           const evalDateStr = this.getEndOfMonthDateStr(mois);
           const refDateStr = todayDateStr < evalDateStr ? todayDateStr : evalDateStr;
@@ -2613,7 +2625,6 @@ class DB {
           const enRetard = total - fermees - enCoursNonEchues;
 
           // Bonus/Conformité selon la Hiérarchie des Mesures de Prévention (Clause 8.1.2)
-          // Élimination, Substitution, Ingénierie collective ont un poids supérieur aux simples EPI
           const mesuresSuperieures = items.filter(p => 
             p.typeMesure === 'ELIMINATION' || 
             p.typeMesure === 'SUBSTITUTION' || 
@@ -2624,16 +2635,57 @@ class DB {
 
           // Clôturées : 100% de valeur, En cours dans les délais : 90% de valeur, En retard : 0%
           const baseRatio = Math.min(((fermees * 1.0) + (enCoursNonEchues * 0.90)) / total, 1);
-          const scoreRatio = (baseRatio * 0.7) + (ratioHierarchie * 0.3);
-          scoreObtenu = Math.round(scoreRatio * clause.points * 10) / 10;
-          detail = `${fermees} CAPA clôturée(s), ${enCoursNonEchues} en cours dans les délais, ${enRetard} en retard sur ${total} active(s). Application de la hiérarchie des mesures (ISO 8.1.2) : ${Math.round(ratioHierarchie * 100)}%`;
-          preuves = [
-            `Taux de maîtrise opérationnelle CAPA : ${Math.round(scoreRatio * 100)}%`,
+          scoreRatioCapa = (baseRatio * 0.7) + (ratioHierarchie * 0.3);
+          detailCapa = `${fermees} CAPA clôturée(s), ${enCoursNonEchues} en cours dans les délais, ${enRetard} en retard sur ${total} active(s) (hiérarchie 8.1.2: ${Math.round(ratioHierarchie * 100)}%)`;
+          preuvesCapa = [
+            `Taux de maîtrise opérationnelle CAPA : ${Math.round(scoreRatioCapa * 100)}%`,
             `Hiérarchie des mesures (8.1.2) : ${mesuresSuperieures}/${total} actions orientées ingénierie/protection collective/purge`,
-            `Détail : ${fermees} terminée(s), ${enCoursNonEchues} conforme(s) au planning, ${enRetard} hors délai(s)`
+            `Détail CAPA : ${fermees} terminée(s), ${enCoursNonEchues} conforme(s) au planning, ${enRetard} hors délai(s)`
           ];
         }
+
+        // Évaluation des Permis de Travail (PTW - Clause 8.1.1 Travaux à haut risque)
+        const permis = this.getPermisTravail(site === 'TOUS' ? undefined : site).filter(p => {
+          const matchDate = Boolean(p.dateEmission && p.dateEmission.startsWith(mois));
+          return matchDate;
+        });
+        const permisConformes = permis.filter(p => {
+          const hasAutorisation = Boolean(p.autorisePar && p.autorisePar.trim().length > 0);
+          const conditionsOk = Object.values(p.conditionsVerifiees || {}).some(v => v === true);
+          return hasAutorisation && conditionsOk;
+        }).length;
+        const permisExpiresActifs = this.getPermisTravail(site === 'TOUS' ? undefined : site).filter(p => 
+          p.statut === 'EMIS' && p.dateExpiration < `${mois}-28`
+        ).length;
+        
+        let ratioPTW = permis.length > 0 ? (permisConformes / permis.length) : 0.85; // Si aucun permis émis sur le mois, score neutre
+        // Pénalité sévère si des permis expirés sont encore actifs (non clôturés = danger critique)
+        if (permisExpiresActifs > 0) {
+          ratioPTW = Math.max(0, ratioPTW - (permisExpiresActifs * 0.20));
+        }
+
+        // Pondération : 60% Maîtrise CAPA + 40% Permis de Travail (PTW)
+        const ratioFinal = (scoreRatioCapa * 0.60) + (ratioPTW * 0.40);
+        scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
+
+        const ptwDetail = permis.length > 0 
+          ? `${permisConformes}/${permis.length} permis conforme(s) (${Math.round((permisConformes / permis.length) * 100)}%)`
+          : "Aucun permis émis ce mois (surveillance standard)";
+        const expirationAlerte = permisExpiresActifs > 0 ? ` ⚠️ ALERTE : ${permisExpiresActifs} permis expiré(s) encore actif(s)` : "";
+
+        detail = `CAPA : ${detailCapa} | PTW : ${ptwDetail}${expirationAlerte}`;
+        preuves = [
+          ...preuvesCapa,
+          permis.length > 0
+            ? `Permis de Travail (8.1.1) : ${permisConformes}/${permis.length} permis émis conforme(s) aux vérifications d'autorisation (${Math.round((permisConformes / permis.length) * 100)}%)`
+            : `Permis de Travail (8.1.1) : Aucun permis de travaux à haut risque émis sur la période`,
+          ...(permisExpiresActifs > 0 
+            ? [`SIGNAL CRITIQUE : ${permisExpiresActifs} permis expiré(s) encore actif(s) sans clôture formelle — risque majeur pour la maîtrise opérationnelle`]
+            : [`Maîtrise des échéances PTW : 0 permis expiré actif non clôturé`]
+          )
+        ];
       } else if (clause.id === '45001-8.1.4') {
+
         const fournisseurs = this.getFournisseurs(site === 'TOUS' ? undefined : site).filter(f => f.typeRisque === 'SECURITE' || f.typeRisque === 'MULTIPLE');
         if (fournisseurs.length === 0) {
           scoreObtenu = 0;
@@ -3356,6 +3408,7 @@ class DB {
         });
         const total = items.length;
         const conformes = items.filter(m => m.conforme === true).length;
+        const avecAspectLie = items.filter(m => Boolean(m.aspectEnvironnementalLie && m.aspectEnvironnementalLie.trim() !== '')).length;
         if (total === 0) {
           scoreObtenu = 0;
           detail = `Aucun relevé environnemental enregistré ce mois (${targetReleves} attendu(s)) — non-conformité clause 9.1`;
@@ -3363,12 +3416,15 @@ class DB {
         } else {
           const ratioConformite = conformes / total;
           const ratioQuantite = Math.min(total / Math.max(targetReleves, 1), 1);
-          const ratioFinal = (ratioConformite * 0.6) + (ratioQuantite * 0.4);
+          const ratioTracabilite = avecAspectLie / total;
+          // Pondération : 50% conformité seuils + 25% cadence volume + 25% traçabilité aux aspects environnementaux significatifs (AES)
+          const ratioFinal = (ratioConformite * 0.5) + (ratioQuantite * 0.25) + (ratioTracabilite * 0.25);
           scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
-          detail = `${conformes}/${total} relevé(s) conforme(s) (${Math.round(ratioConformite * 100)}%), ${total}/${targetReleves} relevé(s) réalisé(s) (${Math.round(ratioQuantite * 100)}%)`;
+          detail = `${conformes}/${total} conforme(s) (${Math.round(ratioConformite * 100)}%), ${total}/${targetReleves} réalisé(s) (${Math.round(ratioQuantite * 100)}%), ${avecAspectLie}/${total} tracé(s) aux aspects AES (${Math.round(ratioTracabilite * 100)}%)`;
           preuves = [
             `Surveillance environnementale : ${conformes}/${total} relevé(s) conforme(s) aux seuils réglementaires (${Math.round(ratioConformite * 100)}%)`,
-            `Volume de surveillance terrain : ${total}/${targetReleves} relevé(s) attendu(s) pour la période`
+            `Volume de surveillance terrain : ${total}/${targetReleves} relevé(s) attendu(s) pour la période (${Math.round(ratioQuantite * 100)}%)`,
+            `Traçabilité aux aspects environnementaux : ${avecAspectLie}/${total} relevé(s) explicitement rattaché(s) au registre des risques environnementaux (Clause 6.1.2) (${Math.round(ratioTracabilite * 100)}%)`
           ];
         }
       } else if (clause.id === '14001-9.1.2') {
@@ -4508,7 +4564,56 @@ class DB {
       await deleteDoc(doc(firestore, 'fournisseurs', id));
     }
   }
+
+  // Permis de Travail (PTW - ISO 45001:8.1)
+  getPermisTravail(site?: Site | 'TOUS'): PermisTravail[] {
+    const all = this.get<PermisTravail>('permis_travail') || [];
+    if (!site || site === 'TOUS') return all;
+    return all.filter(p => p.site === site);
+  }
+
+  async createPermisTravail(data: Omit<PermisTravail, 'id' | 'createdAt' | 'synced'> & { id?: string }) {
+    const current = this.get<PermisTravail>('permis_travail') || [];
+    const id = data.id || Date.now().toString();
+    const newDoc: PermisTravail = {
+      ...data,
+      id,
+      createdAt: new Date().toISOString(),
+      synced: false
+    };
+    this.save('permis_travail', [newDoc, ...current]);
+    const success = await this.pushToFirebase('permis_travail', newDoc);
+    if (success) {
+      const updated = this.get<PermisTravail>('permis_travail').map(d => d.id === newDoc.id ? { ...d, synced: true } : d);
+      this.save('permis_travail', updated);
+    }
+    return newDoc;
+  }
+
+  async updatePermisTravail(id: string, updates: Partial<PermisTravail>) {
+    const current = this.get<PermisTravail>('permis_travail') || [];
+    const existing = current.find(d => d.id === id);
+    if (!existing) return;
+
+    const fullUpdates = { ...updates };
+    const updated = current.map(d => d.id === id ? { ...d, ...fullUpdates } : d);
+    this.save('permis_travail', updated);
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+      await updateDoc(doc(firestore, 'permis_travail', id), fullUpdates as any);
+      const syncedUpdated = this.get<PermisTravail>('permis_travail').map(d => d.id === id ? { ...d, synced: true } : d);
+      this.save('permis_travail', syncedUpdated);
+    }
+  }
+
+  async deletePermisTravail(id: string) {
+    const current = this.get<PermisTravail>('permis_travail') || [];
+    this.save('permis_travail', current.filter(d => d.id !== id));
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+      await deleteDoc(doc(firestore, 'permis_travail', id));
+    }
+  }
 }
+
 
 export interface SecurityThreat {
   id: string;

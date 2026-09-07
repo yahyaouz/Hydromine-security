@@ -99,7 +99,9 @@ import {
   Target,
   Truck,
   Workflow,
+  FileCheck,
 } from "lucide-react";
+
 import { motion, AnimatePresence } from "motion/react";
 import {
   BarChart,
@@ -226,6 +228,8 @@ import { VGPModule, VGPForm, CircularGauge } from "./components/VGPComponents";
 import { CertificationIsoModule, DocumentFormModal, DocumentsModule, RevueDirectionSection, DirectionDashboard } from "./components/IsoCertificationComponents";
 import { RegistreRisquesModule, ObjectifsCiblesModule, ChangementsSmeModule, FournisseursModule } from "./components/RisquesObjectifsComponents";
 import { CartographieProcessusModule } from "./components/CartographieProcessusComponents";
+import { PermisTravailModule } from "./components/PermisTravailComponents";
+
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 const THEMES = [
@@ -1268,6 +1272,16 @@ export default function App() {
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
+          <SidebarNavItem
+            active={activeTab === "permis-travail"}
+            icon={<FileCheck />}
+            label="Permis de Travail (PTW)"
+            onClick={() => setActiveTab("permis-travail")}
+            iconColor="text-[#D4AF37]"
+            teslaMode={teslaMode}
+            sidebarOpen={sidebarOpen}
+          />
+
           {isSuperAdmin && (
             <SidebarNavItem
               active={activeTab === "settings"}
@@ -1762,7 +1776,9 @@ export default function App() {
             {activeTab === "objectifs" && <ObjectifsCiblesModule />}
             {activeTab === "changements" && <ChangementsSmeModule />}
             {activeTab === "fournisseurs" && <FournisseursModule />}
+            {activeTab === "permis-travail" && <PermisTravailModule teslaMode={teslaMode} />}
             {activeTab === "direction" && isDirectionAllowed && <DirectionDashboard user={user} />}
+
 
           </AnimatePresence>
         </section>

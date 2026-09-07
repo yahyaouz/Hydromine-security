@@ -295,5 +295,13 @@ service cloud.firestore {
       allow create, update: if canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
+
+    match /permis_travail/{id} {
+      allow get: if canAccessSite(existing().site);
+      allow list: if isHseAgent() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create, update: if canAccessSite(incoming().site);
+      allow delete: if isAdmin() && canAccessSite(existing().site);
+    }
   }
 }
+
