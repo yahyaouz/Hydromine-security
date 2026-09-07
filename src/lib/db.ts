@@ -2658,7 +2658,7 @@ class DB {
           p.statut === 'EMIS' && p.dateExpiration < `${mois}-28`
         ).length;
         
-        let ratioPTW = permis.length > 0 ? (permisConformes / permis.length) : 0.85; // Si aucun permis émis sur le mois, score neutre
+        let ratioPTW = permis.length > 0 ? (permisConformes / permis.length) : 0;
         // Pénalité sévère si des permis expirés sont encore actifs (non clôturés = danger critique)
         if (permisExpiresActifs > 0) {
           ratioPTW = Math.max(0, ratioPTW - (permisExpiresActifs * 0.20));
@@ -2670,7 +2670,8 @@ class DB {
 
         const ptwDetail = permis.length > 0 
           ? `${permisConformes}/${permis.length} permis conforme(s) (${Math.round((permisConformes / permis.length) * 100)}%)`
-          : "Aucun permis émis ce mois (surveillance standard)";
+          : "Aucun permis de travail émis ce mois — non-conformité (absence de traçabilité des travaux à haut risque, clause 8.1.1)";
+
         const expirationAlerte = permisExpiresActifs > 0 ? ` ⚠️ ALERTE : ${permisExpiresActifs} permis expiré(s) encore actif(s)` : "";
 
         detail = `CAPA : ${detailCapa} | PTW : ${ptwDetail}${expirationAlerte}`;
@@ -2939,6 +2940,37 @@ class DB {
             `${nbRetard} risque(s) en retard de révision`,
             `${nbCritiqueNonCouverts} risque(s) résiduel(s) critique(s) non couvert(s)`
           ];
+        }
+      } else if (clause.id === '45001-6.1.3') {
+        // Identification des obligations légales SST (Clause 6.1.3) — même mécanisme que 14001-6.1.3
+        const loisSecu = LAWS_DATA.filter(l => l.category === 'Santé et Sécurité' || l.category === 'Substances Explosives' || l.category === 'Équipements');
+        const totalLois = loisSecu.length;
+        if (totalLois === 0) {
+          scoreObtenu = 0;
+          detail = "Aucune obligation légale SST répertoriée — non-conformité clause 6.1.3";
+          preuves = ["0 texte légal SST répertorié dans le registre des obligations"];
+        } else {
+          const conformesLois = loisSecu.filter(l => l.isCompliant === true).length;
+          const ratio = conformesLois / totalLois;
+          scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
+          detail = `${conformesLois}/${totalLois} obligations légales SST identifiées et conformes (registre légal, clause 6.1.3)`;
+          preuves = [`${conformesLois}/${totalLois} textes légaux SST marqués conformes dans le registre légal`];
+        }
+      } else if (clause.id === '45001-6.1.4') {
+        // Traçabilité risques → actions planifiées (Clause 6.1.4)
+        const risquesSecu = this.getRegistreRisques(site === 'TOUS' ? undefined : site).filter(r => 
+          (r.typeRisque === 'SECURITE' || !r.typeRisque || (r.typeRisque as any) === 'MULTIPLE') && (r.statut === 'ACTIF' || r.statut === 'MAITRISE')
+        );
+        if (risquesSecu.length === 0) {
+          scoreObtenu = 0;
+          detail = "Aucun risque sécurité actif enregistré — non-conformité (clause 6.1.4 exige une planification d'actions traçable)";
+          preuves = ["0 risque sécurité actif — pas de base pour planifier des actions"];
+        } else {
+          const avecAction = risquesSecu.filter(r => Boolean(r.planActionId)).length;
+          const ratio = avecAction / risquesSecu.length;
+          scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
+          detail = `${avecAction}/${risquesSecu.length} risque(s) sécurité avec un plan d'action tracé (clause 6.1.4)`;
+          preuves = [`${avecAction}/${risquesSecu.length} risques actifs avec planActionId renseigné`];
         }
       } else if (clause.id === '45001-6.2') {
         const today = this.getEndOfMonthDate(mois);
@@ -3333,10 +3365,9 @@ class DB {
           return matchSite && matchDate && matchEnv;
         });
         const total = items.length;
+        let scoreRatio = 0.70;
         if (total === 0) {
-          scoreObtenu = Math.round(0.70 * clause.points * 10) / 10;
-          detail = "0 anomalie environnementale ce mois — score neutre, donnée insuffisante pour conclure à une conformité totale";
-          preuves = ["0 anomalie environnementale signalée ce mois — évaluation incomplète"];
+          scoreRatio = 0.70;
         } else {
           const todayDateStr = new Date().toISOString().slice(0, 10);
           const evalDateStr = this.getEndOfMonthDateStr(mois);
@@ -3350,17 +3381,36 @@ class DB {
             if (!a.delai) return true;
             return a.delai >= refDateStr;
           }).length;
-          const sansActionOuRetard = total - resolues - enCoursNonEchues;
 
-          const scoreRatio = Math.min(((resolues * 1.0) + (enCoursNonEchues * 0.90)) / total, 1);
-          scoreObtenu = Math.round(scoreRatio * clause.points * 10) / 10;
-          detail = `${resolues} anomalie(s) ENV résolue(s), ${enCoursNonEchues} en cours avec traitement actif, ${sansActionOuRetard} non traitée(s) ou hors délai sur ${total}`;
-          preuves = [
-            `Maîtrise opérationnelle environnementale : ${Math.round(scoreRatio * 100)}%`,
-            `Détail : ${resolues} résolue(s), ${enCoursNonEchues} en cours conforme(s), ${sansActionOuRetard} sans plan ou en retard`
-          ];
+          scoreRatio = Math.min(((resolues * 1.0) + (enCoursNonEchues * 0.90)) / total, 1);
         }
+
+        // Fournisseurs environnementaux (procurement, exigé par la clause 8.1)
+        const fournisseursEnv = this.getFournisseurs(site === 'TOUS' ? undefined : site).filter(f => f.typeRisque === 'ENVIRONNEMENT' || f.typeRisque === 'MULTIPLE');
+        const ratioFournisseurs = fournisseursEnv.length > 0 
+          ? fournisseursEnv.filter(f => f.statut === 'APPROUVE' || f.statut === 'APPROUVE_SOUS_CONDITION').length / fournisseursEnv.length 
+          : 0;
+
+        // Changements environnementaux (control of planned/unintended changes, exigé par la clause 8.1)
+        const changesEnv = this.getChangementsSme(site === 'TOUS' ? undefined : site).filter(c => c.typeRisque === 'ENVIRONNEMENT' || c.typeRisque === 'MULTIPLE');
+        const ratioChanges = changesEnv.length > 0 
+          ? changesEnv.filter(c => c.consequencesPotentielles && c.consequencesPotentielles.trim().length > 0).length / changesEnv.length 
+          : 0;
+
+        const ratioFinal = (scoreRatio * 0.5) + (ratioFournisseurs * 0.25) + (ratioChanges * 0.25);
+        scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
+        detail = `Anomalies ENV : ${Math.round(scoreRatio * 100)}%, fournisseurs environnementaux évalués : ${Math.round(ratioFournisseurs * 100)}%, changements environnementaux tracés : ${Math.round(ratioChanges * 100)}%`;
+        preuves = [
+          `Maîtrise opérationnelle environnementale (anomalies) : ${Math.round(scoreRatio * 100)}%`,
+          fournisseursEnv.length > 0 
+            ? `Fournisseurs/procurement environnemental (8.1) : ${fournisseursEnv.filter(f => f.statut === 'APPROUVE' || f.statut === 'APPROUVE_SOUS_CONDITION').length}/${fournisseursEnv.length} approuvés`
+            : "Aucun fournisseur environnemental évalué",
+          changesEnv.length > 0
+            ? `Gestion des changements environnementaux (8.1) : ${changesEnv.filter(c => c.consequencesPotentielles && c.consequencesPotentielles.trim().length > 0).length}/${changesEnv.length} correctement documentés`
+            : "Aucun changement environnemental enregistré"
+        ];
       } else if (clause.id === '14001-8.2') {
+
         // Préparation et réponse aux urgences environnementales (Scénarios miniers spécifiques et exercices/alertes)
         const docs = this.getDocumentsIso().filter(d => {
           const matchSite = isAllSites || d.site === site || d.site === 'TOUS';

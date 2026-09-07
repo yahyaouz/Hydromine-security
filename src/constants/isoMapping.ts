@@ -59,6 +59,30 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     applicableSites: 'ALL'
   },
   {
+    id: '45001-6.1.3',
+    norme: 'ISO_45001',
+    clause: '6.1.3',
+    titre: 'Détermination des exigences légales SST',
+    description: 'Identification et évaluation de la conformité aux obligations légales de santé et sécurité au travail (registre légal)',
+    points: 15,
+    collection: 'laws_data',
+    calcDescription: 'Ratio d\'obligations légales SST identifiées et conformes dans le registre légal',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '45001-6.1.4',
+    norme: 'ISO_45001',
+    clause: '6.1.4',
+    titre: 'Planification des actions',
+    description: 'Traçabilité entre les dangers/risques identifiés (6.1.2) et les plans d\'action réels engagés pour les traiter',
+    points: 15,
+    collection: 'registre_risques',
+    calcDescription: 'Ratio de risques sécurité actifs avec un plan d\'action réellement tracé',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
     id: '45001-6.2',
     norme: 'ISO_45001',
     clause: '6.2',
