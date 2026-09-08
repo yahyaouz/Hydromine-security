@@ -2398,6 +2398,7 @@ class DB {
     const templatesConformes: DocumentTemplate[] = [];
     const templatesManquants: DocumentTemplate[] = [];
 
+    const todayStr = new Date().toISOString().slice(0, 10);
     for (const template of templatesObligatoires) {
       const clauseTemplates = DOCUMENTS_OBLIGATOIRES.filter(t => t.clauseId === template.clauseId);
       const isSingleClauseTemplate = clauseTemplates.length === 1;
@@ -2405,6 +2406,10 @@ class DB {
       const matchDoc = docs.find(d => {
         if (d.statut !== 'EN_VIGUEUR') return false;
         if (d.clauseId !== template.clauseId) return false;
+        // Vérification de maîtrise documentaire (Clause 7.5.3) : un document périmé ne compte plus comme conforme
+        const dateRevision = (d as any).dateProchaineRevision || d.dateProchRevision;
+        if (dateRevision && dateRevision < todayStr) return false;
+
         const siteMatch = d.site === template.site || d.site === 'TOUS' || template.site === 'TOUS' || (site !== 'TOUS' && d.site === site);
         if (!siteMatch) return false;
 
@@ -2435,8 +2440,24 @@ class DB {
     ];
 
     if (templatesManquants.length > 0) {
-      const titresManquants = templatesManquants.map(t => t.titre).join(', ');
-      preuves.push(`${templatesManquants.length} document(s) manquant(s) ou non conforme(s) : ${titresManquants}`);
+      // Identifier les templates pour lesquels un document EN_VIGUEUR existe mais dont la révision est échue
+      const perimes = templatesManquants.filter(template => {
+        return docs.some(d => {
+          const dateRevision = (d as any).dateProchaineRevision || d.dateProchRevision;
+          return d.clauseId === template.clauseId && 
+            d.statut === 'EN_VIGUEUR' && 
+            Boolean(dateRevision && dateRevision < todayStr);
+        });
+      });
+
+      const nonCrees = templatesManquants.filter(t => !perimes.includes(t));
+
+      if (nonCrees.length > 0) {
+        preuves.push(`${nonCrees.length} document(s) manquant(s) (non créés) : ${nonCrees.map(t => t.titre).join(', ')}`);
+      }
+      if (perimes.length > 0) {
+        preuves.push(`${perimes.length} document(s) périmé(s) (date de révision dépassée, clause 7.5.3) : ${perimes.map(t => t.titre).join(', ')}`);
+      }
     }
 
     const obsoletes = docs.filter(d => d.clauseId.startsWith(normePrefix) && (!clauseId || d.clauseId === clauseId) && d.statut === 'OBSOLETE');
@@ -2882,6 +2903,27 @@ class DB {
             `Taux de maîtrise des non-conformités et actions correctives : ${Math.round(scoreRatio * 100)}%`,
             `Détail : ${resolues} résolue(s), ${enCoursNonEchues} planifiée(s) dans les délais, ${sansActionOuRetard} en retard / sans plan`
           ];
+        }
+      } else if (clause.id === '45001-10.3') {
+        const historique = await this.getIsoScoreHistory(site, 'ISO_45001', 6);
+        if (historique.length < 4) {
+          scoreObtenu = 0;
+          detail = "Historique insuffisant (moins de 4 mois de données) pour établir une tendance d'amélioration continue — non-conformité clause 10.3";
+          preuves = [`Seulement ${historique.length} mois d'historique disponible(s), 4 minimum requis pour évaluer une tendance`];
+        } else {
+          const sorted = [...historique].sort((a, b) => a.moisAnnee.localeCompare(b.moisAnnee));
+          const recents3 = sorted.slice(-3);
+          const precedents3 = sorted.slice(-6, -3);
+          const getScorePct = (s: IsoScoreResult) => s.pourcentage ?? (s as any).pourcentageTotal ?? 0;
+          const moyRecente = recents3.reduce((acc, s) => acc + getScorePct(s), 0) / recents3.length;
+          const moyPrecedente = precedents3.length > 0 
+            ? precedents3.reduce((acc, s) => acc + getScorePct(s), 0) / precedents3.length 
+            : moyRecente;
+          const tendancePositive = moyRecente >= moyPrecedente;
+          const ratioTendance = tendancePositive ? 1 : Math.max(0, 1 - ((moyPrecedente - moyRecente) / 100));
+          scoreObtenu = Math.round(ratioTendance * clause.points * 10) / 10;
+          detail = `Tendance ${tendancePositive ? 'positive ou stable' : 'négative'} : score moyen ${Math.round(moyRecente)}% (3 derniers mois) vs ${Math.round(moyPrecedente)}% (3 mois précédents)`;
+          preuves = [`Score ISO 45001 moyen : ${Math.round(moyPrecedente)}% → ${Math.round(moyRecente)}% (${tendancePositive ? '+' : ''}${Math.round(moyRecente - moyPrecedente)} points)`];
         }
       } else if (clause.id === '45001-8.8') {
         // Quasi-accidents & Culture de signalement (Clause 8.8)

@@ -254,6 +254,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     applicableSites: 'ALL'
   },
   {
+    id: '45001-10.3',
+    norme: 'ISO_45001',
+    clause: '10.3',
+    titre: 'Amélioration continue',
+    description: 'Tendance d\'amélioration du système de management SST dans le temps, basée sur l\'évolution du score de conformité global sur plusieurs mois',
+    points: 15,
+    collection: 'iso_scores',
+    calcDescription: 'Comparaison du score ISO 45001 global sur les 3 derniers mois glissants vs les 3 mois précédents',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
     id: '45001-8.8',
     norme: 'ISO_45001',
     clause: '8.8',
