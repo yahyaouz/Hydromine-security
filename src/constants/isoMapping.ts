@@ -487,6 +487,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     objectifMensuel: { parSite: 1, unite: 'audits' }
   },
   {
+    id: '14001-10.1',
+    norme: 'ISO_14001',
+    clause: '10.1',
+    titre: 'Amélioration continue',
+    description: 'Tendance d\'amélioration du système de management environnemental dans le temps (clause fusionnée 10.1/10.3 selon ISO 14001:2026), basée sur l\'évolution du score de conformité global sur plusieurs mois',
+    points: 15,
+    collection: 'iso_scores',
+    calcDescription: 'Comparaison du score ISO 14001 global sur les 3 derniers mois glissants vs les 3 mois précédents',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
     id: '14001-10.2',
     norme: 'ISO_14001',
     clause: '10.2',
@@ -693,6 +705,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     applicableSites: 'ALL'
   },
   {
+    id: '9001-8.6',
+    norme: 'ISO_9001',
+    clause: '8.6',
+    titre: 'Libération des produits et services',
+    description: 'Validation formelle par un responsable, distinct de l\'auditeur, avant clôture d\'un audit/intervention — preuve de conformité et traçabilité de l\'autorité de libération',
+    points: 15,
+    collection: 'audits',
+    calcDescription: 'Ratio d\'audits clôturés avec validation formelle tracée (valideParUid distinct de l\'auditeur)',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
     id: '9001-8.4',
     norme: 'ISO_9001',
     clause: '8.4',
@@ -745,7 +769,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     norme: 'ISO_9001',
     clause: '4.3 (exclusion)',
     titre: 'Exclusions de périmètre justifiées',
-    description: 'Déclaration formelle d\'exclusion des clauses 8.2/8.3/8.6 (non applicables — pas d\'activité de conception/fabrication de produits)',
+    description: 'Déclaration formelle d\'exclusion des clauses 8.2 (détermination des exigences produits) et 8.3 (conception et développement) du périmètre du système de management qualité, Hydromines étant un prestataire de services de sous-traitance minière sans activité de conception ni de fabrication de produits physiques, conformément à la clause 4.3 qui autorise ce type d\'exclusion justifiée.',
     points: 5,
     collection: 'documents_iso',
     calcDescription: 'Document d\'exclusion de périmètre en vigueur',

@@ -160,6 +160,7 @@ export interface Audit {
   typeTravaux?: string;
   portee?: 'SECURITE' | 'QUALITE' | 'ENVIRONNEMENT' | 'MULTIPLE';
   poste?: string;
+  objectifAudit?: string;
   pointages?: AuditPointage[];
   createurUid?: string;
   createurSite?: Site | 'TOUS';
@@ -169,6 +170,9 @@ export interface Audit {
   deleted?: boolean;
   deletedBy?: string;
   deletedAt?: string;
+  valideParUid?: string;
+  valideParNom?: string;
+  dateValidation?: string;
 }
 
 export interface Anomaly {

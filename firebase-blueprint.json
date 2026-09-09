@@ -328,6 +328,28 @@
         "responsable": { "type": "string" }
       },
       "required": ["id", "raisonSociale", "typePrestation", "site", "criticite", "dateEvaluation", "scoreGlobal", "statut", "dateProchaineReevaluation", "responsable"]
+    },
+    "PermisTravail": {
+      "title": "PermisTravail",
+      "description": "ISO 45001:2018 Clause 8.1 Work Permits (PTW) & Operational Controls",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "site": { "type": "string" },
+        "typePermis": { "type": "string", "enum": ["ESPACE_CONFINE", "TRAVAIL_CHAUD", "CONSIGNATION_ELECTRIQUE", "TRAVAIL_HAUTEUR", "EXCAVATION", "TIR_MINAGE"] },
+        "chantier": { "type": "string" },
+        "descriptionTravaux": { "type": "string" },
+        "demandeur": { "type": "string" },
+        "autorisePar": { "type": "string" },
+        "dateEmission": { "type": "string" },
+        "dateExpiration": { "type": "string" },
+        "conditionsVerifiees": { "type": "object" },
+        "planSauvetageLie": { "type": "string" },
+        "statut": { "type": "string", "enum": ["EMIS", "EN_COURS", "CLOTURE", "ANNULE", "EXPIRE"] },
+        "incidentLie": { "type": "string" },
+        "responsable": { "type": "string" }
+      },
+      "required": ["id", "site", "typePermis", "chantier", "descriptionTravaux", "demandeur", "autorisePar", "dateEmission", "dateExpiration", "statut", "responsable"]
     }
   },
   "firestore": {
@@ -356,6 +378,7 @@
     "/objectifs_cibles/{id}": { "schema": "ObjectifCible", "description": "ISO Clause 6.2 Objectives and targets" },
     "/satisfaction_clients/{id}": { "schema": "SatisfactionClient", "description": "ISO Clause 9.1.2 Customer Satisfaction" },
     "/equipements_etalonnage/{id}": { "schema": "EquipementEtalonnage", "description": "ISO Clause 7.1.5 Calibration" },
-    "/fournisseurs/{id}": { "schema": "Fournisseur", "description": "ISO 9001 Clause 8.4 External Providers" }
+    "/fournisseurs/{id}": { "schema": "Fournisseur", "description": "ISO 9001 Clause 8.4 External Providers" },
+    "/permis_travail/{id}": { "schema": "PermisTravail", "description": "ISO 45001 Clause 8.1 Work Permits" }
   }
 }

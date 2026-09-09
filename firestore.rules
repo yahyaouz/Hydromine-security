@@ -13,9 +13,10 @@ service cloud.firestore {
     
     // Bootstrapped fallback checks
     function isBootstrappedAdmin() {
-      return isSignedIn() && 
-             request.auth.token.email != null && 
-             (request.auth.token.email == 'yahyaouzrirou@gmail.com' || request.auth.token.email.matches('(?i)^yahyaouzrirou@gmail\\.com$'));
+      return isSignedIn() && (
+        (request.auth.token.email != null && (request.auth.token.email == 'yahyaouzrirou@gmail.com' || request.auth.token.email.matches('(?i)^yahyaouzrirou@gmail\\.com$'))) ||
+        request.auth.uid == 'y5I5meZ1KghtwSkuWCQbrVYRcrH2'
+      );
     }
     
     // Role definitions
@@ -40,7 +41,7 @@ service cloud.firestore {
     
     // Site filter
     function canAccessSite(site) {
-      return site == 'TOUS' || site == null || site == '' || hasTousSiteAccess() || hasMatchingSiteAccess(site);
+      return isBootstrappedAdmin() || site == 'TOUS' || site == null || site == '' || hasTousSiteAccess() || hasMatchingSiteAccess(site);
     }
 
     // Default Deny (Global Safety Net)
@@ -297,8 +298,10 @@ service cloud.firestore {
     }
 
     match /permis_travail/{id} {
-      allow get: if canAccessSite(existing().site);
-      allow list: if isHseAgent() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow get: if isHseAgent() && (
+        !('site' in resource.data) || resource.data.site == null || resource.data.site == '' || canAccessSite(resource.data.site)
+      );
+      allow list: if isHseAgent() && (hasTousSiteAccess() || !('site' in resource.data) || resource.data.site == null || hasMatchingSiteAccess(resource.data.site));
       allow create, update: if canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }

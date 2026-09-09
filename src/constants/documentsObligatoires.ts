@@ -565,7 +565,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     delaiRevisionMois: 24
   },
   {
-    titre: 'Déclaration d\'Exclusion de Périmètre ISO 9001 (Clauses 8.2/8.3/8.6)',
+    titre: 'Déclaration d\'Exclusion de Périmètre ISO 9001 (Clauses 8.2/8.3)',
     categorie: 'AUTRE',
     normeLabel: 'ISO 9001:2015 — Clause 4.3',
     clauseId: '9001-4.3-exclusion',
@@ -573,7 +573,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     version: 'v1.0',
     dateProchRevision: '',
     responsable: 'Direction Générale',
-    description: 'Document justifiant l\'exclusion des clauses 8.2 (détermination des exigences produits), 8.3 (conception et développement) et 8.6 (libération des produits/services) du périmètre du système de management qualité, Hydromines étant un prestataire de services de sous-traitance minière sans activité de conception ni de fabrication de produits physiques, conformément à la clause 4.3 qui autorise ce type d\'exclusion justifiée.',
+    description: 'Déclaration formelle d\'exclusion des clauses 8.2 (détermination des exigences produits) et 8.3 (conception et développement) du périmètre du système de management qualité, Hydromines étant un prestataire de services de sous-traitance minière sans activité de conception ni de fabrication de produits physiques, conformément à la clause 4.3 qui autorise ce type d\'exclusion justifiée.',
     obligatoire: true,
     delaiRevisionMois: 36
   }

@@ -12,7 +12,7 @@ import {
   MessageSquare, Square, Play, Pause, Circle, RotateCcw, Cpu, XCircle, Bell, TriangleAlert,
   Moon, Sun, Trophy, Sliders, PanelLeftOpen, PanelLeftClose, LogOut, Send, Eye, Megaphone,
   Info, Mail, Monitor, Smartphone, Wifi, WifiOff, RefreshCw, FolderOpen, Paperclip, ChevronUp,
-  Upload, X, Target, Check, Layers
+  Upload, X, Target, Check, Layers, CheckCheck
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -155,6 +155,38 @@ export function AuditModule({
       return () => clearTimeout(t);
     }
   }, [notification.show]);
+
+  const isAuthorizedValidator = ['ADMIN_HSE', 'DIRECTEUR', 'CHEF_SITE', 'SUPERVISEUR'].includes(user?.role) || (user as any)?.role === 'SUPER_ADMIN';
+
+  const handleValiderAudit = async (a: Audit) => {
+    const currentUser = db.getCurrentUser() || user;
+    const uid = (currentUser as any)?.uid || currentUser?.id || (user as any)?.uid || user?.id || "admin-valideur";
+    const nom = currentUser?.name || user?.name || "Responsable HSE";
+    const date = new Date().toISOString().slice(0, 10);
+
+    try {
+      await db.updateAudit(a.id, {
+        valideParUid: uid,
+        valideParNom: nom,
+        dateValidation: date
+      });
+      setAudits(db.getAudits());
+      setNotification({
+        show: true,
+        message: "Audit validé et clôturé (ISO 9001 §8.6)",
+        description: `L'audit du chantier "${a.chantier || 'N/A'}" a été validé formellement par ${nom}.`,
+        type: "success"
+      });
+    } catch (err) {
+      console.error("Erreur validation audit:", err);
+      setNotification({
+        show: true,
+        message: "Erreur lors de la validation",
+        description: "Impossible d'enregistrer la validation de l'audit.",
+        type: "error"
+      });
+    }
+  };
 
   const executeDeleteAudit = async (a: Audit) => {
     const userRole = user.role;
@@ -603,6 +635,12 @@ export function AuditModule({
                             ? "Multi-domaines"
                             : "SST / Sécurité"}
                     </span>
+                    {a.valideParNom && (
+                      <span className="text-[8px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300 px-2.5 py-1 rounded-full uppercase tracking-widest ml-1 inline-flex items-center gap-1">
+                        <CheckCheck className="w-3 h-3 text-emerald-700" />
+                        Validé par {a.valideParNom}
+                      </span>
+                    )}
                     <h4 className="text-sm font-black text-gray-900 pt-3 tracking-tight">
                       SMI Visite - Chantier {a.chantier || "N/A"}
                     </h4>
@@ -732,6 +770,23 @@ export function AuditModule({
                           {a.deleteRequested ? "En attente" : "Supprimer"}
                         </button>
                       </div>
+
+                      {/* Validation formelle & Clôture (ISO 9001:2015 Clause 8.6) */}
+                      {!a.valideParUid && isAuthorizedValidator ? (
+                        <div className="pt-1 font-sans">
+                          <button
+                            onClick={() => handleValiderAudit(a)}
+                            className="w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-2xl text-[9px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 shadow-xs"
+                          >
+                            <CheckCheck className="w-3.5 h-3.5" /> Valider et clôturer (ISO 9001 §8.6)
+                          </button>
+                        </div>
+                      ) : a.valideParNom ? (
+                        <div className="pt-1 font-sans flex items-center justify-center gap-1.5 py-2 px-3 bg-emerald-50 border border-emerald-200 rounded-2xl text-[9px] font-black uppercase tracking-wider text-emerald-800">
+                          <CheckCheck className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>Validé par {a.valideParNom} {a.dateValidation ? `le ${new Date(a.dateValidation).toLocaleDateString('fr-FR')}` : ''}</span>
+                        </div>
+                      ) : null}
                     </>
                   )}
                 </div>
@@ -1752,6 +1807,9 @@ export function AuditForm({
       ? auditToEdit.objetVisite || ""
       : "Contrôle des terrains et sensibilisations",
   );
+  const [objectifAudit, setObjectifAudit] = useState<string>(
+    auditToEdit?.objectifAudit || "",
+  );
   const [travaux, setTravaux] = useState<string>(
     auditToEdit
       ? auditToEdit.typeTravaux || ""
@@ -1984,6 +2042,7 @@ export function AuditForm({
         chantier,
         personnesRencontrees: personnes,
         objetVisite: objet,
+        objectifAudit: objectifAudit.trim(),
         typeTravaux: travaux,
         date,
         auditeur,
@@ -2003,6 +2062,7 @@ export function AuditForm({
         chantier,
         personnesRencontrees: personnes,
         objetVisite: objet,
+        objectifAudit: objectifAudit.trim(),
         typeTravaux: travaux,
         date,
         auditeur,
@@ -2199,6 +2259,20 @@ export function AuditForm({
             className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-medium text-slate-800"
             value={objet}
             onChange={(e) => setObjet(e.target.value)}
+          />
+        </div>
+
+        <div className="space-y-1 md:col-span-2">
+          <label className="text-[9px] font-black text-gray-400 uppercase ml-1 flex items-center justify-between">
+            <span>Objectif de l'audit (distinct de la portée — Clause 9.2.2)</span>
+            <span className="text-[8px] text-emerald-600 lowercase font-bold">Exigence ISO 14001:2026 / 45001 / 9001</span>
+          </label>
+          <input
+            type="text"
+            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-medium text-slate-800 placeholder:text-gray-400"
+            placeholder="Ex: Vérifier la conformité des contrôles opérationnels à la clause 8.1 — pas juste 'auditer le secteur X'"
+            value={objectifAudit}
+            onChange={(e) => setObjectifAudit(e.target.value)}
           />
         </div>
 

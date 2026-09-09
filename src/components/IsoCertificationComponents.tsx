@@ -107,6 +107,7 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
   }[]>([]);
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [histoNbMois, setHistoNbMois] = useState<3 | 6 | 12>(6);
   const [histoSite, setHistoSite] = useState<Site | 'TOUS'>('TOUS');
 
@@ -424,6 +425,7 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
     let isMounted = true;
     async function loadIsoData() {
       setLoading(true);
+      setLoadError(null);
       try {
         const sites: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 
@@ -447,8 +449,11 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
         });
 
         setScoresSites(sitesMap);
-      } catch (err) {
+      } catch (err: any) {
         console.error("Erreur lors du calcul des scores ISO:", err);
+        if (isMounted) {
+          setLoadError(err?.message || "Erreur de calcul des scores ISO");
+        }
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -1183,7 +1188,28 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
                 </div>
               </div>
             </>
-          ) : null}
+          ) : (
+            <div className={`p-8 rounded-[2.5rem] border text-center space-y-4 my-6 ${
+              teslaMode ? "bg-slate-800/40 border-slate-700/50 text-slate-300" : "bg-white border-gray-100 shadow-sm text-slate-700"
+            }`}>
+              <AlertTriangle className="w-12 h-12 text-amber-500 mx-auto" />
+              <div className="space-y-1">
+                <p className="font-black text-sm uppercase tracking-wider">
+                  {loadError ? "Erreur lors du calcul des scores ISO" : "Données non disponibles"}
+                </p>
+                <p className={`text-xs ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>
+                  {loadError || "Cliquez sur le bouton ci-dessous pour actualiser le calcul pour ce mois."}
+                </p>
+              </div>
+              <button
+                onClick={() => setSelectedMois(`${selectedMois}`)}
+                className="px-6 py-3 bg-gradient-to-r from-[#B8960C] via-[#D4AF37] to-amber-500 hover:from-[#D4AF37] hover:to-amber-400 text-slate-950 font-black rounded-2xl text-xs uppercase tracking-widest shadow-xl transition-all cursor-pointer inline-flex items-center gap-2"
+              >
+                <RefreshCw className="w-4 h-4" />
+                <span>Actualiser les scores ISO</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
 
