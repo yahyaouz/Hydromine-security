@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef, cloneElement, useCallback } from "react";
+import React, { useState, useEffect, useRef, cloneElement, useCallback, lazy, Suspense } from "react";
 import {
   Shield,
   Home,
@@ -225,7 +225,9 @@ import { ScoreSecuriteModule } from "./components/ScoreSecuriteModule";
 import { WorkforceModule } from "./components/WorkforceModule";
 import { DashboardView, StatCard, EmergencyBanner } from "./components/DashboardComponents";
 import { VGPModule, VGPForm, CircularGauge } from "./components/VGPComponents";
-import { CertificationIsoModule, DocumentFormModal, DocumentsModule, RevueDirectionSection, DirectionDashboard } from "./components/IsoCertificationComponents";
+const CertificationIsoModule = lazy(() => import("./components/IsoCertificationComponents").then(m => ({ default: m.CertificationIsoModule })));
+const DocumentsModule = lazy(() => import("./components/DocumentsModule").then(m => ({ default: m.DocumentsModule })));
+const DirectionDashboard = lazy(() => import("./components/DirectionDashboard").then(m => ({ default: m.DirectionDashboard })));
 import { RegistreRisquesModule, ObjectifsCiblesModule, ChangementsSmeModule, FournisseursModule } from "./components/RisquesObjectifsComponents";
 import { CartographieProcessusModule } from "./components/CartographieProcessusComponents";
 import { PermisTravailModule } from "./components/PermisTravailComponents";
@@ -1769,15 +1771,42 @@ export default function App() {
             )}
             {activeTab === "laws" && <LawModule />}
             {activeTab === "safety-culture" && <SafetyCultureModule />}
-            {activeTab === "iso" && <CertificationIsoModule onNavigate={(tab) => setActiveTab(tab)} teslaMode={teslaMode} />}
+            {activeTab === "iso" && (
+              <Suspense fallback={
+                <div className="flex flex-col items-center justify-center py-24 space-y-3">
+                  <div className="w-10 h-10 border-3 border-[#D4AF37] border-t-transparent rounded-full animate-spin" />
+                  <span className="text-xs font-black uppercase tracking-widest text-[#D4AF37]">Chargement du Module Certification ISO...</span>
+                </div>
+              }>
+                <CertificationIsoModule onNavigate={(tab) => setActiveTab(tab)} teslaMode={teslaMode} />
+              </Suspense>
+            )}
             {activeTab === "cartographie" && isHseAgent && <CartographieProcessusModule onNavigate={(tab) => setActiveTab(tab)} teslaMode={teslaMode} />}
-            {activeTab === "documents" && <DocumentsModule />}
+            {activeTab === "documents" && (
+              <Suspense fallback={
+                <div className="flex flex-col items-center justify-center py-24 space-y-3">
+                  <div className="w-10 h-10 border-3 border-[#D4AF37] border-t-transparent rounded-full animate-spin" />
+                  <span className="text-xs font-black uppercase tracking-widest text-[#D4AF37]">Chargement de la GED ISO...</span>
+                </div>
+              }>
+                <DocumentsModule />
+              </Suspense>
+            )}
             {activeTab === "risks" && <RegistreRisquesModule />}
             {activeTab === "objectifs" && <ObjectifsCiblesModule />}
             {activeTab === "changements" && <ChangementsSmeModule />}
             {activeTab === "fournisseurs" && <FournisseursModule />}
             {activeTab === "permis-travail" && <PermisTravailModule teslaMode={teslaMode} />}
-            {activeTab === "direction" && isDirectionAllowed && <DirectionDashboard user={user} />}
+            {activeTab === "direction" && isDirectionAllowed && (
+              <Suspense fallback={
+                <div className="flex flex-col items-center justify-center py-24 space-y-3">
+                  <div className="w-10 h-10 border-3 border-[#D4AF37] border-t-transparent rounded-full animate-spin" />
+                  <span className="text-xs font-black uppercase tracking-widest text-[#D4AF37]">Chargement du Tableau Direction...</span>
+                </div>
+              }>
+                <DirectionDashboard user={user} />
+              </Suspense>
+            )}
 
 
           </AnimatePresence>

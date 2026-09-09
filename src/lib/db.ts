@@ -46,6 +46,8 @@ function handleFirestoreError(error: unknown, operationType: OperationType, path
 class DB {
   private prefix = 'excellence_v1_';
   private listeners: (() => void)[] = [];
+  private memoryCache = new Map<string, any[]>();
+  private isoScoreCalcCache = new Map<string, { iso45001: IsoScoreResult; iso14001: IsoScoreResult; iso9001: IsoScoreResult }>();
 
   constructor() {
     this.initMocks();
@@ -817,22 +819,265 @@ class DB {
       this.save('changements_sme', initialChangements);
       initialChangements.forEach(c => this.pushToFirebase('changements_sme', c));
     }
+
+    if (!localStorage.getItem(this.prefix + 'equipements_etalonnage')) {
+      const initialEquipements: EquipementCritiqueEtalonnage[] = [
+        { id: 'eq-1', nom: 'Détecteur 4-Gaz Portatif MSA ALTAIR 4XR (CO/NO2/O2/H2S)', type: 'DETECTEUR_4GAZ', site: 'SMI', dateDernierEtalonnage: '2026-05-12', dateProchainEtalonnage: '2026-11-12', conforme: true },
+        { id: 'eq-2', nom: 'Anémomètre à hélice Schiltknecht MiniAir20 (Aérage fond)', type: 'ANEMOMETRE', site: 'SMI', dateDernierEtalonnage: '2026-04-10', dateProchainEtalonnage: '2026-10-10', conforme: true },
+        { id: 'eq-3', nom: 'Détecteur 4-Gaz Portatif Dräger X-am 5000', type: 'DETECTEUR_4GAZ', site: 'OUMEJRANE', dateDernierEtalonnage: '2026-05-02', dateProchainEtalonnage: '2026-11-02', conforme: true },
+        { id: 'eq-4', nom: 'Pont-Bascule Expéditions Minerai 60T Precia Molen', type: 'BALANCE_PESAGE', site: 'SMI', dateDernierEtalonnage: '2026-03-15', dateProchainEtalonnage: '2026-09-15', conforme: true },
+        { id: 'eq-5', nom: 'Sonomètre Intégrateur Cirrus Optimus Red (Bruit galeries/ateliers)', type: 'SONOMÈTRE', site: 'BOU-AZZER', dateDernierEtalonnage: '2026-04-20', dateProchainEtalonnage: '2026-10-20', conforme: true }
+      ];
+      this.save('equipements_etalonnage', initialEquipements);
+      initialEquipements.forEach(e => this.pushToFirebase('equipements_etalonnage', e));
+    }
+
+    if (!localStorage.getItem(this.prefix + 'permis_travail')) {
+      const initialPermis: PermisTravail[] = [
+        {
+          id: 'ptw-1',
+          site: 'SMI',
+          typePermis: 'TIR_MINAGE',
+          chantier: '1328 AC - Front d\'avancement',
+          descriptionTravaux: 'Tir d\'abattage volée 4m avec détonateurs nonel et Anfomil - Boutefeu Yahya O.',
+          demandeur: 'Chef de poste SMI',
+          autorisePar: 'Directeur HSE Ouzrirou Yahya',
+          dateEmission: '2026-06-01T07:30:00Z',
+          dateExpiration: '2026-06-01T15:00:00Z',
+          conditionsVerifiees: { atmosphereTestee: true, isolationEnergieVerifiee: true, surveillanceIncendie: true, protectionChute: true },
+          statut: 'CLOTURE',
+          responsable: 'Yahya O.',
+          createdAt: new Date().toISOString(),
+          synced: true
+        },
+        {
+          id: 'ptw-2',
+          site: 'SMI',
+          typePermis: 'ESPACE_CONFINE',
+          chantier: 'Recette Puit I - Cheminée d\'exhaure',
+          descriptionTravaux: 'Inspection et détartrage tuyauteries de pompage sous contrôle d\'atmosphère permanent',
+          demandeur: 'Équipe Entretien Mécanique',
+          autorisePar: 'Responsable SMI',
+          dateEmission: '2026-06-03T08:00:00Z',
+          dateExpiration: '2026-06-03T16:00:00Z',
+          conditionsVerifiees: { atmosphereTestee: true, isolationEnergieVerifiee: true, surveillanceIncendie: false, protectionChute: true },
+          statut: 'CLOTURE',
+          responsable: 'Karim S.',
+          createdAt: new Date().toISOString(),
+          synced: true
+        },
+        {
+          id: 'ptw-3',
+          site: 'OUMEJRANE',
+          typePermis: 'TRAVAIL_CHAUD',
+          chantier: 'Rampe Sud - Trémie 200',
+          descriptionTravaux: 'Soudure et rechargement résistant à l\'abrasion sur blindage de trémie',
+          demandeur: 'Atelier Chaudronnerie Fond',
+          autorisePar: 'Chef Secteur Oumejrane',
+          dateEmission: '2026-06-04T09:00:00Z',
+          dateExpiration: '2026-06-04T17:00:00Z',
+          conditionsVerifiees: { atmosphereTestee: true, isolationEnergieVerifiee: true, surveillanceIncendie: true, protectionChute: false },
+          statut: 'CLOTURE',
+          responsable: 'Ahmed E.',
+          createdAt: new Date().toISOString(),
+          synced: true
+        },
+        {
+          id: 'ptw-4',
+          site: 'KOUDIA',
+          typePermis: 'CONSIGNATION_ELECTRIQUE',
+          chantier: 'Niveau 300 - Sous-station électrique',
+          descriptionTravaux: 'Remplacement disjoncteur cellule MT 5.5kV et vérification mise à la terre',
+          demandeur: 'Électricien Principal',
+          autorisePar: 'Directeur Technique Koudia',
+          dateEmission: '2026-06-05T08:30:00Z',
+          dateExpiration: '2026-06-05T14:30:00Z',
+          conditionsVerifiees: { atmosphereTestee: false, isolationEnergieVerifiee: true, surveillanceIncendie: true, protectionChute: false },
+          statut: 'CLOTURE',
+          responsable: 'Sara B.',
+          createdAt: new Date().toISOString(),
+          synced: true
+        },
+        {
+          id: 'ptw-5',
+          site: 'SMI',
+          typePermis: 'TRAVAIL_HAUTEUR',
+          chantier: 'Imiter Est - Cheminée d\'aérage secondaire',
+          descriptionTravaux: 'Pose filet de protection et purge des parois verticales sur nacelle certifiée',
+          demandeur: 'Équipe Soutènement',
+          autorisePar: 'Expert HSE Yahya O.',
+          dateEmission: '2026-06-06T08:00:00Z',
+          dateExpiration: '2026-06-06T18:00:00Z',
+          conditionsVerifiees: { atmosphereTestee: true, isolationEnergieVerifiee: false, surveillanceIncendie: false, protectionChute: true },
+          statut: 'EN_COURS',
+          responsable: 'Yahya O.',
+          createdAt: new Date().toISOString(),
+          synced: true
+        }
+      ];
+      this.save('permis_travail', initialPermis);
+      initialPermis.forEach(p => this.pushToFirebase('permis_travail', p));
+    }
+
+    if (!localStorage.getItem(this.prefix + 'fournisseurs')) {
+      const initialFournisseurs: Fournisseur[] = [
+        {
+          id: 'f-1',
+          raisonSociale: 'ATLAS FORAGE & DRILLING SARL',
+          site: 'SMI',
+          typePrestation: 'SOUS_TRAITANCE_TRAVAUX',
+          typeRisque: 'SECURITE',
+          criticite: 'CRITIQUE',
+          scoreGlobal: 92,
+          statut: 'APPROUVE',
+          criteresEvaluation: { delaiLivraison: 5, qualitePrestation: 5, conformiteSecurite: 4, prixCompetitivite: 4 },
+          dateEvaluation: '2026-05-20',
+          dateProchaineReevaluation: '2026-11-20',
+          responsable: 'Yahya O.',
+          createdAt: new Date().toISOString(),
+          synced: true
+        },
+        {
+          id: 'f-2',
+          raisonSociale: 'MAGHREB EXPLOSIFS & MINAGE (CADEX)',
+          site: 'TOUS',
+          typePrestation: 'FOURNITURE_MATERIEL',
+          typeRisque: 'MULTIPLE',
+          criticite: 'CRITIQUE',
+          scoreGlobal: 96,
+          statut: 'APPROUVE',
+          criteresEvaluation: { delaiLivraison: 5, qualitePrestation: 5, conformiteSecurite: 5, prixCompetitivite: 4 },
+          dateEvaluation: '2026-05-25',
+          dateProchaineReevaluation: '2026-11-25',
+          responsable: 'Yahya O.',
+          createdAt: new Date().toISOString(),
+          synced: true
+        },
+        {
+          id: 'f-3',
+          raisonSociale: 'TRANS-MINES SUD TRANSPORT',
+          site: 'OUMEJRANE',
+          typePrestation: 'TRANSPORT',
+          typeRisque: 'SECURITE',
+          criticite: 'MOYENNE',
+          scoreGlobal: 78,
+          statut: 'APPROUVE_SOUS_CONDITION',
+          criteresEvaluation: { delaiLivraison: 4, qualitePrestation: 4, conformiteSecurite: 3, prixCompetitivite: 5 },
+          dateEvaluation: '2026-05-18',
+          dateProchaineReevaluation: '2026-08-18',
+          responsable: 'Ahmed E.',
+          createdAt: new Date().toISOString(),
+          synced: true
+        },
+        {
+          id: 'f-4',
+          raisonSociale: 'ECO-DEPUR HYDRO MAROC',
+          site: 'SMI',
+          typePrestation: 'SERVICE_EXTERNE',
+          typeRisque: 'ENVIRONNEMENT',
+          criticite: 'MOYENNE',
+          scoreGlobal: 89,
+          statut: 'APPROUVE',
+          criteresEvaluation: { delaiLivraison: 4, qualitePrestation: 5, conformiteSecurite: 4, prixCompetitivite: 4 },
+          dateEvaluation: '2026-05-10',
+          dateProchaineReevaluation: '2026-11-10',
+          responsable: 'Sara B.',
+          createdAt: new Date().toISOString(),
+          synced: true
+        }
+      ];
+      this.save('fournisseurs', initialFournisseurs);
+      initialFournisseurs.forEach(f => this.pushToFirebase('fournisseurs', f));
+    }
+
+    if (!localStorage.getItem(this.prefix + 'satisfaction_clients')) {
+      const initialSatisfaction: SatisfactionClientDonneurOrdre[] = [
+        {
+          id: 'sat-1',
+          client: 'GROUPE MANAGEM (Direction des Métaux)',
+          site: 'SMI',
+          periode: '2026-06',
+          tauxSatisfaction: 95,
+          nbReclamations: 0,
+          tauxConformiteLots: 99,
+          commentaires: 'Excellente régularité métallurgique et conformité stricte du cahier des charges argent (teneur certifiée).'
+        },
+        {
+          id: 'sat-2',
+          client: 'OCP NUTRIPHOS (Direction Achats Matières Premières)',
+          site: 'KOUDIA',
+          periode: '2026-06',
+          tauxSatisfaction: 90,
+          nbReclamations: 1,
+          tauxConformiteLots: 94,
+          commentaires: 'Lot 26-04 livré avec légère déviation d\'humidité résiduelle, action corrective mise en place immédiatement.'
+        },
+        {
+          id: 'sat-3',
+          client: 'COMPTOIR INTERNATIONAL DES CONCENTRÉS DE CUIVRE',
+          site: 'OUMEJRANE',
+          periode: '2026-06',
+          tauxSatisfaction: 93,
+          nbReclamations: 0,
+          tauxConformiteLots: 97,
+          commentaires: 'Conformité analytique totale certifiée par laboratoire accrédité ISO 17025.'
+        }
+      ];
+      this.save('satisfaction_clients', initialSatisfaction);
+      initialSatisfaction.forEach(s => this.pushToFirebase('satisfaction_clients', s));
+    }
+
+    if (!localStorage.getItem(this.prefix + 'env_monitoring')) {
+      const initialEnv: EnvMonitoring[] = [
+        { id: 'env-1', site: 'SMI', date: '2026-06-05', consommationEau: 1420, consommationGasoil: 3850, poussieres: 2.1, dechetsProduits: 650, conforme: true, synced: true },
+        { id: 'env-2', site: 'SMI', date: '2026-06-15', consommationEau: 1380, consommationGasoil: 3910, poussieres: 1.8, dechetsProduits: 580, conforme: true, synced: true },
+        { id: 'env-3', site: 'OUMEJRANE', date: '2026-06-08', consommationEau: 950, consommationGasoil: 2740, poussieres: 2.4, dechetsProduits: 420, conforme: true, synced: true },
+        { id: 'env-4', site: 'KOUDIA', date: '2026-06-10', consommationEau: 780, consommationGasoil: 2100, poussieres: 1.9, dechetsProduits: 310, conforme: true, synced: true },
+        { id: 'env-5', site: 'OUANSIMI', date: '2026-06-12', consommationEau: 640, consommationGasoil: 1850, poussieres: 2.0, dechetsProduits: 280, conforme: true, synced: true },
+        { id: 'env-6', site: 'BOU-AZZER', date: '2026-06-14', consommationEau: 1100, consommationGasoil: 2950, poussieres: 1.7, dechetsProduits: 490, conforme: true, synced: true }
+      ];
+      this.save('env_monitoring', initialEnv);
+      initialEnv.forEach(e => this.pushToFirebase('env_monitoring', e));
+    }
   }
 
   public save<T>(key: string, data: T[]) {
-    localStorage.setItem(this.prefix + key, JSON.stringify(data));
+    this.memoryCache.set(key, data);
+    this.isoScoreCalcCache.clear();
+    try {
+      localStorage.setItem(this.prefix + key, JSON.stringify(data));
+    } catch (e) {
+      console.warn(`[DB] Error writing to localStorage key ${key}:`, e);
+    }
     this.notify();
   }
 
   private get<T>(key: string): T[] {
+    if (this.memoryCache.has(key)) {
+      return this.memoryCache.get(key) as T[];
+    }
     const data = localStorage.getItem(this.prefix + key);
-    if (!data) return [];
+    if (!data) {
+      this.memoryCache.set(key, []);
+      return [];
+    }
     try {
       const parsed = JSON.parse(data);
-      return Array.isArray(parsed) ? parsed : [];
+      const result = Array.isArray(parsed) ? parsed : [];
+      this.memoryCache.set(key, result);
+      return result;
     } catch (e) {
       console.warn(`[DB] Error parsing localStorage key ${key}:`, e);
+      this.memoryCache.set(key, []);
       return [];
+    }
+  }
+
+  public clearMemoryCache(key?: string) {
+    if (key) {
+      this.memoryCache.delete(key);
+    } else {
+      this.memoryCache.clear();
     }
   }
 
@@ -4330,18 +4575,25 @@ class DB {
     };
   }
 
-  async calculateAllIsoScores(site: Site | 'TOUS', mois: string): Promise<{
+  async calculateAllIsoScores(site: Site | 'TOUS', mois: string, forceFresh: boolean = false): Promise<{
     iso45001: IsoScoreResult;
     iso14001: IsoScoreResult;
     iso9001: IsoScoreResult;
   }> {
+    const cacheKey = `${site}_${mois}`;
+    if (!forceFresh && this.isoScoreCalcCache.has(cacheKey)) {
+      return this.isoScoreCalcCache.get(cacheKey)!;
+    }
+
     const [iso45001, iso14001, iso9001] = await Promise.all([
       this.calculateISO45001Score(site, mois),
       this.calculateISO14001Score(site, mois),
       this.calculateISO9001Score(site, mois)
     ]);
 
-    return { iso45001, iso14001, iso9001 };
+    const result = { iso45001, iso14001, iso9001 };
+    this.isoScoreCalcCache.set(cacheKey, result);
+    return result;
   }
 
   async saveIsoScores(scores: IsoScoreResult[]): Promise<void> {

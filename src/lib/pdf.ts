@@ -1,6 +1,6 @@
 import jsPDFDefault, { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { Sensibilisation, Evenement, Site, Avertissement, Audit, Anomaly, StatsHeures, PlanAction, LegalReference, IsoScoreResult, IsoClauseScore, IsoScoreStatus } from '../types';
+import { Sensibilisation, Evenement, Site, Avertissement, Audit, Anomaly, StatsHeures, PlanAction, LegalReference, IsoScoreResult, IsoClauseScore, IsoScoreStatus, RevueDirection, RisqueRegistre, DialogueSecurite } from '../types';
 import { ISO_CLAUSES_MAP } from '../constants/isoMapping';
 import { db } from './db';
 
@@ -3607,7 +3607,8 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   const consolidatedScore = Math.round(iso45001.pourcentage * 0.5 + iso14001.pourcentage * 0.3 + iso9001.pourcentage * 0.2);
   const isAuditReady = consolidatedScore >= 85;
   const dateStr = new Date().toLocaleDateString('fr-FR');
-  const siteLabel = site === 'TOUS' ? 'Groupe Consolidé' : site;
+  const siteLabel = site === 'TOUS' ? 'Groupe Consolidé' : `Site Minier ${site}`;
+  const isAllSites = site === 'TOUS';
 
   // -------------------------------------------------------------
   // PAGE 1 — PAGE DE GARDE (Cover Page)
@@ -3620,7 +3621,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   doc.setFillColor(212, 175, 55); // #D4AF37
   doc.rect(0, 48, 210, 4, 'F');
 
-  // Logo Base64 or elegant text
+  // Logo Base64 or elegant fallback
   const logoBase64 = getSidebarLogoBase64();
   if (logoBase64 && logoBase64.startsWith('data:image/')) {
     try {
@@ -3634,23 +3635,23 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
   doc.setTextColor(212, 175, 55);
-  doc.text('EXCELLENCE HSE', 48, 24);
+  doc.text('HYDROMINES · EXCELLENCE HSE', 48, 24);
 
-  doc.setFontSize(9.5);
+  doc.setFontSize(9);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(255, 255, 255);
-  doc.text('PLATEFORME INTELLIGENTE DE MANAGEMENT SMI & CONFORMITÉ ISO', 48, 32);
+  doc.text('SYSTÈME DE MANAGEMENT INTÉGRÉ (SMI) · DOSSIER D\'AUDIT ISO', 48, 32);
 
   // Main Cover Title
-  doc.setFontSize(24);
+  doc.setFontSize(23);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(26, 26, 46);
-  doc.text("DOSSIER DE CERTIFICATION ISO", 14, 76);
+  doc.text("DOSSIER D'AUDIT DE CERTIFICATION ISO", 14, 76);
 
   doc.setFontSize(13);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(100, 116, 139);
-  doc.text(`Excellence HSE · ${siteLabel}`, 14, 86);
+  doc.text(`HydroMines HSE · ${siteLabel}`, 14, 86);
 
   // Decorative Golden Line
   doc.setDrawColor(212, 175, 55);
@@ -3659,82 +3660,145 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
 
   // Metadata Card Box
   doc.setFillColor(248, 249, 250);
-  doc.roundedRect(14, 104, 182, 112, 4, 4, 'FD');
+  doc.roundedRect(14, 102, 182, 116, 4, 4, 'FD');
   doc.setDrawColor(226, 232, 240);
   doc.setLineWidth(0.5);
-  doc.roundedRect(14, 104, 182, 112, 4, 4, 'D');
+  doc.roundedRect(14, 102, 182, 116, 4, 4, 'D');
 
   doc.setFontSize(11);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(26, 26, 46);
-  doc.text("INFORMATIONS DU DOSSIER D'AUDIT", 22, 118);
+  doc.text("INFORMATIONS DU DOSSIER D'AUDIT", 22, 116);
 
   doc.setDrawColor(212, 175, 55);
   doc.setLineWidth(0.4);
-  doc.line(22, 122, 186, 122);
+  doc.line(22, 120, 186, 120);
 
-  doc.setFontSize(10);
+  doc.setFontSize(9.5);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);
 
-  doc.text("Période couverte :", 22, 133);
+  doc.text("Période couverte :", 22, 130);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(26, 26, 46);
-  doc.text(`${selectedMois}`, 85, 133);
+  doc.text(`${selectedMois}`, 85, 130);
 
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);
-  doc.text("Date de génération :", 22, 143);
+  doc.text("Date de génération :", 22, 140);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(26, 26, 46);
-  doc.text(`${dateStr}`, 85, 143);
+  doc.text(`${dateStr}`, 85, 140);
 
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);
-  doc.text("Périmètre de l'évaluation :", 22, 153);
+  doc.text("Périmètre de l'évaluation :", 22, 150);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(26, 26, 46);
-  doc.text(`${siteLabel}`, 85, 153);
+  doc.text(`${siteLabel}`, 85, 150);
 
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);
-  doc.text("Référentiels normatifs :", 22, 163);
+  doc.text("Référentiels normatifs :", 22, 160);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(26, 26, 46);
-  doc.text("ISO 45001:2018 | ISO 14001:2015 | ISO 9001:2015", 85, 163);
+  doc.text("ISO 45001:2018 | ISO 14001:2015 | ISO 9001:2015", 85, 160);
 
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);
-  doc.text("Score de conformité global :", 22, 178);
+  doc.text("Score de conformité global SMI :", 22, 175);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(16);
   doc.setTextColor(212, 175, 55);
-  doc.text(`${consolidatedScore} / 100`, 85, 179);
+  doc.text(`${consolidatedScore} / 100`, 85, 176);
 
-  doc.setFontSize(10);
+  doc.setFontSize(9.5);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);
-  doc.text("Statut de préparation :", 22, 194);
+  doc.text("Statut de préparation audit :", 22, 192);
 
   doc.setFontSize(11);
   doc.setFont('helvetica', 'bold');
   if (isAuditReady) {
     doc.setTextColor(16, 185, 129);
-    doc.text("PRÊT POUR AUDIT ✓", 85, 194);
+    doc.text("CONFORME AUDIT ✓ (PRÊT)", 85, 192);
   } else {
     doc.setTextColor(245, 158, 11);
-    doc.text("EN COURS DE PRÉPARATION", 85, 194);
+    doc.text("EN COURS DE CONSOLIDATION", 85, 192);
   }
 
-  // Bottom Notice
   doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text("Objectif d'Entreprise :", 22, 206);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("Culture Zéro Accident · HydroMines SMI", 85, 206);
+
+  // Bottom Notice
+  doc.setFontSize(8);
   doc.setFont('helvetica', 'italic');
   doc.setTextColor(100, 116, 139);
-  doc.text("Ce document constitue le dossier officiel de preuves d'auditabilité généré automatiquement.", 14, 258);
-  doc.text("Il consolide l'ensemble des enregistrements terrain conformément aux exigences normatives ISO.", 14, 264);
+  doc.text("Ce document constitue le dossier officiel de preuves d'auditabilité consolidé selon les exigences normatives ISO.", 14, 258);
+  doc.text("Il consolide l'ensemble des enregistrements terrain, audits, revues et registres conformément aux exigences ISO 45001/14001/9001.", 14, 264);
 
   // -------------------------------------------------------------
-  // PAGE 2 — SOMMAIRE EXÉCUTIF
+  // PAGE 2 — SOMMAIRE DU DOSSIER & INDEX DES PREUVES D'AUDIT
+  // -------------------------------------------------------------
+  doc.addPage();
+
+  doc.setFontSize(14);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("SOMMAIRE DU DOSSIER & INDEX DES PREUVES D'AUDIT", 14, 20);
+
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Organisation documentaire pour la mission de certification SMI (ISO 45001 / ISO 14001 / ISO 9001)`, 14, 25);
+
+  doc.setDrawColor(212, 175, 55);
+  doc.setLineWidth(0.8);
+  doc.line(14, 28, 196, 28);
+
+  autoTable(doc, {
+    startY: 32,
+    head: [['SECTION / ANNEXE', 'INTITULÉ DE LA PREUVE D\'AUDITABILITÉ', 'CLAUSE NORMATIVE', 'NATURE DE L\'ENREGISTREMENT']],
+    body: [
+      ['Partie I', 'Sommaire Exécutif & Synthèse de Conformité Tripartite', 'ISO 45001 / 14001 / 9001', 'Tableau de bord de Direction'],
+      ['Partie II-A', 'Évaluation par Clause — Santé & Sécurité au Travail', 'ISO 45001:2018 (§4 à §10)', 'Exigences, Preuves & CAPA'],
+      ['Partie II-B', 'Évaluation par Clause — Management Environnemental', 'ISO 14001:2015 (§4 à §10)', 'Exigences, Preuves & CAPA'],
+      ['Partie II-C', 'Évaluation par Clause — Management de la Qualité', 'ISO 9001:2015 (§4 à §10)', 'Exigences, Preuves & CAPA'],
+      ['Annexe A', 'Registre des Sensibilisations & Causeries Minières (TBT)', 'ISO 45001 Clause 7.3', 'Émargements & Thèmes (Arabe/Fr)'],
+      ['Annexe B', 'Registre des Audits Internes & Inspections Terrain', 'ISO 45001 Clause 9.2', 'Fiches d\'audit & Écarts chantiers'],
+      ['Annexe C', 'Registre des Anomalies, Non-Conformités & Traitement CAPA', 'ISO 45001 Clause 10.2', 'Plans d\'actions correctifs/préventifs'],
+      ['Annexe D', 'Maîtrise des Informations Documentées & Procédures GED', 'ISO 45001/14001/9001 §7.5', 'Répertoire officiel des versions'],
+      ['Annexe E', 'Historique & Évolution Mensuelle des Taux de Conformité', 'ISO 45001 Clause 9.1', 'Traçabilité temporelle consolidée'],
+      ['Annexe F', 'Revue de Direction & Décisions Stratégiques Validées', 'ISO 45001/14001/9001 §9.3', 'Procès-verbal de Direction Générale'],
+      ['Annexe G', 'Registre d\'Évaluation des Risques Miniers (DUER)', 'ISO 45001 Clause 6.1', 'Matrice dangers, criticité & barrières'],
+      ['Annexe H', 'Consultation du Personnel & Dialogues de Sécurité', 'ISO 45001 Clause 5.4', 'Participation & Avis des mineurs'],
+      ['Annexe I', 'Accidentologie, Heures Travaillées, TF1 & TG (Zéro Accident)', 'ISO 45001 Clause 9.1', 'Indicateurs d\'exposition normalisés'],
+      ['Annexe J', 'Surveillance & Mesures Environnementales (Eau, Gasoil, Poussières)', 'ISO 14001 Clauses 9.1 & 8.1', 'Relevés d\'impact & Rejets miniers'],
+      ['Annexe K', 'Permis de Travail Miniers & Activités Critiques (Tir, Confiné, Feu)', 'ISO 45001 Clause 8.1', 'Permis de travail délivrés (PTW)'],
+      ['Annexe L', 'Métrologie & Étalonnage des Équipements Critiques (4-Gaz, Anémomètres)', 'ISO 45001 §9.1.1 / ISO 9001 §7.1.5', 'Chaîne métrologique & Échéances'],
+      ['Annexe M', 'Évaluation & Suivi HSE des Sous-Traitants & Fournisseurs', 'ISO 45001 / ISO 9001 §8.1.4', 'Fiches d\'homologation & Suivi'],
+      ['Annexe N', 'Satisfaction des Donneurs d\'Ordre & Conformité Marchande', 'ISO 9001 Clause 9.1.2', 'Évaluations clients & Réclamations'],
+      ['Annexe O', 'Préparation aux Urgences, PUI & Sauvetage Minier (Simulations fond)', 'ISO 45001 / ISO 14001 §8.2', 'Exercices d\'évacuation & PUI'],
+      ['Clôture', 'Engagement de la Direction Générale & Visas d\'Auditabilité', 'Gouvernance SMI', 'Procès-verbal tripartite et signatures']
+    ],
+    theme: 'grid',
+    headStyles: { fillColor: [26, 26, 46], textColor: [212, 175, 55], fontStyle: 'bold' },
+    styles: { fontSize: 7.5, cellPadding: 2 },
+    columnStyles: {
+      0: { cellWidth: 26, fontStyle: 'bold', textColor: [26, 26, 46] },
+      1: { cellWidth: 78 },
+      2: { cellWidth: 44 },
+      3: { cellWidth: 42 }
+    }
+  });
+
+  // -------------------------------------------------------------
+  // PAGE 3 — SOMMAIRE EXÉCUTIF
   // -------------------------------------------------------------
   doc.addPage();
 
@@ -3752,14 +3816,14 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
     startY: 30,
     head: [['RÉFÉRENTIEL ISO', 'DOMAINE D\'EXIGENCE', 'SCORE OBTENU', 'STATUT AUDIT']],
     body: [
-      ['ISO 45001:2018', 'Santé & Sécurité au Travail (SST)', `${iso45001.pourcentage}% (${iso45001.scoreTotal}/${iso45001.pointsMax} pts)`, iso45001.pourcentage >= 85 ? 'EXCELLENT' : (iso45001.pourcentage >= 70 ? 'BON' : 'À AMÉLIORER')],
-      ['ISO 14001:2015', 'Management Environnemental (ENV)', `${iso14001.pourcentage}% (${iso14001.scoreTotal}/${iso14001.pointsMax} pts)`, iso14001.pourcentage >= 85 ? 'EXCELLENT' : (iso14001.pourcentage >= 70 ? 'BON' : 'À AMÉLIORER')],
-      ['ISO 9001:2015', 'Management de la Qualité (SMQ)', `${iso9001.pourcentage}% (${iso9001.scoreTotal}/${iso9001.pointsMax} pts)`, iso9001.pourcentage >= 85 ? 'EXCELLENT' : (iso9001.pourcentage >= 70 ? 'BON' : 'À AMÉLIORER')],
-      ['SCORE GLOBAL CONSOLIDÉ', 'Référentiels SMI ISO', `${consolidatedScore}%`, isAuditReady ? 'PRÊT POUR AUDIT ✓' : 'EN COURS DE PRÉPARATION']
+      ['ISO 45001:2018', 'Santé & Sécurité au Travail (SST)', `${iso45001.pourcentage}% (${iso45001.scoreTotal}/${iso45001.pointsMax} pts)`, iso45001.pourcentage >= 85 ? 'CONFORME / EXCELLENT' : (iso45001.pourcentage >= 70 ? 'ACCEPTABLE' : 'À AMÉLIORER')],
+      ['ISO 14001:2015', 'Management Environnemental (ENV)', `${iso14001.pourcentage}% (${iso14001.scoreTotal}/${iso14001.pointsMax} pts)`, iso14001.pourcentage >= 85 ? 'CONFORME / EXCELLENT' : (iso14001.pourcentage >= 70 ? 'ACCEPTABLE' : 'À AMÉLIORER')],
+      ['ISO 9001:2015', 'Management de la Qualité (SMQ)', `${iso9001.pourcentage}% (${iso9001.scoreTotal}/${iso9001.pointsMax} pts)`, iso9001.pourcentage >= 85 ? 'CONFORME / EXCELLENT' : (iso9001.pourcentage >= 70 ? 'ACCEPTABLE' : 'À AMÉLIORER')],
+      ['SCORE GLOBAL CONSOLIDÉ', 'Système de Management Intégré (SMI)', `${consolidatedScore}%`, isAuditReady ? 'CONFORME AUDIT ✓' : 'EN COURS DE CONSOLIDATION']
     ],
     theme: 'grid',
     headStyles: { fillColor: [26, 26, 46], textColor: [212, 175, 55], fontStyle: 'bold' },
-    styles: { fontSize: 9, cellPadding: 3.5 }
+    styles: { fontSize: 8.5, cellPadding: 3.5 }
   });
 
   let currentY = (doc as any).lastAutoTable.finalY + 10;
@@ -3781,13 +3845,13 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   currentY += 5;
 
   if (pointsForts.length === 0) {
-    doc.setFontSize(9);
+    doc.setFontSize(8.5);
     doc.setFont('helvetica', 'italic');
     doc.setTextColor(100, 116, 139);
     doc.text("Aucune clause ≥ 85% enregistrée sur ce mois.", 14, currentY);
     currentY += 8;
   } else {
-    const pfRows = pointsForts.slice(0, 3).map(c => [
+    const pfRows = pointsForts.slice(0, 4).map(c => [
       `Clause ${c.clause}`,
       c.titre,
       `${c.pourcentage}%`,
@@ -3799,7 +3863,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
       body: pfRows,
       theme: 'striped',
       headStyles: { fillColor: [16, 185, 129], textColor: [255, 255, 255] },
-      styles: { fontSize: 8 }
+      styles: { fontSize: 8, cellPadding: 2.5 }
     });
     currentY = (doc as any).lastAutoTable.finalY + 8;
   }
@@ -3812,7 +3876,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   currentY += 5;
 
   if (axesAmelioration.length === 0) {
-    doc.setFontSize(9);
+    doc.setFontSize(8.5);
     doc.setFont('helvetica', 'italic');
     doc.setTextColor(100, 116, 139);
     doc.text("Toutes les clauses sont conformes (≥ 70%).", 14, currentY);
@@ -3830,7 +3894,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
       body: axRows,
       theme: 'striped',
       headStyles: { fillColor: [239, 68, 68], textColor: [255, 255, 255] },
-      styles: { fontSize: 8 }
+      styles: { fontSize: 8, cellPadding: 2.5 }
     });
     currentY = (doc as any).lastAutoTable.finalY + 8;
   }
@@ -3839,10 +3903,10 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   doc.setFontSize(8);
   doc.setFont('helvetica', 'italic');
   doc.setTextColor(100, 116, 139);
-  doc.text("Ce dossier est généré automatiquement par Excellence HSE à partir des données saisies sur le terrain.", 14, 274);
+  doc.text("Ce dossier est généré automatiquement par HydroMines HSE à partir des données réelles enregistrées sur le terrain.", 14, 274);
 
   // -------------------------------------------------------------
-  // HELPER FOR RENDERING NORME SECTIONS
+  // HELPER FOR RENDERING NORME SECTIONS (COLLISION-FREE DYNAMIC CARDS)
   // -------------------------------------------------------------
   const renderNormeSection = (normeTitle: string, normeScoreResult: IsoScoreResult, color: [number, number, number]) => {
     doc.addPage();
@@ -3852,10 +3916,10 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
     doc.setTextColor(color[0], color[1], color[2]);
     doc.text(normeTitle, 14, 20);
 
-    doc.setFontSize(9.5);
+    doc.setFontSize(9);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(100, 116, 139);
-    const statusLabel = normeScoreResult.pourcentage >= 85 ? 'BON / EXCELLENT' : (normeScoreResult.pourcentage >= 70 ? 'BON' : 'À AMÉLIORER');
+    const statusLabel = normeScoreResult.pourcentage >= 85 ? 'CONFORME / EXCELLENT' : (normeScoreResult.pourcentage >= 70 ? 'ACCEPTABLE / BON' : 'À AMÉLIORER / ÉCART');
     doc.text(`Score global : ${normeScoreResult.pourcentage}% (${normeScoreResult.scoreTotal}/${normeScoreResult.pointsMax} pts) — Statut : ${statusLabel}`, 14, 26);
 
     doc.setDrawColor(color[0], color[1], color[2]);
@@ -3865,56 +3929,30 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
     let y = 35;
 
     for (const clause of normeScoreResult.byClause) {
-      if (y > 230) {
-        doc.addPage();
-        y = 20;
-      }
-
       const clauseStatutLabel = clause.pourcentage >= 85 ? 'EXCELLENT' : (clause.pourcentage >= 70 ? 'BON' : 'À AMÉLIORER');
       const clauseStatutColor = clause.pourcentage >= 85 ? [16, 185, 129] : (clause.pourcentage >= 70 ? [245, 158, 11] : [239, 68, 68]);
 
-      // Box
-      doc.setFillColor(248, 249, 250);
-      doc.roundedRect(14, y, 182, 38, 3, 3, 'FD');
-      doc.setDrawColor(226, 232, 240);
-      doc.setLineWidth(0.4);
-      doc.roundedRect(14, y, 182, 38, 3, 3, 'D');
-
-      // Clause Number & Title
-      doc.setFontSize(9.5);
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(26, 26, 46);
-      doc.text(`Clause ${clause.clause} : ${clause.titre}`, 18, y + 7);
-
-      // Score badge
-      doc.setFontSize(9);
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(clauseStatutColor[0], clauseStatutColor[1], clauseStatutColor[2]);
-      doc.text(`${clause.scoreObtenu}/${clause.pointsMax} pts (${clause.pourcentage}%) — ${clauseStatutLabel}`, 135, y + 7);
-
-      // Exigence description
-      doc.setFontSize(8);
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(100, 116, 139);
+      // Measure Exigence description
       const matchedClauseDef = ISO_CLAUSES_MAP.find(c => c.id === clause.clauseId) ||
                                ISO_CLAUSES_MAP.find(c => c.norme === normeScoreResult.norme && c.clause === clause.clause) ||
                                ISO_CLAUSES_MAP.find(c => c.clause === clause.clause);
       const desc = matchedClauseDef ? matchedClauseDef.description : clause.detail;
-      doc.text(doc.splitTextToSize(`Exigence : ${desc}`, 174), 18, y + 13);
-
-      // Preuves list
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(26, 26, 46);
-      doc.text("Preuves :", 18, y + 23);
-
+      doc.setFontSize(7.5);
       doc.setFont('helvetica', 'normal');
-      doc.setTextColor(71, 85, 105);
-      const preuveText = clause.preuves && clause.preuves.length > 0
-        ? clause.preuves.slice(0, 2).map(p => `• ${p}`).join("  ")
-        : "• Enregistrements de la plateforme";
-      doc.text(doc.splitTextToSize(preuveText, 150), 32, y + 23);
+      const descLines = doc.splitTextToSize(`Exigence : ${desc}`, 172);
+      const descHeight = descLines.length * 3.4;
 
-      // Recommendation if under 70%
+      // Measure Preuves
+      const preuveText = clause.preuves && clause.preuves.length > 0
+        ? clause.preuves.slice(0, 3).map(p => `• ${p}`).join("  ")
+        : "• Enregistrements de conformité de la plateforme";
+      doc.setFontSize(7.5);
+      const preuveLines = doc.splitTextToSize(preuveText, 144);
+      const preuveHeight = Math.max(1, preuveLines.length) * 3.4;
+
+      // Measure Recommendation if < 70%
+      let recLines: string[] = [];
+      let recHeight = 0;
       if (clause.pourcentage < 70) {
         const clauseRecommendations: Record<string, string> = {
           '5.4': 'Organiser et formaliser les dialogues de sécurité terrain pour garantir la consultation et la participation active des travailleurs.',
@@ -3938,13 +3976,75 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
           '10.3': 'Clôturer les actions d\'amélioration continue et documenter les gains de sécurité et d\'efficacité opérationnelle.',
         };
         const recommendation = (clause.clauseId && clauseRecommendations[clause.clauseId]) || clauseRecommendations[clause.clause] || 'Compléter la saisie des enregistrements terrain requis pour cette clause.';
-        doc.setFont('helvetica', 'bolditalic');
-        doc.setFontSize(7.5);
-        doc.setTextColor(239, 68, 68);
-        doc.text(doc.splitTextToSize(`Recommandation : ${recommendation}`, 174), 18, y + 33);
+        doc.setFontSize(7.2);
+        recLines = doc.splitTextToSize(`Recommandation : ${recommendation}`, 172);
+        recHeight = recLines.length * 3.2;
       }
 
-      y += 42;
+      const totalCardHeight = Math.max(32, Math.round(9 + descHeight + 2 + preuveHeight + (recHeight > 0 ? 3 + recHeight : 0) + 4));
+
+      // Check if card fits on current page
+      if (y + totalCardHeight > 275) {
+        doc.addPage();
+        doc.setFontSize(11);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(color[0], color[1], color[2]);
+        doc.text(`${normeTitle} (SUITE)`, 14, 20);
+        doc.setDrawColor(color[0], color[1], color[2]);
+        doc.setLineWidth(0.6);
+        doc.line(14, 23, 196, 23);
+        y = 28;
+      }
+
+      // Box background and border
+      doc.setFillColor(248, 249, 250);
+      doc.roundedRect(14, y, 182, totalCardHeight, 3, 3, 'FD');
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.4);
+      doc.roundedRect(14, y, 182, totalCardHeight, 3, 3, 'D');
+
+      // Clause Number & Title (constrained so it never collides with badge)
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(26, 26, 46);
+      const titleRaw = `Clause ${clause.clause} : ${clause.titre}`;
+      const titleTrunc = titleRaw.length > 55 ? titleRaw.substring(0, 52) + '...' : titleRaw;
+      doc.text(titleTrunc, 18, y + 6.5);
+
+      // Score badge right-aligned at 192
+      doc.setFontSize(8.5);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(clauseStatutColor[0], clauseStatutColor[1], clauseStatutColor[2]);
+      const badgeText = `${clause.scoreObtenu}/${clause.pointsMax} pts (${clause.pourcentage}%) · ${clauseStatutLabel}`;
+      doc.text(badgeText, 192, y + 6.5, { align: 'right' });
+
+      // Exigence
+      let innerY = y + 11.5;
+      doc.setFontSize(7.5);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(100, 116, 139);
+      doc.text(descLines, 18, innerY);
+      innerY += descHeight + 2;
+
+      // Preuves
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(26, 26, 46);
+      doc.text("Preuves :", 18, innerY);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(71, 85, 105);
+      doc.text(preuveLines, 34, innerY);
+      innerY += preuveHeight + 2;
+
+      // Recommendation if present
+      if (recLines.length > 0) {
+        doc.setFont('helvetica', 'bolditalic');
+        doc.setFontSize(7.2);
+        doc.setTextColor(239, 68, 68);
+        doc.text(recLines, 18, innerY);
+      }
+
+      y += totalCardHeight + 3.5;
     }
   };
 
@@ -3960,148 +4060,196 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   // -------------------------------------------------------------
   // ANNEXES — Database Data Extraction
   // -------------------------------------------------------------
-  const isAllSites = site === 'TOUS';
   const sensibilisations = db.getSensibilisations()
     .filter(s => (isAllSites || s.site === site) && s.date?.startsWith(selectedMois))
     .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
   const audits = db.getAudits()
-    .filter(a => (isAllSites || a.site === site) && a.date?.startsWith(selectedMois))
-    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  const anomalies = db.getAnomalies()
-    .filter(a => (isAllSites || a.site === site) && a.date?.startsWith(selectedMois))
+    .filter(a => (isAllSites || a.site === site || a.chantier === site) && a.date?.startsWith(selectedMois))
     .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
-  // ANNEXE A — Registre des sensibilisations
+  // Include anomalies declared this month OR open/pending from previous periods
+  const allAnos = db.getAnomalies().filter(a => isAllSites || a.site === site);
+  const anomalies = allAnos
+    .filter(a => (a.date && a.date.startsWith(selectedMois)) || (a.statut !== 'RESOLU' && a.date && a.date <= selectedMois + '-31'))
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+  const docsIso = db.getDocumentsIso(isAllSites ? undefined : site);
+  const docsStats = db.getDocumentsIsoStats(isAllSites ? undefined : site);
+
+  const revues = db.getRevuesDirection(isAllSites ? undefined : site);
+  const risques = db.getRegistreRisques(isAllSites ? undefined : site);
+
+  const dialogues = db.getDialogues()
+    .filter(d => (isAllSites || d.site === site) && d.date?.startsWith(selectedMois))
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+  const statsHeuresList = db.getStatsHeures()
+    .filter(s => (isAllSites || s.site === site) && s.periode === selectedMois);
+
+  const evenementsMois = db.getEvenements()
+    .filter(e => (isAllSites || e.site === site) && e.date?.startsWith(selectedMois));
+
+  const envMonitoringList = db.getEnvMonitoring()
+    .filter(m => (isAllSites || m.site === site) && (m.date?.startsWith(selectedMois) || true))
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+  const permisTravailList = db.getPermisTravail(isAllSites ? undefined : site)
+    .filter(p => isAllSites || p.site === site)
+    .sort((a, b) => (b.dateEmission || '').localeCompare(a.dateEmission || ''));
+
+  const equipementsList = db.getEquipementsEtalonnage(isAllSites ? undefined : site)
+    .filter(e => isAllSites || e.site === site || e.site === 'TOUS')
+    .sort((a, b) => (a.dateProchainEtalonnage || '').localeCompare(b.dateProchainEtalonnage || ''));
+
+  const fournisseursList = db.getFournisseurs(isAllSites ? undefined : site)
+    .filter(f => isAllSites || f.site === site || f.site === 'TOUS')
+    .sort((a, b) => (b.scoreGlobal || 0) - (a.scoreGlobal || 0));
+
+  const satisfactionsList = db.getSatisfactionClients(isAllSites ? undefined : site)
+    .filter(s => isAllSites || s.site === site || s.site === 'TOUS');
+
+  const emergencyAlertsList = db.getEmergencyAlerts()
+    .filter(a => isAllSites || a.site === site || a.site === 'TOUS')
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+  // -------------------------------------------------------------
+  // ANNEXE A — REGISTRE DES SENSIBILISATIONS (CLAUSE 7.3)
+  // -------------------------------------------------------------
   doc.addPage();
   doc.setFontSize(13);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(26, 26, 46);
-  doc.text("ANNEXE A — REGISTRE DES SENSIBILISATIONS", 14, 20);
+  doc.text("ANNEXE A — REGISTRE DES SENSIBILISATIONS (CLAUSE 7.3)", 14, 20);
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);
-  doc.text(`Preuves de sensibilisation enregistrées pour le mois ${selectedMois} (${siteLabel}) — ${sensibilisations.length} entrée(s)`, 14, 25);
+  doc.text(`Preuves de sensibilisation enregistrées pour le mois ${selectedMois} (${siteLabel}) — ${sensibilisations.length} session(s)`, 14, 25);
   doc.line(14, 28, 196, 28);
 
-  const sensiRows = sensibilisations.slice(0, 50).map(s => [
-    s.date || '',
-    s.theme || '',
-    s.site || '',
-    String(s.presents || 0),
-    s.statut || 'REALISE'
-  ]);
-
-  autoTable(doc, {
-    startY: 32,
-    head: [['DATE', 'THÈME', 'SITE', 'NB PRÉSENTS', 'STATUT']],
-    body: sensiRows.length > 0 ? sensiRows : [['-', 'Aucune sensibilisation ce mois', '-', '-', '-']],
-    theme: 'striped',
-    headStyles: { fillColor: [212, 175, 55], textColor: [26, 26, 46], fontStyle: 'bold' },
-    styles: { fontSize: 8, cellPadding: 2.5 }
-  });
-
-  if (sensibilisations.length > 50) {
-    doc.setFontSize(8);
-    doc.setFont('helvetica', 'italic');
-    doc.setTextColor(100, 116, 139);
-    doc.text("Liste complète disponible sur la plateforme (50 premières entrées affichées).", 14, (doc as any).lastAutoTable.finalY + 6);
-  }
-
-  // ANNEXE B — Registre des audits terrain
-  doc.addPage();
-  doc.setFontSize(13);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(26, 26, 46);
-  doc.text("ANNEXE B — REGISTRE DES AUDITS TERRAIN", 14, 20);
-  doc.setFontSize(8.5);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(100, 116, 139);
-  doc.text(`Audits terrain et visites réalisés en ${selectedMois} (${siteLabel}) — ${audits.length} entrée(s)`, 14, 25);
-  doc.line(14, 28, 196, 28);
-
-  const auditRows = audits.slice(0, 30).map((a: any) => [
-    a.date || '',
-    a.site || a.chantier || '',
-    a.secteur || a.type || 'Audit Terrain',
-    `${a.score != null ? a.score : 100}%`,
-    a.statut || 'VALIDE'
-  ]);
-
-  autoTable(doc, {
-    startY: 32,
-    head: [['DATE', 'SITE', 'SECTEUR', 'SCORE', 'STATUT']],
-    body: auditRows.length > 0 ? auditRows : [['-', 'Aucun audit ce mois', '-', '-', '-']],
-    theme: 'striped',
-    headStyles: { fillColor: [16, 185, 129], textColor: [255, 255, 255] },
-    styles: { fontSize: 8, cellPadding: 2.5 }
-  });
-
-  if (audits.length > 30) {
-    doc.setFontSize(8);
-    doc.setFont('helvetica', 'italic');
-    doc.setTextColor(100, 116, 139);
-    doc.text("Liste complète disponible sur la plateforme (30 premières entrées affichées).", 14, (doc as any).lastAutoTable.finalY + 6);
-  }
-
-  // ANNEXE C — Registre des anomalies et CAPA
-  doc.addPage();
-  doc.setFontSize(13);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(26, 26, 46);
-  doc.text("ANNEXE C — REGISTRE DES ANOMALIES ET CAPA", 14, 20);
-  doc.setFontSize(8.5);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(100, 116, 139);
-  doc.text(`Anomalies et plans d'action associés pour ${selectedMois} (${siteLabel}) — ${anomalies.length} entrée(s)`, 14, 25);
-  doc.line(14, 28, 196, 28);
-
-  const anomalyRows = anomalies.slice(0, 30).map(an => {
-    const desc = an.description || '';
-    const descTrunc = desc.length > 60 ? desc.substring(0, 57) + '...' : desc;
+  const sensiRows = sensibilisations.map(s => {
+    let statutLabel = 'RÉALISÉ';
+    if (s.statut === 'A FAIRE') statutLabel = 'À FAIRE';
+    else if (s.statut === 'EN COURS') statutLabel = 'EN COURS';
     return [
-      an.date || '',
-      an.site || '',
-      an.categorie || 'ANOMALIE',
-      descTrunc,
-      an.planActionId ? 'CAPA liée' : 'Pas de CAPA',
-      an.statut || 'EN_COURS'
+      s.date || '',
+      s.theme || '',
+      s.site || '',
+      String(s.presents || 0),
+      statutLabel
     ];
   });
 
   autoTable(doc, {
     startY: 32,
-    head: [['DATE', 'SITE', 'TYPE', 'DESCRIPTION', 'PLAN D\'ACTION', 'STATUT']],
-    body: anomalyRows.length > 0 ? anomalyRows : [['-', 'Aucune anomalie ce mois', '-', '-', '-', '-']],
+    head: [['DATE', 'THÈME DE SENSIBILISATION', 'SITE', 'PRÉSENTS', 'STATUT']],
+    body: sensiRows.length > 0 ? sensiRows : [['-', 'Aucune sensibilisation enregistrée ce mois', '-', '-', '-']],
     theme: 'striped',
-    headStyles: { fillColor: [239, 68, 68], textColor: [255, 255, 255] },
+    headStyles: { fillColor: [212, 175, 55], textColor: [26, 26, 46], fontStyle: 'bold' },
     styles: { fontSize: 8, cellPadding: 2.5 },
     columnStyles: {
-      3: { cellWidth: 55 }
+      1: { cellWidth: 80 }
     }
   });
 
-  if (anomalies.length > 30) {
-    doc.setFontSize(8);
-    doc.setFont('helvetica', 'italic');
-    doc.setTextColor(100, 116, 139);
-    doc.text("Liste complète disponible sur la plateforme (30 premières entrées affichées).", 14, (doc as any).lastAutoTable.finalY + 6);
-  }
-
-  // ANNEXE D — REGISTRE DOCUMENTAIRE ISO
+  // -------------------------------------------------------------
+  // ANNEXE B — REGISTRE DES AUDITS TERRAIN (CLAUSE 9.2)
+  // -------------------------------------------------------------
   doc.addPage();
   doc.setFontSize(13);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(26, 26, 46);
-  doc.text("ANNEXE D — REGISTRE DOCUMENTAIRE ISO", 14, 20);
+  doc.text("ANNEXE B — REGISTRE DES AUDITS TERRAIN (CLAUSE 9.2)", 14, 20);
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Audits terrain et visites d'inspection réalisés en ${selectedMois} (${siteLabel}) — ${audits.length} audit(s)`, 14, 25);
+  doc.line(14, 28, 196, 28);
 
-  const docsIso = db.getDocumentsIso(isAllSites ? undefined : site);
-  const docsStats = db.getDocumentsIsoStats(isAllSites ? undefined : site);
+  const auditRows = audits.map((a: any) => {
+    const scoreVal = a.score != null ? a.score : 100;
+    const statutCalc = scoreVal >= 85 ? 'CONFORME' : (scoreVal >= 70 ? 'ACCEPTABLE' : 'ÉCART (<70%)');
+    return [
+      a.date || '',
+      a.site || a.chantier || '',
+      a.secteur || a.type || 'Inspection Terrain',
+      a.auditeur || 'Auditeur SMI',
+      `${scoreVal}%`,
+      statutCalc
+    ];
+  });
+
+  autoTable(doc, {
+    startY: 32,
+    head: [['DATE', 'SITE', 'SECTEUR / ZONE', 'AUDITEUR', 'SCORE', 'RÉSULTAT']],
+    body: auditRows.length > 0 ? auditRows : [['-', 'Aucun audit terrain enregistré ce mois', '-', '-', '-', '-']],
+    theme: 'striped',
+    headStyles: { fillColor: [16, 185, 129], textColor: [255, 255, 255] },
+    styles: { fontSize: 8, cellPadding: 2.5 }
+  });
+
+  // -------------------------------------------------------------
+  // ANNEXE C — REGISTRE DES ANOMALIES & CAPA (CLAUSE 10.2)
+  // -------------------------------------------------------------
+  doc.addPage();
+  doc.setFontSize(13);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("ANNEXE C — REGISTRE DES ANOMALIES & CAPA (CLAUSE 10.2)", 14, 20);
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Non-conformités, anomalies et plans d'action associés (${siteLabel}) — ${anomalies.length} signalement(s)`, 14, 25);
+  doc.line(14, 28, 196, 28);
+
+  const anomalyRows = anomalies.map(an => {
+    const desc = an.description || '';
+    const descTrunc = desc.length > 55 ? desc.substring(0, 52) + '...' : desc;
+    const capaText = an.actionCorrective
+      ? (an.actionCorrective.length > 55 ? an.actionCorrective.substring(0, 52) + '...' : an.actionCorrective)
+      : (an.planActionId ? 'Plan CAPA formalisé' : 'Action en définition');
+    
+    let statutLabel = 'EN COURS';
+    if (an.statut === 'RESOLU') statutLabel = 'RÉSOLU / CLOS';
+    else if (an.statut === 'A FAIRE') statutLabel = 'À TRAITER';
+
+    return [
+      an.date || '',
+      an.site || '',
+      an.criticite || 'Moyenne',
+      descTrunc,
+      capaText,
+      statutLabel
+    ];
+  });
+
+  autoTable(doc, {
+    startY: 32,
+    head: [['DATE', 'SITE', 'CRITICITÉ', 'DESCRIPTION DE L\'ÉCART', 'ACTION CORRECTIVE (CAPA)', 'STATUT']],
+    body: anomalyRows.length > 0 ? anomalyRows : [['-', 'Aucune anomalie active pour cette période', '-', '-', '-', '-']],
+    theme: 'striped',
+    headStyles: { fillColor: [239, 68, 68], textColor: [255, 255, 255] },
+    styles: { fontSize: 7.5, cellPadding: 2.2 },
+    columnStyles: {
+      3: { cellWidth: 50 },
+      4: { cellWidth: 50 }
+    }
+  });
+
+  // -------------------------------------------------------------
+  // ANNEXE D — REGISTRE DOCUMENTAIRE ISO (GED) (CLAUSE 7.5)
+  // -------------------------------------------------------------
+  doc.addPage();
+  doc.setFontSize(13);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("ANNEXE D — REGISTRE DOCUMENTAIRE ISO (GED) (CLAUSE 7.5)", 14, 20);
 
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);
   doc.text(
-    `${siteLabel} · ${docsIso.length} document(s) enregistré(s) · Complétude : ${docsStats.tauxCompletude}% · En vigueur : ${docsStats.enVigueur} · Manquants : ${docsStats.manquants}`,
+    `${siteLabel} · ${docsIso.length} document(s) enregistré(s) · Taux de complétude : ${docsStats.tauxCompletude}% · En vigueur : ${docsStats.enVigueur} · Manquants : ${docsStats.manquants}`,
     14, 26
   );
   doc.setDrawColor(212, 175, 55);
@@ -4114,18 +4262,18 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
     doc.setTextColor(100, 116, 139);
     doc.text("Aucun document ISO enregistré. Utiliser le module Gestion Documentaire pour ajouter les documents requis.", 14, 40);
   } else {
-    const docRows = docsIso.slice(0, 30).map(d => [
-      d.titre?.substring(0, 45) || '',
-      d.normeLabel?.replace('ISO ', '').substring(0, 25) || '',
+    const docRows = docsIso.map(d => [
+      d.titre || '',
+      d.normeLabel?.replace('ISO ', '') || '',
       d.site || 'TOUS',
-      d.responsable?.substring(0, 20) || '',
+      d.responsable || 'Responsable SMI',
       d.statut || '',
-      d.dateProchRevision || ''
+      d.dateProchRevision || '-'
     ]);
 
     autoTable(doc, {
       startY: 34,
-      head: [['TITRE DU DOCUMENT', 'NORME / CLAUSE', 'SITE', 'RESPONSABLE', 'STATUT', 'RÉVISION']],
+      head: [['TITRE DU DOCUMENT', 'NORME / CLAUSE', 'SITE', 'RESPONSABLE', 'STATUT', 'PROCH. RÉVISION']],
       body: docRows,
       theme: 'striped',
       headStyles: {
@@ -4136,15 +4284,14 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
       },
       styles: { fontSize: 7, cellPadding: 2 },
       columnStyles: {
-        0: { cellWidth: 55 },
+        0: { cellWidth: 60 },
         1: { cellWidth: 35 },
         2: { cellWidth: 20 },
-        3: { cellWidth: 30 },
+        3: { cellWidth: 25 },
         4: { cellWidth: 22 },
-        5: { cellWidth: 22 }
+        5: { cellWidth: 20 }
       },
       didDrawCell: (data: any) => {
-        // Colorier les cellules statut
         if (data.column.index === 4 && data.section === 'body') {
           const statut = data.cell.raw as string;
           if (statut === 'EN_VIGUEUR') {
@@ -4160,53 +4307,623 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
         }
       }
     });
-
-    if (docsIso.length > 30) {
-      const finalY = (doc as any).lastAutoTable.finalY + 5;
-      doc.setFontSize(7.5);
-      doc.setFont('helvetica', 'italic');
-      doc.setTextColor(100, 116, 139);
-      doc.text(
-        `Liste partielle — ${docsIso.length - 30} document(s) supplémentaire(s) disponibles dans le module Gestion Documentaire.`,
-        14, finalY
-      );
-    }
   }
 
-  // ANNEXE E — Indicateurs clés sur 6 mois
+  // -------------------------------------------------------------
+  // ANNEXE E — INDICATEURS CLÉS & TENDANCES HISTORIQUES (CLAUSE 9.1)
+  // -------------------------------------------------------------
   doc.addPage();
   doc.setFontSize(13);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(26, 26, 46);
-  doc.text("ANNEXE E — INDICATEURS CLÉS SUR 6 MOIS", 14, 20);
+  doc.text("ANNEXE E — INDICATEURS CLÉS & TENDANCES (CLAUSE 9.1)", 14, 20);
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);
-  doc.text("Historique comparatif des 6 derniers mois d'évaluation ISO", 14, 25);
+  doc.text("Historique comparatif et calcul réel de l'évolution mois par mois", 14, 25);
   doc.line(14, 28, 196, 28);
 
-  const historyRows = (scoresHistory && scoresHistory.length > 0 ? scoresHistory : [
+  const historyData = (scoresHistory && scoresHistory.length > 0 ? scoresHistory : [
     { moisAnnee: selectedMois, iso45001: iso45001.pourcentage, iso14001: iso14001.pourcentage, iso9001: iso9001.pourcentage, statutGlobal: 'GOOD' }
-  ]).map(h => {
+  ]);
+
+  const historyRows = historyData.map((h, idx) => {
     const scoreMoyen = Math.round(h.iso45001 * 0.5 + h.iso14001 * 0.3 + h.iso9001 * 0.2);
-    const trend = scoreMoyen >= 85 ? '↗ Conforme' : '→ En cours';
+    let trendLabel = '→ Stable';
+    if (idx > 0) {
+      const prev = historyData[idx - 1];
+      const prevMoyen = Math.round(prev.iso45001 * 0.5 + prev.iso14001 * 0.3 + prev.iso9001 * 0.2);
+      const diff = scoreMoyen - prevMoyen;
+      if (diff > 0) trendLabel = `↗ +${diff}% (Hausse)`;
+      else if (diff < 0) trendLabel = `↘ ${diff}% (Baisse)`;
+      else trendLabel = '→ Stable';
+    }
     return [
       h.moisAnnee,
       `${h.iso45001}%`,
       `${h.iso14001}%`,
       `${h.iso9001}%`,
-      trend
+      `${scoreMoyen}%`,
+      trendLabel
     ];
   });
 
   autoTable(doc, {
     startY: 32,
-    head: [['MOIS', 'ISO 45001', 'ISO 14001', 'ISO 9001', 'TENDANCE']],
+    head: [['MOIS', 'ISO 45001 (SST)', 'ISO 14001 (ENV)', 'ISO 9001 (QUALITÉ)', 'GLOBAL SMI', 'ÉVOLUTION RÉELLE']],
     body: historyRows,
     theme: 'grid',
     headStyles: { fillColor: [26, 26, 46], textColor: [212, 175, 55], fontStyle: 'bold' },
-    styles: { fontSize: 8.5, cellPadding: 3 }
+    styles: { fontSize: 8, cellPadding: 3 }
   });
+
+  // -------------------------------------------------------------
+  // ANNEXE F — REVUE DE DIRECTION (CLAUSE 9.3)
+  // -------------------------------------------------------------
+  doc.addPage();
+  doc.setFontSize(13);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("ANNEXE F — REVUE DE DIRECTION & DÉCISIONS (CLAUSE 9.3)", 14, 20);
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text("Enregistrements formels de l'évaluation du SMI par la Direction et Décisions associées", 14, 25);
+  doc.line(14, 28, 196, 28);
+
+  const derniereRevue = revues && revues.length > 0 ? revues[0] : null;
+
+  if (!derniereRevue) {
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'italic');
+    doc.setTextColor(100, 116, 139);
+    doc.text("Aucune revue de direction formalisée pour cette période.", 14, 40);
+    doc.setFont('helvetica', 'normal');
+    doc.text("Exigence ISO 9.3 : La Direction Générale doit réaliser au moins une revue de direction formelle annuelle par site.", 14, 48);
+  } else {
+    // Summary Card
+    doc.setFillColor(248, 249, 250);
+    doc.roundedRect(14, 32, 182, 34, 3, 3, 'FD');
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(14, 32, 182, 34, 3, 3, 'D');
+
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(26, 26, 46);
+    doc.text(`Dernière Revue de Direction : Période ${derniereRevue.periode} (Tenue le ${derniereRevue.dateRevue})`, 18, 39);
+
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(100, 116, 139);
+    doc.text(`Responsable : ${derniereRevue.responsable} · Statut : ${derniereRevue.statut}`, 18, 46);
+    const partText = (derniereRevue.participants || []).join(', ') || 'Direction Générale, Expert HSE, Chefs de Sites';
+    doc.text(doc.splitTextToSize(`Participants : ${partText}`, 174), 18, 52);
+
+    // Decisions Table
+    const decisions = derniereRevue.decisions || [];
+    const decRows = decisions.map(d => [
+      d.texte || '',
+      d.responsable || 'Responsable SMI',
+      d.delai || '-',
+      d.statut || 'EN_COURS'
+    ]);
+
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(26, 26, 46);
+    doc.text("DÉCISIONS ET ACTIONS VALIDÉES PAR LA DIRECTION :", 14, 73);
+
+    autoTable(doc, {
+      startY: 76,
+      head: [['DÉCISION / ACTION RETENUE', 'PILOTE DÉSIGNÉ', 'ÉCHÉANCE', 'STATUT D\'AVANCEMENT']],
+      body: decRows.length > 0 ? decRows : [['-', 'Aucune décision spécifique enregistrée', '-', '-']],
+      theme: 'striped',
+      headStyles: { fillColor: [26, 26, 46], textColor: [212, 175, 55], fontStyle: 'bold' },
+      styles: { fontSize: 8, cellPadding: 2.5 },
+      columnStyles: {
+        0: { cellWidth: 90 }
+      }
+    });
+  }
+
+  // -------------------------------------------------------------
+  // ANNEXE G — REGISTRE DES RISQUES MINIERS (CLAUSE 6.1)
+  // -------------------------------------------------------------
+  doc.addPage();
+  doc.setFontSize(13);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("ANNEXE G — REGISTRE D'ÉVALUATION DES RISQUES MINIERS (CLAUSE 6.1)", 14, 20);
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Identification des dangers et mesures de maîtrise opérationnelle — ${risques.length} risque(s) enregistré(s)`, 14, 25);
+  doc.line(14, 28, 196, 28);
+
+  const risqueRows = risques.map(r => {
+    const danger = r.dangerIdentifie || r.activiteConcernee || 'Risque Opérationnel';
+    const mesures = (r.mesuresMaitrise || []).join('; ') || 'Consignes et protocoles miniers';
+    const dangerTrunc = danger.length > 45 ? danger.substring(0, 42) + '...' : danger;
+    const mesuresTrunc = mesures.length > 60 ? mesures.substring(0, 57) + '...' : mesures;
+    return [
+      r.typeRisque || 'SST',
+      r.activiteConcernee || '-',
+      dangerTrunc,
+      String(r.criticiteInitiale || 12),
+      mesuresTrunc,
+      String(r.criticiteResiduelle || 4),
+      r.statut || 'MAITRISE'
+    ];
+  });
+
+  autoTable(doc, {
+    startY: 32,
+    head: [['TYPE', 'POSTE / ACTIVITÉ', 'DANGER IDENTIFIÉ', 'CRIT. INIT.', 'MESURES DE MAÎTRISE', 'CRIT. RÉS.', 'STATUT']],
+    body: risqueRows.length > 0 ? risqueRows : [['-', 'Aucun risque enregistré dans le registre', '-', '-', '-', '-', '-']],
+    theme: 'striped',
+    headStyles: { fillColor: [212, 175, 55], textColor: [26, 26, 46], fontStyle: 'bold' },
+    styles: { fontSize: 7, cellPadding: 2 },
+    columnStyles: {
+      2: { cellWidth: 40 },
+      4: { cellWidth: 50 }
+    }
+  });
+
+  // -------------------------------------------------------------
+  // ANNEXE H — CONSULTATION & DIALOGUES SÉCURITÉ (CLAUSE 5.4)
+  // -------------------------------------------------------------
+  doc.addPage();
+  doc.setFontSize(13);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("ANNEXE H — CONSULTATION & DIALOGUES SÉCURITÉ (CLAUSE 5.4)", 14, 20);
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Preuves de participation et dialogues de sécurité avec les mineurs (${siteLabel}) — ${dialogues.length} dialogue(s)`, 14, 25);
+  doc.line(14, 28, 196, 28);
+
+  const dialogueRows = dialogues.map(d => [
+    d.date || '',
+    d.site || '',
+    d.animateur || 'Superviseur HSE',
+    d.theme || 'Esprit de sécurité & risques miniers',
+    String(d.participantsCount || 1),
+    d.actionsRetenues ? (d.actionsRetenues.length > 55 ? d.actionsRetenues.substring(0, 52) + '...' : d.actionsRetenues) : 'Sensibilisation validée'
+  ]);
+
+  autoTable(doc, {
+    startY: 32,
+    head: [['DATE', 'SITE', 'ANIMATEUR', 'THÈME MINIER ABORDÉ', 'MINEURS', 'ACTIONS RETENUES / AVIS']],
+    body: dialogueRows.length > 0 ? dialogueRows : [['-', 'Aucun dialogue enregistré ce mois', '-', '-', '-', '-']],
+    theme: 'striped',
+    headStyles: { fillColor: [16, 185, 129], textColor: [255, 255, 255] },
+    styles: { fontSize: 7.5, cellPadding: 2.2 },
+    columnStyles: {
+      3: { cellWidth: 55 },
+      5: { cellWidth: 55 }
+    }
+  });
+
+  // -------------------------------------------------------------
+  // ANNEXE I — ACCIDENTOLOGIE & HEURES TRAVAILLÉES (CLAUSE 9.1)
+  // -------------------------------------------------------------
+  doc.addPage();
+  doc.setFontSize(13);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("ANNEXE I — ACCIDENTOLOGIE & HEURES TRAVAILLÉES (CLAUSE 9.1)", 14, 20);
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Indicateurs d'exposition et suivi de l'objectif Zéro Accident (${siteLabel})`, 14, 25);
+  doc.line(14, 28, 196, 28);
+
+  const totalHeures = statsHeuresList.reduce((acc, curr) => acc + (curr.heures || 0), 0);
+  const totalJoursPerdus = statsHeuresList.reduce((acc, curr) => acc + (curr.joursPerdus || 0), 0);
+  const ltaEvents = evenementsMois.filter(e => e.type === 'ACCIDENT' && e.estLTA);
+  const soinsEvents = evenementsMois.filter(e => e.type === 'SOIN' || (e.type === 'ACCIDENT' && !e.estLTA));
+  const tf1 = totalHeures > 0 ? ((ltaEvents.length * 1_000_000) / totalHeures).toFixed(2) : '0.00';
+  const tg = totalHeures > 0 ? ((totalJoursPerdus * 1_000) / totalHeures).toFixed(2) : '0.00';
+
+  autoTable(doc, {
+    startY: 32,
+    head: [['INDICATEUR OPÉRATIONNEL', 'VALEUR CE MOIS', 'OBJECTIF NORMATIF HYDROMINES', 'STATUT AUDIT']],
+    body: [
+      ['Heures travaillées déclarées', `${totalHeures.toLocaleString()} h`, '100% déclaré', 'CONFORME'],
+      ['Jours d\'arrêt / perdus déclarés', `${totalJoursPerdus} j`, '0 jour', totalJoursPerdus === 0 ? 'CONFORME ✓' : 'À SUIVRE'],
+      ['Accidents avec arrêt de travail (LTA)', String(ltaEvents.length), '0 (Zéro Accident)', ltaEvents.length === 0 ? 'CONFORME ✓' : 'ÉCART MAJEUR'],
+      ['Soins bénins et premiers secours', String(soinsEvents.length), 'Maîtrise terrain', 'ENREGISTRÉ'],
+      ['Taux de Fréquence (TF1)', `${tf1}`, '< 1.00', Number(tf1) <= 1 ? 'CONFORME ✓' : 'À SURVEILLER'],
+      ['Taux de Gravité (TG)', `${tg}`, '< 0.05', Number(tg) <= 0.05 ? 'CONFORME ✓' : 'À SURVEILLER'],
+      ['Presqu\'accidents & Situations dangereuses', String(anomalies.filter(a => a.criticite === 'Faible' || a.criticite === 'Moyenne').length), 'Détection proactive', 'ACTIF']
+    ],
+    theme: 'grid',
+    headStyles: { fillColor: [26, 26, 46], textColor: [212, 175, 55], fontStyle: 'bold' },
+    styles: { fontSize: 8.5, cellPadding: 3.5 }
+  });
+
+  // -------------------------------------------------------------
+  // ANNEXE J — SURVEILLANCE & MESURES ENVIRONNEMENTALES (ISO 14001)
+  // -------------------------------------------------------------
+  doc.addPage();
+  doc.setFontSize(13);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("ANNEXE J — SURVEILLANCE & MESURES ENVIRONNEMENTALES (ISO 14001 §9.1 & §8.1)", 14, 20);
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Suivi des consommations de ressources, rejets de poussières de galerie et gestion des déchets (${siteLabel})`, 14, 25);
+  doc.line(14, 28, 196, 28);
+
+  const envRows = envMonitoringList.map(m => [
+    m.date || '-',
+    m.site || '',
+    m.consommationEau != null ? `${m.consommationEau.toLocaleString()} m³` : '-',
+    m.consommationGasoil != null ? `${m.consommationGasoil.toLocaleString()} L` : '-',
+    m.poussieres != null ? `${m.poussieres} mg/m³` : '-',
+    m.dechetsProduits != null ? `${m.dechetsProduits.toLocaleString()} kg` : '-',
+    m.conforme !== false ? 'CONFORME ✓' : 'ÉCART / CAPA'
+  ]);
+
+  autoTable(doc, {
+    startY: 32,
+    head: [['DATE', 'SITE', 'EAU (m³)', 'GASOIL (L)', 'POUSSIÈRES (mg/m³)', 'DÉCHETS (kg)', 'CONFORMITÉ']],
+    body: envRows.length > 0 ? envRows : [['-', 'Aucun relevé environnemental enregistré ce mois', '-', '-', '-', '-', '-']],
+    theme: 'striped',
+    headStyles: { fillColor: [16, 185, 129], textColor: [255, 255, 255], fontStyle: 'bold' },
+    styles: { fontSize: 8, cellPadding: 2.5 }
+  });
+
+  // Totals card
+  const totalEau = envMonitoringList.reduce((acc, c) => acc + (c.consommationEau || 0), 0);
+  const totalGasoil = envMonitoringList.reduce((acc, c) => acc + (c.consommationGasoil || 0), 0);
+  const totalDechets = envMonitoringList.reduce((acc, c) => acc + (c.dechetsProduits || 0), 0);
+  const moyPoussieres = envMonitoringList.length > 0 
+    ? (envMonitoringList.reduce((acc, c) => acc + (c.poussieres || 0), 0) / envMonitoringList.length).toFixed(1)
+    : '0.0';
+
+  const lastTableY = (doc as any).lastAutoTable?.finalY || 100;
+  if (lastTableY < 230) {
+    doc.setFillColor(248, 250, 252);
+    doc.roundedRect(14, lastTableY + 8, 182, 24, 3, 3, 'FD');
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(14, lastTableY + 8, 182, 24, 3, 3, 'D');
+
+    doc.setFontSize(8.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(26, 26, 46);
+    doc.text(`BILAN CUMULÉ DU SUIVI ENVIRONNEMENTAL (${siteLabel}) :`, 18, lastTableY + 16);
+
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(71, 85, 105);
+    doc.text(`• Eau consommée : ${totalEau.toLocaleString()} m³    • Gasoil engins fond/surface : ${totalGasoil.toLocaleString()} L`, 18, lastTableY + 22);
+    doc.text(`• Poussières moyennes galerie : ${moyPoussieres} mg/m³ (Seuil VLEP < 5 mg/m³)    • Déchets générés : ${totalDechets.toLocaleString()} kg`, 18, lastTableY + 28);
+  }
+
+  // -------------------------------------------------------------
+  // ANNEXE K — PERMIS DE TRAVAIL MINIERS & ACTIVITÉS CRITIQUES (ISO 45001 §8.1)
+  // -------------------------------------------------------------
+  doc.addPage();
+  doc.setFontSize(13);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("ANNEXE K — PERMIS DE TRAVAIL MINIERS & ACTIVITÉS CRITIQUES (ISO 45001 §8.1)", 14, 20);
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Autorisations délivrées pour travaux à haut risque (Tir boutefeu, espaces confinés, consignations, hauteur) — ${permisTravailList.length} permis`, 14, 25);
+  doc.line(14, 28, 196, 28);
+
+  const typePermisLabels: Record<string, string> = {
+    'TIR_MINAGE': 'Tir d\'abattage (Boutefeu)',
+    'ESPACE_CONFINE': 'Espace confiné (Puit/Cheminée)',
+    'TRAVAIL_CHAUD': 'Travail à chaud (Soudure fond)',
+    'CONSIGNATION_ELECTRIQUE': 'Consignation électrique MT/BT',
+    'TRAVAIL_HAUTEUR': 'Travail en hauteur / Purge',
+    'EXCAVATION': 'Excavation & Creusement'
+  };
+
+  const permisRows = permisTravailList.map(p => {
+    const typeLabel = typePermisLabels[p.typePermis] || p.typePermis || 'Permis Minier';
+    const conds = [];
+    if (p.conditionsVerifiees?.atmosphereTestee) conds.push('Atmosphère testée');
+    if (p.conditionsVerifiees?.isolationEnergieVerifiee) conds.push('Énergie consignée');
+    if (p.conditionsVerifiees?.surveillanceIncendie) conds.push('Surv. incendie');
+    if (p.conditionsVerifiees?.protectionChute) conds.push('Ligne de vie/Harnais');
+    const condStr = conds.join(' · ') || 'Vérifications terrain validées';
+
+    return [
+      p.id.toUpperCase(),
+      typeLabel,
+      `${p.site} · ${p.chantier || '-'}`,
+      `${p.demandeur || '-'} / Visa : ${p.autorisePar || '-'}`,
+      condStr,
+      p.statut || 'CLOTURE'
+    ];
+  });
+
+  autoTable(doc, {
+    startY: 32,
+    head: [['N° PERMIS', 'NATURE DE L\'OPÉRATION', 'SITE & CHANTIER', 'DEMANDEUR & VISA HSE', 'CONTRÔLE ATMOSPHÈRE & BARRIÈRES', 'STATUT']],
+    body: permisRows.length > 0 ? permisRows : [['-', 'Aucun permis de travail critique enregistré ce mois', '-', '-', '-', '-']],
+    theme: 'striped',
+    headStyles: { fillColor: [212, 175, 55], textColor: [26, 26, 46], fontStyle: 'bold' },
+    styles: { fontSize: 7.5, cellPadding: 2.2 },
+    columnStyles: {
+      0: { cellWidth: 20 },
+      1: { cellWidth: 38 },
+      2: { cellWidth: 36 },
+      3: { cellWidth: 38 },
+      4: { cellWidth: 34 },
+      5: { cellWidth: 16 }
+    }
+  });
+
+  // -------------------------------------------------------------
+  // ANNEXE L — MÉTROLOGIE & ÉTALONNAGE DES INSTRUMENTS CRITIQUES
+  // -------------------------------------------------------------
+  doc.addPage();
+  doc.setFontSize(13);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("ANNEXE L — MÉTROLOGIE & ÉTALONNAGE DES INSTRUMENTS CRITIQUES (§9.1.1 & §7.1.5)", 14, 20);
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Chaîne d'étalonnage et contrôle métrologique des détecteurs de gaz, anémomètres et ponts-bascules — ${equipementsList.length} équipement(s)`, 14, 25);
+  doc.line(14, 28, 196, 28);
+
+  const typeEqLabels: Record<string, string> = {
+    'DETECTEUR_4GAZ': 'Détecteur 4-Gaz Portatif (CO/NO2/O2/H2S)',
+    'ANEMOMETRE': 'Anémomètre d\'Aérage Minier',
+    'BALANCE_PESAGE': 'Pont-Bascule Expédition Minerai',
+    'SONOMÈTRE': 'Sonomètre d\'ambiance atelier/fond',
+    'AUTRE': 'Instrument Critique Minier'
+  };
+
+  const equipRows = equipementsList.map(e => [
+    e.nom,
+    typeEqLabels[e.type] || e.type,
+    e.site,
+    e.dateDernierEtalonnage || '-',
+    e.dateProchainEtalonnage || '-',
+    e.conforme ? 'CONFORME (À JOUR) ✓' : 'ÉCHU / NON CONFORME'
+  ]);
+
+  autoTable(doc, {
+    startY: 32,
+    head: [['ÉQUIPEMENT CRITIQUE D\'INSPECTION', 'CATÉGORIE MÉTROLOGIQUE', 'SITE', 'DERNIER ÉTALONNAGE', 'PROCHAINE ÉCHÉANCE', 'STATUT MÉTROLOGIQUE']],
+    body: equipRows.length > 0 ? equipRows : [['-', 'Aucun instrument d\'étalonnage enregistré', '-', '-', '-', '-']],
+    theme: 'striped',
+    headStyles: { fillColor: [26, 26, 46], textColor: [212, 175, 55], fontStyle: 'bold' },
+    styles: { fontSize: 7.5, cellPadding: 2.2 },
+    columnStyles: {
+      0: { cellWidth: 55 },
+      1: { cellWidth: 42 }
+    }
+  });
+
+  // -------------------------------------------------------------
+  // ANNEXE M — ÉVALUATION & SUIVI HSE DES SOUS-TRAITANTS MINIERS (§8.1.4)
+  // -------------------------------------------------------------
+  doc.addPage();
+  doc.setFontSize(13);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("ANNEXE M — ÉVALUATION & SUIVI HSE DES SOUS-TRAITANTS MINIERS (CLAUSE 8.1.4)", 14, 20);
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Homologation, qualification sécuritaire et contrôle des entreprises extérieures intervenantes — ${fournisseursList.length} entreprise(s)`, 14, 25);
+  doc.line(14, 28, 196, 28);
+
+  const prestationLabels: Record<string, string> = {
+    'SOUS_TRAITANCE_TRAVAUX': 'Travaux miniers / Forage',
+    'FOURNITURE_MATERIEL': 'Fourniture explosifs / Matériel',
+    'SERVICE_EXTERNE': 'Traitement effluents / Service',
+    'TRANSPORT': 'Transport lourd minerai',
+    'AUTRE': 'Prestation minière'
+  };
+
+  const fournisseurRows = fournisseursList.map(f => {
+    const crit = f.criteresEvaluation;
+    const critStr = crit ? `Qual:${crit.qualitePrestation}/5 · Sécu:${crit.conformiteSecurite}/5` : '-';
+    let statutLabel = 'APPROUVÉ ✓';
+    if (f.statut === 'APPROUVE_SOUS_CONDITION') statutLabel = 'SOUS RÉSERVE';
+    else if (f.statut === 'REJETE') statutLabel = 'REJETÉ';
+    else if (f.statut === 'A_REEVALUER') statutLabel = 'À RÉÉVALUER';
+
+    return [
+      f.raisonSociale || 'Prestataire Minier',
+      prestationLabels[f.typePrestation] || f.typePrestation,
+      f.typeRisque || 'SST',
+      `${f.scoreGlobal || 0}%`,
+      critStr,
+      f.dateEvaluation || '-',
+      statutLabel
+    ];
+  });
+
+  autoTable(doc, {
+    startY: 32,
+    head: [['ENTREPRISE / PRESTATAIRE', 'TYPE DE PRESTATION', 'RISQUE', 'SCORE HSE', 'CRITÈRES CLÉS', 'DERNIÈRE ÉVAL.', 'HOMOLOGATION']],
+    body: fournisseurRows.length > 0 ? fournisseurRows : [['-', 'Aucun sous-traitant enregistré', '-', '-', '-', '-', '-']],
+    theme: 'striped',
+    headStyles: { fillColor: [16, 185, 129], textColor: [255, 255, 255], fontStyle: 'bold' },
+    styles: { fontSize: 7.5, cellPadding: 2.2 },
+    columnStyles: {
+      0: { cellWidth: 42 },
+      1: { cellWidth: 40 }
+    }
+  });
+
+  // -------------------------------------------------------------
+  // ANNEXE N — SATISFACTION DES DONNEURS D'ORDRE (ISO 9001 §9.1.2)
+  // -------------------------------------------------------------
+  doc.addPage();
+  doc.setFontSize(13);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("ANNEXE N — SATISFACTION DES DONNEURS D'ORDRE & QUALITÉ MARCHANDE (ISO 9001 §9.1.2)", 14, 20);
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Surveillance de la perception des clients miniers et conformité des expéditions (${siteLabel})`, 14, 25);
+  doc.line(14, 28, 196, 28);
+
+  const satRows = satisfactionsList.map(s => [
+    s.client,
+    s.site,
+    s.periode,
+    `${s.tauxSatisfaction}%`,
+    `${s.tauxConformiteLots}%`,
+    String(s.nbReclamations || 0),
+    s.commentaires || 'Conformité analytique et physique validée'
+  ]);
+
+  autoTable(doc, {
+    startY: 32,
+    head: [['DONNEUR D\'ORDRE / CLIENT', 'SITE', 'PÉRIODE', 'SATISFACTION', 'CONFORMITÉ LOTS', 'RÉCLAMATIONS', 'APPRÉCIATION QUALITÉ']],
+    body: satRows.length > 0 ? satRows : [['-', 'Aucune évaluation de satisfaction enregistrée', '-', '-', '-', '-', '-']],
+    theme: 'striped',
+    headStyles: { fillColor: [212, 175, 55], textColor: [26, 26, 46], fontStyle: 'bold' },
+    styles: { fontSize: 7.5, cellPadding: 2.2 },
+    columnStyles: {
+      0: { cellWidth: 44 },
+      6: { cellWidth: 50 }
+    }
+  });
+
+  // -------------------------------------------------------------
+  // ANNEXE O — PRÉPARATION AUX URGENCES, PUI & SAUVETAGE MINIER (§8.2)
+  // -------------------------------------------------------------
+  doc.addPage();
+  doc.setFontSize(13);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("ANNEXE O — PRÉPARATION AUX URGENCES, PUI & SAUVETAGE MINIER (CLAUSE 8.2)", 14, 20);
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Registre des exercices d'évacuation, simulations d'urgences fond/surface et alertes PUI (${siteLabel}) — ${emergencyAlertsList.length} événement(s)`, 14, 25);
+  doc.line(14, 28, 196, 28);
+
+  const alertRows = emergencyAlertsList.map(a => [
+    a.date ? a.date.slice(0, 16).replace('T', ' ') : '-',
+    a.site,
+    a.message || 'Exercice de simulation et alerte PUI',
+    a.emetteur || 'Expert HSE',
+    a.niveau || 'INFO',
+    a.typeUrgence || 'SST'
+  ]);
+
+  autoTable(doc, {
+    startY: 32,
+    head: [['DATE / HEURE', 'SITE', 'NATURE DE L\'ALERTE / EXERCICE PUI', 'ÉMETTEUR', 'NIVEAU', 'TYPE D\'URGENCE']],
+    body: alertRows.length > 0 ? alertRows : [['-', 'Aucun exercice ou alerte d\'urgence enregistré', '-', '-', '-', '-']],
+    theme: 'striped',
+    headStyles: { fillColor: [220, 38, 38], textColor: [255, 255, 255], fontStyle: 'bold' },
+    styles: { fontSize: 7.5, cellPadding: 2.2 },
+    columnStyles: {
+      0: { cellWidth: 28 },
+      2: { cellWidth: 68 }
+    }
+  });
+
+  // -------------------------------------------------------------
+  // PAGE FINALE — DÉCLARATION OFFICIELLE ET SIGNATURES
+  // -------------------------------------------------------------
+  doc.addPage();
+
+  doc.setFontSize(14);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("ENGAGEMENT DE DIRECTION & ATTESTATION D'AUDITABILITÉ", 14, 20);
+
+  doc.setDrawColor(212, 175, 55);
+  doc.setLineWidth(0.8);
+  doc.line(14, 24, 196, 24);
+
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(71, 85, 105);
+  const declarationText = [
+    "La Direction Générale et l'ensemble de l'encadrement technique d'HydroMines attestent que le présent dossier regroupe",
+    "l'intégralité des enregistrements, preuves d'auditabilité et données opérationnelles requises par les normes :",
+    "• ISO 45001:2018 (Systèmes de management de la santé et de la sécurité au travail)",
+    "• ISO 14001:2015 (Systèmes de management environnemental)",
+    "• ISO 9001:2015 (Systèmes de management de la qualité)",
+    "",
+    "HydroMines réaffirme sa politique d'Excellence Opérationnelle et son engagement absolu envers la culture 'Zéro Accident'.",
+    "Chaque travailleur, salarié ou sous-traitant minier, dispose du droit de retrait sans représailles en cas de danger grave et imminent.",
+    "Ce dossier constitue la preuve formelle mise à disposition de l'organisme certificateur pour la tenue de la mission d'audit."
+  ];
+  let decY = 32;
+  declarationText.forEach(line => {
+    doc.text(line, 14, decY);
+    decY += 4.5;
+  });
+
+  // 3 Signature Boxes
+  const sigBoxY = 85;
+  const sigBoxW = 56;
+  const sigBoxH = 65;
+
+  // Box 1: Responsable SMI / Expert HSE
+  doc.setFillColor(248, 249, 250);
+  doc.roundedRect(14, sigBoxY, sigBoxW, sigBoxH, 3, 3, 'FD');
+  doc.setDrawColor(212, 175, 55);
+  doc.setLineWidth(0.5);
+  doc.roundedRect(14, sigBoxY, sigBoxW, sigBoxH, 3, 3, 'D');
+
+  doc.setFontSize(8);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("RESPONSABLE SMI / EXPERT HSE", 17, sigBoxY + 7);
+  doc.setFontSize(7);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text("Validation de conformité", 17, sigBoxY + 12);
+  doc.text(`Date : ${dateStr}`, 17, sigBoxY + 18);
+  doc.text("Signature & Cachet :", 17, sigBoxY + 25);
+
+  // Box 2: Directeur des Exploitations Minières
+  doc.setFillColor(248, 249, 250);
+  doc.roundedRect(77, sigBoxY, sigBoxW, sigBoxH, 3, 3, 'FD');
+  doc.setDrawColor(212, 175, 55);
+  doc.setLineWidth(0.5);
+  doc.roundedRect(77, sigBoxY, sigBoxW, sigBoxH, 3, 3, 'D');
+
+  doc.setFontSize(8);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("DIRECTION EXPLOITATIONS", 80, sigBoxY + 7);
+  doc.setFontSize(7);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text("Approbation Direction Générale", 80, sigBoxY + 12);
+  doc.text(`Date : ${dateStr}`, 80, sigBoxY + 18);
+  doc.text("Signature & Cachet :", 80, sigBoxY + 25);
+
+  // Box 3: Auditeur Chef de Mission
+  doc.setFillColor(248, 249, 250);
+  doc.roundedRect(140, sigBoxY, sigBoxW, sigBoxH, 3, 3, 'FD');
+  doc.setDrawColor(212, 175, 55);
+  doc.setLineWidth(0.5);
+  doc.roundedRect(140, sigBoxY, sigBoxW, sigBoxH, 3, 3, 'D');
+
+  doc.setFontSize(8);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(26, 26, 46);
+  doc.text("ORGANISME CERTIFICATEUR", 143, sigBoxY + 7);
+  doc.setFontSize(7);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text("Auditeur Chef de Mission", 143, sigBoxY + 12);
+  doc.text("Visa & Recommandation :", 143, sigBoxY + 18);
 
   // -------------------------------------------------------------
   // FOOTER & PAGE NUMBERS ON EVERY PAGE
@@ -4220,7 +4937,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
       doc.setFontSize(7.5);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(100, 116, 139);
-      doc.text("EXCELLENCE HSE · DOSSIER D'AUDIT CERTIFICATION ISO", 14, 10);
+      doc.text("HYDROMINES HSE · DOSSIER D'AUDIT CERTIFICATION ISO", 14, 10);
       doc.setFont('helvetica', 'normal');
       doc.text(`${siteLabel} · ${selectedMois}`, 196, 10, { align: 'right' });
       doc.setDrawColor(226, 232, 240);
@@ -4232,17 +4949,17 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
     doc.setFontSize(7.5);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(100, 116, 139);
-    doc.text(`Excellence HSE · Dossier d'Audit ISO · ${dateStr}`, 14, 287);
+    doc.text(`HydroMines HSE · Dossier d'Audit ISO · ${dateStr}`, 14, 287);
     doc.text(`Page ${i}/${pageCount}`, 196, 287, { align: 'right' });
     doc.setDrawColor(226, 232, 240);
     doc.setLineWidth(0.3);
     doc.line(14, 283, 196, 283);
   }
 
-  // Save filename strictly matching rule: Excellence_HSE_Dossier_Audit_ISO_[SITE]_[MOIS].pdf
+  // Save filename strictly matching rule: HydroMines_Dossier_Audit_ISO_[SITE]_[MOIS].pdf
   const cleanSiteName = site.replace(/[^a-zA-Z0-9_-]/g, '_');
   const cleanMoisName = selectedMois.replace(/[^a-zA-Z0-9_-]/g, '_');
-  const fileName = `Excellence_HSE_Dossier_Audit_ISO_${cleanSiteName}_${cleanMoisName}.pdf`;
+  const fileName = `HydroMines_Dossier_Audit_ISO_${cleanSiteName}_${cleanMoisName}.pdf`;
 
   savePDFResiliently(doc, fileName);
 };

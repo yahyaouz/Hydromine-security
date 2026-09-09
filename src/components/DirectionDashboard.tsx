@@ -1,0 +1,1370 @@
+import React, { useState, useEffect, useCallback } from "react";
+import {
+  FileText, Plus, Search, Filter, CheckCircle, AlertTriangle, Clock,
+  Calendar, Building, FileCheck, RefreshCw, Upload, X, Shield, ChevronDown,
+  ChevronRight, ArrowRight, Eye, Edit2, Edit, Trash2, Download, Check, AlertOctagon,
+  ExternalLink, Layers, FolderOpen, Paperclip, Award, BarChart2, BarChart3,
+  TrendingUp, TrendingDown, Users, Activity, HelpCircle, Scale, ShieldCheck,
+  ShieldAlert, RefreshCcw, Info, ClipboardCheck, FileDown, ChevronUp
+} from "lucide-react";
+import {
+  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine
+} from "recharts";
+import {
+  Site, RevueDirection, DecisionRevueDirection, IsoScoreResult,
+  IsoScoreStatus, IsoNorme
+} from "../types";
+import { db } from "../lib/db";
+import { storage } from "../lib/firebase";
+import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
+import { DOCUMENTS_OBLIGATOIRES } from "../constants/documentsObligatoires";
+import { getIsoScoreStatus, getIsoScoreColor, getIsoScoreLabel } from "../constants/isoMapping";
+import { CircularGauge } from "./VGPComponents";
+import { generateIsoAuditPdf } from "../lib/pdf";
+import bannerExcellence from "../assets/images/Banner excellence.jpg";
+import excellenceLogo from "../assets/images/excellence_logo.webp";
+
+export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onUpdateScores?: () => void }) {
+  const [revues, setRevues] = useState<RevueDirection[]>([]);
+  const [filterSite, setFilterSite] = useState<Site | 'TOUS'>('TOUS');
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingRevue, setEditingRevue] = useState<RevueDirection | null>(null);
+  const [expandedRevueId, setExpandedRevueId] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [activeFormTab, setActiveFormTab] = useState<'GENERAL' | 'ENTREES' | 'DECISIONS' | 'PIECES'>('GENERAL');
+
+  // Form State
+  const [formSite, setFormSite] = useState<Site | 'TOUS'>('TOUS');
+  const [formPeriode, setFormPeriode] = useState('');
+  const [formDateRevue, setFormDateRevue] = useState(new Date().toISOString().slice(0, 10));
+  const [formResponsable, setFormResponsable] = useState(user?.displayName || user?.email || 'Direction HSE');
+  const [formStatut, setFormStatut] = useState<'PLANIFIEE' | 'REALISEE' | 'CLOTUREE'>('REALISEE');
+  const [formParticipants, setFormParticipants] = useState('');
+  const [formSuiviActions, setFormSuiviActions] = useState('');
+  const [formChangementsContexte, setFormChangementsContexte] = useState('');
+  const [formPerfKpi, setFormPerfKpi] = useState('');
+  const [formAudits, setFormAudits] = useState('');
+  const [formSatisfaction, setFormSatisfaction] = useState('');
+  const [formRessources, setFormRessources] = useState('');
+  const [formOpportunites, setFormOpportunites] = useState('');
+  const [formBesoinsChangement, setFormBesoinsChangement] = useState('');
+  const [formDecisions, setFormDecisions] = useState<DecisionRevueDirection[]>([]);
+  const [formFileUrl, setFormFileUrl] = useState<string | null>(null);
+  const [formFileName, setFormFileName] = useState<string | null>(null);
+
+  const loadRevues = useCallback(() => {
+    const data = db.getRevuesDirection(filterSite);
+    setRevues(data.sort((a, b) => new Date(b.dateRevue || 0).getTime() - new Date(a.dateRevue || 0).getTime()));
+  }, [filterSite]);
+
+  useEffect(() => {
+    loadRevues();
+  }, [loadRevues]);
+
+  const resetForm = () => {
+    setEditingRevue(null);
+    setFormSite('TOUS');
+    setFormPeriode(`${new Date().getFullYear()}-Q${Math.ceil((new Date().getMonth() + 1) / 3)}`);
+    setFormDateRevue(new Date().toISOString().slice(0, 10));
+    setFormResponsable(user?.displayName || user?.email || 'Direction HSE');
+    setFormStatut('REALISEE');
+    setFormParticipants('Membres de la Direction, Responsables HSE, Chefs de site');
+    setFormSuiviActions('');
+    setFormChangementsContexte('');
+    setFormPerfKpi('');
+    setFormAudits('');
+    setFormSatisfaction('');
+    setFormRessources('');
+    setFormOpportunites('');
+    setFormBesoinsChangement('');
+    setFormDecisions([]);
+    setFormFileUrl(null);
+    setFormFileName(null);
+    setUploadProgress(null);
+    setActiveFormTab('GENERAL');
+  };
+
+  const handleOpenNew = () => {
+    resetForm();
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEdit = (r: RevueDirection) => {
+    setEditingRevue(r);
+    setFormSite(r.site || 'TOUS');
+    setFormPeriode(r.periode || '');
+    setFormDateRevue(r.dateRevue || new Date().toISOString().slice(0, 10));
+    setFormResponsable(r.responsable || '');
+    setFormStatut(r.statut || 'REALISEE');
+    setFormParticipants(Array.isArray(r.participants) ? r.participants.join(', ') : (r.participants || ''));
+    setFormSuiviActions(r.suiviActionsRevuePrecedente || '');
+    setFormChangementsContexte(r.changementsContexteInterneExterne || '');
+    setFormPerfKpi(r.performanceIndicateurs || '');
+    setFormAudits(r.resultatsAudits || '');
+    setFormSatisfaction(r.satisfactionPartiesInteressees || '');
+    setFormRessources(r.adequationRessources || '');
+    setFormOpportunites(r.opportunitesAmelioration || '');
+    setFormBesoinsChangement(r.besoinsChangementSMQSE || '');
+    setFormDecisions(r.decisions || []);
+    setFormFileUrl(r.fichierCompteRenduUrl || null);
+    setFormFileName(r.fichierCompteRenduNom || null);
+    setUploadProgress(null);
+    setActiveFormTab('GENERAL');
+    setIsModalOpen(true);
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.type !== 'application/pdf') {
+      alert('Veuillez sélectionner un fichier au format PDF.');
+      return;
+    }
+
+    const tempId = editingRevue ? editingRevue.id : `revue_${Date.now()}`;
+    const storageRef = ref(storage, `revues_direction/${tempId}/${Date.now()}_${file.name}`);
+    const uploadTask = uploadBytesResumable(storageRef, file);
+
+    uploadTask.on(
+      'state_changed',
+      (snapshot) => {
+        const progress = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
+        setUploadProgress(progress);
+      },
+      (error) => {
+        console.error('Erreur téléversement compte-rendu PDF:', error);
+        alert('Erreur lors du téléversement du fichier.');
+        setUploadProgress(null);
+      },
+      async () => {
+        const downloadUrl = await getDownloadURL(uploadTask.snapshot.ref);
+        setFormFileUrl(downloadUrl);
+        setFormFileName(file.name);
+        setUploadProgress(100);
+      }
+    );
+  };
+
+  const handleAddDecision = () => {
+    setFormDecisions([
+      ...formDecisions,
+      { texte: '', responsable: '', delai: '', statut: 'EN_COURS' }
+    ]);
+  };
+
+  const handleUpdateDecision = (index: number, field: keyof DecisionRevueDirection, value: string) => {
+    const updated = [...formDecisions];
+    updated[index] = { ...updated[index], [field]: value };
+    setFormDecisions(updated);
+  };
+
+  const handleRemoveDecision = (index: number) => {
+    setFormDecisions(formDecisions.filter((_, i) => i !== index));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const id = editingRevue ? editingRevue.id : `revue_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
+    const participantsList = formParticipants.split(',').map(p => p.trim()).filter(Boolean);
+
+    const payload: RevueDirection = {
+      id,
+      site: formSite,
+      periode: formPeriode,
+      dateRevue: formDateRevue,
+      participants: participantsList,
+      suiviActionsRevuePrecedente: formSuiviActions,
+      changementsContexteInterneExterne: formChangementsContexte,
+      performanceIndicateurs: formPerfKpi,
+      resultatsAudits: formAudits,
+      satisfactionPartiesInteressees: formSatisfaction,
+      adequationRessources: formRessources,
+      decisions: formDecisions,
+      opportunitesAmelioration: formOpportunites,
+      besoinsChangementSMQSE: formBesoinsChangement,
+      responsable: formResponsable,
+      statut: formStatut,
+      fichierCompteRenduUrl: formFileUrl,
+      fichierCompteRenduNom: formFileName,
+      clauseIds: ['45001-9.3', '14001-9.3', '9001-9.3'],
+      createdAt: editingRevue ? editingRevue.createdAt : new Date().toISOString(),
+    };
+
+    if (editingRevue) {
+      await db.updateRevueDirection(id, payload);
+    } else {
+      await db.createRevueDirection(payload);
+    }
+
+    setIsModalOpen(false);
+    resetForm();
+    loadRevues();
+    if (onUpdateScores) onUpdateScores();
+  };
+
+  const handleDelete = async (id: string) => {
+    if (confirm("Êtes-vous sûr de vouloir supprimer cette Revue de Direction ? Cette action est irréversible.")) {
+      await db.deleteRevueDirection(id);
+      loadRevues();
+      if (onUpdateScores) onUpdateScores();
+    }
+  };
+
+  const handleToggleDecisionStatus = async (revue: RevueDirection, decisionIndex: number) => {
+    const updatedDecisions = [...revue.decisions];
+    const current = updatedDecisions[decisionIndex].statut;
+    updatedDecisions[decisionIndex].statut = current === 'TERMINE' ? 'EN_COURS' : 'TERMINE';
+    await db.updateRevueDirection(revue.id, { decisions: updatedDecisions });
+    loadRevues();
+    if (onUpdateScores) onUpdateScores();
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* HEADER REVUE DE DIRECTION */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-[2.5rem] bg-slate-800/50 border border-slate-700/50">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <ClipboardCheck className="w-5 h-5 text-[#D4AF37]" />
+            <h2 className="text-sm font-black uppercase tracking-widest text-[#D4AF37]">
+              REVUES DE DIRECTION (CLAUSE ISO 9.3)
+            </h2>
+          </div>
+          <p className="text-xs text-slate-400">
+            Revue périodique du système de management par la direction — Exigence obligatoire ISO 45001, 14001 & 9001
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <select
+            value={filterSite}
+            onChange={(e) => setFilterSite(e.target.value as any)}
+            className="bg-slate-900 border border-slate-700 text-slate-200 text-xs font-semibold px-3 py-2 rounded-xl focus:outline-none focus:border-[#D4AF37]"
+          >
+            <option value="TOUS">Tous les sites</option>
+            <option value="SMI">SMI</option>
+            <option value="OUMEJRANE">Oumejrane</option>
+            <option value="KOUDIA">Koudia</option>
+            <option value="OUANSIMI">Ouansimi</option>
+            <option value="BOU-AZZER">Bou-Azzer</option>
+          </select>
+
+          <button
+            onClick={handleOpenNew}
+            className="flex items-center gap-2 bg-[#D4AF37] hover:bg-[#B8960C] text-slate-950 font-black px-4 py-2 rounded-xl text-xs uppercase tracking-wider transition-all shadow-md shrink-0 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            Nouvelle Revue
+          </button>
+        </div>
+      </div>
+
+      {/* LISTE DES REVUES */}
+      {revues.length === 0 ? (
+        <div className="p-8 rounded-3xl bg-slate-900/60 border border-slate-800 text-center space-y-3">
+          <ClipboardCheck className="w-10 h-10 text-slate-600 mx-auto" />
+          <p className="text-sm text-slate-400 font-semibold">
+            Aucune revue de direction enregistrée pour ce filtre.
+          </p>
+          <p className="text-xs text-slate-500 max-w-md mx-auto">
+            La clause 9.3 exige une revue de direction au moins une fois par an (12 mois glissants) pour valider la conformité ISO.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {revues.map((r) => {
+            const totalDecisions = r.decisions ? r.decisions.length : 0;
+            const terminesCount = r.decisions ? r.decisions.filter(d => d.statut === 'TERMINE').length : 0;
+            const ratioPct = totalDecisions > 0 ? Math.round((terminesCount / totalDecisions) * 100) : 100;
+            const isExpanded = expandedRevueId === r.id;
+
+            const badgeColor = r.statut === 'CLOTUREE' 
+              ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+              : r.statut === 'REALISEE'
+              ? 'bg-blue-500/20 text-blue-400 border-blue-500/30'
+              : 'bg-amber-500/20 text-amber-400 border-amber-500/30';
+
+            return (
+              <div
+                key={r.id}
+                className="rounded-3xl bg-slate-900/90 border border-slate-800 p-6 shadow-md space-y-4 transition-all"
+              >
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-3">
+                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${badgeColor}`}>
+                        {r.statut}
+                      </span>
+                      <span className="text-xs font-black uppercase text-[#D4AF37] tracking-wider">
+                        {r.site} {r.periode ? `· ${r.periode}` : ''}
+                      </span>
+                    </div>
+                    <h3 className="text-base font-bold text-white flex items-center gap-2">
+                      <Calendar className="w-4 h-4 text-slate-400" />
+                      Revue tenue le {r.dateRevue || 'Date non précisée'}
+                    </h3>
+                    <p className="text-xs text-slate-400 flex items-center gap-2">
+                      <Users className="w-3.5 h-3.5 text-slate-500" />
+                      Animateur/Responsable : <strong className="text-slate-200">{r.responsable}</strong>
+                      {r.participants && r.participants.length > 0 && (
+                        <span>({r.participants.length} participant(s))</span>
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {r.fichierCompteRenduUrl && (
+                      <a
+                        href={r.fichierCompteRenduUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition-all"
+                      >
+                        <FileDown className="w-3.5 h-3.5 text-[#D4AF37]" />
+                        Compte-Rendu PDF
+                      </a>
+                    )}
+                    <button
+                      onClick={() => handleOpenEdit(r)}
+                      className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer"
+                      title="Éditer"
+                    >
+                      <Edit className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => handleDelete(r.id)}
+                      className="p-2 rounded-xl bg-red-950/40 hover:bg-red-900/60 text-red-400 border border-red-800/50 cursor-pointer"
+                      title="Supprimer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => setExpandedRevueId(isExpanded ? null : r.id)}
+                      className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer"
+                    >
+                      {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* SUIVI DÉCISIONS SUMMARY */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-950/50 p-4 rounded-2xl border border-slate-800 text-xs">
+                  <div>
+                    <span className="text-slate-400 block text-[10px] font-semibold uppercase">Avancement des Décisions</span>
+                    <div className="flex items-center gap-2 mt-1">
+                      <strong className="text-white font-mono text-sm">{terminesCount} / {totalDecisions}</strong>
+                      <span className="text-slate-400">({ratioPct}%)</span>
+                    </div>
+                  </div>
+                  <div className="md:col-span-2 flex items-center">
+                    <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden border border-slate-700">
+                      <div
+                        className="bg-[#D4AF37] h-full transition-all duration-500"
+                        style={{ width: `${ratioPct}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* CONTENU DÉTAILLÉ (COLLAPSIBLE) */}
+                {isExpanded && (
+                  <div className="space-y-4 pt-2 text-xs border-t border-slate-800">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {r.suiviActionsRevuePrecedente && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Suivi des actions précédentes :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.suiviActionsRevuePrecedente}</p>
+                        </div>
+                      )}
+                      {r.changementsContexteInterneExterne && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Changements de contexte :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.changementsContexteInterneExterne}</p>
+                        </div>
+                      )}
+                      {r.performanceIndicateurs && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Performance & KPIs :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.performanceIndicateurs}</p>
+                        </div>
+                      )}
+                      {r.resultatsAudits && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Résultats des audits :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.resultatsAudits}</p>
+                        </div>
+                      )}
+                      {r.opportunitesAmelioration && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Opportunités d'amélioration :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.opportunitesAmelioration}</p>
+                        </div>
+                      )}
+                      {r.besoinsChangementSMQSE && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Besoins de changement du SMQSE :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.besoinsChangementSMQSE}</p>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* DÉCISIONS LIST */}
+                    {r.decisions && r.decisions.length > 0 && (
+                      <div className="space-y-2 pt-2">
+                        <strong className="text-[#D4AF37] uppercase text-[11px] tracking-wider block">
+                          Décisions et plan d'action de la revue ({r.decisions.length})
+                        </strong>
+                        <div className="space-y-2">
+                          {r.decisions.map((dec, idx) => (
+                            <div
+                              key={idx}
+                              className="flex flex-col sm:flex-row sm:items-center justify-between p-3 bg-slate-950 rounded-xl border border-slate-800 gap-2"
+                            >
+                              <div className="space-y-0.5">
+                                <p className="text-slate-200 font-semibold">{dec.texte}</p>
+                                <p className="text-[11px] text-slate-400">
+                                  Responsable: <strong className="text-slate-300">{dec.responsable || 'Non assigné'}</strong> · Délai: <strong className="text-slate-300">{dec.delai || 'Non fixé'}</strong>
+                                </p>
+                              </div>
+                              <button
+                                onClick={() => handleToggleDecisionStatus(r, idx)}
+                                className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border shrink-0 cursor-pointer transition-all ${
+                                  dec.statut === 'TERMINE'
+                                    ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40 hover:bg-emerald-500/30'
+                                    : 'bg-amber-500/20 text-amber-400 border-amber-500/40 hover:bg-amber-500/30'
+                                }`}
+                              >
+                                {dec.statut === 'TERMINE' ? '✓ TERMINÉ' : 'EN COURS'}
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* MODAL FORMULAIRE NOUVELLE / ÉDITION REVUE */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl text-white overflow-hidden my-auto">
+            {/* MODAL HEADER */}
+            <div className="p-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
+              <div className="flex items-center gap-3">
+                <ClipboardCheck className="w-6 h-6 text-[#D4AF37]" />
+                <div>
+                  <h3 className="text-base font-black uppercase tracking-wider text-[#D4AF37]">
+                    {editingRevue ? 'Éditer la Revue de Direction' : 'Nouvelle Revue de Direction (Clause ISO 9.3)'}
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Saisie complète des données de la revue pour validation de conformité ISO
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsModalOpen(false)}
+                className="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700 transition-all cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* FORM TABS */}
+            <div className="flex border-b border-slate-800 bg-slate-950/30 px-6 gap-2 overflow-x-auto text-xs font-bold uppercase tracking-wider">
+              {[
+                { id: 'GENERAL', label: '1. Général' },
+                { id: 'ENTREES', label: '2. Entrées ISO' },
+                { id: 'DECISIONS', label: '3. Décisions' },
+                { id: 'PIECES', label: '4. Pièce Jointe PDF' },
+              ].map(tab => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveFormTab(tab.id as any)}
+                  className={`py-3 px-4 border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+                    activeFormTab === tab.id
+                      ? 'border-[#D4AF37] text-[#D4AF37]'
+                      : 'border-transparent text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* MODAL BODY */}
+            <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-6">
+              {/* TAB 1: GENERAL */}
+              {activeFormTab === 'GENERAL' && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">Site concerné *</label>
+                    <select
+                      value={formSite}
+                      onChange={(e) => setFormSite(e.target.value as any)}
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    >
+                      <option value="TOUS">TOUS les sites (Groupe)</option>
+                      <option value="SMI">SMI</option>
+                      <option value="OUMEJRANE">Oumejrane</option>
+                      <option value="KOUDIA">Koudia</option>
+                      <option value="OUANSIMI">Ouansimi</option>
+                      <option value="BOU-AZZER">Bou-Azzer</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">Période (ex: 2026-Q3) *</label>
+                    <input
+                      type="text"
+                      required
+                      value={formPeriode}
+                      onChange={(e) => setFormPeriode(e.target.value)}
+                      placeholder="Ex: 2026-Q3 ou Année 2026"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">Date de réalisation *</label>
+                    <input
+                      type="date"
+                      required
+                      value={formDateRevue}
+                      onChange={(e) => setFormDateRevue(e.target.value)}
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">Statut *</label>
+                    <select
+                      value={formStatut}
+                      onChange={(e) => setFormStatut(e.target.value as any)}
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    >
+                      <option value="PLANIFIEE">PLANIFIÉE</option>
+                      <option value="REALISEE">RÉALISÉE</option>
+                      <option value="CLOTUREE">CLÔTURÉE</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">Animateur / Responsable *</label>
+                    <input
+                      type="text"
+                      required
+                      value={formResponsable}
+                      onChange={(e) => setFormResponsable(e.target.value)}
+                      placeholder="Nom du responsable"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">Participants (séparés par des virgules)</label>
+                    <input
+                      type="text"
+                      value={formParticipants}
+                      onChange={(e) => setFormParticipants(e.target.value)}
+                      placeholder="Ex: Directeur Général, Responsable HSE, Chefs de site..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 2: ENTREES ISO */}
+              {activeFormTab === 'ENTREES' && (
+                <div className="space-y-4 text-xs">
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">1. Suivi des actions de la revue précédente</label>
+                    <textarea
+                      rows={2}
+                      value={formSuiviActions}
+                      onChange={(e) => setFormSuiviActions(e.target.value)}
+                      placeholder="Bilan de mise en œuvre des décisions de la précédente revue..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">2. Changements dans les enjeux internes & externes (Contexte)</label>
+                    <textarea
+                      rows={2}
+                      value={formChangementsContexte}
+                      onChange={(e) => setFormChangementsContexte(e.target.value)}
+                      placeholder="Évolution de la réglementation, organisation, nouvelles exigences..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">3. Performance & Indicateurs HSE/Qualité</label>
+                    <textarea
+                      rows={2}
+                      value={formPerfKpi}
+                      onChange={(e) => setFormPerfKpi(e.target.value)}
+                      placeholder="Statistiques TF1, TG, incidents, objectifs atteints..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">4. Résultats des audits internes & externes</label>
+                    <textarea
+                      rows={2}
+                      value={formAudits}
+                      onChange={(e) => setFormAudits(e.target.value)}
+                      placeholder="Synthèse des constats, écarts et opportunités d'audits..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">5. Consultation parties intéressées & adéquation ressources</label>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <textarea
+                        rows={2}
+                        value={formSatisfaction}
+                        onChange={(e) => setFormSatisfaction(e.target.value)}
+                        placeholder="Retours clients, communautés, autorités..."
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                      />
+                      <textarea
+                        rows={2}
+                        value={formRessources}
+                        onChange={(e) => setFormRessources(e.target.value)}
+                        placeholder="Adéquation budget, personnel, matériel..."
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 3: DECISIONS */}
+              {activeFormTab === 'DECISIONS' && (
+                <div className="space-y-4 text-xs">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-slate-400 font-semibold mb-1">Opportunités d'amélioration identifiées</label>
+                      <textarea
+                        rows={2}
+                        value={formOpportunites}
+                        onChange={(e) => setFormOpportunites(e.target.value)}
+                        placeholder="Axes d'amélioration retenus..."
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-slate-400 font-semibold mb-1">Besoins de changement du SMQSE</label>
+                      <textarea
+                        rows={2}
+                        value={formBesoinsChangement}
+                        onChange={(e) => setFormBesoinsChangement(e.target.value)}
+                        placeholder="Modifications de la politique, objectifs, ressources..."
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 pt-2">
+                    <div className="flex items-center justify-between">
+                      <label className="text-[#D4AF37] font-bold uppercase tracking-wider text-xs">
+                        Liste des Décisions & Actions d'Amélioration ({formDecisions.length})
+                      </label>
+                      <button
+                        type="button"
+                        onClick={handleAddDecision}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-[#D4AF37] text-xs font-semibold border border-slate-700 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Ajouter une décision
+                      </button>
+                    </div>
+
+                    {formDecisions.length === 0 ? (
+                      <p className="text-slate-500 italic p-4 bg-slate-950 rounded-xl border border-slate-800 text-center">
+                        Aucune décision ajoutée pour le moment.
+                      </p>
+                    ) : (
+                      <div className="space-y-3">
+                        {formDecisions.map((dec, idx) => (
+                          <div key={idx} className="p-3 bg-slate-950 rounded-2xl border border-slate-800 space-y-3">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-mono text-[#D4AF37]">Décision #{idx + 1}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveDecision(idx)}
+                                className="text-red-400 hover:text-red-300 p-1 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                            <input
+                              type="text"
+                              value={dec.texte}
+                              onChange={(e) => handleUpdateDecision(idx, 'texte', e.target.value)}
+                              placeholder="Libellé de la décision / action requise..."
+                              className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-[#D4AF37]"
+                            />
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                              <input
+                                type="text"
+                                value={dec.responsable}
+                                onChange={(e) => handleUpdateDecision(idx, 'responsable', e.target.value)}
+                                placeholder="Responsable"
+                                className="bg-slate-900 border border-slate-800 rounded-xl p-2 text-white focus:outline-none focus:border-[#D4AF37]"
+                              />
+                              <input
+                                type="text"
+                                value={dec.delai}
+                                onChange={(e) => handleUpdateDecision(idx, 'delai', e.target.value)}
+                                placeholder="Délai / Échéance"
+                                className="bg-slate-900 border border-slate-800 rounded-xl p-2 text-white focus:outline-none focus:border-[#D4AF37]"
+                              />
+                              <select
+                                value={dec.statut}
+                                onChange={(e) => handleUpdateDecision(idx, 'statut', e.target.value as any)}
+                                className="bg-slate-900 border border-slate-800 rounded-xl p-2 text-white focus:outline-none focus:border-[#D4AF37]"
+                              >
+                                <option value="EN_COURS">EN COURS</option>
+                                <option value="TERMINE">TERMINÉ</option>
+                              </select>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 4: PIECES */}
+              {activeFormTab === 'PIECES' && (
+                <div className="space-y-4 text-xs">
+                  <div className="p-6 bg-slate-950 rounded-2xl border border-slate-800 space-y-4 text-center">
+                    <Paperclip className="w-8 h-8 text-[#D4AF37] mx-auto" />
+                    <div>
+                      <h4 className="font-bold text-white">Compte-Rendu Officiel de la Revue (PDF)</h4>
+                      <p className="text-slate-400 text-xs mt-1">
+                        Téléversez le procès-verbal ou compte-rendu signé en PDF.
+                      </p>
+                    </div>
+
+                    {formFileName && (
+                      <div className="p-3 bg-slate-900 rounded-xl border border-slate-700 flex items-center justify-between text-left">
+                        <div className="flex items-center gap-2 overflow-hidden">
+                          <FileText className="w-4 h-4 text-[#D4AF37] shrink-0" />
+                          <span className="text-slate-200 font-mono truncate">{formFileName}</span>
+                        </div>
+                        {formFileUrl && (
+                          <a
+                            href={formFileUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[#D4AF37] underline text-[11px] shrink-0"
+                          >
+                            Voir
+                          </a>
+                        )}
+                      </div>
+                    )}
+
+                    {uploadProgress !== null && (
+                      <div className="space-y-1">
+                        <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                          <div className="bg-[#D4AF37] h-full transition-all" style={{ width: `${uploadProgress}%` }} />
+                        </div>
+                        <span className="text-[10px] text-slate-400">{uploadProgress}% téléversé</span>
+                      </div>
+                    )}
+
+                    <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-[#D4AF37] border border-slate-700 font-bold cursor-pointer transition-all">
+                      <Upload className="w-4 h-4" />
+                      {formFileName ? 'Remplacer le fichier PDF' : 'Sélectionner le PDF'}
+                      <input
+                        type="file"
+                        accept="application/pdf"
+                        onChange={handleFileUpload}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                </div>
+              )}
+
+              {/* MODAL FOOTER */}
+              <div className="pt-4 border-t border-slate-800 flex items-center justify-between gap-4">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs cursor-pointer"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  className="px-6 py-2.5 rounded-xl bg-[#D4AF37] hover:bg-[#B8960C] text-slate-950 font-black text-xs uppercase tracking-wider cursor-pointer shadow-lg transition-all"
+                >
+                  {editingRevue ? 'Enregistrer les modifications' : 'Créer la Revue de Direction'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function DirectionDashboard({ user }: { user: any }) {
+  const SITES: Site[] = ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'];
+  const currentMonth = new Date().toISOString().slice(0, 7);
+
+  const [isoGroupe, setIsoGroupe] = useState<{
+    iso45001: IsoScoreResult;
+    iso14001: IsoScoreResult;
+    iso9001: IsoScoreResult;
+  } | null>(null);
+
+  const [isoHistory, setIsoHistory] = useState<{
+    mois: string;
+    score45001: number;
+    score14001: number;
+    score9001: number;
+  }[]>([]);
+
+  const [loading, setLoading] = useState(true);
+  const [pageLoadTime] = useState(new Date());
+  const [currentTime, setCurrentTime] = useState(new Date());
+
+  const fusionnerHistorique = (
+    h45001: IsoScoreResult[],
+    h14001: IsoScoreResult[],
+    h9001: IsoScoreResult[]
+  ) => {
+    const moisMap: Record<string, { score45001: number; score14001: number; score9001: number }> = {};
+
+    const registerItem = (item: IsoScoreResult, key: 'score45001' | 'score14001' | 'score9001') => {
+      if (!item) return;
+      const m = item.moisAnnee || item.period || item.calculatedAt?.slice(0, 7) || currentMonth;
+      if (!moisMap[m]) {
+        moisMap[m] = { score45001: 0, score14001: 0, score9001: 0 };
+      }
+      moisMap[m][key] = Math.round(item.pourcentage || 0);
+    };
+
+    (h45001 || []).forEach(item => registerItem(item, 'score45001'));
+    (h14001 || []).forEach(item => registerItem(item, 'score14001'));
+    (h9001 || []).forEach(item => registerItem(item, 'score9001'));
+
+    return Object.keys(moisMap)
+      .sort()
+      .map(m => ({
+        mois: m,
+        score45001: moisMap[m].score45001,
+        score14001: moisMap[m].score14001,
+        score9001: moisMap[m].score9001,
+      }));
+  };
+
+  const loadIsoScores = useCallback(async () => {
+    try {
+      const [scores, hist45001, hist14001, hist9001] = await Promise.all([
+        db.calculateAllIsoScores('TOUS', currentMonth),
+        db.getIsoScoreHistory('TOUS', 'ISO_45001', 3),
+        db.getIsoScoreHistory('TOUS', 'ISO_14001', 3),
+        db.getIsoScoreHistory('TOUS', 'ISO_9001', 3),
+      ]);
+      setIsoGroupe(scores);
+      setIsoHistory(fusionnerHistorique(hist45001 || [], hist14001 || [], hist9001 || []));
+    } catch (err) {
+      console.error("Erreur chargement scores ISO Direction:", err);
+    }
+  }, [currentMonth]);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    loadIsoScores().finally(() => {
+      if (active) setLoading(false);
+    });
+
+    const timerClock = setInterval(() => {
+      setCurrentTime(new Date());
+    }, 60 * 1000);
+
+    const timerIso = setInterval(() => {
+      loadIsoScores();
+    }, 5 * 60 * 1000);
+
+    return () => {
+      active = false;
+      clearInterval(timerClock);
+      clearInterval(timerIso);
+    };
+  }, [loadIsoScores]);
+
+  // Synchronous calculations for Bloc 1 and Bloc 3
+  const sitesData = SITES.map(site => {
+    const score = db.getSafetyScore(site);
+    const tf1 = db.getTF1(site);
+    const tg = db.getTG(site);
+    const jours = db.getDaysSinceLastAccident(site);
+    const anomaliesOuvertes = db.getAnomalies()
+      .filter(a => a.site === site && a.statut !== 'RESOLU').length;
+    const evenementsSite = db.getEvenements()
+      .filter(e => e.site === site)
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const dernierEvenement = evenementsSite[0] || null;
+
+    const hasSufficientData = score > 0 || anomaliesOuvertes > 0 ||
+      db.getSensibilisations().some(s => s.site === site);
+
+    let status: 'VERT' | 'AMBER' | 'ROUGE' | 'EN_ATTENTE' = 'VERT';
+    if (!hasSufficientData) {
+      status = 'EN_ATTENTE';
+    } else if (score < 60 || tf1 > 10 || anomaliesOuvertes > 5) {
+      status = 'ROUGE';
+    } else if (score < 75 || tf1 > 5 || anomaliesOuvertes > 2) {
+      status = 'AMBER';
+    }
+
+    return { site, score, tf1, tg, jours, anomaliesOuvertes, dernierEvenement, hasSufficientData, status };
+  });
+
+  // Alertes pour Bloc 3
+  const alertes: { niveau: 'CRITIQUE' | 'URGENT' | 'ATTENTION'; texte: string }[] = [];
+
+  const accidentsMois = db.getEvenements().filter(e =>
+    e.type === 'ACCIDENT' && e.date?.startsWith(currentMonth)
+  );
+  if (accidentsMois.length > 0) {
+    alertes.push({
+      niveau: 'CRITIQUE',
+      texte: `${accidentsMois.length} accident(s) ce mois — action immédiate requise`
+    });
+  }
+
+  const capaEnRetard = db.getPlanActions().filter(p => {
+    if (p.statut === 'TERMINE') return false;
+    if (!p.delai) return false;
+    const delaiTime = new Date(p.delai).getTime();
+    if (isNaN(delaiTime)) return false;
+    const joursDepasse = Math.floor((Date.now() - delaiTime) / 86400000);
+    return joursDepasse > 15;
+  });
+  if (capaEnRetard.length > 0) {
+    alertes.push({
+      niveau: 'URGENT',
+      texte: `${capaEnRetard.length} plan(s) d'action en retard de plus de 15 jours`
+    });
+  }
+
+  const docsStats = db.getDocumentsIsoStats();
+  if (docsStats.manquants > 0) {
+    alertes.push({
+      niveau: 'ATTENTION',
+      texte: `${docsStats.manquants} document(s) ISO manquant(s) — compléter le registre documentaire`
+    });
+  }
+  if (docsStats.aReviser > 0) {
+    alertes.push({
+      niveau: 'ATTENTION',
+      texte: `${docsStats.aReviser} document(s) avec date de révision dépassée`
+    });
+  }
+
+  if (isoGroupe && isoGroupe.iso45001.pourcentage < 70) {
+    alertes.push({
+      niveau: 'ATTENTION',
+      texte: `Conformité ISO 45001 insuffisante : ${isoGroupe.iso45001.pourcentage}%`
+    });
+  }
+
+  const priorityMap = { CRITIQUE: 1, URGENT: 2, ATTENTION: 3 };
+  alertes.sort((a, b) => priorityMap[a.niveau] - priorityMap[b.niveau]);
+  const displayedAlerts = alertes.slice(0, 5);
+
+  const isAllIsoReady = isoGroupe &&
+    isoGroupe.iso45001.pourcentage >= 85 &&
+    isoGroupe.iso14001.pourcentage >= 85 &&
+    isoGroupe.iso9001.pourcentage >= 85;
+
+  if (loading) {
+    return (
+      <div className="space-y-6 pb-12 bg-white text-slate-900 p-6 rounded-3xl min-h-screen border border-slate-200">
+        <div className="h-28 bg-slate-100 rounded-3xl border border-slate-200 animate-pulse" />
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+          {[1, 2, 3, 4, 5].map(i => (
+            <div key={i} className="h-48 bg-slate-100 rounded-3xl border border-slate-200 animate-pulse" />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="h-64 bg-slate-100 rounded-3xl border border-slate-200 animate-pulse" />
+          <div className="h-64 bg-slate-100 rounded-3xl border border-slate-200 animate-pulse" />
+        </div>
+        <div className="h-64 bg-slate-100 rounded-3xl border border-slate-200 animate-pulse" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8 pb-12 bg-slate-50/50 text-slate-900 p-2 sm:p-4 rounded-3xl min-h-screen">
+      {/* HEADER BANNER - IDENTIQUE AUX AUTRES MODULES DE LA PLATEFORME */}
+      <div
+        className="p-6 sm:p-8 rounded-[2.5rem] border border-[#D4AF37]/40 shadow-lg relative overflow-hidden text-slate-900 flex flex-col md:flex-row md:items-center justify-between gap-6"
+        style={{
+          backgroundImage: `url(${bannerExcellence})`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }}
+      >
+        <div className="space-y-2 relative z-10">
+          <div className="flex items-center gap-3">
+            <img src={excellenceLogo} alt="Excellence Logo" className="h-9 object-contain" />
+            <span className="px-3 py-1 rounded-full bg-[#D4AF37]/20 text-[#B8960C] border border-[#D4AF37]/40 text-[10px] font-black uppercase tracking-widest backdrop-blur-md">
+              EXCELLENCE HSE
+            </span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-slate-900 flex items-center gap-3">
+            <BarChart2 className="w-8 h-8 text-[#B8960C]" />
+            TABLEAU DE BORD DIRECTION
+          </h1>
+          <p className="text-slate-700 text-sm font-semibold">
+            Bonjour, <span className="text-slate-900 font-bold">{user?.name || 'Directeur'}</span> · Pilotage stratégique groupe
+          </p>
+        </div>
+
+        <div className="text-right space-y-1 relative z-10 self-start md:self-auto bg-white/85 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div className="text-xs text-slate-600 font-mono capitalize">
+            {currentTime.toLocaleDateString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+          </div>
+          <div className="text-2xl font-black text-[#B8960C] font-mono">
+            {currentTime.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+          </div>
+        </div>
+
+        <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-[#B8960C] via-[#D4AF37] to-amber-500" />
+      </div>
+
+      {/* BLOC 1 — STATUT DES 5 CHANTIERS */}
+      <div className="space-y-4">
+        <h2 className="text-sm font-black uppercase tracking-wider text-[#B8960C] flex items-center gap-2">
+          <Activity className="w-4 h-4" />
+          ÉTAT DES CHANTIERS · MOIS EN COURS
+        </h2>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 overflow-x-auto pb-2">
+          {sitesData.map((item) => {
+            if (item.status === 'EN_ATTENTE') {
+              return (
+                <div
+                  key={item.site}
+                  className="p-5 rounded-3xl bg-white border border-slate-200 text-slate-600 flex flex-col justify-between space-y-4 shadow-sm hover:shadow-md transition-all"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="w-3 h-3 rounded-full bg-slate-300 shrink-0" />
+                      <span className="text-xs font-black uppercase text-slate-700">{item.site}</span>
+                    </div>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200">
+                      EN ATTENTE
+                    </span>
+                  </div>
+                  <div className="py-6 text-center">
+                    <p className="text-xs text-slate-400 font-medium italic">
+                      En attente de données terrain
+                    </p>
+                  </div>
+                  <div className="pt-2 border-t border-slate-100 text-[10px] text-slate-400 text-center">
+                    Chantier inactif
+                  </div>
+                </div>
+              );
+            }
+
+            const badgeStyle = item.status === 'ROUGE'
+              ? 'bg-red-50 text-red-800 border-red-200'
+              : item.status === 'AMBER'
+              ? 'bg-amber-50 text-amber-800 border-amber-200'
+              : 'bg-emerald-50 text-emerald-800 border-emerald-200';
+
+            const dotBg = item.status === 'ROUGE'
+              ? 'bg-red-500'
+              : item.status === 'AMBER'
+              ? 'bg-amber-500'
+              : 'bg-emerald-500';
+
+            const borderClass = item.status === 'ROUGE'
+              ? 'border-red-300 shadow-red-100'
+              : item.status === 'AMBER'
+              ? 'border-amber-300 shadow-amber-100'
+              : 'border-slate-200 hover:border-emerald-300';
+
+            const progressBarBg = item.score >= 75
+              ? 'bg-emerald-500'
+              : item.score >= 60
+              ? 'bg-amber-500'
+              : 'bg-red-500';
+
+            return (
+              <div
+                key={item.site}
+                className={`p-5 rounded-3xl bg-white border ${borderClass} flex flex-col justify-between space-y-4 shadow-sm hover:shadow-md transition-all`}
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className={`w-3 h-3 rounded-full ${dotBg} shrink-0`} />
+                      <span className="text-xs font-black uppercase text-slate-900 tracking-wider">{item.site}</span>
+                    </div>
+                    <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${badgeStyle}`}>
+                      {item.status}
+                    </span>
+                  </div>
+
+                  {/* Score Sécurité */}
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-500 text-[11px] font-medium">Score Sécurité</span>
+                      <span className="font-black text-slate-900">{item.score}/100</span>
+                    </div>
+                    <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden border border-slate-200/80">
+                      <div className={`h-full ${progressBarBg} transition-all duration-500`} style={{ width: `${item.score}%` }} />
+                    </div>
+                  </div>
+
+                  {/* Metrics */}
+                  <div className="grid grid-cols-2 gap-2 text-[11px] pt-1.5 border-t border-slate-100">
+                    <div>
+                      <span className="text-slate-400 block text-[10px] font-semibold">TF1</span>
+                      <strong className="text-slate-800 font-mono text-xs">{item.tf1.toFixed(1)}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block text-[10px] font-semibold">TG</span>
+                      <strong className="text-slate-800 font-mono text-xs">{item.tg.toFixed(1)}</strong>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1 text-[11px] pt-1.5 border-t border-slate-100">
+                    <div className="flex justify-between text-slate-700">
+                      <span className="text-slate-500 font-medium">Sans accident :</span>
+                      <span className="font-bold font-mono text-emerald-700">{item.jours}j</span>
+                    </div>
+                    <div className="flex justify-between text-slate-700">
+                      <span className="text-slate-500 font-medium">Anomalies ouvertes :</span>
+                      <span className={`font-bold font-mono ${item.anomaliesOuvertes > 2 ? 'text-amber-700' : 'text-slate-800'}`}>
+                        {item.anomaliesOuvertes}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Dernier événement */}
+                <div className="pt-2 border-t border-slate-100 text-[10px] text-slate-500 truncate">
+                  <span className="text-slate-400 block font-semibold uppercase">Dernier événement :</span>
+                  {item.dernierEvenement ? (
+                    <span className="text-slate-700 font-semibold">
+                      {item.dernierEvenement.type} ({item.dernierEvenement.date})
+                    </span>
+                  ) : (
+                    <span className="text-slate-400 italic">Aucun</span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* BLOC 2 — CONFORMITÉ ISO GROUPE */}
+      <div className="space-y-4">
+        <h2 className="text-sm font-black uppercase tracking-wider text-[#B8960C] flex items-center gap-2">
+          <Award className="w-4 h-4" />
+          CONFORMITÉ ISO · GROUPE CONSOLIDÉ
+        </h2>
+
+        <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-6">
+          {!isoGroupe ? (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-center">
+              {[1, 2, 3].map(i => (
+                <div key={i} className="flex flex-col items-center justify-center p-6 space-y-3 animate-pulse">
+                  <div className="w-24 h-24 rounded-full border-4 border-slate-200 bg-slate-100" />
+                  <div className="h-4 w-20 bg-slate-200 rounded" />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {[
+                { norme: 'ISO 45001', score: isoGroupe.iso45001 },
+                { norme: 'ISO 14001', score: isoGroupe.iso14001 },
+                { norme: 'ISO 9001', score: isoGroupe.iso9001 },
+              ].map(({ norme, score }) => {
+                const pct = Math.round(score.pourcentage || 0);
+                const strokeColor = pct >= 85 ? '#D4AF37' : pct >= 70 ? '#F59E0B' : '#EF4444';
+                const circumference = 2 * Math.PI * 40;
+                const dashoffset = circumference * (1 - pct / 100);
+
+                return (
+                  <div key={norme} className="flex flex-col items-center justify-center p-5 bg-slate-50/70 rounded-2xl border border-slate-200/80">
+                    <div className="relative w-28 h-28 flex items-center justify-center">
+                      <svg width={112} height={112} className="transform -rotate-90">
+                        <circle cx={56} cy={56} r={40} stroke="#e2e8f0" strokeWidth={10} fill="transparent" />
+                        <circle
+                          cx={56}
+                          cy={56}
+                          r={40}
+                          stroke={strokeColor}
+                          strokeWidth={10}
+                          fill="transparent"
+                          strokeDasharray={circumference}
+                          strokeDashoffset={dashoffset}
+                          strokeLinecap="round"
+                          className="transition-all duration-1000 ease-out"
+                        />
+                      </svg>
+                      <div className="absolute inset-0 flex flex-col items-center justify-center">
+                        <span className="text-2xl font-black text-slate-900">{pct}%</span>
+                      </div>
+                    </div>
+                    <h3 className="mt-3 text-xs font-black uppercase text-[#B8960C] tracking-wider">{norme}</h3>
+                    <p className="text-[11px] text-slate-500 font-medium mt-0.5">{score.scoreTotal} / {score.pointsMax} pts</p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Banner Audit Status */}
+          <div className="pt-4 border-t border-slate-100 text-center">
+            {isAllIsoReady ? (
+              <span className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#D4AF37]/15 text-[#B8960C] border border-[#D4AF37]/40 font-black text-xs uppercase tracking-wider shadow-sm animate-pulse">
+                <CheckCircle className="w-4 h-4 text-[#B8960C]" />
+                ✓ GROUPE PRÊT POUR AUDIT ISO
+              </span>
+            ) : (
+              <span className="text-xs text-slate-600 font-semibold tracking-wide">
+                Seuil pour audit : <strong className="text-[#B8960C]">85/100</strong> sur l'ensemble des 3 normes
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* BLOC 3 — POINTS D'ATTENTION */}
+      <div className="space-y-4">
+        <h2 className="text-sm font-black uppercase tracking-wider text-[#B8960C] flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4" />
+          POINTS D'ATTENTION
+        </h2>
+
+        {displayedAlerts.length === 0 ? (
+          <div className="p-6 rounded-3xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-bold text-sm flex items-center gap-3 shadow-sm">
+            <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
+            <span>✓ Aucun point d'attention — Situation sous contrôle</span>
+          </div>
+        ) : (
+          <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-3">
+            {displayedAlerts.map((alt, idx) => {
+              const badgeClass = alt.niveau === 'CRITIQUE'
+                ? 'bg-red-100 text-red-800 border-red-200'
+                : alt.niveau === 'URGENT'
+                ? 'bg-amber-100 text-amber-800 border-amber-200'
+                : 'bg-slate-100 text-slate-800 border-slate-200';
+
+              return (
+                <div key={idx} className="flex items-center gap-4 p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200/80">
+                  <span className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border shrink-0 ${badgeClass}`}>
+                    {alt.niveau}
+                  </span>
+                  <span className="text-sm font-semibold text-slate-800 leading-snug">
+                    {alt.texte}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* BLOC 4 — TENDANCE ISO 3 MOIS */}
+      <div className="space-y-4">
+        <h2 className="text-sm font-black uppercase tracking-wider text-[#B8960C] flex items-center gap-2">
+          <TrendingUp className="w-4 h-4" />
+          ÉVOLUTION DE LA CONFORMITÉ ISO · 3 DERNIERS MOIS
+        </h2>
+
+        {isoHistory.length < 2 ? (
+          <div className="p-8 rounded-3xl bg-white border border-slate-200 text-center space-y-2 shadow-sm">
+            <p className="text-sm font-semibold text-slate-700">
+              Le graphique s'activera à partir du 2ème mois de données.
+            </p>
+            <p className="text-xs text-slate-500 font-mono">
+              Mois actuel : {new Date().toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
+            </p>
+          </div>
+        ) : (
+          <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-2">
+            <ResponsiveContainer width="100%" height={220}>
+              <LineChart data={isoHistory} margin={{ top: 15, right: 20, left: 0, bottom: 5 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" opacity={0.8} />
+                <XAxis
+                  dataKey="mois"
+                  stroke="#64748b"
+                  fontSize={11}
+                  tickFormatter={(m) => {
+                    const parts = m.split('-');
+                    if (parts.length === 2) {
+                      const date = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, 1);
+                      return date.toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' });
+                    }
+                    return m;
+                  }}
+                />
+                <YAxis domain={[0, 100]} stroke="#64748b" fontSize={11} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#ffffff',
+                    borderColor: '#e2e8f0',
+                    borderRadius: '1rem',
+                    color: '#0f172a',
+                    fontSize: '12px',
+                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+                  }}
+                />
+                <ReferenceLine
+                  y={85}
+                  stroke="#B8960C"
+                  strokeDasharray="4 2"
+                  label={{ value: 'Seuil audit (85%)', fill: '#B8960C', fontSize: 10, position: 'top' }}
+                />
+                <Line type="monotone" dataKey="score45001" name="ISO 45001" stroke="#D4AF37" strokeWidth={3} dot={{ r: 4 }} />
+                <Line type="monotone" dataKey="score14001" name="ISO 14001" stroke="#10B981" strokeWidth={2} dot={{ r: 4 }} />
+                <Line type="monotone" dataKey="score9001" name="ISO 9001" stroke="#3B82F6" strokeWidth={2} dot={{ r: 4 }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </div>
+
+      {/* REVUE DE DIRECTION (ISO CLAUSE 9.3) */}
+      <RevueDirectionSection user={user} onUpdateScores={loadIsoScores} />
+
+      {/* FOOTER */}
+      <div className="pt-6 border-t border-slate-200 text-center text-xs text-slate-500 font-medium">
+        Données chargées à {pageLoadTime.toLocaleTimeString('fr-FR')} · Excellence HSE · Confidentiel Direction
+      </div>
+    </div>
+  );
+}
+
