@@ -4090,13 +4090,17 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   const evenementsMois = db.getEvenements()
     .filter(e => (isAllSites || e.site === site) && e.date?.startsWith(selectedMois));
 
-  const envMonitoringList = db.getEnvMonitoring()
-    .filter(m => (isAllSites || m.site === site) && (m.date?.startsWith(selectedMois) || true))
+  const envAllForSite = db.getEnvMonitoring()
+    .filter(m => (isAllSites || m.site === site))
     .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const envDuMois = envAllForSite.filter(m => m.date?.startsWith(selectedMois));
+  const envMonitoringList = envDuMois.length > 0 ? envDuMois : envAllForSite.slice(0, 15);
 
-  const permisTravailList = db.getPermisTravail(isAllSites ? undefined : site)
+  const allPermisForSite = db.getPermisTravail(isAllSites ? undefined : site)
     .filter(p => isAllSites || p.site === site)
     .sort((a, b) => (b.dateEmission || '').localeCompare(a.dateEmission || ''));
+  const permisDuMois = allPermisForSite.filter(p => p.dateEmission && p.dateEmission.startsWith(selectedMois));
+  const permisTravailList = permisDuMois.length > 0 ? permisDuMois : allPermisForSite.slice(0, 15);
 
   const equipementsList = db.getEquipementsEtalonnage(isAllSites ? undefined : site)
     .filter(e => isAllSites || e.site === site || e.site === 'TOUS')
@@ -4109,9 +4113,11 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   const satisfactionsList = db.getSatisfactionClients(isAllSites ? undefined : site)
     .filter(s => isAllSites || s.site === site || s.site === 'TOUS');
 
-  const emergencyAlertsList = db.getEmergencyAlerts()
+  const allAlertsForSite = db.getEmergencyAlerts()
     .filter(a => isAllSites || a.site === site || a.site === 'TOUS')
     .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const alertsDuMois = allAlertsForSite.filter(a => a.date && a.date.startsWith(selectedMois));
+  const emergencyAlertsList = alertsDuMois.length > 0 ? alertsDuMois : allAlertsForSite.slice(0, 15);
 
   // -------------------------------------------------------------
   // ANNEXE A — REGISTRE DES SENSIBILISATIONS (CLAUSE 7.3)
@@ -4536,7 +4542,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
       ['Soins bénins et premiers secours', String(soinsEvents.length), 'Maîtrise terrain', 'ENREGISTRÉ'],
       ['Taux de Fréquence (TF1)', `${tf1}`, '< 1.00', Number(tf1) <= 1 ? 'CONFORME ✓' : 'À SURVEILLER'],
       ['Taux de Gravité (TG)', `${tg}`, '< 0.05', Number(tg) <= 0.05 ? 'CONFORME ✓' : 'À SURVEILLER'],
-      ['Presqu\'accidents & Situations dangereuses', String(anomalies.filter(a => a.criticite === 'Faible' || a.criticite === 'Moyenne').length), 'Détection proactive', 'ACTIF']
+      ['Presqu\'accidents & Situations dangereuses', String(anomalies.filter(a => { const c = (a.criticite || '').toUpperCase(); return c === 'FAIBLE' || c === 'MOYENNE'; }).length), 'Détection proactive', 'ACTIF']
     ],
     theme: 'grid',
     headStyles: { fillColor: [26, 26, 46], textColor: [212, 175, 55], fontStyle: 'bold' },

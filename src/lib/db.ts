@@ -80,7 +80,7 @@ class DB {
     try {
       const result = await signInWithPopup(auth, provider);
       if (result.user) {
-        console.log("=== DIAGNOSTIC === Connexion Google réussie pour l'utilisateur UID:", result.user.uid, "Email:", result.user.email);
+        console.log("Connexion Google réussie");
         await this.syncAndOnboardUser(result.user, result.user.displayName || 'Agent Excellence');
         await this.logAuditEvent('CONNEXION_GOOGLE', result.user.email || 'inconnu');
       }
@@ -94,7 +94,7 @@ class DB {
     try {
       const result = await signInWithEmailAndPassword(auth, email, password);
       if (result.user) {
-         console.log("=== DIAGNOSTIC === Connexion Email réussie pour l'utilisateur UID:", result.user.uid, "Email:", result.user.email);
+        console.log("Connexion Email réussie");
         await this.syncAndOnboardUser(result.user, email.split('@')[0]);
         await this.logAuditEvent('CONNEXION_EMAIL', email);
       }
@@ -108,7 +108,7 @@ class DB {
     try {
       const result = await createUserWithEmailAndPassword(auth, email, password);
       if (result.user) {
-         console.log("=== DIAGNOSTIC === Inscription Email réussie pour l'utilisateur UID:", result.user.uid, "Email:", result.user.email);
+        console.log("Inscription Email réussie");
         await this.syncAndOnboardUser(result.user, name, site);
         await this.logAuditEvent('INSCRIPTION_EMAIL', email);
       }
@@ -140,13 +140,10 @@ class DB {
       }
 
       const accountRef = doc(firestore, 'accounts', uid);
-      console.log(`=== DIAGNOSTIC === syncAndOnboardUser - Tentative de lecture du document: accounts/${uid}`);
       const docSnap = await getDoc(accountRef);
-      console.log(`=== DIAGNOSTIC === syncAndOnboardUser - Lecture achevée. Existe-t-il dans Firestore ? : ${docSnap.exists()}`);
       
       let accountData;
       if (!docSnap.exists()) {
-        console.log(`=== DIAGNOSTIC === Le compte n'existe pas. Tentative d'écriture de onboarding de accounts/${uid}`);
         const isDefaultSuper = email.toLowerCase() === 'yahyaouzrirou@gmail.com';
         accountData = {
           uid,
@@ -158,10 +155,8 @@ class DB {
           createdAt: new Date().toISOString()
         };
         await setDoc(accountRef, accountData);
-        console.log(`=== DIAGNOSTIC === syncAndOnboardUser - Écriture réussie dans accounts/${uid}`);
       } else {
         accountData = docSnap.data();
-        console.log(`=== DIAGNOSTIC === syncAndOnboardUser - Données chargées existantes:`, accountData);
       }
       
       // Update session locally for offline-safe roles caching
@@ -1038,6 +1033,624 @@ class DB {
       ];
       this.save('env_monitoring', initialEnv);
       initialEnv.forEach(e => this.pushToFirebase('env_monitoring', e));
+    }
+
+    if (!localStorage.getItem(this.prefix + 'documents_iso')) {
+      const initialDocsIso: DocumentIso[] = [
+        {
+          id: 'doc-iso-politique',
+          titre: 'Politique Globale QHSE HydroMines (ISO 45001, 14001, 9001)',
+          categorie: 'POLITIQUE',
+          normeLabel: 'ISO 45001 / 14001 / 9001 — Clause 5.2',
+          clauseId: '45001-5.2',
+          site: 'TOUS',
+          version: 'v3.2',
+          statut: 'EN_VIGUEUR',
+          dateCreation: '2026-01-10',
+          dateDerniereRevision: '2026-06-01',
+          dateProchRevision: '2027-06-01',
+          responsable: 'Direction Générale & HSE',
+          fichierUrl: null,
+          fichierNom: 'POLITIQUE_QHSE_HYDROMINES_2026.pdf',
+          description: 'Engagement solennel de la direction générale pour le Zéro Accident et la protection de l\'environnement minier.',
+          obligatoire: true,
+          synced: true
+        },
+        {
+          id: 'doc-iso-pui',
+          titre: 'Plan d\'Urgence Minier & Procédures d\'Évacuation Fond (PUI)',
+          categorie: 'PLAN_URGENCE',
+          normeLabel: 'ISO 45001:2018 — Clause 8.2',
+          clauseId: '45001-8.2',
+          site: 'TOUS',
+          version: 'v4.0',
+          statut: 'EN_VIGUEUR',
+          dateCreation: '2026-02-15',
+          dateDerniereRevision: '2026-05-20',
+          dateProchRevision: '2027-05-20',
+          responsable: 'Commandement Secours & HSE',
+          fichierUrl: null,
+          fichierNom: 'PUI_SECOURS_FOND_HYDROMINES.pdf',
+          description: 'Organisation des secours miniers, localisation des chambres de refuge étanches et protocole d\'évacuation d\'urgence.',
+          obligatoire: true,
+          synced: true
+        },
+        {
+          id: 'doc-iso-purge',
+          titre: 'Procédure Opérationnelle de Purge et Soutènement des Terrains (POP-FOND-01)',
+          categorie: 'PROCEDURE',
+          normeLabel: 'ISO 45001:2018 — Clause 8.1.2',
+          clauseId: '45001-8.1',
+          site: 'TOUS',
+          version: 'v2.5',
+          statut: 'EN_VIGUEUR',
+          dateCreation: '2026-01-20',
+          dateDerniereRevision: '2026-05-15',
+          dateProchRevision: '2027-05-15',
+          responsable: 'Ingénieur Géotechnique & Fond',
+          fichierUrl: null,
+          fichierNom: 'PROCEDURE_PURGE_SOUTENEMENT_FOND.pdf',
+          description: 'Règles impératives de purge mécanique/manuelle à la pince, auscultation du toit et boulonnage Split Set systématique.',
+          obligatoire: true,
+          synced: true
+        },
+        {
+          id: 'doc-iso-boutefeu',
+          titre: 'Protocole de Sécurité Boutefeu & Tirs de Mines (POP-TIR-02)',
+          categorie: 'PROCEDURE',
+          normeLabel: 'ISO 45001:2018 — Clause 8.1',
+          clauseId: '45001-8.1',
+          site: 'TOUS',
+          version: 'v2.1',
+          statut: 'EN_VIGUEUR',
+          dateCreation: '2026-02-01',
+          dateDerniereRevision: '2026-04-10',
+          dateProchRevision: '2027-04-10',
+          responsable: 'Chef Boutefeu & Superviseur Tir',
+          fichierUrl: null,
+          fichierNom: 'PROTOCOLE_BOUTEFEU_EXPLOSIFS.pdf',
+          description: 'Transport des détonateurs et explosifs, schéma de tir, vérification de la zone d\'exclusion et gestion des ratés de tir.',
+          obligatoire: true,
+          synced: true
+        },
+        {
+          id: 'doc-iso-aerage',
+          titre: 'Procédure d\'Aérage Secondaire et Détection 4-Gaz Fond (POP-AER-03)',
+          categorie: 'PROCEDURE',
+          normeLabel: 'ISO 45001:2018 — Clause 8.1',
+          clauseId: '45001-8.1',
+          site: 'TOUS',
+          version: 'v3.0',
+          statut: 'EN_VIGUEUR',
+          dateCreation: '2026-01-15',
+          dateDerniereRevision: '2026-05-12',
+          dateProchRevision: '2027-05-12',
+          responsable: 'Responsable Aérage & Atmosphère Fond',
+          fichierUrl: null,
+          fichierNom: 'AERAGE_DETECTION_GAZ_CO_NO2.pdf',
+          description: 'Contrôle des débits de vent-tubes, étalonnage des détecteurs portatifs et seuils d\'alarme CO (50 ppm) et NO2 (3 ppm).',
+          obligatoire: true,
+          synced: true
+        },
+        {
+          id: 'doc-iso-registre-legal',
+          titre: 'Registre d\'Évaluation de la Conformité Réglementaire SST & Arrêté Minier',
+          categorie: 'REGISTRE',
+          normeLabel: 'ISO 45001:2018 — Clause 9.1.2',
+          clauseId: '45001-9.1.2',
+          site: 'TOUS',
+          version: 'v2026.1',
+          statut: 'EN_VIGUEUR',
+          dateCreation: '2026-01-05',
+          dateDerniereRevision: '2026-06-01',
+          dateProchRevision: '2026-12-01',
+          responsable: 'Auditeur Légal HSE',
+          fichierUrl: null,
+          fichierNom: 'REGISTRE_LEGAL_ARRETE_MINIER_MAROC.pdf',
+          description: 'Veille réglementaire exhaustive du Règlement Général Minier Marocain, Loi 65-99 et normes environnementales.',
+          obligatoire: true,
+          synced: true
+        },
+        {
+          id: 'doc-iso-environnement',
+          titre: 'Procédure de Gestion des Stériles et Bassins de Décantation (POP-ENV-01)',
+          categorie: 'PROCEDURE',
+          normeLabel: 'ISO 14001:2015 — Clause 8.1',
+          clauseId: '14001-8.1',
+          site: 'TOUS',
+          version: 'v2.0',
+          statut: 'EN_VIGUEUR',
+          dateCreation: '2026-02-20',
+          dateDerniereRevision: '2026-05-30',
+          dateProchRevision: '2027-05-30',
+          responsable: 'Ingénieur Environnement',
+          fichierUrl: null,
+          fichierNom: 'GESTION_STERILES_BASSINS_DECANTATION.pdf',
+          description: 'Surveillance des digues, recirculation en circuit fermé et neutralisation des boues métallurgiques.',
+          obligatoire: true,
+          synced: true
+        }
+      ];
+      this.save('documents_iso', initialDocsIso);
+      initialDocsIso.forEach(d => this.pushToFirebase('documents_iso', d));
+    }
+
+    if (!localStorage.getItem(this.prefix + 'registre_risques')) {
+      const initialRisques: RisqueRegistre[] = [
+        {
+          id: 'r-1',
+          site: 'SMI',
+          typeRisque: 'SECURITE',
+          categorie: 'Génie Minier / Terrains',
+          activiteConcernee: 'Forage et Abattage au Front de Taille',
+          dangerIdentifie: 'Chute de blocs rocheux du toit et parements (تساقط الأحجار)',
+          consequencePotentielle: 'Traumatisme crânien, écrasement corporel lourd, invalidité',
+          probabiliteInitiale: 4,
+          graviteInitiale: 4,
+          criticiteInitiale: 16,
+          mesuresMaitrise: [
+            'Purge méthodique à la pince avant toute foration',
+            'Soutènement immédiat (Boulonnage Split Set + grillage soudé)',
+            'Port strict du casque minier avec jugulaire fermée',
+            'Application du droit de retrait en cas de sonnerie creuse ou fissures'
+          ],
+          probabiliteResiduelle: 1,
+          graviteResiduelle: 3,
+          criticiteResiduelle: 3,
+          responsable: 'Superviseur Fond SMI',
+          dateEvaluation: '2026-01-15',
+          dateProchaineRevision: '2027-01-15',
+          statut: 'MAITRISE',
+          createdAt: new Date().toISOString(),
+          synced: true
+        },
+        {
+          id: 'r-2',
+          site: 'OUMEJRANE',
+          typeRisque: 'SECURITE',
+          categorie: 'Atmosphère & Gaz Fond',
+          activiteConcernee: 'Retour de Tir et Déblayage Mécanisé',
+          dangerIdentifie: 'Émanation de gaz résiduels de tir toxiques (Monoxyde de Carbone CO, Dioxyde d\'Azote NO2)',
+          consequencePotentielle: 'Intoxication respiratoire aiguë, anoxie, perte de connaissance',
+          probabiliteInitiale: 4,
+          graviteInitiale: 4,
+          criticiteInitiale: 16,
+          mesuresMaitrise: [
+            'Ventilation forcée continue par vent-tube minimum 45 min après tir',
+            'Mesure atmosphérique préalable obligatoire par détecteur 4-gaz étalonné',
+            'Arrosage copieux du marin de tir pour dissoudre les nitrates résiduels'
+          ],
+          probabiliteResiduelle: 1,
+          graviteResiduelle: 3,
+          criticiteResiduelle: 3,
+          responsable: 'Ingénieur Aérage Oumejrane',
+          dateEvaluation: '2026-02-10',
+          dateProchaineRevision: '2027-02-10',
+          statut: 'MAITRISE',
+          createdAt: new Date().toISOString(),
+          synced: true
+        },
+        {
+          id: 'r-3',
+          site: 'BOU-AZZER',
+          typeRisque: 'SECURITE',
+          categorie: 'Circulation & Roulage',
+          activiteConcernee: 'Transport de Minerai par Chargeuses LHD et Dumpers Fond',
+          dangerIdentifie: 'Coactivité piétons / engins lourds en galerie à gabarit restreint',
+          consequencePotentielle: 'Collision, heurt d\'agent à pied, écrasement contre parement',
+          probabiliteInitiale: 3,
+          graviteInitiale: 4,
+          criticiteInitiale: 12,
+          mesuresMaitrise: [
+            'Limitation de vitesse sous-terre à 15 km/h avec balisage rétro-réfléchissant',
+            'Aménagement de niches de refuge piéton tous les 50 mètres le long des rampes',
+            'Port obligatoire de gilet haute visibilité avec bandes rétro-réfléchissantes',
+            'Contact visuel et signal sonore avant tout dépassement'
+          ],
+          probabiliteResiduelle: 1,
+          graviteResiduelle: 3,
+          criticiteResiduelle: 3,
+          responsable: 'Chef Parc Engins Bou-Azzer',
+          dateEvaluation: '2026-03-05',
+          dateProchaineRevision: '2027-03-05',
+          statut: 'MAITRISE',
+          createdAt: new Date().toISOString(),
+          synced: true
+        },
+        {
+          id: 'r-4',
+          site: 'SMI',
+          typeRisque: 'ENVIRONNEMENT',
+          categorie: 'Effluents et Bassins Miniers',
+          activiteConcernee: 'Décantation des Eaux de Procédé Métallurgique',
+          dangerIdentifie: 'Fuite ou débordement accidentel de boues vers le milieu récepteur naturel',
+          consequencePotentielle: 'Pollution des nappes phréatiques, contamination de sols périphériques',
+          probabiliteInitiale: 3,
+          graviteInitiale: 4,
+          criticiteInitiale: 12,
+          mesuresMaitrise: [
+            'Double étanchéité par géomembrane PEHD 2mm avec système de détection de fuite',
+            'Surveillance piézométrique mensuelle en amont et aval hydraulique',
+            'Circuit 100% fermé avec recyclage intégral des eaux d\'exhaure'
+          ],
+          probabiliteResiduelle: 1,
+          graviteResiduelle: 2,
+          criticiteResiduelle: 2,
+          responsable: 'Responsable Environnement Groupe',
+          dateEvaluation: '2026-01-25',
+          dateProchaineRevision: '2027-01-25',
+          statut: 'MAITRISE',
+          createdAt: new Date().toISOString(),
+          synced: true
+        }
+      ];
+      this.save('registre_risques', initialRisques);
+      initialRisques.forEach(r => this.pushToFirebase('registre_risques', r));
+    }
+
+    if (!localStorage.getItem(this.prefix + 'revues_direction')) {
+      const initialRevues: RevueDirection[] = [
+        {
+          id: 'revue-direction-2026-s1',
+          site: 'TOUS',
+          periode: '2026-06',
+          dateRevue: '2026-06-25',
+          participants: [
+            'Directeur Général HydroMines (هيدرومين)',
+            'Directeur des Opérations Minières Groupe',
+            'Responsable HSE Groupe (Yahya Ouzrirou)',
+            'Chefs de Siège SMI, Oumejrane, Bou-Azzer, Koudia, Ouansimi',
+            'Responsable Assurance Qualité & Laboratoire'
+          ],
+          suiviActionsRevuePrecedente: '100% des actions issues de la revue 2025 ont été clôturées, notamment la rénovation du réseau d\'aérage secondaire.',
+          changementsContexteInterneExterne: 'Intégration réussie du projet d\'extension galerie Niveau -350 SMI. Évolution favorable des exigences de conformité minière.',
+          performanceIndicateurs: 'TF1 = 0.00 et TG = 0.00 sur le semestre (Zéro Accident LTA). Baisse de 6% des consommations spécifiques d\'eau.',
+          resultatsAudits: 'Moyenne des scores audits internes terrain : 89.5%. Aucune non-conformité majeure relevée.',
+          satisfactionPartiesInteressees: 'Taux de satisfaction donneurs d\'ordre supérieur à 94%. Absence totale de plainte riveraine.',
+          adequationRessources: 'Budget EPI et métrologie gaz sanctuarisé. Dotation intégrale de nouvelles pinces de purge en aluminium léger.',
+          decisions: [
+            {
+              texte: 'Généralisation des pinces de purge ultralégères sur l\'ensemble des fronts de taille SMI et Oumejrane',
+              responsable: 'Direction Technique Fond',
+              delai: '2026-09-30',
+              statut: 'EN_COURS'
+            },
+            {
+              texte: 'Reconduction des étalonnages certifiés des détecteurs 4-gaz selon périodicité semestrielle stricte',
+              responsable: 'Responsable HSE Groupe',
+              delai: '2026-08-15',
+              statut: 'TERMINE'
+            },
+            {
+              texte: 'Programmation des audits croisés d\'impartialité ISO 19011 entre sites au 3ème trimestre 2026',
+              responsable: 'Auditeur Senior HSE',
+              delai: '2026-10-15',
+              statut: 'EN_COURS'
+            }
+          ],
+          opportunitesAmelioration: 'Poursuite de la digitalisation des fiches de contrôle VGP et renforcement des rituels TBT bilingues en Darija.',
+          besoinsChangementSMQSE: 'Actualisation du chapitre de gestion des prestataires de forage sous-traité selon la clause 8.1.4.',
+          responsable: 'Directeur Général HydroMines',
+          statut: 'REALISEE',
+          fichierCompteRenduUrl: null,
+          fichierCompteRenduNom: 'PV_REVUE_DIRECTION_HYDROMINES_2026_S1.pdf',
+          clauseIds: ['45001-9.3', '14001-9.3', '9001-9.3'],
+          createdAt: '2026-06-25T16:00:00.000Z',
+          synced: true
+        }
+      ];
+      this.save('revues_direction', initialRevues);
+      initialRevues.forEach(r => this.pushToFirebase('revues_direction', r));
+    }
+
+    if (!localStorage.getItem(this.prefix + 'sensibilisations')) {
+      const initialSensibilisations: Sensibilisation[] = [
+        {
+          id: 'sensi-1',
+          site: 'SMI',
+          date: '2026-06-08T07:30',
+          theme: 'Gestion des parois et purge (Puits/Galeries)',
+          duree: 20,
+          presents: 14,
+          statut: 'FAIT',
+          details: {
+            esprit: 'Dans le cadre de la culture Zéro Accident chez HydroMines (هيدرومين), animation du rituel matinal sur la purge méthodique et le sondage des terrains. (الروح د السيكوريتي: السلامة أولاً في منجم هيدرومين، الهدف ديالنا زيرو حادثة)',
+            risques: 'Chute de blocs rocheux (تساقط الأحجار), décollement brutal de dalles du toit ou des parements lors de la reprise de cycle.',
+            prevention: 'Arrosage abondant préalable, auscultation sonore de la roche à la pince à purger, travail systématique sous zone grillagée et boulonnée.',
+            urgence: 'En cas de craquement ou vibration suspecte du terrain : arrêt immédiat des travaux, repli ordonné en zone sécurisée et alerte porion.'
+          },
+          synced: true
+        },
+        {
+          id: 'sensi-2',
+          site: 'OUMEJRANE',
+          date: '2026-06-12T08:00',
+          theme: 'Risques Gaz : CO, NO2 et ventilation au fond',
+          duree: 20,
+          presents: 12,
+          statut: 'FAIT',
+          details: {
+            esprit: 'Engagement collectif pour la maîtrise de l\'atmosphère minière respirable chez HydroMines (هيدرومين). La vie de chaque mineur dépend d\'une bonne aération.',
+            risques: 'Intoxication insidieuse au monoxyde de carbone (CO inodore) et aux vapeurs nitreuses (NO2) issues des tirs à l\'explosif.',
+            prevention: 'Respect impératif du temps de ventilation forcée (45 min min.), contrôle au détecteur 4-gaz avant pénétration, vérification du vent-tube.',
+            urgence: 'Si le détecteur déclenche l\'alarme sonore et visuelle (>50 ppm CO) : enfilage immédiat de l\'autosauveteur et évacuation vers la cage.'
+          },
+          synced: true
+        },
+        {
+          id: 'sensi-3',
+          site: 'BOU-AZZER',
+          date: '2026-06-16T07:45',
+          theme: 'Manipulation des explosifs et tirs de mine',
+          duree: 25,
+          presents: 10,
+          statut: 'FAIT',
+          details: {
+            esprit: 'Rigueur absolue et discipline minérale dans la manipulation des artifices et détonateurs au chantier (الروح د السيكوريتي في استعمال البارود).',
+            risques: 'Détonation prématurée, projection de débris à grande distance, ratés de tir non décelés lors du marinage.',
+            prevention: 'Séparation physique détonateurs/explosifs, balisage de toutes les galeries d\'accès, tir déclenché exclusivement par le boutefeu habilité.',
+            urgence: 'En cas de doute sur un coup de mine raté : interdiction formelle d\'approcher pendant au moins 30 minutes, balisage rouge et rapport.'
+          },
+          synced: true
+        },
+        {
+          id: 'sensi-4',
+          site: 'KOUDIA',
+          date: '2026-06-18T08:30',
+          theme: 'Circulation des engins et priorité piéton fond',
+          duree: 15,
+          presents: 11,
+          statut: 'FAIT',
+          details: {
+            esprit: 'Partage sécurisé de l\'espace souterrain entre machinistes et équipes de pied chez HydroMines.',
+            risques: 'Angles morts importants sur les engins de déblayage (LHD), glissades dans les rampes humides et coincement.',
+            prevention: 'Vitesse bridée à 15 km/h, gilets rétro-réfléchissants haute visibilité propres, utilisation systématique des niches de refuge.',
+            urgence: 'En cas de panne d\'éclairage d\'un engin ou contact inhabituel : arrêt immédiat moteur, calage des roues et balisage lumineux.'
+          },
+          synced: true
+        },
+        {
+          id: 'sensi-5',
+          site: 'OUANSIMI',
+          date: '2026-06-20T07:30',
+          theme: 'Soutènement des galeries et pose de grillage',
+          duree: 20,
+          presents: 9,
+          statut: 'FAIT',
+          details: {
+            esprit: 'Garantir la stabilité à long terme de nos ouvrages miniers pour notre propre sécurité et celle des équipes de relève.',
+            risques: 'Décompression des épontes, chutes de pierres résiduelles entre les boulons (تساقط الأحجار).',
+            prevention: 'Pose conforme des plaques de répartition d\'effort, vérification du couple de serrage des écrous, grillage galvanisé jointif.',
+            urgence: 'Constat d\'une plaque tordue ou d\'un boulon cisaillé : pose immédiate d\'un panneau d\'arrêt provisoire et signalement au géotechnicien.'
+          },
+          synced: true
+        }
+      ];
+      this.save('sensibilisations', initialSensibilisations);
+      initialSensibilisations.forEach(s => this.pushToFirebase('sensibilisations', s));
+    }
+
+    if (!localStorage.getItem(this.prefix + 'dialogues')) {
+      const initialDialogues: DialogueSecurite[] = [
+        {
+          id: 'dial-1',
+          site: 'SMI',
+          date: '2026-06-10T09:30',
+          animateur: 'Ouzrirou Yahya (Expert HSE)',
+          chantier: 'Chantier 1328 AC',
+          secteur: 'IMITER 1 - Fond',
+          theme: 'Purge manuelle et ergonomie des pinces à purger',
+          pointsAbordes: 'Poids des cannes, angle d\'attaque face au front, position des pieds en retrait.',
+          commentairesSalaries: 'Les mineurs indiquent que les anciennes pinces en acier plein de 3m provoquent une fatigue musculaire rapide sur les parements bas.',
+          actionsRetenues: 'Dotation validée d\'un jeu de pinces en aluminium aéronautique léger de 2m20 pour les fronts de taille restreints.',
+          participantsCount: 3,
+          dureeMinutes: 25,
+          statut: 'FAIT',
+          synced: true,
+          createdAt: '2026-06-10T09:30:00.000Z'
+        },
+        {
+          id: 'dial-2',
+          site: 'OUMEJRANE',
+          date: '2026-06-14T10:00',
+          animateur: 'Superviseur HSE Oumejrane',
+          chantier: 'Niveau -320 Galerie Sud',
+          secteur: 'Production Cuivre',
+          theme: 'Qualité de l\'aérage et visibilité au croisement de roulage',
+          pointsAbordes: 'Poussière résiduelle au passage des tombereaux, suspension des vent-tubes.',
+          commentairesSalaries: 'Le jet d\'eau d\'abattage de poussière au croisement 320 mériterait une buse plus large pour brumiser l\'air sans inonder le sol.',
+          actionsRetenues: 'Remplacement de la buse haute pression par une rampe brumisatrice à micro-gouttelettes sous 48h.',
+          participantsCount: 4,
+          dureeMinutes: 30,
+          statut: 'FAIT',
+          synced: true,
+          createdAt: '2026-06-14T10:00:00.000Z'
+        },
+        {
+          id: 'dial-3',
+          site: 'BOU-AZZER',
+          date: '2026-06-17T08:15',
+          animateur: 'Chef Section Sécurité Fond',
+          chantier: 'Puits Central Recette -250',
+          secteur: 'Extraction Cobalt',
+          theme: 'Contrôle des câbles de suspension et signalisation cage',
+          pointsAbordes: 'Code des sonneries, fermeture des barrières basculantes de recette.',
+          commentairesSalaries: 'Demande d\'un voyant vert supplémentaire bien visible depuis l\'intérieur de la cage pour confirmer le verrouillage de la barrière.',
+          actionsRetenues: 'Électricien mandaté pour coupler l\'alimentation du voyant LED vert à la fin de course mécanique de la barrière.',
+          participantsCount: 3,
+          dureeMinutes: 20,
+          statut: 'FAIT',
+          synced: true,
+          createdAt: '2026-06-17T08:15:00.000Z'
+        }
+      ];
+      this.save('dialogues', initialDialogues);
+      initialDialogues.forEach(d => this.pushToFirebase('dialogues', d));
+    }
+
+    if (!localStorage.getItem(this.prefix + 'anomalies')) {
+      const initialAnomalies: Anomaly[] = [
+        {
+          id: 'anom-1',
+          ref: 'ANO-SMI-2026-042',
+          site: 'SMI',
+          date: '2026-06-06',
+          heure: '09:15',
+          description: 'Légère fuite d\'air comprimé au niveau d\'un manchon flexible 2 pouces Galerie Nord 1320.',
+          zone: 'Galerie Nord 1320 - Fond',
+          categorie: 'Génie Minier / Équipement',
+          criticite: 'Moyenne',
+          responsable: 'Équipe Maintenance SMI',
+          actionCorrective: 'Remplacement du manchon défectueux et mise en place d\'un collier de sécurité anti-fouettement.',
+          delai: '2026-06-08',
+          statut: 'RESOLU',
+          synced: true
+        },
+        {
+          id: 'anom-2',
+          ref: 'ANO-OUM-2026-018',
+          site: 'OUMEJRANE',
+          date: '2026-06-11',
+          heure: '14:20',
+          description: 'Bloc suspect détecté sur parement gauche avant démarrage du marinage. Exercice du droit de retrait par le mineur (Clause 7.3.f).',
+          zone: 'Chantier Front 320-B',
+          categorie: 'Chute de blocs',
+          criticite: 'CRITIQUE',
+          responsable: 'Chef de Porion & Géotechnicien',
+          actionCorrective: 'Zone balisée, purge mécanique guidée sous abri et pose immédiate de deux boulons d\'ancrage supplémentaires avant reprise.',
+          delai: '2026-06-11',
+          statut: 'RESOLU',
+          synced: true
+        },
+        {
+          id: 'anom-3',
+          ref: 'ANO-KOU-2026-009',
+          site: 'KOUDIA',
+          date: '2026-06-15',
+          heure: '11:00',
+          description: 'Balisage lumineux d\'issue de secours partiellement masqué par un rack de tuyauterie.',
+          zone: 'Atelier Surface & Magasin',
+          categorie: 'Incendie / Urgence',
+          criticite: 'Faible',
+          responsable: 'Responsable Sécurité Surface',
+          actionCorrective: 'Dégagement immédiat du couloir de circulation et repositionnement en hauteur du panneau photoluminescent.',
+          delai: '2026-06-16',
+          statut: 'RESOLU',
+          synced: true
+        }
+      ];
+      this.save('anomalies', initialAnomalies);
+      initialAnomalies.forEach(a => this.pushToFirebase('anomalies', a));
+    }
+
+    if (!localStorage.getItem(this.prefix + 'evenements')) {
+      const initialEvenements: Evenement[] = [
+        {
+          id: 'ev-1',
+          type: 'SOIN',
+          site: 'SMI',
+          nom: 'EL HADDAD',
+          prenom: 'Mohamed',
+          localisation: 'Atelier Mécanique Fond SMI',
+          date: '2026-06-18',
+          heure: '11:30',
+          gravite: 1,
+          equipement: 'Clé à crémaillère',
+          causeDirecte: 'Glissement de la clé lors du resserrage d\'une bride de tuyauterie',
+          causeRacine: 'Port de gants usés avec adhérence dégradée',
+          description: 'Éraflure superficielle sur le dos de la main gauche, soignée immédiatement à l\'infirmerie du site. Aucun arrêt de travail.',
+          statut: 'CLOTURE',
+          estLTA: false,
+          joursPerdus: 0,
+          typeLesion: 'Éraflure cutanée superficielle',
+          partieCorps: 'Main gauche',
+          synced: true,
+          createdAt: '2026-06-18T11:30:00.000Z'
+        }
+      ];
+      this.save('evenements', initialEvenements);
+      initialEvenements.forEach(e => this.pushToFirebase('evenements', e));
+    }
+
+    // Mise à jour ou complétion des audits internes pour inclure des audits récents 2026
+    const currentAudits = this.get<Audit>('audits');
+    const has2026Audits = currentAudits.some(a => a.date && a.date.startsWith('2026'));
+    if (!has2026Audits) {
+      const audits2026: Audit[] = [
+        {
+          id: 'audit-smi-juin2026',
+          site: 'SMI',
+          date: '2026-06-22T08:30',
+          auditeur: 'Ouzrirou Yahya (Expert HSE Senior)',
+          secteur: 'IMITER 1 - Fond',
+          chantier: 'Chantier Fond 1350',
+          personnesRencontrees: 'Équipe de foration et boutefeu (Mr. Bentaher et Mr. Ait Ali)',
+          objetVisite: 'Audit de conformité intégrée ISO 45001 / ISO 14001 : soutènement, aérage et purge',
+          typeTravaux: 'Foration & Préparation de tir',
+          portee: 'MULTIPLE',
+          score: 91,
+          synced: true,
+          sections: [
+            {
+              title: 'Aérage & Atmosphère Fond',
+              items: [
+                { label: 'Ventilateur secondaire opérationnel', conforme: true, commentaire: 'Débit mesuré à 12 m3/s conforme au barème' },
+                { label: 'Vent-tube continu jusqu\'au front (< 15m)', conforme: true, commentaire: 'Distance front-manche = 11m, conforme' },
+                { label: 'Détecteurs 4-gaz personnels en dotation active', conforme: true, commentaire: 'Détecteurs étalonnés, alarmes vérifiées' },
+                { label: 'Arrosage continu du chantier', conforme: true, commentaire: 'Poussière abattue efficacement à la lance' }
+              ]
+            },
+            {
+              title: 'Génie Minier & Soutènement des Terrains',
+              items: [
+                { label: 'Purge soignée préalable du toit et parements', conforme: true, commentaire: 'Purge validée à la pince, sonorité pleine' },
+                { label: 'Boulonnage Split Set conforme au plan géotechnique', conforme: true, commentaire: 'Maillage 1m x 1m avec grillage serré' },
+                { label: 'Contrôle des parements et absence de surplombs', conforme: true, commentaire: 'Profil de galerie régulier' }
+              ]
+            },
+            {
+              title: 'Gestion Environnementale & Produits Dangereux',
+              items: [
+                { label: 'Rétention étanche des huiles de perforation', conforme: true, commentaire: 'Bac de rétention en place sous les fûts' },
+                { label: 'Tri des emballages et déchets miniers', conforme: true, commentaire: 'Conteneurs identifiés et tri respecté' }
+              ]
+            }
+          ]
+        },
+        {
+          id: 'audit-oumejrane-juin2026',
+          site: 'OUMEJRANE',
+          date: '2026-06-24T09:00',
+          auditeur: 'Ouzrirou Yahya (Expert HSE Senior)',
+          secteur: 'Extraction Fond Cuivre',
+          chantier: 'Niveau -320 Galerie Sud',
+          personnesRencontrees: 'Mineurs d\'abattage et porion de quart',
+          objetVisite: 'Contrôle des rituels sécurité, gestion de la coactivité piétons/engins et permis de travail',
+          typeTravaux: 'Marinage & Soutènement',
+          portee: 'SECURITE',
+          score: 88,
+          synced: true,
+          sections: [
+            {
+              title: 'Circulation & Maîtrise des Énergies',
+              items: [
+                { label: 'Éclairage et signalisation rétro-réfléchissante', conforme: true, commentaire: 'Carrefours balisés' },
+                { label: 'Niches de refuge propres et dégagées', conforme: true, commentaire: 'Refuges opérationnels' },
+                { label: 'Extincteurs révisés et plombés sur engins', conforme: true, commentaire: 'Extincteurs 9kg poudre ABC conformes' }
+              ]
+            },
+            {
+              title: 'Dispositifs de Sécurité Individuelle & Rituels',
+              items: [
+                { label: 'Port intégral des EPI de fond homologués', conforme: true, commentaire: 'Casques, lampes LED cap, gants, bottes S5' },
+                { label: 'Pratique effective des rituels TBT en Darija', conforme: true, commentaire: 'Sensibilisation matinale tracée et comprise' }
+              ]
+            }
+          ]
+        }
+      ];
+      this.save('audits', [...audits2026, ...currentAudits]);
+      audits2026.forEach(a => this.pushToFirebase('audits', a));
     }
   }
 
@@ -2630,7 +3243,8 @@ class DB {
     site: Site | 'TOUS',
     normePrefix: '45001' | '14001' | '9001',
     pointsMax: number,
-    clauseId?: string
+    clauseId?: string,
+    cachedDocs?: DocumentIso[]
   ): { score: number; detail: string; preuves: string[] } {
     // 1. Récupérer la liste des templates obligatoires applicables pour cette norme et ce site
     const templatesObligatoires = DOCUMENTS_OBLIGATOIRES.filter(t =>
@@ -2650,8 +3264,8 @@ class DB {
       };
     }
 
-    // 2. Récupérer les documents enregistrés en base pour ce site
-    const docs = this.getDocumentsIso(site === 'TOUS' ? undefined : site);
+    // 2. Récupérer les documents enregistrés en base pour ce site (ou utiliser le cache s'il est fourni)
+    const docs = cachedDocs || this.getDocumentsIso(site === 'TOUS' ? undefined : site);
 
     // 3. Vérifier pour chaque template obligatoire s'il existe un document conforme (statut EN_VIGUEUR)
     const templatesConformes: DocumentTemplate[] = [];
@@ -2737,6 +3351,28 @@ class DB {
 
     const isAllSites = site === 'TOUS';
     const numSites = isAllSites ? 5 : 1;
+    const siteFilter = site === 'TOUS' ? undefined : site;
+
+    // Pré-chargement des collections en mémoire une seule fois pour éliminer les re-lectures localStorage répétitives
+    const allDocs = this.getDocumentsIso(siteFilter);
+    const allDialogues = this.getDialogues();
+    const allSensibilisations = this.getSensibilisations();
+    const allAnomalies = this.getAnomalies();
+    const allMessages = this.getMessagesOfficiels(site, undefined, undefined);
+    const allPlanActions = this.getPlanActions();
+    const allPermis = this.getPermisTravail(siteFilter);
+    const allFournisseurs = this.getFournisseurs(siteFilter);
+    const allAlerts = this.getEmergencyAlerts();
+    const allStats = this.getStatsHeures();
+    const allEquipements = this.getEquipementsEtalonnage(siteFilter);
+    const allTravailleurs = this.getTravailleurs();
+    const allAudits = this.getAudits();
+    const allIsoScores = this.getIsoScores();
+    const allEvenements = this.getEvenements();
+    const allRisques = this.getRegistreRisques(siteFilter);
+    const allObjectifs = this.getObjectifsCibles(siteFilter);
+    const allChangements = this.getChangementsSme(siteFilter);
+    const allRevues = this.getRevuesDirection(siteFilter);
 
     for (const clause of clauses) {
       let scoreObtenu = 0;
@@ -2744,44 +3380,44 @@ class DB {
       let preuves: string[] = [];
 
       if (clause.id === '45001-4.1') {
-        const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-4.1');
+        const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-4.1', allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '45001-4.2') {
-        const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-4.2');
+        const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-4.2', allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '45001-4.3') {
-        const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-4.3');
+        const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-4.3', allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '45001-4.4') {
-        const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-4.4');
+        const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-4.4', allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '45001-5.1') {
-        const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-5.1');
+        const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-5.1', allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '45001-5.2') {
-        const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-5.2');
+        const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-5.2', allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '45001-5.3') {
-        const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-5.3');
+        const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-5.3', allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '45001-5.4') {
         // Consultation et participation des travailleurs (Clause 5.4)
         const targetDialogues = (clause.objectifMensuel?.parSite || 8) * numSites;
-        const dialogues = this.getDialogues().filter(d => {
+        const dialogues = allDialogues.filter(d => {
           const matchSite = isAllSites || d.site === site;
           const matchDate = Boolean(d.date && d.date.startsWith(mois));
           return matchSite && matchDate;
@@ -2809,7 +3445,7 @@ class DB {
       } else if (clause.id === '45001-7.2') {
         // Sensibilisations (FAIT / EFFECTUE)
         const target = (clause.objectifMensuel?.parSite || 4) * numSites;
-        const items = this.getSensibilisations().filter(s => {
+        const items = allSensibilisations.filter(s => {
           const matchSite = isAllSites || s.site === site;
           const matchDate = Boolean(s.date && s.date.startsWith(mois));
           const isDone = s.statut === 'FAIT' || (s as any).statut === 'EFFECTUE';
@@ -2827,7 +3463,7 @@ class DB {
       } else if (clause.id === '45001-7.3') {
         // Sensibilisation et droit de retrait (Clause 7.3 & 7.3.f)
         const targetSensib = 4 * numSites;
-        const sensibs = this.getSensibilisations().filter(s => {
+        const sensibs = allSensibilisations.filter(s => {
           const matchSite = isAllSites || s.site === site;
           const matchDate = Boolean(s.date && s.date.startsWith(mois));
           const isDone = s.statut === 'FAIT' || (s as any).statut === 'EFFECTUE';
@@ -2837,7 +3473,7 @@ class DB {
         const ratioSensib = Math.min(nbSensib / Math.max(targetSensib, 1), 1);
 
         // Droit de retrait / signalements d'arrêt travaux sans représailles (Clause 7.3.f)
-        const arrêtsTravaux = this.getAnomalies().filter(a => {
+        const arrêtsTravaux = allAnomalies.filter(a => {
           const matchSite = isAllSites || a.site === site;
           return matchSite && (a.criticite === 'CRITIQUE' || (a.description && a.description.toLowerCase().includes('retrait')));
         });
@@ -2855,7 +3491,7 @@ class DB {
       } else if (clause.id === '45001-7.4') {
         // Communication interne & externe (Clause 7.4, 7.4.2 & 7.4.3)
         const target = (clause.objectifMensuel?.parSite || 8) * numSites;
-        const items = this.getDialogues().filter(d => {
+        const items = allDialogues.filter(d => {
           const matchSite = isAllSites || d.site === site;
           const matchDate = Boolean(d.date && d.date.startsWith(mois));
           return matchSite && matchDate;
@@ -2864,7 +3500,7 @@ class DB {
         const ratioDialogues = Math.min(nbRealise / Math.max(target, 1), 1);
 
         // Communication externe (autorités, parties prenantes) — Clause 7.4.3
-        const messagesExternes = this.getMessagesOfficiels(site, undefined, undefined).filter(m => {
+        const messagesExternes = allMessages.filter(m => {
           const matchDate = Boolean(m.dateEnvoi && m.dateEnvoi.startsWith(mois));
           return matchDate;
         });
@@ -2880,7 +3516,7 @@ class DB {
         ];
       } else if (clause.id === '45001-8.1') {
         // Planification opérationnelle & Hiérarchie des mesures de prévention (Clause 8.1.2) + Permis de Travail (PTW - Clause 8.1.1)
-        const items = this.getPlanActions().filter(p => {
+        const items = allPlanActions.filter(p => {
           const matchSite = isAllSites || p.site === site;
           const matchDate = Boolean(p.createdAt && p.createdAt.startsWith(mois));
           return matchSite && matchDate;
@@ -2925,7 +3561,7 @@ class DB {
         }
 
         // Évaluation des Permis de Travail (PTW - Clause 8.1.1 Travaux à haut risque)
-        const permis = this.getPermisTravail(site === 'TOUS' ? undefined : site).filter(p => {
+        const permis = allPermis.filter(p => {
           const matchDate = Boolean(p.dateEmission && p.dateEmission.startsWith(mois));
           return matchDate;
         });
@@ -2934,7 +3570,7 @@ class DB {
           const conditionsOk = Object.values(p.conditionsVerifiees || {}).some(v => v === true);
           return hasAutorisation && conditionsOk;
         }).length;
-        const permisExpiresActifs = this.getPermisTravail(site === 'TOUS' ? undefined : site).filter(p => 
+        const permisExpiresActifs = allPermis.filter(p => 
           p.statut === 'EMIS' && p.dateExpiration < `${mois}-28`
         ).length;
         
@@ -2966,8 +3602,7 @@ class DB {
           )
         ];
       } else if (clause.id === '45001-8.1.4') {
-
-        const fournisseurs = this.getFournisseurs(site === 'TOUS' ? undefined : site).filter(f => f.typeRisque === 'SECURITE' || f.typeRisque === 'MULTIPLE');
+        const fournisseurs = allFournisseurs.filter(f => f.typeRisque === 'SECURITE' || f.typeRisque === 'MULTIPLE');
         if (fournisseurs.length === 0) {
           scoreObtenu = 0;
           detail = "Aucun prestataire externe évalué côté sécurité — non-conformité (clause 8.1.4 exige une évaluation des risques SST liés aux achats)";
@@ -3005,7 +3640,7 @@ class DB {
         }
       } else if (clause.id === '45001-8.2') {
         // Préparation et réponse aux situations d'urgence
-        const docs = this.getDocumentsIso().filter(d => {
+        const docs = allDocs.filter(d => {
           const matchSite = isAllSites || d.site === site || d.site === 'TOUS';
           const isEmergency = d.categorie === 'PLAN_URGENCE' || d.clauseId === '45001-8.2' || (d.titre && d.titre.toLowerCase().includes('urgence'));
           return matchSite && isEmergency;
@@ -3014,7 +3649,7 @@ class DB {
         const docsEnVigueur = docs.filter(d => d.statut === 'EN_VIGUEUR').length;
         
         // Alertes d'urgence émises / traitées
-        const alerts = this.getEmergencyAlerts().filter(a => isAllSites || a.site === site || a.site === 'TOUS');
+        const alerts = allAlerts.filter(a => isAllSites || a.site === site || a.site === 'TOUS');
         const nbAlerts = alerts.length;
 
         if (totalDocs === 0) {
@@ -3033,7 +3668,7 @@ class DB {
         }
       } else if (clause.id === '45001-9.1') {
         // KPIs sécurité (stats_heures)
-        const stats = this.getStatsHeures().filter(s => {
+        const stats = allStats.filter(s => {
           const matchSite = isAllSites || s.site === site;
           const matchPeriod = Boolean(s.periode && s.periode.startsWith(mois));
           return matchSite && matchPeriod && (s.heures > 0 || (s as any).locked);
@@ -3043,7 +3678,7 @@ class DB {
 
         // Étalonnage des équipements critiques de mesure (Clause 9.1.1) — donnée 
         // partagée avec 9001-7.1.5, chevauchement légitime pour un système intégré
-        const equipements = this.getEquipementsEtalonnage(site === 'TOUS' ? undefined : site);
+        const equipements = allEquipements;
         const ratioEtalonnage = equipements.length > 0 
           ? equipements.filter(e => e.conforme).length / equipements.length 
           : 0;
@@ -3059,7 +3694,7 @@ class DB {
         ];
       } else if (clause.id === '45001-9.1.2') {
         // Évaluation de la conformité réglementaire SST & Suivi médical d'aptitude
-        const docs = this.getDocumentsIso().filter(d => {
+        const docs = allDocs.filter(d => {
           const matchSite = isAllSites || d.site === site || d.site === 'TOUS';
           const isLegal = d.clauseId === '45001-9.1.2' || 
             (d.categorie === 'REGISTRE' && (d.titre.toLowerCase().includes('légal') || d.titre.toLowerCase().includes('réglementaire') || d.titre.toLowerCase().includes('sst')));
@@ -3069,7 +3704,7 @@ class DB {
         const docsEnVigueur = docs.filter(d => d.statut === 'EN_VIGUEUR').length;
 
         // Contrôles des habilitations et conformité médicale d'aptitude des postes à risques
-        const travailleurs = this.getTravailleurs().filter(t => isAllSites || t.site === site);
+        const travailleurs = allTravailleurs.filter(t => isAllSites || t.site === site);
         const nbTravailleurs = travailleurs.length;
         const habilitationsValides = travailleurs.filter(t => (t as any).habilitations && (t as any).habilitations.length > 0).length;
         
@@ -3101,7 +3736,7 @@ class DB {
       } else if (clause.id === '45001-9.2') {
         // Audits internes & Impartialité (Clause 9.2.2 / ISO 19011)
         const target = (clause.objectifMensuel?.parSite || 2) * numSites;
-        const items = this.getAudits().filter(a => {
+        const items = allAudits.filter(a => {
           const matchSite = !a.deleted && (isAllSites || a.site === site);
           const matchDate = Boolean(a.date && a.date.startsWith(mois));
           const matchPortee = !a.portee || a.portee === 'SECURITE' || a.portee === 'MULTIPLE';
@@ -3133,7 +3768,7 @@ class DB {
         ];
       } else if (clause.id === '45001-10.2') {
         // Non-conformités et CAPA
-        const items = this.getAnomalies().filter(a => {
+        const items = allAnomalies.filter(a => {
           const matchSite = isAllSites || a.site === site;
           const matchDate = Boolean(a.date && a.date.startsWith(mois));
           return matchSite && matchDate;
@@ -3167,10 +3802,10 @@ class DB {
           ];
         }
       } else if (clause.id === '45001-10.3') {
-        const allScores = this.getIsoScores().filter(s => (site === 'TOUS' || s.site === site) && s.norme === 'ISO_45001' && s.moisAnnee !== mois);
+        const allScores = allIsoScores.filter(s => (site === 'TOUS' || s.site === site) && s.norme === 'ISO_45001' && s.moisAnnee !== mois);
         if (allScores.length < 2) {
-          const audits = this.getAudits().filter(a => (site === 'TOUS' || a.site === site) && !a.deleted);
-          const capas = this.getPlanActions().filter(p => (site === 'TOUS' || p.site === site));
+          const audits = allAudits.filter(a => (site === 'TOUS' || a.site === site) && !a.deleted);
+          const capas = allPlanActions.filter(p => (site === 'TOUS' || p.site === site));
           const terminees = capas.filter(p => p.statut === 'TERMINE' || (p as any).statut === 'RESOLU').length;
           const ratioCapa = capas.length > 0 ? (terminees / capas.length) : 0.8;
           const avgAuditScore = audits.length > 0 ? (audits.reduce((acc, a) => acc + (a.score || 0), 0) / audits.length) / 100 : 0.8;
@@ -3200,7 +3835,7 @@ class DB {
       } else if (clause.id === '45001-8.8') {
         // Quasi-accidents & Culture de signalement (Clause 8.8)
         const isQuasiAccident = (t: string) => t === 'QUASI_ACCIDENT' || t === 'QUASI ACCIDENT' || t === 'PRESQU_ACCIDENT' || t === 'PRESQU ACCIDENT';
-        const items = this.getEvenements().filter(e => {
+        const items = allEvenements.filter(e => {
           const matchSite = isAllSites || e.site === site;
           const matchDate = Boolean(e.date && e.date.startsWith(mois));
           const matchType = isQuasiAccident(e.type);
@@ -3224,7 +3859,7 @@ class DB {
         }
       } else if (clause.id === '45001-6.1.2') {
         const todayStr = this.getEndOfMonthDateStr(mois);
-        const allRisks = this.getRegistreRisques(site === 'TOUS' ? undefined : site).filter(r => r.typeRisque === 'SECURITE' || !r.typeRisque);
+        const allRisks = allRisques.filter(r => r.typeRisque === 'SECURITE' || !r.typeRisque);
         const activeRisks = allRisks.filter(r => r.statut === 'ACTIF' || r.statut === 'MAITRISE');
 
         if (activeRisks.length === 0) {
@@ -3272,7 +3907,7 @@ class DB {
         }
       } else if (clause.id === '45001-6.1.4') {
         // Traçabilité risques → actions planifiées (Clause 6.1.4)
-        const risquesSecu = this.getRegistreRisques(site === 'TOUS' ? undefined : site).filter(r => 
+        const risquesSecu = allRisques.filter(r => 
           (r.typeRisque === 'SECURITE' || !r.typeRisque || (r.typeRisque as any) === 'MULTIPLE') && (r.statut === 'ACTIF' || r.statut === 'MAITRISE')
         );
         if (risquesSecu.length === 0) {
@@ -3292,15 +3927,15 @@ class DB {
         threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
         const threeMonthsAgoStr = threeMonthsAgo.toISOString().slice(0, 10);
 
-        const allObjectifs = this.getObjectifsCibles(site === 'TOUS' ? undefined : site).filter(o => o.typeRisque === 'SECURITE' || !o.typeRisque);
+        const allObjectifsFiltered = allObjectifs.filter(o => o.typeRisque === 'SECURITE' || !o.typeRisque);
 
-        if (allObjectifs.length === 0) {
+        if (allObjectifsFiltered.length === 0) {
           scoreObtenu = 0;
           detail = "Aucun objectif SSE défini pour ce site — non-conformité (clause 6.2 exige des objectifs mesurables)";
           preuves = ["0 objectif SSE enregistré pour ce site"];
         } else {
           // Composante A : Vivacité (mises à jour récentes dans les 3 derniers mois)
-          const enCoursList = allObjectifs.filter(o => o.statut === 'EN_COURS');
+          const enCoursList = allObjectifsFiltered.filter(o => o.statut === 'EN_COURS');
           let ratioA = 1;
           let nbEnRetardMaj = 0;
           if (enCoursList.length > 0) {
@@ -3313,9 +3948,9 @@ class DB {
           }
 
           // Composante B : Atteinte des objectifs
-          const atteintsList = allObjectifs.filter(o => o.statut === 'ATTEINT');
-          const nonAtteintsList = allObjectifs.filter(o => o.statut === 'NON_ATTEINT');
-          const abandonnesList = allObjectifs.filter(o => o.statut === 'ABANDONNE');
+          const atteintsList = allObjectifsFiltered.filter(o => o.statut === 'ATTEINT');
+          const nonAtteintsList = allObjectifsFiltered.filter(o => o.statut === 'NON_ATTEINT');
+          const abandonnesList = allObjectifsFiltered.filter(o => o.statut === 'ABANDONNE');
           const statusFinalTotal = atteintsList.length + nonAtteintsList.length + abandonnesList.length;
 
           let ratioB = 1;
@@ -3328,14 +3963,14 @@ class DB {
           detail = `${Math.round(ratioA * 100)}% des objectifs en cours suivis récemment (<3 mois), ${statusFinalTotal > 0 ? `${Math.round(ratioB * 100)}% des objectifs clôturés atteints` : "100% des objectifs en cours sans échec"}`;
 
           preuves = [
-            `${allObjectifs.length} objectif(s) SSE au total`,
+            `${allObjectifsFiltered.length} objectif(s) SSE au total`,
             `${enCoursList.length} en cours (${nbEnRetardMaj} en retard de mise à jour > 3 mois)`,
             `${atteintsList.length} atteint(s)`,
             `${nonAtteintsList.length} non atteint(s) / ${abandonnesList.length} abandonné(s)`
           ];
         }
       } else if (clause.id === '45001-6.3') {
-        const allChanges = this.getChangementsSme(site === 'TOUS' ? undefined : site).filter(c => c.typeRisque === 'SECURITE' || c.typeRisque === 'MULTIPLE');
+        const allChanges = allChangements.filter(c => c.typeRisque === 'SECURITE' || c.typeRisque === 'MULTIPLE');
 
         if (allChanges.length === 0) {
           scoreObtenu = 0;
@@ -3363,7 +3998,7 @@ class DB {
           ];
         }
       } else if (clause.id === '45001-8.1.3') {
-        const changesNonPlanifies = this.getChangementsSme(site === 'TOUS' ? undefined : site).filter(c => 
+        const changesNonPlanifies = allChangements.filter(c => 
           (c.typeRisque === 'SECURITE' || c.typeRisque === 'MULTIPLE') && c.typeChangement === 'NON_PLANIFIE'
         );
         if (changesNonPlanifies.length === 0) {
@@ -3380,7 +4015,7 @@ class DB {
           preuves = [`${traites}/${changesNonPlanifies.length} changements accidentels avec analyse des effets négatifs et action corrective tracée`];
         }
       } else if (clause.id === '45001-7.1') {
-        const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-7.1');
+        const docResult = this.calculateDocumentScore(site, '45001', clause.points, '45001-7.1', allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
@@ -3391,14 +4026,14 @@ class DB {
         const targetStartStr = targetStart.toISOString().slice(0, 10);
         const targetEndStr = targetEnd.toISOString().slice(0, 10);
 
-        const revues = this.getRevuesDirection(site === 'TOUS' ? undefined : site).filter(r => {
+        const revues = allRevues.filter(r => {
           if (r.statut !== 'REALISEE' && r.statut !== 'CLOTUREE') return false;
           if (!r.dateRevue) return false;
           return r.dateRevue >= targetStartStr && r.dateRevue <= targetEndStr;
         });
 
         // Recherche dans la GED documents_iso
-        const docsRevue = this.getDocumentsIso(site === 'TOUS' ? undefined : site).filter(d => {
+        const docsRevue = allDocs.filter(d => {
           const is93 = d.clauseId === '45001-9.3' || d.categorie === 'REVUE_DIRECTION' || (d.titre && d.titre.toLowerCase().includes('revue de direction'));
           if (!is93 || d.statut !== 'EN_VIGUEUR') return false;
           const docDate = d.dateCreation ? d.dateCreation.slice(0, 10) : '';
@@ -3440,7 +4075,7 @@ class DB {
           ];
         }
       } else if (clause.id === '45001-7.5') {
-        const docResult = this.calculateDocumentScore(site, '45001', clause.points);
+        const docResult = this.calculateDocumentScore(site, '45001', clause.points, undefined, allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
@@ -3484,6 +4119,21 @@ class DB {
 
     const isAllSites = site === 'TOUS';
     const numSites = isAllSites ? 5 : 1;
+    const siteFilter = site === 'TOUS' ? undefined : site;
+
+    // Pré-chargement des collections en mémoire une seule fois pour éliminer les re-lectures localStorage répétitives
+    const allDocs = this.getDocumentsIso(siteFilter);
+    const allRisques = this.getRegistreRisques(siteFilter);
+    const allObjectifs = this.getObjectifsCibles(siteFilter);
+    const allChangements = this.getChangementsSme(siteFilter);
+    const allAnomalies = this.getAnomalies();
+    const allFournisseurs = this.getFournisseurs(siteFilter);
+    const allAlerts = this.getEmergencyAlerts();
+    const allEnvMonitoring = this.getEnvMonitoring();
+    const allAudits = this.getAudits();
+    const allIsoScores = this.getIsoScores();
+    const allEvenements = this.getEvenements();
+    const allRevues = this.getRevuesDirection(siteFilter);
 
     for (const clause of clauses) {
       let scoreObtenu = 0;
@@ -3491,43 +4141,43 @@ class DB {
       let preuves: string[] = [];
 
       if (clause.id === '14001-4.1') {
-        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-4.1');
+        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-4.1', allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '14001-4.2') {
-        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-4.2');
+        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-4.2', allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '14001-4.3') {
-        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-4.3');
+        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-4.3', allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '14001-4.4') {
-        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-4.4');
+        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-4.4', allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '14001-5.1') {
-        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-5.1');
+        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-5.1', allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '14001-5.2') {
-        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-5.2');
+        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-5.2', allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '14001-5.3') {
-        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-5.3');
+        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-5.3', allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '14001-6.1.2') {
         const todayStr = this.getEndOfMonthDateStr(mois);
-        const allRisks = this.getRegistreRisques(site === 'TOUS' ? undefined : site).filter(r => r.typeRisque === 'ENVIRONNEMENT');
+        const allRisks = allRisques.filter(r => r.typeRisque === 'ENVIRONNEMENT');
         const activeRisks = allRisks.filter(r => r.statut === 'ACTIF' || r.statut === 'MAITRISE');
 
         if (activeRisks.length === 0) {
@@ -3570,15 +4220,15 @@ class DB {
         threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
         const threeMonthsAgoStr = threeMonthsAgo.toISOString().slice(0, 10);
 
-        const allObjectifs = this.getObjectifsCibles(site === 'TOUS' ? undefined : site).filter(o => o.typeRisque === 'ENVIRONNEMENT');
+        const allObjectifsFiltered = allObjectifs.filter(o => o.typeRisque === 'ENVIRONNEMENT');
 
-        if (allObjectifs.length === 0) {
+        if (allObjectifsFiltered.length === 0) {
           scoreObtenu = 0;
           detail = "Aucun objectif environnemental défini pour ce site — non-conformité (clause 6.2)";
           preuves = ["0 objectif environnemental enregistré pour ce site"];
         } else {
           // Composante A : Vivacité (mises à jour récentes dans les 3 derniers mois)
-          const enCoursList = allObjectifs.filter(o => o.statut === 'EN_COURS');
+          const enCoursList = allObjectifsFiltered.filter(o => o.statut === 'EN_COURS');
           let ratioA = 1;
           let nbEnRetardMaj = 0;
           if (enCoursList.length > 0) {
@@ -3591,9 +4241,9 @@ class DB {
           }
 
           // Composante B : Atteinte des objectifs
-          const atteintsList = allObjectifs.filter(o => o.statut === 'ATTEINT');
-          const nonAtteintsList = allObjectifs.filter(o => o.statut === 'NON_ATTEINT');
-          const abandonnesList = allObjectifs.filter(o => o.statut === 'ABANDONNE');
+          const atteintsList = allObjectifsFiltered.filter(o => o.statut === 'ATTEINT');
+          const nonAtteintsList = allObjectifsFiltered.filter(o => o.statut === 'NON_ATTEINT');
+          const abandonnesList = allObjectifsFiltered.filter(o => o.statut === 'ABANDONNE');
           const statusFinalTotal = atteintsList.length + nonAtteintsList.length + abandonnesList.length;
 
           let ratioB = 1;
@@ -3606,14 +4256,14 @@ class DB {
           detail = `${Math.round(ratioA * 100)}% des objectifs env. en cours suivis récemment (<3 mois), ${statusFinalTotal > 0 ? `${Math.round(ratioB * 100)}% des objectifs clôturés atteints` : "100% des objectifs en cours sans échec"}`;
 
           preuves = [
-            `${allObjectifs.length} objectif(s) environnemental(aux) au total`,
+            `${allObjectifsFiltered.length} objectif(s) environnemental(aux) au total`,
             `${enCoursList.length} en cours (${nbEnRetardMaj} en retard de mise à jour > 3 mois)`,
             `${atteintsList.length} atteint(s)`,
             `${nonAtteintsList.length} non atteint(s) / ${abandonnesList.length} abandonné(s)`
           ];
         }
       } else if (clause.id === '14001-6.3') {
-        const allChanges = this.getChangementsSme(site === 'TOUS' ? undefined : site).filter(c => c.typeRisque === 'ENVIRONNEMENT' || c.typeRisque === 'MULTIPLE');
+        const allChanges = allChangements.filter(c => c.typeRisque === 'ENVIRONNEMENT' || c.typeRisque === 'MULTIPLE');
 
         if (allChanges.length === 0) {
           scoreObtenu = 0;
@@ -3656,7 +4306,7 @@ class DB {
           preuves = [`${conformesLois}/${totalLois} textes légaux environnementaux marqués conformes dans le registre légal`];
         }
       } else if (clause.id === '14001-6.1.4') {
-        const risquesEnv = this.getRegistreRisques(site === 'TOUS' ? undefined : site).filter(r => 
+        const risquesEnv = allRisques.filter(r => 
           r.typeRisque === 'ENVIRONNEMENT' && (r.statut === 'ACTIF' || r.statut === 'MAITRISE')
         );
         if (risquesEnv.length === 0) {
@@ -3672,7 +4322,7 @@ class DB {
         }
       } else if (clause.id === '14001-8.1') {
         // Anomalies environnementales traitées
-        const items = this.getAnomalies().filter(a => {
+        const items = allAnomalies.filter(a => {
           const matchSite = isAllSites || a.site === site;
           const matchDate = Boolean(a.date && a.date.startsWith(mois));
           const matchEnv = a.categorie === 'Environnement' || a.categorie === 'ENV';
@@ -3700,13 +4350,13 @@ class DB {
         }
 
         // Fournisseurs environnementaux (procurement, exigé par la clause 8.1)
-        const fournisseursEnv = this.getFournisseurs(site === 'TOUS' ? undefined : site).filter(f => f.typeRisque === 'ENVIRONNEMENT' || f.typeRisque === 'MULTIPLE');
+        const fournisseursEnv = allFournisseurs.filter(f => f.typeRisque === 'ENVIRONNEMENT' || f.typeRisque === 'MULTIPLE');
         const ratioFournisseurs = fournisseursEnv.length > 0 
           ? fournisseursEnv.filter(f => f.statut === 'APPROUVE' || f.statut === 'APPROUVE_SOUS_CONDITION').length / fournisseursEnv.length 
           : 0;
 
         // Changements environnementaux (control of planned/unintended changes, exigé par la clause 8.1)
-        const changesEnv = this.getChangementsSme(site === 'TOUS' ? undefined : site).filter(c => c.typeRisque === 'ENVIRONNEMENT' || c.typeRisque === 'MULTIPLE');
+        const changesEnv = allChangements.filter(c => c.typeRisque === 'ENVIRONNEMENT' || c.typeRisque === 'MULTIPLE');
         const ratioChanges = changesEnv.length > 0 
           ? changesEnv.filter(c => c.consequencesPotentielles && c.consequencesPotentielles.trim().length > 0).length / changesEnv.length 
           : 0;
@@ -3726,7 +4376,7 @@ class DB {
       } else if (clause.id === '14001-8.2') {
 
         // Préparation et réponse aux urgences environnementales (Scénarios miniers spécifiques et exercices/alertes)
-        const docs = this.getDocumentsIso().filter(d => {
+        const docs = allDocs.filter(d => {
           const matchSite = isAllSites || d.site === site || d.site === 'TOUS';
           const isEnvEmergency = d.clauseId === '14001-8.2' || 
             (d.categorie === 'PLAN_URGENCE' && (d.titre.toLowerCase().includes('environnement') || d.titre.toLowerCase().includes('pollution') || d.titre.toLowerCase().includes('déchet') || d.titre.toLowerCase().includes('arsenic') || d.titre.toLowerCase().includes('cyanure') || d.titre.toLowerCase().includes('digue'))) ||
@@ -3737,7 +4387,7 @@ class DB {
         const docsEnVigueur = docs.filter(d => d.statut === 'EN_VIGUEUR').length;
 
         // Alertes/Exercices environnementaux
-        const alertsEnv = this.getEmergencyAlerts().filter(a => {
+        const alertsEnv = allAlerts.filter(a => {
           const matchSite = isAllSites || a.site === site || a.site === 'TOUS';
           const isEnv = a.typeUrgence === 'ENVIRONNEMENT' || a.typeUrgence === 'MIXTE' ||
             (a.message && (a.message.toLowerCase().includes('pollution') || a.message.toLowerCase().includes('déversement') || a.message.toLowerCase().includes('environnement')));
@@ -3765,7 +4415,7 @@ class DB {
       } else if (clause.id === '14001-9.1') {
         // Surveillance et mesure environnementale (Clause 9.1)
         const targetReleves = (clause.objectifMensuel?.parSite || 4) * numSites;
-        const items = this.getEnvMonitoring().filter(m => {
+        const items = allEnvMonitoring.filter(m => {
           const matchSite = isAllSites || m.site === site;
           const matchDate = Boolean(m.date && m.date.startsWith(mois));
           return matchSite && matchDate;
@@ -3793,7 +4443,7 @@ class DB {
         }
       } else if (clause.id === '14001-9.1.2') {
         // Évaluation de la conformité réglementaire environnementale
-        const docs = this.getDocumentsIso().filter(d => {
+        const docs = allDocs.filter(d => {
           const matchSite = isAllSites || d.site === site || d.site === 'TOUS';
           const isEnvLegal = d.clauseId === '14001-9.1.2' || 
             (d.categorie === 'REGISTRE' && (d.titre.toLowerCase().includes('réglementaire') || d.titre.toLowerCase().includes('légal') || d.titre.toLowerCase().includes('aspects')) && (d.titre.toLowerCase().includes('env') || d.description.toLowerCase().includes('env')));
@@ -3803,7 +4453,7 @@ class DB {
         const docsEnVigueur = docs.filter(d => d.statut === 'EN_VIGUEUR').length;
 
         // Surveillance des contrôles de conformité seuils rejets
-        const monitoringItems = this.getEnvMonitoring().filter(m => isAllSites || m.site === site);
+        const monitoringItems = allEnvMonitoring.filter(m => isAllSites || m.site === site);
         const totalMonitoring = monitoringItems.length;
         const conformesMonitoring = monitoringItems.filter(m => m.conforme === true).length;
 
@@ -3825,7 +4475,7 @@ class DB {
       } else if (clause.id === '14001-9.2') {
         // Audits internes environnementaux & Impartialité (Clause 9.2 / ISO 19011)
         const target = (clause.objectifMensuel?.parSite || 1) * numSites;
-        const items = this.getAudits().filter(a => {
+        const items = allAudits.filter(a => {
           const matchSite = !a.deleted && (isAllSites || a.site === site);
           const matchDate = Boolean(a.date && a.date.startsWith(mois));
           const matchPortee = a.portee === 'ENVIRONNEMENT' || a.portee === 'MULTIPLE';
@@ -3860,9 +4510,9 @@ class DB {
           ];
         }
       } else if (clause.id === '14001-10.1') {
-        const allScores = this.getIsoScores().filter(s => (site === 'TOUS' || s.site === site) && s.norme === 'ISO_14001' && s.moisAnnee !== mois);
+        const allScores = allIsoScores.filter(s => (site === 'TOUS' || s.site === site) && s.norme === 'ISO_14001' && s.moisAnnee !== mois);
         if (allScores.length < 2) {
-          const envMonitoring = this.getEnvMonitoring().filter(m => (site === 'TOUS' || m.site === site));
+          const envMonitoring = allEnvMonitoring.filter(m => (site === 'TOUS' || m.site === site));
           const conformes = envMonitoring.filter(m => m.conforme === true).length;
           const ratioEnv = envMonitoring.length > 0 ? (conformes / envMonitoring.length) : 0.85;
           scoreObtenu = Math.round(ratioEnv * clause.points * 10) / 10;
@@ -3888,7 +4538,7 @@ class DB {
         }
       } else if (clause.id === '14001-10.2') {
         // Non-conformités et incidents ENV avec CAPA
-        const items = this.getEvenements().filter(e => {
+        const items = allEvenements.filter(e => {
           const matchSite = isAllSites || e.site === site;
           const matchDate = Boolean(e.date && e.date.startsWith(mois));
           const matchEnv = e.type === 'INCIDENT_ENV' || e.type === 'ENVIRONNEMENT' || (e as any).type === 'ENV' || (e as any).categorie === 'Environnement' || (e as any).categorie === 'ENV';
@@ -3929,14 +4579,14 @@ class DB {
         const targetStartStr = targetStart.toISOString().slice(0, 10);
         const targetEndStr = targetEnd.toISOString().slice(0, 10);
 
-        const revues = this.getRevuesDirection(site === 'TOUS' ? undefined : site).filter(r => {
+        const revues = allRevues.filter(r => {
           if (r.statut !== 'REALISEE' && r.statut !== 'CLOTUREE') return false;
           if (!r.dateRevue) return false;
           return r.dateRevue >= targetStartStr && r.dateRevue <= targetEndStr;
         });
 
         // Recherche dans la GED documents_iso
-        const docsRevue = this.getDocumentsIso(site === 'TOUS' ? undefined : site).filter(d => {
+        const docsRevue = allDocs.filter(d => {
           const is93 = d.clauseId === '14001-9.3' || d.categorie === 'REVUE_DIRECTION' || (d.titre && d.titre.toLowerCase().includes('revue de direction'));
           if (!is93 || d.statut !== 'EN_VIGUEUR') return false;
           const docDate = d.dateCreation ? d.dateCreation.slice(0, 10) : '';
@@ -3977,7 +4627,7 @@ class DB {
           ];
         }
       } else if (clause.id === '14001-7.5') {
-        const docResult = this.calculateDocumentScore(site, '14001', clause.points);
+        const docResult = this.calculateDocumentScore(site, '14001', clause.points, undefined, allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
@@ -4021,6 +4671,25 @@ class DB {
 
     const isAllSites = site === 'TOUS';
     const numSites = isAllSites ? 5 : 1;
+    const siteFilter = isAllSites ? undefined : site;
+
+    // Pré-chargement unique des collections pour éliminer les I/O localStorage redondantes
+    const allDocs = this.getDocumentsIso();
+    const allRisques = this.getRegistreRisques(siteFilter);
+    const allObjectifs = this.getObjectifsCibles(siteFilter);
+    const allChangements = this.getChangementsSme(siteFilter);
+    const allSensibilisations = this.getSensibilisations();
+    const allAnomalies = this.getAnomalies();
+    const allDialogues = this.getDialogues();
+    const allMessages = this.getMessagesOfficiels(site, undefined, undefined);
+    const allStatsHeures = this.getStatsHeures();
+    const allPermis = this.getPermisTravail(siteFilter);
+    const allAudits = this.getAudits();
+    const allEquipements = this.getEquipementsEtalonnage(site);
+    const allFournisseurs = this.getFournisseurs(siteFilter);
+    const allSatisfactions = this.getSatisfactionClients(site);
+    const allPlans = this.getPlanActions();
+    const allRevues = this.getRevuesDirection(siteFilter);
 
     for (const clause of clauses) {
       let scoreObtenu = 0;
@@ -4028,43 +4697,43 @@ class DB {
       let preuves: string[] = [];
 
       if (clause.id === '9001-4.1') {
-        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-4.1');
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-4.1', allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '9001-4.2') {
-        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-4.2');
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-4.2', allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '9001-4.3') {
-        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-4.3');
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-4.3', allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '9001-4.4') {
-        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-4.4');
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-4.4', allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '9001-5.1') {
-        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-5.1');
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-5.1', allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '9001-5.2') {
-        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-5.2');
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-5.2', allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '9001-5.3') {
-        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-5.3');
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-5.3', allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '9001-6.1') {
         const todayStr = this.getEndOfMonthDateStr(mois);
-        const allRisks = this.getRegistreRisques(site === 'TOUS' ? undefined : site).filter(r => r.typeRisque === 'QUALITE');
+        const allRisks = allRisques.filter(r => r.typeRisque === 'QUALITE');
         const activeRisks = allRisks.filter(r => r.statut === 'ACTIF' || r.statut === 'MAITRISE');
 
         if (activeRisks.length === 0) {
@@ -4101,15 +4770,15 @@ class DB {
         threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
         const threeMonthsAgoStr = threeMonthsAgo.toISOString().slice(0, 10);
 
-        const allObjectifs = this.getObjectifsCibles(site === 'TOUS' ? undefined : site).filter(o => o.typeRisque === 'QUALITE');
+        const allObjectifsQualite = allObjectifs.filter(o => o.typeRisque === 'QUALITE');
 
-        if (allObjectifs.length === 0) {
+        if (allObjectifsQualite.length === 0) {
           scoreObtenu = 0;
           detail = "Aucun objectif qualité défini pour ce site — non-conformité (clause 6.2)";
           preuves = ["0 objectif qualité enregistré pour ce site"];
         } else {
           // Composante A : Vivacité (mises à jour récentes dans les 3 derniers mois)
-          const enCoursList = allObjectifs.filter(o => o.statut === 'EN_COURS');
+          const enCoursList = allObjectifsQualite.filter(o => o.statut === 'EN_COURS');
           let ratioA = 1;
           let nbEnRetardMaj = 0;
           if (enCoursList.length > 0) {
@@ -4122,9 +4791,9 @@ class DB {
           }
 
           // Composante B : Atteinte des objectifs
-          const atteintsList = allObjectifs.filter(o => o.statut === 'ATTEINT');
-          const nonAtteintsList = allObjectifs.filter(o => o.statut === 'NON_ATTEINT');
-          const abandonnesList = allObjectifs.filter(o => o.statut === 'ABANDONNE');
+          const atteintsList = allObjectifsQualite.filter(o => o.statut === 'ATTEINT');
+          const nonAtteintsList = allObjectifsQualite.filter(o => o.statut === 'NON_ATTEINT');
+          const abandonnesList = allObjectifsQualite.filter(o => o.statut === 'ABANDONNE');
           const statusFinalTotal = atteintsList.length + nonAtteintsList.length + abandonnesList.length;
 
           let ratioB = 1;
@@ -4137,14 +4806,14 @@ class DB {
           detail = `${Math.round(ratioA * 100)}% des objectifs qualité en cours suivis récemment (<3 mois), ${statusFinalTotal > 0 ? `${Math.round(ratioB * 100)}% des objectifs clôturés atteints` : "100% des objectifs en cours sans échec"}`;
 
           preuves = [
-            `${allObjectifs.length} objectif(s) qualité au total`,
+            `${allObjectifsQualite.length} objectif(s) qualité au total`,
             `${enCoursList.length} en cours (${nbEnRetardMaj} en retard de mise à jour > 3 mois)`,
             `${atteintsList.length} atteint(s)`,
             `${nonAtteintsList.length} non atteint(s) / ${abandonnesList.length} abandonné(s)`
           ];
         }
       } else if (clause.id === '9001-6.3') {
-        const allChanges = this.getChangementsSme(site === 'TOUS' ? undefined : site).filter(c => c.typeRisque === 'QUALITE' || c.typeRisque === 'MULTIPLE');
+        const allChanges = allChangements.filter(c => c.typeRisque === 'QUALITE' || c.typeRisque === 'MULTIPLE');
 
         if (allChanges.length === 0) {
           scoreObtenu = 0;
@@ -4174,7 +4843,7 @@ class DB {
       } else if (clause.id === '9001-7.2') {
         // Sensibilisations et formations qualité (FAIT / EFFECTUE)
         const target = (clause.objectifMensuel?.parSite || 4) * numSites;
-        const items = this.getSensibilisations().filter(s => {
+        const items = allSensibilisations.filter(s => {
           const matchSite = isAllSites || s.site === site;
           const matchDate = Boolean(s.date && s.date.startsWith(mois));
           const isDone = s.statut === 'FAIT' || (s as any).statut === 'EFFECTUE';
@@ -4191,7 +4860,7 @@ class DB {
         ];
       } else if (clause.id === '9001-7.3') {
         // Traitement des non-conformités qualité signalées (Clause 7.3, distinct de 7.2)
-        const nonConformites = this.getAnomalies().filter(a => {
+        const nonConformites = allAnomalies.filter(a => {
           const matchSite = isAllSites || a.site === site;
           return matchSite && (a.criticite === 'CRITIQUE' || (a.description && a.description.toLowerCase().includes('retrait')));
         });
@@ -4212,7 +4881,7 @@ class DB {
       } else if (clause.id === '9001-7.4') {
         // Communication interne & externe relative au SMQ (Clause 7.4)
         const target = (clause.objectifMensuel?.parSite || 8) * numSites;
-        const items = this.getDialogues().filter(d => {
+        const items = allDialogues.filter(d => {
           const matchSite = isAllSites || d.site === site;
           const matchDate = Boolean(d.date && d.date.startsWith(mois));
           return matchSite && matchDate;
@@ -4221,7 +4890,7 @@ class DB {
         const ratioDialogues = Math.min(nbRealise / Math.max(target, 1), 1);
 
         // Communication externe (clients, parties prenantes, prestataires)
-        const messagesExternes = this.getMessagesOfficiels(site, undefined, undefined).filter(m => {
+        const messagesExternes = allMessages.filter(m => {
           const matchDate = Boolean(m.dateEnvoi && m.dateEnvoi.startsWith(mois));
           return matchDate;
         });
@@ -4237,7 +4906,7 @@ class DB {
         ];
       } else if (clause.id === '9001-8.5') {
         // Maîtrise de la production et des opérations (Clause 8.5)
-        const stats = this.getStatsHeures().filter(s => {
+        const stats = allStatsHeures.filter(s => {
           const matchSite = isAllSites || s.site === site;
           const matchPeriod = Boolean(s.periode && s.periode.startsWith(mois));
           return matchSite && matchPeriod && (s.heures > 0 || (s as any).locked);
@@ -4251,7 +4920,7 @@ class DB {
           preuves = [`0 donnée de suivi opérationnel renseignée pour le mois ${mois}`];
         } else {
           const ratioHeures = sitesWithData / numSites;
-          const permisTirs = this.getPermisTravail(site === 'TOUS' ? undefined : site).filter(p => {
+          const permisTirs = allPermis.filter(p => {
             const matchDate = Boolean(p.dateEmission && p.dateEmission.startsWith(mois));
             return matchDate && p.typePermis === 'TIR_MINAGE';
           });
@@ -4269,7 +4938,7 @@ class DB {
           ];
         }
       } else if (clause.id === '9001-8.6') {
-        const auditsMois = this.getAudits().filter(a => {
+        const auditsMois = allAudits.filter(a => {
           const matchSite = !a.deleted && (isAllSites || a.site === site);
           const matchDate = Boolean(a.date && a.date.startsWith(mois));
           return matchSite && matchDate;
@@ -4286,7 +4955,7 @@ class DB {
           preuves = [`${valides}/${auditsMois.length} audits avec libération/validation tracée par un responsable distinct`];
         }
       } else if (clause.id === '9001-7.1.5') {
-        const equipements = this.getEquipementsEtalonnage(site);
+        const equipements = allEquipements;
         const nbEquipements = equipements.length;
         if (nbEquipements === 0) {
           scoreObtenu = 0;
@@ -4300,12 +4969,12 @@ class DB {
           preuves = [`${equipementsConformes}/${nbEquipements} équipements critiques de mesure étalonnés et conformes`];
         }
       } else if (clause.id === '9001-7.1.6') {
-        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-7.1.6');
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-7.1.6', allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '9001-8.4') {
-        const fournisseurs = this.getFournisseurs(site === 'TOUS' ? undefined : site).filter(f => f.typeRisque === 'QUALITE' || f.typeRisque === 'MULTIPLE');
+        const fournisseurs = allFournisseurs.filter(f => f.typeRisque === 'QUALITE' || f.typeRisque === 'MULTIPLE');
         if (fournisseurs.length === 0) {
           scoreObtenu = 0;
           detail = "Aucun prestataire externe évalué côté qualité — non-conformité (clause 8.4 exige une évaluation documentée des prestataires externes)";
@@ -4343,7 +5012,7 @@ class DB {
         }
       } else if (clause.id === '9001-8.7') {
         // Éléments et produits non conformes (qualité & opérations)
-        const items = this.getAnomalies().filter(a => {
+        const items = allAnomalies.filter(a => {
           const matchSite = isAllSites || a.site === site;
           const matchDate = Boolean(a.date && a.date.startsWith(mois));
           const matchQualite = a.categorie === 'Qualité' || a.categorie === 'Production' || 
@@ -4380,7 +5049,7 @@ class DB {
           ];
         }
       } else if (clause.id === '9001-9.1') {
-        const stats = this.getStatsHeures().filter(s => {
+        const stats = allStatsHeures.filter(s => {
           const matchSite = isAllSites || s.site === site;
           const matchPeriod = Boolean(s.periode && s.periode.startsWith(mois));
           return matchSite && matchPeriod && (s.heures > 0 || (s as any).locked);
@@ -4391,7 +5060,7 @@ class DB {
         detail = `Performance déclarée (${sitesCount}/${numSites} sites) — données stats heures`;
         preuves = [`Données de performance opérationnelle renseignées pour ${sitesCount} site(s) sur ${numSites}`];
       } else if (clause.id === '9001-9.1.2') {
-        const satisfactions = this.getSatisfactionClients(site);
+        const satisfactions = allSatisfactions;
         const avgSatisfaction = satisfactions.length > 0
           ? Math.round(satisfactions.reduce((acc, s) => acc + (s.tauxSatisfaction || 85), 0) / satisfactions.length)
           : 0;
@@ -4404,14 +5073,14 @@ class DB {
           ? [`Indice de satisfaction moyen : ${avgSatisfaction}% sur ${satisfactions.length} évaluation(s)`]
           : [`0 enquête de satisfaction client enregistrée ce mois`];
       } else if (clause.id === '9001-4.3-exclusion') {
-        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-4.3-exclusion');
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-4.3-exclusion', allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '9001-9.2') {
         // Audits internes qualité & Impartialité (Clause 9.2.2 / ISO 19011)
         const target = 1 * numSites;
-        const items = this.getAudits().filter(a => {
+        const items = allAudits.filter(a => {
           const matchSite = !a.deleted && (isAllSites || a.site === site);
           const matchDate = Boolean(a.date && a.date.startsWith(mois));
           const matchPortee = a.portee === 'QUALITE' || a.portee === 'MULTIPLE';
@@ -4447,7 +5116,7 @@ class DB {
         }
       } else if (clause.id === '9001-10.3') {
         // Amélioration continue / Plans d'action
-        const items = this.getPlanActions().filter(p => {
+        const items = allPlans.filter(p => {
           const matchSite = isAllSites || p.site === site;
           const matchDate = Boolean(p.createdAt && p.createdAt.startsWith(mois));
           return matchSite && matchDate;
@@ -4489,14 +5158,14 @@ class DB {
         const targetStartStr = targetStart.toISOString().slice(0, 10);
         const targetEndStr = targetEnd.toISOString().slice(0, 10);
 
-        const revues = this.getRevuesDirection(site === 'TOUS' ? undefined : site).filter(r => {
+        const revues = allRevues.filter(r => {
           if (r.statut !== 'REALISEE' && r.statut !== 'CLOTUREE') return false;
           if (!r.dateRevue) return false;
           return r.dateRevue >= targetStartStr && r.dateRevue <= targetEndStr;
         });
 
         // Recherche dans la GED documents_iso
-        const docsRevue = this.getDocumentsIso(site === 'TOUS' ? undefined : site).filter(d => {
+        const docsRevue = (siteFilter ? allDocs.filter(d => d.site === siteFilter || d.site === 'TOUS') : allDocs).filter(d => {
           const is93 = d.clauseId === '9001-9.3' || d.categorie === 'REVUE_DIRECTION' || (d.titre && d.titre.toLowerCase().includes('revue de direction'));
           if (!is93 || d.statut !== 'EN_VIGUEUR') return false;
           const docDate = d.dateCreation ? d.dateCreation.slice(0, 10) : '';
@@ -4537,7 +5206,7 @@ class DB {
           ];
         }
       } else if (clause.id === '9001-7.5') {
-        const docResult = this.calculateDocumentScore(site, '9001', clause.points);
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, undefined, allDocs);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;

@@ -42,6 +42,8 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
         friendlyMsg = "Erreur de connexion réseau. Veuillez vérifier votre accès Internet et réessayer.";
       } else if (err.code === "auth/cancelled-popup-request") {
         friendlyMsg = "Une autre requête d'authentification est déjà en cours.";
+      } else if (err.code === "auth/too-many-requests" || err?.message?.includes("too-many-requests")) {
+        friendlyMsg = "Trop de tentatives de connexion. Veuillez réessayer dans quelques minutes.";
       }
       setErrMessage(friendlyMsg);
     } finally {
