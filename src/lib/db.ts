@@ -192,14 +192,14 @@ class DB {
     try {
       let role = 'VISITEUR';
       try {
-        console.log(`=== DIAGNOSTIC === logAuditEvent - Tentative de récupération du rôle pour accounts/${user.uid}`);
+        console.log(`=== DIAGNOSTIC === logAuditEvent - Tentative de récupération du rôle pour le compte utilisateur`);
         const accountSnap = await getDoc(doc(firestore, 'accounts', user.uid));
         if (accountSnap.exists()) {
           role = accountSnap.data().role;
         }
         console.log(`=== DIAGNOSTIC === logAuditEvent - Rôle récupéré: "${role}"`);
       } catch (err) {
-        console.error(`=== DIAGNOSTIC === logAuditEvent - Échec de lecture de accounts/${user.uid} pour le rôle:`, err);
+        console.error(`=== DIAGNOSTIC === logAuditEvent - Échec de lecture du compte pour le rôle:`, err);
       }
 
       // Session tracking
@@ -282,7 +282,7 @@ class DB {
   // Set up realtime sync only when authenticated and authorized
   setupRealtimeSync() {
     const user = auth.currentUser;
-    console.log(`=== DIAGNOSTIC === setupRealtimeSync appelé - Utilisateur connecté UID:`, user ? user.uid : 'AUCUN');
+    console.log(`=== DIAGNOSTIC === setupRealtimeSync appelé - État utilisateur:`, user ? 'connecté' : 'non connecté');
     if (!user) return;
 
     // Unsubscribe previous listeners to prevent duplicate or leaking listeners
@@ -315,7 +315,8 @@ class DB {
     const siteFilteredCollections = [
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
-      'vehicle_checks', 'env_monitoring', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage', 'fournisseurs', 'permis_travail'
+      'vehicle_checks', 'env_monitoring', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage', 'fournisseurs', 'permis_travail',
+      'dialogues', 'iso_scores'
     ];
 
 
@@ -2637,7 +2638,8 @@ class DB {
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
       'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 
       'revues_direction', 'registre_risques', 'hierarchy_categories', 'locked_months',
-      'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage'
+      'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage',
+      'dialogues', 'fournisseurs', 'permis_travail', 'audit_schedules', 'iso_scores'
     ];
     let count = 0;
     collections.forEach(col => {
@@ -2660,7 +2662,8 @@ class DB {
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
       'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 
       'revues_direction', 'registre_risques', 'hierarchy_categories', 'locked_months',
-      'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage'
+      'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage',
+      'dialogues', 'fournisseurs', 'permis_travail', 'audit_schedules', 'iso_scores'
     ];
     
     let totalSynced = 0;
@@ -2710,18 +2713,18 @@ class DB {
   }
 
   async getAccount(uid: string): Promise<any | null> {
-    console.log(`=== DIAGNOSTIC === getAccount - Début de lecture pour accounts/${uid}`);
+    console.log(`=== DIAGNOSTIC === getAccount - Début de lecture du compte utilisateur`);
     try {
       const accountRef = doc(firestore, 'accounts', uid);
       const docSnap = await getDoc(accountRef);
-      console.log(`=== DIAGNOSTIC === getAccount - lecture accounts/${uid} achevée. Existe-t-il ? : ${docSnap.exists()}`);
+      console.log(`=== DIAGNOSTIC === getAccount - Lecture du compte achevée. Existe-t-il ? : ${docSnap.exists()}`);
       if (docSnap.exists()) {
-        console.log(`=== DIAGNOSTIC === getAccount - Contenu de accounts/${uid}:`, docSnap.data());
+        console.log(`=== DIAGNOSTIC === getAccount - Données du compte chargées avec succès`);
         return docSnap.data();
       }
       return null;
     } catch (e: any) {
-      console.error(`=== DIAGNOSTIC === getAccount - ERREUR lors de l'accès à accounts/${uid}: Code d'erreur : "${e.code}", Message : "${e.message}"`, e);
+      console.error(`=== DIAGNOSTIC === getAccount - ERREUR lors de l'accès au compte: Code d'erreur : "${e.code}", Message : "${e.message}"`, e);
       return null;
     }
   }
@@ -2787,7 +2790,7 @@ class DB {
         timeSpentSeconds: elapsedSeconds,
         activeMinutes: activeMinutes 
       });
-      console.log(`=== DIAGNOSTIC === Active time synced: ${activeMinutes} minutes (${elapsedSeconds}s) for users/accounts/${uid}`);
+      console.log(`=== DIAGNOSTIC === Active time synced: ${activeMinutes} minutes (${elapsedSeconds}s)`);
     } catch (e) {
       console.error(`=== DIAGNOSTIC === Error updating active time:`, e);
     }

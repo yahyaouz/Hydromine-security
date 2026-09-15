@@ -368,6 +368,64 @@ export default function App() {
   const [isMobileDevice, setIsMobileDevice] = useState(false);
   const [showMobileBanner, setShowMobileBanner] = useState(false);
   const [securityToast, setSecurityToast] = useState<string | null>(null);
+  const [showInactivityWarning, setShowInactivityWarning] = useState(false);
+  const resetInactivityRef = useRef<(() => void) | null>(null);
+
+  // Déconnexion automatique après 30 minutes d'inactivité (postes partagés chantiers)
+  useEffect(() => {
+    if (!user) {
+      setShowInactivityWarning(false);
+      resetInactivityRef.current = null;
+      return;
+    }
+
+    const INACTIVITY_TIMEOUT = 30 * 60 * 1000; // 30 minutes
+    const WARNING_TIMEOUT = 28 * 60 * 1000;    // 28 minutes (2 min avant déconnexion)
+
+    let warningTimer: NodeJS.Timeout;
+    let logoutTimer: NodeJS.Timeout;
+
+    const performLogout = () => {
+      setShowInactivityWarning(false);
+      auth.signOut().then(() => {
+        window.location.reload();
+      });
+    };
+
+    const resetInactivityTimers = () => {
+      setShowInactivityWarning(false);
+      clearTimeout(warningTimer);
+      clearTimeout(logoutTimer);
+
+      warningTimer = setTimeout(() => {
+        setShowInactivityWarning(true);
+      }, WARNING_TIMEOUT);
+
+      logoutTimer = setTimeout(() => {
+        performLogout();
+      }, INACTIVITY_TIMEOUT);
+    };
+
+    resetInactivityRef.current = resetInactivityTimers;
+
+    // Démarrage initial des compteurs
+    resetInactivityTimers();
+
+    const events = ["mousedown", "keydown", "touchstart", "scroll"];
+    const handleActivity = () => {
+      // Réinitialisation de l'inactivité à chaque interaction de l'utilisateur
+      resetInactivityTimers();
+    };
+
+    events.forEach((evt) => window.addEventListener(evt, handleActivity, { passive: true }));
+
+    return () => {
+      clearTimeout(warningTimer);
+      clearTimeout(logoutTimer);
+      events.forEach((evt) => window.removeEventListener(evt, handleActivity));
+      resetInactivityRef.current = null;
+    };
+  }, [user]);
 
   // Real-time Banned Users Kick Out Hook
   useEffect(() => {
@@ -2292,6 +2350,47 @@ export default function App() {
               </div>
             </motion.div>
           </motion.div>
+        )}
+        {/* Avertissement Déconnexion Inactivité (28 min) */}
+        {showInactivityWarning && (
+          <div className="fixed inset-0 z-[9999] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-amber-200 space-y-4 animate-in fade-in zoom-in duration-200">
+              <div className="flex items-center gap-3 text-amber-600">
+                <div className="p-3 bg-amber-50 rounded-2xl">
+                  <Clock className="w-6 h-6 animate-pulse" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black uppercase tracking-wider text-slate-900">Session Inactive</h3>
+                  <p className="text-xs text-slate-500 font-medium">Poste partagé sécurisé</p>
+                </div>
+              </div>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Vous allez être déconnecté dans <strong>2 minutes</strong> pour inactivité. Cliquez sur le bouton ci-dessous pour prolonger votre session.
+              </p>
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (resetInactivityRef.current) {
+                      resetInactivityRef.current();
+                    } else {
+                      setShowInactivityWarning(false);
+                    }
+                  }}
+                  className="flex-1 py-3 px-4 bg-hydro hover:bg-slate-900 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-md cursor-pointer"
+                >
+                  Rester connecté
+                </button>
+                <button
+                  type="button"
+                  onClick={() => auth.signOut().then(() => window.location.reload())}
+                  className="py-3 px-4 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer"
+                >
+                  Déconnexion
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </AnimatePresence>
     </div>
