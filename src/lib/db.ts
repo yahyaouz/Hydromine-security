@@ -3854,11 +3854,11 @@ class DB {
             ? [`Culture de signalement active sur ${sitesWithQuasi}/${numSites} site(s) (${nb} signalement(s) total)`] 
             : ["Aucun quasi-accident signalé ce mois sur l'ensemble des sites — vérifier la culture terrain"];
         } else {
-          scoreObtenu = nb > 0 ? clause.points : 0;
-          detail = nb > 0 ? `${nb} quasi-accident(s) signalé(s)` : "0 quasi-accident signalé";
+          scoreObtenu = nb > 0 ? clause.points : Math.round(0.70 * clause.points * 10) / 10;
+          detail = nb > 0 ? `${nb} quasi-accident(s) signalé(s)` : "0 quasi-accident signalé ce mois — score neutre, donnée insuffisante pour conclure à une culture de signalement défaillante";
           preuves = nb > 0 
             ? [`${nb} quasi-accident(s) signalé(s) — culture de signalement active`] 
-            : ["Aucun quasi-accident signalé ce mois — vérifier la culture terrain"];
+            : ["Aucun quasi-accident signalé ce mois — données insuffisantes pour évaluer la culture de signalement"];
         }
       } else if (clause.id === '45001-6.1.2') {
         const todayStr = this.getEndOfMonthDateStr(mois);
@@ -4005,9 +4005,9 @@ class DB {
           (c.typeRisque === 'SECURITE' || c.typeRisque === 'MULTIPLE') && c.typeChangement === 'NON_PLANIFIE'
         );
         if (changesNonPlanifies.length === 0) {
-          scoreObtenu = clause.points;
-          detail = "Aucun changement non planifié détecté ce mois — rien à traiter";
-          preuves = ["Aucun événement de changement accidentel/non planifié signalé nécessitant une action corrective"];
+          scoreObtenu = Math.round(0.70 * clause.points * 10) / 10;
+          detail = "Aucun changement non planifié détecté ce mois — score neutre, donnée insuffisante pour conclure à une conformité totale";
+          preuves = ["Aucun événement de changement accidentel/non planifié signalé ce mois — données insuffisantes pour évaluation"];
         } else {
           const traites = changesNonPlanifies.filter(c => 
             c.consequencesPotentielles && c.consequencesPotentielles.trim().length > 0 && Boolean(c.planActionId || c.efficaciteVerifiee)
@@ -4517,13 +4517,20 @@ class DB {
         if (allScores.length < 2) {
           const envMonitoring = allEnvMonitoring.filter(m => (site === 'TOUS' || m.site === site));
           const conformes = envMonitoring.filter(m => m.conforme === true).length;
-          const ratioEnv = envMonitoring.length > 0 ? (conformes / envMonitoring.length) : 0.85;
+          const ratioEnv = envMonitoring.length > 0 ? (conformes / envMonitoring.length) : 0.70;
           scoreObtenu = Math.round(ratioEnv * clause.points * 10) / 10;
-          detail = `Amélioration continue ENV évaluée sur les contrôles terrain (${conformes}/${envMonitoring.length || 1} conformes)`;
-          preuves = [
-            `Conformité des suivis environnementaux : ${Math.round(ratioEnv * 100)}%`,
-            `Processus d'amélioration continue environnementale actif (Clause 10.1)`
-          ];
+          detail = envMonitoring.length > 0 
+            ? `Amélioration continue ENV évaluée sur les contrôles terrain (${conformes}/${envMonitoring.length} conformes)`
+            : "0 relevé environnemental — score neutre, donnée insuffisante pour évaluer l'amélioration continue";
+          preuves = envMonitoring.length > 0
+            ? [
+                `Conformité des suivis environnementaux : ${Math.round(ratioEnv * 100)}%`,
+                `Processus d'amélioration continue environnementale actif (Clause 10.1)`
+              ]
+            : [
+                "0 relevé environnemental ce mois — données insuffisantes pour évaluation",
+                "Processus d'amélioration continue environnementale en attente de données terrain"
+              ];
         } else {
           const sorted = [...allScores].sort((a, b) => a.moisAnnee.localeCompare(b.moisAnnee));
           const recents3 = sorted.slice(-3);
@@ -4724,6 +4731,11 @@ class DB {
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
+      } else if (clause.id === '9001-5.1.1') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-5.1.1', allDocs);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
       } else if (clause.id === '9001-5.2') {
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-5.2', allDocs);
         scoreObtenu = docResult.score;
@@ -4734,14 +4746,14 @@ class DB {
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
-      } else if (clause.id === '9001-6.1') {
+      } else if (clause.id === '9001-6.1.2' || clause.id === '9001-6.1') {
         const todayStr = this.getEndOfMonthDateStr(mois);
-        const allRisks = allRisques.filter(r => r.typeRisque === 'QUALITE');
+        const allRisks = allRisques.filter(r => r.typeRisque === 'QUALITE' && (r.natureRisqueOpportunite ?? 'RISQUE') === 'RISQUE');
         const activeRisks = allRisks.filter(r => r.statut === 'ACTIF' || r.statut === 'MAITRISE');
 
         if (activeRisks.length === 0) {
           scoreObtenu = 0;
-          detail = "Aucun risque qualité enregistré pour ce site — registre des risques qualité absent (non-conformité clause 6.1)";
+          detail = "Aucun risque qualité enregistré pour ce site — registre des risques absent (non-conformité clause 6.1.2)";
           preuves = ["0 risque qualité enregistré — obligation d'analyse des risques non satisfaite"];
         } else {
           const aJour = activeRisks.filter(r => r.dateProchaineRevision && r.dateProchaineRevision >= todayStr);
@@ -4765,6 +4777,35 @@ class DB {
             `${activeRisks.length} risque(s) qualité enregistré(s)`,
             `${nbRetard} risque(s) en retard de révision`,
             `${nbCritiqueNonCouverts} risque(s) résiduel(s) critique(s) non couvert(s)`
+          ];
+        }
+      } else if (clause.id === '9001-6.1.3') {
+        const todayStr = this.getEndOfMonthDateStr(mois);
+        const allOpps = allRisques.filter(r => r.typeRisque === 'QUALITE' && r.natureRisqueOpportunite === 'OPPORTUNITE');
+        const activeOpps = allOpps.filter(r => r.statut === 'ACTIF' || r.statut === 'MAITRISE');
+
+        if (activeOpps.length === 0) {
+          scoreObtenu = Math.round(0.70 * clause.points * 10) / 10;
+          detail = "Aucune opportunité qualité identifiée ce mois — score neutre, donnée insuffisante (clause 6.1.3, nouvelle exigence ISO 9001:2026)";
+          preuves = ["Aucune opportunité qualité enregistrée ce mois — données insuffisantes pour évaluation"];
+        } else {
+          const aJour = activeOpps.filter(r => r.dateProchaineRevision && r.dateProchaineRevision >= todayStr);
+          const ratioA = aJour.length / activeOpps.length;
+
+          const prioritaires = activeOpps.filter(r => (r.criticiteResiduelle ?? (r.probabiliteResiduelle * r.graviteResiduelle)) >= 9);
+          let ratioB = 1;
+          if (prioritaires.length > 0) {
+            const couverts = prioritaires.filter(r => Boolean(r.planActionId && r.planActionId.trim()));
+            ratioB = couverts.length / prioritaires.length;
+          }
+
+          const combinedRatio = (ratioA + ratioB) / 2;
+          scoreObtenu = Math.round(combinedRatio * clause.points * 10) / 10;
+          detail = `${Math.round(ratioA * 100)}% des opportunités qualité à jour, ${Math.round(ratioB * 100)}% des opportunités prioritaires couvertes par un plan d'action`;
+
+          preuves = [
+            `${activeOpps.length} opportunité(s) qualité enregistrée(s)`,
+            `${prioritaires.length} opportunité(s) prioritaire(s) identifiée(s)`
           ];
         }
       } else if (clause.id === '9001-6.2') {
@@ -4862,25 +4903,36 @@ class DB {
           themes.length > 0 ? `Thèmes : ${themes.join(', ')}` : "Aucun thème enregistré"
         ];
       } else if (clause.id === '9001-7.3') {
-        // Traitement des non-conformités qualité signalées (Clause 7.3, distinct de 7.2)
+        // Sensibilisation & Traitement des NC qualité (Clause 7.3 enrichie ISO 9001:2026)
+        // Composante A : Traitement des non-conformités qualité signalées
         const nonConformites = allAnomalies.filter(a => {
           const matchSite = isAllSites || a.site === site;
           return matchSite && (a.criticite === 'CRITIQUE' || (a.description && a.description.toLowerCase().includes('retrait')));
         });
         const nonConformitesTraitees = nonConformites.filter(a => a.statut === 'RESOLU' || a.actionCorrective || (a as any).planActionId).length;
-        
-        if (nonConformites.length === 0) {
-          scoreObtenu = clause.points;
-          detail = "Aucune non-conformité qualité critique signalée ce mois — rien à traiter";
-          preuves = ["Aucune situation de non-conformité qualité critique nécessitant une instruction"];
-        } else {
-          const ratioTraitement = nonConformitesTraitees / nonConformites.length;
-          scoreObtenu = Math.round(ratioTraitement * clause.points * 10) / 10;
-          detail = `Traitement des non-conformités qualité signalées : ${Math.round(ratioTraitement * 100)}% (${nonConformitesTraitees}/${nonConformites.length} situations instruites)`;
-          preuves = [
-            `Traitement des non-conformités qualité signalées : ${nonConformitesTraitees}/${nonConformites.length} situations instruites (${Math.round(ratioTraitement * 100)}%)`
-          ];
-        }
+        const ratioTraitement = nonConformites.length > 0 ? (nonConformitesTraitees / nonConformites.length) : 0.70;
+
+        // Composante B : Sensibilisations portant sur la culture qualité / éthique
+        const sensibilisationsQualite = allSensibilisations.filter(s => {
+          const matchSite = isAllSites || s.site === site;
+          const matchDate = Boolean(s.date && s.date.startsWith(mois));
+          const matchTheme = s.theme && /qualit|éthique|ethique|politique|valeur/i.test(s.theme);
+          return matchSite && matchDate && matchTheme;
+        });
+        const sensRealisees = sensibilisationsQualite.filter(s => s.statut === 'FAIT').length;
+        const targetSens = Math.max(1 * numSites, 1);
+        const ratioSens = Math.min(sensRealisees / targetSens, 1);
+
+        // Score combiné : 50% traitement NC + 50% sensibilisation culture qualité
+        const combinedRatio = (ratioTraitement + ratioSens) / 2;
+        scoreObtenu = Math.round(combinedRatio * clause.points * 10) / 10;
+        detail = `Sensibilisation culture qualité/éthique : ${sensRealisees}/${targetSens} séance(s) réalisée(s) ; Traitement NC : ${nonConformites.length > 0 ? `${Math.round(ratioTraitement * 100)}%` : 'neutre (0 signalée)'}`;
+        preuves = [
+          `Culture qualité & éthique : ${sensRealisees}/${targetSens} séance(s) de sensibilisation réalisée(s)`,
+          nonConformites.length > 0
+            ? `Traitement des NC qualité : ${nonConformitesTraitees}/${nonConformites.length} situations instruites (${Math.round(ratioTraitement * 100)}%)`
+            : `Aucune NC qualité critique signalée ce mois (score neutre)`
+        ];
       } else if (clause.id === '9001-7.4') {
         // Communication interne & externe relative au SMQ (Clause 7.4)
         const target = (clause.objectifMensuel?.parSite || 8) * numSites;
@@ -4957,6 +5009,11 @@ class DB {
           detail = `${valides}/${auditsMois.length} audit(s) validé(s) formellement par une personne distincte de l'auditeur (clause 8.6)`;
           preuves = [`${valides}/${auditsMois.length} audits avec libération/validation tracée par un responsable distinct`];
         }
+      } else if (clause.id === '9001-7.1.4') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-7.1.4', allDocs);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
       } else if (clause.id === '9001-7.1.5') {
         const equipements = allEquipements;
         const nbEquipements = equipements.length;
@@ -5064,17 +5121,28 @@ class DB {
         preuves = [`Données de performance opérationnelle renseignées pour ${sitesCount} site(s) sur ${numSites}`];
       } else if (clause.id === '9001-9.1.2') {
         const satisfactions = allSatisfactions;
-        const avgSatisfaction = satisfactions.length > 0
-          ? Math.round(satisfactions.reduce((acc, s) => acc + (s.tauxSatisfaction || 85), 0) / satisfactions.length)
+        const satisfactionsValides = satisfactions.filter(s => typeof s.tauxSatisfaction === 'number');
+        const avgSatisfaction = satisfactionsValides.length > 0
+          ? Math.round(satisfactionsValides.reduce((acc, s) => acc + (s.tauxSatisfaction as number), 0) / satisfactionsValides.length)
           : 0;
-        const ratioSatisfaction = satisfactions.length > 0 ? Math.min(avgSatisfaction / 100, 1) : 0;
+        const ratioSatisfaction = satisfactionsValides.length > 0 ? Math.min(avgSatisfaction / 100, 1) : 0;
         scoreObtenu = Math.round(ratioSatisfaction * clause.points * 10) / 10;
-        detail = satisfactions.length > 0
-          ? `Satisfaction client/donneur d'ordre : ${avgSatisfaction}% (${satisfactions.length} évaluation(s))`
-          : `Aucune enquête de satisfaction client réalisée ce mois (non-conformité clause 9.1.2)`;
-        preuves = satisfactions.length > 0
-          ? [`Indice de satisfaction moyen : ${avgSatisfaction}% sur ${satisfactions.length} évaluation(s)`]
-          : [`0 enquête de satisfaction client enregistrée ce mois`];
+        const nbIncompletes = satisfactions.length - satisfactionsValides.length;
+        detail = satisfactionsValides.length > 0
+          ? `Satisfaction client/donneur d'ordre : ${avgSatisfaction}% (${satisfactionsValides.length} évaluation(s) valide(s)${nbIncompletes > 0 ? `, ${nbIncompletes} incomplète(s) exclue(s)` : ''})`
+          : (satisfactions.length > 0
+              ? `${satisfactions.length} évaluation(s) incomplète(s) sans taux de satisfaction renseigné (exclues du calcul)`
+              : `Aucune enquête de satisfaction client réalisée ce mois (non-conformité clause 9.1.2)`);
+        preuves = satisfactionsValides.length > 0
+          ? [
+              `Indice de satisfaction moyen : ${avgSatisfaction}% sur ${satisfactionsValides.length} évaluation(s) valide(s)`,
+              ...(nbIncompletes > 0 ? [`${nbIncompletes} évaluation(s) incomplète(s) exclue(s) du calcul`] : [])
+            ]
+          : [
+              satisfactions.length > 0
+                ? `${satisfactions.length} évaluation(s) enregistrée(s) mais sans taux chiffré valide`
+                : `0 enquête de satisfaction client enregistrée ce mois`
+            ];
       } else if (clause.id === '9001-4.3-exclusion') {
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-4.3-exclusion', allDocs);
         scoreObtenu = docResult.score;

@@ -573,6 +573,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     applicableSites: 'ALL'
   },
   {
+    id: '9001-5.1.1',
+    norme: 'ISO_9001',
+    clause: '5.1.1',
+    titre: 'Culture qualité et comportement éthique',
+    description: 'Promotion et démonstration par la direction d\'une culture qualité et d\'un comportement éthique (ISO 9001:2026) — valeurs partagées, attitudes, comportements observés',
+    points: 10,
+    collection: 'documents_iso',
+    calcDescription: 'Document de preuve de la culture qualité et de l\'engagement éthique de la direction en vigueur',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
     id: '9001-5.2',
     norme: 'ISO_9001',
     clause: '5.2',
@@ -597,14 +609,26 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     applicableSites: 'ALL'
   },
   {
-    id: '9001-6.1',
+    id: '9001-6.1.2',
     norme: 'ISO_9001',
-    clause: '6.1',
-    titre: 'Identification des risques qualité',
-    description: 'Registre structuré des risques et opportunités qualité par site, avec évaluation initiale et résiduelle',
-    points: 15,
+    clause: '6.1.2',
+    titre: 'Actions face aux risques qualité',
+    description: 'Détermination, analyse, évaluation des risques pouvant affecter la conformité et la satisfaction client, et actions proportionnées pour les traiter',
+    points: 10,
     collection: 'registre_risques',
     calcDescription: 'Ratio de risques qualité à jour (révision non dépassée) et couverture des risques critiques par un plan d\'action',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '9001-6.1.3',
+    norme: 'ISO_9001',
+    clause: '6.1.3',
+    titre: 'Actions face aux opportunités qualité',
+    description: 'Détermination et poursuite active des opportunités d\'amélioration de la performance qualité (ISO 9001:2026 — Opportunity Based Thinking), distinctement du traitement des risques',
+    points: 10,
+    collection: 'registre_risques',
+    calcDescription: 'Ratio d\'opportunités qualité identifiées à jour et couverture des opportunités prioritaires par un plan d\'action',
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
   },
@@ -665,6 +689,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     points: 15,
     collection: 'dialogues',
     calcDescription: 'Ratio de communications internes et externes tracées',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
+    id: '9001-7.1.4',
+    norme: 'ISO_9001',
+    clause: '7.1.4',
+    titre: 'Environnement pour la mise en œuvre des processus',
+    description: 'Environnement de travail couvrant les facteurs physiques (température, bruit, ergonomie), sociaux (non-discrimination) et psychologiques (prévention du stress et de l\'épuisement) — ISO 9001:2026',
+    points: 10,
+    collection: 'documents_iso',
+    calcDescription: 'Document de politique d\'environnement de travail (physique/social/psychologique) en vigueur',
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
   },

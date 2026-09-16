@@ -196,6 +196,7 @@ export function RegistreRisquesModule() {
       .filter(Boolean);
 
     const isEnv = formTypeRisque === 'ENVIRONNEMENT';
+    const isQualite = formTypeRisque === 'QUALITE';
     const hasSource = isEnv && formClauseOrigine && formSourceReference.trim();
 
     const payload: any = {
@@ -216,7 +217,7 @@ export function RegistreRisquesModule() {
       dateProchaineRevision: formDateRevision,
       statut: formStatut,
       documentDirLie: formDocumentDir || undefined,
-      natureRisqueOpportunite: isEnv ? formNatureRisqueOpp : undefined,
+      natureRisqueOpportunite: (isEnv || isQualite) ? formNatureRisqueOpp : undefined,
       sourceTracable: hasSource ? {
         clauseOrigine: formClauseOrigine as '4.1' | '4.2' | '6.1.2' | '6.1.3',
         reference: formSourceReference.trim()
@@ -409,6 +410,11 @@ export function RegistreRisquesModule() {
                             {r.site}
                           </span>
                           {getTypeRisqueBadge(r.typeRisque)}
+                          {r.natureRisqueOpportunite === 'OPPORTUNITE' && (
+                            <span className="inline-block px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-bold uppercase text-[10px]">
+                              OPPORTUNITÉ
+                            </span>
+                          )}
                         </div>
                         <p className="font-bold text-white block">{r.categorie}</p>
                         {r.documentDirLie && (
@@ -608,6 +614,47 @@ export function RegistreRisquesModule() {
                         onChange={(e) => setFormSourceReference(e.target.value)}
                         placeholder="Description libre de la source précise..."
                         className="w-full bg-slate-900 border border-emerald-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-400 placeholder:text-slate-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* SECTION QUALITÉ ISO 9001:2026 (Clauses 6.1.2 Risques & 6.1.3 Opportunités) */}
+              {formTypeRisque === 'QUALITE' && (
+                <div className="p-4 bg-indigo-950/20 border border-indigo-500/30 rounded-2xl space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="font-bold text-indigo-400 uppercase tracking-wider text-[11px] block">
+                        Exigence ISO 9001:2026 — Clauses 6.1.2 (Risques) & 6.1.3 (Opportunités)
+                      </span>
+                      <p className="text-[11px] text-slate-400">
+                        Distinction formelle entre risques (menaces sur la conformité/satisfaction) et opportunités (Opportunity-Based Thinking)
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-slate-300 font-semibold mb-1">Nature de l&apos;élément</label>
+                      <select
+                        value={formNatureRisqueOpp}
+                        onChange={(e) => setFormNatureRisqueOpp(e.target.value as 'RISQUE' | 'OPPORTUNITE')}
+                        className="w-full bg-slate-900 border border-indigo-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-400"
+                      >
+                        <option value="RISQUE">Risque qualité (Clause 6.1.2)</option>
+                        <option value="OPPORTUNITE">Opportunité qualité (Clause 6.1.3)</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-300 font-semibold mb-1">Impact attendu</label>
+                      <input
+                        type="text"
+                        value={formSourceReference}
+                        onChange={(e) => setFormSourceReference(e.target.value)}
+                        placeholder="Ex: Gain d'efficacité processus, fidélisation client, économie..."
+                        className="w-full bg-slate-900 border border-indigo-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-400 placeholder:text-slate-500"
                       />
                     </div>
                   </div>

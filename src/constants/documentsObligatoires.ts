@@ -513,6 +513,19 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     delaiRevisionMois: 12
   },
   {
+    titre: 'Culture Qualité et Éthique',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 9001:2026 — Clause 5.1.1',
+    clauseId: '9001-5.1.1',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Direction Générale',
+    description: 'Déclaration de la direction sur la culture qualité et le comportement éthique attendu (valeurs, exemples observés, communication).',
+    obligatoire: true,
+    delaiRevisionMois: 12
+  },
+  {
     titre: 'Organigramme des Rôles, Responsabilités et Autorités Qualité',
     categorie: 'AUTRE',
     normeLabel: 'ISO 9001:2015 — Clause 5.3',
@@ -550,6 +563,19 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     description: 'Document identifiant les ressources humaines, matérielles et financières allouées au système de management SST.',
     obligatoire: true,
     delaiRevisionMois: 24
+  },
+  {
+    titre: 'Politique Environnement de Travail',
+    categorie: 'POLITIQUE',
+    normeLabel: 'ISO 9001:2026 — Clause 7.1.4',
+    clauseId: '9001-7.1.4',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Direction Générale',
+    description: 'Politique couvrant les facteurs physiques, sociaux et psychologiques de l\'environnement de travail (ISO 9001:2026).',
+    obligatoire: true,
+    delaiRevisionMois: 12
   },
   {
     titre: 'Registre des Connaissances Organisationnelles Qualité',
