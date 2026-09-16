@@ -3446,13 +3446,14 @@ class DB {
             : "Aucun dialogue réalisé — preuve de participation impossible à établir"
         ];
       } else if (clause.id === '45001-7.2') {
-        // Sensibilisations (FAIT / EFFECTUE)
+        // Sensibilisations (FAIT / EFFECTUE) - filtre norme sécurité ou non définie (rétrocompatibilité)
         const target = (clause.objectifMensuel?.parSite || 4) * numSites;
         const items = allSensibilisations.filter(s => {
           const matchSite = isAllSites || s.site === site;
           const matchDate = Boolean(s.date && s.date.startsWith(mois));
           const isDone = s.statut === 'FAIT' || (s as any).statut === 'EFFECTUE';
-          return matchSite && matchDate && isDone;
+          const matchNorme = !s.norme || s.norme === 'SECURITE' || s.norme === 'MULTIPLE';
+          return matchSite && matchDate && isDone && matchNorme;
         });
         const nbRealise = items.length;
         const ratio = Math.min(nbRealise / Math.max(target, 1), 1);
@@ -3464,13 +3465,14 @@ class DB {
           themes.length > 0 ? `Thèmes : ${themes.join(', ')}` : "Aucun thème enregistré"
         ];
       } else if (clause.id === '45001-7.3') {
-        // Sensibilisation et droit de retrait (Clause 7.3 & 7.3.f)
+        // Sensibilisation et droit de retrait (Clause 7.3 & 7.3.f) - filtre norme sécurité
         const targetSensib = 4 * numSites;
         const sensibs = allSensibilisations.filter(s => {
           const matchSite = isAllSites || s.site === site;
           const matchDate = Boolean(s.date && s.date.startsWith(mois));
           const isDone = s.statut === 'FAIT' || (s as any).statut === 'EFFECTUE';
-          return matchSite && matchDate && isDone;
+          const matchNorme = !s.norme || s.norme === 'SECURITE' || s.norme === 'MULTIPLE';
+          return matchSite && matchDate && isDone && matchNorme;
         });
         const nbSensib = sensibs.length;
         const ratioSensib = Math.min(nbSensib / Math.max(targetSensib, 1), 1);
@@ -4885,13 +4887,14 @@ class DB {
           ];
         }
       } else if (clause.id === '9001-7.2') {
-        // Sensibilisations et formations qualité (FAIT / EFFECTUE)
+        // Sensibilisations et formations qualité (FAIT / EFFECTUE) - filtré sur norme QUALITE ou MULTIPLE
         const target = (clause.objectifMensuel?.parSite || 4) * numSites;
         const items = allSensibilisations.filter(s => {
           const matchSite = isAllSites || s.site === site;
           const matchDate = Boolean(s.date && s.date.startsWith(mois));
           const isDone = s.statut === 'FAIT' || (s as any).statut === 'EFFECTUE';
-          return matchSite && matchDate && isDone;
+          const matchNorme = s.norme === 'QUALITE' || s.norme === 'MULTIPLE';
+          return matchSite && matchDate && isDone && matchNorme;
         });
         const nbRealise = items.length;
         const ratio = Math.min(nbRealise / Math.max(target, 1), 1);
@@ -4912,14 +4915,14 @@ class DB {
         const nonConformitesTraitees = nonConformites.filter(a => a.statut === 'RESOLU' || a.actionCorrective || (a as any).planActionId).length;
         const ratioTraitement = nonConformites.length > 0 ? (nonConformitesTraitees / nonConformites.length) : 0.70;
 
-        // Composante B : Sensibilisations portant sur la culture qualité / éthique
+        // Composante B : Sensibilisations portant sur la culture qualité / éthique (norme QUALITE / MULTIPLE ou thème évocateur)
         const sensibilisationsQualite = allSensibilisations.filter(s => {
           const matchSite = isAllSites || s.site === site;
           const matchDate = Boolean(s.date && s.date.startsWith(mois));
-          const matchTheme = s.theme && /qualit|éthique|ethique|politique|valeur/i.test(s.theme);
-          return matchSite && matchDate && matchTheme;
+          const matchNormeOuTheme = s.norme === 'QUALITE' || s.norme === 'MULTIPLE' || (s.theme && /qualit|éthique|ethique|politique|valeur/i.test(s.theme));
+          return matchSite && matchDate && matchNormeOuTheme;
         });
-        const sensRealisees = sensibilisationsQualite.filter(s => s.statut === 'FAIT').length;
+        const sensRealisees = sensibilisationsQualite.filter(s => s.statut === 'FAIT' || (s as any).statut === 'EFFECTUE').length;
         const targetSens = Math.max(1 * numSites, 1);
         const ratioSens = Math.min(sensRealisees / targetSens, 1);
 

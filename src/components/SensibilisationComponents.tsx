@@ -74,6 +74,21 @@ const THEMES = [
   "Gestion des déchets et propreté des galeries",
 ];
 
+const THEMES_QUALITE = [
+  "Politique Qualité et objectifs du SMQ",
+  "Culture Qualité et comportement éthique (ISO 9001:2026)",
+  "Satisfaction client et exigences produit/service",
+  "Traitement des non-conformités et actions correctives",
+  "Maîtrise documentaire et informations documentées",
+  "Rôle et responsabilités qualité de chacun",
+];
+
+const THEMES_ENVIRONNEMENT = [
+  "Politique environnementale et objectifs",
+  "Gestion des déchets et pollution",
+  "Situations d'urgence environnementale",
+];
+
 export function SensibilisationModule() {
   const FormComponent = SensibilisationForm as any;
   const [showForm, setShowForm] = useState(false);
@@ -84,6 +99,7 @@ export function SensibilisationModule() {
   );
   const [search, setSearch] = useState("");
   const [filterSite, setFilterSite] = useState<string>("TOUS");
+  const [filterNorme, setFilterNorme] = useState<string>("TOUS");
   const [items, setItems] = useState<Sensibilisation[]>(
     db.getSensibilisations(),
   );
@@ -101,6 +117,11 @@ export function SensibilisationModule() {
 
   const filteredItems = items
     .filter((item) => filterSite === "TOUS" || item.site === filterSite)
+    .filter((item) => {
+      if (filterNorme === "TOUS") return true;
+      const itemNorme = item.norme || "SECURITE";
+      return itemNorme === filterNorme;
+    })
     .filter((item) => item.theme.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
@@ -168,16 +189,30 @@ export function SensibilisationModule() {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-          {["TOUS", ...SITES].map((s) => (
-            <button
-              key={s}
-              onClick={() => setFilterSite(s)}
-              className={`px-6 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-widest border transition-all shrink-0 ${filterSite === s ? "bg-slate-900 border-slate-900 text-white shadow-md" : "bg-white border-slate-100 text-slate-400"}`}
-            >
-              {s}
-            </button>
-          ))}
+        <div className="space-y-2">
+          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+            {["TOUS", ...SITES].map((s) => (
+              <button
+                key={s}
+                onClick={() => setFilterSite(s)}
+                className={`px-6 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-widest border transition-all shrink-0 ${filterSite === s ? "bg-slate-900 border-slate-900 text-white shadow-md" : "bg-white border-slate-100 text-slate-400"}`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide">
+            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider shrink-0 mr-1">Norme :</span>
+            {["TOUS", "SECURITE", "QUALITE", "ENVIRONNEMENT", "MULTIPLE"].map((n) => (
+              <button
+                key={n}
+                onClick={() => setFilterNorme(n)}
+                className={`px-4 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-widest border transition-all shrink-0 ${filterNorme === n ? "bg-slate-900 border-slate-900 text-white shadow-sm" : "bg-white border-slate-100 text-slate-400 hover:text-slate-600"}`}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -198,6 +233,14 @@ export function SensibilisationModule() {
                   <div className="flex items-center gap-2">
                     <span className="text-[8px] font-black bg-blue-50 text-blue-600 px-2.5 py-1 rounded-full uppercase tracking-widest">
                       {item.site}
+                    </span>
+                    <span className={`text-[8px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest ${
+                      item.norme === 'QUALITE' ? 'bg-purple-50 text-purple-600'
+                      : item.norme === 'ENVIRONNEMENT' ? 'bg-green-50 text-green-600'
+                      : item.norme === 'MULTIPLE' ? 'bg-amber-50 text-amber-600'
+                      : 'bg-blue-50 text-blue-600'
+                    }`}>
+                      {item.norme || 'SECURITE'}
                     </span>
                     <span className="text-[9px] font-bold text-gray-300 font-mono italic">
                       {new Date(item.date).toLocaleDateString()}
@@ -765,6 +808,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
     if (editingItem) {
       return {
         ...editingItem,
+        norme: editingItem.norme || 'SECURITE',
         details: {
           esprit: editingItem.details?.esprit || "",
           risques: editingItem.details?.risques || "",
@@ -776,6 +820,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
     return {
       site: "SMI",
       date: getCurrentLocalDateTimeString(),
+      norme: 'SECURITE',
       theme: THEMES[0],
       duree: 15,
       presents: 0,
@@ -821,7 +866,15 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
     ? dateObj.toLocaleTimeString("fr-FR", { hour: '2-digit', minute: '2-digit' }).replace(':', 'H')
     : "14H00";
 
-  const defaultEsprit = `• CADRE & CONTEXTE DE LA SÉANCE :
+  const isQualite = data.norme === 'QUALITE';
+
+  const defaultEsprit = isQualite
+    ? `• CADRE & CONTEXTE DE LA SÉANCE QUALITÉ :
+Dans le cadre de l'animation de notre culture Qualité et de l'amélioration continue (ISO 9001:2026), nous avons tenu notre causerie sur le thème prioritaire : « ${data.theme || ""} ». La séance du ${formattedDate} à ${formattedTime} GMT s'est déroulée de manière interactive et constructive. Nous avons rappelé l'importance de l'excellence opérationnelle et de la conformité aux exigences clients.
+
+• ANIMATION & ÉCHANGES PARTICIPATIFS :
+La séance s'est tenue en présence de ${data.presents || 0} participants. Les discussions ont favorisé une prise de parole libre pour partager les retours d'expérience sur la maîtrise des processus et les bonnes pratiques.`
+    : `• CADRE & CONTEXTE DE LA SÉANCE :
 Dans le cadre de l'animation active de notre culture « Zéro Accident » chez EXCELLENCE, nous avons tenu notre causerie hebdomadaire sur le thème prioritaire : « ${data.theme || ""} ». La séance du ${formattedDate} à ${formattedTime} GMT s'est déroulée de manière interactive et constructive pour un retour d'expérience optimal. Nous avons débuté par une récapitulation des engagements pris lors du thème précédent (« ${lastTheme} ») afin d'assurer un suivi continu et robuste de nos actions Sécurité sur le terrain.
 
 • ANIMATION & ÉCHANGES PARTICIPATIFS :
@@ -829,33 +882,47 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
 
   const preset = THEME_PRESETS[data.theme || ""] || null;
 
-  const defaultRisques = preset
-    ? `⚠️ DIAGNOSTIC DES RISQUES MAJEURS & IMPACTS SÉCURITÉ :
+  const defaultRisques = isQualite
+    ? `📋 ANALYSE DU PROBLÈME / NON-CONFORMITÉ :
+• Écart potentiel ou anomalie constatée : Risque de dérive processus, non-respect des spécifications produit/service ou défaut de traçabilité.
+• Cause racine identifiée : Défaut d'application de procédure, information documentée non à jour ou communication insuffisante.
+• Impact potentiel sur la satisfaction client : Retouche, retard de livraison ou réclamation client.`
+    : (preset
+      ? `⚠️ DIAGNOSTIC DES RISQUES MAJEURS & IMPACTS SÉCURITÉ :
 • Danger ou menace principale identifiée : ${preset.risques[0]}
 • Facteur d'exposition ou action risquée au chantier : ${preset.risques[1]}
 • Impact redouté sur la santé et l'intégrité de l'agent : ${preset.risques[2] || "Non spécifié"}`
-    : `⚠️ DIAGNOSTIC DES RISQUES MAJEURS & IMPACTS SÉCURITÉ :
+      : `⚠️ DIAGNOSTIC DES RISQUES MAJEURS & IMPACTS SÉCURITÉ :
 • Danger ou menace principale identifiée : Risque majeur de chute de roches, glissement de blocs ou éboulis depuis le toit ou les parements.
 • Facteur d'exposition ou action risquée au chantier : Travail actif sous toit non purgé, manque de vigilance ou coactivité mal régulée au front.
-• Impact redouté sur la santé et l'intégrité de l'agent : Blessures corporelles graves par écrasement matériel, choc physique direct, ou lésions articulaires sévères.`;
+• Impact redouté sur la santé et l'intégrité de l'agent : Blessures corporelles graves par écrasement matériel, choc physique direct, ou lésions articulaires sévères.`);
 
-  const defaultPrevention = preset
-    ? `🔍 BARRIÈRES DE DÉFENSE & DISPOSITIFS DE MAÎTRISE :
+  const defaultPrevention = isQualite
+    ? `🎯 ACTIONS CORRECTIVES & BONNES PRATIQUES :
+• Action de maîtrise immédiate : Isolement des éléments non conformes et application stricte des contrôles à la source.
+• Action corrective pérenne : Mise à jour de la documentation opérationnelle et diffusion des standards de travail.
+• Auto-contrôle individuel : Vérification méthodique avant transmission à l'étape suivante du processus.`
+    : (preset
+      ? `🔍 BARRIÈRES DE DÉFENSE & DISPOSITIFS DE MAÎTRISE :
 • Élimination collective (Sécurisation de la zone) : ${preset.prevention[0]}
 • Consigne opérationnelle systématique : ${preset.prevention[1]}
 • Protection individuelle et auto-contrôle de l'agent : ${preset.prevention[2] || "Non spécifié"}`
-    : `🔍 BARRIÈRES DE DÉFENSE & DISPOSITIFS DE MAÎTRISE :
+      : `🔍 BARRIÈRES DE DÉFENSE & DISPOSITIFS DE MAÎTRISE :
 • Élimination collective (Sécurisation de la zone) : Foration et arrosage systématique de la zone pour tasser la poussière, couplés à une purge soignée et rigoureuse.
 • Consigne opérationnelle systématique : Respect rigoureux du plan géotechnique et pose rapide de soutènement adéquat (Split Set, grillage).
-• Protection individuelle et auto-contrôle de l'agent : Signalement en temps réel de toute anomalie détectée au chef de section et port strict et continu des EPI adéquats.`;
+• Protection individuelle et auto-contrôle de l'agent : Signalement en temps réel de toute anomalie détectée au chef de section et port strict et continu des EPI adéquats.`);
 
-  const defaultUrgence = preset
-    ? `🚨 CONDUITE À TENIR EN CAS D'URGENCE & ENGAGEMENTS :
+  const defaultUrgence = isQualite
+    ? `📈 SUIVI & VÉRIFICATION D'EFFICACITÉ :
+• Critères de suivi et indicateurs : Contrôle régulier à 30 jours pour vérifier la disparition complète de la non-conformité.
+• Engagement collectif de l'équipe : Chacun s'engage à être acteur de la conformité qualité et à signaler immédiatement toute dérive.`
+    : (preset
+      ? `🚨 CONDUITE À TENIR EN CAS D'URGENCE & ENGAGEMENTS :
 • Consignes de repli immédiates : ${preset.urgence}
 • Engagement collectif de l'équipe : Nous réaffirmons formellement notre devoir de vigilance partagée et notre autonomie d'exercice de notre droit de retrait en cas de situation à risque non maîtrisée.`
-    : `🚨 CONDUITE À TENIR EN CAS D'URGENCE & ENGAGEMENTS :
+      : `🚨 CONDUITE À TENIR EN CAS D'URGENCE & ENGAGEMENTS :
 • Consignes de repli immédiates : Face à un bruit suspect ou vibrations anormales, arrêt immédiat du travail, repli ordonné sous une zone consolidée sûre et alerte instantanée de l'ingénieur de quart ou superviseur HSE.
-• Engagement collectif de l'équipe : Nous réaffirmons formellement notre devoir de vigilance partagée et notre autonomie d'exercice de notre droit de retrait en cas de situation à risque non maîtrisée.`;
+• Engagement collectif de l'équipe : Nous réaffirmons formellement notre devoir de vigilance partagée et notre autonomie d'exercice de notre droit de retrait en cas de situation à risque non maîtrisée.`);
 
   // Mettre à jour dynamiquement les textes si l'utilisateur ne les a pas modifiés manuellement
   useEffect(() => {
@@ -976,6 +1043,9 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
         if (editingItem.statut !== data.statut) {
           changes.push({ field: "Statut", oldVal: editingItem.statut, newVal: data.statut || "" });
         }
+        if (editingItem.norme !== data.norme) {
+          changes.push({ field: "Norme", oldVal: editingItem.norme || "SECURITE", newVal: data.norme || "SECURITE" });
+        }
         if (editingItem.photo !== data.photo) {
           changes.push({ field: "Photo", oldVal: "Ancienne Photo", newVal: "Nouvelle Photo" });
         }
@@ -1010,6 +1080,7 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
           site: data.site as Site,
           date: data.date!,
           theme: data.theme!,
+          norme: (data.norme as any) || editingItem.norme || "SECURITE",
           duree: data.duree!,
           presents: data.presents!,
           statut: (data.statut as any) || "FAIT",
@@ -1025,6 +1096,7 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
           site: data.site as Site,
           date: data.date!,
           theme: data.theme!,
+          norme: (data.norme as any) || "SECURITE",
           duree: data.duree!,
           presents: data.presents!,
           statut: (data.statut as any) || "FAIT",
@@ -1101,6 +1173,29 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
 
         <div className="space-y-1">
           <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">
+            Norme concernée
+          </label>
+          <div className="flex gap-2">
+            {([
+              { value: 'SECURITE', label: 'Sécurité' },
+              { value: 'QUALITE', label: 'Qualité' },
+              { value: 'ENVIRONNEMENT', label: 'Environnement' },
+              { value: 'MULTIPLE', label: 'Multiple' },
+            ] as const).map((n) => (
+              <button
+                key={n.value}
+                type="button"
+                onClick={() => setData({ ...data, norme: n.value, theme: '' })}
+                className={`flex-1 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest border transition-all ${data.norme === n.value ? "bg-slate-900 border-slate-900 text-white shadow-lg" : "bg-white border-slate-100 text-slate-400"}`}
+              >
+                {n.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">
             Thématique abordée
           </label>
           <select
@@ -1108,7 +1203,12 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
             value={data.theme}
             onChange={(e) => setData({ ...data, theme: e.target.value })}
           >
-            {THEMES.map((t) => (
+            <option value="" disabled>Sélectionner un thème...</option>
+            {(data.norme === 'QUALITE' ? THEMES_QUALITE
+              : data.norme === 'ENVIRONNEMENT' ? THEMES_ENVIRONNEMENT
+              : data.norme === 'MULTIPLE' ? [...THEMES, ...THEMES_QUALITE, ...THEMES_ENVIRONNEMENT]
+              : THEMES
+            ).map((t) => (
               <option key={t} value={t}>
                 {t}
               </option>
@@ -1152,19 +1252,19 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
         {/* Plan en 4 étapes Excellence */}
         <div className="space-y-4 pt-4 border-t border-gray-50">
           <p className="text-[10px] font-black text-hydro uppercase tracking-widest leading-none">
-            Standard de Sensibilisation en 4 Étapes
+            {data.norme === 'QUALITE' ? "Standard de Sensibilisation Qualité en 4 Étapes" : "Standard de Sensibilisation en 4 Étapes"}
           </p>
 
           <div className="space-y-3">
             <div className="flex justify-between items-center mb-1">
               <label className="text-[10px] font-bold text-gray-500 uppercase flex items-center gap-1">
-                <span className="text-hydro">🛡️</span> 1. Esprit de sécurité
+                <span className="text-hydro">🛡️</span> {data.norme === 'QUALITE' ? "1. Contexte et enjeu qualité" : "1. Esprit de sécurité"}
               </label>
             </div>
             <textarea
               dir="ltr"
               className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3 text-sm font-medium min-h-[120px] text-slate-800 focus:bg-white focus:ring-1 focus:ring-slate-300"
-              placeholder="Nous nous sommes réunis..."
+              placeholder={data.norme === 'QUALITE' ? "Contexte et enjeu qualité abordé..." : "Nous nous sommes réunis..."}
               value={data.details?.esprit}
               onChange={(e) => handleDetailChange('esprit', e.target.value)}
             />
@@ -1173,13 +1273,13 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
           <div className="space-y-3">
             <div className="flex justify-between items-center mb-1">
               <label className="text-[10px] font-bold text-gray-500 uppercase flex items-center gap-1">
-                <span className="text-red-500">⚠️</span> 2. Analyse des Risques du Sujet
+                <span className="text-red-500">⚠️</span> {data.norme === 'QUALITE' ? "2. Analyse du problème / non-conformité" : "2. Analyse des Risques du Sujet"}
               </label>
             </div>
             <textarea
               dir="ltr"
               className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3 text-sm font-medium min-h-[120px] text-slate-800 focus:bg-white focus:ring-1 focus:ring-slate-300"
-              placeholder="Dangers et risques identifiés..."
+              placeholder={data.norme === 'QUALITE' ? "Analyse de la non-conformité ou risque qualité..." : "Dangers et risques identifiés..."}
               value={data.details?.risques}
               onChange={(e) => handleDetailChange('risques', e.target.value)}
             />
@@ -1188,13 +1288,13 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
           <div className="space-y-3">
             <div className="flex justify-between items-center mb-1">
               <label className="text-[10px] font-bold text-gray-500 uppercase flex items-center gap-1">
-                <span className="text-emerald-600">🔍</span> 3. Actions de Prévention & Consignes
+                <span className="text-emerald-600">🔍</span> {data.norme === 'QUALITE' ? "3. Actions correctives et bonnes pratiques" : "3. Actions de Prévention & Consignes"}
               </label>
             </div>
             <textarea
               dir="ltr"
               className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3 text-sm font-medium min-h-[120px] text-slate-800 focus:bg-white focus:ring-1 focus:ring-slate-300"
-              placeholder="Règles de sécurité et actions de prévention active..."
+              placeholder={data.norme === 'QUALITE' ? "Actions correctives et bonnes pratiques..." : "Règles de sécurité et actions de prévention active..."}
               value={data.details?.prevention}
               onChange={(e) => handleDetailChange('prevention', e.target.value)}
             />
@@ -1203,13 +1303,13 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
           <div className="space-y-3">
             <div className="flex justify-between items-center mb-1">
               <label className="text-[10px] font-bold text-gray-500 uppercase flex items-center gap-1">
-                <span className="text-amber-600">🚨</span> 4. Conduite à Tenir en Cas d'Urgence
+                <span className="text-amber-600">🚨</span> {data.norme === 'QUALITE' ? "4. Suivi et vérification d'efficacité" : "4. Conduite à Tenir en Cas d'Urgence"}
               </label>
             </div>
             <textarea
               dir="ltr"
               className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3 text-sm font-medium min-h-[120px] text-slate-800 focus:bg-white focus:ring-1 focus:ring-slate-300"
-              placeholder="Engagement permanent ou réflexe d'urgence..."
+              placeholder={data.norme === 'QUALITE' ? "Indicateurs de suivi et vérification d'efficacité..." : "Engagement permanent ou réflexe d'urgence..."}
               value={data.details?.urgence}
               onChange={(e) => handleDetailChange('urgence', e.target.value)}
             />

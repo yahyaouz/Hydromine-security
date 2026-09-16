@@ -244,6 +244,7 @@ export interface Sensibilisation {
   site: Site;
   date: string;
   theme: string;
+  norme?: 'SECURITE' | 'QUALITE' | 'ENVIRONNEMENT' | 'MULTIPLE'; // NOUVEAU — détermine quelle(s) norme(s) ISO cette séance alimente
   duree: number;
   presents: number;
   photo?: string;
