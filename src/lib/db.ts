@@ -4915,12 +4915,12 @@ class DB {
         const nonConformitesTraitees = nonConformites.filter(a => a.statut === 'RESOLU' || a.actionCorrective || (a as any).planActionId).length;
         const ratioTraitement = nonConformites.length > 0 ? (nonConformitesTraitees / nonConformites.length) : 0.70;
 
-        // Composante B : Sensibilisations portant sur la culture qualité / éthique (norme QUALITE / MULTIPLE ou thème évocateur)
+        // Composante B : Sensibilisations portant sur la culture qualité / éthique
         const sensibilisationsQualite = allSensibilisations.filter(s => {
           const matchSite = isAllSites || s.site === site;
           const matchDate = Boolean(s.date && s.date.startsWith(mois));
-          const matchNormeOuTheme = s.norme === 'QUALITE' || s.norme === 'MULTIPLE' || (s.theme && /qualit|éthique|ethique|politique|valeur/i.test(s.theme));
-          return matchSite && matchDate && matchNormeOuTheme;
+          const matchNorme = s.norme === 'QUALITE' || s.norme === 'MULTIPLE';
+          return matchSite && matchDate && matchNorme;
         });
         const sensRealisees = sensibilisationsQualite.filter(s => s.statut === 'FAIT' || (s as any).statut === 'EFFECTUE').length;
         const targetSens = Math.max(1 * numSites, 1);

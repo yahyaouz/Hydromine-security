@@ -2,6 +2,7 @@ import jsPDFDefault, { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Sensibilisation, Evenement, Site, Avertissement, Audit, Anomaly, StatsHeures, PlanAction, LegalReference, IsoScoreResult, IsoClauseScore, IsoScoreStatus, RevueDirection, RisqueRegistre, DialogueSecurite } from '../types';
 import { ISO_CLAUSES_MAP } from '../constants/isoMapping';
+import { THEME_PRESETS_QUALITE } from '../components/SensibilisationComponents';
 import { db } from './db';
 
 const getSafejsPDFConstructor = (): any => {
@@ -3064,7 +3065,11 @@ export const generateSensibilisationPDF = async (dataInput: Sensibilisation, ret
     const siteStr = typeof data.site === 'string' ? data.site : String(data.site || 'Site non spécifié');
     const themeStr = typeof data.theme === 'string' ? data.theme : String(data.theme || 'Thématique indisponible');
     
-    addHeader(doc, `DIALOGUE DE SÉCURITÉ - ${siteStr}`);
+    const normeLabel = data.norme === 'QUALITE' ? 'CAUSERIE QUALITÉ'
+      : data.norme === 'ENVIRONNEMENT' ? 'CAUSERIE ENVIRONNEMENT'
+      : data.norme === 'MULTIPLE' ? 'CAUSERIE HSE MULTI-NORMES'
+      : 'DIALOGUE DE SÉCURITÉ';
+    addHeader(doc, `${normeLabel} - ${siteStr}`);
     
     // 1. Elegant Table of Metadata
     autoTable(doc, {
@@ -3072,6 +3077,7 @@ export const generateSensibilisationPDF = async (dataInput: Sensibilisation, ret
       head: [['MÉTRIQUES & DONNÉES DU DIALOGUE', 'VALEURS DE TERRAIN']],
       body: [
         ['Date de la séance', data.date || 'Non renseignée'], 
+        ['Norme concernée', data.norme || 'SECURITE'],
         ['Thématique abordée', themeStr], 
         ['Nombre de participants (Agents)', `${data.presents ?? 0} personnes`], 
         ['Durée du briefing de sécurité', `${data.duree ?? 0} minutes`],
@@ -3101,7 +3107,10 @@ export const generateSensibilisationPDF = async (dataInput: Sensibilisation, ret
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10.5);
     doc.setTextColor(14, 165, 233); // Hydro sky blue
-    doc.text("STANDARD DE SENSIBILISATION (4 ÉTAPES HSE)", 14, nextY + 7);
+    const standardLabel = data.norme === 'QUALITE' ? 'STANDARD DE SENSIBILISATION QUALITÉ (4 ÉTAPES)'
+      : data.norme === 'ENVIRONNEMENT' ? 'STANDARD DE SENSIBILISATION ENVIRONNEMENT (4 ÉTAPES)'
+      : 'STANDARD DE SENSIBILISATION (4 ÉTAPES HSE)';
+    doc.text(standardLabel, 14, nextY + 7);
     
     doc.setDrawColor(14, 165, 233);
     doc.setLineWidth(1);
@@ -3158,6 +3167,13 @@ export const generateSensibilisationPDF = async (dataInput: Sensibilisation, ret
           if (data.details.prevention) prevention = String(data.details.prevention);
           if (data.details.urgence) urgence = String(data.details.urgence);
         }
+      }
+
+      if (data.norme === 'QUALITE') {
+        const qPreset = THEME_PRESETS_QUALITE[themeStr] || null;
+        if (!risques && qPreset) risques = `📋 ANALYSE DU PROBLÈME / NON-CONFORMITÉ :\n- ${qPreset.risques.join('\n- ')}`;
+        if (!prevention && qPreset) prevention = `🎯 ACTIONS CORRECTIVES & BONNES PRATIQUES :\n- ${qPreset.prevention.join('\n- ')}`;
+        if (!urgence && qPreset) urgence = `📈 SUIVI & VÉRIFICATION D'EFFICACITÉ :\n${qPreset.urgence}`;
       }
 
       if (!risques || !prevention) {
@@ -3265,7 +3281,7 @@ export const generateSensibilisationPDF = async (dataInput: Sensibilisation, ret
       // Safe page split boundary check (~272 to stay clear of footers)
       if (cardStartY + cardHeight > 272) {
         doc.addPage();
-        addHeader(doc, `DIALOGUE DE SÉCURITÉ - ${siteStr}`, false);
+        addHeader(doc, `${normeLabel} - ${siteStr}`, false);
         cardStartY = 33; // Margin after mini-header on consecutive page
       }
 
@@ -3314,15 +3330,31 @@ export const generateSensibilisationPDF = async (dataInput: Sensibilisation, ret
     };
 
     // Render Steps
-    drawCard("1. Esprit de sécurité", details.esprit, [71, 85, 105], [248, 250, 252]);
-    drawCard("2. Analyse des Risques du Sujet", details.risques, [185, 28, 28], [254, 242, 242]);
-    drawCard("3. Actions de Prévention & Consignes", details.prevention, [4, 120, 87], [236, 253, 245]);
-    drawCard("4. Conduite à Tenir en Cas d'Urgence", details.urgence, [180, 83, 9], [255, 251, 235]);
+    const cardTitle1 = data.norme === 'QUALITE' ? "1. Sensibilisation & Objectifs Qualité"
+      : data.norme === 'ENVIRONNEMENT' ? "1. Sensibilisation Environnementale"
+      : "1. Esprit de sécurité";
+
+    const cardTitle2 = data.norme === 'QUALITE' ? "2. Analyse du Problème / Non-Conformité"
+      : data.norme === 'ENVIRONNEMENT' ? "2. Analyse des Impacts Environnementaux"
+      : "2. Analyse des Risques du Sujet";
+
+    const cardTitle3 = data.norme === 'QUALITE' ? "3. Actions Correctives & Bonnes Pratiques"
+      : data.norme === 'ENVIRONNEMENT' ? "3. Mesures de Prévention & Gestion des Déchets"
+      : "3. Actions de Prévention & Consignes";
+
+    const cardTitle4 = data.norme === 'QUALITE' ? "4. Suivi & Vérification d'Efficacité"
+      : data.norme === 'ENVIRONNEMENT' ? "4. Conduite d'Urgence Environnementale"
+      : "4. Conduite à Tenir en Cas d'Urgence";
+
+    drawCard(cardTitle1, details.esprit, [71, 85, 105], [248, 250, 252]);
+    drawCard(cardTitle2, details.risques, [185, 28, 28], [254, 242, 242]);
+    drawCard(cardTitle3, details.prevention, [4, 120, 87], [236, 253, 245]);
+    drawCard(cardTitle4, details.urgence, [180, 83, 9], [255, 251, 235]);
 
     // 5. Signatures and bottom line section
     if (cardStartY + 35 > 275) {
       doc.addPage();
-      addHeader(doc, `DIALOGUE DE SÉCURITÉ - ${siteStr}`, false);
+      addHeader(doc, `${normeLabel} - ${siteStr}`, false);
       cardStartY = 33;
     }
 
@@ -3333,7 +3365,10 @@ export const generateSensibilisationPDF = async (dataInput: Sensibilisation, ret
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(148, 163, 184);
-    doc.text(`Excellence Sécurité - Document de Dialogue HSE Terrain généré le ${new Date().toLocaleDateString('fr-FR')}`, 14, cardStartY + 7);
+    const footerDocLabel = data.norme === 'QUALITE' ? 'Excellence Qualité - Document de Sensibilisation SMQ'
+      : data.norme === 'ENVIRONNEMENT' ? 'Excellence Environnement - Document de Sensibilisation SME'
+      : 'Excellence Sécurité - Document de Dialogue HSE Terrain';
+    doc.text(`${footerDocLabel} généré le ${new Date().toLocaleDateString('fr-FR')}`, 14, cardStartY + 7);
 
     // Signature boxes
     doc.setFont('helvetica', 'bold');
@@ -3352,7 +3387,10 @@ export const generateSensibilisationPDF = async (dataInput: Sensibilisation, ret
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
     doc.setTextColor(30, 41, 59);
-    doc.text("Directeur ou Chef HSE", 130, cardStartY + 14);
+    const signatoryLabel = data.norme === 'QUALITE' ? 'Responsable Qualité / SMQ'
+      : data.norme === 'ENVIRONNEMENT' ? 'Responsable Environnement / SME'
+      : 'Directeur ou Chef HSE';
+    doc.text(signatoryLabel, 130, cardStartY + 14);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(100, 116, 139);
@@ -3364,7 +3402,7 @@ export const generateSensibilisationPDF = async (dataInput: Sensibilisation, ret
     if (isValidImageForPDF(data.photo)) {
       try {
         doc.addPage();
-        addHeader(doc, `DIALOGUE DE SÉCURITÉ - ${siteStr}`, false);
+        addHeader(doc, `${normeLabel} - ${siteStr}`, false);
         
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(10.5);
@@ -3396,7 +3434,7 @@ export const generateSensibilisationPDF = async (dataInput: Sensibilisation, ret
         doc.setFont('helvetica', 'italic');
         doc.setFontSize(8);
         doc.setTextColor(100, 116, 139);
-        doc.text(`Preuve photographique attestant de la tenue effective du dialogue HSE. Site : ${siteStr}`, 14, 178);
+        doc.text(`Preuve photographique attestant de la tenue effective du dialogue. Site : ${siteStr}`, 14, 178);
       } catch (imgError) {
         console.warn("Failed to add image to PDF", imgError);
       }
@@ -3406,7 +3444,11 @@ export const generateSensibilisationPDF = async (dataInput: Sensibilisation, ret
     if (returnDocOnly) {
       return doc;
     }
-    savePDFResiliently(doc, `TBT_${safeTheme}_${siteStr}.pdf`);
+    const filePrefix = data.norme === 'QUALITE' ? 'CQ'
+      : data.norme === 'ENVIRONNEMENT' ? 'CE'
+      : data.norme === 'MULTIPLE' ? 'CHSE'
+      : 'TBT';
+    savePDFResiliently(doc, `${filePrefix}_${safeTheme}_${siteStr}.pdf`);
     return doc;
   } catch (pdfError: any) {
     console.error("Critical error while generating sensibilisation PDF", pdfError);

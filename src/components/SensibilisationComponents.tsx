@@ -270,7 +270,7 @@ export function SensibilisationModule() {
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
                   <PDFDownloadLink
                     generateFn={() => generateSensibilisationPDF(item, true)}
-                    filename={`TBT_${(item.theme || 'thematique').replace(/[\/\\?%*:|"<>]/g, '_')}_${item.site || 'site'}.pdf`}
+                    filename={`${item.norme === 'QUALITE' ? 'CQ' : item.norme === 'ENVIRONNEMENT' ? 'CE' : item.norme === 'MULTIPLE' ? 'CHSE' : 'TBT'}_${(item.theme || 'thematique').replace(/[\/\\?%*:|"<>]/g, '_')}_${item.site || 'site'}.pdf`}
                     className="relative overflow-hidden flex items-center gap-2 px-5 py-3 bg-white text-slate-800 border border-slate-200/80 rounded-2xl font-black text-[10px] uppercase tracking-wider shadow-sm hover:shadow-md hover:border-slate-300 transition-all cursor-pointer group active:scale-95 shrink-0"
                   >
                     {/* Continuous white/sky luminous sweep effect */}
@@ -540,7 +540,76 @@ export function SensibilisationModule() {
   );
 }
 
-const THEME_PRESETS: Record<string, { risques: string[]; prevention: string[]; urgence: string }> = {
+export const THEME_PRESETS_QUALITE: Record<string, { risques: string[]; prevention: string[]; urgence: string }> = {
+  "Politique Qualité et objectifs du SMQ": {
+    risques: [
+      "Méconnaissance de la politique qualité et des objectifs SMQ par le personnel de terrain.",
+      "Décisions opérationnelles prises sans lien avec les priorités qualité de l'organisme.",
+    ],
+    prevention: [
+      "Afficher et rappeler régulièrement la politique qualité et ses objectifs mesurables.",
+      "Relier chaque poste de travail à un objectif qualité concret et compréhensible.",
+    ],
+    urgence: "Tout écart constaté par rapport à la politique qualité doit être signalé sans délai à l'encadrement."
+  },
+  "Culture Qualité et comportement éthique (ISO 9001:2026)": {
+    risques: [
+      "Pratiques contraires à l'éthique professionnelle (falsification de données, dissimulation d'anomalies).",
+      "Absence de culture qualité partagée menant à des comportements individuels non alignés.",
+    ],
+    prevention: [
+      "Rappeler les valeurs et le comportement éthique attendu par la direction.",
+      "Encourager le signalement transparent de toute anomalie sans crainte de représailles.",
+    ],
+    urgence: "Toute suspicion de manquement à l'éthique doit être remontée immédiatement à la hiérarchie."
+  },
+  "Satisfaction client et exigences produit/service": {
+    risques: [
+      "Écart entre le service rendu et les attentes réelles du client ou donneur d'ordre.",
+      "Absence de prise en compte des retours clients dans les pratiques quotidiennes.",
+    ],
+    prevention: [
+      "Rappeler les exigences contractuelles et les attentes explicites du client.",
+      "Encourager la remontée systématique des retours et réclamations clients.",
+    ],
+    urgence: "Toute réclamation ou insatisfaction client doit être tracée et transmise sans délai au référent qualité."
+  },
+  "Traitement des non-conformités et actions correctives": {
+    risques: [
+      "Non-conformité non détectée ou non traitée, risquant de se reproduire.",
+      "Action corrective engagée sans analyse de cause racine, donc inefficace.",
+    ],
+    prevention: [
+      "Documenter systématiquement toute non-conformité dès sa détection.",
+      "Rechercher la cause racine avant de définir une action corrective durable.",
+    ],
+    urgence: "Toute non-conformité critique doit être isolée immédiatement pour éviter sa propagation."
+  },
+  "Maîtrise documentaire et informations documentées": {
+    risques: [
+      "Utilisation d'un document périmé ou non validé sur le terrain.",
+      "Absence de traçabilité des révisions et mises à jour documentaires.",
+    ],
+    prevention: [
+      "Vérifier systématiquement que le document utilisé est bien la version en vigueur.",
+      "Signaler toute incohérence ou obsolescence documentaire au responsable qualité.",
+    ],
+    urgence: "En cas de doute sur la validité d'un document, suspendre son usage et vérifier auprès du service qualité."
+  },
+  "Rôle et responsabilités qualité de chacun": {
+    risques: [
+      "Confusion sur les rôles et responsabilités qualité au sein de l'équipe.",
+      "Tâches qualité non réalisées faute de responsable clairement identifié.",
+    ],
+    prevention: [
+      "Rappeler à chacun son rôle précis dans le système de management qualité.",
+      "Clarifier les responsabilités en cas de doute avec l'encadrement direct.",
+    ],
+    urgence: "Toute ambiguïté sur une responsabilité qualité doit être clarifiée avant de poursuivre l'activité concernée."
+  }
+};
+
+export const THEME_PRESETS: Record<string, { risques: string[]; prevention: string[]; urgence: string }> = {
   "Gestion des parois et purge (Puits/Galeries)": {
     risques: [
       "Éboulements rocheux imprévus avec chutes de blocs depuis la voûte.",
@@ -881,12 +950,17 @@ Dans le cadre de l'animation active de notre culture « Zéro Accident » chez E
 La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Les discussions ont favorisé une prise de parole libre et proactive de la part de l'ensemble de l'équipe. Chacun a pu contribuer activement en partageant ses observations opérationnelles directes et ses remarques pragmatiques sur les meilleures pratiques de terrain.`;
 
   const preset = THEME_PRESETS[data.theme || ""] || null;
+  const presetQualite = THEME_PRESETS_QUALITE[data.theme || ""] || null;
 
   const defaultRisques = isQualite
-    ? `📋 ANALYSE DU PROBLÈME / NON-CONFORMITÉ :
+    ? (presetQualite
+      ? `📋 ANALYSE DU PROBLÈME / NON-CONFORMITÉ :
+• Écart potentiel ou anomalie constatée : ${presetQualite.risques[0]}
+• Cause racine ou facteur d'apparition : ${presetQualite.risques[1] || "Non spécifié"}`
+      : `📋 ANALYSE DU PROBLÈME / NON-CONFORMITÉ :
 • Écart potentiel ou anomalie constatée : Risque de dérive processus, non-respect des spécifications produit/service ou défaut de traçabilité.
 • Cause racine identifiée : Défaut d'application de procédure, information documentée non à jour ou communication insuffisante.
-• Impact potentiel sur la satisfaction client : Retouche, retard de livraison ou réclamation client.`
+• Impact potentiel sur la satisfaction client : Retouche, retard de livraison ou réclamation client.`)
     : (preset
       ? `⚠️ DIAGNOSTIC DES RISQUES MAJEURS & IMPACTS SÉCURITÉ :
 • Danger ou menace principale identifiée : ${preset.risques[0]}
@@ -898,10 +972,14 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
 • Impact redouté sur la santé et l'intégrité de l'agent : Blessures corporelles graves par écrasement matériel, choc physique direct, ou lésions articulaires sévères.`);
 
   const defaultPrevention = isQualite
-    ? `🎯 ACTIONS CORRECTIVES & BONNES PRATIQUES :
+    ? (presetQualite
+      ? `🎯 ACTIONS CORRECTIVES & BONNES PRATIQUES :
+• Action de maîtrise immédiate : ${presetQualite.prevention[0]}
+• Action corrective pérenne / standard : ${presetQualite.prevention[1] || "Non spécifié"}`
+      : `🎯 ACTIONS CORRECTIVES & BONNES PRATIQUES :
 • Action de maîtrise immédiate : Isolement des éléments non conformes et application stricte des contrôles à la source.
 • Action corrective pérenne : Mise à jour de la documentation opérationnelle et diffusion des standards de travail.
-• Auto-contrôle individuel : Vérification méthodique avant transmission à l'étape suivante du processus.`
+• Auto-contrôle individuel : Vérification méthodique avant transmission à l'étape suivante du processus.`)
     : (preset
       ? `🔍 BARRIÈRES DE DÉFENSE & DISPOSITIFS DE MAÎTRISE :
 • Élimination collective (Sécurisation de la zone) : ${preset.prevention[0]}
@@ -913,9 +991,13 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
 • Protection individuelle et auto-contrôle de l'agent : Signalement en temps réel de toute anomalie détectée au chef de section et port strict et continu des EPI adéquats.`);
 
   const defaultUrgence = isQualite
-    ? `📈 SUIVI & VÉRIFICATION D'EFFICACITÉ :
-• Critères de suivi et indicateurs : Contrôle régulier à 30 jours pour vérifier la disparition complète de la non-conformité.
+    ? (presetQualite
+      ? `📈 SUIVI & VÉRIFICATION D'EFFICACITÉ :
+• Règle de signalement / Réflexe immédiat : ${presetQualite.urgence}
 • Engagement collectif de l'équipe : Chacun s'engage à être acteur de la conformité qualité et à signaler immédiatement toute dérive.`
+      : `📈 SUIVI & VÉRIFICATION D'EFFICACITÉ :
+• Critères de suivi et indicateurs : Contrôle régulier à 30 jours pour vérifier la disparition complète de la non-conformité.
+• Engagement collectif de l'équipe : Chacun s'engage à être acteur de la conformité qualité et à signaler immédiatement toute dérive.`)
     : (preset
       ? `🚨 CONDUITE À TENIR EN CAS D'URGENCE & ENGAGEMENTS :
 • Consignes de repli immédiates : ${preset.urgence}
