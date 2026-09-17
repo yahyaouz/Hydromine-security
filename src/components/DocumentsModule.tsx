@@ -59,13 +59,19 @@ export function DocumentFormModal({ editingDoc, template, onClose, onSaved }: Do
 
   // ISO Clause Options derived from ISO_CLAUSES_MAP
   const clauseOptions = ISO_CLAUSES_MAP.map(c => {
-    const normeClean = c.norme === 'ISO_45001' ? 'ISO 45001:2018' : c.norme === 'ISO_14001' ? 'ISO 14001:2015' : 'ISO 9001:2015';
+    const normeClean = c.norme === 'ISO_45001' ? 'ISO 45001' : c.norme === 'ISO_14001' ? 'ISO 14001:2026' : 'ISO 9001:2026';
     return {
       id: c.id,
-      label: `${normeClean} — Clause ${c.clause} : ${c.titre}`,
+      label: `Clause ${c.clause} : ${c.titre}`,
       normeLabel: `${normeClean} — Clause ${c.clause}`,
     };
   });
+
+  const clauseOptionsByNorme = {
+    ISO_45001: clauseOptions.filter(o => o.id.startsWith('45001-')),
+    ISO_14001: clauseOptions.filter(o => o.id.startsWith('14001-')),
+    ISO_9001: clauseOptions.filter(o => o.id.startsWith('9001-')),
+  };
 
   const uploadFichier = (file: File, docId: string): Promise<{ url: string; nom: string }> => {
     const extension = file.name.split('.').pop();
@@ -277,11 +283,21 @@ export function DocumentFormModal({ editingDoc, template, onClose, onSaved }: Do
               className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-[#D4AF37] focus:bg-white transition-all cursor-pointer"
             >
               <option value="">-- Sélectionner une clause ISO --</option>
-              {clauseOptions.map(opt => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
-              ))}
+              <optgroup label="ISO 45001 — Santé & Sécurité au Travail">
+                {clauseOptionsByNorme.ISO_45001.map(opt => (
+                  <option key={opt.id} value={opt.id}>{opt.label}</option>
+                ))}
+              </optgroup>
+              <optgroup label="ISO 14001 — Environnement">
+                {clauseOptionsByNorme.ISO_14001.map(opt => (
+                  <option key={opt.id} value={opt.id}>{opt.label}</option>
+                ))}
+              </optgroup>
+              <optgroup label="ISO 9001 — Management de la Qualité">
+                {clauseOptionsByNorme.ISO_9001.map(opt => (
+                  <option key={opt.id} value={opt.id}>{opt.label}</option>
+                ))}
+              </optgroup>
             </select>
           </div>
 
@@ -994,8 +1010,8 @@ export function DocumentsModule() {
             <div className="space-y-6">
               {[
                 { key: 'ISO 45001:2018', match: '45001' },
-                { key: 'ISO 14001:2015', match: '14001' },
-                { key: 'ISO 9001:2015', match: '9001' },
+                { key: 'ISO 14001:2026', match: '14001' },
+                { key: 'ISO 9001:2026', match: '9001' },
               ].map(normeItem => {
                 const templates = manquantsTemplates.filter(t => t.normeLabel.includes(normeItem.match));
                 if (templates.length === 0) return null;

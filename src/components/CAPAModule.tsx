@@ -213,8 +213,8 @@ export function CAPAModule() {
   // 2. Closure Written Comment Submit Handler
   const handleClosureSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!closureComment.trim() || closureComment.trim().length < 5) {
-      setClosureError("Une preuve de clôture avec un commentaire écrit d'au moins 5 caractères est obligatoire pour fermer l'action.");
+    if (!closureComment.trim() || closureComment.trim().length < 15) {
+      setClosureError("Une preuve de clôture avec un commentaire écrit d'au moins 15 caractères est obligatoire pour fermer l'action (exigence ISO 9001-10.2.2 : cause et correction documentées).");
       return;
     }
 
@@ -311,7 +311,10 @@ export function CAPAModule() {
       (sourceFilter === "INCIDENT" && a.originType === "INCIDENT") ||
       (sourceFilter === "ANOMALIE" && a.originType === "ANOMALIE") ||
       (sourceFilter === "AVERTISSEMENT" && a.originType === "AVERTISSEMENT") ||
-      (sourceFilter === "MANUEL" && a.originType === "MANUEL");
+      (sourceFilter === "MANUEL" && a.originType === "MANUEL") ||
+      (sourceFilter === "AUDIT" && a.originType === "AUDIT") ||
+      (sourceFilter === "VGP" && a.originType === "VGP") ||
+      (sourceFilter === "FOURNISSEUR" && a.originType === "FOURNISSEUR");
 
     const matchSearch =
       searchQuery === "" ||
@@ -571,6 +574,9 @@ export function CAPAModule() {
               <option value="INCIDENT">INCIDENTS & FLASH ACCIDENTS</option>
               <option value="ANOMALIE">ANOMALIES CONSTATÉES</option>
               <option value="AVERTISSEMENT">RAPPELS À L'ORDRE</option>
+              <option value="AUDIT">CONSTATS D'AUDIT</option>
+              <option value="VGP">VÉRIFICATIONS VGP</option>
+              <option value="FOURNISSEUR">ÉVALUATIONS FOURNISSEURS</option>
               <option value="MANUEL">CONSIGNATIONS MANUELLES DIRECTES</option>
             </select>
           </div>
@@ -622,10 +628,21 @@ export function CAPAModule() {
                               ? "bg-blue-50 text-blue-600 border border-blue-100"
                               : a.originType === "AVERTISSEMENT"
                                 ? "bg-orange-50 text-orange-600 border border-orange-100"
-                                : "bg-emerald-50 text-emerald-600 border border-emerald-100"
+                                : a.originType === "AUDIT"
+                                  ? "bg-purple-50 text-purple-600 border border-purple-100"
+                                  : a.originType === "VGP"
+                                    ? "bg-cyan-50 text-cyan-600 border border-cyan-100"
+                                    : a.originType === "FOURNISSEUR"
+                                      ? "bg-amber-50 text-amber-600 border border-amber-100"
+                                      : "bg-emerald-50 text-emerald-600 border border-emerald-100"
                         }`}
                       >
-                        {a.originType === "INCIDENT" ? "FLASH ACCIDENT" : a.originType === "MANUEL" ? "CONSIGNATION DIRECTE" : a.originType} • {a.site}
+                        {a.originType === "INCIDENT" ? "FLASH ACCIDENT"
+                          : a.originType === "MANUEL" ? "CONSIGNATION DIRECTE"
+                          : a.originType === "AUDIT" ? "CONSTAT D'AUDIT"
+                          : a.originType === "VGP" ? "VÉRIFICATION VGP"
+                          : a.originType === "FOURNISSEUR" ? "ÉVALUATION FOURNISSEUR"
+                          : a.originType} • {a.site}
                       </span>
 
                       {/* Overdue/Escalation Badges */}
@@ -763,9 +780,14 @@ export function CAPAModule() {
 
             <form onSubmit={handleClosureSubmit} className="space-y-4">
               <div className="space-y-1">
-                <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
-                  Saisir la preuve écrite des mesures correctives appliquées (Min. 5 caract.)
-                </label>
+                <div className="flex items-center justify-between ml-1">
+                  <label className="block text-[8px] font-black text-slate-500 uppercase">
+                    Saisir la preuve écrite des mesures correctives appliquées
+                  </label>
+                  <span className={`text-[8px] font-bold ${closureComment.trim().length >= 15 ? "text-emerald-600" : "text-slate-400"}`}>
+                    {closureComment.trim().length}/15 caractères min.
+                  </span>
+                </div>
                 <textarea
                   required
                   placeholder="ex: Les roches instables ont été purgées et un ancrage d'appoint de 3m a été installé par l'équipe de soutènement..."

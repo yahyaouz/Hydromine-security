@@ -1867,6 +1867,29 @@ export function AuditForm({
     }
   }, [site]);
 
+  // Helper to get the relevant checklist points for the current portee
+  const getChecklistForPortee = (config: SiteConfig, currentPortee: 'SECURITE' | 'QUALITE' | 'ENVIRONNEMENT' | 'MULTIPLE'): ChecklistItemConfig[] => {
+    if (currentPortee === 'QUALITE') {
+      return (config.checklistQualite && config.checklistQualite.length > 0)
+        ? config.checklistQualite
+        : (config.checklist || []);
+    }
+    if (currentPortee === 'ENVIRONNEMENT') {
+      return (config.checklistEnvironnement && config.checklistEnvironnement.length > 0)
+        ? config.checklistEnvironnement
+        : (config.checklist || []);
+    }
+    if (currentPortee === 'MULTIPLE') {
+      const combined = [
+        ...(config.checklist || []),
+        ...(config.checklistQualite || []),
+        ...(config.checklistEnvironnement || []),
+      ];
+      return combined.length > 0 ? combined : (config.checklist || []);
+    }
+    return config.checklist || [];
+  };
+
   // 2. Compute dynamic checklist compilation and keep chantiers in sync
   useEffect(() => {
     if (isEdit && firstMount.current) {
@@ -1875,8 +1898,9 @@ export function AuditForm({
     }
     const config = db.getSiteConfig(site);
     const activeChs = chsSeparated();
+    const checklistToUse = getChecklistForPortee(config, portee);
     const compiled = compileChecklistToSections(
-      config.checklist,
+      checklistToUse,
       activeChs,
       secteur,
     );
@@ -1917,7 +1941,7 @@ export function AuditForm({
         };
       });
     });
-  }, [site, secteur, chantier]);
+  }, [site, secteur, chantier, portee]);
 
   const toggleItem = (sIdx: number, iIdx: number) => {
     const nextArr = [...sections];
@@ -1939,8 +1963,9 @@ export function AuditForm({
   const loadPreset = () => {
     const config = db.getSiteConfig(site);
     const activeChs = chsSeparated();
+    const checklistToUse = getChecklistForPortee(config, portee);
     const compiled = compileChecklistToSections(
-      config.checklist,
+      checklistToUse,
       activeChs,
       secteur,
     );

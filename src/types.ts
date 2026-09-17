@@ -45,7 +45,9 @@ export interface ChecklistItemConfig {
 export interface SiteConfig {
   site: Site;
   secteurs: string[];
-  checklist: ChecklistItemConfig[];
+  checklist: ChecklistItemConfig[]; // conservé tel quel = alias historique de la checklist SÉCURITÉ, ne pas supprimer (rétrocompatibilité)
+  checklistQualite?: ChecklistItemConfig[]; // NOUVEAU
+  checklistEnvironnement?: ChecklistItemConfig[]; // NOUVEAU
 }
 
 export interface UserProfile {

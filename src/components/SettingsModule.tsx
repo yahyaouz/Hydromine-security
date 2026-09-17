@@ -356,12 +356,16 @@ export function SettingsModule({
 
   // States to add new items
   const [newSector, setNewSector] = useState("");
+  const [activeChecklistNorme, setActiveChecklistNorme] = useState<'SECURITE' | 'QUALITE' | 'ENVIRONNEMENT'>('SECURITE');
   const [newItemCategory, setNewItemCategory] = useState(
     "Génie Minier & Soutènement",
   );
   const [newItemLabel, setNewItemLabel] = useState("");
   const [newItemConforme, setNewItemConforme] = useState("");
   const [newItemEcart, setNewItemEcart] = useState("");
+
+  const getChecklistKey = (norme: 'SECURITE' | 'QUALITE' | 'ENVIRONNEMENT'): 'checklist' | 'checklistQualite' | 'checklistEnvironnement' =>
+    norme === 'QUALITE' ? 'checklistQualite' : norme === 'ENVIRONNEMENT' ? 'checklistEnvironnement' : 'checklist';
 
   // Handlers
   const handleAddSector = () => {
@@ -400,16 +404,18 @@ export function SettingsModule({
   const handleAddChecklistItem = () => {
     const trimmedLabel = newItemLabel.trim();
     if (!trimmedLabel) return;
+    const key = getChecklistKey(activeChecklistNorme);
     const newItem: ChecklistItemConfig = {
       id: crypto.randomUUID(),
       category: newItemCategory,
       label: trimmedLabel,
       conformeDefault: newItemConforme.trim() || "Conforme",
-      ecartDefault: newItemEcart.trim() || "boulonnage à planifier",
+      ecartDefault: newItemEcart.trim() || (activeChecklistNorme === 'SECURITE' ? "boulonnage à planifier" : "Non conforme"),
     };
+    const currentList = currentConfig[key] || [];
     const updated: SiteConfig = {
       ...currentConfig,
-      checklist: [...currentConfig.checklist, newItem],
+      [key]: [...currentList, newItem],
     };
     setCurrentConfig(updated);
     db.saveSiteConfig(updated);
@@ -424,9 +430,11 @@ export function SettingsModule({
     field: "label" | "conformeDefault" | "ecartDefault" | "category",
     value: string,
   ) => {
+    const key = getChecklistKey(activeChecklistNorme);
+    const currentList = currentConfig[key] || [];
     const updated: SiteConfig = {
       ...currentConfig,
-      checklist: currentConfig.checklist.map((item) => {
+      [key]: currentList.map((item) => {
         if (item.id === id) {
           return { ...item, [field]: value };
         }
@@ -439,9 +447,11 @@ export function SettingsModule({
 
   const handleDeleteChecklistItem = (idToDelete: string) => {
     if (!confirm("Voulez-vous supprimer ce point de contrôle ?")) return;
+    const key = getChecklistKey(activeChecklistNorme);
+    const currentList = currentConfig[key] || [];
     const updated: SiteConfig = {
       ...currentConfig,
-      checklist: currentConfig.checklist.filter(
+      [key]: currentList.filter(
         (item) => item.id !== idToDelete,
       ),
     };
@@ -1314,115 +1324,188 @@ export function SettingsModule({
 
             {/* Grille de Contrôle checklist */}
             <div className="space-y-6 pt-4 border-t border-slate-50">
-              <h4 className="text-[10px] font-black text-mines uppercase tracking-wider flex items-center gap-2 px-1">
-                <CheckCircle className="w-3 h-3" /> Grille de Contrôle ({configSite})
-              </h4>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
+                <h4 className="text-[10px] font-black text-mines uppercase tracking-wider flex items-center gap-2">
+                  <CheckCircle className="w-3 h-3" /> Grille de Contrôle ({configSite})
+                </h4>
+
+                {/* Norm Selector Tabs */}
+                <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-2xl">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveChecklistNorme('SECURITE');
+                      setNewItemCategory("Génie Minier & Soutènement");
+                    }}
+                    className={`px-3 py-1.5 text-[9px] font-black uppercase tracking-wider rounded-xl transition cursor-pointer ${
+                      activeChecklistNorme === 'SECURITE'
+                        ? "bg-slate-900 text-white shadow-sm"
+                        : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
+                    }`}
+                  >
+                    Sécurité (ISO 45001)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveChecklistNorme('QUALITE');
+                      setNewItemCategory("Maîtrise des Processus");
+                    }}
+                    className={`px-3 py-1.5 text-[9px] font-black uppercase tracking-wider rounded-xl transition cursor-pointer ${
+                      activeChecklistNorme === 'QUALITE'
+                        ? "bg-indigo-600 text-white shadow-sm"
+                        : "text-slate-600 hover:text-indigo-600 hover:bg-indigo-50"
+                    }`}
+                  >
+                    Qualité (ISO 9001)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveChecklistNorme('ENVIRONNEMENT');
+                      setNewItemCategory("Aspects Environnementaux");
+                    }}
+                    className={`px-3 py-1.5 text-[9px] font-black uppercase tracking-wider rounded-xl transition cursor-pointer ${
+                      activeChecklistNorme === 'ENVIRONNEMENT'
+                        ? "bg-emerald-600 text-white shadow-sm"
+                        : "text-slate-600 hover:text-emerald-600 hover:bg-emerald-50"
+                    }`}
+                  >
+                    Environnement (ISO 14001)
+                  </button>
+                </div>
+              </div>
 
               <div className="space-y-4">
-                {[
-                  "Aérage & Environnement",
-                  "Génie Minier & Soutènement",
-                  "Matériels & Équipements de Sécurité",
-                  "Risques Généraux",
-                ].map((cat) => {
-                  const catItems = currentConfig.checklist.filter(
-                    (item) => item.category === cat,
+                {(() => {
+                  const currentList = currentConfig[getChecklistKey(activeChecklistNorme)] || [];
+                  const defaultCategories = activeChecklistNorme === 'SECURITE'
+                    ? [
+                        "Aérage & Environnement",
+                        "Génie Minier & Soutènement",
+                        "Matériels & Équipements de Sécurité",
+                        "Risques Généraux",
+                      ]
+                    : activeChecklistNorme === 'QUALITE'
+                    ? [
+                        "Maîtrise des Processus",
+                        "Maîtrise Documentaire",
+                        "Non-conformités",
+                        "Équipements de Mesure",
+                      ]
+                    : [
+                        "Gestion des Déchets",
+                        "Aspects Environnementaux",
+                        "Gestion de l'Eau",
+                        "Conformité Réglementaire",
+                        "Situations d'urgence",
+                      ];
+                  
+                  // Collect unique categories present in the list plus defaults
+                  const allCategories = Array.from(
+                    new Set([...defaultCategories, ...currentList.map(item => item.category)])
                   );
-                  return (
-                    <div
-                      key={cat}
-                      className="space-y-2 bg-slate-50/70 p-4 rounded-3xl border border-slate-100"
-                    >
-                      <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest pl-1">
-                        {cat}
-                      </p>
 
-                      <div className="space-y-2">
-                        {catItems.map((item) => (
-                          <div
-                            key={item.id}
-                            className="bg-white p-3 rounded-2xl border border-slate-150 flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
-                          >
-                            <div className="flex-1 min-w-[200px]">
-                              <input
-                                type="text"
-                                value={item.label}
-                                onChange={(e) =>
-                                  handleUpdateChecklistItem(
-                                    item.id,
-                                    "label",
-                                    e.target.value,
-                                  )
-                                }
-                                className="w-full bg-transparent border-b border-transparent hover:border-slate-200 focus:border-slate-400 focus:outline-none text-xs font-black text-slate-800 uppercase"
-                              />
-                            </div>
+                  return allCategories.map((cat) => {
+                    const catItems = currentList.filter(
+                      (item) => item.category === cat,
+                    );
+                    return (
+                      <div
+                        key={cat}
+                        className="space-y-2 bg-slate-50/70 p-4 rounded-3xl border border-slate-100"
+                      >
+                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest pl-1">
+                          {cat}
+                        </p>
 
-                            <div className="flex flex-col sm:flex-row gap-2">
-                              <div className="flex items-center gap-1 bg-emerald-50 px-2.5 py-1 rounded-xl">
-                                <span className="text-[8px] font-black text-emerald-600 uppercase">
-                                  OUI:
-                                </span>
-                                <input
-                                  type="text"
-                                  value={item.conformeDefault}
-                                  onChange={(e) =>
-                                    handleUpdateChecklistItem(
-                                      item.id,
-                                      "conformeDefault",
-                                      e.target.value,
-                                    )
-                                  }
-                                  className="bg-transparent border-0 focus:ring-0 p-0 text-[10px] font-bold text-emerald-800 w-28 placeholder-emerald-400/60"
-                                  placeholder="Conforme"
-                                />
-                              </div>
-
-                              <div className="flex items-center gap-1 bg-red-50 px-2.5 py-1 rounded-xl">
-                                <span className="text-[8px] font-black text-red-600 uppercase">
-                                  NON:
-                                </span>
-                                <input
-                                  type="text"
-                                  value={item.ecartDefault}
-                                  onChange={(e) =>
-                                    handleUpdateChecklistItem(
-                                      item.id,
-                                      "ecartDefault",
-                                      e.target.value,
-                                    )
-                                  }
-                                  className="bg-transparent border-0 focus:ring-0 p-0 text-[10px] font-bold text-red-800 w-28 placeholder-red-400/60"
-                                  placeholder="Écart"
-                                />
-                              </div>
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteChecklistItem(item.id)}
-                              className="p-2 text-slate-400 hover:text-red-600 transition self-center cursor-pointer"
-                              title="Supprimer ce point"
+                        <div className="space-y-2">
+                          {catItems.map((item) => (
+                            <div
+                              key={item.id}
+                              className="bg-white p-3 rounded-2xl border border-slate-150 flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        ))}
-                        {catItems.length === 0 && (
-                          <p className="text-[9px] text-slate-400 italic pl-1">
-                            Aucun point de contrôle pour cette catégorie
-                          </p>
-                        )}
+                              <div className="flex-1 min-w-[200px]">
+                                <input
+                                  type="text"
+                                  value={item.label}
+                                  onChange={(e) =>
+                                    handleUpdateChecklistItem(
+                                      item.id,
+                                      "label",
+                                      e.target.value,
+                                    )
+                                  }
+                                  className="w-full bg-transparent border-b border-transparent hover:border-slate-200 focus:border-slate-400 focus:outline-none text-xs font-black text-slate-800 uppercase"
+                                />
+                              </div>
+
+                              <div className="flex flex-col sm:flex-row gap-2">
+                                <div className="flex items-center gap-1 bg-emerald-50 px-2.5 py-1 rounded-xl">
+                                  <span className="text-[8px] font-black text-emerald-600 uppercase">
+                                    OUI:
+                                  </span>
+                                  <input
+                                    type="text"
+                                    value={item.conformeDefault}
+                                    onChange={(e) =>
+                                      handleUpdateChecklistItem(
+                                        item.id,
+                                        "conformeDefault",
+                                        e.target.value,
+                                      )
+                                    }
+                                    className="bg-transparent border-0 focus:ring-0 p-0 text-[10px] font-bold text-emerald-800 w-28 placeholder-emerald-400/60"
+                                    placeholder="Conforme"
+                                  />
+                                </div>
+
+                                <div className="flex items-center gap-1 bg-red-50 px-2.5 py-1 rounded-xl">
+                                  <span className="text-[8px] font-black text-red-600 uppercase">
+                                    NON:
+                                  </span>
+                                  <input
+                                    type="text"
+                                    value={item.ecartDefault}
+                                    onChange={(e) =>
+                                      handleUpdateChecklistItem(
+                                        item.id,
+                                        "ecartDefault",
+                                        e.target.value,
+                                      )
+                                    }
+                                    className="bg-transparent border-0 focus:ring-0 p-0 text-[10px] font-bold text-red-800 w-28 placeholder-red-400/60"
+                                    placeholder="Écart"
+                                  />
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteChecklistItem(item.id)}
+                                className="p-2 text-slate-400 hover:text-red-600 transition self-center cursor-pointer"
+                                title="Supprimer ce point"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ))}
+                          {catItems.length === 0 && (
+                            <p className="text-[9px] text-slate-400 italic pl-1">
+                              Aucun point de contrôle pour cette catégorie
+                            </p>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  });
+                })()}
               </div>
 
               {/* Form to add control point */}
               <div className="bg-slate-50/70 p-5 rounded-[2rem] border border-slate-100 space-y-4">
                 <p className="text-[9px] font-black text-slate-500 uppercase tracking-wider">
-                  Ajouter un nouveau point de contrôle
+                  Ajouter un nouveau point de contrôle ({activeChecklistNorme})
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
@@ -1431,7 +1514,7 @@ export function SettingsModule({
                     </label>
                     <input
                       type="text"
-                      placeholder="Ex: Carré four boulonné"
+                      placeholder="Ex: Contrôle ou vérification spécifique"
                       value={newItemLabel}
                       onChange={(e) => setNewItemLabel(e.target.value)}
                       className="w-full bg-white border border-slate-150 rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none"
@@ -1447,10 +1530,29 @@ export function SettingsModule({
                       onChange={(e) => setNewItemCategory(e.target.value)}
                       className="w-full bg-white border border-slate-150 rounded-xl px-3.5 py-2 text-xs font-black uppercase"
                     >
-                      <option value="Aérage & Environnement">Aérage & Environnement</option>
-                      <option value="Génie Minier & Soutènement">Génie Minier & Soutènement</option>
-                      <option value="Matériels & Équipements de Sécurité">Matériels & Équipements de Sécurité</option>
-                      <option value="Risques Généraux">Risques Généraux</option>
+                      {activeChecklistNorme === 'SECURITE' ? (
+                        <>
+                          <option value="Aérage & Environnement">Aérage & Environnement</option>
+                          <option value="Génie Minier & Soutènement">Génie Minier & Soutènement</option>
+                          <option value="Matériels & Équipements de Sécurité">Matériels & Équipements de Sécurité</option>
+                          <option value="Risques Généraux">Risques Généraux</option>
+                        </>
+                      ) : activeChecklistNorme === 'QUALITE' ? (
+                        <>
+                          <option value="Maîtrise des Processus">Maîtrise des Processus</option>
+                          <option value="Maîtrise Documentaire">Maîtrise Documentaire</option>
+                          <option value="Non-conformités">Non-conformités</option>
+                          <option value="Équipements de Mesure">Équipements de Mesure</option>
+                        </>
+                      ) : (
+                        <>
+                          <option value="Gestion des Déchets">Gestion des Déchets</option>
+                          <option value="Aspects Environnementaux">Aspects Environnementaux</option>
+                          <option value="Gestion de l'Eau">Gestion de l'Eau</option>
+                          <option value="Conformité Réglementaire">Conformité Réglementaire</option>
+                          <option value="Situations d'urgence">Situations d'urgence</option>
+                        </>
+                      )}
                     </select>
                   </div>
 
@@ -1460,7 +1562,7 @@ export function SettingsModule({
                     </label>
                     <input
                       type="text"
-                      placeholder="Ex: Boulonné"
+                      placeholder="Ex: Conforme / Vérifié"
                       value={newItemConforme}
                       onChange={(e) => setNewItemConforme(e.target.value)}
                       className="w-full bg-white border border-slate-150 rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none"
@@ -1473,7 +1575,7 @@ export function SettingsModule({
                     </label>
                     <input
                       type="text"
-                      placeholder="Ex: Boulonnage à planifier"
+                      placeholder="Ex: Non conforme / Écart constaté"
                       value={newItemEcart}
                       onChange={(e) => setNewItemEcart(e.target.value)}
                       className="w-full bg-white border border-slate-150 rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none"

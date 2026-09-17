@@ -643,6 +643,20 @@ class DB {
             { id: 'smi-15', category: 'Risques Généraux', label: 'Risques liés au glissement', conformeDefault: 'Maîtrisé', ecartDefault: 'Sol glissant ou présence de boue' },
             { id: 'smi-16', category: 'Risques Généraux', label: "Risques liés à l'inondation", conformeDefault: 'Sec', ecartDefault: 'Fuites recette Puit I / Accumulation d\'eau' },
             { id: 'smi-17', category: 'Risques Généraux', label: "Risques liés à l'électrisation", conformeDefault: 'Aucun câble dénudé', ecartDefault: 'Câble électrique endommagé ou non suspendu' }
+          ],
+          checklistQualite: [
+            { id: 'smi-q1', category: 'Maîtrise des Processus', label: 'Respect des modes opératoires de production', conformeDefault: 'Procédure suivie et disponible au poste', ecartDefault: 'Mode opératoire absent ou non respecté' },
+            { id: 'smi-q2', category: 'Maîtrise des Processus', label: 'Traçabilité des contrôles qualité', conformeDefault: 'Enregistrements de contrôle disponibles et à jour', ecartDefault: 'Absence ou incomplétude des enregistrements' },
+            { id: 'smi-q3', category: 'Maîtrise Documentaire', label: 'Version des documents utilisés au poste', conformeDefault: 'Documents en vigueur, version à jour', ecartDefault: 'Document périmé ou version obsolète en usage' },
+            { id: 'smi-q4', category: 'Non-conformités', label: 'Traitement des anomalies qualité signalées', conformeDefault: 'Anomalies traitées et clôturées dans les délais', ecartDefault: 'Anomalies en attente ou sans action corrective' },
+            { id: 'smi-q5', category: 'Équipements de Mesure', label: 'Étalonnage des équipements de contrôle', conformeDefault: 'Étalonnage à jour, certificat disponible', ecartDefault: 'Étalonnage dépassé ou certificat absent' }
+          ],
+          checklistEnvironnement: [
+            { id: 'smi-e1', category: 'Gestion des Déchets', label: 'Tri et stockage des déchets dangereux', conformeDefault: 'Tri conforme, zone de stockage sécurisée', ecartDefault: 'Mélange de déchets ou stockage non conforme' },
+            { id: 'smi-e2', category: 'Gestion des Déchets', label: 'Gestion des huiles et effluents usagés', conformeDefault: 'Récupération et traçabilité conformes', ecartDefault: 'Rejet non maîtrisé ou traçabilité absente' },
+            { id: 'smi-e3', category: 'Aspects Environnementaux', label: 'Maîtrise des rejets liquides', conformeDefault: 'Rejets dans les limites réglementaires', ecartDefault: 'Dépassement de seuil ou absence de contrôle' },
+            { id: 'smi-e4', category: 'Conformité Réglementaire', label: 'Respect des autorisations environnementales', conformeDefault: 'Autorisations en cours de validité', ecartDefault: 'Autorisation expirée ou non détenue' },
+            { id: 'smi-e5', category: 'Situations d\'urgence', label: 'Dispositifs de rétention et confinement', conformeDefault: 'Dispositifs en place et fonctionnels', ecartDefault: 'Absence ou dégradation des dispositifs de rétention' }
           ]
         },
         {
@@ -652,6 +666,20 @@ class DB {
             { id: 'oumj-1', category: 'Aérage & Environnement', label: 'Ventilation secondaire', conformeDefault: "Débit d'air conforme", ecartDefault: 'Ventilateur arrêté ou gaine décrochée' },
             { id: 'oumj-2', category: 'Génie Minier & Soutènement', label: 'Tenue des terrains', conformeDefault: 'Soutènement par boulonnage résine conforme', ecartDefault: 'Boulons non conformes ou plaques desserrées' },
             { id: 'oumj-3', category: 'Risques Généraux', label: 'Poches de Gaz toxiques (CO/NO2)', conformeDefault: 'Teneur en gaz inférieure aux VLEP', ecartDefault: 'Présence de gaz CO/NO2 détectée' }
+          ],
+          checklistQualite: [
+            { id: 'oumj-q1', category: 'Maîtrise des Processus', label: 'Respect des gabarits de foration et schémas de tir', conformeDefault: 'Schéma de tir respecté, maille conforme', ecartDefault: 'Déviation de foration ou non-respect de la maille' },
+            { id: 'oumj-q2', category: 'Maîtrise des Processus', label: 'Contrôle granulométrique et triage du minerai', conformeDefault: 'Calibrage conforme aux exigences usine', ecartDefault: 'Présence excessive de blocs hors gabarit ou stérile' },
+            { id: 'oumj-q3', category: 'Maîtrise Documentaire', label: 'Fiches de suivi des engins et rapports de quart', conformeDefault: 'Rapports complétés et archivés', ecartDefault: 'Rapport de quart incomplet ou manquant' },
+            { id: 'oumj-q4', category: 'Non-conformités', label: 'Gestion des réclamations usine de traitement', conformeDefault: 'Actions correctives déployées sous 48h', ecartDefault: 'Non-conformité récurrente sans traitement' },
+            { id: 'oumj-q5', category: 'Équipements de Mesure', label: 'Vérification métrologique des bascules de pesage', conformeDefault: 'Pesage calibré, vignette à jour', ecartDefault: 'Incertitude de pesage non maîtrisée' }
+          ],
+          checklistEnvironnement: [
+            { id: 'oumj-e1', category: 'Gestion des Déchets', label: 'Collecte sélective des filtres et huiles usées', conformeDefault: 'Bacs étanches identifiés et protégés', ecartDefault: 'Filtres usagés abandonnés au sol' },
+            { id: 'oumj-e2', category: 'Aspects Environnementaux', label: 'Abattement des poussières sur pistes et convoyeurs', conformeDefault: 'Arrosage effectif et brumisateurs actifs', ecartDefault: 'Émission dense de poussières non maîtrisée' },
+            { id: 'oumj-e3', category: 'Gestion de l\'Eau', label: 'Circuit de recyclage des eaux d\'exhaure', conformeDefault: 'Décantation opérationnelle, recirculation active', ecartDefault: 'Rejet direct d\'eau boueuse dans le milieu naturel' },
+            { id: 'oumj-e4', category: 'Conformité Réglementaire', label: 'Registre des transferts de déchets dangereux', conformeDefault: 'Bordereaux BSD signés et disponibles', ecartDefault: 'Absence de bordereau de transfert' },
+            { id: 'oumj-e5', category: 'Situations d\'urgence', label: 'Kits anti-pollution sur engins et cuves gasoil', conformeDefault: 'Kits complets (boudins, buvards) accessibles', ecartDefault: 'Kit anti-pollution manquant ou incomplet' }
           ]
         },
         {
@@ -660,6 +688,20 @@ class DB {
           checklist: [
             { id: 'koud-1', category: 'Soutènement', label: 'État du soutènement actif', conformeDefault: 'Soutènement adéquat', ecartDefault: 'À renforcer immédiatement' },
             { id: 'koud-2', category: 'Risques Généraux', label: 'État de la piste', conformeDefault: 'Piste sèche et sécurisée', ecartDefault: "Risque de glissement de terrain ou d'éboulement" }
+          ],
+          checklistQualite: [
+            { id: 'koud-q1', category: 'Maîtrise des Processus', label: 'Conformité de l\'échantillonnage géologique', conformeDefault: 'Échantillonnage selon protocole géologique', ecartDefault: 'Échantillon non représentatif ou mal étiqueté' },
+            { id: 'koud-q2', category: 'Maîtrise des Processus', label: 'Contrôle du profil des galeries et sur-cassures', conformeDefault: 'Profil conforme au plan d\'exécution', ecartDefault: 'Sur-cassure excessive générant dilution stérile' },
+            { id: 'koud-q3', category: 'Maîtrise Documentaire', label: 'Affichage des consignes opérationnelles au front', conformeDefault: 'Consignes de tir et purge visibles et lisibles', ecartDefault: 'Absence d\'affichage des consignes au front' },
+            { id: 'koud-q4', category: 'Non-conformités', label: 'Traçabilité des non-conformités d\'abattage', conformeDefault: 'Fiches d\'incident qualité renseignées', ecartDefault: 'Non-conformité passée sous silence' },
+            { id: 'koud-q5', category: 'Équipements de Mesure', label: 'Contrôle des topographies et lasers de guidage', conformeDefault: 'Guidage laser calibré et vérifié', ecartDefault: 'Dérive topographique non corrigée' }
+          ],
+          checklistEnvironnement: [
+            { id: 'koud-e1', category: 'Gestion des Déchets', label: 'Gestion des ferrailles et résidus miniers', conformeDefault: 'Ferrailles regroupées sur aire étanche dédiée', ecartDefault: 'Ferrailles dispersées dans les zones de roulage' },
+            { id: 'koud-e2', category: 'Aspects Environnementaux', label: 'Contrôle des émissions sonores et vibrations', conformeDefault: 'Vibrations dans les tolérances du cahier des charges', ecartDefault: 'Vibrations excessives signalées' },
+            { id: 'koud-e3', category: 'Gestion de l\'Eau', label: 'Séparateur d\'hydrocarbures station de lavage engins', conformeDefault: 'Bac débourbeur/séparateur vidé et fonctionnel', ecartDefault: 'Surcharge du séparateur ou fuite d\'hydrocarbures' },
+            { id: 'koud-e4', category: 'Conformité Réglementaire', label: 'Surveillance de la qualité des sols périphériques', conformeDefault: 'Analyses annuelles conformes', ecartDefault: 'Absence de surveillance ou contamination' },
+            { id: 'koud-e5', category: 'Situations d\'urgence', label: 'Bacs de rétention stockage lubrifiants atelier', conformeDefault: 'Capacité de rétention égale à 100% du volume', ecartDefault: 'Fûts stockés sans bac de rétention' }
           ]
         },
         {
@@ -668,6 +710,20 @@ class DB {
           checklist: [
             { id: 'ouan-1', category: 'Soutènement', label: 'Soutènement mécanique', conformeDefault: 'Soutènement en règle', ecartDefault: 'Soutènement à réviser' },
             { id: 'ouan-2', category: 'Atmosphère', label: 'Gaz toxiques', conformeDefault: 'Sain', ecartDefault: 'Taux élevé de gaz' }
+          ],
+          checklistQualite: [
+            { id: 'ouan-q1', category: 'Maîtrise des Processus', label: 'Contrôle de la teneur Cu/Au à l\'expédition', conformeDefault: 'Teneur dans l\'intervalle contractuel', ecartDefault: 'Teneur hors spécification contractuelle' },
+            { id: 'ouan-q2', category: 'Maîtrise des Processus', label: 'Respect du plan de chargement et pesée des camions', conformeDefault: 'Charge utile respectée, bâche posée', ecartDefault: 'Surcharge ou bâchage non conforme' },
+            { id: 'ouan-q3', category: 'Maîtrise Documentaire', label: 'Bordereaux de livraison et certificats d\'analyse', conformeDefault: 'Certificats conformes signés par le chimiste', ecartDefault: 'Expédition effectuée sans certificat d\'analyse' },
+            { id: 'ouan-q4', category: 'Non-conformités', label: 'Suivi des actions correctives des audits clients', conformeDefault: 'Plan d\'action client tenu à 100%', ecartDefault: 'Retard sur les actions correctives client' },
+            { id: 'ouan-q5', category: 'Équipements de Mesure', label: 'Étalonnage des spectromètres et balances laboratoire', conformeDefault: 'Certificats LPEE/ONSSA ou accrédités à jour', ecartDefault: 'Étalonnage appareil de mesure expiré' }
+          ],
+          checklistEnvironnement: [
+            { id: 'ouan-e1', category: 'Gestion des Déchets', label: 'Confinement des boues de décantation', conformeDefault: 'Digue stable, lagunage étanche', ecartDefault: 'Débordement ou infiltration de boues' },
+            { id: 'ouan-e2', category: 'Aspects Environnementaux', label: 'Gestion des poussières zone concassage', conformeDefault: 'Capotage efficace et pulvérisation active', ecartDefault: 'Fuite d\'air poussiéreux sans captage' },
+            { id: 'ouan-e3', category: 'Gestion de l\'Eau', label: 'Analyse pH et métaux lourds des eaux de rejet', conformeDefault: 'pH neutre (6.5-8.5), métaux conformes', ecartDefault: 'Acidification anormale ou rejet non conforme' },
+            { id: 'ouan-e4', category: 'Conformité Réglementaire', label: 'Plan de gestion environnementale du site (PGE)', conformeDefault: 'Actions PGE déployées et suivies', ecartDefault: 'Échéances PGE non respectées' },
+            { id: 'ouan-e5', category: 'Situations d\'urgence', label: 'Vannes d\'isolement du réseau d\'eaux pluviales', conformeDefault: 'Vannes fonctionnelles et testées trimestriellement', ecartDefault: 'Vanne bloquée ou impraticable' }
           ]
         },
         {
@@ -676,6 +732,20 @@ class DB {
           checklist: [
             { id: 'bou-1', category: 'Aérage & Environnement', label: 'Mesure du Radon', conformeDefault: 'Inférieur aux seuils', ecartDefault: 'Taux critique de radon détecté' },
             { id: 'bou-2', category: 'Matériels & Équipements de Sécurité', label: 'Chariot élévateur de mine', conformeDefault: 'VGP à jour', ecartDefault: 'VGP dépassée' }
+          ],
+          checklistQualite: [
+            { id: 'bou-q1', category: 'Maîtrise des Processus', label: 'Ségrégation stricte des minerais Cobalt/Nickel/Arsenic', conformeDefault: 'Silos et stocks séparés et identifiés', ecartDefault: 'Risque de contamination croisée des concentrés' },
+            { id: 'bou-q2', category: 'Maîtrise des Processus', label: 'Prélèvement et scellage des contre-échantillons d\'arbitrage', conformeDefault: 'Contre-échantillons scellés et archivés', ecartDefault: 'Échantillon d\'arbitrage non conservé' },
+            { id: 'bou-q3', category: 'Maîtrise Documentaire', label: 'Traçabilité des lots de concentré de Cobalt', conformeDefault: 'Numéro de lot unique avec fiche suiveuse', ecartDefault: 'Rupture de traçabilité sur lot expédié' },
+            { id: 'bou-q4', category: 'Non-conformités', label: 'Analyse causale des écarts de teneur usine vs mine', conformeDefault: 'Bilan matière mensuel validé par la direction', ecartDefault: 'Écart de réconciliation minier inexpliqué' },
+            { id: 'bou-q5', category: 'Équipements de Mesure', label: 'Contrôle des compteurs dosimétriques et analyseurs RX', conformeDefault: 'Étalonnages et vérifications périodiques à jour', ecartDefault: 'Analyseur RX sans certificat de vérification' }
+          ],
+          checklistEnvironnement: [
+            { id: 'bou-e1', category: 'Gestion des Déchets', label: 'Stockage sécurisé des résidus arséniés', conformeDefault: 'Cellules de confinement étanches et inspectées', ecartDefault: 'Fissure ou anomalie sur cellule de stockage' },
+            { id: 'bou-e2', category: 'Aspects Environnementaux', label: 'Surveillance piézométrique des eaux souterraines', conformeDefault: 'Prélèvements bimestriels réalisés', ecartDefault: 'Retard sur les prélèvements piézométriques' },
+            { id: 'bou-e3', category: 'Gestion de l\'Eau', label: 'Neutralisation des eaux acides d\'exhaure', conformeDefault: 'Station de traitement active, réactifs dosés', ecartDefault: 'Arrêt de traitement ou surdosage' },
+            { id: 'bou-e4', category: 'Conformité Réglementaire', label: 'Suivi de la réhabilitation des haldes à stériles', conformeDefault: 'Talutage et revégétalisation selon calendrier', ecartDefault: 'Érosion active ou absence de réhabilitation' },
+            { id: 'bou-e5', category: 'Situations d\'urgence', label: 'Plan d\'intervention d\'urgence pollution accidentelle', conformeDefault: 'Exercice annuel réalisé, moyens prêts', ecartDefault: 'Absence d\'exercice ou matériel d\'urgence absent' }
           ]
         }
       ];
@@ -2204,11 +2274,19 @@ class DB {
   getSiteConfig(site: Site): SiteConfig {
     const configs = this.getSiteConfigs();
     const found = configs.find(c => c.site === site);
-    if (found) return found;
+    if (found) {
+      return {
+        ...found,
+        checklistQualite: found.checklistQualite || [],
+        checklistEnvironnement: found.checklistEnvironnement || [],
+      };
+    }
     return {
       site,
       secteurs: [],
-      checklist: []
+      checklist: [],
+      checklistQualite: [],
+      checklistEnvironnement: []
     };
   }
 
@@ -5462,7 +5540,7 @@ class DB {
     aReviser: number;    // date dépassée mais statut EN_VIGUEUR
     manquants: number;   // statut MANQUANT
     total: number;
-    tauxCompletude: number; // % docs EN_VIGUEUR / total obligatoires
+    tauxCompletude: number; // % docs EN_VIGUEUR et non périmés / total obligatoires
   } {
     const docs = this.getDocumentsIso(site);
     const now = new Date().toISOString().split('T')[0];
@@ -5472,9 +5550,11 @@ class DB {
     ).length;
     const manquants = docs.filter(d => d.statut === 'MANQUANT').length;
     const obligatoires = docs.filter(d => d.obligatoire);
-    const obligatoiresEnVigueur = obligatoires.filter(d => d.statut === 'EN_VIGUEUR').length;
+    const obligatoiresConformes = obligatoires.filter(d =>
+      d.statut === 'EN_VIGUEUR' && (!d.dateProchRevision || d.dateProchRevision >= now)
+    ).length;
     const tauxCompletude = obligatoires.length > 0
-      ? Math.round((obligatoiresEnVigueur / obligatoires.length) * 100)
+      ? Math.round((obligatoiresConformes / obligatoires.length) * 100)
       : 100;
     return { enVigueur, aReviser, manquants, total: docs.length, tauxCompletude };
   }

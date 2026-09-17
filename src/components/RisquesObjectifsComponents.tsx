@@ -236,6 +236,44 @@ export function RegistreRisquesModule() {
   const liveCritInit = Number(formProbaInit) * Number(formGravInit);
   const liveCritRes = Number(formProbaRes) * Number(formGravRes);
 
+  const labelsContextuels = {
+    danger: formTypeRisque === 'ENVIRONNEMENT'
+      ? 'Aspect environnemental *'
+      : formTypeRisque === 'QUALITE'
+        ? (formNatureRisqueOpp === 'OPPORTUNITE' ? 'Opportunité qualité identifiée *' : 'Risque qualité / Dysfonctionnement potentiel *')
+        : 'Danger identifié *',
+    dangerPlaceholder: formTypeRisque === 'ENVIRONNEMENT'
+      ? 'Ex: Rejets d\'effluents acides, consommation d\'eau souterraine, poussières...'
+      : formTypeRisque === 'QUALITE'
+        ? (formNatureRisqueOpp === 'OPPORTUNITE' ? 'Ex: Automatisation de la saisie des rapports, fidélisation client...' : 'Ex: Retard d\'expédition du concentré, non-conformité teneur minerai...')
+        : 'Ex: Chutes de pierres / Gaz toxiques CO-NO2...',
+    consequence: formTypeRisque === 'ENVIRONNEMENT'
+      ? 'Impact environnemental potentiel *'
+      : formTypeRisque === 'QUALITE'
+        ? (formNatureRisqueOpp === 'OPPORTUNITE' ? 'Bénéfice attendu (satisfaction / efficience) *' : 'Impact sur la satisfaction client / non-conformité *')
+        : 'Conséquence potentielle *',
+    consequencePlaceholder: formTypeRisque === 'ENVIRONNEMENT'
+      ? 'Ex: Pollution de la nappe phréatique, dépassement des VLE, plainte riverains...'
+      : formTypeRisque === 'QUALITE'
+        ? (formNatureRisqueOpp === 'OPPORTUNITE' ? 'Ex: Gain de 2h/jour par agent, zéro réclamation sur les livraisons...' : 'Ex: Refus de lot par le client, pénalités contractuelles, perte d\'agrément...')
+        : 'Ex: Écrasement, traumatisme, intoxication...',
+    titreEvaluation: formTypeRisque === 'ENVIRONNEMENT'
+      ? '1. Évaluation Initiale de la Significativité (Sans Mesures)'
+      : formTypeRisque === 'QUALITE'
+        ? (formNatureRisqueOpp === 'OPPORTUNITE' ? '1. Évaluation du Potentiel de l\'Opportunité' : '1. Évaluation Initiale du Risque Qualité (Sans Mesures)')
+        : '1. Évaluation Initiale du Risque (Sans Mesures)',
+    mesures: formTypeRisque === 'ENVIRONNEMENT'
+      ? 'Mesures de maîtrise opérationnelle environnementale (une par ligne)'
+      : formTypeRisque === 'QUALITE'
+        ? (formNatureRisqueOpp === 'OPPORTUNITE' ? 'Actions pour exploiter l\'opportunité (une par ligne)' : 'Dispositions préventives et contrôles qualité (une par ligne)')
+        : 'Mesures de maîtrise appliquées (une par ligne)',
+    mesuresPlaceholder: formTypeRisque === 'ENVIRONNEMENT'
+      ? 'Ex: Bassin de décantation étanche\nContrôle hebdomadaire du pH\nArrosage régulier des pistes'
+      : formTypeRisque === 'QUALITE'
+        ? (formNatureRisqueOpp === 'OPPORTUNITE' ? 'Ex: Déploiement de la tablette de saisie terrain\nFormation des opérateurs de quart\nRevue mensuelle du tableau de bord' : 'Ex: Étalonnage mensuel du spectromètre\nDouble contrôle avant expédition\nCheck-list libération de lot')
+        : 'Ex: Port du casque avec jugulaire\nContrôle obligatoire à la barre à purger\nPose de boulons d\'ancrage'
+  };
+
   const getCriticiteBadge = (crit: number) => {
     if (crit >= 9) {
       return (
@@ -677,25 +715,25 @@ export function RegistreRisquesModule() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-slate-400 font-semibold mb-1">Danger identifié *</label>
+                    <label className="block text-slate-400 font-semibold mb-1">{labelsContextuels.danger}</label>
                     <input
                       type="text"
                       required
                       value={formDanger}
                       onChange={(e) => setFormDanger(e.target.value)}
-                      placeholder="Ex: Chutes de pierres / Gaz toxiques CO-NO2..."
+                      placeholder={labelsContextuels.dangerPlaceholder}
                       className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-slate-400 font-semibold mb-1">Conséquence potentielle *</label>
+                    <label className="block text-slate-400 font-semibold mb-1">{labelsContextuels.consequence}</label>
                     <input
                       type="text"
                       required
                       value={formConsequence}
                       onChange={(e) => setFormConsequence(e.target.value)}
-                      placeholder="Ex: Écrasement, traumatisme, intoxication..."
+                      placeholder={labelsContextuels.consequencePlaceholder}
                       className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
                     />
                   </div>
@@ -705,7 +743,7 @@ export function RegistreRisquesModule() {
               {/* SECTION: ÉVALUATION INITIALE */}
               <div className="p-4 bg-slate-950 rounded-2xl border border-slate-800 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-rose-400 uppercase tracking-wider">1. Évaluation Initiale du Risque (Sans Mesures)</span>
+                  <span className="font-bold text-rose-400 uppercase tracking-wider">{labelsContextuels.titreEvaluation}</span>
                   <div>{getCriticiteBadge(liveCritInit)}</div>
                 </div>
 
@@ -743,12 +781,12 @@ export function RegistreRisquesModule() {
               {/* Ligne: Mesures de maîtrise & CAPA */}
               <div className="space-y-3">
                 <div>
-                  <label className="block text-slate-400 font-semibold mb-1">Mesures de maîtrise appliquées (une par ligne)</label>
+                  <label className="block text-slate-400 font-semibold mb-1">{labelsContextuels.mesures}</label>
                   <textarea
                     rows={3}
                     value={formMesuresText}
                     onChange={(e) => setFormMesuresText(e.target.value)}
-                    placeholder="Ex: Port du casque avec jugulaire&#10;Contrôle obligatoire à la barre à purger&#10;Pose de boulons d'ancrage"
+                    placeholder={labelsContextuels.mesuresPlaceholder}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
                   />
                 </div>
@@ -884,6 +922,49 @@ export function RegistreRisquesModule() {
 // ==========================================
 // MODULE: OBJECTIFS & CIBLES (ISO 45001 / 14001 / 9001 - CLAUSE 6.2)
 // ==========================================
+const CLAUSES_PAR_NORME: Record<'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE', Array<{ value: string; label: string }>> = {
+  SECURITE: [
+    { value: '6.2', label: '6.2 — Objectifs SST et planification' },
+    { value: '5.4', label: '5.4 — Consultation et participation des travailleurs' },
+    { value: '6.1.2', label: '6.1.2 — Identification des dangers et évaluation des risques SST' },
+    { value: '7.2', label: '7.2 — Compétences' },
+    { value: '7.3', label: '7.3 — Sensibilisation' },
+    { value: '8.1.2', label: '8.1.2 — Élimination des dangers et réduction des risques' },
+    { value: '8.2', label: '8.2 — Préparation et réponse aux situations d\'urgence' },
+    { value: '9.1.1', label: '9.1.1 — Surveillance, mesure, analyse et évaluation de la performance SST' },
+    { value: '10.2', label: '10.2 — Événements indésirables, non-conformités et actions correctives' },
+    { value: 'AUTRE', label: 'Autre clause ISO 45001' }
+  ],
+  ENVIRONNEMENT: [
+    { value: '6.2', label: '6.2 — Objectifs environnementaux et planification' },
+    { value: '6.1.2', label: '6.1.2 — Aspects environnementaux significatifs' },
+    { value: '6.1.3', label: '6.1.3 — Obligations de conformité' },
+    { value: '7.2', label: '7.2 — Compétences' },
+    { value: '7.3', label: '7.3 — Sensibilisation environnementale' },
+    { value: '8.1', label: '8.1 — Maîtrise opérationnelle environnementale' },
+    { value: '8.2', label: '8.2 — Préparation et réponse aux urgences environnementales' },
+    { value: '9.1.2', label: '9.1.2 — Évaluation de la conformité' },
+    { value: '10.2', label: '10.2 — Non-conformité et actions correctives' },
+    { value: 'AUTRE', label: 'Autre clause ISO 14001' }
+  ],
+  QUALITE: [
+    { value: '6.2', label: '6.2 — Objectifs qualité et planification' },
+    { value: '6.1.2', label: '6.1.2 — Actions face aux risques qualité' },
+    { value: '6.1.3', label: '6.1.3 — Actions face aux opportunités qualité' },
+    { value: '7.1.5', label: '7.1.5 — Ressources pour la surveillance et la mesure (étalonnage)' },
+    { value: '7.2', label: '7.2 — Compétences' },
+    { value: '7.3', label: '7.3 — Sensibilisation (culture qualité)' },
+    { value: '8.2', label: '8.2 — Exigences relatives aux produits et services' },
+    { value: '8.4', label: '8.4 — Maîtrise des prestataires externes / achats' },
+    { value: '8.5.1', label: '8.5.1 — Maîtrise de la production et de la prestation' },
+    { value: '8.6', label: '8.6 — Libération des produits et services' },
+    { value: '8.7', label: '8.7 — Maîtrise des éléments de sortie non conformes' },
+    { value: '9.1.2', label: '9.1.2 — Satisfaction du client' },
+    { value: '10.2', label: '10.2 — Non-conformité et actions correctives' },
+    { value: 'AUTRE', label: 'Autre clause ISO 9001' }
+  ]
+};
+
 export function ObjectifsCiblesModule() {
   const [filterSite, setFilterSite] = useState<string>('TOUS');
   const [filterType, setFilterType] = useState<'TOUS' | 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE'>('TOUS');
@@ -932,10 +1013,11 @@ export function ObjectifsCiblesModule() {
   const handleOpenCreate = () => {
     setEditingObjectif(null);
     const initialSite: Site = filterSite === 'TOUS' ? (currentUser?.site !== 'TOUS' ? (currentUser?.site as Site) || 'SMI' : 'SMI') : (filterSite as Site);
+    const initialType = filterType !== 'TOUS' ? filterType : 'SECURITE';
     setFormSite(initialSite);
-    setFormTypeRisque(filterType !== 'TOUS' ? filterType : 'SECURITE');
+    setFormTypeRisque(initialType);
     setFormIntitule('');
-    setFormClauseLiee('6.2');
+    setFormClauseLiee(CLAUSES_PAR_NORME[initialType][0].value);
     setFormIndicateur('');
     setFormValeurCible(100);
     setFormUniteCible('%');
@@ -1415,7 +1497,13 @@ export function ObjectifsCiblesModule() {
                   <label className="block text-slate-400 font-semibold mb-1">Type d&apos;objectif *</label>
                   <select
                     value={formTypeRisque}
-                    onChange={(e) => setFormTypeRisque(e.target.value as any)}
+                    onChange={(e) => {
+                      const newType = e.target.value as 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE';
+                      setFormTypeRisque(newType);
+                      if (!editingObjectif) {
+                        setFormClauseLiee(CLAUSES_PAR_NORME[newType][0].value);
+                      }
+                    }}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
                   >
                     <option value="SECURITE">Sécurité (ISO 45001)</option>
@@ -1426,13 +1514,25 @@ export function ObjectifsCiblesModule() {
 
                 <div>
                   <label className="block text-slate-400 font-semibold mb-1">Clause ISO liée</label>
-                  <input
-                    type="text"
+                  <select
                     value={formClauseLiee}
                     onChange={(e) => setFormClauseLiee(e.target.value)}
-                    placeholder="Ex: 6.2, 8.1, 7.2"
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-sky-500"
-                  />
+                  >
+                    {(CLAUSES_PAR_NORME[formTypeRisque] || CLAUSES_PAR_NORME.SECURITE).map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                    {formClauseLiee &&
+                      !(CLAUSES_PAR_NORME[formTypeRisque] || CLAUSES_PAR_NORME.SECURITE).some(
+                        (opt) => opt.value === formClauseLiee
+                      ) && (
+                        <option value={formClauseLiee}>
+                          {formClauseLiee} (Personnalisée / Existant)
+                        </option>
+                      )}
+                  </select>
                 </div>
               </div>
 
