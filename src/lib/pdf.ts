@@ -2,6 +2,7 @@ import jsPDFDefault, { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Sensibilisation, Evenement, Site, Avertissement, Audit, Anomaly, StatsHeures, PlanAction, LegalReference, IsoScoreResult, IsoClauseScore, IsoScoreStatus, RevueDirection, RisqueRegistre, DialogueSecurite } from '../types';
 import { ISO_CLAUSES_MAP } from '../constants/isoMapping';
+import { getDocumentExigenceLabel } from '../constants/documentsObligatoires';
 import { THEME_PRESETS_QUALITE } from '../components/SensibilisationComponents';
 import { db } from './db';
 
@@ -1555,11 +1556,11 @@ export const generateMonthlyHSEReport = async (
       ];
     } else if (siteName === "KOUDIA") {
       fallbacks = [
-        { typeRisque: "Sécurité d'Extraction", description: "Bloc de minerai instable bloquant le couloir d'extraction principal.", actionCorrective: "Soudage de blindage de protection et évacuation sécurisée du bloc." },
-        { typeRisque: "Treuil d'Extraction", description: "Câble de treuil d'extraction de minerai présentant des fils cassés.", actionCorrective: "Changement immédiat du câble et contrôle magnétoscopique réglementaire." },
-        { typeRisque: "Berlines d'Extraction", description: "Dispositif d'accrochage de berline d'extraction usé dans la descenderie.", actionCorrective: "Mise au rebut de la chaîne usée et pose d'un attelage homologué neuf." },
-        { typeRisque: "Front d'Extraction", description: "Présence de dalles fissurées au toit de la niche de chargement de minerai.", actionCorrective: "Soutènement d'urgence par boulonnage d'ancrage actif à la résine." },
-        { typeRisque: "Poussières d'Excavation", description: "Envol excessif de poussières de silice au point de déversement de minerai.", actionCorrective: "Mise en service du système d'aspersion d'eau et brumisation permanente." }
+        { typeRisque: "Sécurité du Marinage", description: "Bloc de roche instable bloquant la galerie principale de marinage.", actionCorrective: "Soudage de blindage de protection et évacuation sécurisée du bloc." },
+        { typeRisque: "Treuil de Service", description: "Câble de treuil de service présentant des fils cassés.", actionCorrective: "Changement immédiat du câble et contrôle magnétoscopique réglementaire." },
+        { typeRisque: "Berlines de Marinage", description: "Dispositif d'accrochage de berline de déblais usé dans la descenderie.", actionCorrective: "Mise au rebut de la chaîne usée et pose d'un attelage homologué neuf." },
+        { typeRisque: "Front d'Avancement", description: "Présence de dalles fissurées au toit de la niche de chargement des déblais.", actionCorrective: "Soutènement d'urgence par boulonnage d'ancrage actif à la résine." },
+        { typeRisque: "Poussières de Marinage", description: "Envol excessif de poussières de silice au point de chargement des déblais.", actionCorrective: "Mise en service du système d'aspersion d'eau et brumisation permanente." }
       ];
     }
 
@@ -3744,7 +3745,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   doc.text("Référentiels normatifs :", 22, 160);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(26, 26, 46);
-  doc.text("ISO 45001:2018 | ISO 14001:2015 | ISO 9001:2015", 85, 160);
+  doc.text("ISO 45001:2018 | ISO 14001:2026 | ISO 9001:2026", 85, 160);
 
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);
@@ -3809,8 +3810,8 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
     body: [
       ['Partie I', 'Sommaire Exécutif & Synthèse de Conformité Tripartite', 'ISO 45001 / 14001 / 9001', 'Tableau de bord de Direction'],
       ['Partie II-A', 'Évaluation par Clause — Santé & Sécurité au Travail', 'ISO 45001:2018 (§4 à §10)', 'Exigences, Preuves & CAPA'],
-      ['Partie II-B', 'Évaluation par Clause — Management Environnemental', 'ISO 14001:2015 (§4 à §10)', 'Exigences, Preuves & CAPA'],
-      ['Partie II-C', 'Évaluation par Clause — Management de la Qualité', 'ISO 9001:2015 (§4 à §10)', 'Exigences, Preuves & CAPA'],
+      ['Partie II-B', 'Évaluation par Clause — Management Environnemental', 'ISO 14001:2026 (§4 à §10)', 'Exigences, Preuves & CAPA'],
+      ['Partie II-C', 'Évaluation par Clause — Management de la Qualité', 'ISO 9001:2026 (§4 à §10)', 'Exigences, Preuves & CAPA'],
       ['Annexe A', 'Registre des Sensibilisations & Causeries Minières (TBT)', 'ISO 45001 Clause 7.3', 'Émargements & Thèmes (Arabe/Fr)'],
       ['Annexe B', 'Registre des Audits Internes & Inspections Terrain', 'ISO 45001 Clause 9.2', 'Fiches d\'audit & Écarts chantiers'],
       ['Annexe C', 'Registre des Anomalies, Non-Conformités & Traitement CAPA', 'ISO 45001 Clause 10.2', 'Plans d\'actions correctifs/préventifs'],
@@ -3859,8 +3860,8 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
     head: [['RÉFÉRENTIEL ISO', 'DOMAINE D\'EXIGENCE', 'SCORE OBTENU', 'STATUT AUDIT']],
     body: [
       ['ISO 45001:2018', 'Santé & Sécurité au Travail (SST)', `${iso45001.pourcentage}% (${iso45001.scoreTotal}/${iso45001.pointsMax} pts)`, iso45001.pourcentage >= 85 ? 'CONFORME / EXCELLENT' : (iso45001.pourcentage >= 70 ? 'ACCEPTABLE' : 'À AMÉLIORER')],
-      ['ISO 14001:2015', 'Management Environnemental (ENV)', `${iso14001.pourcentage}% (${iso14001.scoreTotal}/${iso14001.pointsMax} pts)`, iso14001.pourcentage >= 85 ? 'CONFORME / EXCELLENT' : (iso14001.pourcentage >= 70 ? 'ACCEPTABLE' : 'À AMÉLIORER')],
-      ['ISO 9001:2015', 'Management de la Qualité (SMQ)', `${iso9001.pourcentage}% (${iso9001.scoreTotal}/${iso9001.pointsMax} pts)`, iso9001.pourcentage >= 85 ? 'CONFORME / EXCELLENT' : (iso9001.pourcentage >= 70 ? 'ACCEPTABLE' : 'À AMÉLIORER')],
+      ['ISO 14001:2026', 'Management Environnemental (ENV)', `${iso14001.pourcentage}% (${iso14001.scoreTotal}/${iso14001.pointsMax} pts)`, iso14001.pourcentage >= 85 ? 'CONFORME / EXCELLENT' : (iso14001.pourcentage >= 70 ? 'ACCEPTABLE' : 'À AMÉLIORER')],
+      ['ISO 9001:2026', 'Management de la Qualité (SMQ)', `${iso9001.pourcentage}% (${iso9001.scoreTotal}/${iso9001.pointsMax} pts)`, iso9001.pourcentage >= 85 ? 'CONFORME / EXCELLENT' : (iso9001.pourcentage >= 70 ? 'ACCEPTABLE' : 'À AMÉLIORER')],
       ['SCORE GLOBAL CONSOLIDÉ', 'Système de Management Intégré (SMI)', `${consolidatedScore}%`, isAuditReady ? 'CONFORME AUDIT ✓' : 'EN COURS DE CONSOLIDATION']
     ],
     theme: 'grid',
@@ -4006,15 +4007,15 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
           '7.4': 'Planifier et enregistrer les dialogues sécurité et formaliser la communication externe avec les autorités et parties prenantes.',
           '7.5': 'Compléter le registre documentaire ISO — vérifier les documents obligatoires manquants ou en révision dans la Gestion Documentaire.',
           '8.1': 'Associer un plan d\'action correctif à chaque anomalie signalée. Vérifier les CAPA en retard dans le module Plans d\'Actions.',
+          '8.1.2': 'Renseigner, pour chaque CAPA rattachée à un risque critique, le niveau de la hiérarchie des mesures (éliminer, substituer, protection collective, administratif, EPI) et justifier tout recours à l\'administratif ou à l\'EPI seul.',
           '8.2': 'Tester et formaliser les exercices d\'évacuation et plans d\'urgence fond/surface (incendie, secours, pollution accidentelle).',
           '8.5': 'Assurer la traçabilité des vérifications des équipements critiques, métrologie et étalonnage des détecteurs de gaz.',
           '8.7': 'Enregistrer, analyser et clôturer les non-conformités opérationnelles dans le module Field Records.',
-          '8.8': 'Encourager le signalement des presqu\'accidents et situations dangereuses sans démarche punitive.',
           '9.1': 'Saisir les heures travaillées, indicateurs TF1/TG et relevés de surveillance terrain (qualité d\'air, eaux d\'exhaure).',
           '9.1.2': 'Mettre à jour les visites médicales d\'aptitude du personnel et les vérifications de conformité aux normes réglementaires.',
           '9.2': 'Planifier les audits internes et terrain — objectif minimum 2 audits par site par mois dans le module Audits HSE.',
           '9.3': 'Effectuer la revue de direction périodique formelle et l\'enregistrer dans le registre des revues.',
-          '10.2': 'Chaque anomalie ou non-conformité signalée doit faire l\'objet d\'une analyse de cause racine et d\'un plan d\'action.',
+          '10.2': 'Chaque incident (y compris quasi-accident), anomalie ou non-conformité doit faire l\'objet d\'une analyse de cause racine, d\'un plan d\'action et d\'une vérification d\'efficacité.',
           '10.3': 'Clôturer les actions d\'amélioration continue et documenter les gains de sécurité et d\'efficacité opérationnelle.',
         };
         const recommendation = (clause.clauseId && clauseRecommendations[clause.clauseId]) || clauseRecommendations[clause.clause] || 'Compléter la saisie des enregistrements terrain requis pour cette clause.';
@@ -4093,11 +4094,11 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   // Render Section 45001 (Clauses ISO 45001:2018)
   renderNormeSection("SECTION ISO 45001:2018 — SANTÉ ET SÉCURITÉ AU TRAVAIL", iso45001, [212, 175, 55]);
 
-  // Render Section 14001 (Clauses ISO 14001:2015)
-  renderNormeSection("SECTION ISO 14001:2015 — MANAGEMENT ENVIRONNEMENTAL", iso14001, [16, 185, 129]);
+  // Render Section 14001 (Clauses ISO 14001:2026)
+  renderNormeSection("SECTION ISO 14001:2026 — MANAGEMENT ENVIRONNEMENTAL", iso14001, [16, 185, 129]);
 
-  // Render Section 9001 (Clauses ISO 9001:2015)
-  renderNormeSection("SECTION ISO 9001:2015 — MANAGEMENT DE LA QUALITÉ", iso9001, [59, 130, 246]);
+  // Render Section 9001 (Clauses ISO 9001:2026)
+  renderNormeSection("SECTION ISO 9001:2026 — MANAGEMENT DE LA QUALITÉ", iso9001, [59, 130, 246]);
 
   // -------------------------------------------------------------
   // ANNEXES — Database Data Extraction
@@ -4313,6 +4314,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
     const docRows = docsIso.map(d => [
       d.titre || '',
       d.normeLabel?.replace('ISO ', '') || '',
+      d.clauseId?.startsWith('45001') ? getDocumentExigenceLabel(d) : (d.obligatoire ? 'Obligatoire' : 'Recommandé'),
       d.site || 'TOUS',
       d.responsable || 'Responsable SMI',
       d.statut || '',
@@ -4321,7 +4323,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
 
     autoTable(doc, {
       startY: 34,
-      head: [['TITRE DU DOCUMENT', 'NORME / CLAUSE', 'SITE', 'RESPONSABLE', 'STATUT', 'PROCH. RÉVISION']],
+      head: [['TITRE DU DOCUMENT', 'NORME / CLAUSE', 'EXIGENCE', 'SITE', 'RESPONSABLE', 'STATUT', 'PROCH. RÉVISION']],
       body: docRows,
       theme: 'striped',
       headStyles: {
@@ -4332,15 +4334,16 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
       },
       styles: { fontSize: 7, cellPadding: 2 },
       columnStyles: {
-        0: { cellWidth: 60 },
-        1: { cellWidth: 35 },
-        2: { cellWidth: 20 },
-        3: { cellWidth: 25 },
+        0: { cellWidth: 50 },
+        1: { cellWidth: 30 },
+        2: { cellWidth: 26 },
+        3: { cellWidth: 16 },
         4: { cellWidth: 22 },
-        5: { cellWidth: 20 }
+        5: { cellWidth: 20 },
+        6: { cellWidth: 18 }
       },
       didDrawCell: (data: any) => {
-        if (data.column.index === 4 && data.section === 'body') {
+        if (data.column.index === 5 && data.section === 'body') {
           const statut = data.cell.raw as string;
           if (statut === 'EN_VIGUEUR') {
             doc.setTextColor(16, 185, 129);
@@ -4721,13 +4724,13 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);
-  doc.text(`Chaîne d'étalonnage et contrôle métrologique des détecteurs de gaz, anémomètres et ponts-bascules — ${equipementsList.length} équipement(s)`, 14, 25);
+  doc.text(`Chaîne d'étalonnage et contrôle métrologique des détecteurs de gaz, anémomètres et sonomètres — ${equipementsList.length} équipement(s)`, 14, 25);
   doc.line(14, 28, 196, 28);
 
   const typeEqLabels: Record<string, string> = {
     'DETECTEUR_4GAZ': 'Détecteur 4-Gaz Portatif (CO/NO2/O2/H2S)',
     'ANEMOMETRE': 'Anémomètre d\'Aérage Minier',
-    'BALANCE_PESAGE': 'Pont-Bascule Expédition Minerai',
+    'BALANCE_PESAGE': 'Instrument de Pesage / Balance',
     'SONOMÈTRE': 'Sonomètre d\'ambiance atelier/fond',
     'AUTRE': 'Instrument Critique Minier'
   };
@@ -4772,7 +4775,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
     'SOUS_TRAITANCE_TRAVAUX': 'Travaux miniers / Forage',
     'FOURNITURE_MATERIEL': 'Fourniture explosifs / Matériel',
     'SERVICE_EXTERNE': 'Traitement effluents / Service',
-    'TRANSPORT': 'Transport lourd minerai',
+    'TRANSPORT': 'Transport lourd (déblais/matériaux)',
     'AUTRE': 'Prestation minière'
   };
 
@@ -4902,8 +4905,8 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
     "La Direction Générale et l'ensemble de l'encadrement technique d'HydroMines attestent que le présent dossier regroupe",
     "l'intégralité des enregistrements, preuves d'auditabilité et données opérationnelles requises par les normes :",
     "• ISO 45001:2018 (Systèmes de management de la santé et de la sécurité au travail)",
-    "• ISO 14001:2015 (Systèmes de management environnemental)",
-    "• ISO 9001:2015 (Systèmes de management de la qualité)",
+    "• ISO 14001:2026 (Systèmes de management environnemental)",
+    "• ISO 9001:2026 (Systèmes de management de la qualité)",
     "",
     "HydroMines réaffirme sa politique d'Excellence Opérationnelle et son engagement absolu envers la culture 'Zéro Accident'.",
     "Chaque travailleur, salarié ou sous-traitant minier, dispose du droit de retrait sans représailles en cas de danger grave et imminent.",

@@ -771,7 +771,7 @@ export function AuditModule({
                         </button>
                       </div>
 
-                      {/* Validation formelle & Clôture (ISO 9001:2015 Clause 8.6) */}
+                      {/* Validation formelle & Clôture (ISO 9001:2026 Clause 8.6) */}
                       {!a.valideParUid && isAuthorizedValidator ? (
                         <div className="pt-1 font-sans">
                           <button

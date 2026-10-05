@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { PermisTravail, Site } from '../types';
 import { db } from '../lib/db';
+import bannerExcellence from '../assets/images/Banner excellence.jpg';
 
 const SITES: Site[] = ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'];
 
@@ -286,26 +287,34 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
 
   return (
     <div className="space-y-6">
-      {/* Top Header Card */}
-      <div className={`p-8 rounded-[2.5rem] border shadow-sm ${
-        teslaMode ? 'bg-slate-900/80 border-slate-800 text-white' : 'bg-white border-slate-100 text-slate-900'
-      }`}>
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="p-3 bg-[#D4AF37]/10 text-[#D4AF37] border border-[#D4AF37]/30 rounded-2xl">
-              <FileCheck className="w-6 h-6" />
+      {/* Top Header Card - Excellence Banner */}
+      <div 
+        className="rounded-[2.5rem] p-6 sm:p-8 border border-[#D4AF37]/40 shadow-md flex flex-col justify-between gap-6 relative overflow-hidden transition-all duration-300 text-white"
+        style={{
+          backgroundImage: `url(${bannerExcellence})`,
+          backgroundSize: "cover",
+          backgroundPosition: "left center",
+        }}
+      >
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-[9px] font-black bg-slate-900/60 text-amber-200 px-3.5 py-1.5 rounded-full uppercase tracking-widest backdrop-blur-sm border border-[#D4AF37]/50">
+                Standard Haute Sécurité d'Excellence
+              </span>
+              <span className="text-[9px] font-black bg-white/90 text-slate-900 px-3.5 py-1.5 rounded-full uppercase tracking-widest border border-[#D4AF37]/40 backdrop-blur-md shadow-sm">
+                ISO 45001:8.1 • Travaux à Haut Risque
+              </span>
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-black uppercase tracking-tight">
-                  Permis de Travail (PTW)
-                </h1>
-                <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/30">
-                  ISO 45001:8.1
-                </span>
-              </div>
-              <p className={`text-xs font-medium mt-0.5 ${teslaMode ? 'text-slate-400' : 'text-gray-500'}`}>
-                Maîtrise opérationnelle des travaux à haut risque minier (Clause 8.1.1 & 8.1.2)
+              <h1 className="text-2xl sm:text-3xl font-black text-white tracking-wider uppercase leading-none flex items-center gap-3.5 [text-shadow:_0_2px_8px_rgba(0,0,0,0.85)]">
+                <div className="p-2.5 rounded-2xl bg-black/30 border border-[#D4AF37]/60 text-[#D4AF37] shadow-sm backdrop-blur-md inline-flex">
+                  <FileCheck className="w-7 h-7" />
+                </div>
+                <span>Permis de Travail (PTW)</span>
+              </h1>
+              <p className="text-amber-100/90 font-bold max-w-3xl text-xs sm:text-sm mt-3 leading-relaxed [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
+                Maîtrise opérationnelle des travaux à haut risque minier (Clause 8.1.1 & 8.1.2) : travaux par points chauds, espaces confinés, levages lourds et fouilles.
               </p>
             </div>
           </div>
@@ -313,7 +322,7 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
           <div className="flex items-center gap-3">
             <button
               onClick={handleOpenCreate}
-              className="px-5 py-3 bg-[#D4AF37] hover:bg-[#c49f2e] text-slate-950 rounded-2xl text-xs font-black uppercase tracking-wider shadow-md hover:shadow-lg transition-all flex items-center gap-2 cursor-pointer active:scale-95"
+              className="px-6 py-3.5 bg-[#D4AF37] hover:bg-[#c49f2e] text-slate-950 rounded-2xl text-xs font-black uppercase tracking-wider shadow-lg hover:shadow-xl transition-all flex items-center gap-2 cursor-pointer active:scale-95 shrink-0"
             >
               <Plus className="w-4 h-4" />
               Émettre un Permis
@@ -323,15 +332,15 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
 
         {/* ALERTE CRITIQUE : PERMIS EXPIRÉS ENCORE ACTIFS */}
         {permisExpiresActifs.length > 0 && (
-          <div className="mt-6 p-4 rounded-2xl bg-rose-500/10 border-2 border-rose-500/40 flex items-start gap-3.5 animate-pulse">
-            <div className="p-2 bg-rose-500 text-white rounded-xl shrink-0 mt-0.5">
+          <div className="relative z-10 mt-2 p-4 rounded-2xl bg-rose-500/20 border-2 border-rose-500/50 backdrop-blur-md flex items-start gap-3.5 animate-pulse text-white">
+            <div className="p-2 bg-rose-600 text-white rounded-xl shrink-0 mt-0.5">
               <ShieldAlert className="w-5 h-5" />
             </div>
             <div className="flex-1">
-              <h4 className="text-xs font-black uppercase tracking-wider text-rose-500">
+              <h4 className="text-xs font-black uppercase tracking-wider text-rose-300">
                 Alerte Majeure : {permisExpiresActifs.length} Permis Expiré(s) Non Clôturé(s) !
               </h4>
-              <p className={`text-xs font-medium mt-0.5 ${teslaMode ? 'text-rose-200' : 'text-rose-900'}`}>
+              <p className="text-xs font-semibold mt-0.5 text-rose-100">
                 Des travaux à haut risque sont potentiellement en cours au-delà de la date d'autorisation validée. Clôturez ou réémettez immédiatement les permis concernés pour éviter une non-conformité critique en audit ISO 45001.
               </p>
             </div>
@@ -339,26 +348,26 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
         )}
 
         {/* Quick Stats Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-6 border-t border-slate-100/10">
-          <div className={`p-4 rounded-2xl border ${teslaMode ? 'bg-slate-800/40 border-slate-700/60' : 'bg-slate-50 border-slate-100'}`}>
-            <span className="text-[10px] font-black uppercase text-gray-400">Total Émis</span>
+        <div className="relative z-10 grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 pt-6 border-t border-white/20">
+          <div className="p-4 rounded-2xl bg-white/90 backdrop-blur-md border border-[#D4AF37]/40 shadow-sm">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Total Émis</span>
             <p className="text-2xl font-black font-tech text-[#D4AF37] mt-1">{permisList.length}</p>
           </div>
-          <div className={`p-4 rounded-2xl border ${teslaMode ? 'bg-slate-800/40 border-slate-700/60' : 'bg-slate-50 border-slate-100'}`}>
-            <span className="text-[10px] font-black uppercase text-gray-400">Actifs / Émis</span>
-            <p className="text-2xl font-black font-tech text-blue-500 mt-1">
+          <div className="p-4 rounded-2xl bg-white/90 backdrop-blur-md border border-[#D4AF37]/40 shadow-sm">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Actifs / Émis</span>
+            <p className="text-2xl font-black font-tech text-blue-600 mt-1">
               {permisList.filter(p => p.statut === 'EMIS' || p.statut === 'EN_COURS').length}
             </p>
           </div>
-          <div className={`p-4 rounded-2xl border ${teslaMode ? 'bg-slate-800/40 border-slate-700/60' : 'bg-slate-50 border-slate-100'}`}>
-            <span className="text-[10px] font-black uppercase text-gray-400">Clôturés avec Succès</span>
-            <p className="text-2xl font-black font-tech text-emerald-500 mt-1">
+          <div className="p-4 rounded-2xl bg-white/90 backdrop-blur-md border border-[#D4AF37]/40 shadow-sm">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Clôturés avec Succès</span>
+            <p className="text-2xl font-black font-tech text-emerald-600 mt-1">
               {permisList.filter(p => p.statut === 'CLOTURE').length}
             </p>
           </div>
-          <div className={`p-4 rounded-2xl border ${permisExpiresActifs.length > 0 ? 'bg-rose-500/10 border-rose-500/40' : (teslaMode ? 'bg-slate-800/40 border-slate-700/60' : 'bg-slate-50 border-slate-100')}`}>
-            <span className="text-[10px] font-black uppercase text-gray-400">Expirés Non Clôturés</span>
-            <p className={`text-2xl font-black font-tech mt-1 ${permisExpiresActifs.length > 0 ? 'text-rose-500 font-bold' : 'text-gray-400'}`}>
+          <div className={`p-4 rounded-2xl backdrop-blur-md border shadow-sm ${permisExpiresActifs.length > 0 ? 'bg-rose-500/20 border-rose-500/40 text-white' : 'bg-white/90 border-[#D4AF37]/40'}`}>
+            <span className={`text-[10px] font-black uppercase tracking-wider ${permisExpiresActifs.length > 0 ? 'text-rose-200' : 'text-slate-500'}`}>Expirés Non Clôturés</span>
+            <p className={`text-2xl font-black font-tech mt-1 ${permisExpiresActifs.length > 0 ? 'text-rose-300 font-bold' : 'text-slate-400'}`}>
               {permisExpiresActifs.length}
             </p>
           </div>

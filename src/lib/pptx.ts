@@ -748,11 +748,11 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
         ];
       } else if (site.toUpperCase() === "KOUDIA") {
         fallbacks = [
-          { typeRisque: "Sécurité d'Extraction", description: "Bloc de minerai instable bloquant le couloir d'extraction principal.", actionCorrective: "Soudage de blindage de protection et évacuation sécurisée du bloc." },
-          { typeRisque: "Treuil d'Extraction", description: "Câble de treuil d'extraction de minerai présentant des fils cassés.", actionCorrective: "Changement immédiat du câble et contrôle magnétoscopique réglementaire." },
-          { typeRisque: "Berlines d'Extraction", description: "Dispositif d'accrochage de berline d'extraction usé dans la descenderie.", actionCorrective: "Mise au rebut de la chaîne usée et pose d'un attelage homologué neuf." },
-          { typeRisque: "Front d'Extraction", description: "Présence de dalles fissurées au toit de la niche de chargement de minerai.", actionCorrective: "Soutènement d'urgence par boulonnage d'ancrage actif à la résine." },
-          { typeRisque: "Poussières d'Excavation", description: "Envol excessif de poussières de silice au point de déversement de minerai.", actionCorrective: "Mise en service du système d'aspersion d'eau et brumisation permanente." }
+          { typeRisque: "Sécurité du Marinage", description: "Bloc de roche instable bloquant la galerie principale de marinage.", actionCorrective: "Soudage de blindage de protection et évacuation sécurisée du bloc." },
+          { typeRisque: "Treuil de Service", description: "Câble de treuil de service présentant des fils cassés.", actionCorrective: "Changement immédiat du câble et contrôle magnétoscopique réglementaire." },
+          { typeRisque: "Berlines de Marinage", description: "Dispositif d'accrochage de berline de déblais usé dans la descenderie.", actionCorrective: "Mise au rebut de la chaîne usée et pose d'un attelage homologué neuf." },
+          { typeRisque: "Front d'Avancement", description: "Présence de dalles fissurées au toit de la niche de chargement des déblais.", actionCorrective: "Soutènement d'urgence par boulonnage d'ancrage actif à la résine." },
+          { typeRisque: "Poussières de Marinage", description: "Envol excessif de poussières de silice au point de chargement des déblais.", actionCorrective: "Mise en service du système d'aspersion d'eau et brumisation permanente." }
         ];
       }
 
@@ -1115,7 +1115,7 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
   s9.addShape(pptx.ShapeType.rect, { x: 0.8, y: 2.15, w: 4.0, h: 0.04, fill: { color: GOLD_MINES } });
 
   const bullets = [
-    "1. L'intégrité avant tout tonnage : L'obligation d'arrêt de travail en cas de suspicion d'éboulement ou d'insuffisance de purge reste constitutionnelle et non négociable.",
+    "1. L'intégrité avant toute cadence d'avancement : L'obligation d'arrêt de travail en cas de suspicion d'éboulement ou d'insuffisance de purge reste constitutionnelle et non négociable.",
     "2. Rituels d'animations HSE consolidés : Chaque chef de secteur doit impérativement animer au moins deux causeries par mois, avec contrôle systématique de la participation active.",
     "3. Sévérité critique des anomalies : Tout manquement d'isolation critique d'un câble d'énergie dénudé ou d'un ventilateur défaillant entraîne l'interdiction de minage immédiate.",
     "4. Vigilance collégiale SAA : Nous n'opérons pas seuls. L'obligation d'assistance réciproque est gravée au frontispice de la charte d'excellence Excellence."

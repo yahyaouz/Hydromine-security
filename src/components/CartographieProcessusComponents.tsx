@@ -34,6 +34,7 @@ import {
 import { motion, AnimatePresence } from "motion/react";
 import { IsoNorme } from "../types";
 import { db } from "../lib/db";
+import bannerExcellence from "../assets/images/Banner excellence.jpg";
 
 interface CartographieProcessusProps {
   onNavigate: (tab: string) => void;
@@ -431,34 +432,35 @@ export const CartographieProcessusModule: React.FC<CartographieProcessusProps> =
 
   return (
     <div className={`p-4 md:p-8 space-y-6 max-w-7xl mx-auto transition-colors duration-300 ${teslaMode ? "text-zinc-100" : "text-slate-800"}`}>
-      {/* ─── HEADER BANNER EXÉCUTIF ───────────────────────────────────────── */}
+      {/* ─── HEADER BANNER EXÉCUTIF EXCELLENCE ───────────────────────────── */}
       <div
         id="cartographie-header"
-        className={`relative overflow-hidden rounded-[2rem] border p-6 md:p-8 shadow-xl transition-all ${
-          teslaMode
-            ? "bg-gradient-to-br from-zinc-900/90 via-zinc-950 to-black border-zinc-800"
-            : "bg-gradient-to-br from-slate-900 via-slate-850 to-indigo-950 border-slate-700 text-white shadow-indigo-950/20"
-        }`}
+        style={{
+          backgroundImage: `url(${bannerExcellence})`,
+          backgroundSize: "cover",
+          backgroundPosition: "left center",
+        }}
+        className="relative overflow-hidden rounded-[2.5rem] border border-[#D4AF37]/40 p-6 md:p-8 shadow-md transition-all text-white"
       >
-        <div className="absolute -right-12 -top-12 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute right-32 bottom-0 w-64 h-64 bg-[#D4AF37]/10 rounded-full blur-2xl pointer-events-none" />
-
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-3 max-w-3xl">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 flex items-center gap-1.5">
-                <Workflow className="w-3.5 h-3.5 text-indigo-400" />
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-[9px] font-black bg-slate-900/60 text-amber-200 px-3.5 py-1.5 rounded-full uppercase tracking-widest backdrop-blur-sm border border-[#D4AF37]/50 flex items-center gap-1.5">
+                <Workflow className="w-3.5 h-3.5 text-[#D4AF37]" />
                 EXIGENCE NORMATIVE CLAUSE 4.4
               </span>
-              <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37]/40">
+              <span className="text-[9px] font-black bg-white/90 text-slate-900 px-3.5 py-1.5 rounded-full uppercase tracking-widest border border-[#D4AF37]/40 backdrop-blur-md shadow-sm">
                 SMI : ISO 45001 • ISO 14001 • ISO 9001
               </span>
             </div>
 
-            <h1 className="text-2xl md:text-3xl lg:text-4xl font-black tracking-tight text-white flex items-center gap-3">
-              Cartographie des Processus & Interactions
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white flex items-center gap-3.5 [text-shadow:_0_2px_8px_rgba(0,0,0,0.85)]">
+              <div className="p-2.5 rounded-2xl bg-black/30 border border-[#D4AF37]/60 text-[#D4AF37] shadow-sm backdrop-blur-md inline-flex">
+                <Workflow className="w-7 h-7" />
+              </div>
+              <span>Cartographie des Processus & Interactions</span>
             </h1>
-            <p className="text-sm md:text-base text-slate-300 leading-relaxed">
+            <p className="text-xs sm:text-sm text-amber-100/90 font-bold max-w-3xl leading-relaxed [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
               Démonstration auditable de l'articulation des processus du Système de Management Intégré. 
               Visualisez le cycle dynamique <strong className="text-white">PDCA (Plan-Do-Check-Act)</strong> et la traçabilité complète 
               entre les flux d'entrées, activités transformatrices, livrables de sorties et modules applicatifs.
@@ -468,19 +470,19 @@ export const CartographieProcessusModule: React.FC<CartographieProcessusProps> =
           {/* Statut de conformité Clause 4.4 */}
           <div
             className={`p-4 rounded-2xl border backdrop-blur-md shrink-0 flex flex-col justify-between gap-3 min-w-[260px] ${
-              teslaMode ? "bg-zinc-900/60 border-zinc-700/60" : "bg-white/10 border-white/20"
+              teslaMode ? "bg-zinc-900/70 border-zinc-700/60 text-white" : "bg-white/95 border-[#D4AF37]/40 text-slate-900 shadow-md"
             }`}
           >
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
+              <span className={`text-[10px] font-black uppercase tracking-wider ${teslaMode ? "text-slate-300" : "text-slate-700"}`}>
                 Statut GED Clause 4.4
               </span>
               {all44Covered ? (
-                <span className="flex items-center gap-1 text-[11px] font-black text-emerald-400">
+                <span className="flex items-center gap-1 text-[11px] font-black text-emerald-600">
                   <CheckCircle2 className="w-3.5 h-3.5" /> 3/3 Conforme
                 </span>
               ) : (
-                <span className="flex items-center gap-1 text-[11px] font-black text-amber-400">
+                <span className="flex items-center gap-1 text-[11px] font-black text-amber-600">
                   <AlertTriangle className="w-3.5 h-3.5" /> {some44Covered ? "Partiel" : "À formaliser"}
                 </span>
               )}
@@ -490,8 +492,8 @@ export const CartographieProcessusModule: React.FC<CartographieProcessusProps> =
               <div
                 className={`px-2 py-1.5 rounded-lg text-center border ${
                   docs44["45001-4.4"]
-                    ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-300"
-                    : "bg-white/5 border-white/10 text-slate-400"
+                    ? "bg-emerald-50 border-emerald-300 text-emerald-700 font-black"
+                    : "bg-slate-100 border-slate-200 text-slate-400"
                 }`}
               >
                 45001-4.4
@@ -499,8 +501,8 @@ export const CartographieProcessusModule: React.FC<CartographieProcessusProps> =
               <div
                 className={`px-2 py-1.5 rounded-lg text-center border ${
                   docs44["14001-4.4"]
-                    ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-300"
-                    : "bg-white/5 border-white/10 text-slate-400"
+                    ? "bg-emerald-50 border-emerald-300 text-emerald-700 font-black"
+                    : "bg-slate-100 border-slate-200 text-slate-400"
                 }`}
               >
                 14001-4.4
@@ -508,8 +510,8 @@ export const CartographieProcessusModule: React.FC<CartographieProcessusProps> =
               <div
                 className={`px-2 py-1.5 rounded-lg text-center border ${
                   docs44["9001-4.4"]
-                    ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-300"
-                    : "bg-white/5 border-white/10 text-slate-400"
+                    ? "bg-emerald-50 border-emerald-300 text-emerald-700 font-black"
+                    : "bg-slate-100 border-slate-200 text-slate-400"
                 }`}
               >
                 9001-4.4
@@ -528,7 +530,7 @@ export const CartographieProcessusModule: React.FC<CartographieProcessusProps> =
         </div>
 
         {/* Barre d'onglets de vue */}
-        <div className="mt-8 pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+        <div className="relative z-10 mt-8 pt-4 border-t border-white/20 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2">
             <button
               id="tab-view-pdca"
@@ -1211,10 +1213,10 @@ export const CartographieProcessusModule: React.FC<CartographieProcessusProps> =
                 </ul>
               </div>
 
-              {/* ISO 14001:2015/2026 */}
+              {/* ISO 14001:2026 */}
               <div className="p-5 rounded-2xl border bg-slate-50 dark:bg-zinc-800/40 border-slate-200 dark:border-zinc-700/60 space-y-3">
                 <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/10 text-emerald-500 border border-emerald-500/30">
-                  ISO 14001:2015 — Clause 4.4
+                  ISO 14001:2026 — Clause 4.4
                 </span>
                 <h4 className="font-bold text-sm">Système de management environnemental (SME)</h4>
                 <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
@@ -1233,10 +1235,10 @@ export const CartographieProcessusModule: React.FC<CartographieProcessusProps> =
                 </ul>
               </div>
 
-              {/* ISO 9001:2015 */}
+              {/* ISO 9001:2026 */}
               <div className="p-5 rounded-2xl border bg-slate-50 dark:bg-zinc-800/40 border-slate-200 dark:border-zinc-700/60 space-y-3">
                 <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-sky-500/10 text-sky-500 border border-sky-500/30">
-                  ISO 9001:2015 — Clause 4.4
+                  ISO 9001:2026 — Clause 4.4
                 </span>
                 <h4 className="font-bold text-sm">Système de management de la qualité (SMQ)</h4>
                 <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-300">

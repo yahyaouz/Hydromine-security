@@ -609,6 +609,12 @@ export function EvenementForm({
     });
   });
   
+  const [registreRisques, setRegistreRisques] = useState<RisqueRegistre[]>([]);
+
+  useEffect(() => {
+    setRegistreRisques(db.getRegistreRisques());
+  }, []);
+
   const [data, setData] = useState<Partial<Evenement>>(() => {
     if (initialData) {
       return {
@@ -629,6 +635,8 @@ export function EvenementForm({
         ishikawaMateriel: initialData.ishikawaMateriel || "",
         ishikawaMilieu: initialData.ishikawaMilieu || "",
         ishikawaMethode: initialData.ishikawaMethode || "",
+        travailleursConsultes: initialData.travailleursConsultes || "",
+        risqueReevalueId: initialData.risqueReevalueId || "",
       };
     }
     return {
@@ -652,6 +660,8 @@ export function EvenementForm({
       ishikawaMateriel: "",
       ishikawaMilieu: "",
       ishikawaMethode: "",
+      travailleursConsultes: "",
+      risqueReevalueId: "",
     };
   });
 
@@ -765,6 +775,8 @@ export function EvenementForm({
         ishikawaMateriel: data.ishikawaMateriel || "",
         ishikawaMilieu: data.ishikawaMilieu || "",
         ishikawaMethode: data.ishikawaMethode || "",
+        travailleursConsultes: data.travailleursConsultes?.trim() || undefined,
+        risqueReevalueId: data.risqueReevalueId || undefined,
         equipement: data.equipement!,
         photo: data.photo || undefined,
         descriptionAudio: data.descriptionAudio,
@@ -822,6 +834,14 @@ export function EvenementForm({
     }
   };
 
+  const labelNature: Record<string, string> = {
+    "ACCIDENT": "ACCIDENT",
+    "INCIDENT": "INCIDENT",
+    "QUASI ACCIDENT": "QUASI ACCIDENT",
+    "SOIN": "SOIN",
+    "INCIDENT_ENV": "INCIDENT ENV."
+  };
+
   return (
     <div className="p-4 space-y-6 bg-white rounded-t-[2.5rem] shadow-[0_-10px_40px_rgba(0,0,0,0.05)] scroll-smooth mb-10">
       <div className="flex items-center justify-between px-2">
@@ -842,17 +862,19 @@ export function EvenementForm({
             Nature de l'événement
           </label>
           <div className="grid grid-cols-2 gap-2">
-            {["ACCIDENT", "INCIDENT", "QUASI ACCIDENT", "SOIN"].map((t) => (
+            {["ACCIDENT", "INCIDENT", "QUASI ACCIDENT", "SOIN", "INCIDENT_ENV"].map((t) => (
               <button
                 key={t}
                 onClick={() => setData({ ...data, type: t as any })}
                 className={`py-4 rounded-2xl border-2 transition-all text-[10px] font-black tracking-tight ${
+                  t === "INCIDENT_ENV" ? "col-span-2" : ""
+                } ${
                   data.type === t
                     ? "bg-mines border-mines text-white shadow-xl shadow-mines/20 scale-[1.02]"
                     : "bg-gray-50 border-transparent text-gray-400"
                 }`}
               >
-                {t}
+                {labelNature[t] || t}
               </button>
             ))}
           </div>
@@ -1373,6 +1395,50 @@ export function EvenementForm({
                     value={data.ishikawaMethode || ""}
                     onChange={(e) => setData({ ...data, ishikawaMethode: e.target.value })}
                   />
+                </div>
+              </div>
+            </div>
+
+            {/* ISO 45001 §10.2 b & c : Analyse participative et revue du risque */}
+            <div className="bg-white p-5 rounded-3xl border border-mines/15 space-y-4 shadow-sm">
+              <p className="text-[10px] font-black text-mines uppercase tracking-[0.1em] flex items-center gap-1.5 border-b border-rose-50 pb-2">
+                👥 Analyse Participative & Revue du Risque (ISO 45001 §10.2)
+              </p>
+
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <label className="block text-[9px] font-bold text-mines/70 uppercase ml-1">
+                    Travailleurs ayant participé à l'analyse (10.2 b)
+                  </label>
+                  <textarea
+                    rows={2}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs font-semibold text-slate-800"
+                    placeholder="Noms, fonctions ou représentants non-encadrants ayant participé à l'analyse des causes..."
+                    value={data.travailleursConsultes || ""}
+                    onChange={(e) =>
+                      setData({ ...data, travailleursConsultes: e.target.value })
+                    }
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[9px] font-bold text-mines/70 uppercase ml-1">
+                    Risque réévalué suite à l'événement (10.2 c)
+                  </label>
+                  <select
+                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs font-semibold text-slate-800"
+                    value={data.risqueReevalueId || ""}
+                    onChange={(e) =>
+                      setData({ ...data, risqueReevalueId: e.target.value })
+                    }
+                  >
+                    <option value="">-- Aucun risque du registre sélectionné --</option>
+                    {registreRisques.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        [{r.site}] {r.dangerIdentifie} ({r.activiteConcernee} - {r.statut})
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
             </div>

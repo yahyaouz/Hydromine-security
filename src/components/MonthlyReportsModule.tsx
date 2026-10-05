@@ -315,11 +315,11 @@ export function MonthlyReportsModule() {
       ];
     } else if (validSite === "KOUDIA") {
       fallbackPool = [
-        { typeRisque: "Sécurité d'Extraction", description: "Bloc de minerai instable bloquant le couloir d'extraction principal.", actionImm: "Soudage de blindage de protection et évacuation sécurisée du bloc." },
-        { typeRisque: "Treuil d'Extraction", description: "Câble de treuil d'extraction de minerai présentant des fils cassés.", actionImm: "Changement immédiat du câble et contrôle magnétoscopique réglementaire." },
-        { typeRisque: "Berlines d'Extraction", description: "Dispositif d'accrochage de berline d'extraction usé dans la descenderie.", actionImm: "Mise au rebut de la chaîne usée et pose d'un attelage homologué neuf." },
-        { typeRisque: "Front d'Extraction", description: "Présence de dalles fissurées au toit de la niche de chargement de minerai.", actionImm: "Soutènement d'urgence par boulonnage d'ancrage actif à la résine." },
-        { typeRisque: "Poussières d'Excavation", description: "Envol excessif de poussières de silice au point de déversement de minerai.", actionImm: "Mise en service du système d'aspersion d'eau et brumisation permanente." }
+        { typeRisque: "Sécurité du Marinage", description: "Bloc de roche instable bloquant la galerie principale de marinage.", actionImm: "Soudage de blindage de protection et évacuation sécurisée du bloc." },
+        { typeRisque: "Treuil de Service", description: "Câble de treuil de service présentant des fils cassés.", actionImm: "Changement immédiat du câble et contrôle magnétoscopique réglementaire." },
+        { typeRisque: "Berlines de Marinage", description: "Dispositif d'accrochage de berline de déblais usé dans la descenderie.", actionImm: "Mise au rebut de la chaîne usée et pose d'un attelage homologué neuf." },
+        { typeRisque: "Front d'Avancement", description: "Présence de dalles fissurées au toit de la niche de chargement des déblais.", actionImm: "Soutènement d'urgence par boulonnage d'ancrage actif à la résine." },
+        { typeRisque: "Poussières de Marinage", description: "Envol excessif de poussières de silice au point de chargement des déblais.", actionImm: "Mise en service du système d'aspersion d'eau et brumisation permanente." }
       ];
     }
     
@@ -472,7 +472,7 @@ export function MonthlyReportsModule() {
           auditDarijaArabic: `منجم بوأزير سجل ${sensibsCount} حصة سلامة. الحذر التام من تسرب الغازات السامة وغبار الزرنيخ مع التطبيق الصارم لارتداء الأقنعة الواقية.`,
           criticalPoints: [
             "Calibrage hebdomadaire de la flotte d'analyseurs multi-gaz.",
-            "Humidification intensive des tas de minerai abattu avant chargement.",
+            "Humidification intensive des tas de roche abattue avant chargement.",
             "Contrôle strict des raccordements d'eau sous pression aux fronts de taille."
           ],
           actionRequired: "Exiger un relevé de concentrations gazeuses certifié avant chaque relève de poste."

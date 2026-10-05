@@ -105,6 +105,15 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
+    // External communications tracking (ISO 14001 / 45001 §7.4)
+    match /communications_externes/{commId} {
+      allow get: if canReadSite(existing().site);
+      allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create: if isValidId(commId) && canAccessSite(incoming().site);
+      allow update: if canAccessSite(existing().site) && canAccessSite(incoming().site);
+      allow delete: if isAdmin() && canAccessSite(existing().site);
+    }
+
     // Audit logs tracking
     match /auditLogs/{id} {
       allow create: if isSignedIn() && isValidId(id);
@@ -312,6 +321,41 @@ service cloud.firestore {
         !('site' in resource.data) || resource.data.site == null || resource.data.site == '' || canAccessSite(resource.data.site)
       );
       allow list: if isApprovedUser() && (hasTousSiteAccess() || !('site' in resource.data) || resource.data.site == null || hasMatchingSiteAccess(resource.data.site));
+      allow create, update: if canAccessSite(incoming().site);
+      allow delete: if isAdmin() && canAccessSite(existing().site);
+    }
+
+    match /lois_evaluations/{id} {
+      allow get: if canReadSite(existing().site);
+      allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create, update: if canAccessSite(incoming().site);
+      allow delete: if isAdmin() && canAccessSite(existing().site);
+    }
+
+    match /exercices_urgence/{id} {
+      allow get: if canReadSite(existing().site);
+      allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create, update: if canAccessSite(incoming().site);
+      allow delete: if isAdmin() && canAccessSite(existing().site);
+    }
+
+    match /coordinations_site/{id} {
+      allow get: if canReadSite(existing().site);
+      allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create, update: if canAccessSite(incoming().site);
+      allow delete: if isAdmin() && canAccessSite(existing().site);
+    }
+
+    match /communications_externes/{id} {
+      allow get: if canReadSite(existing().site);
+      allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create, update: if canAccessSite(incoming().site);
+      allow delete: if isAdmin() && canAccessSite(existing().site);
+    }
+
+    match /seuils_env/{id} {
+      allow get: if canReadSite(existing().site);
+      allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
       allow create, update: if canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }

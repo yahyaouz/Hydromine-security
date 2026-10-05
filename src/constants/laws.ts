@@ -1,4 +1,22 @@
-import { LegalReference } from '../types';
+import { LegalReference, LawCategory } from '../types';
+
+// Fréquence d'évaluation déterminée par l'organisme (ISO 45001 §9.1.2 a) — la norme ne fixe aucune durée ; à consigner dans la procédure
+export const PERIODE_REVUE_LEGALE_MOIS = 12;
+
+// Catégories légales régissant la santé et sécurité au travail (SST) pour ISO 45001 (§6.1.3 & §9.1.2)
+// Inclut Droit Minier (L1 Code minier, L2 RGM), Santé et Sécurité, Substances Explosives et Équipements.
+// L12 (Normes Internationales / OIT 176) n'est pas incluse car sa force juridique n'est pas vérifiée au Maroc.
+export const CATEGORIES_LOIS_SST: LawCategory[] = [
+  'Droit Minier',
+  'Santé et Sécurité',
+  'Substances Explosives',
+  'Équipements'
+];
+
+// Catégorie légale régissant l'environnement pour ISO 14001 (§6.1.3 & §9.1.2) — choix interne, la norme ne fixe pas de liste
+export const CATEGORIES_LOIS_ENV: LawCategory[] = [
+  'Environnement & Eau'
+];
 
 export const LAWS_DATA: LegalReference[] = [
   {
@@ -14,6 +32,7 @@ export const LAWS_DATA: LegalReference[] = [
       'Sanctions pénales immédiates en cas d\'absence de dispositifs de sécurité homologués'
     ],
     decisionSummary: 'L\'exploitant minier est légalement le premier et unique garant de la sécurité. Toute négligence sur les dispositifs d\'ancrage ou de purge engage une responsabilité de l\'état-major de la mine. Audit de conformité annuel exigé par le Ministère et la DRE.',
+    // NE PAS UTILISER pour le scoring (valeur de démonstration)
     isCompliant: true,
     isLawOfMonth: true
   },
@@ -30,6 +49,7 @@ export const LAWS_DATA: LegalReference[] = [
       'Signalétique réfléchissante de fond et circulations encadrées avec priorité aux engins lourds'
     ],
     decisionSummary: 'Le Règlement Général de Mines (RGM) est le socle de l\'activité opérationnelle de fond. Aucun opérateur ne doit travailler sous un toit non boulonné, purgé et validé après tirs par l\'adjoint technique.',
+    // NE PAS UTILISER pour le scoring (valeur de démonstration)
     isCompliant: true
   },
   {
@@ -45,6 +65,7 @@ export const LAWS_DATA: LegalReference[] = [
       'Implantation de piézomètres réguliers pour le contrôle des niveaux et de la qualité hydrogéologique'
     ],
     decisionSummary: 'La gestion piézométrique et de l\'exhaure est un pilier de la charte de durabilité Excellence. Une surveillance quotidienne du pH, des sulfates et métaux est requise pour préserver la nappe phréatique.',
+    // NE PAS UTILISER pour le scoring (valeur de démonstration)
     isCompliant: true
   },
   {
@@ -60,6 +81,7 @@ export const LAWS_DATA: LegalReference[] = [
       'Procédure d\'enquête publique formelle avec consultations et audiences locales avant travaux'
     ],
     decisionSummary: 'L\'EIE définit les seuils d\'acceptabilité environnementale d\'un carreau de mine ou fonderie. Elle fixe les quotas de dispersion maximale de particules fines et trace le plan de mitigation d\'incident.',
+    // NE PAS UTILISER pour le scoring (valeur de démonstration)
     isCompliant: true
   },
   {
@@ -75,6 +97,7 @@ export const LAWS_DATA: LegalReference[] = [
       'Tenue infalsifiable du registre papier et numérique d\'entrées/sorties avec numéro de lot unitaire'
     ],
     decisionSummary: 'Le non-respect du décret d\'explosifs ou toute divergence de registre expose le site à un arrêt immédiat d\'activité. Les tirs de mine sont planifiés minutieusement avec évacuation intégrée du fond.',
+    // NE PAS UTILISER pour le scoring (valeur de démonstration)
     isCompliant: true
   },
   {
@@ -90,6 +113,7 @@ export const LAWS_DATA: LegalReference[] = [
       'Priorité absolue de la protection collective de fond (canalisations d\'air, arrosage) sur la protection de l\'EPI'
     ],
     decisionSummary: 'L\'inspection du travail apprécie semestriellement les PV du CSH. Toute action de sécurité identifiée doit être budgétisée et déployée sous 3 mois avec reporting formel des indicateurs.',
+    // NE PAS UTILISER pour le scoring (valeur de démonstration)
     isCompliant: true
   },
   {
@@ -105,6 +129,7 @@ export const LAWS_DATA: LegalReference[] = [
       'Provisionnement d\'un fonds fiduciaire ou de caution bancaire dédié à la réhabilitation écologique finale'
     ],
     decisionSummary: 'La gestion durable des haldes de stériles et bassins de décantation de flottation des mines évite les ruptures catastrophiques ou l\'infiltration acide de pH basique.',
+    // NE PAS UTILISER pour le scoring (valeur de démonstration)
     isCompliant: true
   },
   {
@@ -120,6 +145,7 @@ export const LAWS_DATA: LegalReference[] = [
       'Dispositifs d\'arrêt d\'urgence ("coupe-circuit") et consignes d\'isolement électrique au pied de chaque machine'
     ],
     decisionSummary: 'Visibilité et propreté de l\'air sont les piliers contre l\'incidence de la silicose et les pannes thermiques de matériel. Des asperseurs d\'eau à haute pression doivent rabattre les poussières lors de l\'abattage.',
+    // NE PAS UTILISER pour le scoring (valeur de démonstration)
     isCompliant: true
   },
   {
@@ -135,6 +161,7 @@ export const LAWS_DATA: LegalReference[] = [
       'Contrôle magnétoscopique décennal de la structure métallique des treuils de puits et câbles d\'extraction'
     ],
     decisionSummary: 'Le carnet de maintenance VGP est examiné lors de chaque incident d\'engin. La réalisation des tests par des organismes agréés indépendants (ex: LPEE ou bureaux de contrôle) dédouane l\'exploitant.',
+    // NE PAS UTILISER pour le scoring (valeur de démonstration)
     isCompliant: true
   },
   {
@@ -150,6 +177,7 @@ export const LAWS_DATA: LegalReference[] = [
       'Prise en charge médicale renforcée et visites annuelles obligatoires pour dépister la silicose'
     ],
     decisionSummary: 'Le Statut du personnel minier consacre le rôle des Délégués de Sécurité de fond. Leurs observations consignées dans le registre réglementaire sont examinées par l\'Ingénieur des Mines de la Direction Régionale.',
+    // NE PAS UTILISER pour le scoring (valeur de démonstration)
     isCompliant: true
   },
   {
@@ -165,6 +193,7 @@ export const LAWS_DATA: LegalReference[] = [
       'Double ligne de télécommunication blindée résistante aux ondes de choc reliant le fond aux secours de surface'
     ],
     decisionSummary: 'Le Plan d\'Organisation des Secours (POS) pour le fond est audité régulièrement. Chaque intervenant doit connaître sur le bout des doigts les issues de secours fléchées vers les refuges repressurisés.',
+    // NE PAS UTILISER pour le scoring (valeur de démonstration)
     isCompliant: true
   },
   {
@@ -180,6 +209,7 @@ export const LAWS_DATA: LegalReference[] = [
       'Coopération scientifique et rapports réguliers transmis au Bureau International du Travail (BIT) sur les accidents'
     ],
     decisionSummary: 'La Convention n° 176 pose les fondements de la protection universelle des mineurs. Elle valide scientifiquement l\'intégration des facteurs humains et organisationnels dans l\'évaluation des risques d\'abattage.',
+    // NE PAS UTILISER pour le scoring (valeur de démonstration)
     isCompliant: true
   },
   {
@@ -195,6 +225,7 @@ export const LAWS_DATA: LegalReference[] = [
       'Sanctions administratives renforcées en cas de dépassement des seuils ou d\'absence d\'attestation de conformité'
     ],
     decisionSummary: 'La loi 49-17 modernise l\'ancienne loi 12-03. Elle oblige Excellence à réaliser des simulations sismiques et sonores pour chaque campagne de tirs afin de respecter l\'intégrité des villages avoisinants.',
+    // NE PAS UTILISER pour le scoring (valeur de démonstration)
     isCompliant: true
   },
   {
@@ -210,6 +241,7 @@ export const LAWS_DATA: LegalReference[] = [
       'Obligation d\'installer des zones tampons boisées et des barrières acoustiques autour des zones de stockage lourd'
     ],
     decisionSummary: 'Le Dahir historique de 1914 régit la conformité administrative des broyeurs, groupes électrogènes de secours et compresseurs d\'air de fond. Il garantit la ségrégation stricte des zones à risques.',
+    // NE PAS UTILISER pour le scoring (valeur de démonstration)
     isCompliant: true
   }
 ];

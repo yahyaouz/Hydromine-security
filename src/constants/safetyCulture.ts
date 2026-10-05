@@ -43,7 +43,7 @@ Ces chutes dramatiques proviennent principalement :
 Pour contrer cette fatalité, la règle d'or est stricte : AUCUNE CIRCULATION NI TRAVAIL SOUS TERRAIN FRAIS NON SOUTENU. Avant de débuter, réalisez un examen visuel complet du toit et des parements. Utilisez obligatoirement la pince à purger (bec type 2) d'une longueur adaptée pour vous tenir en retrait, toujours sous une zone déjà boulonnée ou grillagée sécurisée. Purgez impérativement de l'arrière (zone sûre) vers l'avant (zone vierge neutre). Réalisez un boulonnage de qualité supérieure et systématique.
 
 5. EN CAS D'EXPOSITION (ILA KAN L-KHATAR) & CONCLUSION
-Si un bruit d'éboulement ou de craquement rocheux retentit, ou si vous observez des cailloux fraîchement tombés au sol, EVACUEZ IMMÉDIATEMENT la zone. Barrez l'accès en installant la rubalise rouge "DANGER", alertez le chef de poste et l'équipe HSE. Ne retournez jamais sur le site sans une contre-expertise technique détaillée. Ne mettez jamais votre vie en jeu pour la productivité. La vie humaine prime sur les tonnes de minerai.`,
+Si un bruit d'éboulement ou de craquement rocheux retentit, ou si vous observez des cailloux fraîchement tombés au sol, EVACUEZ IMMÉDIATEMENT la zone. Barrez l'accès en installant la rubalise rouge "DANGER", alertez le chef de poste et l'équipe HSE. Ne retournez jamais sur le site sans une contre-expertise technique détaillée. Ne mettez jamais votre vie en jeu pour la productivité. La vie humaine prime sur la cadence d'avancement.`,
       speechDarija: `مدرسة السلامة EXCELLENCE - التطهير والتثبيت (البيرج والبولوناج)
 
 1. روح السلامة وتعريف (R-ROU7 D S-SEKURITÉ)
@@ -203,7 +203,7 @@ Si un raté de tir (trou non explosé) est détecté lors du marinage, ARRÊTEZ 
     quiz: [
       { question: 'Qui peut manipuler les explosifs ?', options: ['Tout mineur', 'Boutefeu habilité uniquement', 'Le mécanicien'], correctAnswer: 1 },
       { question: 'En cas de raté de tir, combien de temps d\'attente ?', options: ['5 min', '30 min minimum', '2 heures'], correctAnswer: 1 },
-      { question: 'Où stocke-t-on les détonateurs ?', options: ['Avec l\'explosif', 'Dans un coffret séparé et cadenassé', 'À la laverie'], correctAnswer: 1 },
+      { question: 'Où stocke-t-on les détonateurs ?', options: ['Avec l\'explosif', 'Dans un coffret séparé et cadenassé', 'Dans le vestiaire du personnel'], correctAnswer: 1 },
       { question: 'Signal sonore avant tir ...', options: ['Facultatif', 'Obligatoire (Sirène)', 'Seulement si bruit'], correctAnswer: 1 },
       { question: 'Les fumées de tir contiennent du...', options: ['Oxygène', 'CO et NO2 (Toxiques)', 'Vapeur d\'eau'], correctAnswer: 1 },
       { question: 'Peut-on utiliser son téléphone près des détonateurs ?', options: ['Oui', 'Pas à moins de 10m (ondes)', 'Si on capte bien'], correctAnswer: 1 },
@@ -320,7 +320,7 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       { question: 'L\'air vicié remonte par quel circuit ?', options: ['Puits d\'entrée', 'Cheminée de retour d\'air (CRA)', 'Galerie de transport'], correctAnswer: 1 },
       { question: 'Le CO est dangereux car il se fixe sur...', options: ['Les os', 'L\'hémoglobine du sang', 'La peau'], correctAnswer: 1 },
       { question: 'Une zone avec un ruban rouge signifie...', options: ['Fête', 'Entrée interdite (danger gaz/blocs)', 'Zone VIP'], correctAnswer: 1 },
-      { question: 'La ventilation dilue aussi...', options: ['Le minerai', 'La poussière de silice', 'L\'argent'], correctAnswer: 1 }
+      { question: 'La ventilation dilue aussi...', options: ['La roche abattue', 'La poussière de silice', 'L\'argent'], correctAnswer: 1 }
     ]
   },
   {
@@ -430,7 +430,7 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       { title: 'Irritations ORL', description: 'Inflammations chroniques.' }
     ],
     goldenRules: [
-      'Arrosage systématique des tas de minerai lors du chargement.',
+      'Arrosage systématique des tas de roche abattue lors du chargement.',
       'Utilisation systématique d\'eau lors des forations.',
       'Port de masque FFP3 conforme dans les zones empoussiérées.'
     ],
@@ -446,8 +446,8 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       { question: 'Le forage "humide" sert à...', options: ['Nettoyer la roche', 'Capter la poussière à la source', 'Faire joli'], correctAnswer: 1 },
       { question: 'Où se dépose la silice ?', options: ['Dans le foie', 'Dans les alvéoles pulmonaires', 'Dans l\'estomac'], correctAnswer: 1 },
       { question: 'Un masque FFP3 est-il réutilisable éternellement ?', options: ['Oui', 'Non, saturable et jetable', 'Si on le lave'], correctAnswer: 1 },
-      { question: 'La poussière réduit aussi...', options: ['La visibilité des engins', 'Le poids du minerai', 'La vitesse du son'], correctAnswer: 0 },
-      { question: 'La "brumisation" est utile...', options: ['En surface', 'Aux points de chute de minerai', 'Dans les bureaux'], correctAnswer: 1 },
+      { question: 'La poussière réduit aussi...', options: ['La visibilité des engins', 'Le poids des déblais', 'La vitesse du son'], correctAnswer: 0 },
+      { question: 'La "brumisation" est utile...', options: ['En surface', 'Aux points de chute des déblais', 'Dans les bureaux'], correctAnswer: 1 },
       { question: 'Le taux de silice dans l\'air est contrôlé par...', options: ['Le nez', 'Des prélèvements sur pompe individuelle', 'Le regard'], correctAnswer: 1 }
     ]
   },
@@ -896,7 +896,7 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       { question: 'Pour arrêter une inondation mineure, on utilise...', options: ['Éteignoir', 'Pompe de puisage', 'Un seau'], correctAnswer: 1 },
       { question: 'Le séparateur d\'hydrocarbures sert à...', options: ['Polluer', 'Retenir les huiles et graisses', 'Produire d\'essence'], correctAnswer: 1 },
       { question: 'L\'eau en mine est extraite par...', options: ['Le circuit d\'exhaure', 'Des camions', 'Respiration'], correctAnswer: 0 },
-      { question: 'Une rigole bouchée provoque...', options: ['Un air pur', 'Une dégradation des pistes de circulation', 'Plus de minerai'], correctAnswer: 1 }
+      { question: 'Une rigole bouchée provoque...', options: ['Un air pur', 'Une dégradation des pistes de circulation', 'Plus de déblais'], correctAnswer: 1 }
     ]
   },
   {
@@ -1322,14 +1322,14 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
   {
     id: 'ET20',
     category: 'Opérations',
-    title: 'Extraction, Tonnage & Sécurité du Chargement',
+    title: 'Avancement, Marinage & Sécurité du Chargement',
     introduction: 'La recherche de productivité ne doit jamais primer sur la préservation des vies. Une discipline stricte garantit la stabilité du front après tir et la sécurité lors du chargement mécanique par LHD ST2D/ST2G.',
     fullSensitisation: {
       risks: [
         'Éboulement mortel du front ou de la couronne lors du chargement par godet d’un front instable.',
         'Collision mortelle d’un chargeur de type LHD ST2D/ST2G manœuvrant sans visibilité avec un piéton.',
-        'Pression de tonnage incitant à sauter des étapes critiques de sécurité ou de purge.',
-        'Perte de liaison de communication radio fond/surface vitale pour réguler l’extraction.'
+        'Pression de cadence d\'avancement incitant à sauter des étapes critiques de sécurité ou de purge.',
+        'Perte de liaison de communication radio fond/surface vitale pour réguler le marinage.'
       ],
       prevention: [
         'Contrôle géotechnique continu de l’état du front et purge soignée après chaque tir.',
@@ -1342,10 +1342,10 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
         { label: 'Zone d\'exclusion LHD', value: 'Zéro déviation' },
         { label: 'Liaison radio poste', value: 'Testée conforme' }
       ],
-      speech: 'MOMENT DE SÉCURITÉ EXCELLENCE - EXTRACTION, TONNAGE & SÉCURITÉ DU CHARGEMENT\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez EXCELLENCE, le tonnage ne justifie jamais de prendre le moindre risque géotechnique. Le respect strict de l\'équilibre rendement vs sécurité à KOUDIA est la condition absolue pour que chaque mineur rentre sain et sauf.\n\n2. Les Risques (L-KHATAR) : Charger la roche sous un front non purgé expose à un effondrement immédiat et destructeur. Les chargeuses LHD ST2D et ST2G de plusieurs tonnes manœuvrent avec une visibilité limitée au fond, créant un risque de collision fatal pour les piétons.\n\n3. Prévention (L-WI7TAYA) : Exécutez une purge méticuleuse avant toute opération de chargement. Respectez scrupuleusement la distance de sécurité et la zone d\'exclusion autour des chargeuses LHD. Vérifiez la liaison radio avec la surface.\n\n4. Cas d\'exposition/Urgence (ILA KAN L-KHATAR) : Si le front d\'abattage à KOUDIA présente des signes d\'instabilité, des bruits suspects ou des chutes de pierres, stoppez immédiatement l\'extraction. Reculez la chargeuse LHD ST2D/ST2G en secteur sécurisé, balisez l\'accès et alertez d\'urgence l\'Expert HSE Senior.',
-      speechDarija: 'وقت السلامة EXCELLENCE - الاستخراج، الطوناج وسلامة الشحن\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ EXCELLENCE، وخاصة فـ كوديا، السلامة هي الأولى وفوق كل طوناج ولا إنتاج. الخدام الصحيح اللي كيرجع لدارو سالم هو الربح الحقيقي، والإنتاج بلا سلامة هي خطر كبيير.\n\n2. المخاطر (L-KHATAR): الشحن فـ لفرون بلا تصفية كيدير تساقط الأحجار والردم المميت. المانوفْر د الشارجوز (LHD ST2D/ST2G) ماكينة تقيلة وتتحرك فالضلام والضيق، وهادشي كيعني خطر الدهس والسحق لأي واحد كاين فالمنطقة.\n\n3. الوقاية (L-WI7TAYA): صفي السقف الكورون والحيط مزيان د لفرون قبل ما تبدا الشحن بسارية التصفية القانونية. حترم المسافة والمنطقة الممنوعة دور الشارجوز وممنوع لراجلين يقربوا لـمنطقة عمل الشارجوز ST2D/ST2G. تأكد باللي الراديو والاتصال مابين السطح والقاع خدّام.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا بنليك تساقط الأحجار أو تشققات فـ السقف د لفرون فـ كوديا، حبس الشحن فوراً، رجع الماكينة LHD ST2D/ST2G للور، دير باريير وسد الغاليري، وعلم "Expert HSE Senior" وشاف دو بوست فريالتايم.'
+      speech: 'MOMENT DE SÉCURITÉ EXCELLENCE - AVANCEMENT, MARINAGE & SÉCURITÉ DU CHARGEMENT\n\n1. Esprit de sécurité (R-ROU7 D S-SEKURITÉ) : Chez EXCELLENCE, la cadence d\'avancement ne justifie jamais de prendre le moindre risque géotechnique. Le respect strict de l\'équilibre rendement vs sécurité à KOUDIA est la condition absolue pour que chaque mineur rentre sain et sauf.\n\n2. Les Risques (L-KHATAR) : Charger la roche sous un front non purgé expose à un effondrement immédiat et destructeur. Les chargeuses LHD ST2D et ST2G de plusieurs tonnes manœuvrent avec une visibilité limitée au fond, créant un risque de collision fatal pour les piétons.\n\n3. Prévention (L-WI7TAYA) : Exécutez une purge méticuleuse avant toute opération de chargement. Respectez scrupuleusement la distance de sécurité et la zone d\'exclusion autour des chargeuses LHD. Vérifiez la liaison radio avec la surface.\n\n4. Cas d\'exposition/Urgence (ILA KAN L-KHATAR) : Si le front d\'abattage à KOUDIA présente des signes d\'instabilité, des bruits suspects ou des chutes de pierres, stoppez immédiatement le marinage et l\'avancement. Reculez la chargeuse LHD ST2D/ST2G en secteur sécurisé, balisez l\'accès et alertez d\'urgence l\'Expert HSE Senior.',
+      speechDarija: 'وقت السلامة EXCELLENCE - تقدم الأشغال، الماريناج وسلامة الشحن\n\n1. روح السلامة (R-ROU7 D S-SEKURITÉ): فـ EXCELLENCE، وخاصة فـ كوديا، السلامة هي الأولى وفوق كل سرعة فـ التقدم أو الشحن. الخدام الصحيح اللي كيرجع لدارو سالم هو الربح الحقيقي، والإنتاج بلا سلامة هي خطر كبيير.\n\n2. المخاطر (L-KHATAR): الشحن فـ لفرون بلا تصفية كيدير تساقط الأحجار والردم المميت. المانوفْر د الشارجوز (LHD ST2D/ST2G) ماكينة تقيلة وتتحرك فالضلام والضيق، وهادشي كيعني خطر الدهس والسحق لأي واحد كاين فالمنطقة.\n\n3. الوقاية (L-WI7TAYA): صفي السقف الكورون والحيط مزيان د لفرون قبل ما تبدا الشحن بسارية التصفية القانونية. حترم المسافة والمنطقة الممنوعة دور الشارجوز وممنوع لراجلين يقربوا لـمنطقة عمل الشارجوز ST2D/ST2G. تأكد باللي الراديو والاتصال مابين السطح والقاع خدّام.\n\n4. حالة التعرض/الطوارئ (ILA KAN L-KHATAR): إلا بنليك تساقط الأحجار أو تشققات فـ السقف د لفرون فـ كوديا، حبس الشحن فوراً، رجع الماكينة LHD ST2D/ST2G للور، دير باريير وسد الغاليري، وعلم "Expert HSE Senior" وشاف دو بوست فريالتايم.'
     },
-    summary: 'Le tonnage ne doit jamais faire oublier les risques géotechniques. Purgez le front après tir, respectez la zone d\'exclusion des chargeuses ST2D/ST2G et maintenez le lien radio.',
+    summary: 'La cadence d\'avancement ne doit jamais faire oublier les risques géotechniques. Purgez le front après tir, respectez la zone d\'exclusion des chargeuses ST2D/ST2G et maintenez le lien radio.',
     technology: [
       'Chargeuses-navettes souterraines certifiées LHD ST2D & ST2G.',
       'Sondes sonar de détection de piétons intégrées aux engins.',
@@ -1353,7 +1353,7 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
     ],
     laws: [
       'Règlement général de la sécurité dans les exploitations minières.',
-      'Charte d\'exploitation et d\'arbitrage tonnage-sécurité Excellence.'
+      'Charte d\'exploitation et d\'arbitrage avancement-sécurité Excellence.'
     ],
     criticalRisks: [
       { title: 'Éboulement du front après tir', description: 'Chute massive de plaques géologiques sur le godet ou la cabine de l\'engin.' },
@@ -1366,15 +1366,15 @@ Dès que vous ressentez une lourdeur de l'air, des maux de tête suspectés ou u
       'Lien radio obligatoire constant et validé entre l\'opérateur au fond de Koudia et le poste de surface.'
     ],
     didYouKnow: 'Le front d’abattage est la zone la plus mouvante de la mine. Le respect des protocoles de stabilité du front et l\'interdiction des forations à sec ont permis de diviser par dix les incidents géotechniques majeurs.',
-    motsCles: ['Chargement LHD', 'Maintien du front', 'Sûreté d\'extraction', 'Stabilité des dalles', 'Tonnage sécurisé'],
-    conclusion: 'Au front de taille, le respect méthodique des procédures de purge et de chargement garantit une extraction rentable et sûre.',
+    motsCles: ['Chargement LHD', 'Maintien du front', 'Sûreté du marinage', 'Stabilité des dalles', 'Avancement sécurisé'],
+    conclusion: 'Au front de taille, le respect méthodique des procédures de purge et de chargement garantit un avancement et un marinage sûrs.',
     legalBaseIds: ['L2', 'L7'],
     quiz: [
-      { question: 'Quel arbitrage doit toujours être appliqué par les superviseurs d\'Excellence face au tonnage ?', options: ['La priorité absolue à la sécurité géotechnique sur le rendement d\'extraction', 'Augmenter le rendement même si le front n\'est pas tout à fait stable', 'Ignorer les règles de purge en fin de poste pour atteindre le quota'], correctAnswer: 0 },
-      { question: 'Quelles chargeuses LHD souterraines sont recommandées et utilisées pour l\'extraction dans ces chantiers ?', options: ['Les chargeuses certifiées LHD ST2D et ST2G', 'Des dumpers de TP ordinaires de surface', 'Des chariots légers non FOPS'], correctAnswer: 0 },
-      { question: 'Pourquoi la purge après tir est-elle considérée comme une action critique au front ?', options: ['Parce qu\'elle élimine les blocs suspendus instables risquant de s\'effondrer lors du chargement', 'Parce qu\'elle nettoie les pneus de la chargeuse', 'Parce qu\'elle augmente la teneur en métal du minerai'], correctAnswer: 0 },
-      { question: 'Quelle est la règle absolue de communication imposée par Excellence pour l\'extraction ?', options: ['Un lien de communication et d\'alerte radio permanent et testé entre le fond et la surface', 'Laisser la surface deviner l\'état du chantier', 'Utiliser uniquement les signaux de sifflets de secours'], correctAnswer: 0 },
-      { question: 'Sur quel site minier la sécurité du tonnage et du front d\'abattage est-elle érigée en priorité absolue ici ?', options: ['Le site minier de KOUDIA', 'Le site de Bou-Azzer uniquement', 'Aucun site particulier'], correctAnswer: 0 }
+      { question: 'Quel arbitrage doit toujours être appliqué par les superviseurs d\'Excellence face à la cadence d\'avancement ?', options: ['La priorité absolue à la sécurité géotechnique sur le rythme d\'avancement', 'Augmenter le rendement même si le front n\'est pas tout à fait stable', 'Ignorer les règles de purge en fin de poste pour atteindre le quota'], correctAnswer: 0 },
+      { question: 'Quelles chargeuses LHD souterraines sont recommandées et utilisées pour le marinage dans ces chantiers ?', options: ['Les chargeuses certifiées LHD ST2D et ST2G', 'Des dumpers de TP ordinaires de surface', 'Des chariots légers non FOPS'], correctAnswer: 0 },
+      { question: 'Pourquoi la purge après tir est-elle considérée comme une action critique au front ?', options: ['Parce qu\'elle élimine les blocs suspendus instables risquant de s\'effondrer lors du chargement', 'Parce qu\'elle nettoie les pneus de la chargeuse', 'Parce qu\'elle augmente la vitesse de marinage des déblais'], correctAnswer: 0 },
+      { question: 'Quelle est la règle absolue de communication imposée par Excellence pour les opérations au fond ?', options: ['Un lien de communication et d\'alerte radio permanent et testé entre le fond et la surface', 'Laisser la surface deviner l\'état du chantier', 'Utiliser uniquement les signaux de sifflets de secours'], correctAnswer: 0 },
+      { question: 'Sur quel site minier la sécurité de l\'avancement et du front d\'abattage est-elle érigée en priorité absolue ici ?', options: ['Le site minier de KOUDIA', 'Le site de Bou-Azzer uniquement', 'Aucun site particulier'], correctAnswer: 0 }
     ],
     sites: ['KOUDIA', 'SMI', 'OUMEJRANE', 'OUANSIMI', 'BOU-AZZER'],
     duree: 10

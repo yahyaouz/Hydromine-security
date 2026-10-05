@@ -14,7 +14,7 @@ import {
 import { motion, AnimatePresence } from "motion/react";
 import {
   Site, AuditSection, Sensibilisation, Evenement, Avertissement, StatsHeures, Travailleur, Audit,
-  PlanAction, UserProfile, Anomaly, EmergencyAlert, Take5, VehicleCheck, EnvMonitoring, LockedMonth,
+  PlanAction, TypeMesurePrevention, UserProfile, Anomaly, EmergencyAlert, Take5, VehicleCheck, EnvMonitoring, LockedMonth,
   LegalReference, LawCategory, SafetyFlash, SafetyToolTemplate, EnrichedSafetyTheme, SafetyQuizQuestion,
   Witness, RisqueRegistre, ObjectifCible, NiveauProbabilite, NiveauGravite, VLEP, SiteConfig,
   ChecklistItemConfig, AuditPointage, PointageExplanation, PlannedDay, DialogueEditLog, HierarchyCategory,
@@ -49,6 +49,15 @@ import { Pagination } from "./CommonUI";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
+
+export const NIVEAUX_HIERARCHIE: { value: TypeMesurePrevention; label: string; desc: string }[] = [
+  { value: "ELIMINATION", label: "1. Élimination du danger (§8.1.2 a)", desc: "Supprimer physiquement le danger" },
+  { value: "SUBSTITUTION", label: "2. Substitution (§8.1.2 b)", desc: "Remplacer par un équipement ou procédé moins dangereux" },
+  { value: "INGENIERIE_COLLECTIVE", label: "3. Protection collective & ingénierie (§8.1.2 c)", desc: "Contrôles techniques, purge, soutènement, grillage, ventilation" },
+  { value: "ORGANISATIONNELLE", label: "4. Contrôles administratifs & formation (§8.1.2 d)", desc: "Consignes, procédures de travail, formation" },
+  { value: "EPI", label: "5. Équipements de protection individuelle (§8.1.2 e)", desc: "EPI appropriés et conformes" }
+];
+
 const THEMES = [
   "Gestion des parois et purge (Puits/Galeries)",
   "Risques Gaz : CO, NO2 et méthane au fond",
@@ -91,8 +100,17 @@ export function CAPAModule() {
   const [newResp, setNewResp] = useState("");
   const [newDelai, setNewDelai] = useState("");
   const [newSite, setNewSite] = useState<Site>((user?.site && user.site !== "TOUS" ? user.site : "SMI") as Site);
+  const [newTypeMesure, setNewTypeMesure] = useState<TypeMesurePrevention | "">("");
+  const [newJustificationHierarchie, setNewJustificationHierarchie] = useState("");
 
-  // 2. Proof of Closure State
+  // 2. Hierarchy 8.1.2 Definition State
+  const [showHierarchieModal, setShowHierarchieModal] = useState(false);
+  const [hierarchieActionId, setHierarchieActionId] = useState<string | null>(null);
+  const [selectedTypeMesure, setSelectedTypeMesure] = useState<TypeMesurePrevention | "">("");
+  const [selectedJustification, setSelectedJustification] = useState("");
+  const [hierarchieError, setHierarchieError] = useState("");
+
+  // 3. Proof of Closure State
   const [showClosureModal, setShowClosureModal] = useState(false);
   const [closingActionId, setClosingActionId] = useState<string | null>(null);
   const [closureComment, setClosureComment] = useState("");
@@ -181,6 +199,14 @@ export function CAPAModule() {
       setNotification({ show: true, message: "L'échéance de délai est obligatoire.", type: "error" });
       return;
     }
+    if ((newTypeMesure === "ORGANISATIONNELLE" || newTypeMesure === "EPI") && (!newJustificationHierarchie.trim() || newJustificationHierarchie.trim().length < 15)) {
+      setNotification({
+        show: true,
+        message: "Pour les contrôles administratifs ou les EPI, veuillez justifier pourquoi une mesure de niveau supérieur n'est pas réalisable (au moins 15 caractères selon ISO 45001 §8.1.2).",
+        type: "error"
+      });
+      return;
+    }
 
     const newAction: PlanAction = {
       id: crypto.randomUUID(),
@@ -191,6 +217,8 @@ export function CAPAModule() {
       originId: crypto.randomUUID(),
       originType: "MANUEL",
       site: newSite,
+      typeMesure: newTypeMesure ? newTypeMesure : undefined,
+      justificationHierarchie: (newTypeMesure === "ORGANISATIONNELLE" || newTypeMesure === "EPI") ? newJustificationHierarchie.trim() : undefined,
       commentaireCloture: "",
       cloturePar: "",
       clotureDate: "",
@@ -201,10 +229,50 @@ export function CAPAModule() {
     setNewDesc("");
     setNewResp("");
     setNewDelai("");
+    setNewTypeMesure("");
+    setNewJustificationHierarchie("");
     setShowCreateModal(false);
     setNotification({
       show: true,
       message: "Action corrective (CAPA) manuelle créée avec succès dans le registre centralisé !",
+      type: "success"
+    });
+    refresh();
+  };
+
+  // 1b. Hierarchy Level Modal Handlers for existing CAPA
+  const handleOpenHierarchieModal = (action: PlanAction) => {
+    setHierarchieActionId(action.id);
+    setSelectedTypeMesure(action.typeMesure || "");
+    setSelectedJustification(action.justificationHierarchie || "");
+    setHierarchieError("");
+    setShowHierarchieModal(true);
+  };
+
+  const handleSaveHierarchie = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!hierarchieActionId) return;
+    if (!selectedTypeMesure) {
+      setHierarchieError("Veuillez sélectionner un niveau dans la hiérarchie des mesures.");
+      return;
+    }
+    if ((selectedTypeMesure === "ORGANISATIONNELLE" || selectedTypeMesure === "EPI") && (!selectedJustification.trim() || selectedJustification.trim().length < 15)) {
+      setHierarchieError("Pourquoi une mesure de niveau supérieur n'est-elle pas réalisable ? (au moins 15 caractères requis selon ISO 45001 §8.1.2).");
+      return;
+    }
+
+    await db.updatePlanAction(hierarchieActionId, {
+      typeMesure: selectedTypeMesure,
+      justificationHierarchie: (selectedTypeMesure === "ORGANISATIONNELLE" || selectedTypeMesure === "EPI") ? selectedJustification.trim() : undefined
+    });
+
+    setShowHierarchieModal(false);
+    setHierarchieActionId(null);
+    setSelectedTypeMesure("");
+    setSelectedJustification("");
+    setNotification({
+      show: true,
+      message: "Niveau hiérarchique ISO 45001 §8.1.2 enregistré avec succès !",
       type: "success"
     });
     refresh();
@@ -706,6 +774,37 @@ export function CAPAModule() {
                   </div>
                 )}
 
+                {/* Niveau hiérarchique ISO 45001 §8.1.2 */}
+                {a.typeMesure ? (
+                  <div className="flex items-center gap-2 flex-wrap py-2 border-t border-slate-50">
+                    <span className="text-[9px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200 flex items-center gap-1">
+                      <Layers className="w-3 h-3 text-indigo-500" />
+                      §8.1.2 : {
+                        a.typeMesure === 'ELIMINATION' ? '1. Élimination' :
+                        a.typeMesure === 'SUBSTITUTION' ? '2. Substitution' :
+                        a.typeMesure === 'INGENIERIE_COLLECTIVE' ? '3. Ingénierie / Collectif' :
+                        a.typeMesure === 'ORGANISATIONNELLE' ? '4. Organisationnel' : '5. EPI'
+                      }
+                    </span>
+                    {a.justificationHierarchie && (
+                      <span className="text-[10px] text-slate-600 italic max-w-md truncate" title={a.justificationHierarchie}>
+                        Justif : "{a.justificationHierarchie}"
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <div className="py-2 border-t border-slate-50">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenHierarchieModal(a)}
+                      className="text-[9px] font-black px-3 py-1 rounded-xl uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-colors flex items-center gap-1.5"
+                    >
+                      <Layers className="w-3.5 h-3.5 text-amber-600" />
+                      Définir le niveau 8.1.2
+                    </button>
+                  </div>
+                )}
+
                 {/* Détails complémentaires */}
                 <div className="flex items-center justify-between pt-4 border-t border-gray-50 flex-wrap gap-3">
                   <div className="flex gap-6">
@@ -926,6 +1025,40 @@ export function CAPAModule() {
                 </div>
               </div>
 
+              {/* Niveau dans la hiérarchie des mesures (ISO 45001 §8.1.2) - Optionnel */}
+              <div className="space-y-2 bg-indigo-50/40 border border-indigo-100 p-3.5 rounded-2xl">
+                <label className="block text-[8px] font-black text-indigo-800 uppercase ml-1 flex items-center gap-1.5">
+                  <Layers className="w-3.5 h-3.5 text-indigo-600" />
+                  Niveau dans la hiérarchie des mesures (ISO 45001 §8.1.2) — Optionnel
+                </label>
+                <select
+                  value={newTypeMesure}
+                  onChange={(e) => setNewTypeMesure(e.target.value as TypeMesurePrevention | "")}
+                  className="w-full bg-white border border-indigo-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800 focus:ring-1 focus:ring-indigo-500"
+                >
+                  <option value="">— non renseigné —</option>
+                  {NIVEAUX_HIERARCHIE.map((n) => (
+                    <option key={n.value} value={n.value}>{n.label}</option>
+                  ))}
+                </select>
+
+                {(newTypeMesure === "ORGANISATIONNELLE" || newTypeMesure === "EPI") && (
+                  <div className="pt-1 space-y-1">
+                    <label className="block text-[8px] font-black text-amber-800 uppercase ml-1">
+                      Pourquoi une mesure de niveau supérieur n'est-elle pas réalisable ? * (≥ 15 caractères)
+                    </label>
+                    <textarea
+                      required
+                      rows={2}
+                      value={newJustificationHierarchie}
+                      onChange={(e) => setNewJustificationHierarchie(e.target.value)}
+                      placeholder="Justifiez pourquoi l'élimination, substitution ou protection collective ne sont pas techniquement réalisables..."
+                      className="w-full bg-white border border-amber-300 rounded-xl p-2.5 text-xs font-semibold text-slate-900 focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+                )}
+              </div>
+
               <div className="flex items-center justify-end gap-2.5 pt-3">
                 <button
                   type="button"
@@ -939,6 +1072,107 @@ export function CAPAModule() {
                   className="px-5 py-3 rounded-xl bg-slate-900 text-white text-xs font-black hover:bg-slate-800 hover:shadow-lg transition-all uppercase tracking-wider"
                 >
                   Ajouter au Registre 🛠️
+                </button>
+              </div>
+            </form>
+          </motion.div>
+        </div>
+      )}
+
+      {/* Modal 3: Set Hierarchy Level 8.1.2 on Existing CAPA */}
+      {showHierarchieModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <motion.div
+            initial={{ scale: 0.95, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="bg-white rounded-[2.5rem] border border-slate-100 max-w-lg w-full overflow-hidden shadow-2xl p-6 space-y-6"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 bg-indigo-50 text-indigo-600 rounded-xl">
+                  <Layers className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-slate-850 uppercase tracking-tight">
+                    Niveau Hiérarchique des Mesures
+                  </h3>
+                  <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">
+                    Exigence ISO 45001 §8.1.2
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowHierarchieModal(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <XCircle className="w-6 h-6" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveHierarchie} className="space-y-4">
+              <div className="space-y-1">
+                <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
+                  Niveau dans la hiérarchie des mesures (ISO 45001 §8.1.2) *
+                </label>
+                <select
+                  required
+                  value={selectedTypeMesure}
+                  onChange={(e) => {
+                    setSelectedTypeMesure(e.target.value as TypeMesurePrevention | "");
+                    if (hierarchieError) setHierarchieError("");
+                  }}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 focus:ring-1 focus:ring-indigo-500"
+                >
+                  <option value="">— Sélectionner un niveau —</option>
+                  {NIVEAUX_HIERARCHIE.map((n) => (
+                    <option key={n.value} value={n.value}>{n.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              {(selectedTypeMesure === "ORGANISATIONNELLE" || selectedTypeMesure === "EPI") && (
+                <div className="space-y-1 bg-amber-50/50 border border-amber-200 p-3.5 rounded-2xl">
+                  <div className="flex items-center justify-between ml-1">
+                    <label className="block text-[8px] font-black text-amber-900 uppercase">
+                      Pourquoi une mesure de niveau supérieur n'est-elle pas réalisable ? *
+                    </label>
+                    <span className={`text-[8px] font-bold ${selectedJustification.trim().length >= 15 ? "text-emerald-600" : "text-slate-400"}`}>
+                      {selectedJustification.trim().length}/15 car. min.
+                    </span>
+                  </div>
+                  <textarea
+                    required
+                    rows={3}
+                    placeholder="Justifiez l'impossibilité technique ou opérationnelle d'éliminer, substituer ou protéger collectivement avant d'appliquer ce niveau..."
+                    className="w-full bg-white border border-amber-300 rounded-xl p-3 text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-amber-500"
+                    value={selectedJustification}
+                    onChange={(e) => {
+                      setSelectedJustification(e.target.value);
+                      if (hierarchieError) setHierarchieError("");
+                    }}
+                  />
+                </div>
+              )}
+
+              {hierarchieError && (
+                <p className="text-[9px] font-extrabold text-rose-650 ml-1 uppercase">
+                  ❌ {hierarchieError}
+                </p>
+              )}
+
+              <div className="flex items-center justify-end gap-2.5 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowHierarchieModal(false)}
+                  className="px-5 py-3 rounded-xl border border-slate-200 text-xs font-black text-slate-500 hover:bg-slate-50 uppercase tracking-wider"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-3 rounded-xl bg-indigo-600 text-white text-xs font-black hover:bg-indigo-500 hover:shadow-lg transition-all uppercase tracking-wider"
+                >
+                  Enregistrer le Niveau 8.1.2 🛡️
                 </button>
               </div>
             </form>

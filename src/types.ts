@@ -5,11 +5,25 @@ export interface MessageOfficiel {
   titre: string;
   contenu: string;
   importance: 'INFO' | 'URGENT' | 'CRITIQUE';
+  norme?: 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE';
   auteur: string; // name
   auteurUid: string;
   destinataires: 'TOUS' | Site | string; // Can be a site name or a specific user's email/UID
   dateEnvoi: string; // ISO date string
   lu: string[]; // list of user uids who read it
+}
+
+export interface CommunicationExterne {
+  id: string;
+  site: Site;
+  date: string;
+  norme: 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE';
+  destinataire: 'DONNEUR_ORDRE' | 'AUTORITE' | 'AUTRE';
+  objet: string;
+  resume: string;
+  decisionConsignee: boolean; // « décision de communiquer ou non, consignée »
+  synced?: boolean;
+  createdAt?: string;
 }
 
 export interface MessageReponse {
@@ -58,6 +72,21 @@ export interface UserProfile {
   avatar?: string;
 }
 
+export interface LoiEvaluation {
+  id: string;
+  lawId: string;
+  site: Site;
+  applicable: 'OUI' | 'NON' | 'A_DETERMINER';
+  dateDetermination?: string;
+  statutConformite: 'CONFORME' | 'NON_CONFORME' | 'NON_EVALUE';
+  dateEvaluation?: string;
+  preuve?: string;
+  planActionId?: string;
+  evaluePar?: string;
+  synced?: boolean;
+}
+
+// Hiérarchie des mesures ISO 45001:2018 §8.1.2 : ELIMINATION = 8.1.2 a) ; SUBSTITUTION = b) ; INGENIERIE_COLLECTIVE = c) contrôles techniques et réorganisation du travail ; ORGANISATIONNELLE = d) contrôles administratifs y compris formation ; EPI = e).
 export type TypeMesurePrevention = 
   | 'ELIMINATION'
   | 'SUBSTITUTION'
@@ -68,7 +97,6 @@ export type TypeMesurePrevention =
 export type EtapeCycleDeVie = 
   | 'AMONT_FOURNISSEURS'
   | 'EXTRACTION_FOND_JOUR'
-  | 'TRAITEMENT_MINERAI'
   | 'TRANSPORT_EXPEDITION'
   | 'FERMETURE_REHABILITATION';
 
@@ -114,6 +142,7 @@ export interface PlanAction {
   originType: 'INCIDENT' | 'AVERTISSEMENT' | 'AUDIT' | 'ANOMALIE' | 'MANUEL' | 'VGP' | 'FOURNISSEUR';
   site: Site;
   typeMesure?: TypeMesurePrevention;
+  justificationHierarchie?: string;
   commentaireCloture?: string;
   cloturePar?: string;
   clotureDate?: string;
@@ -236,6 +265,8 @@ export interface Evenement {
   ishikawaMateriel?: string;
   ishikawaMilieu?: string;
   ishikawaMethode?: string;
+  travailleursConsultes?: string; // Travailleurs ayant participé à l'analyse (Clause 10.2 b)
+  risqueReevalueId?: string;      // Risque réévalué suite à l'événement (Clause 10.2 c)
   synced: boolean;
   history?: EvenementLog[];
   createdAt?: string;
@@ -258,6 +289,10 @@ export interface Sensibilisation {
     prevention: string; // 3. Prévention
     urgence: string; // 4. Cas d'exposition/Urgence
   };
+  objet?: 'COMPETENCE' | 'SENSIBILISATION_SST' | 'URGENCE' | 'SENSIBILISATION_ENV';
+  sujets73?: ('POLITIQUE_OBJECTIFS' | 'CONTRIBUTION' | 'CONSEQUENCES_NC' | 'INCIDENTS_ENQUETES' | 'DANGERS_RISQUES' | 'DROIT_RETRAIT')[];
+  sujetsEnv?: ('POLITIQUE_ENV' | 'ASPECTS_IMPACTS' | 'CONTRIBUTION_SME' | 'CONSEQUENCES_NC')[];
+  efficaciteEvaluee?: boolean;
 }
 
 export interface DialogueSecurite {
@@ -347,6 +382,35 @@ export interface HierarchyCategory {
   name: string;
   parentId: string | null;
   site: Site;
+}
+
+export interface ExerciceUrgence {
+  id: string;
+  site: Site;
+  date: string;
+  type: 'SUR_TABLE' | 'SIMULATION' | 'EVACUATION' | 'URGENCE_REELLE';
+  scenario: string;
+  participants: number;
+  observations: string;
+  planRevise: boolean;
+  partiesExternesInformees: boolean;
+  planActionId?: string;
+  typeUrgence?: UrgenceType;
+  createdAt: string;
+  synced?: boolean;
+}
+
+export interface CoordinationSite {
+  id: string;
+  site: Site;
+  date: string;
+  partie: 'DONNEUR_ORDRE' | 'AUTRE_ENTREPRISE';
+  objet: 'PLAN_PREVENTION' | 'REUNION_COORDINATION' | 'PLAN_URGENCE_SITE' | 'PERMIS_INTERVENTION' | 'AUTRE';
+  interlocuteur: string;
+  observations: string;
+  planActionId?: string;
+  createdAt: string;
+  synced?: boolean;
 }
 
 export interface Take5 {
@@ -652,6 +716,7 @@ export interface DocumentIso {
   fichierNom: string | null; // Nom original du fichier uploadé
   description: string;
   obligatoire: boolean;      // true = exigé par la norme ISO
+  exigeParNorme?: boolean;   // true = exigé formellement par un article de la norme, false = preuve recommandée
   synced: boolean;
 }
 
@@ -674,9 +739,24 @@ export interface RevueDirection {
   resultatsAudits: string;
   satisfactionPartiesInteressees: string;
   adequationRessources: string;
+  // Entrées spécifiques ISO 45001 §9.3 c, d.1, d.3, d.5, d.6 & ISO 14001 §9.3
+  atteintePolitiqueObjectifs?: string;
+  tendancesEvenementsNC?: string;
+  resultatsConformiteLegale?: string;
+  consultationParticipation?: string;
+  risquesOpportunites?: string;
+  evolutionObligationsPartiesInteressees?: string; // Entrée ISO 14001 §9.3 b 2
+  evolutionAspectsSignificatifs?: string;          // Entrée ISO 14001 §9.3 b 3
   decisions: DecisionRevueDirection[];
   opportunitesAmelioration: string;
   besoinsChangementSMQSE: string;
+  // Sorties spécifiques ISO 45001 §9.3 a, d, f, g & ISO 14001 §9.3
+  conclusionAdequationEfficacite?: string;
+  besoinsRessources?: string;
+  actionsObjectifsNonAtteints?: string;           // Sortie ISO 14001 §9.3 c
+  integrationProcessus?: string;
+  implicationsStrategiques?: string;
+  dateCommunicationSorties?: string;
   responsable: string;
   statut: 'PLANIFIEE' | 'REALISEE' | 'CLOTUREE';
   fichierCompteRenduUrl: string | null;
@@ -716,6 +796,7 @@ export interface RisqueRegistre {
     reference: string;
   };
   natureRisqueOpportunite?: 'RISQUE' | 'OPPORTUNITE';
+  travailleursConsultes?: string; // Travailleurs consultés sur l'évaluation (Clause 5.4 e 2)
   createdAt: string;
   synced?: boolean;
 }
@@ -735,6 +816,8 @@ export interface ObjectifCible {
   planActionIds: string[];
   responsable: string;
   statut: 'EN_COURS' | 'ATTEINT' | 'NON_ATTEINT' | 'ABANDONNE';
+  ressourcesNecessaires?: string;
+  dateCommunication?: string;
   createdAt: string;
   dateDerniereMaj?: string;
   synced?: boolean;
@@ -752,10 +835,12 @@ export interface ChangementSME {
   ressourcesNecessaires: string;
   responsabilitesRealloques: string;
   risquesOpportunitesLies?: string;
+  communicationChangement?: string;
   dateEvaluation: string;
   dateMiseEnOeuvre: string;
   statut: 'PLANIFIE' | 'EN_COURS' | 'MIS_EN_OEUVRE' | 'ANNULE';
   efficaciteVerifiee: boolean;
+  revueResultats?: string;
   planActionId?: string;
   responsable: string;
   createdAt: string;
@@ -807,6 +892,19 @@ export interface PermisTravail {
   responsable: string;
   createdAt: string;
   synced?: boolean;
+}
+
+export interface CommunicationExterne {
+  id: string;
+  site: Site;
+  date: string;
+  norme: 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE';
+  destinataire: 'DONNEUR_ORDRE' | 'AUTORITE' | 'AUTRE';
+  objet: string;
+  resume: string;
+  decisionConsignee: boolean;
+  synced?: boolean;
+  createdAt?: string;
 }
 
 

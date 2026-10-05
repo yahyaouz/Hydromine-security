@@ -350,6 +350,22 @@
         "responsable": { "type": "string" }
       },
       "required": ["id", "site", "typePermis", "chantier", "descriptionTravaux", "demandeur", "autorisePar", "dateEmission", "dateExpiration", "statut", "responsable"]
+    },
+    "CommunicationExterne": {
+      "title": "CommunicationExterne",
+      "description": "ISO 14001:2026 Clause 7.4 External Communications and Documented Decisions",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "site": { "type": "string" },
+        "date": { "type": "string" },
+        "norme": { "type": "string", "enum": ["SECURITE", "ENVIRONNEMENT", "QUALITE", "MULTIPLE"] },
+        "destinataire": { "type": "string", "enum": ["DONNEUR_ORDRE", "AUTORITE", "AUTRE"] },
+        "objet": { "type": "string" },
+        "resume": { "type": "string" },
+        "decisionConsignee": { "type": "boolean" }
+      },
+      "required": ["id", "site", "date", "norme", "destinataire", "objet", "resume", "decisionConsignee"]
     }
   },
   "firestore": {
@@ -379,6 +395,8 @@
     "/satisfaction_clients/{id}": { "schema": "SatisfactionClient", "description": "ISO Clause 9.1.2 Customer Satisfaction" },
     "/equipements_etalonnage/{id}": { "schema": "EquipementEtalonnage", "description": "ISO Clause 7.1.5 Calibration" },
     "/fournisseurs/{id}": { "schema": "Fournisseur", "description": "ISO 9001 Clause 8.4 External Providers" },
-    "/permis_travail/{id}": { "schema": "PermisTravail", "description": "ISO 45001 Clause 8.1 Work Permits" }
+    "/permis_travail/{id}": { "schema": "PermisTravail", "description": "ISO 45001 Clause 8.1 Work Permits" },
+    "/communications_externes/{id}": { "schema": "CommunicationExterne", "description": "ISO 14001 Clause 7.4 External Communications" },
+    "/seuils_env/{id}": { "schema": "SeuilEnv", "description": "ISO 14001 Environmental Thresholds" }
   }
 }

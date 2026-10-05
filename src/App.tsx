@@ -320,7 +320,7 @@ const ZONES = [
   "Galerie Sud",
   "Niveau 300",
   "Niveau 450",
-  "Laverie",
+  "Chantier d'Avancement",
   "Atelier Fond",
   "Zone Dynamitage",
   "Puits Principal",

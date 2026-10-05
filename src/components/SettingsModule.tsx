@@ -18,7 +18,7 @@ import {
   LegalReference, LawCategory, SafetyFlash, SafetyToolTemplate, EnrichedSafetyTheme, SafetyQuizQuestion,
   Witness, RisqueRegistre, ObjectifCible, NiveauProbabilite, NiveauGravite, VLEP, SiteConfig,
   ChecklistItemConfig, AuditPointage, PointageExplanation, PlannedDay, DialogueEditLog, HierarchyCategory,
-  MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, HseWeeklyReport,
+  MessageOfficiel, MessageReponse, CommunicationExterne, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, HseWeeklyReport,
   IsoObligation, ObligationFrequence, ObligationStatut, ObligationEcheance, DocumentIso, DocCategorie,
   DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog
 } from "../types";
@@ -172,9 +172,65 @@ export function SettingsModule({
   const [msgTitre, setMsgTitre] = useState("");
   const [msgContenu, setMsgContenu] = useState("");
   const [msgImportance, setMsgImportance] = useState<"INFO" | "URGENT" | "CRITIQUE">("INFO");
+  const [msgNorme, setMsgNorme] = useState<'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE'>('SECURITE');
   const [msgDestinataires, setMsgDestinataires] = useState<"TOUS" | Site>("TOUS");
   const [isSendingMsg, setIsSendingMsg] = useState(false);
   const [composerBanner, setComposerBanner] = useState("");
+
+  // Communications Externes (ISO 14001 §7.4)
+  const [commSubTab, setCommSubTab] = useState<'INTERNE' | 'EXTERNE'>('INTERNE');
+  const [commSite, setCommSite] = useState<Site>('SMI');
+  const [commDate, setCommDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [commNorme, setCommNorme] = useState<'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE'>('ENVIRONNEMENT');
+  const [commDestinataire, setCommDestinataire] = useState<'DONNEUR_ORDRE' | 'AUTORITE' | 'AUTRE'>('DONNEUR_ORDRE');
+  const [commObjet, setCommObjet] = useState('');
+  const [commResume, setCommResume] = useState('');
+  const [commDecisionConsignee, setCommDecisionConsignee] = useState(true);
+  const [isSavingComm, setIsSavingComm] = useState(false);
+  const [commList, setCommList] = useState<CommunicationExterne[]>(() => db.getCommunicationsExternes());
+
+  const handleSaveCommExterne = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!commObjet.trim() || !commResume.trim()) {
+      alert("L'objet et le résumé sont obligatoires.");
+      return;
+    }
+    setIsSavingComm(true);
+    try {
+      const item: CommunicationExterne = {
+        id: crypto.randomUUID(),
+        site: commSite,
+        date: commDate,
+        norme: commNorme,
+        destinataire: commDestinataire,
+        objet: commObjet.trim(),
+        resume: commResume.trim(),
+        decisionConsignee: commDecisionConsignee,
+        synced: false,
+        createdAt: new Date().toISOString()
+      };
+      await db.addCommunicationExterne(item);
+      setCommList(db.getCommunicationsExternes());
+      setCommObjet('');
+      setCommResume('');
+      setCommDecisionConsignee(true);
+      alert("Communication externe consignée avec succès (ISO 14001 §7.4) !");
+    } catch (err: any) {
+      alert("Erreur lors de l'enregistrement: " + err.message);
+    } finally {
+      setIsSavingComm(false);
+    }
+  };
+
+  const handleDeleteCommExterne = async (id: string) => {
+    if (!window.confirm("Supprimer cet enregistrement de communication externe ?")) return;
+    try {
+      await db.deleteCommunicationExterne(id);
+      setCommList(db.getCommunicationsExternes());
+    } catch (err: any) {
+      alert("Erreur lors de la suppression: " + err.message);
+    }
+  };
 
   const [activeTracksMsgId, setActiveTracksMsgId] = useState<string | null>(null);
   const [activeRepliesMsgId, setActiveRepliesMsgId] = useState<string | null>(null);
@@ -221,6 +277,7 @@ export function SettingsModule({
         titre: sanitizedTitre.slice(0, 100),
         contenu: sanitizedContenu.slice(0, 1000),
         importance: msgImportance,
+        norme: msgNorme,
         auteur: user.name || "Administrateur HSE",
         auteurUid: user.id || "admin",
         destinataires: msgDestinataires,
@@ -1651,7 +1708,209 @@ export function SettingsModule({
       {/* Tab 5: Messagerie Officielle (Fully functional Composer or Inbox based on roles) */}
       {activeTab === "MESSAGERIE" && (
         <div className="space-y-6">
-          {user && ((user.role as any) === 'SUPER_ADMIN' || user.role === 'ADMIN_HSE' || (user as any).actualRole === 'SUPER_ADMIN' || (user as any).actualRole === 'ADMIN') ? (
+          {/* Sous-navigation: Messages internes vs Communications externes (§7.4) */}
+          <div className="flex gap-2 p-1.5 bg-slate-100/80 rounded-2xl w-fit">
+            <button
+              type="button"
+              onClick={() => setCommSubTab('INTERNE')}
+              className={`px-4 py-2 text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer ${
+                commSubTab === 'INTERNE'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              Messages Officiels (Interne §7.4.2)
+            </button>
+            <button
+              type="button"
+              onClick={() => setCommSubTab('EXTERNE')}
+              className={`px-4 py-2 text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer ${
+                commSubTab === 'EXTERNE'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              Communications Externes (§7.4.3)
+            </button>
+          </div>
+
+          {commSubTab === 'EXTERNE' ? (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start text-left">
+              {/* Formulaire Communication Externe */}
+              <div className="lg:col-span-5 bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+                <div className="flex items-center gap-3 pb-3 border-b border-dashed border-slate-150">
+                  <div className="p-2.5 bg-emerald-50 rounded-xl text-emerald-600">
+                    <Megaphone className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-black uppercase text-slate-800 tracking-wider">COMMUNICATION EXTERNE</h3>
+                    <p className="text-[9px] font-bold text-emerald-600 uppercase">ISO 14001 §7.4.3 & Décision Consignée</p>
+                  </div>
+                </div>
+
+                <form onSubmit={handleSaveCommExterne} className="space-y-4">
+                  {/* Site */}
+                  <div className="space-y-1">
+                    <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400">Site Exploitation</span>
+                    <select
+                      value={commSite}
+                      onChange={(e) => setCommSite(e.target.value as any)}
+                      className="w-full text-xs font-bold px-3 py-2.5 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:border-hydro"
+                    >
+                      {['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'].map(s => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Date */}
+                  <div className="space-y-1">
+                    <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400">Date</span>
+                    <input
+                      type="date"
+                      value={commDate}
+                      onChange={(e) => setCommDate(e.target.value)}
+                      className="w-full text-xs font-bold px-3 py-2 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:border-hydro"
+                    />
+                  </div>
+
+                  {/* Norme */}
+                  <div className="space-y-1">
+                    <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400">Périmètre / Norme ISO</span>
+                    <select
+                      value={commNorme}
+                      onChange={(e) => setCommNorme(e.target.value as any)}
+                      className="w-full text-xs font-bold px-3 py-2 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:border-hydro"
+                    >
+                      <option value="ENVIRONNEMENT">Environnement (ISO 14001)</option>
+                      <option value="SECURITE">SST (ISO 45001)</option>
+                      <option value="QUALITE">Qualité (ISO 9001)</option>
+                      <option value="MULTIPLE">Intégré QSE / Multi-normes</option>
+                    </select>
+                  </div>
+
+                  {/* Destinataire */}
+                  <div className="space-y-1">
+                    <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400">Destinataire Externe</span>
+                    <select
+                      value={commDestinataire}
+                      onChange={(e) => setCommDestinataire(e.target.value as any)}
+                      className="w-full text-xs font-bold px-3 py-2 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:border-hydro"
+                    >
+                      <option value="DONNEUR_ORDRE">Donneur d'ordre / Client minier</option>
+                      <option value="AUTORITE">Autorité de tutelle / Administration</option>
+                      <option value="AUTRE">Autre partie intéressée externe</option>
+                    </select>
+                  </div>
+
+                  {/* Objet */}
+                  <div className="space-y-1">
+                    <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400">Objet de la communication</span>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Ex: Suivi trimestriel de gestion des eaux d'exhaure"
+                      value={commObjet}
+                      onChange={(e) => setCommObjet(e.target.value)}
+                      className="w-full text-xs font-bold px-3 py-2 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:border-hydro"
+                    />
+                  </div>
+
+                  {/* Résumé */}
+                  <div className="space-y-1">
+                    <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400">Résumé & Contenu</span>
+                    <textarea
+                      required
+                      rows={3}
+                      placeholder="Détails de la communication ou justification de la décision..."
+                      value={commResume}
+                      onChange={(e) => setCommResume(e.target.value)}
+                      className="w-full text-xs font-medium px-3 py-2 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:border-hydro"
+                    />
+                  </div>
+
+                  {/* Décision Consignée */}
+                  <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl">
+                    <label className="flex items-start gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={commDecisionConsignee}
+                        onChange={(e) => setCommDecisionConsignee(e.target.checked)}
+                        className="mt-0.5 w-4 h-4 rounded text-emerald-600 focus:ring-0"
+                      />
+                      <span className="text-xs font-bold text-emerald-950">
+                        Décision formelle de communiquer (ou non) consignée dans le SME (ISO 14001 §7.4.3)
+                      </span>
+                    </label>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isSavingComm}
+                    className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-md"
+                  >
+                    {isSavingComm ? "Enregistrement..." : "Consigner la communication externe"}
+                  </button>
+                </form>
+              </div>
+
+              {/* Registre Communications Externes col-span-7 */}
+              <div className="lg:col-span-7 bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-dashed border-slate-150">
+                  <div>
+                    <h3 className="text-xs font-black uppercase text-slate-800 tracking-wider">REGISTRE DES COMMUNICATIONS EXTERNES</h3>
+                    <p className="text-[9px] font-bold text-slate-400 uppercase">Traçabilité ISO 14001 §7.4</p>
+                  </div>
+                  <span className="px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-[9px] font-mono font-black">
+                    {commList.length} ENREGISTREMENT(S)
+                  </span>
+                </div>
+
+                {commList.length === 0 ? (
+                  <div className="text-center py-20 border border-dashed border-slate-150 rounded-[2rem] bg-slate-50/50">
+                    <p className="text-xs text-slate-500 font-bold uppercase">Aucune communication externe enregistrée</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3 max-h-[550px] overflow-y-auto pr-1">
+                    {commList.map((comm) => (
+                      <div key={comm.id} className="p-4 rounded-2xl border border-slate-100 bg-slate-50/30 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="px-2 py-0.5 bg-slate-900 text-white rounded text-[8px] font-black uppercase font-mono">
+                              {comm.site}
+                            </span>
+                            <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 border border-emerald-200 rounded text-[8px] font-black uppercase font-mono">
+                              {comm.norme}
+                            </span>
+                            <span className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded text-[8px] font-black uppercase font-mono">
+                              {comm.destinataire}
+                            </span>
+                            {comm.decisionConsignee && (
+                              <span className="px-2 py-0.5 bg-emerald-600 text-white rounded text-[8px] font-black uppercase">
+                                ✓ Décision Consignée
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[9px] font-mono text-slate-400 font-bold">{comm.date}</span>
+                        </div>
+                        <h4 className="text-xs font-bold text-slate-900 uppercase">{comm.objet}</h4>
+                        <p className="text-xs text-slate-600 whitespace-pre-wrap">{comm.resume}</p>
+                        <div className="flex justify-end pt-1">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCommExterne(comm.id)}
+                            className="text-[9px] text-red-600 hover:text-red-800 font-bold uppercase cursor-pointer"
+                          >
+                            Supprimer
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : user && ((user.role as any) === 'SUPER_ADMIN' || user.role === 'ADMIN_HSE' || (user as any).actualRole === 'SUPER_ADMIN' || (user as any).actualRole === 'ADMIN') ? (
             // ADMIN SENDER VIEW
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start text-left">
               {/* Compose Form col-span-5 */}
@@ -1737,6 +1996,21 @@ export function SettingsModule({
                         </button>
                       ))}
                     </div>
+                  </div>
+
+                  {/* Norme / Périmètre ISO */}
+                  <div className="space-y-1">
+                    <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400">Périmètre / Norme ISO (§7.4)</span>
+                    <select
+                      value={msgNorme}
+                      onChange={(e) => setMsgNorme(e.target.value as any)}
+                      className="w-full text-xs font-bold px-3 py-2 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:border-hydro"
+                    >
+                      <option value="SECURITE">SST (ISO 45001)</option>
+                      <option value="ENVIRONNEMENT">Environnement (ISO 14001)</option>
+                      <option value="QUALITE">Qualité (ISO 9001)</option>
+                      <option value="MULTIPLE">Intégré QSE / Multi-normes</option>
+                    </select>
                   </div>
 
                   {/* Contenu */}

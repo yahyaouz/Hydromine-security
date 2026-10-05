@@ -48,6 +48,20 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
   const [formRessources, setFormRessources] = useState('');
   const [formOpportunites, setFormOpportunites] = useState('');
   const [formBesoinsChangement, setFormBesoinsChangement] = useState('');
+  // Nouveaux champs ISO 45001 §9.3 & ISO 14001 §9.3
+  const [formAtteintePolitiqueObjectifs, setFormAtteintePolitiqueObjectifs] = useState('');
+  const [formTendancesEvenementsNC, setFormTendancesEvenementsNC] = useState('');
+  const [formResultatsConformiteLegale, setFormResultatsConformiteLegale] = useState('');
+  const [formConsultationParticipation, setFormConsultationParticipation] = useState('');
+  const [formRisquesOpportunites, setFormRisquesOpportunites] = useState('');
+  const [formEvolutionObligations, setFormEvolutionObligations] = useState('');
+  const [formEvolutionAspects, setFormEvolutionAspects] = useState('');
+  const [formConclusionAdequationEfficacite, setFormConclusionAdequationEfficacite] = useState('');
+  const [formBesoinsRessources, setFormBesoinsRessources] = useState('');
+  const [formActionsObjectifsNonAtteints, setFormActionsObjectifsNonAtteints] = useState('');
+  const [formIntegrationProcessus, setFormIntegrationProcessus] = useState('');
+  const [formImplicationsStrategiques, setFormImplicationsStrategiques] = useState('');
+  const [formDateCommunicationSorties, setFormDateCommunicationSorties] = useState('');
   const [formDecisions, setFormDecisions] = useState<DecisionRevueDirection[]>([]);
   const [formFileUrl, setFormFileUrl] = useState<string | null>(null);
   const [formFileName, setFormFileName] = useState<string | null>(null);
@@ -77,6 +91,19 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
     setFormRessources('');
     setFormOpportunites('');
     setFormBesoinsChangement('');
+    setFormAtteintePolitiqueObjectifs('');
+    setFormTendancesEvenementsNC('');
+    setFormResultatsConformiteLegale('');
+    setFormConsultationParticipation('');
+    setFormRisquesOpportunites('');
+    setFormEvolutionObligations('');
+    setFormEvolutionAspects('');
+    setFormConclusionAdequationEfficacite('');
+    setFormBesoinsRessources('');
+    setFormActionsObjectifsNonAtteints('');
+    setFormIntegrationProcessus('');
+    setFormImplicationsStrategiques('');
+    setFormDateCommunicationSorties('');
     setFormDecisions([]);
     setFormFileUrl(null);
     setFormFileName(null);
@@ -105,6 +132,19 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
     setFormRessources(r.adequationRessources || '');
     setFormOpportunites(r.opportunitesAmelioration || '');
     setFormBesoinsChangement(r.besoinsChangementSMQSE || '');
+    setFormAtteintePolitiqueObjectifs(r.atteintePolitiqueObjectifs || '');
+    setFormTendancesEvenementsNC(r.tendancesEvenementsNC || '');
+    setFormResultatsConformiteLegale(r.resultatsConformiteLegale || '');
+    setFormConsultationParticipation(r.consultationParticipation || '');
+    setFormRisquesOpportunites(r.risquesOpportunites || '');
+    setFormEvolutionObligations(r.evolutionObligationsPartiesInteressees || '');
+    setFormEvolutionAspects(r.evolutionAspectsSignificatifs || '');
+    setFormConclusionAdequationEfficacite(r.conclusionAdequationEfficacite || '');
+    setFormBesoinsRessources(r.besoinsRessources || '');
+    setFormActionsObjectifsNonAtteints(r.actionsObjectifsNonAtteints || '');
+    setFormIntegrationProcessus(r.integrationProcessus || '');
+    setFormImplicationsStrategiques(r.implicationsStrategiques || '');
+    setFormDateCommunicationSorties(r.dateCommunicationSorties || '');
     setFormDecisions(r.decisions || []);
     setFormFileUrl(r.fichierCompteRenduUrl || null);
     setFormFileName(r.fichierCompteRenduNom || null);
@@ -183,6 +223,19 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
       decisions: formDecisions,
       opportunitesAmelioration: formOpportunites,
       besoinsChangementSMQSE: formBesoinsChangement,
+      atteintePolitiqueObjectifs: formAtteintePolitiqueObjectifs,
+      tendancesEvenementsNC: formTendancesEvenementsNC,
+      resultatsConformiteLegale: formResultatsConformiteLegale,
+      consultationParticipation: formConsultationParticipation,
+      risquesOpportunites: formRisquesOpportunites,
+      evolutionObligationsPartiesInteressees: formEvolutionObligations,
+      evolutionAspectsSignificatifs: formEvolutionAspects,
+      conclusionAdequationEfficacite: formConclusionAdequationEfficacite,
+      besoinsRessources: formBesoinsRessources,
+      actionsObjectifsNonAtteints: formActionsObjectifsNonAtteints,
+      integrationProcessus: formIntegrationProcessus,
+      implicationsStrategiques: formImplicationsStrategiques,
+      dateCommunicationSorties: formDateCommunicationSorties,
       responsable: formResponsable,
       statut: formStatut,
       fichierCompteRenduUrl: formFileUrl,
@@ -373,38 +426,128 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {r.suiviActionsRevuePrecedente && (
                         <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
-                          <strong className="text-[#D4AF37] block font-semibold mb-1">Suivi des actions précédentes :</strong>
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Suivi des actions précédentes (9.3 a) :</strong>
                           <p className="text-slate-300 whitespace-pre-wrap">{r.suiviActionsRevuePrecedente}</p>
                         </div>
                       )}
                       {r.changementsContexteInterneExterne && (
                         <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
-                          <strong className="text-[#D4AF37] block font-semibold mb-1">Changements de contexte :</strong>
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Changements de contexte (9.3 b) :</strong>
                           <p className="text-slate-300 whitespace-pre-wrap">{r.changementsContexteInterneExterne}</p>
+                        </div>
+                      )}
+                      {r.atteintePolitiqueObjectifs && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Réalisation politique & objectifs (9.3 c) :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.atteintePolitiqueObjectifs}</p>
+                        </div>
+                      )}
+                      {r.tendancesEvenementsNC && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Événements indésirables, NC & CAPA (9.3 d.1) :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.tendancesEvenementsNC}</p>
                         </div>
                       )}
                       {r.performanceIndicateurs && (
                         <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
-                          <strong className="text-[#D4AF37] block font-semibold mb-1">Performance & KPIs :</strong>
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Surveillance & Indicateurs (9.3 d.2) :</strong>
                           <p className="text-slate-300 whitespace-pre-wrap">{r.performanceIndicateurs}</p>
+                        </div>
+                      )}
+                      {r.resultatsConformiteLegale && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Conformité légale SST (9.3 d.3) :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.resultatsConformiteLegale}</p>
                         </div>
                       )}
                       {r.resultatsAudits && (
                         <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
-                          <strong className="text-[#D4AF37] block font-semibold mb-1">Résultats des audits :</strong>
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Résultats d'audits (9.3 d.4) :</strong>
                           <p className="text-slate-300 whitespace-pre-wrap">{r.resultatsAudits}</p>
+                        </div>
+                      )}
+                      {r.consultationParticipation && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Consultation & participation des travailleurs (9.3 d.5) :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.consultationParticipation}</p>
+                        </div>
+                      )}
+                      {r.risquesOpportunites && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Risques et opportunités SST (9.3 d.6) :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.risquesOpportunites}</p>
+                        </div>
+                      )}
+                      {r.evolutionObligationsPartiesInteressees && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Obligations & parties intéressées (14001 §9.3 b 2) :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.evolutionObligationsPartiesInteressees}</p>
+                        </div>
+                      )}
+                      {r.evolutionAspectsSignificatifs && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Aspects environnementaux significatifs (14001 §9.3 b 3) :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.evolutionAspectsSignificatifs}</p>
+                        </div>
+                      )}
+                      {r.adequationRessources && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Adéquation des ressources (9.3 e) :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.adequationRessources}</p>
+                        </div>
+                      )}
+                      {r.satisfactionPartiesInteressees && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Communication avec les parties intéressées (9.3 f) :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.satisfactionPartiesInteressees}</p>
+                        </div>
+                      )}
+                      {r.conclusionAdequationEfficacite && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Pertinence, adéquation & efficacité (9.3 Sorties a) :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.conclusionAdequationEfficacite}</p>
+                        </div>
+                      )}
+                      {r.actionsObjectifsNonAtteints && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Actions objectifs non atteints (14001 §9.3 Sorties c) :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.actionsObjectifsNonAtteints}</p>
                         </div>
                       )}
                       {r.opportunitesAmelioration && (
                         <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
-                          <strong className="text-[#D4AF37] block font-semibold mb-1">Opportunités d'amélioration :</strong>
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Opportunités d'amélioration continue (9.3 g / Sorties b) :</strong>
                           <p className="text-slate-300 whitespace-pre-wrap">{r.opportunitesAmelioration}</p>
                         </div>
                       )}
                       {r.besoinsChangementSMQSE && (
                         <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
-                          <strong className="text-[#D4AF37] block font-semibold mb-1">Besoins de changement du SMQSE :</strong>
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Changements du système (9.3 Sorties c) :</strong>
                           <p className="text-slate-300 whitespace-pre-wrap">{r.besoinsChangementSMQSE}</p>
+                        </div>
+                      )}
+                      {r.besoinsRessources && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Ressources nécessaires (9.3 Sorties d) :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.besoinsRessources}</p>
+                        </div>
+                      )}
+                      {r.integrationProcessus && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Intégration aux autres processus (9.3 Sorties f) :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.integrationProcessus}</p>
+                        </div>
+                      )}
+                      {r.implicationsStrategiques && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Répercussions stratégiques (9.3 Sorties g) :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.implicationsStrategiques}</p>
+                        </div>
+                      )}
+                      {r.dateCommunicationSorties && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-emerald-500/30">
+                          <strong className="text-emerald-400 block font-semibold mb-1">Communication aux travailleurs (9.3 in fine) :</strong>
+                          <p className="text-slate-200">Diffusé et communiqué le : <strong>{r.dateCommunicationSorties}</strong></p>
                         </div>
                       )}
                     </div>
@@ -479,8 +622,8 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
             <div className="flex border-b border-slate-800 bg-slate-950/30 px-6 gap-2 overflow-x-auto text-xs font-bold uppercase tracking-wider">
               {[
                 { id: 'GENERAL', label: '1. Général' },
-                { id: 'ENTREES', label: '2. Entrées ISO' },
-                { id: 'DECISIONS', label: '3. Décisions' },
+                { id: 'ENTREES', label: '2. Entrées (§9.3 a-g)' },
+                { id: 'DECISIONS', label: '3. Sorties & Décisions' },
                 { id: 'PIECES', label: '4. Pièce Jointe PDF' },
               ].map(tab => (
                 <button
@@ -584,7 +727,7 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
               {activeFormTab === 'ENTREES' && (
                 <div className="space-y-4 text-xs">
                   <div>
-                    <label className="block text-slate-400 font-semibold mb-1">1. Suivi des actions de la revue précédente</label>
+                    <label className="block text-slate-400 font-semibold mb-1">1. État des actions des revues précédentes (9.3 a)</label>
                     <textarea
                       rows={2}
                       value={formSuiviActions}
@@ -595,7 +738,7 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
                   </div>
 
                   <div>
-                    <label className="block text-slate-400 font-semibold mb-1">2. Changements dans les enjeux internes & externes (Contexte)</label>
+                    <label className="block text-slate-400 font-semibold mb-1">2. Modifications des enjeux externes & internes / Contexte (9.3 b)</label>
                     <textarea
                       rows={2}
                       value={formChangementsContexte}
@@ -606,71 +749,228 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
                   </div>
 
                   <div>
-                    <label className="block text-slate-400 font-semibold mb-1">3. Performance & Indicateurs HSE/Qualité</label>
+                    <label className="block text-slate-400 font-semibold mb-1">2b. Évolution des besoins/attentes des parties intéressées et obligations de conformité (ISO 14001 §9.3 b 2)</label>
+                    <textarea
+                      rows={2}
+                      value={formEvolutionObligations}
+                      onChange={(e) => setFormEvolutionObligations(e.target.value)}
+                      placeholder="Besoins des parties intéressées (riverains, autorités, clients miniers) et nouvelles obligations de conformité environnementales..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">2c. Évolution des aspects environnementaux significatifs (ISO 14001 §9.3 b 3)</label>
+                    <textarea
+                      rows={2}
+                      value={formEvolutionAspects}
+                      onChange={(e) => setFormEvolutionAspects(e.target.value)}
+                      placeholder="Modifications apportées aux activités de forage/marinage, consommations, rejets, déchets déblais..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">3. Niveau de réalisation de la politique et des objectifs SST (9.3 c)</label>
+                    <textarea
+                      rows={2}
+                      value={formAtteintePolitiqueObjectifs}
+                      onChange={(e) => setFormAtteintePolitiqueObjectifs(e.target.value)}
+                      placeholder="Degré d'atteinte des cibles quantifiées et de la politique SST..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">4. Événements indésirables, non-conformités, actions correctives et amélioration continue (9.3 d.1)</label>
+                    <textarea
+                      rows={2}
+                      value={formTendancesEvenementsNC}
+                      onChange={(e) => setFormTendancesEvenementsNC(e.target.value)}
+                      placeholder="Analyse des accidents de fond/surface, incidents, presqu'accidents, actions correctives..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">5. Résultats de surveillance et de mesure / Indicateurs (9.3 d.2)</label>
                     <textarea
                       rows={2}
                       value={formPerfKpi}
                       onChange={(e) => setFormPerfKpi(e.target.value)}
-                      placeholder="Statistiques TF1, TG, incidents, objectifs atteints..."
+                      placeholder="Statistiques TF1, TG, mesures de ventilation, VLEP poussières/gaz..."
                       className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-slate-400 font-semibold mb-1">4. Résultats des audits internes & externes</label>
+                    <label className="block text-slate-400 font-semibold mb-1">6. Résultats de l'évaluation de conformité légale (9.3 d.3)</label>
+                    <textarea
+                      rows={2}
+                      value={formResultatsConformiteLegale}
+                      onChange={(e) => setFormResultatsConformiteLegale(e.target.value)}
+                      placeholder="Conclusions des évaluations réglementaires (Code minier, RGM, normes applicables)..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">7. Résultats d'audit (9.3 d.4)</label>
                     <textarea
                       rows={2}
                       value={formAudits}
                       onChange={(e) => setFormAudits(e.target.value)}
-                      placeholder="Synthèse des constats, écarts et opportunités d'audits..."
+                      placeholder="Synthèse des constats, écarts et opportunités d'audits internes et externes..."
                       className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-slate-400 font-semibold mb-1">5. Consultation parties intéressées & adéquation ressources</label>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <textarea
-                        rows={2}
-                        value={formSatisfaction}
-                        onChange={(e) => setFormSatisfaction(e.target.value)}
-                        placeholder="Retours clients, communautés, autorités..."
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
-                      />
-                      <textarea
-                        rows={2}
-                        value={formRessources}
-                        onChange={(e) => setFormRessources(e.target.value)}
-                        placeholder="Adéquation budget, personnel, matériel..."
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
-                      />
-                    </div>
+                    <label className="block text-slate-400 font-semibold mb-1">8. Consultation et participation des travailleurs (9.3 d.5)</label>
+                    <textarea
+                      rows={2}
+                      value={formConsultationParticipation}
+                      onChange={(e) => setFormConsultationParticipation(e.target.value)}
+                      placeholder="Retours des comités CSSCT, délégués mineurs, dialogues sécurité, droit de retrait..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">9. Risques et opportunités (9.3 d.6)</label>
+                    <textarea
+                      rows={2}
+                      value={formRisquesOpportunites}
+                      onChange={(e) => setFormRisquesOpportunites(e.target.value)}
+                      placeholder="Évolution des risques de fond (purge, soutènement, tirs, ventilation) et opportunités SST..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">10. Adéquation des ressources (9.3 e)</label>
+                    <textarea
+                      rows={2}
+                      value={formRessources}
+                      onChange={(e) => setFormRessources(e.target.value)}
+                      placeholder="Adéquation budget, effectifs qualifiés, matériel de fond, équipements..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">11. Communication avec les parties intéressées (9.3 f)</label>
+                    <textarea
+                      rows={2}
+                      value={formSatisfaction}
+                      onChange={(e) => setFormSatisfaction(e.target.value)}
+                      placeholder="Retours des donneurs d'ordre miniers, inspection des mines, autorités..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">12. Opportunités d'amélioration continue (9.3 g)</label>
+                    <textarea
+                      rows={2}
+                      value={formOpportunites}
+                      onChange={(e) => setFormOpportunites(e.target.value)}
+                      placeholder="Pistes de progrès et initiatives d'amélioration continue SST..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
                   </div>
                 </div>
               )}
 
-              {/* TAB 3: DECISIONS */}
+              {/* TAB 3: DECISIONS & SORTIES */}
               {activeFormTab === 'DECISIONS' && (
                 <div className="space-y-4 text-xs">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-slate-400 font-semibold mb-1">Opportunités d'amélioration identifiées</label>
+                      <label className="block text-slate-400 font-semibold mb-1">Décisions sur la pertinence, l'adéquation et l'efficacité (9.3 Sorties a)</label>
                       <textarea
                         rows={2}
-                        value={formOpportunites}
-                        onChange={(e) => setFormOpportunites(e.target.value)}
-                        placeholder="Axes d'amélioration retenus..."
+                        value={formConclusionAdequationEfficacite}
+                        onChange={(e) => setFormConclusionAdequationEfficacite(e.target.value)}
+                        placeholder="Conclusion formelle de la direction sur l'efficacité du SM-SST (« Aucun » si sans objet)..."
                         className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
                       />
                     </div>
                     <div>
-                      <label className="block text-slate-400 font-semibold mb-1">Besoins de changement du SMQSE</label>
+                      <label className="block text-slate-400 font-semibold mb-1">Opportunités d'amélioration (9.3 Sorties b)</label>
+                      <textarea
+                        rows={2}
+                        value={formOpportunites}
+                        onChange={(e) => setFormOpportunites(e.target.value)}
+                        placeholder="Axes d'amélioration retenus (« Aucun » si sans objet)..."
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-slate-400 font-semibold mb-1">Changements du système (9.3 Sorties c)</label>
                       <textarea
                         rows={2}
                         value={formBesoinsChangement}
                         onChange={(e) => setFormBesoinsChangement(e.target.value)}
-                        placeholder="Modifications de la politique, objectifs, ressources..."
+                        placeholder="Modifications de la gouvernance, procédures, organisation (« Aucun » si sans objet)..."
                         className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-slate-400 font-semibold mb-1">Ressources nécessaires (9.3 Sorties d)</label>
+                      <textarea
+                        rows={2}
+                        value={formBesoinsRessources}
+                        onChange={(e) => setFormBesoinsRessources(e.target.value)}
+                        placeholder="Dotations budgétaires, investissements techniques (« Aucun » si sans objet)..."
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-slate-400 font-semibold mb-1">Actions si objectifs non atteints (ISO 14001 §9.3 Sorties c)</label>
+                      <textarea
+                        rows={2}
+                        value={formActionsObjectifsNonAtteints}
+                        onChange={(e) => setFormActionsObjectifsNonAtteints(e.target.value)}
+                        placeholder="Actions correctives ou de rattrapage si les cibles environnementales ne sont pas atteintes (« Aucun » si sans objet)..."
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-slate-400 font-semibold mb-1">Opportunités d'intégration aux autres processus (9.3 Sorties f)</label>
+                      <textarea
+                        rows={2}
+                        value={formIntegrationProcessus}
+                        onChange={(e) => setFormIntegrationProcessus(e.target.value)}
+                        placeholder="Synergies avec processus exploitation, maintenance, achats (« Aucun » si sans objet)..."
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-slate-400 font-semibold mb-1">Répercussions sur l'orientation stratégique (9.3 Sorties g)</label>
+                      <textarea
+                        rows={2}
+                        value={formImplicationsStrategiques}
+                        onChange={(e) => setFormImplicationsStrategiques(e.target.value)}
+                        placeholder="Impacts sur orientations moyen terme, contrats d'exploitation (« Aucun » si sans objet)..."
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="p-4 bg-slate-950 rounded-2xl border border-slate-800 space-y-2">
+                    <label className="block text-[#D4AF37] font-semibold text-xs uppercase tracking-wider">
+                      Communication des sorties pertinentes aux travailleurs (ISO 45001 §9.3 in fine)
+                    </label>
+                    <p className="text-[11px] text-slate-400">
+                      Renseignez la date de communication / restitution des conclusions de la revue aux travailleurs et représentants :
+                    </p>
+                    <div className="max-w-xs">
+                      <input
+                        type="date"
+                        value={formDateCommunicationSorties}
+                        onChange={(e) => setFormDateCommunicationSorties(e.target.value)}
+                        className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-[#D4AF37]"
                       />
                     </div>
                   </div>

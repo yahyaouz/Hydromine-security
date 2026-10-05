@@ -101,7 +101,7 @@ export function DashboardView() {
     consommationGasoil: 12500,
     poussieres: 0.12,
     dechetsProduits: 85,
-    conforme: true,
+    conforme: false, // Faux par défaut, la conformité doit être validée explicitement selon les seuils
     aspectEnvironnementalLie: "",
   });
 
@@ -451,7 +451,7 @@ export function DashboardView() {
                     Saisie Relevé Environnemental
                   </h3>
                   <p className="text-[10px] text-gray-500 font-bold uppercase">
-                    ISO 14001:2015 Clause 9.1 — Surveillance & Traçabilité AES
+                    ISO 14001:2026 Clause 9.1 — Surveillance & Traçabilité AES
                   </p>
                 </div>
               </div>
@@ -532,14 +532,27 @@ export function DashboardView() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black text-gray-500 uppercase">Poussières TSP (mg/m³)</label>
+                  <label className="text-[10px] font-black text-gray-500 uppercase flex items-center justify-between">
+                    <span>Poussières TSP (mg/m³)</span>
+                    <span className="text-[9px] text-gray-400 font-semibold">Seuil VLEP ≤ 5 mg/m³</span>
+                  </label>
                   <input
                     type="number"
                     step="0.01"
                     value={envFormData.poussieres}
-                    onChange={(e) => setEnvFormData({ ...envFormData, poussieres: parseFloat(e.target.value) || 0 })}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 font-bold"
+                    onChange={(e) => {
+                      const val = parseFloat(e.target.value) || 0;
+                      setEnvFormData({
+                        ...envFormData,
+                        poussieres: val,
+                        conforme: val > 5 ? false : envFormData.conforme
+                      });
+                    }}
+                    className={`w-full bg-gray-50 border rounded-xl p-2.5 font-bold ${envFormData.poussieres > 5 ? 'border-red-400 text-red-600' : 'border-gray-200'}`}
                   />
+                  {envFormData.poussieres > 5 && (
+                    <p className="text-[8px] font-bold text-red-600">⚠️ Dépassement seuil réglementaire VLEP (5 mg/m³)</p>
+                  )}
                 </div>
                 <div className="space-y-1">
                   <label className="text-[10px] font-black text-gray-500 uppercase">Déchets Triés (%)</label>

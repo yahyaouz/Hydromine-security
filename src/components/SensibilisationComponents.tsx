@@ -21,7 +21,7 @@ import {
   ChecklistItemConfig, AuditPointage, PointageExplanation, PlannedDay, DialogueEditLog, HierarchyCategory,
   MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, HseWeeklyReport,
   IsoObligation, ObligationFrequence, ObligationStatut, ObligationEcheance, DocumentIso, DocCategorie,
-  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog
+  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog, ExerciceUrgence
 } from "../types";
 import { db, SecurityThreat, BannedUser } from "../lib/db";
 import { sanitizeInput, detectThreat, validateImageFile, buildThreatReport } from "../lib/security";
@@ -35,6 +35,7 @@ import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calcul
 import { LAWS_DATA } from "../constants/laws";
 import { VLEP_DATA } from "../constants/vlep";
 import { SAFETY_FLASHES, SAFETY_TOOLS, ENRICHED_THEMES } from "../constants/safetyCulture";
+import { SUJETS_73_CONFIG, SUJETS_ENV_CONFIG } from "../constants/sensibilisation";
 import {
   generateSensibilisationPDF,
   generateEvenementPDF,
@@ -242,6 +243,30 @@ export function SensibilisationModule() {
                     }`}>
                       {item.norme || 'SECURITE'}
                     </span>
+                    {item.objet && (
+                      <span className={`text-[8px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider ${
+                        item.objet === 'COMPETENCE'
+                          ? 'bg-blue-100/80 text-blue-800 border border-blue-200'
+                          : item.objet === 'SENSIBILISATION_SST'
+                          ? 'bg-amber-100/80 text-amber-800 border border-amber-200'
+                          : item.objet === 'SENSIBILISATION_ENV'
+                          ? 'bg-emerald-100/80 text-emerald-800 border border-emerald-200'
+                          : 'bg-red-100/80 text-red-800 border border-red-200'
+                      }`}>
+                        {item.objet === 'COMPETENCE'
+                          ? 'Compétence §7.2'
+                          : item.objet === 'SENSIBILISATION_SST'
+                          ? `SST §7.3 (${item.sujets73?.length || 0}/6)`
+                          : item.objet === 'SENSIBILISATION_ENV'
+                          ? `ENV §7.3 (${item.sujetsEnv?.length || 0}/4)`
+                          : 'Urgence'}
+                      </span>
+                    )}
+                    {item.objet === 'COMPETENCE' && item.efficaciteEvaluee && (
+                      <span className="text-[8px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200">
+                        Efficacité validée §7.2c
+                      </span>
+                    )}
                     <span className="text-[9px] font-bold text-gray-300 font-mono italic">
                       {new Date(item.date).toLocaleDateString()}
                     </span>
@@ -847,7 +872,7 @@ export const THEME_PRESETS: Record<string, { risques: string[]; prevention: stri
   "Sécurité du personnel en zone de tir": {
     risques: [
       "Destruction tissulaire ou mort par surpression de l'onde de détonation de tir.",
-      "Projections de minerais propulsés à haute énergie par le tir de développement.",
+      "Projections de roche et de déblais propulsés à haute énergie par le tir de développement.",
       "Intoxication violente par exposition soudaine aux fumées de dynamitage de front."
     ],
     prevention: [
@@ -878,6 +903,10 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
       return {
         ...editingItem,
         norme: editingItem.norme || 'SECURITE',
+        objet: editingItem.objet || undefined,
+        sujets73: editingItem.sujets73 || [],
+        sujetsEnv: editingItem.sujetsEnv || [],
+        efficaciteEvaluee: editingItem.efficaciteEvaluee ?? false,
         details: {
           esprit: editingItem.details?.esprit || "",
           risques: editingItem.details?.risques || "",
@@ -890,6 +919,10 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
       site: "SMI",
       date: getCurrentLocalDateTimeString(),
       norme: 'SECURITE',
+      objet: undefined,
+      sujets73: [],
+      sujetsEnv: [],
+      efficaciteEvaluee: false,
       theme: THEMES[0],
       duree: 15,
       presents: 0,
@@ -1084,6 +1117,21 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
       return;
     }
 
+    if (!data.objet) {
+      alert("ERREUR : L'objet de la session est obligatoire (Compétence / formation, Sensibilisation SST — §7.3, Sensibilisation ENV — §7.3 ou Urgence / évacuation).");
+      return;
+    }
+
+    if (data.objet === 'SENSIBILISATION_SST' && (!data.sujets73 || data.sujets73.length === 0)) {
+      alert("ERREUR : Pour une Sensibilisation SST (§7.3), vous devez sélectionner au moins un sujet normatif parmi les 6 proposés.");
+      return;
+    }
+
+    if (data.objet === 'SENSIBILISATION_ENV' && (!data.sujetsEnv || data.sujetsEnv.length === 0)) {
+      alert("ERREUR : Pour une Sensibilisation environnementale (§7.3), vous devez sélectionner au moins un sujet normatif parmi les 4 proposés.");
+      return;
+    }
+
     if (data.date && new Date(data.date) > new Date()) {
       alert("ERREUR : La date de la causerie ne peut pas être située dans le futur.");
       return;
@@ -1112,6 +1160,9 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
         const changes: { field: string; oldVal: string | number; newVal: string | number }[] = [];
         if (editingItem.site !== data.site) {
           changes.push({ field: "Site", oldVal: editingItem.site, newVal: data.site || "" });
+        }
+        if (editingItem.objet !== data.objet) {
+          changes.push({ field: "Objet de session", oldVal: editingItem.objet || "Non renseigné", newVal: data.objet || "" });
         }
         if (editingItem.theme !== data.theme) {
           changes.push({ field: "Thème", oldVal: editingItem.theme, newVal: data.theme || "" });
@@ -1163,6 +1214,10 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
           date: data.date!,
           theme: data.theme!,
           norme: (data.norme as any) || editingItem.norme || "SECURITE",
+          objet: data.objet,
+          sujets73: data.objet === 'SENSIBILISATION_SST' ? (data.sujets73 || []) : undefined,
+          sujetsEnv: data.objet === 'SENSIBILISATION_ENV' ? (data.sujetsEnv || []) : undefined,
+          efficaciteEvaluee: data.objet === 'COMPETENCE' ? Boolean(data.efficaciteEvaluee) : undefined,
           duree: data.duree!,
           presents: data.presents!,
           statut: (data.statut as any) || "FAIT",
@@ -1179,6 +1234,10 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
           date: data.date!,
           theme: data.theme!,
           norme: (data.norme as any) || "SECURITE",
+          objet: data.objet,
+          sujets73: data.objet === 'SENSIBILISATION_SST' ? (data.sujets73 || []) : undefined,
+          sujetsEnv: data.objet === 'SENSIBILISATION_ENV' ? (data.sujetsEnv || []) : undefined,
+          efficaciteEvaluee: data.objet === 'COMPETENCE' ? Boolean(data.efficaciteEvaluee) : undefined,
           duree: data.duree!,
           presents: data.presents!,
           statut: (data.statut as any) || "FAIT",
@@ -1274,6 +1333,141 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Objet de la session (ISO 45001 §7.2 / §7.3) */}
+        <div className="space-y-2">
+          <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">
+            Objet de la session *
+          </label>
+          <select
+            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-4 font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-300"
+            value={data.objet || ''}
+            onChange={(e) => {
+              const val = e.target.value as any;
+              setData({
+                ...data,
+                objet: val || undefined,
+                sujets73: val === 'SENSIBILISATION_SST' ? (data.sujets73 || []) : [],
+                sujetsEnv: val === 'SENSIBILISATION_ENV' ? (data.sujetsEnv || []) : [],
+                efficaciteEvaluee: val === 'COMPETENCE' ? Boolean(data.efficaciteEvaluee) : false,
+              });
+            }}
+          >
+            <option value="" disabled>-- Sélectionner l'objet de la session * --</option>
+            <option value="COMPETENCE">Compétence / formation</option>
+            <option value="SENSIBILISATION_SST">Sensibilisation SST — §7.3</option>
+            <option value="SENSIBILISATION_ENV">Sensibilisation Environnementale — §7.3</option>
+            <option value="URGENCE">Urgence / évacuation</option>
+          </select>
+
+          {/* Si SENSIBILISATION_SST : multi-sélection obligatoire (≥ 1) */}
+          {data.objet === 'SENSIBILISATION_SST' && (
+            <div className="p-4 bg-amber-50/70 rounded-2xl border border-amber-200 space-y-3 mt-2">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-black text-amber-900 uppercase tracking-wider">
+                  Sujets abordés (§7.3) * (au moins 1 obligatoire)
+                </label>
+                <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
+                  {data.sujets73?.length || 0} / 6 sélectionné(s)
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+                {SUJETS_73_CONFIG.map((sj) => {
+                  const isSelected = data.sujets73?.includes(sj.id as any);
+                  return (
+                    <div
+                      key={sj.id}
+                      onClick={() => {
+                        const current = data.sujets73 || [];
+                        const next = isSelected
+                          ? current.filter(x => x !== sj.id)
+                          : [...current, sj.id as any];
+                        setData({ ...data, sujets73: next });
+                      }}
+                      className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer select-none transition-all ${
+                        isSelected
+                          ? 'bg-amber-100/90 border-amber-400 text-amber-950 font-semibold shadow-xs'
+                          : 'bg-white border-amber-200/60 text-slate-700 hover:bg-amber-50/60'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        readOnly
+                        checked={isSelected}
+                        className="mt-0.5 rounded border-amber-400 text-[#D4AF37] focus:ring-0 cursor-pointer"
+                      />
+                      <span className="leading-snug text-[11px]">{sj.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Si SENSIBILISATION_ENV : multi-sélection obligatoire (≥ 1) */}
+          {data.objet === 'SENSIBILISATION_ENV' && (
+            <div className="p-4 bg-emerald-50/70 rounded-2xl border border-emerald-200 space-y-3 mt-2">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-black text-emerald-900 uppercase tracking-wider">
+                  Sujets environnementaux (§7.3) * (au moins 1 obligatoire)
+                </label>
+                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
+                  {data.sujetsEnv?.length || 0} / 4 sélectionné(s)
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+                {SUJETS_ENV_CONFIG.map((sj) => {
+                  const isSelected = data.sujetsEnv?.includes(sj.id as any);
+                  return (
+                    <div
+                      key={sj.id}
+                      onClick={() => {
+                        const current = data.sujetsEnv || [];
+                        const next = isSelected
+                          ? current.filter(x => x !== sj.id)
+                          : [...current, sj.id as any];
+                        setData({ ...data, sujetsEnv: next });
+                      }}
+                      className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer select-none transition-all ${
+                        isSelected
+                          ? 'bg-emerald-100/90 border-emerald-400 text-emerald-950 font-semibold shadow-xs'
+                          : 'bg-white border-emerald-200/60 text-slate-700 hover:bg-emerald-50/60'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        readOnly
+                        checked={isSelected}
+                        className="mt-0.5 rounded border-emerald-400 text-emerald-600 focus:ring-0 cursor-pointer"
+                      />
+                      <span className="leading-snug text-[11px]">{sj.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Si COMPETENCE : case « Efficacité de la formation évaluée (§7.2 c) » */}
+          {data.objet === 'COMPETENCE' && (
+            <div className="p-4 bg-blue-50/70 rounded-2xl border border-blue-200 space-y-2 mt-2">
+              <label className="flex items-center gap-3 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={Boolean(data.efficaciteEvaluee)}
+                  onChange={(e) => setData({ ...data, efficaciteEvaluee: e.target.checked })}
+                  className="w-4 h-4 rounded border-blue-300 text-blue-600 focus:ring-0 cursor-pointer"
+                />
+                <span className="text-xs font-bold text-blue-950">
+                  Efficacité de la formation évaluée (§7.2 c)
+                </span>
+              </label>
+              <p className="text-[11px] text-blue-700 ml-7">
+                Cochez cette case si les actions pour évaluer l'efficacité de la compétence / formation ont été réalisées et documentées.
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="space-y-1">

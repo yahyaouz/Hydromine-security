@@ -580,16 +580,16 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
   // Clause link navigation mapping
   const getClauseLinkTab = (clauseCode: string): { label: string; tab: string } | null => {
     if (clauseCode.includes('8.4')) return { label: "→ Voir la gestion des fournisseurs (Clause 8.4)", tab: "fournisseurs" };
-    if (clauseCode.includes('8.1.3') || clauseCode.includes('8.1')) {
-      if (clauseCode.includes('8.1.3')) return { label: "→ Voir la gestion des changements (Clause 8.1.3)", tab: "changements" };
-    }
+    if (clauseCode.includes('8.1.3')) return { label: "→ Voir la gestion des changements (Clause 8.1.3)", tab: "changements" };
+    if (clauseCode.includes('8.1.2')) return { label: "→ Voir la hiérarchie des mesures CAPA (Clause 8.1.2)", tab: "capa" };
+    if (clauseCode.includes('8.1')) return { label: "→ Voir les permis et la maîtrise opérationnelle (Clause 8.1)", tab: "field-hub" };
     if (clauseCode.includes('7.5')) return { label: "→ Voir la gestion documentaire", tab: "documents" };
     if (clauseCode.includes('7.3') || clauseCode.includes('7.2')) return { label: "→ Voir les sensibilisations & culture", tab: "safety-culture" };
     if (clauseCode.includes('7.4')) return { label: "→ Voir les dialogues", tab: "meeting" };
     if (clauseCode.includes('9.2')) return { label: "→ Voir les audits", tab: "audit" };
     if (clauseCode.includes('6.1.2') || clauseCode.includes('6.1')) return { label: "→ Voir le registre des risques", tab: "risks" };
     if (clauseCode.includes('6.2')) return { label: "→ Voir les objectifs & cibles", tab: "objectifs" };
-    if (clauseCode.includes('10.2') || clauseCode.includes('8.1') || clauseCode.includes('8.8')) return { label: "→ Voir le registre terrain", tab: "field-hub" };
+    if (clauseCode.includes('10.2') || clauseCode.includes('8.1')) return { label: "→ Voir le registre terrain", tab: "field-hub" };
     if (clauseCode.includes('9.1')) return { label: "→ Voir les données environnement", tab: "monthly-reports" };
     return null;
   };
@@ -628,9 +628,6 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
     }
     if (findClauseScore(c45, '45001-10.2') < 70) {
       siteRecommendations.push("Associer un plan d'action à chaque anomalie signalée");
-    }
-    if (findClauseScore(c45, '45001-8.8') < 50) {
-      siteRecommendations.push("Encourager le signalement des quasi-accidents — zéro signalement ≠ zéro risque");
     }
     if (findClauseScore(c14, '14001-9.1') < 70) {
       siteRecommendations.push("Renseigner les relevés environnementaux hebdomadaires");
@@ -851,7 +848,7 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
                 }`}>
                   <div>
                     <span className="px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                      ISO 14001:2015
+                      ISO 14001:2026
                     </span>
                     <h3 className={`text-base font-black uppercase tracking-wider mt-3 ${teslaMode ? "text-white" : "text-slate-900"}`}>
                       MANAGEMENT ENVIRONNEMENTAL
@@ -898,7 +895,7 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
                 }`}>
                   <div>
                     <span className="px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest bg-blue-500/10 text-blue-400 border border-blue-500/30">
-                      ISO 9001:2015
+                      ISO 9001:2026
                     </span>
                     <h3 className={`text-base font-black uppercase tracking-wider mt-3 ${teslaMode ? "text-white" : "text-slate-900"}`}>
                       MANAGEMENT DE LA QUALITÉ
@@ -1373,8 +1370,8 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
               <div className="space-y-6">
                 {[
                   { title: "ISO 45001:2018 — SANTÉ & SÉCURITÉ AU TRAVAIL", key: "ISO_45001", data: selectedSiteScores.iso45001 },
-                  { title: "ISO 14001:2015 — MANAGEMENT ENVIRONNEMENTAL", key: "ISO_14001", data: selectedSiteScores.iso14001 },
-                  { title: "ISO 9001:2015 — MANAGEMENT DE LA QUALITÉ", key: "ISO_9001", data: selectedSiteScores.iso9001 },
+                  { title: "ISO 14001:2026 — MANAGEMENT ENVIRONNEMENTAL", key: "ISO_14001", data: selectedSiteScores.iso14001 },
+                  { title: "ISO 9001:2026 — MANAGEMENT DE LA QUALITÉ", key: "ISO_9001", data: selectedSiteScores.iso9001 },
                 ].map(norm => {
                   const isExpanded = expandedNorms[norm.key] ?? true;
 
@@ -2153,11 +2150,13 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
           </div>
 
           {/* SECTION D — Ligne du temps annuelle */}
-          <div className="bg-slate-800/50 p-6 rounded-[2.5rem] border border-slate-700/50 backdrop-blur-md shadow-xl space-y-4">
+          <div className={`p-6 rounded-[2.5rem] border backdrop-blur-md shadow-xl space-y-4 ${
+            teslaMode ? "bg-slate-800/50 border-slate-700/50" : "bg-white border-gray-100 shadow-sm"
+          }`}>
             <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
               <Clock className="w-4 h-4" /> CALENDRIER ANNUEL SUIVI ET CONFORMITÉ ISO ({new Date().getFullYear()})
             </h3>
-            <p className="text-xs text-slate-400">
+            <p className={`text-xs ${teslaMode ? "text-slate-400" : "text-slate-500"}`}>
               Statuts mensuels recalculés en continu sur les 12 mois de l'année. Le mois en cours est entouré d'un anneau doré.
             </p>
 
@@ -2178,7 +2177,7 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
                     const isFuture = idx > currentMonthIdx;
                     const mKey = `${currentYear}-${String(idx + 1).padStart(2, '0')}`;
 
-                    let statusColor = "bg-slate-700 text-slate-400";
+                    let statusColor = teslaMode ? "bg-slate-700 text-slate-400" : "bg-slate-200 text-slate-500";
                     let statusLabel = "À venir";
 
                     if (!isFuture) {
@@ -2202,15 +2201,27 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
                     return (
                       <div
                         key={idx}
-                        className={`p-3 rounded-2xl bg-slate-900/60 border border-slate-700/60 flex flex-col items-center justify-between gap-2 text-center transition-all ${
-                          isCurrent ? "ring-2 ring-[#D4AF37] ring-offset-2 ring-offset-slate-900 bg-slate-800/90" : ""
+                        className={`p-3 rounded-2xl border flex flex-col items-center justify-between gap-2 text-center transition-all ${
+                          teslaMode ? "bg-slate-900/60 border-slate-700/60" : "bg-slate-50 border-slate-200"
+                        } ${
+                          isCurrent
+                            ? teslaMode
+                              ? "ring-2 ring-[#D4AF37] ring-offset-2 ring-offset-slate-900 bg-slate-800/90"
+                              : "ring-2 ring-[#D4AF37] ring-offset-2 ring-offset-white bg-[#D4AF37]/10"
+                            : ""
                         }`}
                       >
-                        <span className={`text-[10px] font-black uppercase ${isCurrent ? "text-[#D4AF37]" : "text-slate-300"}`}>
+                        <span className={`text-[10px] font-black uppercase ${
+                          isCurrent
+                            ? "text-[#D4AF37]"
+                            : teslaMode ? "text-slate-300" : "text-slate-700"
+                        }`}>
                           {mName}
                         </span>
                         <div className={`w-3.5 h-3.5 rounded-full ${statusColor} shadow-md`} />
-                        <span className="text-[8px] font-bold text-slate-400 uppercase tracking-tighter">
+                        <span className={`text-[8px] font-bold uppercase tracking-tighter ${
+                          teslaMode ? "text-slate-400" : "text-slate-500"
+                        }`}>
                           {isFuture ? "À venir" : statusLabel}
                         </span>
                       </div>

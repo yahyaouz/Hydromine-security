@@ -127,7 +127,7 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
       "Galerie Sud",
       "Niveau 300",
       "Niveau 450",
-      "Laverie",
+      "Chantier d'Avancement",
       "Atelier Fond",
       "Zone Dynamitage",
       "Puits Principal"
@@ -373,13 +373,24 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                   onChange={(e) => setSelectedCategory(e.target.value)}
                 >
                   <option value="TOUS">-- TOUTES LES CATÉGORIES --</option>
-                  <option value="Chute de blocs">Chute de blocs</option>
-                  <option value="Soutènement">Soutènement</option>
-                  <option value="Électricité">Électricité</option>
-                  <option value="Incendie">Incendie</option>
-                  <option value="Engins">Engins</option>
-                  <option value="Explosifs">Explosifs</option>
-                  <option value="Ventilation">Ventilation</option>
+                  <optgroup label="Sécurité (ISO 45001)">
+                    <option value="Chute de blocs">Chute de blocs</option>
+                    <option value="Soutènement">Soutènement</option>
+                    <option value="Électricité">Électricité</option>
+                    <option value="Incendie">Incendie</option>
+                    <option value="Engins">Engins</option>
+                    <option value="Explosifs">Explosifs</option>
+                    <option value="Ventilation">Ventilation</option>
+                  </optgroup>
+                  <optgroup label="Qualité (ISO 9001)">
+                    <option value="Qualité">Qualité — Non-conformité générale</option>
+                    <option value="Production">Production — Écart de process</option>
+                    <option value="Matériel">Matériel — Non-conformité équipement</option>
+                    <option value="Équipement">Équipement — Défaut de contrôle</option>
+                  </optgroup>
+                  <optgroup label="Environnement (ISO 14001)">
+                    <option value="Environnement">Environnement — Anomalie générale</option>
+                  </optgroup>
                 </select>
               </div>
 
@@ -738,13 +749,24 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                       value={editingAnomaly.categorie}
                       onChange={(e) => setEditingAnomaly({ ...editingAnomaly, categorie: e.target.value as any })}
                     >
-                      <option value="Chute de blocs">Chute de blocs</option>
-                      <option value="Soutènement">Soutènement</option>
-                      <option value="Électricité">Électricité</option>
-                      <option value="Incendie">Incendie</option>
-                      <option value="Engins">Engins</option>
-                      <option value="Explosifs">Explosifs</option>
-                      <option value="Ventilation">Ventilation</option>
+                      <optgroup label="Sécurité (ISO 45001)">
+                        <option value="Chute de blocs">Chute de blocs</option>
+                        <option value="Soutènement">Soutènement</option>
+                        <option value="Électricité">Électricité</option>
+                        <option value="Incendie">Incendie</option>
+                        <option value="Engins">Engins</option>
+                        <option value="Explosifs">Explosifs</option>
+                        <option value="Ventilation">Ventilation</option>
+                      </optgroup>
+                      <optgroup label="Qualité (ISO 9001)">
+                        <option value="Qualité">Qualité — Non-conformité générale</option>
+                        <option value="Production">Production — Écart de process</option>
+                        <option value="Matériel">Matériel — Non-conformité équipement</option>
+                        <option value="Équipement">Équipement — Défaut de contrôle</option>
+                      </optgroup>
+                      <optgroup label="Environnement (ISO 14001)">
+                        <option value="Environnement">Environnement — Anomalie générale</option>
+                      </optgroup>
                     </select>
                   </div>
                   <div className="space-y-1.5">
@@ -1038,13 +1060,24 @@ export function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => v
               value={data.categorie}
               onChange={(e) => setData({ ...data, categorie: e.target.value as any })}
             >
-              <option value="Chute de blocs">Chute de blocs</option>
-              <option value="Soutènement">Soutènement</option>
-              <option value="Électricité">Électricité</option>
-              <option value="Incendie">Incendie</option>
-              <option value="Engins">Engins</option>
-              <option value="Explosifs">Explosifs</option>
-              <option value="Ventilation">Ventilation</option>
+              <optgroup label="Sécurité (ISO 45001)">
+                <option value="Chute de blocs">Chute de blocs</option>
+                <option value="Soutènement">Soutènement</option>
+                <option value="Électricité">Électricité</option>
+                <option value="Incendie">Incendie</option>
+                <option value="Engins">Engins</option>
+                <option value="Explosifs">Explosifs</option>
+                <option value="Ventilation">Ventilation</option>
+              </optgroup>
+              <optgroup label="Qualité (ISO 9001)">
+                <option value="Qualité">Qualité — Non-conformité générale</option>
+                <option value="Production">Production — Écart de process</option>
+                <option value="Matériel">Matériel — Non-conformité équipement</option>
+                <option value="Équipement">Équipement — Défaut de contrôle</option>
+              </optgroup>
+              <optgroup label="Environnement (ISO 14001)">
+                <option value="Environnement">Environnement — Anomalie générale</option>
+              </optgroup>
             </select>
           </div>
           <div className="space-y-1">

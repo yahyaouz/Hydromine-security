@@ -242,7 +242,7 @@ export function ScoreSecuriteModule() {
           BARÈME DE POINTAGE TECHNIQUE (HSE & PRODUCTION)
         </h3>
         <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
-          Les animateurs de sécurité de la société d'exploitation minière <span className="text-[#B8960C] font-black">Excellence</span> appliquent rigoureusement le système de notation suivant pour chaque collaborateur ou chef rencontré lors des visites terrain :
+          Les animateurs de sécurité de l'entreprise de travaux miniers souterrains <span className="text-[#B8960C] font-black">Excellence</span> appliquent rigoureusement le système de notation suivant pour chaque collaborateur ou chef rencontré lors des visites terrain :
         </p>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <div className="p-3.5 bg-emerald-50/50 rounded-2xl border border-emerald-100 flex flex-col justify-between">

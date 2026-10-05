@@ -97,7 +97,7 @@ export const ISO_DETAILS: IsoDetail[] = [
     id: "iso-14001",
     title: "ISO 14001",
     subtitle: "Management Environnemental",
-    desc: "Normes de contrôle d'exhaure, sédimentation des boues minières, stockage des stériles actifs et réduction de l'éco-impact.",
+    desc: "Normes de gestion des déblais issus du marinage et des eaux d'exhaure de chantier et réduction de l'éco-impact.",
     badgeColor: "bg-emerald-600 text-white",
     sites: "Priorité BOU-AZZER, OUANSIMI — Tous sites",
     cestQuoi: "La norme internationale pour gérer l'impact de nos activités sur l'environnement. En mine souterraine, on produit des déchets toxiques (eaux arsenicales à BOU-AZZER), on consomme de l'eau souterraine (exhaure), on génère des poussières. ISO 14001 impose de mesurer, contrôler et réduire ces impacts. Managem l'exige déjà pour tous ses sous-traitants sur BOU-AZZER.",
@@ -120,7 +120,7 @@ export const ISO_DETAILS: IsoDetail[] = [
         badge: "NORMAL"
       },
       KOUDIA: {
-        text: "Impact extraction tonnage sur stabilité du terrain, gestion stériles, eaux de ruissellement.",
+        text: "Impact de l'avancement des galeries sur la stabilité du terrain, gestion des déblais, eaux de ruissellement.",
         badge: "NORMAL"
       },
       "BOU-AZZER": {
@@ -159,7 +159,7 @@ export const ISO_DETAILS: IsoDetail[] = [
     id: "iso-9001",
     title: "ISO 9001",
     subtitle: "Gestion de la Qualité",
-    desc: "Traçabilité rigoureuse des caractéristiques géologiques, des tonnages et de la conformité du minerai extrait au front d'abattage.",
+    desc: "Traçabilité rigoureuse des caractéristiques géologiques rencontrées, des mètres linéaires avancés et de la conformité des galeries au profil et au soutènement prescrits.",
     badgeColor: "bg-amber-600 text-white",
     sites: "Tous les chantiers Excellence",
     cestQuoi: "La norme de gestion de la qualité des processus. En exploitation minière sous-traitée, elle garantit que nos opérations (forage, minage, boulonnage, chargement) sont réalisées de manière reproductible, traçable et conforme aux exigences du donneur d'ordre. C'est la norme qui répond à la question : \"Est-ce qu'Excellence travaille toujours de la même façon, avec les mêmes standards, sur tous ses chantiers ?\"",
@@ -182,7 +182,7 @@ export const ISO_DETAILS: IsoDetail[] = [
         badge: "NORMAL"
       },
       KOUDIA: {
-        text: "Traçabilité tonnage extrait vs objectif planifié, qualité fragmentation, rapports écarts.",
+        text: "Traçabilité des mètres linéaires avancés vs objectif planifié, qualité de fragmentation, rapports d'écarts.",
         badge: "NORMAL"
       },
       "BOU-AZZER": {
@@ -304,7 +304,7 @@ export const ISO_DETAILS: IsoDetail[] = [
         badge: "NORMAL"
       },
       KOUDIA: {
-        text: "Boutefeux extraction — combinaisons certifiées. Zones chaudes près des fronts à haute teneur.",
+        text: "Boutefeux foration et tir — combinaisons certifiées. Zones chaudes près des fronts d'avancement.",
         badge: "NORMAL"
       },
       "BOU-AZZER": {

@@ -20,7 +20,7 @@ import {
   ChecklistItemConfig, AuditPointage, PointageExplanation, PlannedDay, DialogueEditLog, HierarchyCategory,
   MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, HseWeeklyReport,
   IsoObligation, ObligationFrequence, ObligationStatut, ObligationEcheance, DocumentIso, DocCategorie,
-  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog
+  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog, LoiEvaluation
 } from "../types";
 import { db, SecurityThreat, BannedUser } from "../lib/db";
 import { sanitizeInput, detectThreat, validateImageFile, buildThreatReport } from "../lib/security";
@@ -77,24 +77,15 @@ export function LawModule() {
   const [filter, setFilter] = useState<LawCategory | "TOUS">("TOUS");
   const [search, setSearch] = useState("");
 
-  // Charger la conformité interactive depuis le stockage local ou les valeurs par défaut
-  const [complianceStates, setComplianceStates] = useState<
-    Record<string, boolean>
-  >(() => {
-    const saved = localStorage.getItem("excellence_laws_compliance");
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {
-        // Ignorer l'erreur
-      }
-    }
-    const initial: Record<string, boolean> = {};
-    LAWS_DATA.forEach((l) => {
-      initial[l.id] = l.isCompliant;
-    });
-    return initial;
-  });
+  const [selectedSite, setSelectedSite] = useState<Site>("SMI");
+  const [evaluations, setEvaluations] = useState<LoiEvaluation[]>(() => db.getLoiEvaluations());
+
+  // Formulaire d'édition par loi
+  const [draftPreuves, setDraftPreuves] = useState<Record<string, string>>({});
+  const [draftApplicables, setDraftApplicables] = useState<Record<string, 'OUI' | 'NON' | 'A_DETERMINER'>>({});
+  const [draftStatuts, setDraftStatuts] = useState<Record<string, 'CONFORME' | 'NON_CONFORME' | 'NON_EVALUE'>>({});
+  const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
+  const [savingId, setSavingId] = useState<string | null>(null);
 
   const [checkedPoints, setCheckedPoints] = useState<
     Record<string, Record<number, boolean>>
@@ -110,10 +101,111 @@ export function LawModule() {
     return {};
   });
 
-  const toggleCompliance = (id: string) => {
-    const updated = { ...complianceStates, [id]: !complianceStates[id] };
-    setComplianceStates(updated);
-    localStorage.setItem("excellence_laws_compliance", JSON.stringify(updated));
+  const getEvaluationForLaw = (lawId: string): LoiEvaluation => {
+    return evaluations.find(e => e.site === selectedSite && e.lawId === lawId) || {
+      id: `eval-${selectedSite}-${lawId}`,
+      lawId,
+      site: selectedSite,
+      applicable: 'A_DETERMINER',
+      statutConformite: 'NON_EVALUE',
+      preuve: ''
+    };
+  };
+
+  const handleApplicableChange = (lawId: string, val: 'OUI' | 'NON' | 'A_DETERMINER') => {
+    setDraftApplicables(prev => ({ ...prev, [lawId]: val }));
+    setValidationErrors(prev => {
+      const next = { ...prev };
+      delete next[lawId];
+      return next;
+    });
+  };
+
+  const handleStatutChange = (lawId: string, val: 'CONFORME' | 'NON_CONFORME' | 'NON_EVALUE') => {
+    setDraftStatuts(prev => ({ ...prev, [lawId]: val }));
+    setValidationErrors(prev => {
+      const next = { ...prev };
+      delete next[lawId];
+      return next;
+    });
+  };
+
+  const handlePreuveChange = (lawId: string, val: string) => {
+    setDraftPreuves(prev => ({ ...prev, [lawId]: val }));
+    if (val.trim().length >= 15) {
+      setValidationErrors(prev => {
+        const next = { ...prev };
+        delete next[lawId];
+        return next;
+      });
+    }
+  };
+
+  const handleSaveEvaluation = async (lawId: string) => {
+    const ev = getEvaluationForLaw(lawId);
+    const applicable = draftApplicables[lawId] !== undefined ? draftApplicables[lawId] : ev.applicable;
+    const statutConformite = draftStatuts[lawId] !== undefined ? draftStatuts[lawId] : ev.statutConformite;
+    const preuve = draftPreuves[lawId] !== undefined ? draftPreuves[lawId] : (ev.preuve || '');
+
+    if (statutConformite === 'CONFORME' && preuve.trim().length < 15) {
+      setValidationErrors(prev => ({
+        ...prev,
+        [lawId]: 'Preuve obligatoire (min. 15 caractères) pour valider la conformité.'
+      }));
+      return;
+    }
+
+    setSavingId(lawId);
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const dateDetermination = (applicable === 'OUI' || applicable === 'NON') ? (ev.dateDetermination || todayStr) : undefined;
+    const dateEvaluation = (statutConformite === 'CONFORME' || statutConformite === 'NON_CONFORME') ? (ev.dateEvaluation || todayStr) : undefined;
+
+    await db.saveLoiEvaluation({
+      id: ev.id,
+      lawId,
+      site: selectedSite,
+      applicable,
+      dateDetermination,
+      statutConformite,
+      dateEvaluation,
+      preuve: preuve.trim(),
+      planActionId: ev.planActionId
+    });
+
+    setEvaluations(db.getLoiEvaluations());
+    setSavingId(null);
+  };
+
+  const handleCreateCAPA = async (law: LegalReference) => {
+    const ev = getEvaluationForLaw(law.id);
+    const paId = `pa-loi-${selectedSite}-${law.id}-${Date.now().toString().slice(-4)}`;
+    const newPA: PlanAction = {
+      id: paId,
+      description: `Mise en conformité légale : ${law.title} (${selectedSite})`,
+      responsable: "Responsable HSE Site",
+      delai: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
+      statut: "A FAIRE",
+      originId: law.id,
+      originType: "MANUEL",
+      site: selectedSite,
+      createdAt: new Date().toISOString()
+    };
+
+    await db.addPlanAction(newPA);
+    const todayStr = new Date().toISOString().slice(0, 10);
+    await db.saveLoiEvaluation({
+      id: ev.id,
+      lawId: law.id,
+      site: selectedSite,
+      applicable: ev.applicable === 'A_DETERMINER' ? 'OUI' : ev.applicable,
+      dateDetermination: ev.dateDetermination || todayStr,
+      statutConformite: 'NON_CONFORME',
+      dateEvaluation: ev.dateEvaluation || todayStr,
+      preuve: ev.preuve,
+      planActionId: paId
+    });
+
+    setEvaluations(db.getLoiEvaluations());
   };
 
   const togglePoint = (lawId: string, idx: number) => {
@@ -122,20 +214,7 @@ export function LawModule() {
     const updated = { ...checkedPoints, [lawId]: lawPoints };
     setCheckedPoints(updated);
     localStorage.setItem("excellence_laws_points", JSON.stringify(updated));
-
-    // Si tous les points clés (4 points) sont cochés, on valide automatiquement la conformité
-    const law = laws.find((l) => l.id === lawId);
-    if (law) {
-      const allChecked = law.keyPoints.every((_, i) => lawPoints[i]);
-      if (allChecked && !complianceStates[lawId]) {
-        const nextCompliance = { ...complianceStates, [lawId]: true };
-        setComplianceStates(nextCompliance);
-        localStorage.setItem(
-          "excellence_laws_compliance",
-          JSON.stringify(nextCompliance),
-        );
-      }
-    }
+    // Les points clés restent une aide de lecture et ne valent pas conformité (règle ISO 45001 §6.1.3/9.1.2)
   };
 
   const lawsCheckedCount = (lawId: string) => {
@@ -164,11 +243,17 @@ export function LawModule() {
 
   const lawOfMonth = laws.find((l) => l.isLawOfMonth);
 
-  // Statistiques de conformité dynamiques
+  // Statistiques de conformité dynamiques par site
+  const currentSiteEvaluations = evaluations.filter((e) => e.site === selectedSite);
+  const complianceStates: Record<string, boolean> = {};
+  laws.forEach((l) => {
+    const ev = currentSiteEvaluations.find((e) => e.lawId === l.id);
+    complianceStates[l.id] = ev?.statutConformite === "CONFORME";
+  });
   const totalCount = laws.length;
   const compliantCount = laws.filter((l) => complianceStates[l.id]).length;
   const complianceScore =
-    totalCount > 0 ? (compliantCount / totalCount) * 100 : 100;
+    totalCount > 0 ? (compliantCount / totalCount) * 100 : 0;
 
   return (
     <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
@@ -214,7 +299,7 @@ export function LawModule() {
             </div>
             <div>
               <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest leading-none">
-                Taux de Conformité
+                Taux de Conformité ({selectedSite})
               </p>
               <p className="text-xs font-bold text-slate-900 mt-1">
                 {compliantCount} / {totalCount} Textes Validés
@@ -250,6 +335,34 @@ export function LawModule() {
           <div className="text-[10px] font-mono text-amber-200/80 tracking-wider font-extrabold bg-slate-900/60 px-3 py-1 rounded-full border border-[#D4AF37]/40 backdrop-blur-sm">
             EXCELLENCE HSE COMPLIANCE STANDARD v2.1
           </div>
+        </div>
+      </div>
+
+      {/* Sélecteur de Site pour l'Audit Réglementaire (ISO 45001 §6.1.3 & §9.1.2) */}
+      <div className="flex flex-wrap items-center justify-between gap-4 bg-white p-5 rounded-[2rem] border border-slate-200/80 shadow-sm">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-xl bg-slate-900 text-white">
+            <MapPin className="w-5 h-5 text-hydro" />
+          </div>
+          <div>
+            <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Site minier audité</span>
+            <p className="text-sm font-black text-slate-900">Évaluation réglementaire par site (ISO 45001 §6.1.3 & §9.1.2)</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          {SITES.map((s) => (
+            <button
+              key={s}
+              onClick={() => setSelectedSite(s)}
+              className={`px-4 py-2 rounded-xl text-xs font-black transition-all ${
+                selectedSite === s
+                  ? "bg-slate-900 text-white shadow-md shadow-slate-900/20"
+                  : "bg-slate-100 hover:bg-slate-200 text-slate-600"
+              }`}
+            >
+              {s}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -335,15 +448,42 @@ export function LawModule() {
                     <Calendar className="w-3 h-3" />{" "}
                     {new Date(law.date).getFullYear()}
                   </span>
-                  {complianceStates[law.id] ? (
-                    <span className="text-[9px] font-black bg-emerald-50 text-emerald-600 px-3 py-1.5 rounded-full flex items-center gap-2 border border-emerald-100 italic">
-                      <ShieldCheck className="w-3.5 h-3.5" /> CONFORME
-                    </span>
-                  ) : (
-                    <span className="text-[9px] font-black bg-amber-50 text-amber-600 px-3 py-1.5 rounded-full flex items-center gap-2 border border-amber-100 italic">
-                      <AlertTriangle className="w-3.5 h-3.5" /> ÉCART IDENTIFIÉ
-                    </span>
-                  )}
+                  {(() => {
+                    const ev = getEvaluationForLaw(law.id);
+                    if (ev.applicable === 'NON') {
+                      return (
+                        <span className="text-[9px] font-black bg-slate-100 text-slate-600 px-3 py-1.5 rounded-full flex items-center gap-1.5 border border-slate-200">
+                          NON APPLICABLE
+                        </span>
+                      );
+                    }
+                    if (ev.applicable === 'A_DETERMINER') {
+                      return (
+                        <span className="text-[9px] font-black bg-amber-50 text-amber-700 px-3 py-1.5 rounded-full flex items-center gap-1.5 border border-amber-200">
+                          <AlertTriangle className="w-3.5 h-3.5" /> À DÉTERMINER
+                        </span>
+                      );
+                    }
+                    if (ev.statutConformite === 'CONFORME') {
+                      return (
+                        <span className="text-[9px] font-black bg-emerald-50 text-emerald-600 px-3 py-1.5 rounded-full flex items-center gap-1.5 border border-emerald-100 italic">
+                          <ShieldCheck className="w-3.5 h-3.5" /> CONFORME
+                        </span>
+                      );
+                    }
+                    if (ev.statutConformite === 'NON_CONFORME') {
+                      return (
+                        <span className="text-[9px] font-black bg-rose-50 text-rose-600 px-3 py-1.5 rounded-full flex items-center gap-1.5 border border-rose-100 italic">
+                          <AlertTriangle className="w-3.5 h-3.5" /> NON CONFORME
+                        </span>
+                      );
+                    }
+                    return (
+                      <span className="text-[9px] font-black bg-slate-50 text-slate-500 px-3 py-1.5 rounded-full flex items-center gap-1.5 border border-slate-200">
+                        NON ÉVALUÉ
+                      </span>
+                    );
+                  })()}
                 </div>
                 <div>
                   <h4 className="font-black text-slate-800 text-2xl tracking-tight leading-tight group-hover:text-hydro transition-colors italic">
@@ -416,27 +556,135 @@ export function LawModule() {
                   </p>
                 </div>
 
-                {/* Audit toggle trigger */}
-                <div className="p-4 rounded-[2rem] border flex items-center justify-between gap-4 transition-all bg-slate-50 border-slate-100">
-                  <div className="space-y-1">
-                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none">
-                      Diagnostic Audit
-                    </p>
-                    <p
-                      className={`text-xs font-bold font-tech mt-1 ${complianceStates[law.id] ? "text-emerald-600" : "text-amber-600"}`}
-                    >
-                      {complianceStates[law.id]
-                        ? "CONFORME (CONTRÔLE OK)"
-                        : "ÉCART / ACTION REQUIS"}
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => toggleCompliance(law.id)}
-                    className={`px-4 py-2.5 rounded-xl font-bold text-[9px] uppercase tracking-widest transition-all ${complianceStates[law.id] ? "bg-emerald-600 text-white shadow-md shadow-emerald-500/10" : "bg-amber-100 text-amber-800 border border-amber-200"}`}
-                  >
-                    {complianceStates[law.id] ? "✓ Validé" : "⚠ Déclarer Écart"}
-                  </button>
-                </div>
+                {/* Évaluation interactive du site (ISO 45001 §6.1.3 & §9.1.2) */}
+                {(() => {
+                  const ev = getEvaluationForLaw(law.id);
+                  const draftApp = draftApplicables[law.id];
+                  const applicableVal = draftApp !== undefined ? draftApp : ev.applicable;
+                  const draftStat = draftStatuts[law.id];
+                  const statutVal = draftStat !== undefined ? draftStat : ev.statutConformite;
+                  const draftPrv = draftPreuves[law.id];
+                  const preuveVal = draftPrv !== undefined ? draftPrv : (ev.preuve || '');
+                  const isConforme = statutVal === 'CONFORME';
+
+                  return (
+                    <div className="p-5 rounded-[2rem] border bg-slate-50 border-slate-200 space-y-3.5 shadow-sm">
+                      <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
+                        <div className="flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 text-hydro" />
+                          <span className="text-[10px] font-black uppercase tracking-wider text-slate-800">
+                            Site : {selectedSite}
+                          </span>
+                        </div>
+                        {ev.dateDetermination && (
+                          <span className="text-[9px] font-mono font-bold text-slate-400">
+                            Rév : {ev.dateDetermination}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Select 1 : Applicable ? */}
+                      <div>
+                        <label className="block text-[9px] font-black uppercase text-slate-500 tracking-wider mb-1">
+                          Applicable à nos activités ? (Clause 6.1.3)
+                        </label>
+                        <select
+                          value={applicableVal}
+                          onChange={(e) => handleApplicableChange(law.id, e.target.value as any)}
+                          className="w-full text-xs font-bold rounded-xl border border-slate-200 p-2.5 bg-white text-slate-800 focus:outline-none focus:border-hydro"
+                        >
+                          <option value="A_DETERMINER">À déterminer</option>
+                          <option value="OUI">Oui (Applicable)</option>
+                          <option value="NON">Non (Non applicable)</option>
+                        </select>
+                      </div>
+
+                      {/* Select 2 : Conformité */}
+                      <div>
+                        <label className="block text-[9px] font-black uppercase text-slate-500 tracking-wider mb-1">
+                          Conformité réglementaire (Clause 9.1.2)
+                        </label>
+                        <select
+                          value={statutVal}
+                          onChange={(e) => handleStatutChange(law.id, e.target.value as any)}
+                          className={`w-full text-xs font-bold rounded-xl border p-2.5 focus:outline-none focus:border-hydro ${
+                            statutVal === 'CONFORME'
+                              ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                              : statutVal === 'NON_CONFORME'
+                              ? 'bg-rose-50 border-rose-300 text-rose-800'
+                              : 'bg-white border-slate-200 text-slate-800'
+                          }`}
+                        >
+                          <option value="NON_EVALUE">Non évalué</option>
+                          <option value="CONFORME">Conforme</option>
+                          <option value="NON_CONFORME">Non conforme</option>
+                        </select>
+                      </div>
+
+                      {/* Champ Preuve / commentaire */}
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block text-[9px] font-black uppercase text-slate-500 tracking-wider">
+                            Preuve / Commentaire {isConforme && <span className="text-rose-600">* (min. 15 car.)</span>}
+                          </label>
+                          {isConforme && (
+                            <span className={`text-[9px] font-bold ${preuveVal.trim().length >= 15 ? 'text-emerald-600' : 'text-rose-500'}`}>
+                              {preuveVal.trim().length}/15
+                            </span>
+                          )}
+                        </div>
+                        <textarea
+                          rows={2}
+                          placeholder="Réf. registre, rapport d'inspection, attestation..."
+                          value={preuveVal}
+                          onChange={(e) => handlePreuveChange(law.id, e.target.value)}
+                          className="w-full text-xs rounded-xl border border-slate-200 p-2 bg-white text-slate-800 focus:outline-none focus:border-hydro"
+                        />
+                        {validationErrors[law.id] && (
+                          <p className="text-[10px] text-rose-600 font-bold mt-1">
+                            {validationErrors[law.id]}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="space-y-2 pt-1">
+                        <button
+                          onClick={() => handleSaveEvaluation(law.id)}
+                          disabled={savingId === law.id}
+                          className="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-[10px] font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+                        >
+                          <CheckCircle className="w-3.5 h-3.5 text-hydro" />
+                          <span>{savingId === law.id ? 'Enregistrement...' : 'Enregistrer évaluation'}</span>
+                        </button>
+
+                        {/* Pour « Non conforme », bouton « Créer une CAPA » */}
+                        {statutVal === 'NON_CONFORME' && (
+                          ev.planActionId ? (
+                            <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center justify-between">
+                              <div className="flex items-center gap-1.5">
+                                <ShieldAlert className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                                <span className="text-[10px] font-bold text-rose-800 truncate">
+                                  CAPA : #{ev.planActionId}
+                                </span>
+                              </div>
+                              <span className="text-[8px] font-black uppercase text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded shrink-0">
+                                Associée
+                              </span>
+                            </div>
+                          ) : (
+                            <button
+                              onClick={() => handleCreateCAPA(law)}
+                              className="w-full py-2 px-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-[10px] font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+                            >
+                              <AlertTriangle className="w-3.5 h-3.5 text-white" />
+                              <span>Créer une CAPA</span>
+                            </button>
+                          )
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </motion.div>
@@ -532,8 +780,8 @@ export function LawModule() {
                   rec = "Réaliser une simulation acoustique et sismique de dynamitage pour mitiger le mécontentement local.";
                   recDarija = "قياس مستويات الضجيج والاهتزازات الناتجة عن التفجير لحماية التجمعات السكنية المجاورة.";
                 } else if (law.id === 'L14_Classed') {
-                  rec = "Déclarer légalement vos installations lourdes de broyage en Préfecture au titre de la 1ère classe.";
-                  recDarija = "ترخيص الكسارات المنجمية ومخازن الوقود والمولدات الكبرى لدى السلطات الإقليمية.";
+                  rec = "Déclarer légalement vos installations classées (stockage de carburant, groupes électrogènes) en Préfecture au titre de la 1ère classe.";
+                  recDarija = "ترخيص مخازن الوقود والمولدات الكبرى لدى السلطات الإقليمية.";
                 }
 
                 return (

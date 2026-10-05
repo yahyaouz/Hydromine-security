@@ -576,6 +576,39 @@ export function EvenementReportModal({
                     </div>
                   </div>
                 )}
+
+                {/* ISO 45001 §10.2 b & c : Analyse participative et revue du risque */}
+                {(item.travailleursConsultes || item.risqueReevalueId) && (
+                  <div className="p-5 bg-slate-50 border border-slate-200 rounded-3xl space-y-3">
+                    <div className="flex items-center gap-2">
+                      <div className="p-2 bg-emerald-100 text-emerald-700 rounded-lg">
+                        <Users className="w-4 h-4" />
+                      </div>
+                      <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-700">
+                        Participation des Travailleurs & Revue du Risque (ISO 45001 §10.2 b & c)
+                      </h4>
+                    </div>
+
+                    <div className="space-y-2 text-xs">
+                      {item.travailleursConsultes && (
+                        <div className="p-3 bg-white border border-slate-100 rounded-xl">
+                          <p className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
+                            Travailleurs ayant participé à l'analyse (10.2 b)
+                          </p>
+                          <p className="font-semibold text-slate-800 mt-0.5">{item.travailleursConsultes}</p>
+                        </div>
+                      )}
+                      {item.risqueReevalueId && (
+                        <div className="p-3 bg-white border border-slate-100 rounded-xl">
+                          <p className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
+                            Risque réévalué suite à l'événement (10.2 c)
+                          </p>
+                          <p className="font-semibold text-slate-800 mt-0.5">Identifiant du risque : {item.risqueReevalueId}</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
               </motion.div>
             )}
 
