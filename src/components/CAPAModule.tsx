@@ -1648,13 +1648,16 @@ export function CAPAModule() {
           site={deleteTargetCoord.site}
           currentUser={user}
           onDirectDelete={async () => {
-            await db.deleteCoordinationSite(deleteTargetCoord.id);
-            setNotification({
-              show: true,
-              message: "Coordination supprimée définitivement.",
-              type: "success"
-            });
-            refresh();
+            const ok = await db.deleteCoordinationSite(deleteTargetCoord.id);
+            if (ok) {
+              setNotification({
+                show: true,
+                message: "Coordination supprimée définitivement.",
+                type: "success"
+              });
+              refresh();
+            }
+            return ok;
           }}
           onSuccess={(msg) => {
             setNotification({

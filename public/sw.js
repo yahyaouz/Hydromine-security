@@ -2,6 +2,7 @@ const CACHE_NAME = 'hydromines-hse-v1';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
+  '/favicon.png',
   '/logo.png',
   'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap'
 ];

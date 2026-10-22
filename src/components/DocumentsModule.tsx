@@ -1118,8 +1118,11 @@ export function DocumentsModule() {
           site={deleteTarget.site}
           currentUser={currentUser}
           onDirectDelete={async () => {
-            await db.deleteDocumentIso(deleteTarget.id);
-            loadData();
+            const ok = await db.deleteDocumentIso(deleteTarget.id);
+            if (ok) {
+              loadData();
+            }
+            return ok;
           }}
           onSuccess={(msg) => {
             showToast(msg);

@@ -202,7 +202,7 @@ export function SensibilisationModule() {
     setExPartiesExternes(false);
   };
 
-  const [deleteTargetItem, setDeleteTargetItem] = useState<{ id: string; libelle: string; site: Site; collection: string; directDelete: () => Promise<void> } | null>(null);
+  const [deleteTargetItem, setDeleteTargetItem] = useState<{ id: string; libelle: string; site: Site; collection: string; directDelete: () => Promise<boolean | void> } | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -216,8 +216,11 @@ export function SensibilisationModule() {
       site: ex.site,
       collection: 'exercices_urgence',
       directDelete: async () => {
-        await db.deleteExerciceUrgence(ex.id);
-        refresh();
+        const ok = await db.deleteExerciceUrgence(ex.id);
+        if (ok) {
+          refresh();
+        }
+        return ok;
       }
     });
   };
@@ -229,8 +232,11 @@ export function SensibilisationModule() {
       site: item.site,
       collection: 'sensibilisations',
       directDelete: async () => {
-        await db.deleteSensibilisation(item.id);
-        refresh();
+        const ok = await db.deleteSensibilisation(item.id);
+        if (ok) {
+          refresh();
+        }
+        return ok;
       }
     });
   };

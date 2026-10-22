@@ -1110,8 +1110,11 @@ export function RegistreRisquesModule() {
           site={deleteTarget.site}
           currentUser={currentUser}
           onDirectDelete={async () => {
-            await db.deleteRisqueRegistre(deleteTarget.id);
-            loadData();
+            const ok = await db.deleteRisqueRegistre(deleteTarget.id);
+            if (ok) {
+              loadData();
+            }
+            return ok;
           }}
           onSuccess={(msg) => {
             showToast(msg);
@@ -1996,8 +1999,11 @@ export function ObjectifsCiblesModule() {
           site={deleteTarget.site}
           currentUser={currentUser}
           onDirectDelete={async () => {
-            await db.deleteObjectifCible(deleteTarget.id);
-            loadData();
+            const ok = await db.deleteObjectifCible(deleteTarget.id);
+            if (ok) {
+              loadData();
+            }
+            return ok;
           }}
           onSuccess={(msg) => {
             showToast(msg);
@@ -2826,8 +2832,11 @@ export function ChangementsSmeModule() {
           site={deleteTarget.site}
           currentUser={currentUser}
           onDirectDelete={async () => {
-            await db.deleteChangementSme(deleteTarget.id);
-            loadData();
+            const ok = await db.deleteChangementSme(deleteTarget.id);
+            if (ok) {
+              loadData();
+            }
+            return ok;
           }}
           onSuccess={(msg) => {
             showToast(msg);
@@ -3684,8 +3693,11 @@ export function FournisseursModule() {
           site={deleteTarget.site as Site}
           currentUser={currentUser}
           onDirectDelete={async () => {
-            await db.deleteFournisseur(deleteTarget.id);
-            loadData();
+            const ok = await db.deleteFournisseur(deleteTarget.id);
+            if (ok) {
+              loadData();
+            }
+            return ok;
           }}
           onSuccess={(msg) => {
             showToast(msg);

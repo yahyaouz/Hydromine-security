@@ -110,7 +110,7 @@ export function SettingsModule({
 
   const isSuperAdmin = (user as any).actualRole === "SUPER_ADMIN" || (user.role as string) === "SUPER_ADMIN" || (user as any).email === "yahyaouzrirou@gmail.com" || user.name === "Ouzrirou Yahya";
   const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
-  const [deleteTargetItem, setDeleteTargetItem] = useState<{ id: string; libelle: string; site: Site; collection: string; directDelete: () => Promise<void> } | null>(null);
+  const [deleteTargetItem, setDeleteTargetItem] = useState<{ id: string; libelle: string; site: Site; collection: string; directDelete: () => Promise<boolean | void> } | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -280,8 +280,9 @@ export function SettingsModule({
       site: (s?.site || 'TOUS') as Site,
       collection: 'seuils_env',
       directDelete: async () => {
-        await db.deleteSeuilEnv(id);
-        refreshSeuils();
+        const ok = await db.deleteSeuilEnv(id);
+        if (ok) refreshSeuils();
+        return ok;
       }
     });
   };
@@ -336,8 +337,9 @@ export function SettingsModule({
       site: (c?.site || 'TOUS') as Site,
       collection: 'communications_externes',
       directDelete: async () => {
-        await db.deleteCommunicationExterne(id);
-        setCommList(db.getCommunicationsExternes());
+        const ok = await db.deleteCommunicationExterne(id);
+        if (ok) setCommList(db.getCommunicationsExternes());
+        return ok;
       }
     });
   };
@@ -1381,9 +1383,12 @@ export function SettingsModule({
                                   site: st.site,
                                   collection: 'stats_heures',
                                   directDelete: async () => {
-                                    await db.deleteStatsHeure(st.id);
-                                    refresh();
-                                    if (onSuccess) onSuccess("Enregistrement d'heures supprimé.");
+                                    const ok = await db.deleteStatsHeure(st.id);
+                                    if (ok) {
+                                      refresh();
+                                      if (onSuccess) onSuccess("Enregistrement d'heures supprimé.");
+                                    }
+                                    return ok;
                                   }
                                 });
                               }}

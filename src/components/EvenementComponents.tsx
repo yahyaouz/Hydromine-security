@@ -439,8 +439,11 @@ export function EvenementModule() {
           site={deleteTarget.site}
           currentUser={user}
           onDirectDelete={async () => {
-            await db.deleteEvenement(deleteTarget.id);
-            refresh();
+            const ok = await db.deleteEvenement(deleteTarget.id);
+            if (ok) {
+              refresh();
+            }
+            return ok;
           }}
           onSuccess={(msg) => {
             showToast(msg);

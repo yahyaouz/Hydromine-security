@@ -288,12 +288,15 @@ export function WorkforceModule({ initialSearch = "", onClearSearch }: { initial
   };
 
   const executeDeleteWorker = async (w: Travailleur) => {
-    await db.removeTravailleur(w.id);
-    refresh();
-    if (selectedWorkerDossier?.id === w.id) {
-      setSelectedWorkerDossier(null);
+    const ok = await db.removeTravailleur(w.id);
+    if (ok) {
+      refresh();
+      if (selectedWorkerDossier?.id === w.id) {
+        setSelectedWorkerDossier(null);
+      }
     }
     setConfirmDeleteWorker(null);
+    return ok;
   };
 
   const handleAdjustPoints = async () => {

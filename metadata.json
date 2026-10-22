@@ -1,6 +1,6 @@
 {
   "name": "Visite de terrains",
-  "description": "Plateforme Enterprise HSE d'Elite pour EXCELLENCE. Pilotage décisionnel IA, Vision par ordinateur pour la détection de risques, audits de conformité et registre terrain 'Zero Accident'.",
+  "description": "Plateforme Enterprise HSE d'Elite pour HYDROMINES HSE. Pilotage décisionnel, vision risques, audits de conformité et registre terrain 'Zero Accident'.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

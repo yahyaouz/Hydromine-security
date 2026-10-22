@@ -1147,9 +1147,12 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
           site={deleteTarget.site}
           currentUser={user}
           onDirectDelete={async () => {
-            await db.deleteRevueDirection(deleteTarget.id);
-            loadRevues();
-            if (onUpdateScores) onUpdateScores();
+            const ok = await db.deleteRevueDirection(deleteTarget.id);
+            if (ok) {
+              loadRevues();
+              if (onUpdateScores) onUpdateScores();
+            }
+            return ok;
           }}
           onSuccess={(msg) => {
             showToast(msg);

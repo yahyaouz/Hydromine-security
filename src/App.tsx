@@ -346,7 +346,7 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
   const [deactivatedError, setDeactivatedError] = useState<string | null>(null);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isActionMenuOpen, setIsActionMenuOpen] = useState(false);
   const [auditsParent, setAuditsParent] = useState(db.getAudits());
   const [demandesSuppression, setDemandesSuppression] = useState<DemandeSuppression[]>(() => db.getDemandesSuppression());
@@ -847,6 +847,11 @@ export default function App() {
     }
   }, [activeTab, isDirectionAllowed, isHseAgent]);
 
+  const handleNavClick = (tab: string) => {
+    setActiveTab(tab);
+    setSidebarOpen(false);
+  };
+
   // Real-time listener for pending_requests
   useEffect(() => {
     if (!isUserAdmin) {
@@ -946,6 +951,12 @@ export default function App() {
     setSuccessMessage(msg || "Opération transmise avec succès");
     setShowSuccess(true);
     setTimeout(() => setShowSuccess(false), 3000);
+  };
+
+  const triggerError = (msg?: string) => {
+    setErrorMessage(msg || "Une erreur est survenue");
+    setShowError(true);
+    setTimeout(() => setShowError(false), 4500);
   };
 
   const pendingDeletions = auditsParent.filter((a) => a.deleteRequested);
@@ -1110,14 +1121,23 @@ export default function App() {
           )}
         </div>
       )}
-      {/* Sidebar - Desktop */}
+      {/* Sidebar Overlay Backdrop */}
+      {sidebarOpen && (
+        <div
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 bg-black/50 backdrop-blur-xs z-40 transition-opacity duration-300"
+          title="Fermer le menu"
+        />
+      )}
+
+      {/* Sidebar */}
       <aside
         className={`fixed top-0 left-0 h-full border-r flex flex-col z-50 transition-all duration-300 backdrop-blur-md ${
-          sidebarOpen ? "w-64 translate-x-0" : "w-20 -translate-x-full lg:translate-x-0"
+          sidebarOpen ? "w-64 translate-x-0 shadow-2xl" : "w-64 -translate-x-full pointer-events-none"
         } ${
           teslaMode
-            ? "bg-zinc-950/20 border-zinc-900/40 text-slate-200"
-            : "bg-white/20 border-slate-200/30 text-slate-800"
+            ? "bg-zinc-950/95 border-zinc-900/60 text-slate-200"
+            : "bg-white/95 border-slate-200/60 text-slate-800"
         }`}
       >
         <div
@@ -1164,7 +1184,7 @@ export default function App() {
               active={activeTab === "direction"}
               icon={<BarChart2 />}
               label="Direction"
-              onClick={() => setActiveTab("direction")}
+              onClick={() => handleNavClick("direction")}
               iconColor="text-[#D4AF37]"
               teslaMode={teslaMode}
               sidebarOpen={sidebarOpen}
@@ -1174,7 +1194,7 @@ export default function App() {
             active={activeTab === "home"}
             icon={<Home />}
             label="Espace HSE"
-            onClick={() => setActiveTab("home")}
+            onClick={() => handleNavClick("home")}
             iconColor="text-blue-500"
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
@@ -1183,7 +1203,7 @@ export default function App() {
             active={activeTab === "audit"}
             icon={<ShieldCheck />}
             label="Visites de terrain"
-            onClick={() => setActiveTab("audit")}
+            onClick={() => handleNavClick("audit")}
             iconColor="text-blue-500"
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
@@ -1192,7 +1212,7 @@ export default function App() {
             active={activeTab === "monthly-reports"}
             icon={<FileText />}
             label="Présentations"
-            onClick={() => setActiveTab("monthly-reports")}
+            onClick={() => handleNavClick("monthly-reports")}
             iconColor="text-blue-500"
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
@@ -1212,7 +1232,7 @@ export default function App() {
             }
             icon={<Activity />}
             label="Registre Terrain"
-            onClick={() => setActiveTab("field-hub")}
+            onClick={() => handleNavClick("field-hub")}
             iconColor="text-red-500"
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
@@ -1221,7 +1241,7 @@ export default function App() {
             active={activeTab === "meeting"}
             icon={<BookOpen />}
             label="Dialogues de sécurité"
-            onClick={() => setActiveTab("meeting")}
+            onClick={() => handleNavClick("meeting")}
             iconColor="text-emerald-500"
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
@@ -1236,7 +1256,7 @@ export default function App() {
             active={activeTab === "safety-culture"}
             icon={<Zap />}
             label="Culture & Formations"
-            onClick={() => setActiveTab("safety-culture")}
+            onClick={() => handleNavClick("safety-culture")}
             iconColor="text-emerald-500"
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
@@ -1245,7 +1265,7 @@ export default function App() {
             active={activeTab === "score-securite"}
             icon={<Trophy />}
             label="Score Sécurité"
-            onClick={() => setActiveTab("score-securite")}
+            onClick={() => handleNavClick("score-securite")}
             iconColor="text-emerald-500"
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
@@ -1254,7 +1274,7 @@ export default function App() {
             active={activeTab === "workforce"}
             icon={<Users />}
             label="Gestion Effectifs"
-            onClick={() => setActiveTab("workforce")}
+            onClick={() => handleNavClick("workforce")}
             iconColor="text-emerald-500"
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
@@ -1269,7 +1289,7 @@ export default function App() {
             active={activeTab === "laws"}
             icon={<BookOpen />}
             label="Référentiel Légal"
-            onClick={() => setActiveTab("laws")}
+            onClick={() => handleNavClick("laws")}
             iconColor="text-amber-500"
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
@@ -1278,7 +1298,7 @@ export default function App() {
             active={activeTab === "iso"}
             icon={<Award />}
             label="Certification ISO"
-            onClick={() => setActiveTab("iso")}
+            onClick={() => handleNavClick("iso")}
             iconColor="text-[#D4AF37]"
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
@@ -1288,7 +1308,7 @@ export default function App() {
               active={activeTab === "cartographie"}
               icon={<Workflow />}
               label="Cartographie Processus"
-              onClick={() => setActiveTab("cartographie")}
+              onClick={() => handleNavClick("cartographie")}
               iconColor="text-indigo-500"
               teslaMode={teslaMode}
               sidebarOpen={sidebarOpen}
@@ -1298,7 +1318,7 @@ export default function App() {
             active={activeTab === "documents"}
             icon={<FolderOpen />}
             label="Gestion Documentaire"
-            onClick={() => setActiveTab("documents")}
+            onClick={() => handleNavClick("documents")}
             iconColor="text-amber-500"
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
@@ -1307,7 +1327,7 @@ export default function App() {
             active={activeTab === "risks"}
             icon={<ShieldAlert />}
             label="Registre des Risques"
-            onClick={() => setActiveTab("risks")}
+            onClick={() => handleNavClick("risks")}
             iconColor="text-rose-500"
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
@@ -1316,7 +1336,7 @@ export default function App() {
             active={activeTab === "objectifs"}
             icon={<Target />}
             label="Objectifs & Cibles"
-            onClick={() => setActiveTab("objectifs")}
+            onClick={() => handleNavClick("objectifs")}
             iconColor="text-sky-400"
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
@@ -1325,7 +1345,7 @@ export default function App() {
             active={activeTab === "changements"}
             icon={<Sliders />}
             label="Planification Changements"
-            onClick={() => setActiveTab("changements")}
+            onClick={() => handleNavClick("changements")}
             iconColor="text-teal-400"
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
@@ -1334,7 +1354,7 @@ export default function App() {
             active={activeTab === "fournisseurs"}
             icon={<Truck />}
             label="Fournisseurs & Prestataires"
-            onClick={() => setActiveTab("fournisseurs")}
+            onClick={() => handleNavClick("fournisseurs")}
             iconColor="text-amber-400"
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
@@ -1343,7 +1363,7 @@ export default function App() {
             active={activeTab === "permis-travail"}
             icon={<FileCheck />}
             label="Permis de Travail (PTW)"
-            onClick={() => setActiveTab("permis-travail")}
+            onClick={() => handleNavClick("permis-travail")}
             iconColor="text-[#D4AF37]"
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
@@ -1354,7 +1374,7 @@ export default function App() {
               active={activeTab === "settings"}
               icon={<Settings />}
               label="Paramètres"
-              onClick={() => setActiveTab("settings")}
+              onClick={() => handleNavClick("settings")}
               iconColor="text-amber-500"
               teslaMode={teslaMode}
               sidebarOpen={sidebarOpen}
@@ -1439,9 +1459,7 @@ export default function App() {
       </aside>
 
       {/* Main Content */}
-      <main
-        className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${sidebarOpen ? "lg:pl-64" : "lg:pl-20 pl-0"}`}
-      >
+      <main className="flex-1 flex flex-col min-w-0 transition-all duration-300 pl-0">
         <header
           className="dashboard-header h-24 border-b flex items-center justify-between px-8 sticky top-0 z-40 transition-all duration-500 overflow-hidden relative text-white border-[#D4AF37]/30"
           style={{
@@ -1452,27 +1470,21 @@ export default function App() {
         >
           <div className="absolute inset-0 bg-white/20 backdrop-blur-[0.5px] z-0 pointer-events-none" />
           <div className="flex items-center gap-6 relative z-10">
-            {!sidebarOpen ? (
-              <button
-                onClick={() => setSidebarOpen(true)}
-                title="Afficher le menu"
-                className={`p-3 rounded-2xl flex items-center justify-center transition-all duration-300 shadow-md active:scale-95 border cursor-pointer ${
-                  teslaMode
-                    ? "bg-zinc-900 border-zinc-800 text-white hover:bg-zinc-800"
-                    : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50 shadow-sm"
-                }`}
-              >
-                <PanelLeftOpen className="w-5 h-5" />
-              </button>
-            ) : (
-              <button
-                onClick={() => setSidebarOpen(false)}
-                className="p-3 bg-slate-900 text-white rounded-2xl lg:hidden shadow-lg shadow-slate-200"
-                title="Masquer le menu"
-              >
-                <Activity className="w-5 h-5" />
-              </button>
-            )}
+            <button
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+              title={sidebarOpen ? "Masquer le menu" : "Afficher le menu de navigation"}
+              className={`p-3 rounded-2xl flex items-center justify-center transition-all duration-300 shadow-md active:scale-95 border cursor-pointer ${
+                teslaMode
+                  ? "bg-zinc-900 border-zinc-800 text-white hover:bg-zinc-800"
+                  : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50 shadow-sm"
+              }`}
+            >
+              {sidebarOpen ? (
+                <PanelLeftClose className="w-5 h-5 text-red-400" />
+              ) : (
+                <PanelLeftOpen className="w-5 h-5 text-[#D4AF37]" />
+              )}
+            </button>
 
             {isUserAdmin ? (
               <div
@@ -1755,6 +1767,20 @@ export default function App() {
               <CheckCircle className="w-5 h-5" />
               <p className="text-xs font-black uppercase tracking-widest">
                 {successMessage}
+              </p>
+            </motion.div>
+          )}
+
+          {showError && (
+            <motion.div
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="mb-8 bg-rose-600 text-white px-6 py-4 rounded-2xl shadow-xl flex items-center gap-3"
+            >
+              <AlertTriangle className="w-5 h-5 shrink-0" />
+              <p className="text-xs font-black uppercase tracking-widest">
+                {errorMessage}
               </p>
             </motion.div>
           )}
@@ -2196,7 +2222,7 @@ export default function App() {
                     </div>
 
                     {/* Block 3: Demandes de suppression des modules (ISO, Risques, Fournisseurs, etc.) */}
-                    {isSuperAdmin && (
+                    {isSuperAdmin ? (
                       <div className="space-y-3 pt-6 border-t border-slate-200/60">
                         <div className="flex items-center justify-between">
                           <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-400">
@@ -2250,11 +2276,7 @@ export default function App() {
 
                                 <div className="flex gap-2 shrink-0 self-end md:self-center">
                                   <button
-                                    onClick={async () => {
-                                      await db.refuserDemandeSuppression(demande.id, user.name);
-                                      triggerSuccess("Demande de suppression refusée.");
-                                      setDemandesSuppression(db.getDemandesSuppression());
-                                    }}
+                                    onClick={() => setRefusingDemande(demande)}
                                     className={`px-3 py-2 text-[9px] font-black uppercase tracking-wider rounded-xl border transition-all cursor-pointer ${
                                       teslaMode
                                         ? "bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-300"
@@ -2265,9 +2287,13 @@ export default function App() {
                                   </button>
                                   <button
                                     onClick={async () => {
-                                      await db.validerDemandeSuppression(demande.id, user.name);
-                                      triggerSuccess(`Suppression validée pour "${demande.libelle}".`);
-                                      setDemandesSuppression(db.getDemandesSuppression());
+                                      try {
+                                        await db.validerDemandeSuppression(demande.id, user.name);
+                                        triggerSuccess(`Suppression validée pour "${demande.libelle}".`);
+                                        setDemandesSuppression(db.getDemandesSuppression());
+                                      } catch (err: any) {
+                                        triggerError(err?.message || "La suppression n'a pas pu être exécutée (connexion ou droits). La demande reste en attente.");
+                                      }
                                     }}
                                     className="px-4 py-2 text-[9px] font-black uppercase tracking-wider rounded-xl bg-red-600 hover:bg-red-700 text-white transition-all cursor-pointer shadow-sm"
                                   >
@@ -2278,7 +2304,114 @@ export default function App() {
                             ))}
                           </div>
                         )}
+
+                        {/* Historique des demandes traitées */}
+                        {demandesSuppression.filter(d => d.statut !== 'EN_ATTENTE').length > 0 && (
+                          <div className="pt-4 border-t border-slate-200/60 space-y-3">
+                            <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                              Historique des demandes traitées ({demandesSuppression.filter(d => d.statut !== 'EN_ATTENTE').length})
+                            </h4>
+                            <div className="space-y-2.5 max-h-[200px] overflow-y-auto pr-1">
+                              {demandesSuppression.filter(d => d.statut !== 'EN_ATTENTE').map((d) => (
+                                <div
+                                  key={d.id}
+                                  className={`p-3 rounded-2xl border text-xs ${
+                                    d.statut === 'ACCEPTEE'
+                                      ? 'bg-emerald-50/50 border-emerald-100'
+                                      : 'bg-amber-50/50 border-amber-200/80'
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className={`text-[8px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider ${
+                                        d.statut === 'ACCEPTEE' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-200 text-amber-900'
+                                      }`}>
+                                        {d.statut === 'ACCEPTEE' ? 'Supprimé' : 'Refusé / Conservé'}
+                                      </span>
+                                      <span className="text-[8px] font-bold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">
+                                        {d.collection}
+                                      </span>
+                                      <span className="text-[8px] font-bold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">
+                                        {d.site}
+                                      </span>
+                                    </div>
+                                    {d.dateDecision && (
+                                      <span className="text-[9px] text-slate-400">
+                                        Traité le {new Date(d.dateDecision).toLocaleDateString()} par {d.decideParNom}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="font-bold text-slate-900 text-[11px] truncate">
+                                    {d.libelle}
+                                  </div>
+                                  <div className="text-[10px] text-slate-500 mt-0.5">
+                                    Demandé par : {d.demandeParNom} (Motif : {d.motif})
+                                  </div>
+                                  {d.statut === 'REFUSEE' && d.motifRefus && (
+                                    <div className="mt-1.5 p-2 bg-amber-100/70 border border-amber-300/70 rounded-xl text-[10px] text-amber-900 font-sans">
+                                      <span className="font-bold">Motif du refus ({d.decideParNom || 'Super Admin'}) : </span>
+                                      <span>{d.motifRefus}</span>
+                                    </div>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
+                    ) : (
+                      demandesSuppression.filter(d => d.demandeParUid === user?.id || d.demandeParNom === user?.name).length > 0 && (
+                        <div className="space-y-3 pt-6 border-t border-slate-200/60">
+                          <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                            Mes demandes de suppression ({demandesSuppression.filter(d => d.demandeParUid === user?.id || d.demandeParNom === user?.name).length})
+                          </h4>
+                          <div className="space-y-2.5 max-h-[250px] overflow-y-auto pr-1">
+                            {demandesSuppression.filter(d => d.demandeParUid === user?.id || d.demandeParNom === user?.name).map((d) => (
+                              <div
+                                key={d.id}
+                                className={`p-3 rounded-2xl border text-xs ${
+                                  d.statut === 'ACCEPTEE'
+                                    ? 'bg-emerald-50/50 border-emerald-100'
+                                    : d.statut === 'REFUSEE'
+                                      ? 'bg-amber-50/50 border-amber-200/80'
+                                      : 'bg-slate-50 border-slate-100'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className={`text-[8px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider ${
+                                      d.statut === 'ACCEPTEE' ? 'bg-emerald-100 text-emerald-800' : d.statut === 'REFUSEE' ? 'bg-amber-200 text-amber-900' : 'bg-slate-200 text-slate-700'
+                                    }`}>
+                                      {d.statut === 'ACCEPTEE' ? 'Supprimé' : d.statut === 'REFUSEE' ? 'Refusé' : 'En attente'}
+                                    </span>
+                                    <span className="text-[8px] font-bold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">
+                                      {d.collection}
+                                    </span>
+                                    <span className="text-[8px] font-bold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">
+                                      {d.site}
+                                    </span>
+                                  </div>
+                                  <span className="text-[9px] text-slate-400">
+                                    {new Date(d.dateDemande).toLocaleDateString()}
+                                  </span>
+                                </div>
+                                <div className="font-bold text-slate-900 text-[11px] truncate">
+                                  {d.libelle}
+                                </div>
+                                <div className="text-[10px] text-slate-500 mt-0.5">
+                                  Motif : {d.motif}
+                                </div>
+                                {d.statut === 'REFUSEE' && d.motifRefus && (
+                                  <div className="mt-1.5 p-2 bg-amber-100/70 border border-amber-300/70 rounded-xl text-[10px] text-amber-900 font-sans">
+                                    <span className="font-bold">Motif du refus ({d.decideParNom || 'Super Admin'}) : </span>
+                                    <span>{d.motifRefus}</span>
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )
                     )}
                   </>
                 )}
@@ -2287,6 +2420,20 @@ export default function App() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* MODAL REFUS MOTIVÉ DE SUPPRESSION (ISO 45001 Sécurité) */}
+      {refusingDemande && (
+        <RefusDemandeModal
+          isOpen={!!refusingDemande}
+          onClose={() => setRefusingDemande(null)}
+          demande={refusingDemande}
+          onConfirm={async (motifRefus) => {
+            await db.refuserDemandeSuppression(refusingDemande.id, user.name, motifRefus);
+            triggerSuccess(`Demande de suppression refusée pour "${refusingDemande.libelle}". Motif consigné.`);
+            setDemandesSuppression(db.getDemandesSuppression());
+          }}
+        />
+      )}
 
       {/* Dynamic Official Message Modal with Reply Functionality */}
       <AnimatePresence>
