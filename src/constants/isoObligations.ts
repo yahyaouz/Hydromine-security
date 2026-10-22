@@ -4,9 +4,9 @@ export const ISO_OBLIGATIONS: IsoObligation[] = [
   {
     id: 'sensi-mensuelle',
     norme: 'ISO 45001',
-    clause: '7.2',
+    clause: '7.3',
     titre: 'Sensibilisations HSE',
-    description: 'Minimum 4 sensibilisations par chantier par mois',
+    description: 'Objectif interne : minimum 4 sensibilisations par chantier par mois',
     frequence: 'MENSUELLE',
     moduleExcellence: 'Culture & Formations',
     targetTab: 'safety-culture'
@@ -16,7 +16,7 @@ export const ISO_OBLIGATIONS: IsoObligation[] = [
     norme: 'ISO 45001',
     clause: '9.2',
     titre: 'Audit terrain interne',
-    description: 'Minimum 2 audits terrain par chantier par mois',
+    description: 'Objectif interne : minimum 2 audits terrain par chantier par mois',
     frequence: 'MENSUELLE',
     moduleExcellence: 'Audits HSE',
     targetTab: 'audits'
@@ -26,7 +26,7 @@ export const ISO_OBLIGATIONS: IsoObligation[] = [
     norme: 'ISO 45001',
     clause: '7.4',
     titre: 'Dialogues de sécurité',
-    description: 'Minimum 8 dialogues par chantier par mois',
+    description: 'Objectif interne : minimum 8 dialogues par chantier par mois',
     frequence: 'MENSUELLE',
     moduleExcellence: 'Dialogues Sécurité',
     targetTab: 'dialogues'
@@ -36,7 +36,7 @@ export const ISO_OBLIGATIONS: IsoObligation[] = [
     norme: 'ISO 45001',
     clause: '9.1',
     titre: 'Saisie des KPIs sécurité',
-    description: 'Heures travaillées et indicateurs TF1/TG à saisir chaque mois',
+    description: 'Objectif interne : heures travaillées et indicateurs TF1/TG à saisir chaque mois',
     frequence: 'MENSUELLE',
     moduleExcellence: 'Pilotage Stratégique',
     targetTab: 'home'
@@ -54,9 +54,9 @@ export const ISO_OBLIGATIONS: IsoObligation[] = [
   {
     id: 'capa-suivi',
     norme: 'ISO 45001',
-    clause: '8.1',
+    clause: '10.2',
     titre: 'Clôture des plans d\'action',
-    description: 'Les CAPA priorité HAUTE doivent être fermées sous 15 jours',
+    description: 'Objectif interne : les CAPA priorité HAUTE doivent être fermées sous 15 jours',
     frequence: 'MENSUELLE',
     moduleExcellence: 'Plans d\'Actions',
     targetTab: 'field-records'
@@ -66,7 +66,7 @@ export const ISO_OBLIGATIONS: IsoObligation[] = [
     norme: 'ISO 45001',
     clause: '9.3',
     titre: 'Revue de direction',
-    description: 'Revue de direction ISO formalisée annuellement minimum',
+    description: 'Revue de direction à intervalle planifié (objectif interne : au moins une par an)',
     frequence: 'ANNUELLE',
     moduleExcellence: 'Présentations Mensuelles',
     targetTab: 'presentations'
@@ -74,9 +74,9 @@ export const ISO_OBLIGATIONS: IsoObligation[] = [
   {
     id: 'reevaluation-risques',
     norme: 'ISO 45001',
-    clause: '6.1',
+    clause: '6.1.2',
     titre: 'Réévaluation des risques',
-    description: 'Réévaluation annuelle des risques par chantier',
+    description: 'Objectif interne : revue annuelle du registre des risques par chantier',
     frequence: 'ANNUELLE',
     moduleExcellence: 'Audits HSE',
     targetTab: 'audits'

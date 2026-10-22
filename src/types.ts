@@ -139,7 +139,7 @@ export interface PlanAction {
   delai: string;
   statut: 'A FAIRE' | 'EN COURS' | 'TERMINE';
   originId: string;
-  originType: 'INCIDENT' | 'AVERTISSEMENT' | 'AUDIT' | 'ANOMALIE' | 'MANUEL' | 'VGP' | 'FOURNISSEUR';
+  originType: 'INCIDENT' | 'AVERTISSEMENT' | 'AUDIT' | 'ANOMALIE' | 'MANUEL' | 'VGP' | 'FOURNISSEUR' | 'URGENCE' | 'COORDINATION';
   site: Site;
   typeMesure?: TypeMesurePrevention;
   justificationHierarchie?: string;
@@ -293,7 +293,19 @@ export interface Sensibilisation {
   sujets73?: ('POLITIQUE_OBJECTIFS' | 'CONTRIBUTION' | 'CONSEQUENCES_NC' | 'INCIDENTS_ENQUETES' | 'DANGERS_RISQUES' | 'DROIT_RETRAIT')[];
   sujetsEnv?: ('POLITIQUE_ENV' | 'ASPECTS_IMPACTS' | 'CONTRIBUTION_SME' | 'CONSEQUENCES_NC')[];
   efficaciteEvaluee?: boolean;
+  sujetConsultation?: SujetConsultationSST;
 }
+
+export type SujetConsultationSST =
+  | 'POLITIQUE'
+  | 'ROLES'
+  | 'EXIGENCES_LEGALES'
+  | 'OBJECTIFS'
+  | 'SOUS_TRAITANTS'
+  | 'SURVEILLANCE'
+  | 'AUDIT'
+  | 'AMELIORATION'
+  | 'AUTRE';
 
 export interface DialogueSecurite {
   id: string;
@@ -311,6 +323,7 @@ export interface DialogueSecurite {
   statut: "FAIT" | "EN_COURS" | "PLANIFIE";
   synced?: boolean;
   createdAt?: string;
+  sujetConsultation?: SujetConsultationSST;
 }
 
 export interface DialogueEditLog {
@@ -490,6 +503,7 @@ export interface LegalReference {
   decisionSummary: string;
   isCompliant: boolean;
   isLawOfMonth?: boolean;
+  referenceAConfirmer?: boolean;
 }
 
 export interface SafetyFlash {
@@ -748,6 +762,7 @@ export interface RevueDirection {
   evolutionObligationsPartiesInteressees?: string; // Entrée ISO 14001 §9.3 b 2
   evolutionAspectsSignificatifs?: string;          // Entrée ISO 14001 §9.3 b 3
   decisions: DecisionRevueDirection[];
+  entreeOpportunitesAmelioration?: string;
   opportunitesAmelioration: string;
   besoinsChangementSMQSE: string;
   // Sorties spécifiques ISO 45001 §9.3 a, d, f, g & ISO 14001 §9.3
@@ -797,6 +812,8 @@ export interface RisqueRegistre {
   };
   natureRisqueOpportunite?: 'RISQUE' | 'OPPORTUNITE';
   travailleursConsultes?: string; // Travailleurs consultés sur l'évaluation (Clause 5.4 e 2)
+  situationTravail?: 'HABITUELLE' | 'INHABITUELLE' | 'URGENCE_POTENTIELLE'; // ISO 45001 §6.1.2.1 b) et d)
+  personnesExposees?: ('TRAVAILLEURS' | 'INTERVENANTS_EXTERIEURS' | 'VISITEURS' | 'VOISINAGE')[]; // §6.1.2.1 e)
   createdAt: string;
   synced?: boolean;
 }
@@ -881,10 +898,12 @@ export interface PermisTravail {
   dateEmission: string;
   dateExpiration: string;
   conditionsVerifiees: {
-    atmosphereTestee?: boolean;
-    isolationEnergieVerifiee?: boolean;
-    surveillanceIncendie?: boolean;
-    protectionChute?: boolean;
+    atmosphereTestee?: boolean | 'OUI' | 'NON' | 'SANS_OBJET';
+    isolationEnergieVerifiee?: boolean | 'OUI' | 'NON' | 'SANS_OBJET';
+    surveillanceIncendie?: boolean | 'OUI' | 'NON' | 'SANS_OBJET';
+    protectionChute?: boolean | 'OUI' | 'NON' | 'SANS_OBJET';
+    perimetreBalise?: boolean | 'OUI' | 'NON' | 'SANS_OBJET';
+    [key: string]: boolean | 'OUI' | 'NON' | 'SANS_OBJET' | undefined;
   };
   planSauvetageLie?: string;
   statut: 'EMIS' | 'EN_COURS' | 'CLOTURE' | 'ANNULE' | 'EXPIRE';
@@ -907,5 +926,47 @@ export interface CommunicationExterne {
   createdAt?: string;
 }
 
+export type SeuilParametre = 'consommationEau' | 'consommationGasoil' | 'poussieres' | 'dechetsProduits';
+export type SeuilNature = 'REGLEMENTAIRE' | 'INTERNE' | 'CLIENT';
 
+export interface SeuilEnv {
+  id: string;
+  site: Site | 'TOUS';
+  parametre: SeuilParametre;
+  nomParametre: string;
+  seuilMax: number;
+  seuilMin?: number;
+  unite: string;
+  nature: SeuilNature;
+  referenceLegale?: string;
+  actif: boolean;
+  createdAt?: string;
+  synced?: boolean;
+}
 
+export interface DemandeSuppression {
+  id: string;
+  collection: string;
+  recordId: string;
+  libelle: string;
+  site: Site | 'TOUS';
+  motif: string;
+  demandeParNom: string;
+  demandeParUid: string;
+  dateDemande: string;
+  statut: 'EN_ATTENTE' | 'ACCEPTEE' | 'REFUSEE';
+  decideParNom?: string;
+  dateDecision?: string;
+  motifRefus?: string;
+  synced?: boolean;
+}
+
+export function isSuperAdminUser(user?: UserProfile | null): boolean {
+  if (!user) return false;
+  return !!(
+    (user as any).actualRole === 'SUPER_ADMIN' ||
+    (user.role as string) === 'SUPER_ADMIN' ||
+    (user as any).email === 'yahyaouzrirou@gmail.com' ||
+    user.name === 'Ouzrirou Yahya'
+  );
+}

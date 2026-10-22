@@ -23,6 +23,7 @@ import { CircularGauge } from "./VGPComponents";
 import { generateIsoAuditPdf } from "../lib/pdf";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
 import excellenceLogo from "../assets/images/excellence_logo.webp";
+import { DemandeSuppressionModal } from "./DemandeSuppressionModal";
 
 export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onUpdateScores?: () => void }) {
   const [revues, setRevues] = useState<RevueDirection[]>([]);
@@ -46,6 +47,7 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
   const [formAudits, setFormAudits] = useState('');
   const [formSatisfaction, setFormSatisfaction] = useState('');
   const [formRessources, setFormRessources] = useState('');
+  const [formEntreeOpportunites, setFormEntreeOpportunites] = useState('');
   const [formOpportunites, setFormOpportunites] = useState('');
   const [formBesoinsChangement, setFormBesoinsChangement] = useState('');
   // Nouveaux champs ISO 45001 §9.3 & ISO 14001 §9.3
@@ -89,6 +91,7 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
     setFormAudits('');
     setFormSatisfaction('');
     setFormRessources('');
+    setFormEntreeOpportunites('');
     setFormOpportunites('');
     setFormBesoinsChangement('');
     setFormAtteintePolitiqueObjectifs('');
@@ -130,6 +133,7 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
     setFormAudits(r.resultatsAudits || '');
     setFormSatisfaction(r.satisfactionPartiesInteressees || '');
     setFormRessources(r.adequationRessources || '');
+    setFormEntreeOpportunites(r.entreeOpportunitesAmelioration || '');
     setFormOpportunites(r.opportunitesAmelioration || '');
     setFormBesoinsChangement(r.besoinsChangementSMQSE || '');
     setFormAtteintePolitiqueObjectifs(r.atteintePolitiqueObjectifs || '');
@@ -221,6 +225,7 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
       satisfactionPartiesInteressees: formSatisfaction,
       adequationRessources: formRessources,
       decisions: formDecisions,
+      entreeOpportunitesAmelioration: formEntreeOpportunites,
       opportunitesAmelioration: formOpportunites,
       besoinsChangementSMQSE: formBesoinsChangement,
       atteintePolitiqueObjectifs: formAtteintePolitiqueObjectifs,
@@ -256,12 +261,15 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
     if (onUpdateScores) onUpdateScores();
   };
 
-  const handleDelete = async (id: string) => {
-    if (confirm("Êtes-vous sûr de vouloir supprimer cette Revue de Direction ? Cette action est irréversible.")) {
-      await db.deleteRevueDirection(id);
-      loadRevues();
-      if (onUpdateScores) onUpdateScores();
-    }
+  const [deleteTarget, setDeleteTarget] = useState<RevueDirection | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 3500);
+  };
+
+  const handleDelete = (revue: RevueDirection) => {
+    setDeleteTarget(revue);
   };
 
   const handleToggleDecisionStatus = async (revue: RevueDirection, decisionIndex: number) => {
@@ -386,7 +394,7 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
                       <Edit className="w-4 h-4" />
                     </button>
                     <button
-                      onClick={() => handleDelete(r.id)}
+                      onClick={() => handleDelete(r)}
                       className="p-2 rounded-xl bg-red-950/40 hover:bg-red-900/60 text-red-400 border border-red-800/50 cursor-pointer"
                       title="Supprimer"
                     >
@@ -514,9 +522,15 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
                           <p className="text-slate-300 whitespace-pre-wrap">{r.actionsObjectifsNonAtteints}</p>
                         </div>
                       )}
+                      {r.entreeOpportunitesAmelioration && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Opportunités d'amélioration continue (élément d'entrée g) :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.entreeOpportunitesAmelioration}</p>
+                        </div>
+                      )}
                       {r.opportunitesAmelioration && (
                         <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
-                          <strong className="text-[#D4AF37] block font-semibold mb-1">Opportunités d'amélioration continue (9.3 g / Sorties b) :</strong>
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Décisions sur les opportunités d'amélioration (élément de sortie) :</strong>
                           <p className="text-slate-300 whitespace-pre-wrap">{r.opportunitesAmelioration}</p>
                         </div>
                       )}
@@ -870,12 +884,12 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
                   </div>
 
                   <div>
-                    <label className="block text-slate-400 font-semibold mb-1">12. Opportunités d'amélioration continue (9.3 g)</label>
+                    <label className="block text-slate-400 font-semibold mb-1">Opportunités d'amélioration continue (élément d'entrée g)</label>
                     <textarea
                       rows={2}
-                      value={formOpportunites}
-                      onChange={(e) => setFormOpportunites(e.target.value)}
-                      placeholder="Pistes de progrès et initiatives d'amélioration continue SST..."
+                      value={formEntreeOpportunites}
+                      onChange={(e) => setFormEntreeOpportunites(e.target.value)}
+                      placeholder="Pistes de progrès et initiatives d'amélioration continue SST identifiées en entrée..."
                       className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
                     />
                   </div>
@@ -897,7 +911,7 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
                       />
                     </div>
                     <div>
-                      <label className="block text-slate-400 font-semibold mb-1">Opportunités d'amélioration (9.3 Sorties b)</label>
+                      <label className="block text-slate-400 font-semibold mb-1">Décisions sur les opportunités d'amélioration (élément de sortie)</label>
                       <textarea
                         rows={2}
                         value={formOpportunites}
@@ -1119,6 +1133,36 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
               </div>
             </form>
           </div>
+        </div>
+      )}
+
+      {/* MODAL DE SUPPRESSION SÉCURISÉE */}
+      {deleteTarget && (
+        <DemandeSuppressionModal
+          isOpen={!!deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          collection="revues_direction"
+          recordId={deleteTarget.id}
+          libelle={`Revue de Direction ${deleteTarget.periode} (${deleteTarget.site})`}
+          site={deleteTarget.site}
+          currentUser={user}
+          onDirectDelete={async () => {
+            await db.deleteRevueDirection(deleteTarget.id);
+            loadRevues();
+            if (onUpdateScores) onUpdateScores();
+          }}
+          onSuccess={(msg) => {
+            showToast(msg);
+            loadRevues();
+            if (onUpdateScores) onUpdateScores();
+          }}
+        />
+      )}
+
+      {toastMsg && (
+        <div className="fixed bottom-6 right-6 z-[300] bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 text-xs font-bold flex items-center gap-2 animate-bounce">
+          <CheckCircle className="w-4 h-4 text-emerald-400" />
+          <span>{toastMsg}</span>
         </div>
       )}
     </div>
@@ -1550,7 +1594,7 @@ export function DirectionDashboard({ user }: { user: any }) {
             {isAllIsoReady ? (
               <span className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#D4AF37]/15 text-[#B8960C] border border-[#D4AF37]/40 font-black text-xs uppercase tracking-wider shadow-sm animate-pulse">
                 <CheckCircle className="w-4 h-4 text-[#B8960C]" />
-                ✓ GROUPE PRÊT POUR AUDIT ISO
+                ✓ GROUPE : PREUVES COMPLÈTES
               </span>
             ) : (
               <span className="text-xs text-slate-600 font-semibold tracking-wide">

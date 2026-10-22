@@ -32,17 +32,16 @@ export const ISO_DETAILS: IsoDetail[] = [
     desc: "Structure clé intégrée pour le management des risques géotechniques, foration sous eau et contrôle de l'empoussièrement en milieu confiné.",
     badgeColor: "bg-[#1a7abe] text-white",
     sites: "Tous les chantiers Excellence",
-    cestQuoi: "La norme internationale de référence pour le management de la santé et sécurité au travail. Elle remplace OHSAS 18001 depuis 2018. Elle impose une approche systématique : identifier les risques AVANT les accidents, pas après. Pour Excellence sous-traitant minier, c'est notre certificat de sérieux — sans elle, pas d'accès aux grands donneurs d'ordre comme Managem, CMG, ou SMI.",
+    cestQuoi: "La norme internationale de référence pour le management de la santé et de la sécurité au travail : elle fixe les exigences d'un système de management de la S&ST. Elle impose une approche systématique : identifier les dangers AVANT les accidents, pas après. Excellence l'utilise pour structurer et prouver sa maîtrise des risques sur ses chantiers souterrains.",
     exigences: [
-      "Identification et évaluation de TOUS les risques au fond avant chaque poste (Document d'Identification des Risques — DIR)",
-      "Plan de prévention signé par le donneur d'ordre et Excellence avant démarrage des travaux",
-      "Revue de direction mensuelle avec les indicateurs TF1, TG, nombre d'accidents, quasi-accidents, audits",
-      "Programme de formation obligatoire pour TOUS les nouveaux entrants (induction HSE ≥ 8h)",
-      "Audit interne HSE minimum 1 fois par trimestre par chantier",
-      "Procédures d'urgence affichées et connues de tous les agents (plan d'évacuation fond)",
-      "Consultation et participation des travailleurs : le mineur doit pouvoir signaler un danger SANS CRAINTE",
-      "Droit de retrait : tout travailleur peut quitter une zone dangereuse sans sanction — c'est un DROIT légal",
-      "Sous-traitants : Excellence est responsable de la sécurité de ses propres agents même chez le donneur d'ordre"
+      "Établir un processus continu et proactif d'identification des dangers et d'évaluation des risques (6.1.2)",
+      "Déterminer les exigences légales et autres exigences applicables et y avoir accès (6.1.3)",
+      "Consulter les travailleurs non encadrants et les faire participer ; lever les obstacles à la participation, dont les représailles (5.4)",
+      "Définir les compétences, assurer la sensibilisation des travailleurs, y compris leur capacité à se retirer d'une situation dangereuse (7.2, 7.3)",
+      "Préparer les situations d'urgence et s'exercer périodiquement (8.2)",
+      "Maîtriser les achats et la sous-traitance et coordonner avec les autres employeurs présents sur le lieu de travail (8.1.1, 8.1.4)",
+      "Réaliser des audits internes à des intervalles planifiés (9.2) et une revue de direction à des intervalles planifiés (9.3)",
+      "Traiter les événements et non-conformités : cause, action corrective, vérification de l'efficacité (10.2)"
     ],
     parChantier: {
       SMI: {
@@ -54,11 +53,11 @@ export const ISO_DETAILS: IsoDetail[] = [
         badge: "NORMAL"
       },
       KOUDIA: {
-        text: "DIR pour extraction LHD haute capacité, stabilité des fronts d'abattage, circulation engins. Indicateurs de rendement sécurisé.",
+        text: "DIR pour le marinage (LHD), la stabilité des fronts d'avancement et la circulation des engins. Indicateurs d'avancement sécurisé.",
         badge: "NORMAL"
       },
       "BOU-AZZER": {
-        text: "DIR arsenic OBLIGATOIRE. Procédure de décontamination formalisée. Surveillance médicale annuelle de chaque agent (arsenic urinaire). Foration sous eau systématique documentée.",
+        text: "DIR arsenic OBLIGATOIRE. Procédure de décontamination formalisée. Surveillance médicale annuelle de chaque agent (arsenic urinaire). Foration sous eau systématique documentée. Soutènement continu des galeries (pansements).",
         badge: "NORMAL"
       },
       OUANSIMI: {
@@ -76,12 +75,12 @@ export const ISO_DETAILS: IsoDetail[] = [
       "Rapports mensuels HSE avec KPIs (module Présentations ✓)"
     ],
     kpis: [
-      "TF1 (Taux de Fréquence des accidents avec arrêt) → objectif < 5",
-      "TF2 (Taux de Fréquence tous accidents) → objectif < 10",
-      "TG (Taux de Gravité) → objectif < 0,5",
-      "Taux de réalisation des sensibilisations → objectif ≥ 90%",
-      "Taux de clôture des CAPA dans les délais → objectif ≥ 80%",
-      "Nombre d'audits réalisés vs planifiés → objectif 100%",
+      "TF1 (Taux de Fréquence des accidents avec arrêt) → objectif interne < 5",
+      "TF2 (Taux de Fréquence tous accidents) → objectif interne < 10",
+      "TG (Taux de Gravité) → objectif interne < 0,5",
+      "Taux de réalisation des sensibilisations → objectif interne ≥ 90%",
+      "Taux de clôture des CAPA dans les délais → objectif interne ≥ 80%",
+      "Nombre d'audits réalisés vs planifiés → objectif interne 100%",
       "Jours sans accident (compteur) → maximum possible"
     ],
     modulesPlatforme: [
@@ -97,14 +96,14 @@ export const ISO_DETAILS: IsoDetail[] = [
     id: "iso-14001",
     title: "ISO 14001",
     subtitle: "Management Environnemental",
-    desc: "Normes de gestion des déblais issus du marinage et des eaux d'exhaure de chantier et réduction de l'éco-impact.",
+    desc: "Gestion des déblais issus du marinage, des déchets de chantier, des déversements accidentels et des poussières ; réduction de l'impact environnemental de nos activités.",
     badgeColor: "bg-emerald-600 text-white",
     sites: "Priorité BOU-AZZER, OUANSIMI — Tous sites",
-    cestQuoi: "La norme internationale pour gérer l'impact de nos activités sur l'environnement. En mine souterraine, on produit des déchets toxiques (eaux arsenicales à BOU-AZZER), on consomme de l'eau souterraine (exhaure), on génère des poussières. ISO 14001 impose de mesurer, contrôler et réduire ces impacts. Managem l'exige déjà pour tous ses sous-traitants sur BOU-AZZER.",
+    cestQuoi: "La norme internationale pour gérer l'impact de nos activités sur l'environnement. En mine souterraine, nos activités génèrent des poussières, des déchets de chantier (huiles usées, batteries, emballages), des risques de déversement et une consommation d'eau de foration. L'ISO 14001 demande d'identifier ces aspects, de les maîtriser et de les améliorer.",
     exigences: [
       "Identification de tous les aspects environnementaux significatifs : eau, air, sol, déchets, énergie",
-      "Plan de gestion des eaux d'exhaure : où vont les eaux pompées ? Traitement avant rejet ?",
-      "Gestion des déchets miniers : stériles, huiles usées, batteries, emballages explosifs",
+      "Eaux rencontrées en galerie : pompage vers le point de collecte désigné par le donneur d'ordre ; aucun traitement ni rejet par Hydromines",
+      "Gestion des déchets de chantier : huiles usées, batteries, emballages d'explosifs ; destination des déblais du marinage fixée par le donneur d'ordre",
       "Contrôle des émissions de poussières : foration sous eau, brumisateurs, masques P3",
       "Suivi de consommation des carburants et lubrifiants (liaison avec plateforme Carburants)",
       "Procédure de gestion des déversements accidentels (fuel, huile hydraulique ISO 68)",
@@ -112,23 +111,23 @@ export const ISO_DETAILS: IsoDetail[] = [
     ],
     parChantier: {
       SMI: {
-        text: "Gestion des eaux de mine (exhaure vers bassin de décantation), poussières lors foration (buse d'eau sur foreuse), huiles LHD ST2D/ST2G (collecte huiles usées).",
+        text: "Poussières lors de la foration (buse d'eau sur foreuse), collecte des huiles usées des engins de marinage, pompage local des venues d'eau vers le point désigné par le donneur d'ordre.",
         badge: "NORMAL"
       },
       OUMEJRANE: {
-        text: "Gestion des eaux souterraines, déchets de forage, poussières galeries.",
+        text: "Déchets de forage, poussières en galerie, pompage local des venues d'eau vers le point désigné par le donneur d'ordre.",
         badge: "NORMAL"
       },
       KOUDIA: {
-        text: "Impact de l'avancement des galeries sur la stabilité du terrain, gestion des déblais, eaux de ruissellement.",
+        text: "Gestion des déblais du marinage selon les consignes du donneur d'ordre, prévention des fuites d'huile, poussières.",
         badge: "NORMAL"
       },
       "BOU-AZZER": {
-        text: "Eaux d'exhaure arsenicales interdites de rejet direct. Bassin de traitement obligatoire. Contrôle arsenic dans l'air (valeur limite : 0,01 mg/m³). Poussières arsenicales = déchets dangereux classe 1. Foration SOUS EAU documentée à chaque poste.",
+        text: "Maîtrise de l'exposition à l'arsenic (foration sous eau systématique documentée à chaque poste, décontamination, EPI), déchets dangereux de chantier, pompage local des eaux vers le réseau du donneur d'ordre sans traitement ni rejet par Hydromines.",
         badge: "CRITIQUE"
       },
       OUANSIMI: {
-        text: "Gestion exhaure, prévention pollution nappe phréatique, déchets solides.",
+        text: "À Ouansimi, Hydromines assure l'exhaure (pompage des venues d'eau) ; prévention des fuites d'huile et de carburant, déchets de chantier.",
         badge: "NORMAL"
       }
     },
@@ -136,17 +135,17 @@ export const ISO_DETAILS: IsoDetail[] = [
       "Registre des aspects environnementaux significatifs",
       "Bordereaux de suivi des déchets dangereux (huiles, batteries, emballages explosifs)",
       "Relevés de consommation eau/carburant/énergie mensuels",
-      "Résultats analyses eau d'exhaure (pH, arsenic, métaux lourds) pour BOU-AZZER",
+      "Registre des interventions d'arrosage et foration sous eau",
       "Rapports déversements accidentels et actions correctives",
       "Registre de sensibilisation environnementale"
     ],
     kpis: [
-      "Volume eau d'exhaure pompée et traitée (m³/mois) par site",
-      "Taux de collecte des déchets dangereux → objectif 100%",
-      "Nombre de déversements accidentels → objectif 0",
-      "Concentration arsenic air BOU-AZZER → < 0,01 mg/m³",
+      "Taux de foration sous eau documentée → objectif interne 100%",
+      "Taux de collecte des déchets dangereux de chantier → objectif interne 100%",
+      "Nombre de déversements accidentels d'hydrocarbures → objectif interne 0",
+      "Contrôle exposition arsenic BOU-AZZER : 100% des postes sous eau",
       "Consommation carburant par mètre foré (efficience)",
-      "Nombre de sensibilisations environnementales réalisées/mois"
+      "Sensibilisations environnementales réalisées vs planifiées → objectif interne 100%"
     ],
     modulesPlatforme: [
       "Environnement & Monitoring ✓",
@@ -218,40 +217,37 @@ export const ISO_DETAILS: IsoDetail[] = [
     id: "oit-c176",
     title: "OIT C176",
     subtitle: "Convention Internationale Minière",
-    desc: "Code de loi de l'Organisation Internationale du Travail régissant les droits aux retraits d'urgence et à la double protection active au fond.",
+    desc: "Convention internationale de l'OIT sur la sécurité et la santé dans les mines (1995), utilisée ici comme référence internationale de bonnes pratiques.",
     badgeColor: "bg-purple-600 text-white",
     sites: "Tous les chantiers Excellence",
-    cestQuoi: "La convention internationale de l'Organisation Internationale du Travail spécifiquement dédiée aux mines. Ratifiée par le Maroc en 2013. C'est la loi internationale au-dessus de tout — elle définit les droits fondamentaux du mineur marocain. Contrairement aux normes ISO (volontaires), la C176 est un engagement d'État que le Maroc a signé. Tout employeur minier marocain est légalement tenu de la respecter.",
+    cestQuoi: "Convention de l'Organisation internationale du Travail consacrée aux mines (1995). Sa force juridique au Maroc dépend de sa ratification, à confirmer par le responsable juridique ; elle sert ici de référence internationale de bonnes pratiques.",
     exigences: [
-      "Droit de retrait : Tout mineur qui estime sa vie en danger peut quitter le front SANS SANCTION. Excellence ne peut jamais pénaliser un agent qui a exercé ce droit. C'est ILLÉGAL.",
-      "EPI obligatoires fournis GRATUITEMENT par l'employeur : casque, bottes, combinaison, gants, lunettes, bouchons, masque",
-      "Formation obligatoire avant affectation : aucun nouveau mineur ne peut descendre au fond sans avoir reçu une formation HSE (induction minimale)",
-      "Appareils respiratoires de sauvetage individuels dans toutes les mines souterraines (auto-sauveteurs CO)",
-      "Plan de sauvetage minier : plan d'urgence fond formalisé, équipe de sauvetage identifiée, exercice annuel",
-      "Déclaration obligatoire de tout accident, maladie professionnelle, situation dangereuse",
-      "Inspection régulière des lieux de travail par une personne compétente",
-      "Registre médical : suivi médical annuel de chaque mineur (visite médicale annuelle obligatoire)",
-      "Interdiction d'alcool/drogues au fond — test possible si suspicion"
+      "Se retirer d'une situation dangereuse : principe repris par l'ISO 45001 §7.3 e) (sensibilisation) et §5.4 (participation)",
+      "Équipements de protection individuelle mis à disposition selon l'évaluation des risques (ISO 45001 §6.1.2, §8.1.2)",
+      "Compétences et formation avant l'affectation (ISO 45001 §7.2)",
+      "Plan d'urgence et exercices périodiques (ISO 45001 §8.2)",
+      "Déclaration et enquête des événements (ISO 45001 §10.2)",
+      "Surveillance de l'exposition et suivi de santé selon l'évaluation des risques (ISO 45001 §6.1.2, §9.1.1)"
     ],
     parChantier: {
       SMI: {
-        text: "Auto-sauveteurs CO obligatoires (gaz de tir), plan d'évacuation par niveau (Imiter 1/2/Est), point de rassemblement fond identifié, cache étalonnage mensuel.",
+        text: "Auto-sauveteurs CO (gaz de tir), plan d'évacuation par niveau, point de rassemblement fond identifié.",
         badge: "NORMAL"
       },
       OUMEJRANE: {
-        text: "Plan premiers secours fond (infirmier ou secouriste désigné par poste), auto-sauveteurs, numéro d'urgence surface affiché.",
+        text: "Plan premiers secours fond (secouriste désigné par poste), auto-sauveteurs, numéro d'urgence surface affiché.",
         badge: "NORMAL"
       },
       KOUDIA: {
-        text: "Plan évacuation galeries extraction, signalisation itinéraires de secours, extincteurs aux points stratégiques.",
+        text: "Plan d'évacuation des galeries d'avancement, signalisation des itinéraires de secours, extincteurs aux points stratégiques.",
         badge: "NORMAL"
       },
       "BOU-AZZER": {
-        text: "Surveillance médicale RENFORCÉE (arsenic urinaire semestriel, radio pulmonaire annuelle), auto-sauveteurs + masques P3, douche de décontamination obligatoire à la remontée.",
+        text: "Surveillance de l'exposition (arsenic), auto-sauveteurs et masques P3, douche et vestiaires après le poste.",
         badge: "CRITIQUE"
       },
       OUANSIMI: {
-        text: "Plan anti-inondation (exhaure de secours), procédure alarme montée des eaux, auto-sauveteurs.",
+        text: "Plan d'urgence venue d'eau (pompage d'urgence), procédure d'alerte, auto-sauveteurs.",
         badge: "NORMAL"
       }
     },
@@ -261,15 +257,15 @@ export const ISO_DETAILS: IsoDetail[] = [
       "Registre des auto-sauveteurs (vérification mensuelle, date péremption)",
       "Comptes-rendus exercices d'évacuation annuels",
       "Fiches de visite médicale annuelle par agent",
-      "Déclarations d'accidents au Ministère de l'Emploi (formulaire AT)",
+      "Déclarations d'événements selon la procédure du site et la réglementation applicable",
       "Registre des inspections terrain (visite HSE hebdomadaire documentée)"
     ],
     kpis: [
-      "Taux de couverture EPI → objectif 100% des agents équipés",
-      "Taux de formation induction → objectif 100% des nouvelles recrues",
-      "Délai déclaration accident → < 24h légalement",
-      "Taux de réalisation visites médicales annuelles → objectif 100%",
-      "Vérification auto-sauveteurs → 100% fonctionnels chaque mois"
+      "Taux de couverture EPI → objectif interne 100% des agents équipés",
+      "Taux de formation induction → objectif interne 100% des nouvelles recrues",
+      "Délai de déclaration des événements → objectif interne",
+      "Taux de réalisation visites médicales annuelles → objectif interne 100%",
+      "Vérification auto-sauveteurs → objectif interne 100% fonctionnels chaque mois"
     ],
     modulesPlatforme: [
       "Effectifs & Travailleurs ✓",
@@ -383,7 +379,7 @@ export const ISO_DETAILS: IsoDetail[] = [
     ],
     kpis: [
       "Taux d'agents équipés de la protection respiratoire adaptée → objectif 100%",
-      "Concentration poussières BOU-AZZER (arsenic) → < 0,01 mg/m³",
+      "Mesures d'exposition (poussières, arsenic) reçues du donneur d'ordre et comparées à la limite réglementaire applicable",
       "Taux de renouvellement filtres P3 dans les délais → objectif 100%",
       "Taux de formation \"port du masque\" → objectif 100% des agents fond"
     ],
@@ -395,3 +391,11 @@ export const ISO_DETAILS: IsoDetail[] = [
     ]
   }
 ];
+
+export const ETAPES_CYCLE_DE_VIE = [
+  'AMONT_FOURNISSEURS',
+  'EXTRACTION_FOND_JOUR',
+  'TRANSPORT_EXPEDITION',
+  'FERMETURE_REHABILITATION'
+] as const;
+

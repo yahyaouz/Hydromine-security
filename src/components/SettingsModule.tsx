@@ -20,7 +20,8 @@ import {
   ChecklistItemConfig, AuditPointage, PointageExplanation, PlannedDay, DialogueEditLog, HierarchyCategory,
   MessageOfficiel, MessageReponse, CommunicationExterne, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, HseWeeklyReport,
   IsoObligation, ObligationFrequence, ObligationStatut, ObligationEcheance, DocumentIso, DocCategorie,
-  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog
+  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog,
+  SeuilEnv, SeuilParametre, SeuilNature
 } from "../types";
 import { db, SecurityThreat, BannedUser } from "../lib/db";
 import { sanitizeInput, detectThreat, validateImageFile, buildThreatReport } from "../lib/security";
@@ -28,6 +29,7 @@ import { auth, db as firestore, storage } from "../lib/firebase";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { doc, onSnapshot, collection } from "firebase/firestore";
 import { PDFDownloadLink } from "./PDFDownloadLink";
+import { DemandeSuppressionModal } from "./DemandeSuppressionModal";
 import { ISO_DETAILS } from "../constants/isoData";
 import { ISO_CLAUSES_MAP, getIsoScoreStatus, getIsoScoreColor, getIsoScoreLabel } from "../constants/isoMapping";
 import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calculerDateRevision } from "../constants/documentsObligatoires";
@@ -58,7 +60,6 @@ const THEMES = [
   "Circulation des engins en rampe et galeries",
   "Soutènement : Boulonnage, Grillage et Gunitage",
   "Incendie au fond : Utilisation des auto-sauveteurs",
-  "Stabilité des haldes et versements",
   "Travail en hauteur sur échelles et plateformes",
   "Manutention manuelle et ergonomie en milieu exigu",
   "Risques liés aux convoyeurs et points rentrants",
@@ -109,6 +110,12 @@ export function SettingsModule({
 
   const isSuperAdmin = (user as any).actualRole === "SUPER_ADMIN" || (user.role as string) === "SUPER_ADMIN" || (user as any).email === "yahyaouzrirou@gmail.com" || user.name === "Ouzrirou Yahya";
   const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
+  const [deleteTargetItem, setDeleteTargetItem] = useState<{ id: string; libelle: string; site: Site; collection: string; directDelete: () => Promise<void> } | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 3500);
+  };
 
   // Load real-time stats for Cybersecurity
   useEffect(() => {
@@ -189,6 +196,105 @@ export function SettingsModule({
   const [isSavingComm, setIsSavingComm] = useState(false);
   const [commList, setCommList] = useState<CommunicationExterne[]>(() => db.getCommunicationsExternes());
 
+  // Seuils Environnementaux (ISO 14001 Clauses 9.1 & 9.1.2)
+  const [seuilsEnvList, setSeuilsEnvList] = useState<SeuilEnv[]>(() => db.getSeuilsEnv());
+  const [showSeuilModal, setShowSeuilModal] = useState(false);
+  const [editingSeuilId, setEditingSeuilId] = useState<string | null>(null);
+  const [seuilFormData, setSeuilFormData] = useState<{
+    site: Site | 'TOUS';
+    parametre: SeuilParametre;
+    nomParametre: string;
+    seuilMax: number;
+    seuilMin?: number;
+    unite: string;
+    nature: SeuilNature;
+    referenceLegale: string;
+    actif: boolean;
+  }>({
+    site: 'TOUS',
+    parametre: 'poussieres',
+    nomParametre: 'Poussières totales TSP en suspension (galeries)',
+    seuilMax: 5.0,
+    unite: 'mg/m³',
+    nature: 'INTERNE',
+    referenceLegale: 'Valeur de référence interne, à confirmer avec le donneur d\'ordre',
+    actif: true
+  });
+
+  const refreshSeuils = () => {
+    setSeuilsEnvList(db.getSeuilsEnv());
+  };
+
+  const handleSaveSeuilEnv = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!seuilFormData.nomParametre.trim()) {
+      alert("Le nom du paramètre est obligatoire.");
+      return;
+    }
+    try {
+      if (editingSeuilId) {
+        const updated: SeuilEnv = {
+          id: editingSeuilId,
+          site: seuilFormData.site,
+          parametre: seuilFormData.parametre,
+          nomParametre: seuilFormData.nomParametre.trim(),
+          seuilMax: Number(seuilFormData.seuilMax) || 0,
+          seuilMin: seuilFormData.seuilMin !== undefined ? Number(seuilFormData.seuilMin) : undefined,
+          unite: seuilFormData.unite,
+          nature: seuilFormData.nature,
+          referenceLegale: seuilFormData.referenceLegale.trim() || undefined,
+          actif: seuilFormData.actif,
+          synced: false
+        };
+        await db.updateSeuilEnv(updated);
+      } else {
+        const item: SeuilEnv = {
+          id: crypto.randomUUID(),
+          site: seuilFormData.site,
+          parametre: seuilFormData.parametre,
+          nomParametre: seuilFormData.nomParametre.trim(),
+          seuilMax: Number(seuilFormData.seuilMax) || 0,
+          seuilMin: seuilFormData.seuilMin !== undefined ? Number(seuilFormData.seuilMin) : undefined,
+          unite: seuilFormData.unite,
+          nature: seuilFormData.nature,
+          referenceLegale: seuilFormData.referenceLegale.trim() || undefined,
+          actif: seuilFormData.actif,
+          createdAt: new Date().toISOString(),
+          synced: false
+        };
+        await db.addSeuilEnv(item);
+      }
+      refreshSeuils();
+      setShowSeuilModal(false);
+      setEditingSeuilId(null);
+    } catch (err: any) {
+      alert("Erreur lors de l'enregistrement du seuil : " + err.message);
+    }
+  };
+
+  const handleDeleteSeuilEnv = (id: string) => {
+    const s = seuilsEnvList.find(x => x.id === id);
+    setDeleteTargetItem({
+      id,
+      libelle: `Seuil environnemental ${s?.parametre || ''} (${s?.site || 'TOUS'})`,
+      site: (s?.site || 'TOUS') as Site,
+      collection: 'seuils_env',
+      directDelete: async () => {
+        await db.deleteSeuilEnv(id);
+        refreshSeuils();
+      }
+    });
+  };
+
+  const handleToggleSeuilActif = async (s: SeuilEnv) => {
+    try {
+      await db.updateSeuilEnv({ ...s, actif: !s.actif });
+      refreshSeuils();
+    } catch (err: any) {
+      alert("Erreur mise à jour : " + err.message);
+    }
+  };
+
   const handleSaveCommExterne = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!commObjet.trim() || !commResume.trim()) {
@@ -222,14 +328,18 @@ export function SettingsModule({
     }
   };
 
-  const handleDeleteCommExterne = async (id: string) => {
-    if (!window.confirm("Supprimer cet enregistrement de communication externe ?")) return;
-    try {
-      await db.deleteCommunicationExterne(id);
-      setCommList(db.getCommunicationsExternes());
-    } catch (err: any) {
-      alert("Erreur lors de la suppression: " + err.message);
-    }
+  const handleDeleteCommExterne = (id: string) => {
+    const c = commList.find(x => x.id === id);
+    setDeleteTargetItem({
+      id,
+      libelle: `Communication externe ${c?.destinataire || ''} — ${c?.objet || ''}`,
+      site: (c?.site || 'TOUS') as Site,
+      collection: 'communications_externes',
+      directDelete: async () => {
+        await db.deleteCommunicationExterne(id);
+        setCommList(db.getCommunicationsExternes());
+      }
+    });
   };
 
   const [activeTracksMsgId, setActiveTracksMsgId] = useState<string | null>(null);
@@ -1264,12 +1374,18 @@ export function SettingsModule({
                           <td className="py-3 px-4 text-right">
                             <button
                               disabled={isLocked}
-                              onClick={async () => {
-                                if (window.confirm(`Voulez-vous supprimer l'enregistrement des heures de ${st.site} pour ${st.periode} ?`)) {
-                                  await db.deleteStatsHeure(st.id);
-                                  refresh();
-                                  if (onSuccess) onSuccess("Enregistrement d'heures supprimé.");
-                                }
+                              onClick={() => {
+                                setDeleteTargetItem({
+                                  id: st.id,
+                                  libelle: `Heures travaillées ${st.site} — ${st.periode}`,
+                                  site: st.site,
+                                  collection: 'stats_heures',
+                                  directDelete: async () => {
+                                    await db.deleteStatsHeure(st.id);
+                                    refresh();
+                                    if (onSuccess) onSuccess("Enregistrement d'heures supprimé.");
+                                  }
+                                });
                               }}
                               className={`p-1.5 rounded-lg border transition-all ${
                                 isLocked 
@@ -1702,6 +1818,331 @@ export function SettingsModule({
               </table>
             </div>
           </div>
+
+          {/* Bloc Seuils Environnementaux (ISO 14001:2026 - Clauses 9.1 & 9.1.2) */}
+          <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-50 pb-5">
+              <div className="space-y-1">
+                <h3 className="text-[10px] font-black text-emerald-600 uppercase tracking-widest flex items-center gap-2">
+                  <Activity className="w-3.5 h-3.5 text-emerald-600" /> Seuils Environnementaux (ISO 14001:2026 - Clauses 9.1 & 9.1.2)
+                </h3>
+                <p className="text-xs font-black text-slate-800 uppercase tracking-tight">
+                  Paramètres de surveillance des chantiers fond (Poussières TSP, Eau, Gasoil, Déchets)
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingSeuilId(null);
+                  setSeuilFormData({
+                    site: configSite,
+                    parametre: 'poussieres',
+                    nomParametre: '',
+                    seuilMax: 5.0,
+                    unite: 'mg/m³',
+                    nature: 'INTERNE',
+                    referenceLegale: '',
+                    actif: true
+                  });
+                  setShowSeuilModal(true);
+                }}
+                className="px-4 py-2 bg-emerald-600 text-white text-[9px] font-black uppercase tracking-wider rounded-xl flex items-center gap-1.5 hover:bg-emerald-700 active:scale-95 transition cursor-pointer shadow-sm w-fit"
+              >
+                <Plus className="w-3.5 h-3.5" /> Nouveau Seuil
+              </button>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-100 text-slate-400 text-[9px]">
+                    <th className="py-2.5 font-black uppercase tracking-wider">Site</th>
+                    <th className="py-2.5 font-black uppercase tracking-wider">Paramètre</th>
+                    <th className="py-2.5 font-black uppercase tracking-wider">Désignation</th>
+                    <th className="py-2.5 font-black uppercase tracking-wider text-center">Valeur Seuil</th>
+                    <th className="py-2.5 font-black uppercase tracking-wider text-center">Nature</th>
+                    <th className="py-2.5 font-black uppercase tracking-wider">Référence Légale</th>
+                    <th className="py-2.5 font-black uppercase tracking-wider text-center">Statut</th>
+                    <th className="py-2.5 font-black uppercase tracking-wider text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50">
+                  {seuilsEnvList
+                    .filter((s) => s.site === 'TOUS' || s.site === configSite)
+                    .map((s) => (
+                      <tr key={s.id} className="hover:bg-slate-50/50 transition font-medium">
+                        <td className="py-3 font-black text-slate-800">
+                          <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase ${
+                            s.site === 'TOUS' ? 'bg-slate-100 text-slate-700' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          }`}>
+                            {s.site}
+                          </span>
+                        </td>
+                        <td className="py-3">
+                          <span className="font-bold text-slate-900 uppercase text-[10px]">
+                            {s.parametre === 'poussieres' ? '💨 Poussières TSP' :
+                             s.parametre === 'consommationEau' ? '💧 Eau' :
+                             s.parametre === 'consommationGasoil' ? '⛽ Gasoil' :
+                             s.parametre === 'dechetsProduits' ? '♻️ Déchets' : s.parametre}
+                          </span>
+                        </td>
+                        <td className="py-3 text-slate-600 font-semibold max-w-xs text-[11px]">
+                          {s.nomParametre}
+                        </td>
+                        <td className="py-3 text-center font-black text-slate-900">
+                          {s.seuilMin !== undefined ? (
+                            <span className="text-emerald-700">≥ {s.seuilMin} {s.unite}</span>
+                          ) : (
+                            <span className="text-rose-700">≤ {s.seuilMax} {s.unite}</span>
+                          )}
+                        </td>
+                        <td className="py-3 text-center">
+                          <span className={`px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-wider ${
+                            s.nature === 'REGLEMENTAIRE' ? 'bg-purple-50 text-purple-700 border border-purple-200' :
+                            s.nature === 'CLIENT' ? 'bg-blue-50 text-blue-700 border border-blue-200' :
+                            'bg-slate-100 text-slate-700'
+                          }`}>
+                            {s.nature}
+                          </span>
+                        </td>
+                        <td className="py-3 text-[10px] text-slate-500 italic max-w-xs truncate">
+                          {s.referenceLegale || '—'}
+                        </td>
+                        <td className="py-3 text-center">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleSeuilActif(s)}
+                            className={`px-2 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-wider cursor-pointer transition ${
+                              s.actif ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-400'
+                            }`}
+                          >
+                            {s.actif ? 'ACTIF' : 'INACTIF'}
+                          </button>
+                        </td>
+                        <td className="py-3 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingSeuilId(s.id);
+                                setSeuilFormData({
+                                  site: s.site,
+                                  parametre: s.parametre,
+                                  nomParametre: s.nomParametre,
+                                  seuilMax: s.seuilMax,
+                                  seuilMin: s.seuilMin,
+                                  unite: s.unite,
+                                  nature: s.nature,
+                                  referenceLegale: s.referenceLegale || '',
+                                  actif: s.actif
+                                });
+                                setShowSeuilModal(true);
+                              }}
+                              className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition cursor-pointer"
+                              title="Modifier"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSeuilEnv(s.id)}
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                              title="Supprimer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Modal Ajout/Édition Seuil Environnemental */}
+          {showSeuilModal && (
+            <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+              <div className="bg-white rounded-[2.5rem] p-6 max-w-lg w-full space-y-5 border border-slate-100 shadow-2xl animate-fade-in">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div className="flex items-center gap-2">
+                    <Activity className="w-4 h-4 text-emerald-600" />
+                    <h3 className="text-xs font-black uppercase text-slate-900 tracking-wider">
+                      {editingSeuilId ? 'Modifier le Seuil Environnemental' : 'Nouveau Seuil Environnemental'}
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowSeuilModal(false);
+                      setEditingSeuilId(null);
+                    }}
+                    className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <form onSubmit={handleSaveSeuilEnv} className="space-y-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-black text-slate-500 uppercase">Site d'application</label>
+                      <select
+                        value={seuilFormData.site}
+                        onChange={(e) => setSeuilFormData({ ...seuilFormData, site: e.target.value as any })}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold"
+                      >
+                        <option value="TOUS">TOUS LES SITES</option>
+                        {SITES.map((s) => (
+                          <option key={s} value={s}>{s}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-black text-slate-500 uppercase">Paramètre mesuré</label>
+                      <select
+                        value={seuilFormData.parametre}
+                        onChange={(e) => {
+                          const param = e.target.value as SeuilParametre;
+                          let defaultUnite = 'mg/m³';
+                          let defaultNom = 'Poussières TSP en suspension';
+                          let defaultMax = 5.0;
+                          let defaultMin: number | undefined = undefined;
+                          if (param === 'consommationEau') {
+                            defaultUnite = 'm³';
+                            defaultNom = 'Consommation d\'eau de forage et abattage poussières';
+                            defaultMax = 2000;
+                          } else if (param === 'consommationGasoil') {
+                            defaultUnite = 'L';
+                            defaultNom = 'Consommation de carburant engins fond';
+                            defaultMax = 15000;
+                          } else if (param === 'dechetsProduits') {
+                            defaultUnite = '%';
+                            defaultNom = 'Taux de tri et valorisation des déchets';
+                            defaultMax = 100;
+                            defaultMin = 70;
+                          }
+                          setSeuilFormData({
+                            ...seuilFormData,
+                            parametre: param,
+                            unite: defaultUnite,
+                            nomParametre: defaultNom,
+                            seuilMax: defaultMax,
+                            seuilMin: defaultMin
+                          });
+                        }}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold"
+                      >
+                        <option value="poussieres">Poussières TSP (mg/m³)</option>
+                        <option value="consommationEau">Consommation Eau (m³)</option>
+                        <option value="consommationGasoil">Consommation Gasoil (L)</option>
+                        <option value="dechetsProduits">Taux de Tri Déchets (%)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-black text-slate-500 uppercase">Désignation du paramètre</label>
+                    <input
+                      type="text"
+                      required
+                      value={seuilFormData.nomParametre}
+                      onChange={(e) => setSeuilFormData({ ...seuilFormData, nomParametre: e.target.value })}
+                      placeholder="Ex: Poussières totales TSP en suspension"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-black text-slate-500 uppercase">Seuil Max</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        required
+                        value={seuilFormData.seuilMax}
+                        onChange={(e) => setSeuilFormData({ ...seuilFormData, seuilMax: parseFloat(e.target.value) || 0 })}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-black text-slate-500 uppercase">Seuil Min (Optionnel)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={seuilFormData.seuilMin ?? ''}
+                        onChange={(e) => setSeuilFormData({
+                          ...seuilFormData,
+                          seuilMin: e.target.value !== '' ? parseFloat(e.target.value) : undefined
+                        })}
+                        placeholder="Ex: 70 (%)"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-black text-slate-500 uppercase">Unité</label>
+                      <input
+                        type="text"
+                        required
+                        value={seuilFormData.unite}
+                        onChange={(e) => setSeuilFormData({ ...seuilFormData, unite: e.target.value })}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-black text-slate-500 uppercase">Nature d'exigence</label>
+                      <select
+                        value={seuilFormData.nature}
+                        onChange={(e) => setSeuilFormData({ ...seuilFormData, nature: e.target.value as any })}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold"
+                      >
+                        <option value="REGLEMENTAIRE">RÉGLEMENTAIRE (Légal)</option>
+                        <option value="INTERNE">INTERNE (HydroMines)</option>
+                        <option value="CLIENT">CLIENT (Donneur d'ordre)</option>
+                      </select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-black text-slate-500 uppercase">Référence Légale / Norme</label>
+                      <input
+                        type="text"
+                        value={seuilFormData.referenceLegale}
+                        onChange={(e) => setSeuilFormData({ ...seuilFormData, referenceLegale: e.target.value })}
+                        placeholder="Ex: texte réglementaire cité ou procédure interne"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowSeuilModal(false);
+                        setEditingSeuilId(null);
+                      }}
+                      className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl text-xs font-bold"
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-md transition-all cursor-pointer"
+                    >
+                      {editingSeuilId ? 'Mettre à jour' : 'Créer le Seuil'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -3488,6 +3929,32 @@ export function SettingsModule({
           </div>
 
           <div className="h-6" />
+        </div>
+      )}
+
+      {/* MODAL DE SUPPRESSION SÉCURISÉE */}
+      {deleteTargetItem && (
+        <DemandeSuppressionModal
+          isOpen={!!deleteTargetItem}
+          onClose={() => setDeleteTargetItem(null)}
+          collection={deleteTargetItem.collection}
+          recordId={deleteTargetItem.id}
+          libelle={deleteTargetItem.libelle}
+          site={deleteTargetItem.site}
+          currentUser={user}
+          onDirectDelete={deleteTargetItem.directDelete}
+          onSuccess={(msg) => {
+            showToast(msg);
+            if (onSuccess) onSuccess(msg);
+          }}
+        />
+      )}
+
+      {/* TOAST NOTIFICATION */}
+      {toastMsg && (
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 bg-slate-900 text-white rounded-2xl shadow-2xl border border-slate-700/50 text-xs font-bold animate-in fade-in slide-in-from-bottom-2">
+          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+          <span>{toastMsg}</span>
         </div>
       )}
 

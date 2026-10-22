@@ -12,6 +12,7 @@ import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { ISO_CLAUSES_MAP } from "../constants/isoMapping";
 import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calculerDateRevision, getDocumentExigenceLabel, isClause45001Exigee } from "../constants/documentsObligatoires";
 import { Pagination } from "./CommonUI";
+import { DemandeSuppressionModal } from "./DemandeSuppressionModal";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
 
 interface DocumentFormModalProps {
@@ -522,16 +523,15 @@ export function DocumentsModule() {
     });
   }, [loadData]);
 
-  const handleDeleteDoc = async (docToDelete: DocumentIso) => {
-    if (window.confirm(`Êtes-vous sûr de vouloir supprimer le document ISO "${docToDelete.titre}" ?`)) {
-      try {
-        await db.deleteDocumentIso(docToDelete.id);
-        loadData();
-      } catch (err) {
-        console.error('Erreur lors de la suppression:', err);
-        alert('Erreur lors de la suppression du document.');
-      }
-    }
+  const [deleteTarget, setDeleteTarget] = useState<DocumentIso | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 3500);
+  };
+
+  const handleDeleteDoc = (docToDelete: DocumentIso) => {
+    setDeleteTarget(docToDelete);
   };
 
   // Compute missing templates
@@ -1104,6 +1104,34 @@ export function DocumentsModule() {
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {/* MODAL DE SUPPRESSION SÉCURISÉE */}
+      {deleteTarget && (
+        <DemandeSuppressionModal
+          isOpen={!!deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          collection="documents_iso"
+          recordId={deleteTarget.id}
+          libelle={deleteTarget.titre}
+          site={deleteTarget.site}
+          currentUser={currentUser}
+          onDirectDelete={async () => {
+            await db.deleteDocumentIso(deleteTarget.id);
+            loadData();
+          }}
+          onSuccess={(msg) => {
+            showToast(msg);
+            loadData();
+          }}
+        />
+      )}
+
+      {toastMsg && (
+        <div className="fixed bottom-6 right-6 z-[300] bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 text-xs font-bold flex items-center gap-2 animate-bounce">
+          <CheckCircle className="w-4 h-4 text-emerald-400" />
+          <span>{toastMsg}</span>
         </div>
       )}
     </div>

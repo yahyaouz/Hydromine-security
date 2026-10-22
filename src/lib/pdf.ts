@@ -1,9 +1,10 @@
 import jsPDFDefault, { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Sensibilisation, Evenement, Site, Avertissement, Audit, Anomaly, StatsHeures, PlanAction, LegalReference, IsoScoreResult, IsoClauseScore, IsoScoreStatus, RevueDirection, RisqueRegistre, DialogueSecurite } from '../types';
-import { ISO_CLAUSES_MAP } from '../constants/isoMapping';
+import { ISO_CLAUSES_MAP, getIsoScoreStatus, getIsoScoreLabel } from '../constants/isoMapping';
 import { getDocumentExigenceLabel } from '../constants/documentsObligatoires';
 import { THEME_PRESETS_QUALITE } from '../components/SensibilisationComponents';
+import { CONDITION_REQUISE_PAR_TYPE } from '../constants/permisConditions';
 import { db } from './db';
 
 const getSafejsPDFConstructor = (): any => {
@@ -3648,7 +3649,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   const iso9001 = scoresGroupe.iso9001;
 
   const consolidatedScore = Math.round(iso45001.pourcentage * 0.5 + iso14001.pourcentage * 0.3 + iso9001.pourcentage * 0.2);
-  const isAuditReady = consolidatedScore >= 85;
+  const isAuditReady = consolidatedScore >= 90;
   const dateStr = new Date().toLocaleDateString('fr-FR');
   const siteLabel = site === 'TOUS' ? 'Groupe Consolidé' : `Site Minier ${site}`;
   const isAllSites = site === 'TOUS';
@@ -3764,7 +3765,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   doc.setFont('helvetica', 'bold');
   if (isAuditReady) {
     doc.setTextColor(16, 185, 129);
-    doc.text("CONFORME AUDIT ✓ (PRÊT)", 85, 192);
+    doc.text("PREUVES COMPLÈTES ✓", 85, 192);
   } else {
     doc.setTextColor(245, 158, 11);
     doc.text("EN COURS DE CONSOLIDATION", 85, 192);
@@ -3859,10 +3860,10 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
     startY: 30,
     head: [['RÉFÉRENTIEL ISO', 'DOMAINE D\'EXIGENCE', 'SCORE OBTENU', 'STATUT AUDIT']],
     body: [
-      ['ISO 45001:2018', 'Santé & Sécurité au Travail (SST)', `${iso45001.pourcentage}% (${iso45001.scoreTotal}/${iso45001.pointsMax} pts)`, iso45001.pourcentage >= 85 ? 'CONFORME / EXCELLENT' : (iso45001.pourcentage >= 70 ? 'ACCEPTABLE' : 'À AMÉLIORER')],
-      ['ISO 14001:2026', 'Management Environnemental (ENV)', `${iso14001.pourcentage}% (${iso14001.scoreTotal}/${iso14001.pointsMax} pts)`, iso14001.pourcentage >= 85 ? 'CONFORME / EXCELLENT' : (iso14001.pourcentage >= 70 ? 'ACCEPTABLE' : 'À AMÉLIORER')],
-      ['ISO 9001:2026', 'Management de la Qualité (SMQ)', `${iso9001.pourcentage}% (${iso9001.scoreTotal}/${iso9001.pointsMax} pts)`, iso9001.pourcentage >= 85 ? 'CONFORME / EXCELLENT' : (iso9001.pourcentage >= 70 ? 'ACCEPTABLE' : 'À AMÉLIORER')],
-      ['SCORE GLOBAL CONSOLIDÉ', 'Système de Management Intégré (SMI)', `${consolidatedScore}%`, isAuditReady ? 'CONFORME AUDIT ✓' : 'EN COURS DE CONSOLIDATION']
+      ['ISO 45001:2018', 'Santé & Sécurité au Travail (SST)', `${iso45001.pourcentage}% (${iso45001.scoreTotal}/${iso45001.pointsMax} pts)`, getIsoScoreLabel(getIsoScoreStatus(iso45001.pourcentage))],
+      ['ISO 14001:2026', 'Management Environnemental (ENV)', `${iso14001.pourcentage}% (${iso14001.scoreTotal}/${iso14001.pointsMax} pts)`, getIsoScoreLabel(getIsoScoreStatus(iso14001.pourcentage))],
+      ['ISO 9001:2026', 'Management de la Qualité (SMQ)', `${iso9001.pourcentage}% (${iso9001.scoreTotal}/${iso9001.pointsMax} pts)`, getIsoScoreLabel(getIsoScoreStatus(iso9001.pourcentage))],
+      ['SCORE GLOBAL CONSOLIDÉ', 'Système de Management Intégré (SMI)', `${consolidatedScore}%`, isAuditReady ? 'PREUVES COMPLÈTES ✓' : 'EN COURS DE CONSOLIDATION']
     ],
     theme: 'grid',
     headStyles: { fillColor: [26, 26, 46], textColor: [212, 175, 55], fontStyle: 'bold' },
@@ -3962,7 +3963,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
     doc.setFontSize(9);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(100, 116, 139);
-    const statusLabel = normeScoreResult.pourcentage >= 85 ? 'CONFORME / EXCELLENT' : (normeScoreResult.pourcentage >= 70 ? 'ACCEPTABLE / BON' : 'À AMÉLIORER / ÉCART');
+    const statusLabel = getIsoScoreLabel(getIsoScoreStatus(normeScoreResult.pourcentage));
     doc.text(`Score global : ${normeScoreResult.pourcentage}% (${normeScoreResult.scoreTotal}/${normeScoreResult.pointsMax} pts) — Statut : ${statusLabel}`, 14, 26);
 
     doc.setDrawColor(color[0], color[1], color[2]);
@@ -4679,12 +4680,49 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
 
   const permisRows = permisTravailList.map(p => {
     const typeLabel = typePermisLabels[p.typePermis] || p.typePermis || 'Permis Minier';
-    const conds = [];
-    if (p.conditionsVerifiees?.atmosphereTestee) conds.push('Atmosphère testée');
-    if (p.conditionsVerifiees?.isolationEnergieVerifiee) conds.push('Énergie consignée');
-    if (p.conditionsVerifiees?.surveillanceIncendie) conds.push('Surv. incendie');
-    if (p.conditionsVerifiees?.protectionChute) conds.push('Ligne de vie/Harnais');
-    const condStr = conds.join(' · ') || 'Vérifications terrain validées';
+    const SHORT_LABELS: Record<string, string> = {
+      atmosphereTestee: 'Atmosphère',
+      isolationEnergieVerifiee: 'Consignation',
+      surveillanceIncendie: 'Incendie',
+      protectionChute: 'Harnais',
+      perimetreBalise: 'Périmètre',
+    };
+
+    const condsOui: string[] = [];
+    const condsSO: string[] = [];
+    const condsRefuse: string[] = [];
+
+    const condsObj = (p.conditionsVerifiees || {}) as Record<string, any>;
+    for (const [cle, label] of Object.entries(SHORT_LABELS)) {
+      const val = condsObj[cle];
+      if (val === true || val === 'OUI') {
+        condsOui.push(label);
+      } else if (val === 'SANS_OBJET') {
+        condsSO.push(label);
+      } else if (val === 'NON') {
+        condsRefuse.push(label);
+      } else if (val === false) {
+        const reqKey = CONDITION_REQUISE_PAR_TYPE[p.typePermis];
+        if (cle === reqKey) {
+          condsRefuse.push(label);
+        } else {
+          condsSO.push(label);
+        }
+      }
+    }
+
+    const parts: string[] = [];
+    if (condsOui.length > 0) {
+      parts.push(condsOui.join(', '));
+    }
+    if (condsSO.length > 0) {
+      parts.push(`Sans objet : ${condsSO.join(', ')}`);
+    }
+    if (condsRefuse.length > 0) {
+      parts.push(`Refusé : ${condsRefuse.join(', ')}`);
+    }
+
+    const condStr = parts.length > 0 ? parts.join(' · ') : 'Conditions non renseignées';
 
     return [
       p.id.toUpperCase(),

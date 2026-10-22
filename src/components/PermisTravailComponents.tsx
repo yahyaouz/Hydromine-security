@@ -26,10 +26,49 @@ import {
 } from 'lucide-react';
 import { PermisTravail, Site } from '../types';
 import { db } from '../lib/db';
+import { 
+  ReponseCondition, 
+  CONDITIONS_PERMIS, 
+  CONDITION_REQUISE_PAR_TYPE, 
+  isPermisConforme 
+} from '../constants/permisConditions';
 import bannerExcellence from '../assets/images/Banner excellence.jpg';
 
 const SITES: Site[] = ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'];
 
+function getDefaultConditions(): Record<string, ReponseCondition | undefined> {
+  const res: Record<string, ReponseCondition | undefined> = {};
+  for (const c of CONDITIONS_PERMIS) {
+    res[c.cle] = undefined;
+  }
+  return res;
+}
+
+function parseExistingConditions(p: PermisTravail): Record<string, ReponseCondition | undefined> {
+  const reqKey = CONDITION_REQUISE_PAR_TYPE[p.typePermis];
+  const raw = (p.conditionsVerifiees || {}) as Record<string, any>;
+  const res: Record<string, ReponseCondition | undefined> = {};
+
+  for (const c of CONDITIONS_PERMIS) {
+    let val = raw[c.cle];
+    if (val === undefined && c.cle === 'perimetreBalise' && (p.typePermis === 'EXCAVATION' || p.typePermis === 'TIR_MINAGE')) {
+      val = raw.isolationEnergieVerifiee;
+    }
+
+    if (val === 'OUI' || val === true) {
+      res[c.cle] = 'OUI';
+    } else if (val === 'NON') {
+      res[c.cle] = 'NON';
+    } else if (val === 'SANS_OBJET') {
+      res[c.cle] = 'SANS_OBJET';
+    } else if (val === false) {
+      res[c.cle] = c.cle === reqKey ? 'NON' : 'SANS_OBJET';
+    } else {
+      res[c.cle] = undefined;
+    }
+  }
+  return res;
+}
 
 interface PermisTravailModuleProps {
   teslaMode?: boolean;
@@ -43,6 +82,7 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
   const [permisList, setPermisList] = useState<PermisTravail[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPermis, setEditingPermis] = useState<PermisTravail | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   // Form State
   const [formData, setFormData] = useState<{
@@ -54,12 +94,7 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
     autorisePar: string;
     dateEmission: string;
     dateExpiration: string;
-    conditionsVerifiees: {
-      atmosphereTestee?: boolean;
-      isolationEnergieVerifiee?: boolean;
-      surveillanceIncendie?: boolean;
-      protectionChute?: boolean;
-    };
+    conditionsVerifiees: Record<string, ReponseCondition | undefined>;
     planSauvetageLie: string;
     statut: 'EMIS' | 'EN_COURS' | 'CLOTURE' | 'ANNULE' | 'EXPIRE';
     responsable: string;
@@ -72,12 +107,7 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
     autorisePar: '',
     dateEmission: new Date().toISOString().slice(0, 10),
     dateExpiration: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
-    conditionsVerifiees: {
-      atmosphereTestee: false,
-      isolationEnergieVerifiee: false,
-      surveillanceIncendie: false,
-      protectionChute: false,
-    },
+    conditionsVerifiees: getDefaultConditions(),
     planSauvetageLie: '',
     statut: 'EMIS',
     responsable: '',
@@ -117,6 +147,7 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
 
   const resetForm = () => {
     setEditingPermis(null);
+    setFormError(null);
     setFormData({
       site: filterSite === 'TOUS' ? 'SMI' : filterSite,
       typePermis: 'ESPACE_CONFINE',
@@ -126,12 +157,7 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
       autorisePar: '',
       dateEmission: new Date().toISOString().slice(0, 10),
       dateExpiration: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
-      conditionsVerifiees: {
-        atmosphereTestee: false,
-        isolationEnergieVerifiee: false,
-        surveillanceIncendie: false,
-        protectionChute: false,
-      },
+      conditionsVerifiees: getDefaultConditions(),
       planSauvetageLie: '',
       statut: 'EMIS',
       responsable: '',
@@ -145,6 +171,7 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
 
   const handleEdit = (p: PermisTravail) => {
     setEditingPermis(p);
+    setFormError(null);
     setFormData({
       site: p.site,
       typePermis: p.typePermis,
@@ -154,12 +181,7 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
       autorisePar: p.autorisePar || '',
       dateEmission: p.dateEmission || '',
       dateExpiration: p.dateExpiration || '',
-      conditionsVerifiees: {
-        atmosphereTestee: p.conditionsVerifiees?.atmosphereTestee || false,
-        isolationEnergieVerifiee: p.conditionsVerifiees?.isolationEnergieVerifiee || false,
-        surveillanceIncendie: p.conditionsVerifiees?.surveillanceIncendie || false,
-        protectionChute: p.conditionsVerifiees?.protectionChute || false,
-      },
+      conditionsVerifiees: parseExistingConditions(p),
       planSauvetageLie: p.planSauvetageLie || '',
       statut: p.statut,
       responsable: p.responsable || '',
@@ -174,6 +196,22 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
+
+    // Validation 1 : Répondre obligatoirement à chaque condition
+    const manqueReponse = CONDITIONS_PERMIS.some(c => !formData.conditionsVerifiees[c.cle]);
+    if (manqueReponse) {
+      setFormError('Répondez à chaque condition (Oui, Non ou Sans objet)');
+      return;
+    }
+
+    // Validation 2 : Refuser « Sans objet » sur la condition requise
+    const reqKey = CONDITION_REQUISE_PAR_TYPE[formData.typePermis];
+    if (formData.conditionsVerifiees[reqKey] === 'SANS_OBJET') {
+      setFormError('La condition requise pour ce type de travail ne peut pas être « Sans objet » (choisissez Oui ou Non)');
+      return;
+    }
+
     if (editingPermis) {
       await db.updatePermisTravail(editingPermis.id, {
         site: formData.site,
@@ -184,7 +222,7 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
         autorisePar: formData.autorisePar,
         dateEmission: formData.dateEmission,
         dateExpiration: formData.dateExpiration,
-        conditionsVerifiees: formData.conditionsVerifiees,
+        conditionsVerifiees: formData.conditionsVerifiees as Record<string, ReponseCondition>,
         planSauvetageLie: formData.typePermis === 'ESPACE_CONFINE' ? formData.planSauvetageLie : undefined,
         statut: formData.statut,
         responsable: formData.responsable,
@@ -199,7 +237,7 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
         autorisePar: formData.autorisePar,
         dateEmission: formData.dateEmission,
         dateExpiration: formData.dateExpiration,
-        conditionsVerifiees: formData.conditionsVerifiees,
+        conditionsVerifiees: formData.conditionsVerifiees as Record<string, ReponseCondition>,
         planSauvetageLie: formData.typePermis === 'ESPACE_CONFINE' ? formData.planSauvetageLie : undefined,
         statut: formData.statut,
         responsable: formData.responsable,
@@ -450,8 +488,11 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
             const isExpired = p.statut === 'EMIS' && p.dateExpiration < todayStr;
             const typeInfo = getTypeBadge(p.typePermis);
             const TypeIcon = typeInfo.icon;
-            const conditions = p.conditionsVerifiees || {};
-            const conditionsCount = Object.values(conditions).filter(v => v === true).length;
+            const parsedConds = parseExistingConditions(p);
+            const isConforme = isPermisConforme(p);
+            const reqKey = CONDITION_REQUISE_PAR_TYPE[p.typePermis];
+            const condsOui = CONDITIONS_PERMIS.filter(c => parsedConds[c.cle] === 'OUI');
+            const condsNon = CONDITIONS_PERMIS.filter(c => parsedConds[c.cle] === 'NON');
 
             return (
               <div
@@ -477,9 +518,18 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
                       </span>
                     </div>
 
-                    <span className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase border ${getStatutBadge(p.statut, isExpired)}`}>
-                      {isExpired ? 'EXPIRÉ ACTIF (DANGER)' : p.statut}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className={`px-2.5 py-1 rounded-xl text-[10px] font-black uppercase border ${
+                        isConforme 
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60'
+                          : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/60'
+                      }`}>
+                        {isConforme ? '✓ Conforme 8.1' : '⚠️ Non Conforme'}
+                      </span>
+                      <span className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase border ${getStatutBadge(p.statut, isExpired)}`}>
+                        {isExpired ? 'EXPIRÉ ACTIF (DANGER)' : p.statut}
+                      </span>
+                    </div>
                   </div>
 
                   {/* Title / Chantier */}
@@ -495,31 +545,34 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] font-black uppercase text-gray-400">Contrôles préalables :</span>
                       <span className="text-[10px] font-black text-[#D4AF37]">
-                        {conditionsCount} condition(s) validée(s)
+                        {condsOui.length} condition(s) validée(s)
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
-                      {conditions.atmosphereTestee && (
-                        <span className="px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold">
-                          ✓ Atmosphère O2/CO/NO2 testée
+                      {condsOui.map(c => (
+                        <span 
+                          key={c.cle}
+                          className="px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold"
+                        >
+                          ✓ {c.cle === 'atmosphereTestee' ? 'Atmosphère testée' :
+                              c.cle === 'isolationEnergieVerifiee' ? 'Consignation (LOTO)' :
+                              c.cle === 'surveillanceIncendie' ? 'Surv. incendie' :
+                              c.cle === 'protectionChute' ? 'Harnais antichute' : 'Périmètre balisé'}
+                          {c.cle === reqKey && ' (Requis)'}
                         </span>
-                      )}
-                      {conditions.isolationEnergieVerifiee && (
-                        <span className="px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold">
-                          ✓ Isolation / Condamnation énergie (LOTO)
+                      ))}
+                      {condsNon.map(c => (
+                        <span 
+                          key={c.cle}
+                          className="px-2 py-0.5 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-[10px] font-bold"
+                        >
+                          ✕ {c.cle === 'atmosphereTestee' ? 'Atmosphère non testée' :
+                              c.cle === 'isolationEnergieVerifiee' ? 'Énergie non consignée' :
+                              c.cle === 'surveillanceIncendie' ? 'Pas de surveillance feu' :
+                              c.cle === 'protectionChute' ? 'Absence antichute' : 'Périmètre non balisé'}
                         </span>
-                      )}
-                      {conditions.surveillanceIncendie && (
-                        <span className="px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold">
-                          ✓ Surveillance Incendie post-travaux
-                        </span>
-                      )}
-                      {conditions.protectionChute && (
-                        <span className="px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold">
-                          ✓ Ligne de vie / Harnais antichute
-                        </span>
-                      )}
-                      {conditionsCount === 0 && (
+                      ))}
+                      {condsOui.length === 0 && condsNon.length === 0 && (
                         <span className="text-[10px] font-bold text-amber-500 italic">
                           ⚠️ Aucune condition préalable documentée
                         </span>
@@ -609,6 +662,13 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
             </div>
 
             <form onSubmit={handleSave} className="space-y-4 text-xs">
+              {formError && (
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-bold flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                  <span>{formError}</span>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-[10px] font-black text-gray-500 uppercase">Site Minier</label>
@@ -625,7 +685,21 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
                   <label className="text-[10px] font-black text-gray-500 uppercase">Type de Travail à Haut Risque</label>
                   <select
                     value={formData.typePermis}
-                    onChange={(e) => setFormData({ ...formData, typePermis: e.target.value as any })}
+                    onChange={(e) => {
+                      const newType = e.target.value as PermisTravail['typePermis'];
+                      const newReqKey = CONDITION_REQUISE_PAR_TYPE[newType];
+                      setFormData(prev => {
+                        const updated = { ...prev.conditionsVerifiees };
+                        if (updated[newReqKey] === 'SANS_OBJET') {
+                          updated[newReqKey] = undefined;
+                        }
+                        return {
+                          ...prev,
+                          typePermis: newType,
+                          conditionsVerifiees: updated,
+                        };
+                      });
+                    }}
                     className="w-full bg-slate-50 dark:bg-slate-800 border border-[#D4AF37]/50 rounded-xl p-2.5 font-bold text-slate-900 dark:text-white"
                   >
                     <option value="ESPACE_CONFINE">Espace Confiné (Galerie non aérée, Silo, Cuve)</option>
@@ -729,101 +803,95 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
                 </div>
               </div>
 
-              {/* Dynamic Checklist based on permit type */}
-              <div className="p-4 rounded-2xl bg-[#D4AF37]/5 border border-[#D4AF37]/20 space-y-2.5">
-                <label className="text-[10px] font-black uppercase text-[#D4AF37] flex items-center gap-1.5">
-                  <CheckSquare className="w-4 h-4" /> Conditions de Sécurité Préalables Vérifiées
-                </label>
+              {/* Conditions de sécurité préalables — Choix explicite par condition */}
+              <div className="p-4 rounded-2xl bg-[#D4AF37]/5 border border-[#D4AF37]/20 space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-[10px] font-black uppercase text-[#D4AF37] flex items-center gap-1.5">
+                    <CheckSquare className="w-4 h-4" /> Conditions de Sécurité Préalables (Oui / Non / Sans objet)
+                  </label>
+                  <span className="text-[10px] font-bold text-gray-500">
+                    5 conditions contrôlées
+                  </span>
+                </div>
 
-                {formData.typePermis === 'ESPACE_CONFINE' && (
-                  <div className="flex items-center gap-2.5">
-                    <input
-                      type="checkbox"
-                      id="checkAtmosphere"
-                      checked={formData.conditionsVerifiees.atmosphereTestee || false}
-                      onChange={(e) => setFormData({
-                        ...formData,
-                        conditionsVerifiees: { ...formData.conditionsVerifiees, atmosphereTestee: e.target.checked }
-                      })}
-                      className="w-4 h-4 text-[#D4AF37] rounded"
-                    />
-                    <label htmlFor="checkAtmosphere" className="text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer">
-                      Test d'atmosphère préalable certifié (O2 entre 19.5%-23.5%, CO &lt; 20ppm, Absence NO2/H2S)
-                    </label>
-                  </div>
-                )}
+                <div className="space-y-2.5">
+                  {CONDITIONS_PERMIS.map((cond) => {
+                    const isRequired = CONDITION_REQUISE_PAR_TYPE[formData.typePermis] === cond.cle;
+                    const currentValue = formData.conditionsVerifiees[cond.cle];
 
-                {formData.typePermis === 'CONSIGNATION_ELECTRIQUE' && (
-                  <div className="flex items-center gap-2.5">
-                    <input
-                      type="checkbox"
-                      id="checkLoto"
-                      checked={formData.conditionsVerifiees.isolationEnergieVerifiee || false}
-                      onChange={(e) => setFormData({
-                        ...formData,
-                        conditionsVerifiees: { ...formData.conditionsVerifiees, isolationEnergieVerifiee: e.target.checked }
-                      })}
-                      className="w-4 h-4 text-[#D4AF37] rounded"
-                    />
-                    <label htmlFor="checkLoto" className="text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer">
-                      Consignation & Cadenassage (LOTO) avec Vérification d'Absence de Tension (VAT)
-                    </label>
-                  </div>
-                )}
+                    return (
+                      <div
+                        key={cond.cle}
+                        className={`p-3 rounded-xl border transition-all ${
+                          isRequired
+                            ? 'bg-amber-500/5 border-amber-300 dark:border-amber-700/60'
+                            : 'bg-white dark:bg-slate-800/60 border-slate-200 dark:border-slate-700'
+                        }`}
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                          <div className="flex-1 pr-2">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                                {cond.libelle}
+                              </span>
+                              {isRequired && (
+                                <span className="px-2 py-0.5 rounded-md text-[9px] font-black uppercase bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37]/30">
+                                  Requis pour ce permis
+                                </span>
+                              )}
+                            </div>
+                          </div>
 
-                {formData.typePermis === 'TRAVAIL_CHAUD' && (
-                  <div className="flex items-center gap-2.5">
-                    <input
-                      type="checkbox"
-                      id="checkIncendie"
-                      checked={formData.conditionsVerifiees.surveillanceIncendie || false}
-                      onChange={(e) => setFormData({
-                        ...formData,
-                        conditionsVerifiees: { ...formData.conditionsVerifiees, surveillanceIncendie: e.target.checked }
-                      })}
-                      className="w-4 h-4 text-[#D4AF37] rounded"
-                    />
-                    <label htmlFor="checkIncendie" className="text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer">
-                      Bâche anti-étincelles en place, extincteur à proximité et surveillance incendie 2h post-travail
-                    </label>
-                  </div>
-                )}
-
-                {formData.typePermis === 'TRAVAIL_HAUTEUR' && (
-                  <div className="flex items-center gap-2.5">
-                    <input
-                      type="checkbox"
-                      id="checkChute"
-                      checked={formData.conditionsVerifiees.protectionChute || false}
-                      onChange={(e) => setFormData({
-                        ...formData,
-                        conditionsVerifiees: { ...formData.conditionsVerifiees, protectionChute: e.target.checked }
-                      })}
-                      className="w-4 h-4 text-[#D4AF37] rounded"
-                    />
-                    <label htmlFor="checkChute" className="text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer">
-                      Harnais de sécurité vérifié, longe avec absorbeur et point d'ancrage conforme
-                    </label>
-                  </div>
-                )}
-
-                {(formData.typePermis === 'EXCAVATION' || formData.typePermis === 'TIR_MINAGE') && (
-                  <div className="flex items-center gap-2.5">
-                    <input
-                      type="checkbox"
-                      id="checkGenerique"
-                      checked={formData.conditionsVerifiees.isolationEnergieVerifiee || false}
-                      onChange={(e) => setFormData({
-                        ...formData,
-                        conditionsVerifiees: { ...formData.conditionsVerifiees, isolationEnergieVerifiee: e.target.checked }
-                      })}
-                      className="w-4 h-4 text-[#D4AF37] rounded"
-                    />
-                    <label htmlFor="checkGenerique" className="text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer">
-                      Périmètre d'exclusion balisé, purge mécanique vérifiée et sirène d'alerte opérationnelle
-                    </label>
-                  </div>
-                )}
+                          {/* Choix explicite : Oui / Non / Sans objet */}
+                          <div className="flex items-center gap-1.5 self-end sm:self-center shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setFormData({
+                                ...formData,
+                                conditionsVerifiees: { ...formData.conditionsVerifiees, [cond.cle]: 'OUI' }
+                              })}
+                              className={`px-3 py-1.5 rounded-xl text-[10px] font-black transition-all ${
+                                currentValue === 'OUI'
+                                  ? 'bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-500/30'
+                                  : 'bg-slate-100 dark:bg-slate-700/80 text-slate-600 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                              }`}
+                            >
+                              ✓ Oui
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setFormData({
+                                ...formData,
+                                conditionsVerifiees: { ...formData.conditionsVerifiees, [cond.cle]: 'NON' }
+                              })}
+                              className={`px-3 py-1.5 rounded-xl text-[10px] font-black transition-all ${
+                                currentValue === 'NON'
+                                  ? 'bg-rose-600 text-white shadow-sm ring-2 ring-rose-500/30'
+                                  : 'bg-slate-100 dark:bg-slate-700/80 text-slate-600 dark:text-slate-300 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+                              }`}
+                            >
+                              ✕ Non
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setFormData({
+                                ...formData,
+                                conditionsVerifiees: { ...formData.conditionsVerifiees, [cond.cle]: 'SANS_OBJET' }
+                              })}
+                              className={`px-3 py-1.5 rounded-xl text-[10px] font-black transition-all ${
+                                currentValue === 'SANS_OBJET'
+                                  ? 'bg-slate-600 text-white shadow-sm ring-2 ring-slate-500/30'
+                                  : 'bg-slate-100 dark:bg-slate-700/80 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600'
+                              }`}
+                            >
+                              Sans objet
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
               {/* Plan de sauvetage obligatoire si espace confiné */}

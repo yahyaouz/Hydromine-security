@@ -31,6 +31,7 @@ import { auth, db as firestore, storage } from "../lib/firebase";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { doc, onSnapshot, collection } from "firebase/firestore";
 import { PDFDownloadLink } from "./PDFDownloadLink";
+import { DemandeSuppressionModal } from "./DemandeSuppressionModal";
 import { ISO_DETAILS } from "../constants/isoData";
 import { ISO_CLAUSES_MAP, getIsoScoreStatus, getIsoScoreColor, getIsoScoreLabel } from "../constants/isoMapping";
 import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calculerDateRevision } from "../constants/documentsObligatoires";
@@ -62,7 +63,6 @@ const THEMES = [
   "Circulation des engins en rampe et galeries",
   "Soutènement : Boulonnage, Grillage et Gunitage",
   "Incendie au fond : Utilisation des auto-sauveteurs",
-  "Stabilité des haldes et versements",
   "Travail en hauteur sur échelles et plateformes",
   "Manutention manuelle et ergonomie en milieu exigu",
   "Risques liés aux convoyeurs et points rentrants",
@@ -86,6 +86,12 @@ export function EvenementModule() {
   const [viewHistory, setViewHistory] = useState<Evenement | null>(null);
   const [viewingReport, setViewingReport] = useState<Evenement | null>(null);
   const [items, setItems] = useState<Evenement[]>(db.getEvenements());
+  const [deleteTarget, setDeleteTarget] = useState<Evenement | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 3500);
+  };
   const [filterSite, setFilterSite] = useState<string>(defaultSite);
   const [search, setSearch] = useState("");
 
@@ -280,16 +286,11 @@ export function EvenementModule() {
                     >
                       <FileDown className="w-3.5 h-3.5" />
                     </PDFDownloadLink>
-                    {user.role === "ADMIN_HSE" && (
+                    {isUserAdmin && (
                       <button
-                        onClick={async () => {
-                          if (window.confirm("Êtes-vous sûr de vouloir supprimer définitivement ce rapport d'accident ? Cette action est irréversible et supprimera le rapport de la base de données.")) {
-                            await db.deleteEvenement(item.id);
-                            refresh();
-                          }
-                        }}
-                        className="p-2 bg-red-50 text-red-500 rounded-lg hover:bg-red-600 hover:text-white transition-all shadow-sm"
-                        title="Supprimer définitivement"
+                        onClick={() => setDeleteTarget(item)}
+                        className="p-2 bg-red-50 text-red-500 rounded-lg hover:bg-red-600 hover:text-white transition-all shadow-sm cursor-pointer"
+                        title="Supprimer le rapport d'accident"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -426,6 +427,34 @@ export function EvenementModule() {
           />
         )}
       </AnimatePresence>
+
+      {/* MODAL DE SUPPRESSION SÉCURISÉE */}
+      {deleteTarget && (
+        <DemandeSuppressionModal
+          isOpen={!!deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          collection="evenements"
+          recordId={deleteTarget.id}
+          libelle={`Rapport Événement : ${deleteTarget.type} (${deleteTarget.date})`}
+          site={deleteTarget.site}
+          currentUser={user}
+          onDirectDelete={async () => {
+            await db.deleteEvenement(deleteTarget.id);
+            refresh();
+          }}
+          onSuccess={(msg) => {
+            showToast(msg);
+            refresh();
+          }}
+        />
+      )}
+
+      {toastMsg && (
+        <div className="fixed bottom-6 right-6 z-[300] bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 text-xs font-bold flex items-center gap-2 animate-bounce">
+          <CheckCircle className="w-4 h-4 text-emerald-400" />
+          <span>{toastMsg}</span>
+        </div>
+      )}
     </div>
   );
 }

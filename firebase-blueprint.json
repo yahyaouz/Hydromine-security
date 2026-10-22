@@ -366,6 +366,24 @@
         "decisionConsignee": { "type": "boolean" }
       },
       "required": ["id", "site", "date", "norme", "destinataire", "objet", "resume", "decisionConsignee"]
+    },
+    "SeuilEnv": {
+      "title": "SeuilEnv",
+      "description": "ISO 14001 Environmental Thresholds (Clauses 9.1 & 9.1.2)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "site": { "type": "string" },
+        "parametre": { "type": "string" },
+        "nomParametre": { "type": "string" },
+        "seuilMax": { "type": "number" },
+        "seuilMin": { "type": "number" },
+        "unite": { "type": "string" },
+        "nature": { "type": "string", "enum": ["REGLEMENTAIRE", "INTERNE", "CLIENT"] },
+        "referenceLegale": { "type": "string" },
+        "actif": { "type": "boolean" }
+      },
+      "required": ["id", "site", "parametre", "nomParametre", "seuilMax", "unite", "nature", "actif"]
     }
   },
   "firestore": {

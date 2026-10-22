@@ -21,7 +21,7 @@ import {
   ChecklistItemConfig, AuditPointage, PointageExplanation, PlannedDay, DialogueEditLog, HierarchyCategory,
   MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, HseWeeklyReport,
   IsoObligation, ObligationFrequence, ObligationStatut, ObligationEcheance, DocumentIso, DocCategorie,
-  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog, ExerciceUrgence
+  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog, ExerciceUrgence, SujetConsultationSST, DialogueSecurite
 } from "../types";
 import { db, SecurityThreat, BannedUser } from "../lib/db";
 import { sanitizeInput, detectThreat, validateImageFile, buildThreatReport } from "../lib/security";
@@ -29,6 +29,7 @@ import { auth, db as firestore, storage } from "../lib/firebase";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { doc, onSnapshot, collection } from "firebase/firestore";
 import { PDFDownloadLink } from "./PDFDownloadLink";
+import { DemandeSuppressionModal } from "./DemandeSuppressionModal";
 import { ISO_DETAILS } from "../constants/isoData";
 import { ISO_CLAUSES_MAP, getIsoScoreStatus, getIsoScoreColor, getIsoScoreLabel } from "../constants/isoMapping";
 import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calculerDateRevision } from "../constants/documentsObligatoires";
@@ -61,7 +62,6 @@ const THEMES = [
   "Circulation des engins en rampe et galeries",
   "Soutènement : Boulonnage, Grillage et Gunitage",
   "Incendie au fond : Utilisation des auto-sauveteurs",
-  "Stabilité des haldes et versements",
   "Travail en hauteur sur échelles et plateformes",
   "Manutention manuelle et ergonomie en milieu exigu",
   "Risques liés aux convoyeurs et points rentrants",
@@ -104,12 +104,35 @@ export function SensibilisationModule() {
   const [items, setItems] = useState<Sensibilisation[]>(
     db.getSensibilisations(),
   );
+  const [activeTab, setActiveTab] = useState<"SENSIBILISATIONS" | "EXERCICES">("SENSIBILISATIONS");
+  const [exercices, setExercices] = useState<ExerciceUrgence[]>(db.getExercicesUrgence());
+  const [showExerciceModal, setShowExerciceModal] = useState(false);
+  const [selectedExerciceForCapa, setSelectedExerciceForCapa] = useState<ExerciceUrgence | null>(null);
+
+  // Form state for new ExerciceUrgence
+  const [exDate, setExDate] = useState(getCurrentLocalDateTimeString().slice(0, 10));
   const currentUser = db.getCurrentUser();
+  const [exSite, setExSite] = useState<Site>((currentUser?.site && currentUser.site !== "TOUS" ? currentUser.site : "SMI") as Site);
+  const [exType, setExType] = useState<'SUR_TABLE' | 'SIMULATION' | 'EVACUATION' | 'URGENCE_REELLE'>('SUR_TABLE');
+  const [exTypeUrgence, setExTypeUrgence] = useState<'SST' | 'ENVIRONNEMENT' | 'MIXTE'>('SST');
+  const [exScenario, setExScenario] = useState('');
+  const [exParticipants, setExParticipants] = useState<number>(10);
+  const [exObservations, setExObservations] = useState('');
+  const [exPlanRevise, setExPlanRevise] = useState(false);
+  const [exPartiesExternes, setExPartiesExternes] = useState(false);
+  const [exError, setExError] = useState('');
+
+  // Quick CAPA modal state
+  const [capaDesc, setCapaDesc] = useState('');
+  const [capaResp, setCapaResp] = useState('Commandement Secours / Superviseur HSE');
+  const [capaDelai, setCapaDelai] = useState('');
+  const [capaError, setCapaError] = useState('');
   const isHseAdmin = !!(currentUser && (currentUser.role === "ADMIN_HSE" || (currentUser as any).actualRole === "SUPER_ADMIN" || (currentUser as any).actualRole === "ADMIN"));
 
   const refresh = () => {
     setItems(db.getSensibilisations());
     setHistoryLogs(db.getDialogueEditLogs());
+    setExercices(db.getExercicesUrgence());
   };
 
   useEffect(() => {
@@ -125,6 +148,128 @@ export function SensibilisationModule() {
     })
     .filter((item) => item.theme.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+
+  const filteredExercices = exercices
+    .filter((e) => filterSite === "TOUS" || e.site === filterSite)
+    .filter((e) => {
+      if (!search.trim()) return true;
+      const q = search.toLowerCase();
+      return (
+        (e.scenario && e.scenario.toLowerCase().includes(q)) ||
+        (e.observations && e.observations.toLowerCase().includes(q)) ||
+        (e.type && e.type.toLowerCase().includes(q))
+      );
+    })
+    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+
+  const handleCreateExercice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setExError('');
+    if (!exScenario.trim() || exScenario.trim().length < 15) {
+      setExError("Le scénario doit comporter au moins 15 caractères (règle de saisie de l'application pour documenter l'exercice, ISO 45001 §8.2).");
+      return;
+    }
+    if (!exParticipants || exParticipants < 1) {
+      setExError("Le nombre de participants doit être un entier supérieur ou égal à 1.");
+      return;
+    }
+    if (!exObservations.trim() || exObservations.trim().length < 15) {
+      setExError("Les observations et retours d'expérience doivent comporter au moins 15 caractères (règle de saisie de l'application).");
+      return;
+    }
+
+    const newEx: ExerciceUrgence = {
+      id: `ex-urg-${Date.now()}`,
+      site: exSite,
+      date: exDate,
+      type: exType,
+      typeUrgence: exTypeUrgence,
+      scenario: exScenario.trim(),
+      participants: Math.round(Number(exParticipants)),
+      observations: exObservations.trim(),
+      planRevise: exPlanRevise,
+      partiesExternesInformees: exPartiesExternes,
+      createdAt: getCurrentLocalDateTimeString().slice(0, 10),
+    };
+
+    await db.addExerciceUrgence(newEx);
+    refresh();
+    setShowExerciceModal(false);
+    setExScenario('');
+    setExObservations('');
+    setExParticipants(10);
+    setExPlanRevise(false);
+    setExPartiesExternes(false);
+  };
+
+  const [deleteTargetItem, setDeleteTargetItem] = useState<{ id: string; libelle: string; site: Site; collection: string; directDelete: () => Promise<void> } | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 3500);
+  };
+
+  const handleDeleteExercice = (ex: ExerciceUrgence) => {
+    setDeleteTargetItem({
+      id: ex.id,
+      libelle: `Exercice d'urgence ${ex.type} (${ex.date})`,
+      site: ex.site,
+      collection: 'exercices_urgence',
+      directDelete: async () => {
+        await db.deleteExerciceUrgence(ex.id);
+        refresh();
+      }
+    });
+  };
+
+  const handleDeleteSensibilisation = (item: Sensibilisation) => {
+    setDeleteTargetItem({
+      id: item.id,
+      libelle: `Causerie : ${item.theme} (${item.date})`,
+      site: item.site,
+      collection: 'sensibilisations',
+      directDelete: async () => {
+        await db.deleteSensibilisation(item.id);
+        refresh();
+      }
+    });
+  };
+
+  const handleCreateCapaForExercice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCapaError('');
+    if (!selectedExerciceForCapa) return;
+    if (!capaDesc.trim() || capaDesc.trim().length < 10) {
+      setCapaError("La description de l'action CAPA est obligatoire (au moins 10 caractères).");
+      return;
+    }
+    if (!capaResp.trim()) {
+      setCapaError("Veuillez désigner un responsable pour cette action.");
+      return;
+    }
+
+    const newCapaId = `capa-urg-${Date.now()}`;
+    const newCapa: PlanAction = {
+      id: newCapaId,
+      description: capaDesc.trim(),
+      responsable: capaResp.trim(),
+      delai: capaDelai || new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10),
+      statut: 'A FAIRE',
+      site: selectedExerciceForCapa.site,
+      originType: 'URGENCE',
+      originId: selectedExerciceForCapa.id,
+      typeMesure: 'ORGANISATIONNELLE',
+      justificationHierarchie: "Action corrective issue du débriefing de l'exercice d'urgence minier",
+      createdAt: getCurrentLocalDateTimeString().slice(0, 10),
+    };
+
+    await db.addPlanAction(newCapa);
+    await db.updateExerciceUrgence(selectedExerciceForCapa.id, { planActionId: newCapaId });
+    refresh();
+    setSelectedExerciceForCapa(null);
+    setCapaDesc('');
+    setCapaDelai('');
+  };
 
   const updateStatus = (
     id: string,
@@ -146,14 +291,14 @@ export function SensibilisationModule() {
       >
         <div className="flex items-center gap-3.5 relative z-10">
           <div className="p-3 rounded-2xl bg-black/30 border border-[#D4AF37]/60 text-[#D4AF37] shadow-sm backdrop-blur-md">
-            <Users className="w-6 h-6 font-bold" />
+            {activeTab === "SENSIBILISATIONS" ? <Users className="w-6 h-6 font-bold" /> : <ShieldAlert className="w-6 h-6 font-bold text-rose-400" />}
           </div>
           <div>
             <h2 className="text-xl font-black text-white uppercase tracking-wider [text-shadow:_0_2px_8px_rgba(0,0,0,0.85)]">
-              Dialogues de Sécurité & Causeries
+              {activeTab === "SENSIBILISATIONS" ? "Dialogues de Sécurité & Causeries" : "Exercices d'Urgence & Simulations"}
             </h2>
             <p className="text-[11px] font-bold uppercase tracking-widest text-amber-200/90 [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
-              Sensibilisations terrain & rituels HSE
+              {activeTab === "SENSIBILISATIONS" ? "Sensibilisations terrain & rituels HSE" : "Clause ISO 45001 / 14001 §8.2 • Essais périodiques & retours d'expérience"}
             </p>
           </div>
         </div>
@@ -168,15 +313,49 @@ export function SensibilisationModule() {
           </button>
           <button
             onClick={() => {
-              setEditingItem(null);
-              setShowForm(true);
+              if (activeTab === "SENSIBILISATIONS") {
+                setEditingItem(null);
+                setShowForm(true);
+              } else {
+                setExScenario('');
+                setExObservations('');
+                setExError('');
+                setExSite((filterSite !== "TOUS" ? filterSite : (currentUser?.site !== "TOUS" ? currentUser?.site : "SMI")) as Site);
+                setShowExerciceModal(true);
+              }
             }}
             className="w-12 h-12 bg-mines text-white rounded-xl flex items-center justify-center shadow-md active:scale-95 transition-all cursor-pointer border border-[#D4AF37]/50"
-            title="Nouvelle sensibilisation"
+            title={activeTab === "SENSIBILISATIONS" ? "Nouvelle sensibilisation" : "Nouvel exercice d'urgence"}
           >
             <Plus className="w-6 h-6 font-black" />
           </button>
         </div>
+      </div>
+
+      {/* Sélecteur d'onglets principaux */}
+      <div className="flex items-center gap-3 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm max-w-xl">
+        <button
+          onClick={() => setActiveTab("SENSIBILISATIONS")}
+          className={`flex-1 py-3 px-4 rounded-xl font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer ${
+            activeTab === "SENSIBILISATIONS"
+              ? "bg-slate-900 text-white shadow-md"
+              : "text-slate-600 hover:bg-slate-100"
+          }`}
+        >
+          <Users className="w-4 h-4 text-[#D4AF37]" />
+          <span>Causeries ({items.length})</span>
+        </button>
+        <button
+          onClick={() => setActiveTab("EXERCICES")}
+          className={`flex-1 py-3 px-4 rounded-xl font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer ${
+            activeTab === "EXERCICES"
+              ? "bg-slate-900 text-white shadow-md"
+              : "text-slate-600 hover:bg-slate-100"
+          }`}
+        >
+          <ShieldAlert className="w-4 h-4 text-rose-500" />
+          <span>Exercices d'urgence ({exercices.length})</span>
+        </button>
       </div>
 
       <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-4">
@@ -184,7 +363,7 @@ export function SensibilisationModule() {
           <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
           <input
             type="text"
-            placeholder="RECHERCHER UNE CAUSERIE..."
+            placeholder={activeTab === "SENSIBILISATIONS" ? "RECHERCHER UNE CAUSERIE..." : "RECHERCHER UN EXERCICE (SCÉNARIO, OBSERVATIONS)..."}
             className="w-full bg-slate-50 border-transparent rounded-2xl pl-14 pr-5 py-5 text-[10px] font-black uppercase tracking-widest text-slate-900 placeholder:text-slate-300"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -202,22 +381,25 @@ export function SensibilisationModule() {
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide">
-            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider shrink-0 mr-1">Norme :</span>
-            {["TOUS", "SECURITE", "QUALITE", "ENVIRONNEMENT", "MULTIPLE"].map((n) => (
-              <button
-                key={n}
-                onClick={() => setFilterNorme(n)}
-                className={`px-4 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-widest border transition-all shrink-0 ${filterNorme === n ? "bg-slate-900 border-slate-900 text-white shadow-sm" : "bg-white border-slate-100 text-slate-400 hover:text-slate-600"}`}
-              >
-                {n}
-              </button>
-            ))}
-          </div>
+          {activeTab === "SENSIBILISATIONS" && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-hide">
+              <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider shrink-0 mr-1">Norme :</span>
+              {["TOUS", "SECURITE", "QUALITE", "ENVIRONNEMENT", "MULTIPLE"].map((n) => (
+                <button
+                  key={n}
+                  onClick={() => setFilterNorme(n)}
+                  className={`px-4 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-widest border transition-all shrink-0 ${filterNorme === n ? "bg-slate-900 border-slate-900 text-white shadow-sm" : "bg-white border-slate-100 text-slate-400 hover:text-slate-600"}`}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
-      <div className="space-y-4">
+      {activeTab === "SENSIBILISATIONS" ? (
+        <div className="space-y-4">
         <Pagination
           items={filteredItems}
           itemsPerPage={5}
@@ -265,6 +447,11 @@ export function SensibilisationModule() {
                     {item.objet === 'COMPETENCE' && item.efficaciteEvaluee && (
                       <span className="text-[8px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200">
                         Efficacité validée §7.2c
+                      </span>
+                    )}
+                    {item.sujetConsultation && (
+                      <span className="text-[8px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider bg-indigo-100 text-indigo-800 border border-indigo-200" title={`Sujet de consultation ISO 45001 §5.4 : ${item.sujetConsultation}`}>
+                        Consultation §5.4 : {item.sujetConsultation}
                       </span>
                     )}
                     <span className="text-[9px] font-bold text-gray-300 font-mono italic">
@@ -327,12 +514,7 @@ export function SensibilisationModule() {
 
                   {isHseAdmin && (
                     <button
-                      onClick={async () => {
-                        if (window.confirm("Êtes-vous sûr de vouloir supprimer définitivement cette sensibilisation ?")) {
-                          await db.deleteSensibilisation(item.id);
-                          refresh();
-                        }
-                      }}
+                      onClick={() => handleDeleteSensibilisation(item)}
                       className="p-3 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border border-red-200 rounded-2xl transition-all shadow-sm cursor-pointer active:scale-95 shrink-0"
                       title="Supprimer définitivement"
                     >
@@ -416,6 +598,451 @@ export function SensibilisationModule() {
           )}
         />
       </div>
+      ) : (
+        <div className="space-y-4">
+          {filteredExercices.length === 0 ? (
+            <div className="p-12 text-center bg-white rounded-[2.5rem] border border-slate-200 space-y-3 shadow-sm">
+              <div className="w-16 h-16 bg-rose-50 text-rose-500 rounded-2xl flex items-center justify-center mx-auto shadow-sm">
+                <ShieldAlert className="w-8 h-8" />
+              </div>
+              <h3 className="text-lg font-black text-slate-900 uppercase">
+                Aucun exercice d'urgence enregistré pour ce site
+              </h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto font-medium">
+                Conformément aux clauses ISO 45001 §8.2 et ISO 14001 §8.2, réalisez des exercices sur table, simulations ou évacuations périodiques pour tester la réactivité opérationnelle.
+              </p>
+              <button
+                onClick={() => {
+                  setExScenario('');
+                  setExObservations('');
+                  setExError('');
+                  setExSite((filterSite !== "TOUS" ? filterSite : (currentUser?.site !== "TOUS" ? currentUser?.site : "SMI")) as Site);
+                  setShowExerciceModal(true);
+                }}
+                className="mt-4 px-6 py-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-md inline-flex items-center gap-2"
+              >
+                <Plus className="w-4 h-4" /> Consigner un exercice d'urgence
+              </button>
+            </div>
+          ) : (
+            <Pagination
+              items={filteredExercices}
+              itemsPerPage={5}
+              renderItem={(ex) => (
+                <motion.div
+                  key={ex.id}
+                  layout
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className="p-6 bg-white border border-gray-100 rounded-[2.5rem] shadow-sm hover:shadow-md transition-all relative overflow-hidden group space-y-4"
+                >
+                  <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[8px] font-black bg-blue-50 text-blue-600 px-2.5 py-1 rounded-full uppercase tracking-widest">
+                          {ex.site}
+                        </span>
+                        <span className={`text-[8px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest border ${
+                          ex.type === 'SUR_TABLE' ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                          : ex.type === 'SIMULATION' ? 'bg-amber-50 text-amber-700 border-amber-200'
+                          : ex.type === 'EVACUATION' ? 'bg-purple-50 text-purple-700 border-purple-200'
+                          : 'bg-rose-50 text-rose-700 border-rose-200'
+                        }`}>
+                          {ex.type === 'SUR_TABLE' ? 'Exercice sur table'
+                            : ex.type === 'SIMULATION' ? 'Simulation terrain'
+                            : ex.type === 'EVACUATION' ? 'Évacuation fond'
+                            : 'Urgence réelle'}
+                        </span>
+                        <span className={`text-[8px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest border ${
+                          ex.typeUrgence === 'ENVIRONNEMENT' ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : ex.typeUrgence === 'MIXTE' ? 'bg-cyan-50 text-cyan-700 border-cyan-200'
+                          : 'bg-slate-100 text-slate-700 border-slate-200'
+                        }`}>
+                          {ex.typeUrgence || 'SST'}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3 pt-1 text-xs text-slate-500 font-bold">
+                        <span className="flex items-center gap-1.5">
+                          <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                          {ex.date}
+                        </span>
+                        <span className="text-slate-300">•</span>
+                        <span className="flex items-center gap-1.5">
+                          <Users className="w-3.5 h-3.5 text-slate-400" />
+                          {ex.participants} participant(s)
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 self-end sm:self-auto">
+                      {isHseAdmin && (
+                        <button
+                          onClick={() => handleDeleteExercice(ex)}
+                          className="p-3 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border border-red-200 rounded-2xl transition-all shadow-sm cursor-pointer active:scale-95 shrink-0"
+                          title="Supprimer l'exercice"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Scénario */}
+                  <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 space-y-1">
+                    <p className="text-[9px] font-black uppercase text-slate-400 tracking-wider">🎯 Scénario testé :</p>
+                    <p className="text-xs font-semibold text-slate-800 leading-relaxed whitespace-pre-wrap">{ex.scenario}</p>
+                  </div>
+
+                  {/* Observations & Retours d'expérience */}
+                  <div className="bg-amber-50/40 p-4 rounded-2xl border border-amber-100/80 space-y-1">
+                    <p className="text-[9px] font-black uppercase text-amber-700 tracking-wider">📋 Constats & Retours d'expérience :</p>
+                    <p className="text-xs font-semibold text-slate-800 leading-relaxed whitespace-pre-wrap">{ex.observations}</p>
+                  </div>
+
+                  {/* Statuts conformité & CAPA */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className={`text-[10px] font-bold px-3 py-1.5 rounded-xl border flex items-center gap-1.5 ${
+                        ex.planRevise
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                          : 'bg-amber-50 text-amber-800 border-amber-200'
+                      }`}>
+                        {ex.planRevise ? <CheckCircle className="w-3.5 h-3.5 text-emerald-600" /> : <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />}
+                        {ex.planRevise ? 'Plan d\'urgence révisé' : 'Plan d\'urgence non révisé'}
+                      </span>
+
+                      <span className={`text-[10px] font-bold px-3 py-1.5 rounded-xl border flex items-center gap-1.5 ${
+                        ex.partiesExternesInformees
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                          : 'bg-slate-100 text-slate-600 border-slate-200'
+                      }`}>
+                        {ex.partiesExternesInformees ? <CheckCircle className="w-3.5 h-3.5 text-emerald-600" /> : <Info className="w-3.5 h-3.5 text-slate-400" />}
+                        {ex.partiesExternesInformees ? 'Services de secours / Tiers associés' : 'Tiers non associés'}
+                      </span>
+                    </div>
+
+                    {!ex.planRevise && (
+                      <div className="flex items-center gap-2">
+                        {ex.planActionId ? (
+                          <span className="text-[10px] font-black bg-blue-50 text-blue-700 border border-blue-200 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+                            <Check className="w-3.5 h-3.5 text-blue-600" />
+                            CAPA #{ex.planActionId.slice(-6)} rattachée
+                          </span>
+                        ) : (
+                          <button
+                            onClick={() => {
+                              setSelectedExerciceForCapa(ex);
+                              setCapaDesc(`Action corrective suite à l'exercice (${ex.type}) : ${ex.scenario.slice(0, 100)}`);
+                              setCapaResp('Superviseur HSE / Commandement Secours');
+                              setCapaDelai(new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10));
+                              setCapaError('');
+                            }}
+                            className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-[10px] font-black uppercase tracking-wider transition-all shadow-sm flex items-center gap-1.5 cursor-pointer active:scale-95"
+                          >
+                            <Plus className="w-3.5 h-3.5" /> Créer une CAPA
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </motion.div>
+              )}
+            />
+          )}
+        </div>
+      )}
+
+      {/* Modal de création d'exercice d'urgence */}
+      <AnimatePresence>
+        {showExerciceModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm p-4 md:p-8 flex justify-center items-center"
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.95, y: 20 }}
+              className="w-full max-w-2xl bg-white rounded-[2.5rem] border border-slate-200 shadow-2xl p-6 md:p-8 space-y-6 max-h-[90vh] overflow-y-auto"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="p-3 bg-rose-50 rounded-2xl text-rose-600 border border-rose-100">
+                    <ShieldAlert className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-black text-slate-900 uppercase">
+                      Nouvel Exercice d'Urgence (ISO 45001 / 14001 §8.2)
+                    </h3>
+                    <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
+                      Simulation, exercice sur table ou évacuation fond
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setShowExerciceModal(false)}
+                  className="w-10 h-10 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center font-black hover:bg-slate-200 transition-all cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {exError && (
+                <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-rose-700 text-xs font-bold flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>{exError}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleCreateExercice} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[10px] font-black uppercase text-slate-600 mb-1.5">Date de l'exercice *</label>
+                    <input
+                      type="date"
+                      required
+                      value={exDate}
+                      onChange={(e) => setExDate(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-black uppercase text-slate-600 mb-1.5">Site minier *</label>
+                    <select
+                      value={exSite}
+                      onChange={(e) => setExSite(e.target.value as Site)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800"
+                    >
+                      {SITES.map(s => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-black uppercase text-slate-600 mb-1.5">Type d'exercice *</label>
+                    <select
+                      value={exType}
+                      onChange={(e) => setExType(e.target.value as any)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800"
+                    >
+                      <option value="SUR_TABLE">SUR_TABLE — Exercice sur table (État-major)</option>
+                      <option value="SIMULATION">SIMULATION — Simulation terrain pratique</option>
+                      <option value="EVACUATION">EVACUATION — Exercice d'évacuation fond</option>
+                      <option value="URGENCE_REELLE">URGENCE_REELLE — Événement / Urgence réelle</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-black uppercase text-slate-600 mb-1.5">Thématique d'urgence *</label>
+                    <select
+                      value={exTypeUrgence}
+                      onChange={(e) => setExTypeUrgence(e.target.value as any)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800"
+                    >
+                      <option value="SST">SST — Sécurité & Santé au Travail</option>
+                      <option value="ENVIRONNEMENT">ENVIRONNEMENT — Urgence environnementale</option>
+                      <option value="MIXTE">MIXTE — SST & Environnement combinés</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black uppercase text-slate-600 mb-1.5">Nombre de participants *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={exParticipants}
+                    onChange={(e) => setExParticipants(parseInt(e.target.value, 10) || 1)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black uppercase text-slate-600 mb-1.5">
+                    Scénario testé (≥ 15 caractères) *
+                  </label>
+                  <textarea
+                    required
+                    rows={3}
+                    placeholder="Ex: Simulation d'incendie sur chargeuse en rampe -150m avec mise en œuvre des auto-sauveteurs et repli en chambre de refuge..."
+                    value={exScenario}
+                    onChange={(e) => setExScenario(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-medium text-slate-800 leading-relaxed"
+                  />
+                  <span className="text-[10px] text-slate-400 font-bold">{exScenario.trim().length}/15 car. min</span>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black uppercase text-slate-600 mb-1.5">
+                    Observations & retours d'expérience (≥ 15 caractères) *
+                  </label>
+                  <textarea
+                    required
+                    rows={3}
+                    placeholder="Ex: Évacuation réalisée en 4 minutes. Bonne étanchéité de la chambre de refuge. Dysfonctionnement mineur détecté sur une valve d'air comprimé..."
+                    value={exObservations}
+                    onChange={(e) => setExObservations(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-medium text-slate-800 leading-relaxed"
+                  />
+                  <span className="text-[10px] text-slate-400 font-bold">{exObservations.trim().length}/15 car. min</span>
+                </div>
+
+                {/* Questions booléennes normatives */}
+                <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+                  <label className="flex items-center gap-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={exPlanRevise}
+                      onChange={(e) => setExPlanRevise(e.target.checked)}
+                      className="w-5 h-5 rounded text-slate-900 border-slate-300 focus:ring-slate-900"
+                    />
+                    <div>
+                      <span className="text-xs font-black uppercase text-slate-800 block">Plan d'urgence révisé suite à l'exercice ?</span>
+                      <span className="text-[10px] text-slate-500 font-medium">Cochez si le PUI ou les fiches réflexes ont été mis à jour suite au débriefing.</span>
+                    </div>
+                  </label>
+
+                  <label className="flex items-center gap-3 cursor-pointer pt-2 border-t border-slate-200/60">
+                    <input
+                      type="checkbox"
+                      checked={exPartiesExternes}
+                      onChange={(e) => setExPartiesExternes(e.target.checked)}
+                      className="w-5 h-5 rounded text-slate-900 border-slate-300 focus:ring-slate-900"
+                    />
+                    <div>
+                      <span className="text-xs font-black uppercase text-slate-800 block">Services d'urgence, donneur d'ordre ou intervenants informés ou associés ?</span>
+                      <span className="text-[10px] text-slate-500 font-medium">Exigence ISO 45001 §8.2 d : communication et association des parties externes aux exercices.</span>
+                    </div>
+                  </label>
+                </div>
+
+                <div className="flex items-center justify-end gap-3 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowExerciceModal(false)}
+                    className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-black text-xs uppercase tracking-wider hover:bg-slate-100 transition-all cursor-pointer"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
+                  >
+                    Consigner l'exercice
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Modal Quick CAPA pour Exercice */}
+      <AnimatePresence>
+        {selectedExerciceForCapa && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm p-4 md:p-8 flex justify-center items-center"
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.95, y: 20 }}
+              className="w-full max-w-lg bg-white rounded-[2.5rem] border border-slate-200 shadow-2xl p-6 md:p-8 space-y-5"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="p-3 bg-amber-50 rounded-2xl text-amber-600 border border-amber-100">
+                    <AlertTriangle className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-black text-slate-900 uppercase">
+                      Créer une CAPA post-exercice
+                    </h3>
+                    <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
+                      Exigence ISO 45001 §8.2 : Plan d'action correctif
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setSelectedExerciceForCapa(null)}
+                  className="w-10 h-10 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center font-black hover:bg-slate-200 transition-all cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {capaError && (
+                <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs font-bold">
+                  {capaError}
+                </div>
+              )}
+
+              <form onSubmit={handleCreateCapaForExercice} className="space-y-4">
+                <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 text-xs text-slate-600">
+                  <span className="font-bold text-slate-800">Exercice concerné :</span> {selectedExerciceForCapa.scenario.slice(0, 80)}... ({selectedExerciceForCapa.site})
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black uppercase text-slate-600 mb-1.5">Description de l'action corrective *</label>
+                  <textarea
+                    required
+                    rows={3}
+                    value={capaDesc}
+                    onChange={(e) => setCapaDesc(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-medium text-slate-800"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black uppercase text-slate-600 mb-1.5">Responsable désigné *</label>
+                  <input
+                    type="text"
+                    required
+                    value={capaResp}
+                    onChange={(e) => setCapaResp(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black uppercase text-slate-600 mb-1.5">Échéance limite (Délai) *</label>
+                  <input
+                    type="date"
+                    required
+                    value={capaDelai}
+                    onChange={(e) => setCapaDelai(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedExerciceForCapa(null)}
+                    className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-black text-xs uppercase hover:bg-slate-100 transition-all cursor-pointer"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
+                  >
+                    Valider et créer la CAPA
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {showForm && (
@@ -561,6 +1188,30 @@ export function SensibilisationModule() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* MODAL DE SUPPRESSION SÉCURISÉE */}
+      {deleteTargetItem && (
+        <DemandeSuppressionModal
+          isOpen={!!deleteTargetItem}
+          onClose={() => setDeleteTargetItem(null)}
+          collection={deleteTargetItem.collection}
+          recordId={deleteTargetItem.id}
+          libelle={deleteTargetItem.libelle}
+          site={deleteTargetItem.site}
+          currentUser={currentUser}
+          onDirectDelete={deleteTargetItem.directDelete}
+          onSuccess={(msg) => {
+            showToast(msg);
+          }}
+        />
+      )}
+
+      {toastMsg && (
+        <div className="fixed bottom-6 right-6 z-[300] bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 text-xs font-bold flex items-center gap-2 animate-bounce">
+          <CheckCircle className="w-4 h-4 text-emerald-400" />
+          <span>{toastMsg}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -739,19 +1390,6 @@ export const THEME_PRESETS: Record<string, { risques: string[]; prevention: stri
     ],
     urgence: "En cas de perception d'émanation de fumée noire au fond : ouvrez l'auto-sauveteur, serrez le pince-nez et évacuez sans panique !"
   },
-  "Stabilité des haldes et versements": {
-    risques: [
-      "Rupture de talus extérieur ou glissement en masse suite à des pluies ou surcharges.",
-      "Basculement du dumper lors du déchargement sur une falaise friable ou instable.",
-      "Déstabilisation du terrain de fondation sous le poids élevé des chargeurs en action."
-    ],
-    prevention: [
-      "Conserver un merlon de retenue solide à la crête, d'au moins la mi-hauteur des pneus.",
-      "Déverser impérativement les matériaux en retrait de la bordure et pousser au bouteur.",
-      "Observer quotidiennement l'apparition d'éventuelles fissures de traction à la crête."
-    ],
-    urgence: "Si des crevasses ou des affaissements anormaux se forment à la crête active, stoppez instantanément la co-activité et évacuez les abords."
-  },
   "Travail en hauteur sur échelles et plateformes": {
     risques: [
       "Chute de hauteur mortelle due à une glissade, une perte d'appui ou un déséquilibre.",
@@ -841,7 +1479,7 @@ export const THEME_PRESETS: Record<string, { risques: string[]; prevention: stri
       "Entreposer tous les fûts de liquides techniques dans les zones de rétention étanches.",
       "Épandre des absorbants d'origine minérale sur toute flaque résiduelle décelée."
     ],
-    urgence: "Notre de devoir de mineur intègre la protection de la nappe hydraulique. Contenez toute fuite d'huile d'engin par de la sciure !"
+    urgence: "Notre devoir de mineur intègre la protection de l'environnement de travail. Contenez toute fuite d'huile d'engin par des absorbants ou de la sciure !"
   },
   "Vérification des engins avant poste (Prise en main)": {
     risques: [
@@ -907,6 +1545,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
         sujets73: editingItem.sujets73 || [],
         sujetsEnv: editingItem.sujetsEnv || [],
         efficaciteEvaluee: editingItem.efficaciteEvaluee ?? false,
+        sujetConsultation: editingItem.sujetConsultation || undefined,
         details: {
           esprit: editingItem.details?.esprit || "",
           risques: editingItem.details?.risques || "",
@@ -923,6 +1562,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
       sujets73: [],
       sujetsEnv: [],
       efficaciteEvaluee: false,
+      sujetConsultation: undefined,
       theme: THEMES[0],
       duree: 15,
       presents: 0,
@@ -1218,6 +1858,7 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
           sujets73: data.objet === 'SENSIBILISATION_SST' ? (data.sujets73 || []) : undefined,
           sujetsEnv: data.objet === 'SENSIBILISATION_ENV' ? (data.sujetsEnv || []) : undefined,
           efficaciteEvaluee: data.objet === 'COMPETENCE' ? Boolean(data.efficaciteEvaluee) : undefined,
+          sujetConsultation: data.sujetConsultation || undefined,
           duree: data.duree!,
           presents: data.presents!,
           statut: (data.statut as any) || "FAIT",
@@ -1238,6 +1879,7 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
           sujets73: data.objet === 'SENSIBILISATION_SST' ? (data.sujets73 || []) : undefined,
           sujetsEnv: data.objet === 'SENSIBILISATION_ENV' ? (data.sujetsEnv || []) : undefined,
           efficaciteEvaluee: data.objet === 'COMPETENCE' ? Boolean(data.efficaciteEvaluee) : undefined,
+          sujetConsultation: data.sujetConsultation || undefined,
           duree: data.duree!,
           presents: data.presents!,
           statut: (data.statut as any) || "FAIT",
@@ -1480,6 +2122,15 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
             onChange={(e) => setData({ ...data, theme: e.target.value })}
           >
             <option value="" disabled>Sélectionner un thème...</option>
+            {data.theme && !(
+              (data.norme === 'QUALITE' ? THEMES_QUALITE
+                : data.norme === 'ENVIRONNEMENT' ? THEMES_ENVIRONNEMENT
+                : data.norme === 'MULTIPLE' ? [...THEMES, ...THEMES_QUALITE, ...THEMES_ENVIRONNEMENT]
+                : THEMES
+              ).includes(data.theme)
+            ) && (
+              <option value={data.theme}>{data.theme}</option>
+            )}
             {(data.norme === 'QUALITE' ? THEMES_QUALITE
               : data.norme === 'ENVIRONNEMENT' ? THEMES_ENVIRONNEMENT
               : data.norme === 'MULTIPLE' ? [...THEMES, ...THEMES_QUALITE, ...THEMES_ENVIRONNEMENT]
@@ -1489,6 +2140,35 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
                 {t}
               </option>
             ))}
+          </select>
+        </div>
+
+        {/* Sujet de consultation (ISO 45001 §5.4) - Facultatif */}
+        <div className="space-y-1">
+          <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">
+            Sujet de consultation (facultatif)
+          </label>
+          <select
+            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-4 font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-300"
+            value={data.sujetConsultation || ''}
+            onChange={(e) => {
+              const val = e.target.value as SujetConsultationSST | '';
+              setData({
+                ...data,
+                sujetConsultation: val ? (val as SujetConsultationSST) : undefined,
+              });
+            }}
+          >
+            <option value="">-- Aucun sujet de consultation spécifique (facultatif) --</option>
+            <option value="POLITIQUE">Politique S&ST (POLITIQUE)</option>
+            <option value="ROLES">Rôles, responsabilités et autorités (ROLES)</option>
+            <option value="EXIGENCES_LEGALES">Exigences légales et autres exigences (EXIGENCES_LEGALES)</option>
+            <option value="OBJECTIFS">Objectifs de S&ST et planification (OBJECTIFS)</option>
+            <option value="SOUS_TRAITANTS">Maîtrise des sous-traitants et prestataires (SOUS_TRAITANTS)</option>
+            <option value="SURVEILLANCE">Surveillance, mesure et évaluation (SURVEILLANCE)</option>
+            <option value="AUDIT">Programme d’audit interne (AUDIT)</option>
+            <option value="AMELIORATION">Amélioration continue (AMELIORATION)</option>
+            <option value="AUTRE">Autre sujet de consultation (AUTRE)</option>
           </select>
         </div>
 

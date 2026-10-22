@@ -58,7 +58,6 @@ const THEMES = [
   "Circulation des engins en rampe et galeries",
   "Soutènement : Boulonnage, Grillage et Gunitage",
   "Incendie au fond : Utilisation des auto-sauveteurs",
-  "Stabilité des haldes et versements",
   "Travail en hauteur sur échelles et plateformes",
   "Manutention manuelle et ergonomie en milieu exigu",
   "Risques liés aux convoyeurs et points rentrants",
@@ -150,7 +149,7 @@ export function LawModule() {
     if (statutConformite === 'CONFORME' && preuve.trim().length < 15) {
       setValidationErrors(prev => ({
         ...prev,
-        [lawId]: 'Preuve obligatoire (min. 15 caractères) pour valider la conformité.'
+        [lawId]: "Preuve obligatoire (min. 15 caractères, règle de saisie de l'application) pour valider la conformité."
       }));
       return;
     }
@@ -444,10 +443,16 @@ export function LawModule() {
                   <span className="text-[9px] font-black bg-hydro/10 text-hydro px-4 py-1.5 rounded-full uppercase tracking-widest border border-hydro/10">
                     {law.category}
                   </span>
-                  <span className="text-[10px] font-bold text-slate-300 flex items-center gap-1">
-                    <Calendar className="w-3 h-3" />{" "}
-                    {new Date(law.date).getFullYear()}
-                  </span>
+                  {law.referenceAConfirmer ? (
+                    <span className="text-[9px] font-black bg-amber-50 text-amber-700 px-3 py-1.5 rounded-full flex items-center gap-1.5 border border-amber-200">
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-600" /> Référence à confirmer
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-bold text-slate-300 flex items-center gap-1">
+                      <Calendar className="w-3 h-3" />{" "}
+                      {new Date(law.date).getFullYear()}
+                    </span>
+                  )}
                   {(() => {
                     const ev = getEvaluationForLaw(law.id);
                     if (ev.applicable === 'NON') {
@@ -540,6 +545,9 @@ export function LawModule() {
                       );
                     })}
                   </div>
+                  <p className="mt-4 text-[11px] text-slate-400 italic">
+                    Résumé indicatif et non exhaustif : se référer au texte officiel.
+                  </p>
                 </div>
               </div>
 
@@ -691,7 +699,7 @@ export function LawModule() {
         ))}
       </div>
 
-      {/* RAPPORT DES SUGGESTIONS DE MODIFICATIONS (EXPERT HSE SENIOR) */}
+      {/* RAPPORT DES SUGGESTIONS DE MODIFICATIONS (RECOMMANDATIONS) */}
       <div className="bg-white p-8 rounded-[3rem] border-2 border-dashed border-slate-200/80 shadow-md space-y-6 relative overflow-hidden">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-5">
           <div className="flex items-center gap-4">
@@ -708,7 +716,7 @@ export function LawModule() {
             </div>
           </div>
           <span className="text-[10px] font-black bg-slate-900 text-white px-4 py-2 rounded-xl uppercase tracking-widest font-mono">
-            EXPERT HSE SENIOR
+            RECOMMANDATIONS
           </span>
         </div>
 
@@ -741,48 +749,15 @@ export function LawModule() {
                   {laws.filter((l) => !complianceStates[l.id]).length} Diagnostic(s) critique(s) en suspens
                 </h4>
                 <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed font-sans">
-                  L'audit montre des écarts réglementaires actifs. En tant qu'<strong>Expert HSE Senior</strong>, je vous prescris les modifications et rectifications immédiates ci-dessous pour protéger juridiquement et techniquement le site minier de <strong>EXCELLENCE</strong>.
+                  Des écarts réglementaires sont actifs. Voici l'action recommandée pour chacun.
                 </p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {laws.filter((l) => !complianceStates[l.id]).map((law) => {
-                // Determine a specific technical / legal recommendation based on ID
-                let rec = "Mettre à jour l'audit complet de ce registre ou procéder à l'inspection immédiate par un organisme certifié.";
-                let recDarija = "يجب تسوية الوضعية القانونية ومراقبة المعايير التقنية فورا.";
-                
-                if (law.id === 'L1') {
-                  rec = "Nommer formellement un agent de sécurité civile et consigner la responsabilité civile de l'état-major.";
-                  recDarija = "تعيين المسؤول المدني وتأمين السلامة الشاملة للعمال.";
-                } else if (law.id === 'L2') {
-                  rec = "Renforcer l'aérage forcé (débit minimum 50L/s par homme) et systématiser la purge avant toute reprise pour bloquer les risques de تساقط الأحجار.";
-                  recDarija = "تأمين التهوئة الكافية وتحصين الأسقف بالدعم الإجباري لتفادي خطر تساقط الأحجار.";
-                } else if (law.id === 'L3_Water') {
-                  rec = "Installer d'urgence des piézomètres certifiés par l'Agence de Bassin Hydraulique (ABH) pour contrôler la nappe.";
-                  recDarija = "تثبيت أجهزة قياس مستوى المياه الجوفية والحد من تسرب المياه الحمضية.";
-                } else if (law.id === 'L5') {
-                  rec = "Mettre sous scellés séparés les détonateurs et les explosifs en présence de la Gendarmerie Royale.";
-                  recDarija = "الفصل التام للمتفجرات عن الصواعق تحت حراسة الدرك الملكي وإيقاف أي تلاعب بالملفات.";
-                } else if (law.id === 'L6') {
-                  rec = "Activer formellement les réunions mensuelles du Comité de Sécurité et d'Hygiène (CSH des 4 derniers trimestres).";
-                  recDarija = "تفعيل لجنة السلامة وحفظ الصحة وتدريب العمال على حق الانسحاب عند الخطر.";
-                } else if (law.id === 'L10_Statut') {
-                  rec = "Organiser des élections transparentes pour nommer les Délégués à la Sécurité des Mineurs de fond.";
-                  recDarija = "انتخاب مناديب السلامة وعمال المنجم لمراقبة الآبار والأنفاق أسبوعيا.";
-                } else if (law.id === 'L11_Secours') {
-                  rec = "Acquérir des Appareils Respiratoires Isolants (ARI) Dräger pour le corps de sauvetage et faire une simulation d'asphyxie.";
-                  recDarija = "توفير أقنعة التنفس المستقلة في الملاجئ وإجراء تمرين إخلاء سنوي يحاكي الاختناق.";
-                } else if (law.id === 'L12_OIT') {
-                  rec = "Intégrer les chartes de leadership participatif OIT 176 dans les sessions de causeries (Toolbox meetings).";
-                  recDarija = "احترام المعايير الدولية لمنظمة العمل الدولية وإشراك العمال في اتخاذ القرار وتأمين الوقاية.";
-                } else if (law.id === 'L13_Loi49') {
-                  rec = "Réaliser une simulation acoustique et sismique de dynamitage pour mitiger le mécontentement local.";
-                  recDarija = "قياس مستويات الضجيج والاهتزازات الناتجة عن التفجير لحماية التجمعات السكنية المجاورة.";
-                } else if (law.id === 'L14_Classed') {
-                  rec = "Déclarer légalement vos installations classées (stockage de carburant, groupes électrogènes) en Préfecture au titre de la 1ère classe.";
-                  recDarija = "ترخيص مخازن الوقود والمولدات الكبرى لدى السلطات الإقليمية.";
-                }
+                const rec = "Consulter le texte officiel, confirmer l'écart avec le responsable concerné et ouvrir une action au plan d'actions (ISO 45001 §6.1.3 et §9.1.2).";
+                const recDarija = "الرجوع إلى النص الرسمي، تأكيد الفرق مع المسؤول المعني وفتح إجراء في مخطط الإجراءات.";
 
                 return (
                   <div key={law.id} className="p-5 rounded-2xl bg-slate-50 border border-slate-100 space-y-4">
@@ -796,7 +771,7 @@ export function LawModule() {
                     </div>
                     <div className="space-y-1">
                       <p className="text-[9px] font-black text-[#E82127] uppercase tracking-wider font-tech">
-                        MODIFICATION PRESCRITE (EXPERT HSE) :
+                        ACTION RECOMMANDÉE :
                       </p>
                       <p className="text-xs font-bold text-slate-800 leading-relaxed font-sans">
                         {rec}
@@ -872,12 +847,13 @@ export function LawModule() {
             <Wind className="w-6 h-6 text-red-600" />
           </div>
           <div>
-            <h3 className="text-2xl font-black text-slate-900 tracking-tighter uppercase italic">
-              Valeurs Limites d'Exposition (VLEP Maroc)
-            </h3>
+            <div className="flex items-center gap-2.5">
+              <h3 className="text-2xl font-black text-slate-900 tracking-tighter uppercase italic">
+                Gaz surveillés et effets sur la santé
+              </h3>
+            </div>
             <p className="text-slate-500 font-medium text-sm">
-              Seuils réglementaires officiels pour les gaz en milieu minier
-              (Arrêté 147-08)
+              La valeur applicable est celle fixée par la réglementation en vigueur et par la procédure du chantier, à confirmer avec le donneur d'ordre et le médecin du travail.
             </p>
           </div>
         </div>
@@ -902,35 +878,13 @@ export function LawModule() {
                     <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
                       {v.referenceReglementaire}
                     </p>
-                    <p className="text-xs font-bold text-slate-900 mt-1">
-                      Norme Marocaine NM
-                    </p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">
-                      VLEP (ppm)
-                    </p>
-                    <p className="text-2xl font-black text-slate-900">
-                      {v.vlep_ppm}{" "}
-                      <sub className="text-xs font-medium text-slate-400 uppercase">
-                        ppm
-                      </sub>
-                    </p>
-                  </div>
-                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">
-                      VLEP (mg/m³)
-                    </p>
-                    <p className="text-2xl font-black text-slate-900">
-                      {v.vlep_mgm3}{" "}
-                      <sub className="text-xs font-medium text-slate-400 uppercase">
-                        mg/m³
-                      </sub>
-                    </p>
-                  </div>
+                <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                  <p className="text-xs font-bold text-slate-600">
+                    Valeur applicable : à fixer pour chaque chantier avec le donneur d'ordre et le médecin du travail.
+                  </p>
                 </div>
 
                 <div className="bg-red-50 p-6 rounded-3xl border border-red-100">
@@ -975,7 +929,7 @@ export function LawModule() {
                   "Les rapports de VGP récents des treuils et compresseurs",
                   "Le plan d'aérage avec mesures de gaz hebdomadaires",
                   "Le registre des tirs et de consommation d'explosifs",
-                  "Les comptes rendus du CSH des 4 derniers trimestres",
+                  "Les procès-verbaux et comptes rendus des réunions du CSH",
                 ].map((item, i) => (
                   <li key={i} className="flex items-start gap-3 text-sm">
                     <CheckCircle className="w-4 h-4 text-hydro mt-1 shrink-0" />

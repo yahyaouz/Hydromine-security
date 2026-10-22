@@ -102,7 +102,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     description: 'Processus de maîtrise des changements SST planifiés (temporaires et permanents) — évaluation préalable des conséquences et vérification d\'efficacité — et examen des changements non planifiés (effets négatifs analysés, action corrective engagée)',
     points: 15,
     collection: 'changements_sme',
-    calcDescription: '60 % changements planifiés (évaluation préalable + efficacité vérifiée) + 40 % changements non planifiés traités',
+    calcDescription: '60 % changements planifiés (évaluation préalable + efficacité vérifiée) + 40 % changements non planifiés traités (composante vide non applicable, sans changement = 0)',
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
   },
@@ -152,7 +152,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     description: 'Dialogues de sécurité et communication terrain',
     points: 10,
     collection: 'dialogues',
-    calcDescription: 'Ratio dialogues réalisés vs objectif 8/site/mois',
+    calcDescription: '70 % dialogues réalisés vs objectif mensuel (8 par site) + 30 % sites avec au moins une communication externe consignée sur 12 mois',
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL',
     objectifMensuel: { parSite: 8, unite: 'dialogues' }
@@ -165,7 +165,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     description: 'Plans d\'action correctifs (CAPA), permis de travail à haut risque (PTW), contrôles d\'engins (VGP), et coordination des activités avec le donneur d\'ordre et les autres intervenants (§8.1.1)',
     points: 10,
     collection: 'plan_actions',
-    calcDescription: 'Pondération : 40% CAPA, 25% PTW, 15% VGP, 20% coordination avec le donneur d\'ordre sur 12 mois',
+    calcDescription: 'Pondération : 40% CAPA, 25% PTW, 15% VGP, 20% coordination avec le donneur d\'ordre sur 12 mois (composantes vides non applicables, poids reporté)',
     threshold: { excellent: 85, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
   },
@@ -213,7 +213,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     description: 'KPIs sécurité renseignés : heures travaillées, TF1, TG',
     points: 10,
     collection: 'stats_heures',
-    calcDescription: '10 pts si les stats heures du mois en cours sont complètes pour tous les sites',
+    calcDescription: '60 % sites avec statistiques heures du mois renseignées + 40 % équipements de mesure étalonnés',
     threshold: { excellent: 100, acceptable: 80, critique: 60 },
     applicableSites: 'ALL'
   },
@@ -237,7 +237,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     description: 'Réalisation des audits terrain internes',
     points: 15,
     collection: 'audits',
-    calcDescription: 'Ratio audits réalisés ce mois vs objectif 2/site/mois minimum',
+    calcDescription: '40 % audits réalisés vs objectif (2 par site et par mois) + 25 % score moyen + 20 % impartialité de l\'auditeur + 15 % objectif d\'audit renseigné',
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL',
     objectifMensuel: { parSite: 2, unite: 'audits' }
@@ -259,10 +259,10 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     norme: 'ISO_45001',
     clause: '10.3',
     titre: 'Amélioration continue',
-    description: 'Tendance d\'amélioration du système de management SST dans le temps, basée sur l\'évolution du score de conformité global sur plusieurs mois',
+    description: 'Amélioration continue du système de management SST basée sur le taux de clôture des actions correctives et le score moyen des audits terrain (clause 10.3)',
     points: 15,
-    collection: 'iso_scores',
-    calcDescription: 'Comparaison du score ISO 45001 global sur les 3 derniers mois glissants vs les 3 mois précédents',
+    collection: 'plan_actions',
+    calcDescription: '50 % actions correctives terminées + 50 % score moyen des audits (sans donnée = 0)',
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
   },
@@ -372,7 +372,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     description: 'Objectifs environnementaux mesurables par site, avec suivi de progression et plans d\'action associés',
     points: 10,
     collection: 'objectifs_cibles',
-    calcDescription: 'Ratio d\'objectifs environnementaux actifs mis à jour récemment (3 mois) et taux d\'objectifs atteints ou en bonne voie',
+    calcDescription: '50 % mesurables et planifiés + 20 % communiqués + 15 % suivi récent + 15 % atteinte',
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
   },
@@ -482,7 +482,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     description: 'Anomalies environnementales traitées — inclut la maîtrise des processus, produits et services fournis en externe (fournisseurs, sous-traitants) selon ISO 14001:2026',
     points: 15,
     collection: 'anomalies',
-    calcDescription: 'Ratio anomalies type ENV traitées vs total anomalies ENV ce mois',
+    calcDescription: '40 % aspects avec mesures de maîtrise + 30 % prestataires évalués + 30 % anomalies environnementales traitées',
     threshold: { excellent: 90, acceptable: 75, critique: 60 },
     applicableSites: 'ALL'
   },
@@ -491,10 +491,10 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     norme: 'ISO_14001',
     clause: '8.2',
     titre: 'Préparation et réponse aux urgences environnementales',
-    description: 'Plans d\'urgence environnementale (pollution exhaure, fuite hydrocarbures) et protocoles de rétention',
+    description: 'Plans et organisation de réponse aux urgences environnementales : déversement accidentel d\'hydrocarbures, incendie d\'engin, venue d\'eau, pollution des eaux d\'exhaure, dispersion de poussières',
     points: 15,
     collection: 'documents_iso',
-    calcDescription: 'Disponibilité des plans d\'intervention d\'urgence environnementale et conformité des équipements de rétention/neutralisation',
+    calcDescription: '30 % plan par site + 20 % formation + 30 % exercices + 20 % révision',
     threshold: { excellent: 90, acceptable: 75, critique: 60 },
     applicableSites: 'ALL'
   },
@@ -506,7 +506,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     description: 'Surveillance et mesure des indicateurs environnementaux (eau, consommations, poussières, tri des déchets)',
     points: 10,
     collection: 'env_monitoring',
-    calcDescription: 'Score combiné : conformité des relevés aux seuils réglementaires miniers (50%), volume réalisé (25%) et traçabilité aux aspects significatifs (25%)',
+    calcDescription: 'Score combiné : conformité des relevés aux seuils environnementaux applicables (50%), volume réalisé (25%) et traçabilité aux aspects significatifs (25%)',
     threshold: { excellent: 95, acceptable: 80, critique: 60 },
     applicableSites: 'ALL',
     objectifMensuel: { parSite: 4, unite: 'relevés' }
@@ -519,7 +519,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     description: 'Évaluation périodique de conformité aux exigences légales environnementales (autorisations et prescriptions applicables à nos activités, exhaure, poussières et gestion des déblais)',
     points: 15,
     collection: 'lois_evaluations',
-    calcDescription: 'Score combiné : conformité légale des textes applicables (40%), registre documentaire (30%) et mesures terrain conformes (30%)',
+    calcDescription: 'Score combiné : 40% conformité légale ENV, 30% registre documentaire, 30% surveillance terrain sur 12 mois selon seuils (composantes vides non applicables, poids reporté)',
     threshold: { excellent: 90, acceptable: 75, critique: 60 },
     applicableSites: 'ALL'
   },
@@ -544,7 +544,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     description: 'Amélioration continue du système de management environnemental démontrée par les audits, les actions correctives et les contrôles terrain',
     points: 15,
     collection: 'anomalies',
-    calcDescription: 'Évaluation de l\'amélioration continue sur les données environnementales réelles (clôture des CAPA, audits terrain et conformité des suivis environnementaux)',
+    calcDescription: 'Pondération : 35% CAPA ENV, 35% audits terrain, 30% surveillance terrain conforme aux seuils sur 12 mois (composantes vides non applicables, poids reporté)',
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
   },
@@ -1077,7 +1077,7 @@ export function getIsoScoreColor(status: IsoScoreStatus): string {
 
 export function getIsoScoreLabel(status: IsoScoreStatus): string {
   switch(status) {
-    case 'AUDIT_READY': return 'PRÊT POUR AUDIT ✓';
+    case 'AUDIT_READY': return 'PREUVES COMPLÈTES ✓';
     case 'EXCELLENT':   return 'EXCELLENT';
     case 'GOOD':        return 'BON';
     case 'WARNING':     return 'À AMÉLIORER';

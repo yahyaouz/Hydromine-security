@@ -46,6 +46,7 @@ import {
   generateIsoAuditPdf,
 } from "../lib/pdf";
 import { Pagination } from "./CommonUI";
+import { DemandeSuppressionModal } from "./DemandeSuppressionModal";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
@@ -58,7 +59,6 @@ const THEMES = [
   "Circulation des engins en rampe et galeries",
   "Soutènement : Boulonnage, Grillage et Gunitage",
   "Incendie au fond : Utilisation des auto-sauveteurs",
-  "Stabilité des haldes et versements",
   "Travail en hauteur sur échelles et plateformes",
   "Manutention manuelle et ergonomie en milieu exigu",
   "Risques liés aux convoyeurs et points rentrants",
@@ -106,6 +106,8 @@ export function RegistreRisquesModule() {
   const [formClauseOrigine, setFormClauseOrigine] = useState<'4.1' | '4.2' | '6.1.2' | '6.1.3' | ''>('');
   const [formSourceReference, setFormSourceReference] = useState<string>('');
   const [formTravailleursConsultes, setFormTravailleursConsultes] = useState<string>('');
+  const [formSituationTravail, setFormSituationTravail] = useState<'HABITUELLE' | 'INHABITUELLE' | 'URGENCE_POTENTIELLE' | ''>('');
+  const [formPersonnesExposees, setFormPersonnesExposees] = useState<('TRAVAILLEURS' | 'INTERVENANTS_EXTERIEURS' | 'VISITEURS' | 'VOISINAGE')[]>([]);
 
   const currentUser = db.getCurrentUser();
   const isAdmin = !!(currentUser && (currentUser.role === 'ADMIN_HSE' || (currentUser as any).actualRole === 'SUPER_ADMIN' || (currentUser as any).actualRole === 'ADMIN' || (currentUser as any).role === 'SUPER_ADMIN'));
@@ -152,6 +154,8 @@ export function RegistreRisquesModule() {
     setFormClauseOrigine('');
     setFormSourceReference('');
     setFormTravailleursConsultes('');
+    setFormSituationTravail('');
+    setFormPersonnesExposees([]);
   };
 
   const handleOpenNew = () => {
@@ -182,13 +186,20 @@ export function RegistreRisquesModule() {
     setFormClauseOrigine(r.sourceTracable?.clauseOrigine || '');
     setFormSourceReference(r.sourceTracable?.reference || '');
     setFormTravailleursConsultes(r.travailleursConsultes || '');
+    setFormSituationTravail(r.situationTravail || '');
+    setFormPersonnesExposees(r.personnesExposees || []);
     setIsModalOpen(true);
   };
 
-  const handleDelete = async (id: string) => {
-    if (!window.confirm("Êtes-vous sûr de vouloir supprimer ce risque du registre ?")) return;
-    await db.deleteRisqueRegistre(id);
-    loadData();
+  const [deleteTarget, setDeleteTarget] = useState<RisqueRegistre | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 3500);
+  };
+
+  const handleDelete = (r: RisqueRegistre) => {
+    setDeleteTarget(r);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -220,8 +231,10 @@ export function RegistreRisquesModule() {
       dateProchaineRevision: formDateRevision,
       statut: formStatut,
       documentDirLie: formDocumentDir || undefined,
-      natureRisqueOpportunite: (isEnv || isQualite) ? formNatureRisqueOpp : undefined,
+      natureRisqueOpportunite: formNatureRisqueOpp,
       travailleursConsultes: formTravailleursConsultes.trim() || undefined,
+      situationTravail: formTypeRisque === 'SECURITE' ? (formSituationTravail || undefined) : undefined,
+      personnesExposees: formTypeRisque === 'SECURITE' && formPersonnesExposees.length > 0 ? formPersonnesExposees : undefined,
       sourceTracable: hasSource ? {
         clauseOrigine: formClauseOrigine as '4.1' | '4.2' | '6.1.2' | '6.1.3',
         reference: formSourceReference.trim()
@@ -245,37 +258,37 @@ export function RegistreRisquesModule() {
       ? 'Aspect environnemental *'
       : formTypeRisque === 'QUALITE'
         ? (formNatureRisqueOpp === 'OPPORTUNITE' ? 'Opportunité qualité identifiée *' : 'Risque qualité / Dysfonctionnement potentiel *')
-        : 'Danger identifié *',
+        : (formNatureRisqueOpp === 'OPPORTUNITE' ? 'Opportunité S&ST identifiée *' : 'Danger identifié *'),
     dangerPlaceholder: formTypeRisque === 'ENVIRONNEMENT'
-      ? 'Ex: Rejets d\'eaux d\'exhaure chargées en matières en suspension, consommation d\'eau souterraine, poussières...'
+      ? 'Ex: Fuite d\'huile d\'engins, consommation d\'eau de foration, poussières...'
       : formTypeRisque === 'QUALITE'
         ? (formNatureRisqueOpp === 'OPPORTUNITE' ? 'Ex: Automatisation de la saisie des rapports, fidélisation client...' : 'Ex: Retard d\'avancement vs planning, non-respect du plan de tir...')
-        : 'Ex: Chutes de pierres / Gaz toxiques CO-NO2...',
+        : (formNatureRisqueOpp === 'OPPORTUNITE' ? 'Ex: Adapter le poste de travail aux travailleurs, éliminer un danger à la source, améliorer l\'ergonomie d\'un poste...' : 'Ex: Chutes de pierres / Gaz toxiques CO-NO2...'),
     consequence: formTypeRisque === 'ENVIRONNEMENT'
       ? 'Impact environnemental potentiel *'
       : formTypeRisque === 'QUALITE'
         ? (formNatureRisqueOpp === 'OPPORTUNITE' ? 'Bénéfice attendu (satisfaction / efficience) *' : 'Impact sur la satisfaction client / non-conformité *')
-        : 'Conséquence potentielle *',
+        : (formNatureRisqueOpp === 'OPPORTUNITE' ? 'Bénéfice S&ST attendu *' : 'Conséquence potentielle *'),
     consequencePlaceholder: formTypeRisque === 'ENVIRONNEMENT'
-      ? 'Ex: Pollution de la nappe phréatique, dépassement des VLE, plainte riverains...'
+      ? 'Ex: Contamination locale des sols, empoussièrement des galeries, gaspillage d\'eau...'
       : formTypeRisque === 'QUALITE'
         ? (formNatureRisqueOpp === 'OPPORTUNITE' ? 'Ex: Gain de 2h/jour par agent, zéro réclamation sur les rapports...' : 'Ex: Réclamation du donneur d\'ordre, pénalités contractuelles de retard, perte de confiance client...')
-        : 'Ex: Écrasement, traumatisme, intoxication...',
+        : (formNatureRisqueOpp === 'OPPORTUNITE' ? 'Ex: Réduction de la pénibilité physique, élimination de l\'exposition, diminution des risques d\'accidents...' : 'Ex: Écrasement, traumatisme, intoxication...'),
     titreEvaluation: formTypeRisque === 'ENVIRONNEMENT'
       ? '1. Évaluation Initiale de la Significativité (Sans Mesures)'
       : formTypeRisque === 'QUALITE'
         ? (formNatureRisqueOpp === 'OPPORTUNITE' ? '1. Évaluation du Potentiel de l\'Opportunité' : '1. Évaluation Initiale du Risque Qualité (Sans Mesures)')
-        : '1. Évaluation Initiale du Risque (Sans Mesures)',
+        : (formNatureRisqueOpp === 'OPPORTUNITE' ? '1. Évaluation du Potentiel de l\'Opportunité S&ST' : '1. Évaluation Initiale du Risque (Sans Mesures)'),
     mesures: formTypeRisque === 'ENVIRONNEMENT'
       ? 'Mesures de maîtrise opérationnelle environnementale (une par ligne)'
       : formTypeRisque === 'QUALITE'
         ? (formNatureRisqueOpp === 'OPPORTUNITE' ? 'Actions pour exploiter l\'opportunité (une par ligne)' : 'Dispositions préventives et contrôles qualité (une par ligne)')
-        : 'Mesures de maîtrise appliquées (une par ligne)',
+        : (formNatureRisqueOpp === 'OPPORTUNITE' ? 'Actions pour exploiter l\'opportunité S&ST (une par ligne)' : 'Mesures de maîtrise appliquées (une par ligne)'),
     mesuresPlaceholder: formTypeRisque === 'ENVIRONNEMENT'
-      ? 'Ex: Bassin de décantation étanche\nContrôle hebdomadaire du pH\nArrosage régulier des pistes'
+      ? 'Ex: Bacs de rétention étanches sous compresseurs\nPompage des venues d\'eau vers réseau donneur d\'ordre\nArrosage des pistes et foration sous eau'
       : formTypeRisque === 'QUALITE'
         ? (formNatureRisqueOpp === 'OPPORTUNITE' ? 'Ex: Déploiement de la tablette de saisie terrain\nFormation des opérateurs de quart\nRevue mensuelle du tableau de bord' : 'Ex: Étalonnage mensuel des instruments topo\nDouble contrôle du plan de tir avant exécution\nCheck-list de fin de poste')
-        : 'Ex: Port du casque avec jugulaire\nContrôle obligatoire à la barre à purger\nPose de boulons d\'ancrage'
+        : (formNatureRisqueOpp === 'OPPORTUNITE' ? 'Ex: Adapter le poste de travail aux travailleurs\nÉliminer un danger à la source\nAméliorer l\'ergonomie d\'un poste' : 'Ex: Port du casque avec jugulaire\nContrôle obligatoire à la barre à purger\nPose de boulons d\'ancrage')
   };
 
   const getCriticiteBadge = (crit: number) => {
@@ -482,6 +495,16 @@ export function RegistreRisquesModule() {
                         <p className="font-bold text-rose-600 text-sm">{r.dangerIdentifie}</p>
                         <p className="text-slate-600 text-[11px]"><strong className="text-slate-800">Activité :</strong> {r.activiteConcernee}</p>
                         <p className="text-slate-500 text-[10px]"><strong className="text-slate-700">Conséquence :</strong> {r.consequencePotentielle}</p>
+                        {r.situationTravail && (
+                          <p className="text-[10px] text-indigo-700 bg-indigo-50 rounded px-1.5 py-0.5 inline-block border border-indigo-200 mr-1">
+                            ⚙️ Situation : {r.situationTravail === 'HABITUELLE' ? 'Habituelle' : r.situationTravail === 'INHABITUELLE' ? 'Inhabituelle' : 'Urgence potentielle'}
+                          </p>
+                        )}
+                        {r.personnesExposees && r.personnesExposees.length > 0 && (
+                          <p className="text-[10px] text-amber-800 bg-amber-50 rounded px-1.5 py-0.5 inline-block border border-amber-200">
+                            🛡️ Exposés : {r.personnesExposees.map(p => p === 'TRAVAILLEURS' ? 'Travailleurs' : p === 'INTERVENANTS_EXTERIEURS' ? 'Intervenants ext.' : p === 'VISITEURS' ? 'Visiteurs' : 'Voisinage').join(', ')}
+                          </p>
+                        )}
                         {r.travailleursConsultes && (
                           <p className="text-[10px] text-emerald-700 bg-emerald-50 rounded px-1.5 py-0.5 inline-block border border-emerald-200">
                             👥 Consultés (§5.4 e 2) : {r.travailleursConsultes}
@@ -541,7 +564,7 @@ export function RegistreRisquesModule() {
                           </button>
                           {isAdmin && (
                             <button
-                              onClick={() => handleDelete(r.id)}
+                              onClick={() => handleDelete(r)}
                               className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 cursor-pointer"
                               title="Supprimer"
                             >
@@ -617,13 +640,74 @@ export function RegistreRisquesModule() {
                   <input
                     type="text"
                     required
+                    list="categories-risques-suggestions"
                     value={formCategorie}
                     onChange={(e) => setFormCategorie(e.target.value)}
                     placeholder="Ex: Soutènement / Purge, Rejets hydriques, Contrôle qualité..."
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
                   />
+                  <datalist id="categories-risques-suggestions">
+                    <option value="Soutènement / Purge" />
+                    <option value="Chutes de pierres / Éboulement" />
+                    <option value="Tir & Explosifs" />
+                    <option value="Gaz miniers & Aérage" />
+                    <option value="Circulation & Engins" />
+                    <option value="Travail en hauteur" />
+                    <option value="Électricité & Énergie" />
+                    <option value="Manutention manuelle & Ergonomie" />
+                    <option value="Organisation du travail" />
+                    <option value="Charge de travail et horaires" />
+                    <option value="Relations de travail (harcèlement, intimidation)" />
+                    <option value="Facteurs humains" />
+                    <option value="Culture de sécurité" />
+                    <option value="Rejets hydriques & Environnement" />
+                    <option value="Contrôle qualité" />
+                  </datalist>
                 </div>
               </div>
+
+              {/* SECTION SÉCURITÉ ISO 45001:2018 (Clauses 6.1.2.1/2 Risques & 6.1.2.3 Opportunités S&ST) */}
+              {formTypeRisque === 'SECURITE' && (
+                <div className="p-4 bg-rose-950/20 border border-rose-500/30 rounded-2xl space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="font-bold text-rose-400 uppercase tracking-wider text-[11px] block">
+                        Exigence ISO 45001:2018 — Clauses 6.1.2.1/2 (Risques S&ST) & 6.1.2.3 (Opportunités S&ST)
+                      </span>
+                      <p className="text-[11px] text-slate-400">
+                        Distinction formelle entre risques pour la S&ST et opportunités pour la S&ST (ex: adapter le poste aux travailleurs, éliminer un danger à la source, ergonomie)
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-slate-300 font-semibold mb-1">Nature de l&apos;élément *</label>
+                      <select
+                        value={formNatureRisqueOpp}
+                        onChange={(e) => setFormNatureRisqueOpp(e.target.value as 'RISQUE' | 'OPPORTUNITE')}
+                        className="w-full bg-slate-900 border border-rose-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-rose-400"
+                      >
+                        <option value="RISQUE">Risque S&ST (Clauses 6.1.2.1 & 6.1.2.2)</option>
+                        <option value="OPPORTUNITE">Opportunité S&ST (Clause 6.1.2.3)</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-300 font-semibold mb-1">
+                        {formNatureRisqueOpp === 'OPPORTUNITE' ? "Axe d'opportunité S&ST" : "Origine / Contexte"}
+                      </label>
+                      <input
+                        type="text"
+                        value={formSourceReference}
+                        onChange={(e) => setFormSourceReference(e.target.value)}
+                        placeholder={formNatureRisqueOpp === 'OPPORTUNITE' ? "Ex: Adapter le poste de travail, éliminer le danger à la source..." : "Ex: Front de taille, méthode de tir..."}
+                        className="w-full bg-slate-900 border border-rose-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-rose-400 placeholder:text-slate-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* SECTION ENVIRONNEMENT ISO 14001:2026 (Clause 6.1.4 - Risques & Opportunités) */}
               {formTypeRisque === 'ENVIRONNEMENT' && (
@@ -761,6 +845,65 @@ export function RegistreRisquesModule() {
                     />
                   </div>
                 </div>
+
+                {formTypeRisque === 'SECURITE' && (
+                  <div className="p-4 bg-slate-950 rounded-2xl border border-slate-800 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-rose-400 text-xs uppercase tracking-wider">
+                        ISO 45001 §6.1.2.1 — Situation de travail & Personnes concernées
+                      </span>
+                      <span className="text-[10px] text-slate-500">Optionnel</span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-slate-400 font-semibold mb-1 text-sm">
+                          Situation de travail (ISO 45001 §6.1.2.1 b, d)
+                        </label>
+                        <select
+                          value={formSituationTravail}
+                          onChange={(e) => setFormSituationTravail(e.target.value as any)}
+                          className="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-rose-500 text-sm"
+                        >
+                          <option value="">Sélectionner une situation...</option>
+                          <option value="HABITUELLE">Habituelle</option>
+                          <option value="INHABITUELLE">Inhabituelle</option>
+                          <option value="URGENCE_POTENTIELLE">Situation d'urgence potentielle</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-slate-400 font-semibold mb-1 text-sm">
+                          Personnes exposées (ISO 45001 §6.1.2.1 e)
+                        </label>
+                        <div className="grid grid-cols-2 gap-2 text-xs pt-1">
+                          {[
+                            { id: 'TRAVAILLEURS', label: 'Travailleurs' },
+                            { id: 'INTERVENANTS_EXTERIEURS', label: 'Intervenants extérieurs' },
+                            { id: 'VISITEURS', label: 'Visiteurs' },
+                            { id: 'VOISINAGE', label: 'Voisinage du lieu de travail' }
+                          ].map(item => (
+                            <label key={item.id} className="flex items-center space-x-1.5 cursor-pointer text-slate-300 hover:text-white">
+                              <input
+                                type="checkbox"
+                                checked={formPersonnesExposees.includes(item.id as any)}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setFormPersonnesExposees([...formPersonnesExposees, item.id as any]);
+                                  } else {
+                                    setFormPersonnesExposees(formPersonnesExposees.filter(x => x !== item.id));
+                                  }
+                                }}
+                                className="rounded border-slate-700 bg-slate-900 text-rose-600 focus:ring-rose-500"
+                              />
+                              <span>{item.label}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* SECTION: ÉVALUATION INITIALE */}
@@ -953,6 +1096,34 @@ export function RegistreRisquesModule() {
               </div>
             </form>
           </div>
+        </div>
+      )}
+
+      {/* MODAL DE SUPPRESSION SÉCURISÉE */}
+      {deleteTarget && (
+        <DemandeSuppressionModal
+          isOpen={!!deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          collection="registre_risques"
+          recordId={deleteTarget.id}
+          libelle={deleteTarget.activiteProcessus ? `${deleteTarget.activiteProcessus} — ${deleteTarget.dangerAspect}` : deleteTarget.dangerAspect}
+          site={deleteTarget.site}
+          currentUser={currentUser}
+          onDirectDelete={async () => {
+            await db.deleteRisqueRegistre(deleteTarget.id);
+            loadData();
+          }}
+          onSuccess={(msg) => {
+            showToast(msg);
+            loadData();
+          }}
+        />
+      )}
+
+      {toastMsg && (
+        <div className="fixed bottom-6 right-6 z-[300] bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 text-xs font-bold flex items-center gap-2 animate-bounce">
+          <CheckCircle className="w-4 h-4 text-emerald-400" />
+          <span>{toastMsg}</span>
         </div>
       )}
     </div>
@@ -1158,11 +1329,15 @@ export function ObjectifsCiblesModule() {
     loadData();
   };
 
-  const handleDelete = async (id: string) => {
-    if (window.confirm("Êtes-vous sûr de vouloir supprimer cet objectif SSE ?")) {
-      await db.deleteObjectifCible(id);
-      loadData();
-    }
+  const [deleteTarget, setDeleteTarget] = useState<ObjectifCible | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 3500);
+  };
+
+  const handleDelete = (obj: ObjectifCible) => {
+    setDeleteTarget(obj);
   };
 
   const getStatusBadge = (statut: ObjectifCible['statut']) => {
@@ -1447,7 +1622,7 @@ export function ObjectifsCiblesModule() {
                           <Edit className="w-4 h-4" />
                         </button>
                         <button
-                          onClick={() => handleDelete(obj.id)}
+                          onClick={() => handleDelete(obj)}
                           className="p-1 text-slate-400 hover:text-rose-600 transition cursor-pointer"
                           title="Supprimer"
                         >
@@ -1809,11 +1984,40 @@ export function ObjectifsCiblesModule() {
           </div>
         </div>
       )}
+
+      {/* MODAL DE SUPPRESSION SÉCURISÉE */}
+      {deleteTarget && (
+        <DemandeSuppressionModal
+          isOpen={!!deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          collection="objectifs_cibles"
+          recordId={deleteTarget.id}
+          libelle={deleteTarget.indicateur ? `${deleteTarget.libelle} (${deleteTarget.indicateur})` : deleteTarget.libelle}
+          site={deleteTarget.site}
+          currentUser={currentUser}
+          onDirectDelete={async () => {
+            await db.deleteObjectifCible(deleteTarget.id);
+            loadData();
+          }}
+          onSuccess={(msg) => {
+            showToast(msg);
+            loadData();
+          }}
+        />
+      )}
+
+      {toastMsg && (
+        <div className="fixed bottom-6 right-6 z-[300] bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 text-xs font-bold flex items-center gap-2 animate-bounce">
+          <CheckCircle className="w-4 h-4 text-emerald-400" />
+          <span>{toastMsg}</span>
+        </div>
+      )}
     </div>
   );
 }
 
 export function ChangementsSmeModule() {
+  const currentUser = db.getCurrentUser();
   const [filterSite, setFilterSite] = useState<Site | 'TOUS'>('TOUS');
   const [filterType, setFilterType] = useState<'TOUS' | 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE'>('TOUS');
   const [filterStatut, setFilterStatut] = useState<'TOUS' | 'PLANIFIE' | 'EN_COURS' | 'MIS_EN_OEUVRE' | 'ANNULE'>('TOUS');
@@ -1895,11 +2099,15 @@ export function ChangementsSmeModule() {
     setIsModalOpen(true);
   };
 
-  const handleDelete = async (id: string, intitule: string) => {
-    if (confirm(`Confirmez-vous la suppression du changement "${intitule}" ?`)) {
-      await db.deleteChangementSme(id);
-      loadData();
-    }
+  const [deleteTarget, setDeleteTarget] = useState<ChangementSME | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 3500);
+  };
+
+  const handleDelete = (ch: ChangementSME) => {
+    setDeleteTarget(ch);
   };
 
   const handleToggleEfficacite = async (ch: ChangementSME) => {
@@ -2318,7 +2526,7 @@ export function ChangementsSmeModule() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleDelete(ch.id, ch.intitule)}
+                      onClick={() => handleDelete(ch)}
                       className="p-2 rounded-xl bg-rose-50 text-rose-600 hover:text-rose-700 hover:bg-rose-100 transition-all cursor-pointer border border-rose-200"
                       title="Supprimer"
                     >
@@ -2606,6 +2814,34 @@ export function ChangementsSmeModule() {
           </div>
         </div>
       )}
+
+      {/* MODAL DE SUPPRESSION SÉCURISÉE */}
+      {deleteTarget && (
+        <DemandeSuppressionModal
+          isOpen={!!deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          collection="changements_sme"
+          recordId={deleteTarget.id}
+          libelle={deleteTarget.intitule}
+          site={deleteTarget.site}
+          currentUser={currentUser}
+          onDirectDelete={async () => {
+            await db.deleteChangementSme(deleteTarget.id);
+            loadData();
+          }}
+          onSuccess={(msg) => {
+            showToast(msg);
+            loadData();
+          }}
+        />
+      )}
+
+      {toastMsg && (
+        <div className="fixed bottom-6 right-6 z-[300] bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 text-xs font-bold flex items-center gap-2 animate-bounce">
+          <CheckCircle className="w-4 h-4 text-emerald-400" />
+          <span>{toastMsg}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -2738,11 +2974,16 @@ export function FournisseursModule() {
     resetForm();
   };
 
-  const handleDelete = async (id: string, name: string) => {
-    if (confirm(`Confirmez-vous la suppression du fournisseur "${name}" ?`)) {
-      await db.deleteFournisseur(id);
-      loadData();
-    }
+  const currentUser = db.getCurrentUser();
+  const [deleteTarget, setDeleteTarget] = useState<Fournisseur | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 3500);
+  };
+
+  const handleDelete = (f: Fournisseur) => {
+    setDeleteTarget(f);
   };
 
   // Création rapide d'un CAPA lié au fournisseur
@@ -3120,7 +3361,7 @@ export function FournisseursModule() {
                           <Edit className="w-3.5 h-3.5" />
                         </button>
                         <button
-                          onClick={() => handleDelete(f.id, f.raisonSociale)}
+                          onClick={() => handleDelete(f)}
                           className="p-2 rounded-xl bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 transition-colors cursor-pointer"
                           title="Supprimer"
                         >
@@ -3429,6 +3670,34 @@ export function FournisseursModule() {
               </div>
             </form>
           </div>
+        </div>
+      )}
+
+      {/* MODAL DE SUPPRESSION SÉCURISÉE */}
+      {deleteTarget && (
+        <DemandeSuppressionModal
+          isOpen={!!deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          collection="fournisseurs"
+          recordId={deleteTarget.id}
+          libelle={deleteTarget.raisonSociale}
+          site={deleteTarget.site as Site}
+          currentUser={currentUser}
+          onDirectDelete={async () => {
+            await db.deleteFournisseur(deleteTarget.id);
+            loadData();
+          }}
+          onSuccess={(msg) => {
+            showToast(msg);
+            loadData();
+          }}
+        />
+      )}
+
+      {toastMsg && (
+        <div className="fixed bottom-6 right-6 z-[300] bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 text-xs font-bold flex items-center gap-2 animate-bounce">
+          <CheckCircle className="w-4 h-4 text-emerald-400" />
+          <span>{toastMsg}</span>
         </div>
       )}
     </div>

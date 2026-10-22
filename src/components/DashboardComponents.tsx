@@ -62,7 +62,6 @@ const THEMES = [
   "Circulation des engins en rampe et galeries",
   "Soutènement : Boulonnage, Grillage et Gunitage",
   "Incendie au fond : Utilisation des auto-sauveteurs",
-  "Stabilité des haldes et versements",
   "Travail en hauteur sur échelles et plateformes",
   "Manutention manuelle et ergonomie en milieu exigu",
   "Risques liés aux convoyeurs et points rentrants",
@@ -512,7 +511,10 @@ export function DashboardView() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black text-gray-500 uppercase">Eau (m³)</label>
+                  <label className="text-[10px] font-black text-gray-500 uppercase flex items-center justify-between">
+                    <span>Eau (m³)</span>
+                    <span className="text-[9px] text-gray-400 font-semibold">Seuil max ≤ 2000 m³</span>
+                  </label>
                   <input
                     type="number"
                     step="1"
@@ -522,7 +524,10 @@ export function DashboardView() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black text-gray-500 uppercase">Gasoil Engins (L)</label>
+                  <label className="text-[10px] font-black text-gray-500 uppercase flex items-center justify-between">
+                    <span>Gasoil Engins (L)</span>
+                    <span className="text-[9px] text-gray-400 font-semibold">Seuil max ≤ 15000 L</span>
+                  </label>
                   <input
                     type="number"
                     step="10"
@@ -544,8 +549,7 @@ export function DashboardView() {
                       const val = parseFloat(e.target.value) || 0;
                       setEnvFormData({
                         ...envFormData,
-                        poussieres: val,
-                        conforme: val > 5 ? false : envFormData.conforme
+                        poussieres: val
                       });
                     }}
                     className={`w-full bg-gray-50 border rounded-xl p-2.5 font-bold ${envFormData.poussieres > 5 ? 'border-red-400 text-red-600' : 'border-gray-200'}`}
@@ -555,7 +559,10 @@ export function DashboardView() {
                   )}
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black text-gray-500 uppercase">Déchets Triés (%)</label>
+                  <label className="text-[10px] font-black text-gray-500 uppercase flex items-center justify-between">
+                    <span>Déchets Triés (%)</span>
+                    <span className="text-[9px] text-gray-400 font-semibold">Seuil min ≥ 70%</span>
+                  </label>
                   <input
                     type="number"
                     step="1"
@@ -568,18 +575,29 @@ export function DashboardView() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 pt-2">
-                <input
-                  type="checkbox"
-                  id="envConformeCheckbox"
-                  checked={envFormData.conforme}
-                  onChange={(e) => setEnvFormData({ ...envFormData, conforme: e.target.checked })}
-                  className="w-4 h-4 text-emerald-600 rounded"
-                />
-                <label htmlFor="envConformeCheckbox" className="text-[11px] font-black text-gray-700 cursor-pointer">
-                  Paramètres mesurés conformes aux seuils réglementaires miniers
-                </label>
-              </div>
+              {/* Évaluation automatique de conformité selon les seuils configurés */}
+              {(() => {
+                const evalResult = db.getEnvMonitoringEvaluation(envFormData);
+                return (
+                  <div className={`p-3 rounded-2xl border flex items-center justify-between text-[11px] font-bold ${
+                    evalResult.conforme ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'
+                  }`}>
+                    <div className="flex items-center gap-2">
+                      <span className="text-base">{evalResult.conforme ? '✓' : '⚠️'}</span>
+                      <span>
+                        {evalResult.conforme 
+                          ? 'Paramètres mesurés conformes aux seuils environnementaux applicables' 
+                          : `Dépassement détecté : ${evalResult.depassements.join(' · ')}`}
+                      </span>
+                    </div>
+                    <span className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider shrink-0 ml-2 ${
+                      evalResult.conforme ? 'bg-emerald-200 text-emerald-950' : 'bg-rose-200 text-rose-950'
+                    }`}>
+                      {evalResult.conforme ? 'CONFORME' : 'NON CONFORME'}
+                    </span>
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="flex items-center justify-end gap-3 pt-3 border-t border-gray-100">
@@ -591,6 +609,7 @@ export function DashboardView() {
               </button>
               <button
                 onClick={async () => {
+                  const evalResult = db.getEnvMonitoringEvaluation(envFormData);
                   const newRecord: EnvMonitoring = {
                     id: crypto.randomUUID(),
                     site: envFormData.site,
@@ -599,7 +618,7 @@ export function DashboardView() {
                     consommationGasoil: envFormData.consommationGasoil,
                     poussieres: envFormData.poussieres,
                     dechetsProduits: envFormData.dechetsProduits,
-                    conforme: envFormData.conforme,
+                    conforme: evalResult.conforme,
                     aspectEnvironnementalLie: envFormData.aspectEnvironnementalLie || undefined,
                   };
                   await db.addEnvMonitoring(newRecord);

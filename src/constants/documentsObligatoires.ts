@@ -164,6 +164,20 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     delaiRevisionMois: 24
   },
   {
+    titre: 'Méthode et critères d\'évaluation des risques S&ST',
+    categorie: 'PROCEDURE',
+    normeLabel: 'ISO 45001:2018 — Clause 6.1.2',
+    clauseId: '45001-6.1.2',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'Méthode de cotation (probabilité, gravité, criticité), seuils d\'acceptation, périodes de revue des risques et règles de priorisation. ISO 45001 §6.1.2.2 exige de conserver cette information documentée.',
+    obligatoire: true,
+    exigeParNorme: true,
+    delaiRevisionMois: 12
+  },
+  {
     titre: 'Document d\'Identification des Risques (DIR) — SMI',
     categorie: 'DIR',
     normeLabel: 'ISO 45001:2018 — Clause 8.1',
@@ -326,7 +340,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     version: 'v1.0',
     dateProchRevision: '',
     responsable: 'Direction Générale',
-    description: 'Plan de prévention cosigné entre Excellence HSE et le donneur d\'ordre SMI. Document légalement obligatoire pour tout sous-traitant. Définit les responsabilités HSE de chaque partie.',
+    description: 'Plan de prévention établi avec le donneur d\'ordre du chantier. Il définit les responsabilités et la coordination en matière de santé et de sécurité entre les deux parties (ISO 45001 §8.1.1 : coordonner avec les autres employeurs présents sur le lieu de travail).',
     obligatoire: true,
     exigeParNorme: true,
     delaiRevisionMois: 12
@@ -353,7 +367,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     version: 'v1.0',
     dateProchRevision: '',
     responsable: 'Responsable HSE',
-    description: 'Registre complet des textes juridiques et exigences réglementaires SST applicables aux exploitations minières (Code du travail, décret sécurité minière, habilitations, contrôles périodiques des treuils, compresseurs et chaudières).',
+    description: 'Registre complet des textes juridiques et exigences réglementaires SST applicables aux exploitations minières (textes applicables aux activités de l\'entreprise : Code du travail, droit minier, explosifs, vérifications périodiques des équipements).',
     obligatoire: true,
     exigeParNorme: true,
     delaiRevisionMois: 12
@@ -367,7 +381,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     version: 'v1.0',
     dateProchRevision: '',
     responsable: 'Responsable HSE',
-    description: 'Identification de tous les aspects environnementaux significatifs des activités minières : eaux d\'exhaure, poussières, déchets huiles/batteries/explosifs, bruit. Évaluation de leur impact.',
+    description: 'Identification des aspects environnementaux significatifs de nos activités : poussières, déversements accidentels, déchets de chantier (huiles, batteries, explosifs), bruit, eau de foration. Évaluation de leur impact.',
     obligatoire: true,
     delaiRevisionMois: 12
   },
@@ -380,7 +394,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     version: 'v1.0',
     dateProchRevision: '',
     responsable: 'Responsable HSE',
-    description: 'Veille et évaluation annuelle de conformité aux exigences environnementales : arrêtés d\'autorisation, normes marocaines de rejets hydriques et atmosphériques, conventions de gestion des déchets dangereux.',
+    description: 'Veille et évaluation annuelle de conformité aux exigences environnementales applicables : arrêtés miniers, conformité réglementaire et conventions de gestion des déchets dangereux.',
     obligatoire: true,
     delaiRevisionMois: 12
   },
@@ -393,7 +407,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     version: 'v1.0',
     dateProchRevision: '',
     responsable: 'Responsable HSE',
-    description: 'Plan d\'intervention d\'urgence environnementale : gestion des pollutions accidentelles des eaux d\'exhaure, fuites d\'hydrocarbures ou réactifs chimiques, débordements de bassins de décantation et rétention d\'urgence des déblais.',
+    description: 'Plan d\'intervention d\'urgence environnementale : fuites d\'hydrocarbures ou de produits chimiques en galerie, déversements accidentels, rétention et récupération immédiate.',
     obligatoire: true,
     delaiRevisionMois: 12
   },
@@ -406,7 +420,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     version: 'v1.0',
     dateProchRevision: '',
     responsable: 'Responsable HSE',
-    description: 'Procédure de collecte, stockage et élimination des déchets dangereux : huiles usées, batteries de lampes frontales, emballages explosifs, eau arsenicale BOU-AZZER.',
+    description: 'Procédure de collecte, stockage et élimination des déchets dangereux de chantier : huiles usées, batteries de lampes frontales, emballages explosifs.',
     obligatoire: true,
     delaiRevisionMois: 24
   },
@@ -460,7 +474,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     version: 'v1.0',
     dateProchRevision: '',
     responsable: 'Direction Générale',
-    description: 'Document définissant les limites physiques et organisationnelles applicables au système de management environnemental (activités minières, rejets, stériles).',
+    description: 'Document définissant les limites physiques et organisationnelles applicables au système de management environnemental (forage, marinage, déblais, déchets de chantier).',
     obligatoire: true,
     delaiRevisionMois: 24
   },
@@ -512,7 +526,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     version: 'v1.0',
     dateProchRevision: '',
     responsable: 'Direction Générale',
-    description: 'Document identifiant les ressources humaines, matérielles et financières allouées au système de management environnemental (forage, marinage, gestion des eaux d\'exhaure, gestion des déblais et déchets).',
+    description: 'Document identifiant les ressources humaines, matérielles et financières allouées au système de management environnemental (forage, marinage, pompage local des venues d\'eau, gestion des déblais et déchets).',
     obligatoire: true,
     exigeParNorme: false,
     delaiRevisionMois: 24

@@ -20,7 +20,7 @@ import {
   ChecklistItemConfig, AuditPointage, PointageExplanation, PlannedDay, DialogueEditLog, HierarchyCategory,
   MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, HseWeeklyReport,
   IsoObligation, ObligationFrequence, ObligationStatut, ObligationEcheance, DocumentIso, DocCategorie,
-  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog
+  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog, CoordinationSite
 } from "../types";
 import { db, SecurityThreat, BannedUser } from "../lib/db";
 import { sanitizeInput, detectThreat, validateImageFile, buildThreatReport } from "../lib/security";
@@ -28,6 +28,7 @@ import { auth, db as firestore, storage } from "../lib/firebase";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { doc, onSnapshot, collection } from "firebase/firestore";
 import { PDFDownloadLink } from "./PDFDownloadLink";
+import { DemandeSuppressionModal } from "./DemandeSuppressionModal";
 import { ISO_DETAILS } from "../constants/isoData";
 import { ISO_CLAUSES_MAP, getIsoScoreStatus, getIsoScoreColor, getIsoScoreLabel } from "../constants/isoMapping";
 import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calculerDateRevision } from "../constants/documentsObligatoires";
@@ -67,7 +68,6 @@ const THEMES = [
   "Circulation des engins en rampe et galeries",
   "Soutènement : Boulonnage, Grillage et Gunitage",
   "Incendie au fond : Utilisation des auto-sauveteurs",
-  "Stabilité des haldes et versements",
   "Travail en hauteur sur échelles et plateformes",
   "Manutention manuelle et ergonomie en milieu exigu",
   "Risques liés aux convoyeurs et points rentrants",
@@ -116,6 +116,22 @@ export function CAPAModule() {
   const [closureComment, setClosureComment] = useState("");
   const [closureError, setClosureError] = useState("");
 
+  // Coordination states (ISO 45001 §8.1.1)
+  const [activeMainTab, setActiveMainTab] = useState<"ACTIONS" | "COORDINATION">("ACTIONS");
+  const [coordinations, setCoordinations] = useState<CoordinationSite[]>(db.getCoordinationsSite());
+  const [showCoordinationModal, setShowCoordinationModal] = useState(false);
+
+  // Form states for Coordination
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const [coordDate, setCoordDate] = useState(todayStr);
+  const [coordSite, setCoordSite] = useState<Site>((siteFilter !== "TOUS" ? siteFilter : (user?.site !== "TOUS" ? user.site : "SMI")) as Site);
+  const [coordPartie, setCoordPartie] = useState<'DONNEUR_ORDRE' | 'AUTRE_ENTREPRISE'>('DONNEUR_ORDRE');
+  const [coordObjet, setCoordObjet] = useState<'PLAN_PREVENTION' | 'REUNION_COORDINATION' | 'PLAN_URGENCE_SITE' | 'PERMIS_INTERVENTION' | 'AUTRE'>('PLAN_PREVENTION');
+  const [coordInterlocuteur, setCoordInterlocuteur] = useState("");
+  const [coordObservations, setCoordObservations] = useState("");
+  const [coordPlanActionId, setCoordPlanActionId] = useState<string>("");
+  const [coordError, setCoordError] = useState("");
+
   // General Notification System
   const [notification, setNotification] = useState<{
     show: boolean;
@@ -123,7 +139,14 @@ export function CAPAModule() {
     type: "success" | "warning" | "error";
   }>({ show: false, message: "", type: "success" });
 
-  const refresh = () => setActions(db.getPlanActions());
+  const refresh = () => {
+    setActions(db.getPlanActions());
+    setCoordinations(db.getCoordinationsSite());
+  };
+
+  useEffect(() => {
+    db.onChange(refresh);
+  }, []);
 
   // Auto close notification after 6s
   useEffect(() => {
@@ -134,8 +157,6 @@ export function CAPAModule() {
       return () => clearTimeout(timer);
     }
   }, [notification.show]);
-
-  const todayStr = new Date().toISOString().slice(0, 10);
 
   const getDaysDifference = (today: string, delai: string) => {
     if (!delai) return 0;
@@ -202,7 +223,7 @@ export function CAPAModule() {
     if ((newTypeMesure === "ORGANISATIONNELLE" || newTypeMesure === "EPI") && (!newJustificationHierarchie.trim() || newJustificationHierarchie.trim().length < 15)) {
       setNotification({
         show: true,
-        message: "Pour les contrôles administratifs ou les EPI, veuillez justifier pourquoi une mesure de niveau supérieur n'est pas réalisable (au moins 15 caractères selon ISO 45001 §8.1.2).",
+        message: "Pour les contrôles administratifs ou les EPI, veuillez justifier pourquoi une mesure de niveau supérieur n'est pas réalisable (au moins 15 caractères, règle de saisie de l'application ; ISO 45001 §8.1.2 : hiérarchie des mesures de prévention).",
         type: "error"
       });
       return;
@@ -257,7 +278,7 @@ export function CAPAModule() {
       return;
     }
     if ((selectedTypeMesure === "ORGANISATIONNELLE" || selectedTypeMesure === "EPI") && (!selectedJustification.trim() || selectedJustification.trim().length < 15)) {
-      setHierarchieError("Pourquoi une mesure de niveau supérieur n'est-elle pas réalisable ? (au moins 15 caractères requis selon ISO 45001 §8.1.2).");
+      setHierarchieError("Pourquoi une mesure de niveau supérieur n'est-elle pas réalisable ? (au moins 15 caractères, règle de saisie de l'application ; ISO 45001 §8.1.2).");
       return;
     }
 
@@ -282,7 +303,7 @@ export function CAPAModule() {
   const handleClosureSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!closureComment.trim() || closureComment.trim().length < 15) {
-      setClosureError("Une preuve de clôture avec un commentaire écrit d'au moins 15 caractères est obligatoire pour fermer l'action (exigence ISO 9001-10.2.2 : cause et correction documentées).");
+      setClosureError("Une preuve de clôture avec un commentaire écrit d'au moins 15 caractères est obligatoire pour fermer l'action (règle de saisie de l'application ; ISO 9001 §10.2 : conserver l'information documentée sur les actions correctives et leurs résultats).");
       return;
     }
 
@@ -352,6 +373,63 @@ export function CAPAModule() {
       type: "success"
     });
   };
+
+  const handleSaveCoordination = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCoordError("");
+    if (!coordInterlocuteur.trim()) {
+      setCoordError("Le nom et la fonction de l'interlocuteur sont obligatoires.");
+      return;
+    }
+    if (!coordObservations.trim() || coordObservations.trim().length < 15) {
+      setCoordError("Les observations et points de coordination doivent comporter au moins 15 caractères (règle de saisie de l'application, ISO 45001 §8.1.1).");
+      return;
+    }
+
+    const newCoord: CoordinationSite = {
+      id: `coord-${Date.now()}`,
+      site: coordSite,
+      date: coordDate,
+      partie: coordPartie,
+      objet: coordObjet,
+      interlocuteur: coordInterlocuteur.trim(),
+      observations: coordObservations.trim(),
+      planActionId: coordPlanActionId ? coordPlanActionId : undefined,
+      createdAt: todayStr,
+    };
+
+    await db.addCoordinationSite(newCoord);
+    setNotification({
+      show: true,
+      message: "Coordination de site enregistrée avec succès (ISO 45001 §8.1.1 multi-employeurs) !",
+      type: "success"
+    });
+    setShowCoordinationModal(false);
+    setCoordInterlocuteur("");
+    setCoordObservations("");
+    setCoordPlanActionId("");
+    refresh();
+  };
+
+  const [deleteTargetCoord, setDeleteTargetCoord] = useState<CoordinationSite | null>(null);
+
+  const handleDeleteCoordination = (c: CoordinationSite) => {
+    setDeleteTargetCoord(c);
+  };
+
+  const filteredCoordinations = coordinations
+    .filter((c) => siteFilter === "TOUS" || c.site === siteFilter)
+    .filter((c) => {
+      if (!searchQuery.trim()) return true;
+      const q = searchQuery.toLowerCase();
+      return (
+        c.interlocuteur.toLowerCase().includes(q) ||
+        c.observations.toLowerCase().includes(q) ||
+        c.partie.toLowerCase().includes(q) ||
+        c.objet.toLowerCase().includes(q)
+      );
+    })
+    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
   // Stats on total actions database
   const total = actions.length;
@@ -433,37 +511,85 @@ export function CAPAModule() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
           <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase leading-none">
-            Plan d'Actions CAPA
+            {activeMainTab === "ACTIONS" ? "Plan d'Actions CAPA" : "Coordination Multi-Employeurs"}
           </h2>
           <p className="text-xs text-gray-500 font-bold uppercase tracking-wider">
-            Corrective and Preventive Actions Portal • Niveau d'accès : {user.role} ({user.name})
+            {activeMainTab === "ACTIONS"
+              ? `Corrective and Preventive Actions Portal • Niveau d'accès : ${user.role} (${user.name})`
+              : `ISO 45001:2018 Clause 8.1.1 in fine • Donneur d'ordre & entreprises extérieures • ${user.name}`}
           </p>
         </div>
 
         {/* Action Buttons: Manual Creation & CSV Export */}
         <div className="flex items-center gap-2.5 flex-wrap">
-          <button
-            onClick={() => {
-              setNewDesc("");
-              setNewResp("");
-              setNewDelai("");
-              setShowCreateModal(true);
-            }}
-            className="bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[10px] uppercase tracking-widest px-4 py-3 rounded-2xl shadow-md transition-all flex items-center gap-1.5"
-          >
-            <Plus className="w-4 h-4" /> Consigner action CAPA
-          </button>
+          {activeMainTab === "ACTIONS" ? (
+            <>
+              <button
+                onClick={() => {
+                  setNewDesc("");
+                  setNewResp("");
+                  setNewDelai("");
+                  setShowCreateModal(true);
+                }}
+                className="bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[10px] uppercase tracking-widest px-4 py-3 rounded-2xl shadow-md transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+              >
+                <Plus className="w-4 h-4" /> Consigner action CAPA
+              </button>
 
-          <button
-            onClick={handleExportCSV}
-            className="bg-slate-900 hover:bg-slate-800 text-white font-black text-[10px] uppercase tracking-widest px-4 py-3 rounded-2xl shadow-md transition-all flex items-center gap-1.5 border border-slate-800"
-          >
-            <FileDown className="w-4 h-4" /> Exporter CSV
-          </button>
+              <button
+                onClick={handleExportCSV}
+                className="bg-slate-900 hover:bg-slate-800 text-white font-black text-[10px] uppercase tracking-widest px-4 py-3 rounded-2xl shadow-md transition-all flex items-center gap-1.5 border border-slate-800 cursor-pointer active:scale-95"
+              >
+                <FileDown className="w-4 h-4" /> Exporter CSV
+              </button>
+            </>
+          ) : (
+            <button
+              onClick={() => {
+                setCoordInterlocuteur("");
+                setCoordObservations("");
+                setCoordPlanActionId("");
+                setCoordError("");
+                setCoordSite((siteFilter !== "TOUS" ? siteFilter : (user?.site !== "TOUS" ? user.site : "SMI")) as Site);
+                setShowCoordinationModal(true);
+              }}
+              className="bg-sky-600 hover:bg-sky-500 text-white font-black text-[10px] uppercase tracking-widest px-4 py-3 rounded-2xl shadow-md transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+            >
+              <Plus className="w-4 h-4" /> Consigner coordination site
+            </button>
+          )}
         </div>
       </div>
 
-      {/* 4. Escalade Retard +7J (Notification visible à l'ADMIN) */}
+      {/* Sélecteur d'onglets principaux CAPA vs Coordination */}
+      <div className="flex items-center gap-3 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm max-w-xl">
+        <button
+          onClick={() => setActiveMainTab("ACTIONS")}
+          className={`flex-1 py-3 px-4 rounded-xl font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer ${
+            activeMainTab === "ACTIONS"
+              ? "bg-slate-900 text-white shadow-md"
+              : "text-slate-600 hover:bg-slate-100"
+          }`}
+        >
+          <CheckCircle className="w-4 h-4 text-emerald-500" />
+          <span>Plans d'actions ({actions.length})</span>
+        </button>
+        <button
+          onClick={() => setActiveMainTab("COORDINATION")}
+          className={`flex-1 py-3 px-4 rounded-xl font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer ${
+            activeMainTab === "COORDINATION"
+              ? "bg-slate-900 text-white shadow-md"
+              : "text-slate-600 hover:bg-slate-100"
+          }`}
+        >
+          <Users className="w-4 h-4 text-sky-500" />
+          <span>Coordination Donneur d'Ordre ({coordinations.length})</span>
+        </button>
+      </div>
+
+      {activeMainTab === "ACTIONS" ? (
+        <>
+          {/* 4. Escalade Retard +7J (Notification visible à l'ADMIN) */}
       {user.role === "ADMIN_HSE" && escalatedCount > 0 && (
         <div className="bg-gradient-to-r from-red-600 to-rose-700 text-white p-5 rounded-[2rem] border border-red-500/30 shadow-lg relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-4 animate-pulse">
           <div className="space-y-1 relative z-10">
@@ -846,6 +972,169 @@ export function CAPAModule() {
           })
         )}
       </div>
+        </>
+      ) : (
+        <div className="space-y-6">
+          {/* Bannière explicative Coordination */}
+          <div className="p-6 bg-gradient-to-r from-sky-900 to-slate-900 text-white rounded-[2.5rem] border border-sky-700/40 shadow-md relative overflow-hidden">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 relative z-10">
+              <div className="space-y-1">
+                <span className="text-[9px] font-black uppercase tracking-widest bg-sky-500/20 text-sky-200 border border-sky-400/30 px-3 py-1 rounded-full">
+                  ISO 45001 §8.1.1 in fine • Multi-employeurs
+                </span>
+                <h3 className="text-lg font-black uppercase tracking-tight text-white pt-1">
+                  Registre de Coordination avec le Donneur d'Ordre & Co-traitants
+                </h3>
+                <p className="text-xs text-sky-100/90 font-medium max-w-2xl leading-relaxed">
+                  Hydromines assure la traçabilité continue de ses interfaces avec l'exploitant minier et les entreprises extérieures : plans de prévention partagés, réunions de sécurité, protocoles d'urgence et permis conjoints.
+                </p>
+              </div>
+              <button
+                onClick={() => {
+                  setCoordInterlocuteur("");
+                  setCoordObservations("");
+                  setCoordPlanActionId("");
+                  setCoordError("");
+                  setCoordSite((siteFilter !== "TOUS" ? siteFilter : (user?.site !== "TOUS" ? user.site : "SMI")) as Site);
+                  setShowCoordinationModal(true);
+                }}
+                className="px-5 py-3 bg-white text-slate-900 rounded-2xl font-black text-xs uppercase tracking-wider hover:bg-sky-50 transition-all shadow-md shrink-0 cursor-pointer active:scale-95 flex items-center gap-2"
+              >
+                <Plus className="w-4 h-4 text-sky-600" />
+                <span>Nouvelle coordination</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Filtres de coordination */}
+          <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-4">
+            <div className="relative">
+              <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
+              <input
+                type="text"
+                placeholder="RECHERCHER UNE COORDINATION (INTERLOCUTEUR, OBSERVATIONS, OBJET)..."
+                className="w-full bg-slate-50 border-transparent rounded-2xl pl-14 pr-5 py-4 text-[10px] font-black uppercase tracking-widest text-slate-900 placeholder:text-slate-300"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+            <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+              {["TOUS", ...SITES].map((s) => (
+                <button
+                  key={s}
+                  onClick={() => setSiteFilter(s)}
+                  className={`px-6 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-widest border transition-all shrink-0 cursor-pointer ${siteFilter === s ? "bg-slate-900 border-slate-900 text-white shadow-md" : "bg-white border-slate-100 text-slate-400 hover:text-slate-600"}`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Liste des enregistrements */}
+          {filteredCoordinations.length === 0 ? (
+            <div className="p-12 text-center bg-white rounded-[2.5rem] border border-slate-200 space-y-3 shadow-sm">
+              <div className="w-16 h-16 bg-sky-50 text-sky-600 rounded-2xl flex items-center justify-center mx-auto shadow-sm">
+                <Users className="w-8 h-8" />
+              </div>
+              <h3 className="text-lg font-black text-slate-900 uppercase">
+                Aucune coordination de site enregistrée pour ce périmètre
+              </h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto font-medium">
+                Pour satisfaire la clause ISO 45001 §8.1.1 (multi-employeurs, 20% du score de maîtrise opérationnelle), consignez au moins un enregistrement de coordination (plan de prévention, réunion ou permis conjoint) par site sur les 12 derniers mois.
+              </p>
+              <button
+                onClick={() => {
+                  setCoordInterlocuteur("");
+                  setCoordObservations("");
+                  setCoordPlanActionId("");
+                  setCoordError("");
+                  setCoordSite((siteFilter !== "TOUS" ? siteFilter : (user?.site !== "TOUS" ? user.site : "SMI")) as Site);
+                  setShowCoordinationModal(true);
+                }}
+                className="mt-4 px-6 py-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-md inline-flex items-center gap-2"
+              >
+                <Plus className="w-4 h-4" /> Consigner une coordination
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4">
+              {filteredCoordinations.map((c) => (
+                <motion.div
+                  key={c.id}
+                  layout
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className="p-6 bg-white border border-gray-100 rounded-[2.5rem] shadow-sm hover:shadow-md transition-all relative overflow-hidden space-y-4"
+                >
+                  <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[8px] font-black bg-blue-50 text-blue-600 px-2.5 py-1 rounded-full uppercase tracking-widest">
+                          {c.site}
+                        </span>
+                        <span className={`text-[8px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest border ${
+                          c.partie === 'DONNEUR_ORDRE'
+                            ? 'bg-sky-50 text-sky-700 border-sky-200'
+                            : 'bg-amber-50 text-amber-700 border-amber-200'
+                        }`}>
+                          {c.partie === 'DONNEUR_ORDRE' ? "Donneur d'ordre / Exploitant" : "Autre entreprise extérieure / Co-traitant"}
+                        </span>
+                        <span className="text-[8px] font-black bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-1 rounded-full uppercase tracking-widest">
+                          {c.objet === 'PLAN_PREVENTION' ? "Plan de Prévention"
+                            : c.objet === 'REUNION_COORDINATION' ? "Réunion de Coordination"
+                            : c.objet === 'PLAN_URGENCE_SITE' ? "Plan d'Urgence Commun"
+                            : c.objet === 'PERMIS_INTERVENTION' ? "Permis d'Intervention Conjoint"
+                            : "Autre Coordination"}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3 pt-1 text-xs text-slate-500 font-bold">
+                        <span className="flex items-center gap-1.5">
+                          <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                          {c.date}
+                        </span>
+                        <span className="text-slate-300">•</span>
+                        <span className="flex items-center gap-1.5 text-slate-700 font-black">
+                          <User className="w-3.5 h-3.5 text-slate-400" />
+                          Interlocuteur : {c.interlocuteur}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 self-end sm:self-auto">
+                      {isUserAdmin && (
+                        <button
+                          onClick={() => handleDeleteCoordination(c)}
+                          className="p-3 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border border-red-200 rounded-2xl transition-all shadow-sm cursor-pointer active:scale-95 shrink-0"
+                          title="Supprimer la coordination"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Observations */}
+                  <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 space-y-1">
+                    <p className="text-[9px] font-black uppercase text-slate-400 tracking-wider">📋 Constats, points abordés & engagements mutuels :</p>
+                    <p className="text-xs font-semibold text-slate-800 leading-relaxed whitespace-pre-wrap">{c.observations}</p>
+                  </div>
+
+                  {/* CAPA rattachée si existante */}
+                  {c.planActionId && (
+                    <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                      <span className="text-[10px] font-black bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        Action CAPA rattachée : #{c.planActionId.slice(-6)}
+                      </span>
+                    </div>
+                  )}
+                </motion.div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Modal 1: Mandatory Proof of Closure Written Comment */}
       {showClosureModal && (
@@ -1178,6 +1467,204 @@ export function CAPAModule() {
             </form>
           </motion.div>
         </div>
+      )}
+
+      {/* Modal 4: Coordination Creation Modal */}
+      {showCoordinationModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <motion.div
+            initial={{ scale: 0.95, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="bg-white rounded-[2.5rem] border border-slate-100 max-w-lg w-full overflow-hidden shadow-2xl p-6 space-y-5 my-8"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 bg-sky-50 text-sky-600 rounded-xl">
+                  <Users className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-slate-850 uppercase tracking-tight">
+                    Consigner une Coordination de Site
+                  </h3>
+                  <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">
+                    ISO 45001 §8.1.1 in fine • Multi-employeurs & donneur d'ordre
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowCoordinationModal(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <XCircle className="w-6 h-6" />
+              </button>
+            </div>
+
+            {coordError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs font-bold flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{coordError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveCoordination} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
+                    Date de la coordination *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={coordDate}
+                    onChange={(e) => setCoordDate(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
+                    Site minier concerné *
+                  </label>
+                  <select
+                    value={coordSite}
+                    onChange={(e) => setCoordSite(e.target.value as Site)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800"
+                  >
+                    {SITES.map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
+                    Partie intervenante *
+                  </label>
+                  <select
+                    value={coordPartie}
+                    onChange={(e) => setCoordPartie(e.target.value as any)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800"
+                  >
+                    <option value="DONNEUR_ORDRE">DONNEUR_ORDRE — Exploitant minier principal</option>
+                    <option value="AUTRE_ENTREPRISE">AUTRE_ENTREPRISE — Entreprise extérieure / Co-traitant</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
+                    Objet de la coordination *
+                  </label>
+                  <select
+                    value={coordObjet}
+                    onChange={(e) => setCoordObjet(e.target.value as any)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800"
+                  >
+                    <option value="PLAN_PREVENTION">Plan de prévention partagé</option>
+                    <option value="REUNION_COORDINATION">Réunion de coordination sécurité</option>
+                    <option value="PLAN_URGENCE_SITE">Plan d'urgence commun de site</option>
+                    <option value="PERMIS_INTERVENTION">Permis d'intervention conjoint</option>
+                    <option value="AUTRE">Autre protocole de coordination</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
+                  Interlocuteur (Nom, fonction & entité) *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="ex: M. El Amrani (Ingénieur Sécurité Managem / Exploitant)"
+                  value={coordInterlocuteur}
+                  onChange={(e) => setCoordInterlocuteur(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800 placeholder:text-slate-350"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
+                  Observations, engagements mutuels & consignes partagées (≥ 15 car.) *
+                </label>
+                <textarea
+                  required
+                  rows={3}
+                  placeholder="ex: Validation conjointe des accès en galerie -200m et calage des horaires de tir pour éviter toute co-activité dangereuse..."
+                  value={coordObservations}
+                  onChange={(e) => setCoordObservations(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-semibold text-slate-800 leading-relaxed placeholder:text-slate-350"
+                />
+                <span className="text-[9px] text-slate-400 font-bold block text-right">{coordObservations.trim().length}/15 car. min</span>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
+                  Rattacher une action CAPA existante (Optionnel)
+                </label>
+                <select
+                  value={coordPlanActionId}
+                  onChange={(e) => setCoordPlanActionId(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-medium text-slate-800"
+                >
+                  <option value="">-- Aucune action CAPA rattachée --</option>
+                  {actions
+                    .filter(a => a.site === coordSite || coordSite === 'TOUS')
+                    .map(a => (
+                      <option key={a.id} value={a.id}>
+                        #{a.id.slice(-6)} • {a.description.slice(0, 60)} ({a.statut})
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowCoordinationModal(false)}
+                  className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-black text-xs uppercase hover:bg-slate-100 transition-all cursor-pointer"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  className="px-6 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
+                >
+                  Enregistrer la coordination
+                </button>
+              </div>
+            </form>
+          </motion.div>
+        </div>
+      )}
+
+      {/* MODAL DE SUPPRESSION SÉCURISÉE */}
+      {deleteTargetCoord && (
+        <DemandeSuppressionModal
+          isOpen={!!deleteTargetCoord}
+          onClose={() => setDeleteTargetCoord(null)}
+          collection="coordinations_site"
+          recordId={deleteTargetCoord.id}
+          libelle={`Coordination ${deleteTargetCoord.entrepriseExterieure} (${deleteTargetCoord.interlocuteur})`}
+          site={deleteTargetCoord.site}
+          currentUser={user}
+          onDirectDelete={async () => {
+            await db.deleteCoordinationSite(deleteTargetCoord.id);
+            setNotification({
+              show: true,
+              message: "Coordination supprimée définitivement.",
+              type: "success"
+            });
+            refresh();
+          }}
+          onSuccess={(msg) => {
+            setNotification({
+              show: true,
+              message: msg,
+              type: "success"
+            });
+            refresh();
+          }}
+        />
       )}
     </div>
   );

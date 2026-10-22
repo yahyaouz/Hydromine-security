@@ -24,6 +24,10 @@ service cloud.firestore {
       return isBootstrappedAdmin() || 
              (isSignedIn() && accountExists(request.auth.uid) && (getAccount(request.auth.uid).role == 'ADMIN' || getAccount(request.auth.uid).role == 'SUPER_ADMIN') && getAccount(request.auth.uid).active == true); 
     }
+    function isSuperAdmin() {
+      return isBootstrappedAdmin() || 
+             (isSignedIn() && accountExists(request.auth.uid) && getAccount(request.auth.uid).role == 'SUPER_ADMIN' && getAccount(request.auth.uid).active == true);
+    }
     function isApprovedUser() {
       return isBootstrappedAdmin() || 
              (isSignedIn() && accountExists(request.auth.uid) && getAccount(request.auth.uid).active == true);
@@ -358,6 +362,13 @@ service cloud.firestore {
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
       allow create, update: if canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
+    }
+
+    match /demandes_suppression/{id} {
+      allow read: if isApprovedUser();
+      allow create: if isApprovedUser() && incoming().statut == 'EN_ATTENTE';
+      allow update: if isSuperAdmin();
+      allow delete: if isSuperAdmin();
     }
   }
 }

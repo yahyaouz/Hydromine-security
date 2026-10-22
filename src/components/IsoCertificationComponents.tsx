@@ -65,7 +65,6 @@ const THEMES = [
   "Circulation des engins en rampe et galeries",
   "Soutènement : Boulonnage, Grillage et Gunitage",
   "Incendie au fond : Utilisation des auto-sauveteurs",
-  "Stabilité des haldes et versements",
   "Travail en hauteur sur échelles et plateformes",
   "Manutention manuelle et ergonomie en milieu exigu",
   "Risques liés aux convoyeurs et points rentrants",
@@ -352,7 +351,7 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
           detail = `Aucune revue de direction enregistrée dans les 12 derniers mois`;
         } else {
           statut = 'A_VENIR';
-          detail = `Obligation annuelle à réaliser avant le 31/12/${currentYear}`;
+          detail = `Échéance annuelle à réaliser avant le 31/12/${currentYear}`;
         }
       } else if (ob.id === 'reevaluation-risques') {
         prochainEcheance = endOfYearStr;
@@ -603,10 +602,12 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
 
   const pointsForts = allGroupClauses
     .filter(c => c.pourcentage >= 85)
+    .sort((a, b) => b.pourcentage - a.pourcentage)
     .slice(0, 4);
 
   const axesAmelioration = allGroupClauses
     .filter(c => c.pourcentage < 70)
+    .sort((a, b) => a.pourcentage - b.pourcentage)
     .slice(0, 4);
 
   // Recommendations for Chantier
@@ -621,7 +622,10 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
       list.find(c => c.clauseId === code || c.clause === code)?.pourcentage ?? 100;
 
     if (findClauseScore(c45, '45001-7.2') < 70) {
-      siteRecommendations.push("Intensifier les sensibilisations HSE — objectif 4/mois minimum");
+      siteRecommendations.push("Renouveler les habilitations expirées, planifier les formations de compétence et évaluer leur efficacité");
+    }
+    if (findClauseScore(c45, '45001-7.3') < 70) {
+      siteRecommendations.push("Intensifier les sensibilisations HSE (objectif interne : 4 par mois) et couvrir les 6 sujets de l'article 7.3");
     }
     if (findClauseScore(c45, '45001-9.2') < 70) {
       siteRecommendations.push("Planifier les audits terrain manquants avant fin de mois");
@@ -631,9 +635,6 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
     }
     if (findClauseScore(c14, '14001-9.1') < 70) {
       siteRecommendations.push("Renseigner les relevés environnementaux hebdomadaires");
-    }
-    if (selectedSiteDetail === 'BOU-AZZER' && findClauseScore(c14, '14001-9.1') < 80) {
-      siteRecommendations.push("⚠ Surveillance arsenic insuffisante — priorité absolue pour la conformité environnementale BOU-AZZER");
     }
   }
 
@@ -1165,7 +1166,7 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
                     <span className="text-4xl font-black text-[#D4AF37]">{consolidatedScore}%</span>
                     {consolidatedScore >= 85 && (
                       <span className="px-4 py-2 bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37] rounded-2xl text-[10px] font-black uppercase tracking-widest animate-pulse shadow-[0_0_20px_rgba(212,175,55,0.4)]">
-                        ✓ GROUPE PRÊT POUR AUDIT ISO
+                        ✓ GROUPE : PREUVES COMPLÈTES
                       </span>
                     )}
                   </div>
@@ -1960,7 +1961,7 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
             <div className="flex items-center gap-2">
               <Calendar className="w-5 h-5 text-[#D4AF37]" />
               <h3 className={`text-sm font-black uppercase tracking-wider ${teslaMode ? "text-white" : "text-slate-900"}`}>
-                CALENDRIER DES OBLIGATIONS ET ÉCHÉANCES ISO
+                CALENDRIER DES ÉCHÉANCES ET OBJECTIFS INTERNES ISO
               </h3>
             </div>
             <div className={`flex p-1.5 rounded-2xl border flex-wrap justify-center gap-1 ${
@@ -2046,10 +2047,10 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
             );
           })()}
 
-          {/* SECTION C — Liste des obligations */}
+          {/* SECTION C — Liste des échéances et objectifs internes */}
           <div className="space-y-4">
             <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
-              <ClipboardCheck className="w-4 h-4" /> OBLIGATIONS D'AUDITABILITÉ CONTINU ({planningEcheances.length})
+              <ClipboardCheck className="w-4 h-4" /> ÉCHÉANCES ET OBJECTIFS INTERNES ({planningEcheances.length})
             </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

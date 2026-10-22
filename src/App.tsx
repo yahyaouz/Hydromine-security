@@ -191,6 +191,7 @@ import {
   DocStatut,
   RevueDirection,
   DecisionRevueDirection,
+  DemandeSuppression,
 } from "./types";
 import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calculerDateRevision } from "./constants/documentsObligatoires";
 import { generateHseWeeklyReport } from "./lib/hseAnalytics";
@@ -208,6 +209,7 @@ import { EvenementReportModal, compressAudioToWavBase64 } from "./components/Eve
 import { MonthlyReportsModule } from "./components/MonthlyReportsModule";
 import { OnboardingPage } from "./components/OnboardingPage";
 import { PendingApprovalPage } from "./components/PendingApprovalPage";
+import { RefusDemandeModal } from "./components/DemandeSuppressionModal";
 import arrierePlan from "./assets/images/arriere_plan.webp";
 import bannerExcellence from "./assets/images/Banner excellence.jpg";
 
@@ -243,7 +245,6 @@ const THEMES = [
   "Circulation des engins en rampe et galeries",
   "Soutènement : Boulonnage, Grillage et Gunitage",
   "Incendie au fond : Utilisation des auto-sauveteurs",
-  "Stabilité des haldes et versements",
   "Travail en hauteur sur échelles et plateformes",
   "Manutention manuelle et ergonomie en milieu exigu",
   "Risques liés aux convoyeurs et points rentrants",
@@ -337,6 +338,9 @@ export default function App() {
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [showSuccess, setShowSuccess] = useState(false);
   const [successMessage, setSuccessMessage] = useState("Opération transmise avec succès");
+  const [showError, setShowError] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("Une erreur est survenue");
+  const [refusingDemande, setRefusingDemande] = useState<DemandeSuppression | null>(null);
   const [user, setUser] = useState<UserProfile>(db.getCurrentUser());
   const [fbUser, setFbUser] = useState<any>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -345,6 +349,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [isActionMenuOpen, setIsActionMenuOpen] = useState(false);
   const [auditsParent, setAuditsParent] = useState(db.getAudits());
+  const [demandesSuppression, setDemandesSuppression] = useState<DemandeSuppression[]>(() => db.getDemandesSuppression());
   const [showNotifications, setShowNotifications] = useState(false);
   const [pendingAccounts, setPendingAccounts] = useState<any[]>([]);
   const [pendingRequests, setPendingRequests] = useState<any[]>([]);
@@ -756,6 +761,7 @@ export default function App() {
     db.onChange(() => {
       checkSync();
       setAuditsParent(db.getAudits());
+      setDemandesSuppression(db.getDemandesSuppression());
 
       // Update pending accounts for admin if logged in
       const profile = db.getCurrentUser();
@@ -944,8 +950,9 @@ export default function App() {
 
   const pendingDeletions = auditsParent.filter((a) => a.deleteRequested);
   const pendingDeletionsCount = pendingDeletions.length;
+  const pendingDemandesSuppression = demandesSuppression.filter((d) => d.statut === 'EN_ATTENTE');
   const unreadMessagesCount = messagesOfficiels.filter(m => !m.lu.includes(user?.id || '')).length;
-  const totalPendingNotifications = pendingDeletionsCount + (isUserAdmin ? pendingRequests.length : 0) + unreadMessagesCount;
+  const totalPendingNotifications = pendingDeletionsCount + (isUserAdmin ? pendingRequests.length : 0) + unreadMessagesCount + (isSuperAdmin ? pendingDemandesSuppression.length : 0);
 
   if (authLoading) {
     return (
@@ -2068,10 +2075,8 @@ export default function App() {
                               <div className="flex gap-2 shrink-0 self-end md:self-center">
                                 <button
                                   onClick={async () => {
-                                    if (confirm(`Êtes-vous sûr de vouloir refuser et supprimer le compte de ${account.name} ?`)) {
-                                      await db.rejectUser(account.uid);
-                                      triggerSuccess(`Demande de ${account.name} rejetée.`);
-                                    }
+                                    await db.rejectUser(account.uid);
+                                    triggerSuccess(`Demande de ${account.name} rejetée.`);
                                   }}
                                   className={`px-3 py-2 text-[9px] font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer border ${
                                     teslaMode
@@ -2157,18 +2162,12 @@ export default function App() {
                               <div className="flex gap-2 shrink-0 self-end md:self-center">
                                 <button
                                   onClick={async () => {
-                                    if (
-                                      confirm(
-                                        "Voulez-vous rejeter et conserver cette visite de terrain ?",
-                                      )
-                                    ) {
-                                      await db.updateAudit(audit.id, {
-                                        deleteRequested: false,
-                                      });
-                                      triggerSuccess(
-                                        "Demande de suppression rejetée.",
-                                      );
-                                    }
+                                    await db.updateAudit(audit.id, {
+                                      deleteRequested: false,
+                                    });
+                                    triggerSuccess(
+                                      "Demande de suppression rejetée — visite conservée.",
+                                    );
                                   }}
                                   className={`px-4 py-2 text-[9px] font-black uppercase tracking-wider rounded-xl border transition-all cursor-pointer ${
                                     teslaMode
@@ -2180,18 +2179,12 @@ export default function App() {
                                 </button>
                                 <button
                                   onClick={async () => {
-                                    if (
-                                      confirm(
-                                        "Voulez-vous valider la suppression ? Cette visite sera envoyée vers la Corbeille HSE.",
-                                      )
-                                    ) {
-                                      await db.deleteAudit(audit.id, user.name);
-                                      triggerSuccess(
-                                        "Visite déplacée vers la Corbeille HSE.",
-                                      );
-                                    }
+                                    await db.deleteAudit(audit.id, user.name);
+                                    triggerSuccess(
+                                      "Visite déplacée vers la Corbeille HSE.",
+                                    );
                                   }}
-                                  className="px-4 py-2 text-[9px] font-black uppercase tracking-wider rounded-xl bg-red-600 hover:bg-red-700 text-white transition-all cursor-pointer animate-pulse"
+                                  className="px-4 py-2 text-[9px] font-black uppercase tracking-wider rounded-xl bg-red-600 hover:bg-red-700 text-white transition-all cursor-pointer"
                                 >
                                   Valider
                                 </button>
@@ -2201,6 +2194,92 @@ export default function App() {
                         </div>
                       )}
                     </div>
+
+                    {/* Block 3: Demandes de suppression des modules (ISO, Risques, Fournisseurs, etc.) */}
+                    {isSuperAdmin && (
+                      <div className="space-y-3 pt-6 border-t border-slate-200/60">
+                        <div className="flex items-center justify-between">
+                          <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                            Demandes de suppression des modules ({pendingDemandesSuppression.length})
+                          </h4>
+                          {pendingDemandesSuppression.length > 0 && (
+                            <span className="text-[9px] font-bold bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full">
+                              Action requise
+                            </span>
+                          )}
+                        </div>
+
+                        {pendingDemandesSuppression.length === 0 ? (
+                          <div className="text-center py-6 text-xs text-slate-400 font-medium">
+                            Aucune demande de suppression de module en attente.
+                          </div>
+                        ) : (
+                          <div className="space-y-3">
+                            {pendingDemandesSuppression.map((demande) => (
+                              <div
+                                key={demande.id}
+                                className={`p-4 rounded-3xl border flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all ${
+                                  teslaMode
+                                    ? "bg-zinc-900 border-zinc-800"
+                                    : "bg-slate-50 border-slate-100"
+                                }`}
+                              >
+                                <div className="space-y-1.5 flex-1 min-w-0">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="text-[8px] font-black bg-rose-100 text-rose-700 px-2 py-0.5 rounded-md uppercase tracking-wider">
+                                      {demande.collection}
+                                    </span>
+                                    <span className="text-[8px] font-black bg-slate-200 text-slate-700 px-2 py-0.5 rounded-md uppercase">
+                                      {demande.site}
+                                    </span>
+                                    <span className="text-[9px] text-slate-400">
+                                      {new Date(demande.dateDemande).toLocaleDateString()}
+                                    </span>
+                                  </div>
+                                  <h5 className="text-[12px] font-black text-slate-900 truncate">
+                                    {demande.libelle}
+                                  </h5>
+                                  <div className="text-[10px] text-slate-600 bg-white/80 p-2.5 rounded-xl border border-slate-200/60">
+                                    <span className="font-bold text-slate-800">Motif : </span>
+                                    {demande.motif}
+                                  </div>
+                                  <p className="text-[10px] text-amber-700 font-bold">
+                                    Demandé par : {demande.demandeParNom}
+                                  </p>
+                                </div>
+
+                                <div className="flex gap-2 shrink-0 self-end md:self-center">
+                                  <button
+                                    onClick={async () => {
+                                      await db.refuserDemandeSuppression(demande.id, user.name);
+                                      triggerSuccess("Demande de suppression refusée.");
+                                      setDemandesSuppression(db.getDemandesSuppression());
+                                    }}
+                                    className={`px-3 py-2 text-[9px] font-black uppercase tracking-wider rounded-xl border transition-all cursor-pointer ${
+                                      teslaMode
+                                        ? "bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-300"
+                                        : "bg-white hover:bg-slate-100 border-slate-200 text-slate-600"
+                                    }`}
+                                  >
+                                    Conserver (Refuser)
+                                  </button>
+                                  <button
+                                    onClick={async () => {
+                                      await db.validerDemandeSuppression(demande.id, user.name);
+                                      triggerSuccess(`Suppression validée pour "${demande.libelle}".`);
+                                      setDemandesSuppression(db.getDemandesSuppression());
+                                    }}
+                                    className="px-4 py-2 text-[9px] font-black uppercase tracking-wider rounded-xl bg-red-600 hover:bg-red-700 text-white transition-all cursor-pointer shadow-sm"
+                                  >
+                                    Valider la suppression
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </>
                 )}
               </div>

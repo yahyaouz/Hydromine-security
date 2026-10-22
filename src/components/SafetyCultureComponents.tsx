@@ -58,7 +58,6 @@ const THEMES = [
   "Circulation des engins en rampe et galeries",
   "Soutènement : Boulonnage, Grillage et Gunitage",
   "Incendie au fond : Utilisation des auto-sauveteurs",
-  "Stabilité des haldes et versements",
   "Travail en hauteur sur échelles et plateformes",
   "Manutention manuelle et ergonomie en milieu exigu",
   "Risques liés aux convoyeurs et points rentrants",
@@ -332,19 +331,19 @@ export function ThemeDeepDive({
 
                   <div className="pt-8 border-t border-slate-100">
                     <h4 className="text-xl font-black text-slate-900 uppercase italic mb-6">
-                      Indicateurs de Performance (KPIs)
+                      Indicateurs à suivre (exemples)
                     </h4>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                       {theme.fullSensitisation?.kpis.map((kpi, i) => (
                         <div
                           key={i}
-                          className="bg-slate-50 p-6 rounded-3xl border border-slate-100 text-center hover:bg-slate-100 transition-all"
+                          className="bg-slate-50 p-6 rounded-3xl border border-slate-100 text-center hover:bg-slate-100 transition-all flex flex-col justify-between"
                         >
-                          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">
+                          <p className="text-base font-black text-slate-900 leading-snug mb-3">
                             {kpi.label}
                           </p>
-                          <p className="text-4xl font-black text-slate-900 tracking-tighter">
-                            {kpi.value}
+                          <p className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200/80 rounded-xl py-1.5 px-3 uppercase tracking-wider inline-block mx-auto">
+                            À suivre par le chantier
                           </p>
                         </div>
                       ))}
