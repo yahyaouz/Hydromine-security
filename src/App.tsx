@@ -1132,33 +1132,35 @@ export default function App() {
 
       {/* Sidebar */}
       <aside
-        className={`fixed top-0 left-0 h-full border-r flex flex-col z-50 transition-all duration-300 backdrop-blur-md ${
-          sidebarOpen ? "w-64 translate-x-0 shadow-2xl" : "w-64 -translate-x-full pointer-events-none"
-        } ${
-          teslaMode
-            ? "bg-zinc-950/95 border-zinc-900/60 text-slate-200"
-            : "bg-white/95 border-slate-200/60 text-slate-800"
+        className={`fixed top-0 left-0 h-full border-r border-[#D4AF37]/40 flex flex-col z-50 transition-all duration-300 shadow-2xl overflow-hidden bg-white ${
+          sidebarOpen ? "w-64 translate-x-0" : "w-64 -translate-x-full pointer-events-none"
         }`}
       >
-        <div
-          className={`h-24 px-4 flex items-center justify-center relative overflow-hidden transition-all duration-300 border-b border-[#D4AF37]/30 w-[calc(100%+1px)] -mr-px z-30`}
-          style={{
-            backgroundImage: `url(${bannerExcellence})`,
-            backgroundSize: "cover",
-            backgroundPosition: "left center",
-          }}
-        >
-          <div className="absolute inset-0 bg-white/20 backdrop-blur-[0.5px] z-0" />
+        {/* 100% Opaque Luminous Rotated Marble & Gold Background */}
+        <div className="absolute inset-0 -z-10 pointer-events-none overflow-hidden bg-white">
+          <div
+            className="absolute -inset-[50%] w-[200%] h-[200%] bg-cover bg-center rotate-90"
+            style={{
+              backgroundImage: `url(${bannerExcellence})`,
+              backgroundPosition: "center",
+              backgroundRepeat: "no-repeat",
+            }}
+          />
+          <div className="absolute inset-0 bg-white/70" />
+        </div>
 
+        <div
+          className="h-28 px-4 flex items-center justify-center relative overflow-hidden transition-all duration-300 border-b border-[#D4AF37]/40 w-full z-30 bg-white/40 backdrop-blur-xs shrink-0"
+        >
           <div
             onClick={() => setSidebarOpen(!sidebarOpen)}
             title={sidebarOpen ? "Masquer le menu" : "Afficher le menu"}
-            className="flex items-center justify-center overflow-hidden transition-all cursor-pointer hover:opacity-90 active:scale-95 h-16 w-full z-10 relative"
+            className="flex items-center justify-center overflow-hidden transition-all cursor-pointer hover:opacity-95 active:scale-98 h-20 w-full z-10 relative px-2"
           >
             <img
-              src={excellenceLogo}
-              alt="Excellence Logo"
-              className="h-14 max-h-full w-auto object-contain logo-cinematic transition-all filter drop-shadow-md"
+              src="/logo_transparent.png"
+              alt="HydroMines"
+              className="h-16 max-h-full w-auto object-contain transition-all drop-shadow-xs"
             />
           </div>
 
@@ -1166,18 +1168,23 @@ export default function App() {
             <button
               onClick={() => setSidebarOpen(false)}
               title="Masquer le menu"
-              className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-xl transition-all active:scale-95 z-20 cursor-pointer flex items-center justify-center bg-white/85 hover:bg-white text-slate-700 hover:text-slate-900 border border-[#D4AF37]/40 shadow-sm backdrop-blur-md"
+              className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-xl transition-all active:scale-95 z-20 cursor-pointer flex items-center justify-center bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 border border-[#D4AF37]/40 shadow-sm backdrop-blur-md"
             >
-              <PanelLeftClose className="w-4.5 h-4.5" />
+              <PanelLeftClose className="w-4.5 h-4.5 text-[#991b1b]" />
             </button>
           )}
         </div>
 
-        <nav className="flex-1 overflow-y-auto py-4 custom-scrollbar group">
+        <nav className="flex-1 overflow-y-auto py-3 custom-scrollbar group">
           {sidebarOpen ? (
-            <p className="sidebar-category">PILOTAGE & STRATÉGIE</p>
+            <div className="w-full px-5 py-2 mt-1 mb-2 bg-gradient-to-r from-amber-500/20 via-amber-400/10 to-transparent border-y border-[#D4AF37]/40 flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-[0.14em] text-amber-950 font-mono">
+                PILOTAGE & STRATÉGIE
+              </span>
+              <div className="w-1.5 h-1.5 rounded-full bg-[#D4AF37]" />
+            </div>
           ) : (
-            <div className="mx-4 my-2 border-t border-white/10" />
+            <div className="mx-3 my-2 border-t border-[#D4AF37]/30" />
           )}
           {isDirectionAllowed && (
             <SidebarNavItem
@@ -1219,9 +1226,14 @@ export default function App() {
           />
 
           {sidebarOpen ? (
-            <p className="sidebar-category">OPÉRATIONS TERRAIN</p>
+            <div className="w-full px-5 py-2 mt-5 mb-2 bg-gradient-to-r from-rose-500/20 via-rose-400/10 to-transparent border-y border-rose-400/35 flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-[0.14em] text-rose-950 font-mono">
+                OPÉRATIONS TERRAIN
+              </span>
+              <div className="w-1.5 h-1.5 rounded-full bg-rose-600" />
+            </div>
           ) : (
-            <div className="mx-4 my-2 border-t border-white/10" />
+            <div className="mx-3 my-2 border-t border-[#D4AF37]/30" />
           )}
           <SidebarNavItem
             active={
@@ -1233,7 +1245,7 @@ export default function App() {
             icon={<Activity />}
             label="Registre Terrain"
             onClick={() => handleNavClick("field-hub")}
-            iconColor="text-red-500"
+            iconColor="text-red-600"
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
@@ -1242,22 +1254,27 @@ export default function App() {
             icon={<BookOpen />}
             label="Dialogues de sécurité"
             onClick={() => handleNavClick("meeting")}
-            iconColor="text-emerald-500"
+            iconColor="text-emerald-600"
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
 
           {sidebarOpen ? (
-            <p className="sidebar-category">ACADEMY & CULTURE</p>
+            <div className="w-full px-5 py-2 mt-5 mb-2 bg-gradient-to-r from-emerald-500/20 via-emerald-400/10 to-transparent border-y border-emerald-400/35 flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-[0.14em] text-emerald-950 font-mono">
+                ACADEMY & CULTURE
+              </span>
+              <div className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+            </div>
           ) : (
-            <div className="mx-4 my-2 border-t border-white/10" />
+            <div className="mx-3 my-2 border-t border-[#D4AF37]/30" />
           )}
           <SidebarNavItem
             active={activeTab === "safety-culture"}
             icon={<Zap />}
             label="Culture & Formations"
             onClick={() => handleNavClick("safety-culture")}
-            iconColor="text-emerald-500"
+            iconColor="text-emerald-600"
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
@@ -1266,7 +1283,7 @@ export default function App() {
             icon={<Trophy />}
             label="Score Sécurité"
             onClick={() => handleNavClick("score-securite")}
-            iconColor="text-emerald-500"
+            iconColor="text-amber-600"
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
@@ -1275,15 +1292,20 @@ export default function App() {
             icon={<Users />}
             label="Gestion Effectifs"
             onClick={() => handleNavClick("workforce")}
-            iconColor="text-emerald-500"
+            iconColor="text-blue-600"
             teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
 
           {sidebarOpen ? (
-            <p className="sidebar-category">INTELLIGENCE EXPERTE</p>
+            <div className="w-full px-5 py-2 mt-5 mb-2 bg-gradient-to-r from-indigo-500/20 via-indigo-400/10 to-transparent border-y border-indigo-400/35 flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase tracking-[0.14em] text-indigo-950 font-mono">
+                INTELLIGENCE EXPERTE
+              </span>
+              <div className="w-1.5 h-1.5 rounded-full bg-indigo-600" />
+            </div>
           ) : (
-            <div className="mx-4 my-2 border-t border-white/10" />
+            <div className="mx-3 my-2 border-t border-[#D4AF37]/30" />
           )}
           <SidebarNavItem
             active={activeTab === "laws"}
@@ -1383,20 +1405,14 @@ export default function App() {
         </nav>
 
         <div
-          className={`${sidebarOpen ? "p-6" : "p-3"} border-t ${
-            teslaMode ? "border-zinc-900/45 bg-transparent" : "border-slate-200/30"
-          }`}
+          className={`${sidebarOpen ? "p-5" : "p-3"} border-t border-[#D4AF37]/35 bg-white/30 backdrop-blur-xs`}
         >
           <div
             className={`flex items-center gap-3 ${
-              sidebarOpen ? "p-3 rounded-2xl" : "p-1.5 rounded-xl justify-center"
-            } ${
-              teslaMode
-                ? "bg-zinc-900/40 border border-zinc-800/40"
-                : "bg-slate-100/40 border border-slate-200/50"
-            }`}
+              sidebarOpen ? "p-2.5 rounded-2xl" : "p-1.5 rounded-xl justify-center"
+            } bg-white/80 border border-[#D4AF37]/35 shadow-xs backdrop-blur-md`}
           >
-            <div className="w-8 h-8 rounded-lg bg-hydro text-white flex items-center justify-center font-black text-[10px] shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#D4AF37] to-amber-600 text-white flex items-center justify-center font-black text-[10px] shrink-0 shadow-sm">
               {user.name
                 .split(" ")
                 .map((n) => n[0])
@@ -1404,14 +1420,10 @@ export default function App() {
             </div>
             {sidebarOpen && (
               <div className="flex-1 overflow-hidden animate-fadeIn">
-                <p
-                  className={`text-[10px] font-black truncate relative z-10 ${
-                    teslaMode ? "text-white" : "text-slate-800"
-                  }`}
-                >
+                <p className="text-[11px] font-black truncate relative z-10 text-slate-900">
                   {user.name}
                 </p>
-                <p className="text-[8px] text-slate-400 font-bold uppercase truncate">
+                <p className="text-[9px] text-[#991b1b] font-bold uppercase truncate">
                   {user.role}
                 </p>
               </div>
@@ -1425,11 +1437,7 @@ export default function App() {
                   setOnboardingNeeded(false);
                   setPendingApproval(false);
                 }}
-                className={`p-1.5 rounded-lg border transition-all cursor-pointer hover:scale-105 active:scale-95 shrink-0 ${
-                  teslaMode
-                    ? "bg-red-950/20 border-red-900/30 text-red-400 hover:bg-red-900/40"
-                    : "bg-red-50 border-red-100 text-[#e22d30] hover:bg-red-100"
-                }`}
+                className="p-1.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-[#991b1b] transition-all cursor-pointer hover:scale-105 active:scale-95 shrink-0 shadow-2xs"
                 title="Se déconnecter"
               >
                 <LogOut className="w-3.5 h-3.5" />
@@ -1445,11 +1453,7 @@ export default function App() {
                 setOnboardingNeeded(false);
                 setPendingApproval(false);
               }}
-              className={`mt-2 p-1.5 w-full rounded-lg border transition-all cursor-pointer hover:scale-105 active:scale-95 flex items-center justify-center ${
-                teslaMode
-                  ? "bg-red-950/20 border-red-900/35 text-red-400 hover:bg-red-900/45"
-                  : "bg-red-50 border-red-100 text-[#e22d30] hover:bg-red-100"
-              }`}
+              className="mt-2 p-1.5 w-full rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-[#991b1b] transition-all cursor-pointer hover:scale-105 active:scale-95 flex items-center justify-center"
               title="Se déconnecter"
             >
               <LogOut className="w-3.5 h-3.5" />
@@ -2646,38 +2650,26 @@ function SidebarNavItem({
       title={!sidebarOpen ? label : undefined}
       className={`sidebar-item transition-all duration-200 ${
         active
-          ? teslaMode
-            ? "bg-zinc-900 border-[#e82127] text-white shadow-[inset_0_0_12px_rgba(232,33,39,0.1)]"
-            : "sidebar-item-active"
-          : teslaMode
-            ? "hover:bg-zinc-900/60 text-white/60 hover:text-white border-transparent"
-            : "hover:bg-white/10 text-white/80 hover:text-white border-transparent"
+          ? "sidebar-item-active"
+          : "hover:bg-[#D4AF37]/15 text-slate-800 hover:text-slate-950 border-transparent"
       } ${!sidebarOpen ? "justify-center px-0 border-l-0" : ""}`}
     >
       <div
-        className={`shrink-0 p-2.5 rounded-xl transition-all duration-200 ${
+        className={`shrink-0 p-2 rounded-xl transition-all duration-200 ${
           active
-            ? teslaMode
-              ? "bg-[#e82127]/10"
-              : "bg-white/30"
-            : teslaMode
-              ? "bg-zinc-900/40 hover:scale-110"
-              : "bg-white/10 hover:scale-110"
+            ? "bg-white/90 shadow-xs ring-1 ring-[#D4AF37]/60"
+            : "bg-white/50 border border-slate-200/60 hover:scale-105"
         }`}
       >
         {cloneElement(icon as React.ReactElement, {
-          className: `w-4.5 h-4.5 transition-transform duration-200 ${
+          className: `w-4 h-4 transition-transform duration-200 ${
             active
-              ? teslaMode
-                ? "text-[#e82127]"
-                : "text-white"
-              : teslaMode
-                ? "text-zinc-500"
-                : "text-white/60 group-hover:text-white"
+              ? "text-[#991b1b]"
+              : `${iconColor} group-hover:scale-110`
           }`,
         })}
       </div>
-      {sidebarOpen && <span className="truncate transition-all duration-300 animate-fadeIn">{label}</span>}
+      {sidebarOpen && <span className="truncate transition-all duration-300 font-semibold">{label}</span>}
     </div>
   );
 }
