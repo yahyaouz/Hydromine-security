@@ -64,7 +64,7 @@ const THEMES = [
   "Signalisation et communication au fond (Radio/Codes)",
   "Lutte contre la poussière : Abattage et Arrosage",
   "Premiers secours en milieu souterrain",
-  "Gestion des effluents et huiles usagées",
+  "Gestion des huiles usagées et des déversements",
   "Vérification des engins avant poste (Prise en main)",
   "Consignes en cas de perte de visibilité (Fumée/Poussière)",
   "Sécurité du personnel en zone de tir",
@@ -80,13 +80,15 @@ export function VGPModule() {
   const refresh = () => setItems(db.getVehicleChecks());
 
   // Get a unique list of all checked engines
-  const uniqueEngines = Array.from(new Set(items.map((it) => it.vehiculeId.toUpperCase().trim()))).sort();
+  const uniqueEngines = Array.from(new Set(items.map((it) => (it.vehiculeId || "").toUpperCase().trim()))).filter(Boolean).sort();
 
   const filteredItems = items
     .filter((it) => {
-      const matchesSearch = it.vehiculeId.toLowerCase().includes(search.toLowerCase()) || 
-                            it.inspecteur.toLowerCase().includes(search.toLowerCase());
-      const matchesEngine = selectedEngine === "TOUS" ? true : it.vehiculeId.toUpperCase().trim() === selectedEngine.toUpperCase().trim();
+      const vehId = (it.vehiculeId || "").toLowerCase();
+      const insp = (it.inspecteur || "").toLowerCase();
+      const q = (search || "").toLowerCase();
+      const matchesSearch = vehId.includes(q) || insp.includes(q);
+      const matchesEngine = selectedEngine === "TOUS" ? true : (it.vehiculeId || "").toUpperCase().trim() === selectedEngine.toUpperCase().trim();
       return matchesSearch && matchesEngine;
     });
 
@@ -292,9 +294,11 @@ export function VGPForm({ onSuccess }: { onSuccess: () => void }) {
     ],
   });
 
+  const [statusMessage, setStatusMessage] = useState<{ text: string; type: "error" | "success" | "warning" } | null>(null);
+
   const handleSave = async () => {
     if (!data.vehiculeId) {
-      alert("ERREUR : ID Véhicule obligatoire.");
+      setStatusMessage({ text: "ERREUR : ID Véhicule obligatoire.", type: "error" });
       return;
     }
 
@@ -315,7 +319,7 @@ export function VGPForm({ onSuccess }: { onSuccess: () => void }) {
       const nonCompliantLabels = nonCompliantCheckpoints.map((it) => it.label);
       const pa: PlanAction = {
         id: crypto.randomUUID(),
-        description: `[AUTO-CAPA VGP] Remédier à la non-conformité de l'engin ${data.vehiculeId.toUpperCase().trim()} - Points défaillants : ${nonCompliantLabels.join(', ')}`,
+        description: `[AUTO-CAPA VGP] Remédier à la non-conformité de l'engin ${(data.vehiculeId || "").toUpperCase().trim()} - Points défaillants : ${nonCompliantLabels.join(', ')}`,
         site: data.site as Site,
         responsable: "Superviseur VGP / Atelier Mécanique",
         delai: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10), // 3 days term
@@ -327,15 +331,20 @@ export function VGPForm({ onSuccess }: { onSuccess: () => void }) {
       
       try {
         await db.addPlanAction(pa);
-        alert(`🚨 INSPECTION NON-CONFORME ENREGISTRÉE !\n\nUne action CAPA d'urgence a été émise automatiquement pour l'Atelier Mécanique afin de résoudre les défaillances suivantes sous 3 jours :\n- ${nonCompliantLabels.join('\n- ')}`);
+        setStatusMessage({
+          text: `🚨 Inspection non-conforme enregistrée ! Action CAPA d'urgence émise pour l'Atelier Mécanique (${nonCompliantLabels.join(', ')}) sous 3 jours.`,
+          type: "warning"
+        });
       } catch (err) {
         console.error("Auto CAPA emission failed:", err);
       }
     } else {
-      alert(" Inspection VGP Conforme. Merci pour votre rigueur HSE !");
+      setStatusMessage({ text: "✓ Inspection VGP Conforme enregistrée avec succès !", type: "success" });
     }
 
-    onSuccess();
+    setTimeout(() => {
+      onSuccess();
+    }, 1500);
   };
 
   return (
@@ -417,6 +426,18 @@ export function VGPForm({ onSuccess }: { onSuccess: () => void }) {
             </button>
           ))}
         </div>
+
+        {statusMessage && (
+          <div className={`p-4 rounded-2xl text-xs font-bold leading-relaxed ${
+            statusMessage.type === "error"
+              ? "bg-rose-50 text-rose-800 border border-rose-200"
+              : statusMessage.type === "warning"
+              ? "bg-amber-50 text-amber-900 border border-amber-200"
+              : "bg-emerald-50 text-emerald-800 border border-emerald-200"
+          }`}>
+            {statusMessage.text}
+          </div>
+        )}
 
         <button
           onClick={handleSave}

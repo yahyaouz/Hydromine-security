@@ -64,7 +64,7 @@ const THEMES = [
   "Signalisation et communication au fond (Radio/Codes)",
   "Lutte contre la poussière : Abattage et Arrosage",
   "Premiers secours en milieu souterrain",
-  "Gestion des effluents et huiles usagées",
+  "Gestion des huiles usagées et des déversements",
   "Vérification des engins avant poste (Prise en main)",
   "Consignes en cas de perte de visibilité (Fumée/Poussière)",
   "Sécurité du personnel en zone de tir",
@@ -732,6 +732,7 @@ export function SafetyCultureModule() {
     presents: 8
   });
   const [registerSuccess, setRegisterSuccess] = useState<boolean>(false);
+  const [registerError, setRegisterError] = useState<string | null>(null);
 
   // ISO compliance checklist states
   const [auditChecked, setAuditChecked] = useState<boolean[]>(new Array(10).fill(false));
@@ -815,15 +816,16 @@ export function SafetyCultureModule() {
     if (!registeringTheme) return;
 
     if (registerForm.date && new Date(registerForm.date) > new Date()) {
-      alert("ERREUR : La date de la causerie ne peut pas être dans le futur.");
+      setRegisterError("ERREUR : La date de la causerie ne peut pas être dans le futur.");
       return;
     }
 
     const presentsCount = Number(registerForm.presents) || 0;
     if (presentsCount < 1) {
-      alert("ERREUR : Le nombre de participants présents doit être d'au moins 1 personne.");
+      setRegisterError("ERREUR : Le nombre de participants présents doit être d'au moins 1 personne.");
       return;
     }
+    setRegisterError(null);
 
     const newSensi: Sensibilisation = {
       id: "sensi_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
@@ -1418,6 +1420,11 @@ export function SafetyCultureModule() {
               </div>
             ) : (
               <form onSubmit={handleRegisterSensiSubmit} className="space-y-4">
+                {registerError && (
+                  <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs font-bold text-rose-800">
+                    {registerError}
+                  </div>
+                )}
                 <div className="space-y-1.5">
                   <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
                     Chantier Minier

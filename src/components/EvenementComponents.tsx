@@ -69,7 +69,7 @@ const THEMES = [
   "Signalisation et communication au fond (Radio/Codes)",
   "Lutte contre la poussière : Abattage et Arrosage",
   "Premiers secours en milieu souterrain",
-  "Gestion des effluents et huiles usagées",
+  "Gestion des huiles usagées et des déversements",
   "Vérification des engins avant poste (Prise en main)",
   "Consignes en cas de perte de visibilité (Fumée/Poussière)",
   "Sécurité du personnel en zone de tir",
@@ -127,9 +127,9 @@ export function EvenementModule() {
     })
     .filter(
       (item) =>
-        item.localisation.toLowerCase().includes(search.toLowerCase()) ||
-        item.nom.toLowerCase().includes(search.toLowerCase()) ||
-        item.type.toLowerCase().includes(search.toLowerCase()),
+        (item.localisation || "").toLowerCase().includes(search.toLowerCase()) ||
+        (item.nom || "").toLowerCase().includes(search.toLowerCase()) ||
+        (item.type || "").toLowerCase().includes(search.toLowerCase()),
     )
     .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
@@ -258,7 +258,7 @@ export function EvenementModule() {
                       if (!isEditable) {
                         return (
                           <button
-                            onClick={() => alert("Désolé mon ami, la modification de cet accident après 48h est verrouillée. Seul l'administrateur HSE a le droit de modifier ce rapport.")}
+                            onClick={() => showToast("🔒 Modification verrouillée après 48h. Seul l'administrateur HSE peut modifier ce rapport.")}
                             className="p-2 bg-slate-100/50 text-slate-300 rounded-lg cursor-not-allowed"
                             title="Verrouillé après 48h (Droit d'accès réservé à l'Admin)"
                           >
@@ -471,11 +471,13 @@ export function VoiceRecorder({
   const [isRecording, setIsRecording] = useState(false);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [duration, setDuration] = useState(0);
+  const [micError, setMicError] = useState<string | null>(null);
   const timerRef = useRef<any>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
 
   const startRecording = async () => {
+    setMicError(null);
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         throw new Error(
@@ -518,9 +520,7 @@ export function VoiceRecorder({
       timerRef.current = setInterval(() => setDuration((d) => d + 1), 1000);
     } catch (err: any) {
       console.error("Mic error:", err);
-      alert(
-        `Erreur micro : ${err.message || "Assurez-vous d'autoriser l'accès au micro."}`,
-      );
+      setMicError(`Erreur micro : ${err.message || "Assurez-vous d'autoriser l'accès au micro."}`);
     }
   };
 
@@ -616,6 +616,10 @@ export function VoiceRecorder({
           </div>
         )}
       </div>
+
+      {micError && (
+        <p className="text-[11px] text-red-600 font-semibold px-1">{micError}</p>
+      )}
     </div>
   );
 }
@@ -629,6 +633,7 @@ export function EvenementForm({
 }) {
   const [workers] = useState<Travailleur[]>(db.getTravailleurs());
   const [isSaving, setIsSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [manualWorkerMode, setManualWorkerMode] = useState(() => {
     if (!initialData) return false;
     const initialNom = (initialData.nom || "").trim().toLowerCase();
@@ -777,8 +782,9 @@ export function EvenementForm({
   };
 
   const handleSave = async () => {
+    setFormError(null);
     if (!data.nom) {
-      alert("ERREUR : Le nom de la personne concernée est obligatoire.");
+      setFormError("ERREUR : Le nom de la personne concernée est obligatoire.");
       return;
     }
 
@@ -860,7 +866,7 @@ export function EvenementForm({
       onSuccess();
     } catch (e: any) {
       console.error("Error saving accident report:", e);
-      alert(`Erreur lors de l'enregistrement de l'accident: ${e.message || e}`);
+      setFormError(`Erreur lors de l'enregistrement de l'accident: ${e.message || e}`);
     } finally {
       setIsSaving(false);
     }
@@ -1543,6 +1549,12 @@ export function EvenementForm({
             </div>
           </div>
         </div>
+
+        {formError && (
+          <div className="p-4 bg-red-50 border border-red-200 text-red-700 text-xs font-bold rounded-2xl text-center">
+            {formError}
+          </div>
+        )}
 
         <button
           onClick={handleSave}

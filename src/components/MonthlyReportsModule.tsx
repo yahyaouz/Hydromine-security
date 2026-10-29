@@ -1021,7 +1021,7 @@ export function MonthlyReportsModule() {
               <Presentation className="w-3.5 h-3.5 text-[#B8960C]" /> Pilotage Stratégique Clients
             </span>
             <span className="text-[10px] bg-slate-900/60 text-amber-200 px-3 py-1 rounded-full border border-[#D4AF37]/50 font-extrabold uppercase tracking-wider backdrop-blur-sm">
-              Direction Générale • {renderTextWithExcellence("Excellence")} HSE
+              Direction Générale • HYDROMINES HSE
             </span>
           </div>
           <h2 className="text-2xl font-black text-white tracking-wider uppercase leading-none [text-shadow:_0_2px_8px_rgba(0,0,0,0.85)]">
@@ -1135,7 +1135,7 @@ export function MonthlyReportsModule() {
           <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none">Statut de Gouvernance</span>
           <span className="text-[10px] font-extrabold text-[#B8960C] uppercase mt-0.5">
             {selectedSite === 'TOUS' 
-              ? "Revue Intégrale de Performance - Groupe EXCELLENCE S.A." 
+              ? "Revue Intégrale de Performance - Groupe HYDROMINES S.A." 
               : `Focus Opérationnel sur le Chantier : Site ${selectedSite}`}
           </span>
         </div>
@@ -1222,7 +1222,7 @@ export function MonthlyReportsModule() {
                 <div className="flex items-center justify-between border-b border-dashed border-slate-200 pb-4">
                   <div className="flex items-center gap-3">
                     <span className="text-sm font-black tracking-wider uppercase text-[#B8960C]">
-                      EXCELLENCE
+                      HYDROMINES
                     </span>
                     <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
                       Revue de Performance HSE • Clients & Partenaires
@@ -2408,7 +2408,7 @@ export function MonthlyReportsModule() {
                     <button
                       onClick={() => setIsFullscreen(prev => !prev)}
                       className="w-8 h-8 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-lg flex items-center justify-center text-slate-400 hover:text-white"
-                      title="Basculer vers le plein écran de réunion"
+                      title="Passer en plein écran de réunion"
                     >
                       <Maximize2 className="w-4 h-4" />
                     </button>
@@ -2433,7 +2433,7 @@ export function MonthlyReportsModule() {
                   onClick={() => setThemeMode(themeMode === 'dark' ? 'light' : 'dark')}
                   className="p-1 px-3 bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-500 hover:text-slate-700 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all"
                 >
-                  Basculer l'ambiance visuelle du slide
+                  Changer l'ambiance visuelle du slide
                 </button>
               </div>
 

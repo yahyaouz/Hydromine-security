@@ -68,7 +68,7 @@ const THEMES = [
   "Signalisation et communication au fond (Radio/Codes)",
   "Lutte contre la poussière : Abattage et Arrosage",
   "Premiers secours en milieu souterrain",
-  "Gestion des effluents et huiles usagées",
+  "Gestion des huiles usagées et des déversements",
   "Vérification des engins avant poste (Prise en main)",
   "Consignes en cas de perte de visibilité (Fumée/Poussière)",
   "Sécurité du personnel en zone de tir",
@@ -91,7 +91,6 @@ export function DashboardView() {
     consommationGasoil: number;
     poussieres: number;
     dechetsProduits: number;
-    conforme: boolean;
     aspectEnvironnementalLie: string;
   }>({
     site: "SMI",
@@ -100,7 +99,6 @@ export function DashboardView() {
     consommationGasoil: 12500,
     poussieres: 0.12,
     dechetsProduits: 85,
-    conforme: false, // Faux par défaut, la conformité doit être validée explicitement selon les seuils
     aspectEnvironnementalLie: "",
   });
 
@@ -427,9 +425,18 @@ export function DashboardView() {
                     </span>
                   )}
                 </div>
-                <span className={`px-2 py-0.5 rounded-md font-black uppercase text-[9px] ${latestRecord.conforme ? "bg-emerald-200 text-emerald-900" : "bg-rose-100 text-rose-800"}`}>
-                  {latestRecord.conforme ? "Conforme aux seuils" : "Écart / Non-conforme"}
-                </span>
+                {(() => {
+                  const latestEval = db.getEnvMonitoringEvaluation(latestRecord);
+                  const isNonEval = !latestEval.evaluable;
+                  const isConf = latestEval.conforme;
+                  return (
+                    <span className={`px-2 py-0.5 rounded-md font-black uppercase text-[9px] ${
+                      isNonEval ? "bg-amber-100 text-amber-900" : isConf ? "bg-emerald-200 text-emerald-900" : "bg-rose-100 text-rose-800"
+                    }`}>
+                      {isNonEval ? "Sans seuil validé (non évalué)" : isConf ? "Conforme aux seuils" : "Écart / Non-conforme"}
+                    </span>
+                  );
+                })()}
               </div>
             )}
           </div>
@@ -509,92 +516,141 @@ export function DashboardView() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-[10px] font-black text-gray-500 uppercase flex items-center justify-between">
-                    <span>Eau (m³)</span>
-                    <span className="text-[9px] text-gray-400 font-semibold">Seuil max ≤ 2000 m³</span>
-                  </label>
-                  <input
-                    type="number"
-                    step="1"
-                    value={envFormData.consommationEau}
-                    onChange={(e) => setEnvFormData({ ...envFormData, consommationEau: parseFloat(e.target.value) || 0 })}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 font-bold"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[10px] font-black text-gray-500 uppercase flex items-center justify-between">
-                    <span>Gasoil Engins (L)</span>
-                    <span className="text-[9px] text-gray-400 font-semibold">Seuil max ≤ 15000 L</span>
-                  </label>
-                  <input
-                    type="number"
-                    step="10"
-                    value={envFormData.consommationGasoil}
-                    onChange={(e) => setEnvFormData({ ...envFormData, consommationGasoil: parseFloat(e.target.value) || 0 })}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 font-bold"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[10px] font-black text-gray-500 uppercase flex items-center justify-between">
-                    <span>Poussières TSP (mg/m³)</span>
-                    <span className="text-[9px] text-gray-400 font-semibold">Seuil VLEP ≤ 5 mg/m³</span>
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={envFormData.poussieres}
-                    onChange={(e) => {
-                      const val = parseFloat(e.target.value) || 0;
-                      setEnvFormData({
-                        ...envFormData,
-                        poussieres: val
-                      });
-                    }}
-                    className={`w-full bg-gray-50 border rounded-xl p-2.5 font-bold ${envFormData.poussieres > 5 ? 'border-red-400 text-red-600' : 'border-gray-200'}`}
-                  />
-                  {envFormData.poussieres > 5 && (
-                    <p className="text-[8px] font-bold text-red-600">⚠️ Dépassement seuil réglementaire VLEP (5 mg/m³)</p>
-                  )}
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[10px] font-black text-gray-500 uppercase flex items-center justify-between">
-                    <span>Déchets Triés (%)</span>
-                    <span className="text-[9px] text-gray-400 font-semibold">Seuil min ≥ 70%</span>
-                  </label>
-                  <input
-                    type="number"
-                    step="1"
-                    max="100"
-                    min="0"
-                    value={envFormData.dechetsProduits}
-                    onChange={(e) => setEnvFormData({ ...envFormData, dechetsProduits: parseFloat(e.target.value) || 0 })}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 font-bold"
-                  />
-                </div>
-              </div>
+              {(() => {
+                const siteSeuils = db.getSeuilsEnv().filter(s => s.actif && s.valide && (s.site === 'TOUS' || s.site === envFormData.site));
+                const seuilEau = siteSeuils.find(s => s.parametre === 'consommationEau');
+                const seuilGasoil = siteSeuils.find(s => s.parametre === 'consommationGasoil');
+                const seuilPoussieres = siteSeuils.find(s => s.parametre === 'poussieres');
+                const seuilDechets = siteSeuils.find(s => s.parametre === 'dechetsProduits');
+
+                return (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-black text-gray-500 uppercase flex items-center justify-between">
+                        <span>Eau (m³)</span>
+                        <span className="text-[9px] text-gray-400 font-semibold">
+                          {seuilEau ? `Seuil ≤ ${seuilEau.seuilMax} ${seuilEau.unite}` : 'Aucun seuil validé'}
+                        </span>
+                      </label>
+                      <input
+                        type="number"
+                        step="1"
+                        value={envFormData.consommationEau}
+                        onChange={(e) => setEnvFormData({ ...envFormData, consommationEau: parseFloat(e.target.value) || 0 })}
+                        className="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 font-bold"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-black text-gray-500 uppercase flex items-center justify-between">
+                        <span>Gasoil Engins (L)</span>
+                        <span className="text-[9px] text-gray-400 font-semibold">
+                          {seuilGasoil ? `Seuil ≤ ${seuilGasoil.seuilMax} ${seuilGasoil.unite}` : 'Aucun seuil validé'}
+                        </span>
+                      </label>
+                      <input
+                        type="number"
+                        step="10"
+                        value={envFormData.consommationGasoil}
+                        onChange={(e) => setEnvFormData({ ...envFormData, consommationGasoil: parseFloat(e.target.value) || 0 })}
+                        className="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 font-bold"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-black text-gray-500 uppercase flex items-center justify-between">
+                        <span>Poussières TSP (mg/m³)</span>
+                        <span className="text-[9px] text-gray-400 font-semibold">
+                          {seuilPoussieres ? `Seuil ≤ ${seuilPoussieres.seuilMax} ${seuilPoussieres.unite}` : 'Aucun seuil validé'}
+                        </span>
+                      </label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={envFormData.poussieres}
+                        onChange={(e) => {
+                          const val = parseFloat(e.target.value) || 0;
+                          setEnvFormData({
+                            ...envFormData,
+                            poussieres: val
+                          });
+                        }}
+                        className={`w-full bg-gray-50 border rounded-xl p-2.5 font-bold ${seuilPoussieres && envFormData.poussieres > seuilPoussieres.seuilMax ? 'border-red-400 text-red-600' : 'border-gray-200'}`}
+                      />
+                      {seuilPoussieres && envFormData.poussieres > seuilPoussieres.seuilMax && (
+                        <p className="text-[8px] font-bold text-red-600">⚠️ Dépassement seuil ({seuilPoussieres.seuilMax} {seuilPoussieres.unite})</p>
+                      )}
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-black text-gray-500 uppercase flex items-center justify-between">
+                        <span>Déchets Triés (%)</span>
+                        <span className="text-[9px] text-gray-400 font-semibold">
+                          {seuilDechets ? `Seuil ≥ ${seuilDechets.seuilMin ?? 0}%` : 'Aucun seuil validé'}
+                        </span>
+                      </label>
+                      <input
+                        type="number"
+                        step="1"
+                        max="100"
+                        min="0"
+                        value={envFormData.dechetsProduits}
+                        onChange={(e) => setEnvFormData({ ...envFormData, dechetsProduits: parseFloat(e.target.value) || 0 })}
+                        className="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 font-bold"
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Évaluation automatique de conformité selon les seuils configurés */}
               {(() => {
                 const evalResult = db.getEnvMonitoringEvaluation(envFormData);
+                const allSiteSeuils = db.getSeuilsEnv().filter(s => s.actif && (s.site === 'TOUS' || s.site === envFormData.site));
+                const nonValidesCount = allSiteSeuils.filter(s => !s.valide).length;
+
+                if (!evalResult.evaluable) {
+                  return (
+                    <div className="p-3 rounded-2xl border bg-amber-50 border-amber-200 text-amber-800 text-[11px] font-bold space-y-1">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="text-base">ℹ️</span>
+                          <span>Relevé sans seuil applicable, non évalué</span>
+                        </div>
+                        <span className="px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider bg-amber-200 text-amber-950 shrink-0 ml-2">
+                          NON ÉVALUÉ
+                        </span>
+                      </div>
+                      {nonValidesCount > 0 && (
+                        <p className="text-[10px] text-amber-700 font-semibold ml-6">
+                          {nonValidesCount} seuil(s) non validé(s) ignoré(s)
+                        </p>
+                      )}
+                    </div>
+                  );
+                }
+
                 return (
-                  <div className={`p-3 rounded-2xl border flex items-center justify-between text-[11px] font-bold ${
+                  <div className={`p-3 rounded-2xl border text-[11px] font-bold space-y-1 ${
                     evalResult.conforme ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'
                   }`}>
-                    <div className="flex items-center gap-2">
-                      <span className="text-base">{evalResult.conforme ? '✓' : '⚠️'}</span>
-                      <span>
-                        {evalResult.conforme 
-                          ? 'Paramètres mesurés conformes aux seuils environnementaux applicables' 
-                          : `Dépassement détecté : ${evalResult.depassements.join(' · ')}`}
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="text-base">{evalResult.conforme ? '✓' : '⚠️'}</span>
+                        <span>
+                          {evalResult.conforme 
+                            ? 'Paramètres mesurés conformes aux seuils environnementaux applicables' 
+                            : `Dépassement détecté : ${evalResult.depassements.join(' · ')}`}
+                        </span>
+                      </div>
+                      <span className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider shrink-0 ml-2 ${
+                        evalResult.conforme ? 'bg-emerald-200 text-emerald-950' : 'bg-rose-200 text-rose-950'
+                      }`}>
+                        {evalResult.conforme ? 'CONFORME' : 'NON CONFORME'}
                       </span>
                     </div>
-                    <span className={`px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider shrink-0 ml-2 ${
-                      evalResult.conforme ? 'bg-emerald-200 text-emerald-950' : 'bg-rose-200 text-rose-950'
-                    }`}>
-                      {evalResult.conforme ? 'CONFORME' : 'NON CONFORME'}
-                    </span>
+                    {nonValidesCount > 0 && (
+                      <p className="text-[10px] text-gray-500 font-medium ml-6">
+                        {nonValidesCount} seuil(s) non validé(s) ignoré(s)
+                      </p>
+                    )}
                   </div>
                 );
               })()}

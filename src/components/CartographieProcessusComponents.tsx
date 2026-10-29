@@ -163,7 +163,7 @@ export const PROCESS_DATA: ProcessItem[] = [
       { cible: "Culture & Formations (PR-07)", label: "Besoins de formation liés aux nouveaux équipements" }
     ],
     kpis: ["Taux d'évaluation HSE préalable des modifications", "Zéro incident généré par un changement non maîtrisé"],
-    documentsCles: ["Fiches d'analyse de changement (MOC)", "Plans de bascule opérationnelle", "Procédure de gestion du changement"]
+    documentsCles: ["Fiches d'analyse de changement (MOC)", "Plans de transition opérationnelle", "Procédure de gestion du changement"]
   },
   {
     id: "pr_fournisseurs",

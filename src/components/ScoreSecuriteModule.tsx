@@ -64,7 +64,7 @@ const THEMES = [
   "Signalisation et communication au fond (Radio/Codes)",
   "Lutte contre la poussière : Abattage et Arrosage",
   "Premiers secours en milieu souterrain",
-  "Gestion des effluents et huiles usagées",
+  "Gestion des huiles usagées et des déversements",
   "Vérification des engins avant poste (Prise en main)",
   "Consignes en cas de perte de visibilité (Fumée/Poussière)",
   "Sécurité du personnel en zone de tir",

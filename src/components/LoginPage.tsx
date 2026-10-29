@@ -80,7 +80,7 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
           style={{ textShadow: "0 2px 4px rgba(0, 0, 0, 0.9), 0 4px 12px rgba(0, 0, 0, 0.7)" }}
         >
           <div className="text-[22px] font-black uppercase tracking-tighter leading-none select-none text-white">
-            <span className="text-[#D4AF37] font-extrabold font-black">EXCELLENCE</span>
+            <span className="text-[#D4AF37] font-extrabold font-black">HYDROMINES</span>
           </div>
           <span className="text-[9px] uppercase tracking-[0.2em] font-mono text-white/90 font-bold mt-1">
             HEALTH, SAFETY, ENVIRONMENT
@@ -93,7 +93,7 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
           style={{ textShadow: "0 2px 8px rgba(0, 0, 0, 0.95), 0 4px 20px rgba(0, 0, 0, 0.8)" }}
         >
           <span className="text-[10px] font-bold text-slate-200 uppercase tracking-[0.25em] font-mono block mb-2">
-            EXCELLENCE &nbsp;|&nbsp; HEALTH, SAFETY, ENVIRONMENT
+            HYDROMINES &nbsp;|&nbsp; HEALTH, SAFETY, ENVIRONMENT
           </span>
           <div className="space-y-1 select-none">
             <h1 className="text-4xl lg:text-5xl font-black text-white uppercase tracking-tight leading-none">
@@ -142,12 +142,12 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
           }
         `}} />
 
-        {/* 1. Logo Excellence (net, sans aucune ombre ni halo) */}
-        <div className="w-[224px] h-[224px] select-none flex items-center justify-center relative">
-          {/* Image du logo Excellence */}
+        {/* 1. Logo HydroMines (taille équilibrée 96px) */}
+        <div className="w-24 h-24 select-none flex items-center justify-center relative mb-2">
+          {/* Image du logo HydroMines */}
           <img 
-            src={excellenceLogo} 
-            alt="Excellence Corporate Logo" 
+            src="/logo_transparent.png" 
+            alt="HydroMines Logo" 
             className="w-full h-full object-contain relative z-10"
           />
         </div>
@@ -159,7 +159,7 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
           </h2>
 
           <p className="text-[10px] text-slate-600 font-medium leading-normal max-w-[260px]">
-            Supervision des risques, audit de terrain, et conformité opérationnelle Excellence.
+            Supervision des risques, audit de terrain, et conformité opérationnelle HydroMines.
           </p>
         </div>
 
@@ -275,7 +275,7 @@ export function LoginPage({ deactivatedError, authError, setAuthError }: LoginPa
         {/* Copyright / Pied de page */}
         <div className="pt-2.5 border-t border-slate-200/40 w-full select-none text-center">
           <span className="text-[7.5px] tracking-wider text-slate-400 font-bold uppercase block">
-            © 2026 EXCELLENCE. TOUS DROITS RÉSERVÉS.
+            © 2026 HYDROMINES. TOUS DROITS RÉSERVÉS.
           </span>
           <span className="text-[6.5px] text-slate-300 uppercase font-mono tracking-wide block mt-0.5">
             Système de Supervision HSE &amp; Gestion de Sécurité

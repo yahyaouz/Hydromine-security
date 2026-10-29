@@ -21,7 +21,7 @@ import {
   MessageOfficiel, MessageReponse, CommunicationExterne, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, HseWeeklyReport,
   IsoObligation, ObligationFrequence, ObligationStatut, ObligationEcheance, DocumentIso, DocCategorie,
   DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog,
-  SeuilEnv, SeuilParametre, SeuilNature
+  SeuilEnv, SeuilParametre, SeuilNature, EquipementCritiqueEtalonnage
 } from "../types";
 import { db, SecurityThreat, BannedUser } from "../lib/db";
 import { sanitizeInput, detectThreat, validateImageFile, buildThreatReport } from "../lib/security";
@@ -66,7 +66,7 @@ const THEMES = [
   "Signalisation et communication au fond (Radio/Codes)",
   "Lutte contre la poussière : Abattage et Arrosage",
   "Premiers secours en milieu souterrain",
-  "Gestion des effluents et huiles usagées",
+  "Gestion des huiles usagées et des déversements",
   "Vérification des engins avant poste (Prise en main)",
   "Consignes en cas de perte de visibilité (Fumée/Poussière)",
   "Sécurité du personnel en zone de tir",
@@ -160,9 +160,9 @@ export function SettingsModule({
       await db.rawBanEmail(banEmail.trim().toLowerCase(), banReason.trim(), (user as any).email || user.name, true);
       setBanEmail("");
       setBanReason("");
-      alert(`L'utilisateur ${banEmail} a été banni avec succès.`);
+      showToast(`L'utilisateur ${banEmail} a été banni avec succès.`);
     } catch (e: any) {
-      alert(`Erreur lors du bannissement: ${e.message}`);
+      showToast(`Erreur lors du bannissement: ${e.message}`);
     }
   };
 
@@ -170,9 +170,9 @@ export function SettingsModule({
     if (!confirm(`Voulez-vous réhabiliter (débannir) ${email} ?`)) return;
     try {
       await db.rawUnbanEmail(email);
-      alert(`L'utilisateur ${email} a été réhabilité.`);
+      showToast(`L'utilisateur ${email} a été réhabilité.`);
     } catch (e: any) {
-      alert(`Erreur lors du débannissement: ${e.message}`);
+      showToast(`Erreur lors du débannissement: ${e.message}`);
     }
   };
 
@@ -200,6 +200,7 @@ export function SettingsModule({
   const [seuilsEnvList, setSeuilsEnvList] = useState<SeuilEnv[]>(() => db.getSeuilsEnv());
   const [showSeuilModal, setShowSeuilModal] = useState(false);
   const [editingSeuilId, setEditingSeuilId] = useState<string | null>(null);
+  const [seuilFormError, setSeuilFormError] = useState<string | null>(null);
   const [seuilFormData, setSeuilFormData] = useState<{
     site: Site | 'TOUS';
     parametre: SeuilParametre;
@@ -210,15 +211,19 @@ export function SettingsModule({
     nature: SeuilNature;
     referenceLegale: string;
     actif: boolean;
+    valide: boolean;
+    dateValidation?: string;
   }>({
     site: 'TOUS',
     parametre: 'poussieres',
-    nomParametre: 'Poussières totales TSP en suspension (galeries)',
+    nomParametre: '',
     seuilMax: 5.0,
     unite: 'mg/m³',
     nature: 'INTERNE',
-    referenceLegale: 'Valeur de référence interne, à confirmer avec le donneur d\'ordre',
-    actif: true
+    referenceLegale: '',
+    actif: true,
+    valide: false,
+    dateValidation: undefined
   });
 
   const refreshSeuils = () => {
@@ -227,10 +232,17 @@ export function SettingsModule({
 
   const handleSaveSeuilEnv = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSeuilFormError(null);
     if (!seuilFormData.nomParametre.trim()) {
-      alert("Le nom du paramètre est obligatoire.");
+      setSeuilFormError("Le nom du paramètre est obligatoire.");
       return;
     }
+    if (seuilFormData.valide && (!seuilFormData.referenceLegale || seuilFormData.referenceLegale.trim().length < 5)) {
+      setSeuilFormError("La référence (source) est obligatoire (minimum 5 caractères) pour un seuil validé avec le donneur d'ordre ou le chantier.");
+      return;
+    }
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const dateValidation = seuilFormData.valide ? (seuilFormData.dateValidation || todayStr) : undefined;
     try {
       if (editingSeuilId) {
         const updated: SeuilEnv = {
@@ -244,6 +256,8 @@ export function SettingsModule({
           nature: seuilFormData.nature,
           referenceLegale: seuilFormData.referenceLegale.trim() || undefined,
           actif: seuilFormData.actif,
+          valide: seuilFormData.valide,
+          dateValidation,
           synced: false
         };
         await db.updateSeuilEnv(updated);
@@ -259,6 +273,8 @@ export function SettingsModule({
           nature: seuilFormData.nature,
           referenceLegale: seuilFormData.referenceLegale.trim() || undefined,
           actif: seuilFormData.actif,
+          valide: seuilFormData.valide,
+          dateValidation,
           createdAt: new Date().toISOString(),
           synced: false
         };
@@ -267,8 +283,71 @@ export function SettingsModule({
       refreshSeuils();
       setShowSeuilModal(false);
       setEditingSeuilId(null);
+      setSeuilFormError(null);
     } catch (err: any) {
-      alert("Erreur lors de l'enregistrement du seuil : " + err.message);
+      setSeuilFormError("Erreur lors de l'enregistrement du seuil : " + err.message);
+    }
+  };
+
+  // Équipements Critiques & Étalonnage (ISO 9001 §7.1.5, ISO 45001 §9.1.1, ISO 14001 §9.1)
+  const [equipementsList, setEquipementsList] = useState<EquipementCritiqueEtalonnage[]>(() => db.getEquipementsEtalonnage());
+  const [showEquipementModal, setShowEquipementModal] = useState(false);
+  const [editingEquipementId, setEditingEquipementId] = useState<string | null>(null);
+  const [equipementFormError, setEquipementFormError] = useState<string | null>(null);
+  const [equipementFormData, setEquipementFormData] = useState<{
+    nom: string;
+    type: EquipementCritiqueEtalonnage['type'];
+    site: Site | 'TOUS';
+    dateDernierEtalonnage: string;
+    dateProchainEtalonnage: string;
+    certificatUrl: string;
+    conforme: boolean;
+    usageEnvironnemental: boolean;
+  }>({
+    nom: '',
+    type: 'DETECTEUR_4GAZ',
+    site: 'TOUS',
+    dateDernierEtalonnage: new Date().toISOString().slice(0, 10),
+    dateProchainEtalonnage: '',
+    certificatUrl: '',
+    conforme: true,
+    usageEnvironnemental: false
+  });
+
+  const refreshEquipements = () => {
+    setEquipementsList(db.getEquipementsEtalonnage());
+  };
+
+  const handleSaveEquipement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setEquipementFormError(null);
+    if (!equipementFormData.nom.trim()) {
+      setEquipementFormError("Le nom de l'équipement est obligatoire.");
+      return;
+    }
+    if (!equipementFormData.dateProchainEtalonnage) {
+      setEquipementFormError("La date du prochain étalonnage est obligatoire.");
+      return;
+    }
+    try {
+      const item: EquipementCritiqueEtalonnage = {
+        id: editingEquipementId || crypto.randomUUID(),
+        nom: equipementFormData.nom.trim(),
+        type: equipementFormData.type,
+        site: equipementFormData.site,
+        dateDernierEtalonnage: equipementFormData.dateDernierEtalonnage,
+        dateProchainEtalonnage: equipementFormData.dateProchainEtalonnage,
+        certificatUrl: equipementFormData.certificatUrl.trim() || undefined,
+        conforme: equipementFormData.conforme,
+        usageEnvironnemental: equipementFormData.usageEnvironnemental
+      };
+      await db.saveEquipementEtalonnage(item);
+      refreshEquipements();
+      setShowEquipementModal(false);
+      setEditingEquipementId(null);
+      setEquipementFormError(null);
+    } catch (err: any) {
+      setEquipementFormError("Erreur lors de l'enregistrement de l'équipement : " + err.message);
     }
   };
 
@@ -292,14 +371,14 @@ export function SettingsModule({
       await db.updateSeuilEnv({ ...s, actif: !s.actif });
       refreshSeuils();
     } catch (err: any) {
-      alert("Erreur mise à jour : " + err.message);
+      showToast("Erreur mise à jour : " + err.message);
     }
   };
 
   const handleSaveCommExterne = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!commObjet.trim() || !commResume.trim()) {
-      alert("L'objet et le résumé sont obligatoires.");
+      showToast("L'objet et le résumé sont obligatoires.");
       return;
     }
     setIsSavingComm(true);
@@ -321,9 +400,9 @@ export function SettingsModule({
       setCommObjet('');
       setCommResume('');
       setCommDecisionConsignee(true);
-      alert("Communication externe consignée avec succès (ISO 14001 §7.4) !");
+      showToast("Communication externe consignée avec succès (ISO 14001 §7.4) !");
     } catch (err: any) {
-      alert("Erreur lors de l'enregistrement: " + err.message);
+      showToast("Erreur lors de l'enregistrement: " + err.message);
     } finally {
       setIsSavingComm(false);
     }
@@ -350,7 +429,7 @@ export function SettingsModule({
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!msgTitre.trim() || !msgContenu.trim()) {
-      alert("Veuillez remplir le titre et le contenu du message.");
+      showToast("Veuillez remplir le titre et le contenu du message.");
       return;
     }
 
@@ -378,7 +457,7 @@ export function SettingsModule({
         severity: "CRITICAL",
         deviceInfo: navigator.userAgent
       });
-      alert(`🚨 ACTIVITÉ SUSPECTE BLOQUÉE\n\nTentative de ${threatType} détectée sur le champ "${threatField}". L'incident a été tracé et signalé à l'administrateur.`);
+      showToast(`🚨 ACTIVITÉ SUSPECTE BLOQUÉE : Tentative de ${threatType} détectée sur le champ "${threatField}".`);
       return;
     }
     
@@ -418,7 +497,7 @@ export function SettingsModule({
       }, 3000);
     } catch (error) {
       console.error("Error sending official message:", error);
-      alert("Erreur lors de la publication du message.");
+      showToast("Erreur lors de la publication du message.");
     } finally {
       setIsSendingMsg(false);
     }
@@ -447,7 +526,7 @@ export function SettingsModule({
       db.logAuditEvent(`MODIFICATION_COMPTE_${field.toUpperCase()}`, `${uid}: ${value}`);
       if (onSuccess) onSuccess("Compte mis à jour !");
     } else {
-      alert("Erreur lors de la mise à jour");
+      showToast("Erreur lors de la mise à jour");
     }
   };
 
@@ -458,7 +537,7 @@ export function SettingsModule({
       db.logAuditEvent("APPROBATION_COMPTE", `${name} (${uid}) activé pour site ${site}`);
     } catch (e: any) {
       console.error("Error approving user:", e);
-      alert("Erreur lors de l'approbation du compte");
+      showToast("Erreur lors de l'approbation du compte");
     }
   };
 
@@ -470,7 +549,7 @@ export function SettingsModule({
         db.logAuditEvent("REFUS_COMPTE", `Compte de ${name} (${uid}) a été supprimé.`);
       } catch (e: any) {
         console.error("Error rejecting user:", e);
-        alert("Erreur lors du refus du compte");
+        showToast("Erreur lors du refus du compte");
       }
     }
   };
@@ -545,7 +624,7 @@ export function SettingsModule({
         .map((s) => s.toUpperCase())
         .includes(trimmed.toUpperCase())
     ) {
-      alert("Ce secteur existe déjà !");
+      showToast("Ce secteur existe déjà !");
       return;
     }
     const updated: SiteConfig = {
@@ -666,7 +745,7 @@ export function SettingsModule({
       }
     });
     refresh();
-    alert("Heures enregistrées pour la période " + monthToLock);
+    showToast("Heures enregistrées pour la période " + monthToLock);
   };
 
   const handleLock = () => {
@@ -1840,6 +1919,7 @@ export function SettingsModule({
                 type="button"
                 onClick={() => {
                   setEditingSeuilId(null);
+                  setSeuilFormError(null);
                   setSeuilFormData({
                     site: configSite,
                     parametre: 'poussieres',
@@ -1848,7 +1928,9 @@ export function SettingsModule({
                     unite: 'mg/m³',
                     nature: 'INTERNE',
                     referenceLegale: '',
-                    actif: true
+                    actif: true,
+                    valide: false,
+                    dateValidation: undefined
                   });
                   setShowSeuilModal(true);
                 }}
@@ -1867,100 +1949,119 @@ export function SettingsModule({
                     <th className="py-2.5 font-black uppercase tracking-wider">Désignation</th>
                     <th className="py-2.5 font-black uppercase tracking-wider text-center">Valeur Seuil</th>
                     <th className="py-2.5 font-black uppercase tracking-wider text-center">Nature</th>
-                    <th className="py-2.5 font-black uppercase tracking-wider">Référence Légale</th>
+                    <th className="py-2.5 font-black uppercase tracking-wider">Référence (Source)</th>
+                    <th className="py-2.5 font-black uppercase tracking-wider text-center">Validation</th>
                     <th className="py-2.5 font-black uppercase tracking-wider text-center">Statut</th>
                     <th className="py-2.5 font-black uppercase tracking-wider text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50">
-                  {seuilsEnvList
-                    .filter((s) => s.site === 'TOUS' || s.site === configSite)
-                    .map((s) => (
-                      <tr key={s.id} className="hover:bg-slate-50/50 transition font-medium">
-                        <td className="py-3 font-black text-slate-800">
-                          <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase ${
-                            s.site === 'TOUS' ? 'bg-slate-100 text-slate-700' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          }`}>
-                            {s.site}
-                          </span>
-                        </td>
-                        <td className="py-3">
-                          <span className="font-bold text-slate-900 uppercase text-[10px]">
-                            {s.parametre === 'poussieres' ? '💨 Poussières TSP' :
-                             s.parametre === 'consommationEau' ? '💧 Eau' :
-                             s.parametre === 'consommationGasoil' ? '⛽ Gasoil' :
-                             s.parametre === 'dechetsProduits' ? '♻️ Déchets' : s.parametre}
-                          </span>
-                        </td>
-                        <td className="py-3 text-slate-600 font-semibold max-w-xs text-[11px]">
-                          {s.nomParametre}
-                        </td>
-                        <td className="py-3 text-center font-black text-slate-900">
-                          {s.seuilMin !== undefined ? (
-                            <span className="text-emerald-700">≥ {s.seuilMin} {s.unite}</span>
-                          ) : (
-                            <span className="text-rose-700">≤ {s.seuilMax} {s.unite}</span>
-                          )}
-                        </td>
-                        <td className="py-3 text-center">
-                          <span className={`px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-wider ${
-                            s.nature === 'REGLEMENTAIRE' ? 'bg-purple-50 text-purple-700 border border-purple-200' :
-                            s.nature === 'CLIENT' ? 'bg-blue-50 text-blue-700 border border-blue-200' :
-                            'bg-slate-100 text-slate-700'
-                          }`}>
-                            {s.nature}
-                          </span>
-                        </td>
-                        <td className="py-3 text-[10px] text-slate-500 italic max-w-xs truncate">
-                          {s.referenceLegale || '—'}
-                        </td>
-                        <td className="py-3 text-center">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleSeuilActif(s)}
-                            className={`px-2 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-wider cursor-pointer transition ${
-                              s.actif ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-400'
-                            }`}
-                          >
-                            {s.actif ? 'ACTIF' : 'INACTIF'}
-                          </button>
-                        </td>
-                        <td className="py-3 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
+                  {seuilsEnvList.filter((s) => s.site === 'TOUS' || s.site === configSite).length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="py-8 px-4 text-center text-xs text-slate-500 font-medium bg-slate-50/50 rounded-2xl">
+                        Aucun seuil défini. Chaque chantier saisit les seuils validés avec le donneur d&apos;ordre ; sans seuil validé, les relevés restent enregistrés mais ne sont pas évalués.
+                      </td>
+                    </tr>
+                  ) : (
+                    seuilsEnvList
+                      .filter((s) => s.site === 'TOUS' || s.site === configSite)
+                      .map((s) => (
+                        <tr key={s.id} className="hover:bg-slate-50/50 transition font-medium">
+                          <td className="py-3 font-black text-slate-800">
+                            <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase ${
+                              s.site === 'TOUS' ? 'bg-slate-100 text-slate-700' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            }`}>
+                              {s.site}
+                            </span>
+                          </td>
+                          <td className="py-3">
+                            <span className="font-bold text-slate-900 uppercase text-[10px]">
+                              {s.parametre === 'poussieres' ? '💨 Poussières TSP' :
+                               s.parametre === 'consommationEau' ? '💧 Eau' :
+                               s.parametre === 'consommationGasoil' ? '⛽ Gasoil' :
+                               s.parametre === 'dechetsProduits' ? '♻️ Déchets' : s.parametre}
+                            </span>
+                          </td>
+                          <td className="py-3 text-slate-600 font-semibold max-w-xs text-[11px]">
+                            {s.nomParametre}
+                          </td>
+                          <td className="py-3 text-center font-black text-slate-900">
+                            {s.seuilMin !== undefined ? (
+                              <span className="text-emerald-700">≥ {s.seuilMin} {s.unite}</span>
+                            ) : (
+                              <span className="text-rose-700">≤ {s.seuilMax} {s.unite}</span>
+                            )}
+                          </td>
+                          <td className="py-3 text-center">
+                            <span className={`px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-wider ${
+                              s.nature === 'REGLEMENTAIRE' ? 'bg-purple-50 text-purple-700 border border-purple-200' :
+                              s.nature === 'CLIENT' ? 'bg-blue-50 text-blue-700 border border-blue-200' :
+                              'bg-slate-100 text-slate-700'
+                            }`}>
+                              {s.nature}
+                            </span>
+                          </td>
+                          <td className="py-3 text-[10px] text-slate-500 italic max-w-xs truncate">
+                            {s.referenceLegale || '—'}
+                          </td>
+                          <td className="py-3 text-center">
+                            <span className={`px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider inline-flex items-center gap-1 ${
+                              s.valide ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-amber-100 text-amber-800 border border-amber-300'
+                            }`}>
+                              {s.valide ? '✓ Validé' : 'À valider'}
+                            </span>
+                          </td>
+                          <td className="py-3 text-center">
                             <button
                               type="button"
-                              onClick={() => {
-                                setEditingSeuilId(s.id);
-                                setSeuilFormData({
-                                  site: s.site,
-                                  parametre: s.parametre,
-                                  nomParametre: s.nomParametre,
-                                  seuilMax: s.seuilMax,
-                                  seuilMin: s.seuilMin,
-                                  unite: s.unite,
-                                  nature: s.nature,
-                                  referenceLegale: s.referenceLegale || '',
-                                  actif: s.actif
-                                });
-                                setShowSeuilModal(true);
-                              }}
-                              className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition cursor-pointer"
-                              title="Modifier"
+                              onClick={() => handleToggleSeuilActif(s)}
+                              className={`px-2 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-wider cursor-pointer transition ${
+                                s.actif ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-400'
+                              }`}
                             >
-                              <Edit2 className="w-3.5 h-3.5" />
+                              {s.actif ? 'ACTIF' : 'INACTIF'}
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteSeuilEnv(s.id)}
-                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
-                              title="Supprimer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+                          </td>
+                          <td className="py-3 text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingSeuilId(s.id);
+                                  setSeuilFormError(null);
+                                  setSeuilFormData({
+                                    site: s.site,
+                                    parametre: s.parametre,
+                                    nomParametre: s.nomParametre,
+                                    seuilMax: s.seuilMax,
+                                    seuilMin: s.seuilMin,
+                                    unite: s.unite,
+                                    nature: s.nature,
+                                    referenceLegale: s.referenceLegale || '',
+                                    actif: s.actif,
+                                    valide: s.valide ?? false,
+                                    dateValidation: s.dateValidation
+                                  });
+                                  setShowSeuilModal(true);
+                                }}
+                                className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition cursor-pointer"
+                                title="Modifier"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteSeuilEnv(s.id)}
+                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                                title="Supprimer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -1982,6 +2083,7 @@ export function SettingsModule({
                     onClick={() => {
                       setShowSeuilModal(false);
                       setEditingSeuilId(null);
+                      setSeuilFormError(null);
                     }}
                     className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"
                   >
@@ -1989,7 +2091,33 @@ export function SettingsModule({
                   </button>
                 </div>
 
+                {seuilFormError && (
+                  <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs font-bold text-rose-700">
+                    {seuilFormError}
+                  </div>
+                )}
+
                 <form onSubmit={handleSaveSeuilEnv} className="space-y-4">
+                  {/* Case validation avec le donneur d'ordre */}
+                  <div className="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-1.5">
+                    <label className="flex items-center gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={seuilFormData.valide}
+                        onChange={(e) => setSeuilFormData({ ...seuilFormData, valide: e.target.checked })}
+                        className="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500 cursor-pointer"
+                      />
+                      <span className="text-xs font-black text-emerald-950 uppercase tracking-tight">
+                        Valeur validée avec le donneur d'ordre / le chantier
+                      </span>
+                    </label>
+                    <p className="text-[11px] text-emerald-800 pl-6.5 font-medium leading-relaxed">
+                      {seuilFormData.valide
+                        ? `Seuil officiellement validé avec le chantier${seuilFormData.dateValidation ? ` le ${seuilFormData.dateValidation}` : ''}. Pris en compte pour l'évaluation de conformité (ISO 14001 Clauses 9.1 & 9.1.2).`
+                        : "Sans validation formelle, ce seuil reste enregistré mais sera ignoré lors des évaluations de conformité environnementale."}
+                    </p>
+                  </div>
+
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
                       <label className="text-[10px] font-black text-slate-500 uppercase">Site d'application</label>
@@ -2115,13 +2243,20 @@ export function SettingsModule({
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-[10px] font-black text-slate-500 uppercase">Référence Légale / Norme</label>
+                      <label className="text-[10px] font-black text-slate-500 uppercase flex items-center justify-between">
+                        <span>Référence (source) {seuilFormData.valide && <span className="text-rose-600 font-bold">*</span>}</span>
+                      </label>
                       <input
                         type="text"
+                        required={seuilFormData.valide}
                         value={seuilFormData.referenceLegale}
                         onChange={(e) => setSeuilFormData({ ...seuilFormData, referenceLegale: e.target.value })}
-                        placeholder="Ex: texte réglementaire cité ou procédure interne"
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold"
+                        placeholder={seuilFormData.valide ? "Ex: Protocole donneur d'ordre art. 4 (min. 5 car.)" : "Ex: texte ou procédure"}
+                        className={`w-full bg-slate-50 border rounded-xl p-2.5 text-xs font-bold ${
+                          seuilFormData.valide && seuilFormData.referenceLegale.trim().length < 5
+                            ? 'border-rose-400 focus:border-rose-500'
+                            : 'border-slate-200'
+                        }`}
                       />
                     </div>
                   </div>
@@ -2132,6 +2267,7 @@ export function SettingsModule({
                       onClick={() => {
                         setShowSeuilModal(false);
                         setEditingSeuilId(null);
+                        setSeuilFormError(null);
                       }}
                       className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl text-xs font-bold"
                     >
@@ -2142,6 +2278,296 @@ export function SettingsModule({
                       className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-md transition-all cursor-pointer"
                     >
                       {editingSeuilId ? 'Mettre à jour' : 'Créer le Seuil'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* Bloc Équipements Critiques & Étalonnage (ISO 9001:2026 §7.1.5, ISO 45001 §9.1.1, ISO 14001 §9.1) */}
+          <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-50 pb-5">
+              <div className="space-y-1">
+                <h3 className="text-[10px] font-black text-amber-600 uppercase tracking-widest flex items-center gap-2">
+                  <Cpu className="w-3.5 h-3.5 text-amber-600" /> Équipements Critiques & Étalonnage (ISO 9001 §7.1.5 • ISO 45001 §9.1.1 • ISO 14001 §9.1)
+                </h3>
+                <p className="text-xs font-black text-slate-800 uppercase tracking-tight">
+                  Métrologie, détecteurs 4-gaz, sonomètres, anémomètres et poussièromètres de surveillance
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingEquipementId(null);
+                  setEquipementFormError(null);
+                  setEquipementFormData({
+                    nom: '',
+                    type: 'POUSSIEROMETRE',
+                    site: configSite,
+                    dateDernierEtalonnage: new Date().toISOString().slice(0, 10),
+                    dateProchainEtalonnage: '',
+                    certificatUrl: '',
+                    conforme: true,
+                    usageEnvironnemental: true
+                  });
+                  setShowEquipementModal(true);
+                }}
+                className="px-4 py-2 bg-amber-600 text-white text-[9px] font-black uppercase tracking-wider rounded-xl flex items-center gap-1.5 hover:bg-amber-700 active:scale-95 transition cursor-pointer shadow-sm w-fit"
+              >
+                <Plus className="w-3.5 h-3.5" /> Nouvel Équipement
+              </button>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-100 text-slate-400 text-[9px]">
+                    <th className="py-2.5 font-black uppercase tracking-wider">Site</th>
+                    <th className="py-2.5 font-black uppercase tracking-wider">Équipement</th>
+                    <th className="py-2.5 font-black uppercase tracking-wider text-center">Type</th>
+                    <th className="py-2.5 font-black uppercase tracking-wider text-center">Usage ENV</th>
+                    <th className="py-2.5 font-black uppercase tracking-wider text-center">Dernier Étalonnage</th>
+                    <th className="py-2.5 font-black uppercase tracking-wider text-center">Prochaine Échéance</th>
+                    <th className="py-2.5 font-black uppercase tracking-wider text-center">Conformité</th>
+                    <th className="py-2.5 font-black uppercase tracking-wider text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50">
+                  {equipementsList.filter((e) => e.site === 'TOUS' || e.site === configSite).length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-8 px-4 text-center text-xs text-slate-500 font-medium bg-slate-50/50 rounded-2xl">
+                        Aucun équipement d&apos;étalonnage enregistré pour ce périmètre.
+                      </td>
+                    </tr>
+                  ) : (
+                    equipementsList
+                      .filter((e) => e.site === 'TOUS' || e.site === configSite)
+                      .map((e) => (
+                        <tr key={e.id} className="hover:bg-slate-50/50 transition font-medium">
+                          <td className="py-3 font-black text-slate-800">
+                            <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase ${
+                              e.site === 'TOUS' ? 'bg-slate-100 text-slate-700' : 'bg-amber-50 text-amber-700 border border-amber-200'
+                            }`}>
+                              {e.site}
+                            </span>
+                          </td>
+                          <td className="py-3 font-bold text-slate-900">
+                            {e.nom}
+                          </td>
+                          <td className="py-3 text-center">
+                            <span className="px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-wider bg-slate-100 text-slate-700">
+                              {e.type === 'DETECTEUR_4GAZ' ? '4-Gaz' :
+                               e.type === 'ANEMOMETRE' ? 'Anémomètre' :
+                               e.type === 'SONOMÈTRE' ? 'Sonomètre' :
+                               e.type === 'POUSSIEROMETRE' ? 'Poussièromètre' : 'Instrument critique minier'}
+                            </span>
+                          </td>
+                          <td className="py-3 text-center">
+                            {e.usageEnvironnemental ? (
+                              <span className="px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300">
+                                🌿 Usage ENV
+                              </span>
+                            ) : (
+                              <span className="text-slate-400 text-[10px]">—</span>
+                            )}
+                          </td>
+                          <td className="py-3 text-center text-slate-600 font-semibold text-[11px]">
+                            {e.dateDernierEtalonnage || '—'}
+                          </td>
+                          <td className="py-3 text-center font-bold text-[11px]">
+                            <span className={e.dateProchainEtalonnage && e.dateProchainEtalonnage < new Date().toISOString().slice(0, 10) ? 'text-rose-600 font-black' : 'text-slate-900'}>
+                              {e.dateProchainEtalonnage || '—'}
+                            </span>
+                          </td>
+                          <td className="py-3 text-center">
+                            <span className={`px-2 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-wider ${
+                              e.conforme ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                            }`}>
+                              {e.conforme ? 'CONFORME' : 'NON CONFORME'}
+                            </span>
+                          </td>
+                          <td className="py-3 text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingEquipementId(e.id);
+                                  setEquipementFormError(null);
+                                  setEquipementFormData({
+                                    nom: e.nom,
+                                    type: e.type,
+                                    site: e.site,
+                                    dateDernierEtalonnage: e.dateDernierEtalonnage,
+                                    dateProchainEtalonnage: e.dateProchainEtalonnage,
+                                    certificatUrl: e.certificatUrl || '',
+                                    conforme: e.conforme,
+                                    usageEnvironnemental: e.usageEnvironnemental ?? false
+                                  });
+                                  setShowEquipementModal(true);
+                                }}
+                                className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition cursor-pointer"
+                                title="Modifier"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Modal Ajout/Édition Équipement */}
+          {showEquipementModal && (
+            <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+              <div className="bg-white rounded-[2.5rem] p-6 max-w-lg w-full space-y-5 border border-slate-100 shadow-2xl animate-fade-in">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div className="flex items-center gap-2">
+                    <Cpu className="w-4 h-4 text-amber-600" />
+                    <h3 className="text-xs font-black uppercase text-slate-900 tracking-wider">
+                      {editingEquipementId ? "Modifier l'Équipement d'Étalonnage" : "Nouvel Équipement d'Étalonnage"}
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowEquipementModal(false);
+                      setEditingEquipementId(null);
+                      setEquipementFormError(null);
+                    }}
+                    className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {equipementFormError && (
+                  <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs font-bold text-rose-700">
+                    {equipementFormError}
+                  </div>
+                )}
+
+                <form onSubmit={handleSaveEquipement} className="space-y-4">
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-black text-slate-500 uppercase">Désignation de l'équipement</label>
+                    <input
+                      type="text"
+                      required
+                      value={equipementFormData.nom}
+                      onChange={(e) => setEquipementFormData({ ...equipementFormData, nom: e.target.value })}
+                      placeholder="Ex: Poussièromètre optique Casella Microdust Pro"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-black text-slate-500 uppercase">Type d'équipement</label>
+                      <select
+                        value={equipementFormData.type}
+                        onChange={(e) => setEquipementFormData({ ...equipementFormData, type: e.target.value as any })}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold"
+                      >
+                        <option value="DETECTEUR_4GAZ">Détecteur 4-Gaz Portatif (CO/NO2/O2/H2S)</option>
+                        <option value="ANEMOMETRE">Anémomètre d'Aérage Minier</option>
+                        <option value="SONOMÈTRE">Sonomètre Intégrateur</option>
+                        <option value="POUSSIEROMETRE">Poussièromètre (Mesure poussières TSP)</option>
+                        <option value="AUTRE">Autre Instrument de Mesure</option>
+                      </select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-black text-slate-500 uppercase">Site d'affectation</label>
+                      <select
+                        value={equipementFormData.site}
+                        onChange={(e) => setEquipementFormData({ ...equipementFormData, site: e.target.value as any })}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold"
+                      >
+                        <option value="TOUS">TOUS LES SITES (Groupe)</option>
+                        {SITES.map((s) => (
+                          <option key={s} value={s}>{s}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Case Utilisé pour la surveillance environnementale */}
+                  <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-2xl">
+                    <label className="flex items-center gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={equipementFormData.usageEnvironnemental}
+                        onChange={(e) => setEquipementFormData({ ...equipementFormData, usageEnvironnemental: e.target.checked })}
+                        className="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500 cursor-pointer"
+                      />
+                      <span className="text-xs font-black text-emerald-950 uppercase tracking-tight">
+                        Utilisé pour la surveillance environnementale
+                      </span>
+                    </label>
+                    <p className="text-[11px] text-emerald-800 pl-6.5 font-medium mt-1">
+                      Cocher si cet appareil sert à la surveillance environnementale (ISO 14001:2026 Clause 9.1).
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-black text-slate-500 uppercase">Dernier Étalonnage</label>
+                      <input
+                        type="date"
+                        required
+                        value={equipementFormData.dateDernierEtalonnage}
+                        onChange={(e) => setEquipementFormData({ ...equipementFormData, dateDernierEtalonnage: e.target.value })}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-black text-slate-500 uppercase">Prochaine Échéance</label>
+                      <input
+                        type="date"
+                        required
+                        value={equipementFormData.dateProchainEtalonnage}
+                        onChange={(e) => setEquipementFormData({ ...equipementFormData, dateProchainEtalonnage: e.target.value })}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 p-2 bg-slate-50 rounded-xl">
+                    <input
+                      type="checkbox"
+                      id="eqConformeCheck"
+                      checked={equipementFormData.conforme}
+                      onChange={(e) => setEquipementFormData({ ...equipementFormData, conforme: e.target.checked })}
+                      className="w-4 h-4 text-amber-600 rounded cursor-pointer"
+                    />
+                    <label htmlFor="eqConformeCheck" className="text-xs font-bold text-slate-800 cursor-pointer">
+                      Certificat d'étalonnage conforme / dans les tolérances
+                    </label>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowEquipementModal(false);
+                        setEditingEquipementId(null);
+                        setEquipementFormError(null);
+                      }}
+                      className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl text-xs font-bold"
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-md transition-all cursor-pointer"
+                    >
+                      {editingEquipementId ? 'Mettre à jour' : "Enregistrer l'Équipement"}
                     </button>
                   </div>
                 </form>

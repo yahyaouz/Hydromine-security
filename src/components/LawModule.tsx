@@ -20,7 +20,8 @@ import {
   ChecklistItemConfig, AuditPointage, PointageExplanation, PlannedDay, DialogueEditLog, HierarchyCategory,
   MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, HseWeeklyReport,
   IsoObligation, ObligationFrequence, ObligationStatut, ObligationEcheance, DocumentIso, DocCategorie,
-  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog, LoiEvaluation
+  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog, LoiEvaluation,
+  ExigenceConformite, SourceExigence, SeuilEnv
 } from "../types";
 import { db, SecurityThreat, BannedUser } from "../lib/db";
 import { sanitizeInput, detectThreat, validateImageFile, buildThreatReport } from "../lib/security";
@@ -31,7 +32,8 @@ import { PDFDownloadLink } from "./PDFDownloadLink";
 import { ISO_DETAILS } from "../constants/isoData";
 import { ISO_CLAUSES_MAP, getIsoScoreStatus, getIsoScoreColor, getIsoScoreLabel } from "../constants/isoMapping";
 import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calculerDateRevision } from "../constants/documentsObligatoires";
-import { LAWS_DATA } from "../constants/laws";
+import { LAWS_DATA, PERIODE_REVUE_LEGALE_MOIS } from "../constants/laws";
+import { PERIODE_REVUE_EXIGENCES_MOIS, MIN_TEXTE_EXIGENCE, MIN_INTITULE_EXIGENCE, THEMES_EXIGENCES } from "../constants/exigences";
 import { VLEP_DATA } from "../constants/vlep";
 import { SAFETY_FLASHES, SAFETY_TOOLS, ENRICHED_THEMES } from "../constants/safetyCulture";
 import {
@@ -64,7 +66,7 @@ const THEMES = [
   "Signalisation et communication au fond (Radio/Codes)",
   "Lutte contre la poussière : Abattage et Arrosage",
   "Premiers secours en milieu souterrain",
-  "Gestion des effluents et huiles usagées",
+  "Gestion des huiles usagées et des déversements",
   "Vérification des engins avant poste (Prise en main)",
   "Consignes en cas de perte de visibilité (Fumée/Poussière)",
   "Sécurité du personnel en zone de tir",
@@ -76,8 +78,60 @@ export function LawModule() {
   const [filter, setFilter] = useState<LawCategory | "TOUS">("TOUS");
   const [search, setSearch] = useState("");
 
+  const currentUser = db.getCurrentUser();
+  const canCreateGlobal = currentUser?.site === 'TOUS' || currentUser?.role === 'ADMIN_HSE' || (currentUser as any)?.actualRole === 'SUPER_ADMIN';
+
+  const [lawTab, setLawTab] = useState<'LEGAL' | 'EXIGENCES'>('LEGAL');
   const [selectedSite, setSelectedSite] = useState<Site>("SMI");
   const [evaluations, setEvaluations] = useState<LoiEvaluation[]>(() => db.getLoiEvaluations());
+  const [exigences, setExigences] = useState<ExigenceConformite[]>(() => db.getExigencesConformite());
+  const [exigenceSearch, setExigenceSearch] = useState('');
+  const [exigenceThemeFilter, setExigenceThemeFilter] = useState<string>('TOUS');
+
+  // Formulaire d'ajout d'exigence
+  const [showAddExigence, setShowAddExigence] = useState(false);
+  const [newSource, setNewSource] = useState<SourceExigence>('DONNEUR_ORDRE');
+  const [newDocSource, setNewDocSource] = useState('');
+  const [newIntitule, setNewIntitule] = useState('');
+  const [newDescription, setNewDescription] = useState('');
+  const [newTheme, setNewTheme] = useState<string>(THEMES_EXIGENCES[0]);
+  const [newResponsable, setNewResponsable] = useState('');
+  const [newSeuilId, setNewSeuilId] = useState('');
+  const [newSite, setNewSite] = useState<Site | 'TOUS'>(selectedSite);
+  const [newFormError, setNewFormError] = useState<string | null>(null);
+  const [exigenceNotice, setExigenceNotice] = useState<string | null>(null);
+
+  // Formulaire d'édition par exigence
+  const [draftExigApplicables, setDraftExigApplicables] = useState<Record<string, 'OUI' | 'NON' | 'A_DETERMINER'>>({});
+  const [draftExigStatuts, setDraftExigStatuts] = useState<Record<string, 'CONFORME' | 'NON_CONFORME' | 'NON_EVALUE'>>({});
+  const [draftExigPreuves, setDraftExigPreuves] = useState<Record<string, string>>({});
+  const [exigValidationErrors, setExigValidationErrors] = useState<Record<string, string>>({});
+  const [savingExigId, setSavingExigId] = useState<string | null>(null);
+
+  // Déclaration aucune exigence
+  const [showDeclarationForm, setShowDeclarationForm] = useState(false);
+  const [declarationJustif, setDeclarationJustif] = useState('');
+  const [declarationError, setDeclarationError] = useState<string | null>(null);
+  const [savingDeclaration, setSavingDeclaration] = useState(false);
+
+  // Synchronisation des mises à jour globales
+  useEffect(() => {
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key?.includes('exigences_conformite') || e.key?.includes('lois_evaluations')) {
+        setEvaluations(db.getLoiEvaluations());
+        setExigences(db.getExigencesConformite());
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
+  // Synchroniser le site du nouveau formulaire avec selectedSite si non 'TOUS'
+  useEffect(() => {
+    if (!canCreateGlobal || newSite !== 'TOUS') {
+      setNewSite(selectedSite);
+    }
+  }, [selectedSite, canCreateGlobal]);
 
   // Formulaire d'édition par loi
   const [draftPreuves, setDraftPreuves] = useState<Record<string, string>>({});
@@ -207,6 +261,301 @@ export function LawModule() {
     setEvaluations(db.getLoiEvaluations());
   };
 
+  const isDateExpiree = (dateStr?: string, maxMois: number = 12): boolean => {
+    if (!dateStr) return false;
+    const limit = new Date();
+    limit.setMonth(limit.getMonth() - maxMois);
+    return dateStr < limit.toISOString().slice(0, 10);
+  };
+
+  const handleReconfirmerApplicabiliteLoi = async (lawId: string) => {
+    const ev = getEvaluationForLaw(lawId);
+    const todayStr = new Date().toISOString().slice(0, 10);
+    setSavingId(lawId);
+    await db.saveLoiEvaluation({
+      id: ev.id,
+      lawId,
+      site: selectedSite,
+      applicable: ev.applicable,
+      dateDetermination: todayStr,
+      statutConformite: ev.statutConformite,
+      dateEvaluation: ev.dateEvaluation,
+      preuve: ev.preuve || '',
+      planActionId: ev.planActionId
+    });
+    setEvaluations(db.getLoiEvaluations());
+    setSavingId(null);
+  };
+
+  const handleReevaluerConformiteLoi = async (lawId: string) => {
+    const ev = getEvaluationForLaw(lawId);
+    const preuve = (draftPreuves[lawId] !== undefined ? draftPreuves[lawId] : (ev.preuve || '')).trim();
+    if (preuve.length < 15) {
+      setValidationErrors(prev => ({
+        ...prev,
+        [lawId]: "Preuve obligatoire (min. 15 caractères) pour réévaluer la conformité."
+      }));
+      return;
+    }
+    const todayStr = new Date().toISOString().slice(0, 10);
+    setSavingId(lawId);
+    await db.saveLoiEvaluation({
+      id: ev.id,
+      lawId,
+      site: selectedSite,
+      applicable: ev.applicable,
+      dateDetermination: ev.dateDetermination || todayStr,
+      statutConformite: 'CONFORME',
+      dateEvaluation: todayStr,
+      preuve,
+      planActionId: ev.planActionId
+    });
+    setEvaluations(db.getLoiEvaluations());
+    setSavingId(null);
+  };
+
+  // Gestion des exigences du donneur d'ordre, du site et volontaires
+  const allSeuilsEnv = db.getSeuilsEnv();
+  const siteSeuils = allSeuilsEnv.filter(s => s.actif && (s.site === 'TOUS' || s.site === selectedSite));
+  const allPlanActions = db.getPlanActions();
+
+  const activeExigencesSite = exigences.filter(
+    e => e.kind === 'EXIGENCE' && e.actif !== false && (e.site === selectedSite || e.site === 'TOUS')
+  );
+
+  const activeDeclarations = exigences.filter(
+    e => e.kind === 'DECLARATION_AUCUNE' && e.actif !== false && (e.site === selectedSite || e.site === 'TOUS')
+  );
+  const activeDeclaration = activeDeclarations.sort((a, b) => (b.dateDeclaration || '').localeCompare(a.dateDeclaration || ''))[0];
+
+  const isDeclarationValide = Boolean(
+    activeDeclaration &&
+    activeDeclaration.dateDeclaration &&
+    (() => {
+      const d = new Date(activeDeclaration.dateDeclaration);
+      const now = new Date();
+      const diffMonths = (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth());
+      return diffMonths < PERIODE_REVUE_EXIGENCES_MOIS;
+    })() &&
+    Boolean(activeDeclaration.justification && activeDeclaration.justification.trim().length >= MIN_TEXTE_EXIGENCE)
+  );
+
+  const getDeclarationExpiration = (dateStr?: string) => {
+    if (!dateStr) return '';
+    const d = new Date(dateStr);
+    d.setFullYear(d.getFullYear() + 1);
+    return d.toISOString().slice(0, 10);
+  };
+
+  const getSourceBadge = (source?: SourceExigence) => {
+    switch (source) {
+      case 'DONNEUR_ORDRE':
+        return {
+          label: "Donneur d'ordre (Managem, client...)",
+          classes: "bg-blue-50 text-blue-700 border-blue-200"
+        };
+      case 'SITE':
+        return {
+          label: "Propre au site / chantier",
+          classes: "bg-emerald-50 text-emerald-700 border-emerald-200"
+        };
+      case 'AUTORITE_CLIENT':
+        return {
+          label: "Autre autorité ou client",
+          classes: "bg-purple-50 text-purple-700 border-purple-200"
+        };
+      case 'ENGAGEMENT_VOLONTAIRE':
+        return {
+          label: "Engagement volontaire Hydromines",
+          classes: "bg-amber-50 text-amber-800 border-amber-200"
+        };
+      default:
+        return {
+          label: "Exigence",
+          classes: "bg-slate-50 text-slate-700 border-slate-200"
+        };
+    }
+  };
+
+  const handleCreateCapaExigence = async (ex: ExigenceConformite) => {
+    const paId = `pa-exig-${selectedSite}-${ex.id}-${Date.now().toString().slice(-4)}`;
+    const newPA: PlanAction = {
+      id: paId,
+      description: `Mise en conformité exigence : ${ex.intitule || 'Exigence'} (${ex.site === 'TOUS' ? 'TOUS' : selectedSite})`,
+      responsable: ex.responsable || "Responsable HSE Site",
+      delai: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
+      statut: "A FAIRE",
+      originId: ex.id,
+      originType: "MANUEL",
+      site: ex.site === 'TOUS' ? selectedSite : ex.site,
+      createdAt: new Date().toISOString()
+    };
+
+    await db.addPlanAction(newPA);
+    const todayStr = new Date().toISOString().slice(0, 10);
+    await db.saveExigenceConformite({
+      ...ex,
+      applicable: ex.applicable === 'A_DETERMINER' ? 'OUI' : ex.applicable,
+      dateDetermination: ex.dateDetermination || todayStr,
+      statutConformite: 'NON_CONFORME',
+      dateEvaluation: ex.dateEvaluation || todayStr,
+      planActionId: paId
+    });
+
+    setExigences(db.getExigencesConformite());
+  };
+
+  const handleSaveExigenceEval = async (ex: ExigenceConformite) => {
+    const applicable = draftExigApplicables[ex.id] !== undefined ? draftExigApplicables[ex.id] : (ex.applicable || 'A_DETERMINER');
+    const statutConformite = draftExigStatuts[ex.id] !== undefined ? draftExigStatuts[ex.id] : (ex.statutConformite || 'NON_EVALUE');
+    const preuve = draftExigPreuves[ex.id] !== undefined ? draftExigPreuves[ex.id] : (ex.preuve || '');
+
+    if (statutConformite === 'CONFORME' && preuve.trim().length < MIN_TEXTE_EXIGENCE) {
+      setExigValidationErrors(prev => ({
+        ...prev,
+        [ex.id]: `Preuve obligatoire (min. ${MIN_TEXTE_EXIGENCE} caractères) pour valider la conformité.`
+      }));
+      return;
+    }
+
+    setSavingExigId(ex.id);
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const dateDetermination = (applicable === 'OUI' || applicable === 'NON') ? (ex.dateDetermination || todayStr) : undefined;
+    const dateEvaluation = (statutConformite === 'CONFORME' || statutConformite === 'NON_CONFORME') ? (ex.dateEvaluation || todayStr) : undefined;
+
+    await db.saveExigenceConformite({
+      ...ex,
+      applicable,
+      dateDetermination,
+      statutConformite,
+      dateEvaluation,
+      preuve: preuve.trim(),
+    });
+
+    setExigences(db.getExigencesConformite());
+    setSavingExigId(null);
+  };
+
+  const handleReconfirmerApplicabiliteExigence = async (ex: ExigenceConformite) => {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    setSavingExigId(ex.id);
+    await db.saveExigenceConformite({
+      ...ex,
+      dateDetermination: todayStr
+    });
+    setExigences(db.getExigencesConformite());
+    setSavingExigId(null);
+  };
+
+  const handleReevaluerConformiteExigence = async (ex: ExigenceConformite) => {
+    const preuve = (draftExigPreuves[ex.id] !== undefined ? draftExigPreuves[ex.id] : (ex.preuve || '')).trim();
+    if (preuve.length < MIN_TEXTE_EXIGENCE) {
+      setExigValidationErrors(prev => ({
+        ...prev,
+        [ex.id]: `Preuve obligatoire (min. ${MIN_TEXTE_EXIGENCE} caractères) pour réévaluer la conformité.`
+      }));
+      return;
+    }
+    const todayStr = new Date().toISOString().slice(0, 10);
+    setSavingExigId(ex.id);
+    await db.saveExigenceConformite({
+      ...ex,
+      statutConformite: 'CONFORME',
+      dateEvaluation: todayStr,
+      preuve
+    });
+    setExigences(db.getExigencesConformite());
+    setSavingExigId(null);
+  };
+
+  const handleRetirerExigence = async (id: string) => {
+    await db.retirerExigenceConformite(id);
+    setExigences(db.getExigencesConformite());
+  };
+
+  const handleAddExigenceSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setNewFormError(null);
+
+    if (newIntitule.trim().length < MIN_INTITULE_EXIGENCE) {
+      setNewFormError(`L'intitulé doit comporter au moins ${MIN_INTITULE_EXIGENCE} caractères.`);
+      return;
+    }
+    if (newDescription.trim().length < 5) {
+      setNewFormError("La description ou reformulation de l'exigence est requise (min. 5 caractères).");
+      return;
+    }
+
+    const hadActiveDecl = activeExigencesSite.length === 0 && Boolean(activeDeclaration && isDeclarationValide);
+
+    await db.saveExigenceConformite({
+      kind: 'EXIGENCE',
+      site: newSite,
+      actif: true,
+      source: newSource,
+      documentSource: newDocSource.trim() || undefined,
+      intitule: newIntitule.trim(),
+      description: newDescription.trim(),
+      theme: newTheme,
+      responsable: newResponsable.trim() || undefined,
+      seuilEnvId: newSeuilId ? newSeuilId : undefined,
+      applicable: 'A_DETERMINER',
+      statutConformite: 'NON_EVALUE'
+    });
+
+    setExigences(db.getExigencesConformite());
+
+    if (hadActiveDecl) {
+      setExigenceNotice("La déclaration d'absence d'exigence écrite pour ce chantier a été automatiquement clôturée par l'ajout de cette exigence.");
+    }
+
+    // Reset form
+    setNewIntitule('');
+    setNewDescription('');
+    setNewDocSource('');
+    setNewResponsable('');
+    setNewSeuilId('');
+    setShowAddExigence(false);
+  };
+
+  const handleSaveDeclaration = async () => {
+    if (declarationJustif.trim().length < MIN_TEXTE_EXIGENCE) {
+      setDeclarationError(`La justification doit comporter au moins ${MIN_TEXTE_EXIGENCE} caractères.`);
+      return;
+    }
+    setSavingDeclaration(true);
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const userName = currentUser?.name || 'Responsable HSE';
+
+    await db.saveExigenceConformite({
+      kind: 'DECLARATION_AUCUNE',
+      site: selectedSite,
+      actif: true,
+      dateDeclaration: todayStr,
+      declarePar: userName,
+      justification: declarationJustif.trim()
+    });
+
+    setExigences(db.getExigencesConformite());
+    setSavingDeclaration(false);
+    setShowDeclarationForm(false);
+    setDeclarationJustif('');
+    setDeclarationError(null);
+  };
+
+  const filteredExigences = activeExigencesSite.filter(e => {
+    const matchTheme = exigenceThemeFilter === 'TOUS' || e.theme === exigenceThemeFilter;
+    const query = exigenceSearch.toLowerCase().trim();
+    if (!query) return matchTheme;
+    const matchSearch =
+      (e.intitule || '').toLowerCase().includes(query) ||
+      (e.documentSource || '').toLowerCase().includes(query) ||
+      (e.description || '').toLowerCase().includes(query) ||
+      (e.responsable || '').toLowerCase().includes(query) ||
+      (e.theme || '').toLowerCase().includes(query);
+    return matchTheme && matchSearch;
+  });
+
   const togglePoint = (lawId: string, idx: number) => {
     const lawPoints = { ...(checkedPoints[lawId] || {}) };
     lawPoints[idx] = !lawPoints[idx];
@@ -253,6 +602,11 @@ export function LawModule() {
   const compliantCount = laws.filter((l) => complianceStates[l.id]).length;
   const complianceScore =
     totalCount > 0 ? (compliantCount / totalCount) * 100 : 0;
+
+  const evaluatedLawsCount = laws.filter(l => {
+    const ev = currentSiteEvaluations.find(e => e.lawId === l.id);
+    return ev && (ev.applicable === 'OUI' || ev.applicable === 'NON');
+  }).length;
 
   return (
     <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
@@ -332,9 +686,48 @@ export function LawModule() {
             </p>
           </div>
           <div className="text-[10px] font-mono text-amber-200/80 tracking-wider font-extrabold bg-slate-900/60 px-3 py-1 rounded-full border border-[#D4AF37]/40 backdrop-blur-sm">
-            EXCELLENCE HSE COMPLIANCE STANDARD v2.1
+            HYDROMINES HSE COMPLIANCE STANDARD v2.1
           </div>
         </div>
+      </div>
+
+      {/* 2. Onglets principaux : Textes légaux & Exigences donneur d'ordre / site (ISO 14001 §6.1.3) */}
+      <div className="flex flex-wrap items-center gap-3 bg-white p-3 rounded-[2rem] border border-slate-200/80 shadow-sm">
+        <button
+          type="button"
+          onClick={() => setLawTab('LEGAL')}
+          className={`flex items-center gap-3 px-6 py-3 rounded-2xl font-black text-xs uppercase tracking-wider transition-all cursor-pointer ${
+            lawTab === 'LEGAL'
+              ? 'bg-slate-900 text-white shadow-md shadow-slate-900/20'
+              : 'bg-slate-50 hover:bg-slate-100 text-slate-600'
+          }`}
+        >
+          <Scale className={`w-4 h-4 ${lawTab === 'LEGAL' ? 'text-amber-400' : 'text-slate-400'}`} />
+          <span>Textes légaux</span>
+          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+            lawTab === 'LEGAL' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
+          }`}>
+            {evaluatedLawsCount} / {laws.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setLawTab('EXIGENCES')}
+          className={`flex items-center gap-3 px-6 py-3 rounded-2xl font-black text-xs uppercase tracking-wider transition-all cursor-pointer ${
+            lawTab === 'EXIGENCES'
+              ? 'bg-slate-900 text-white shadow-md shadow-slate-900/20'
+              : 'bg-slate-50 hover:bg-slate-100 text-slate-600'
+          }`}
+        >
+          <Layers className={`w-4 h-4 ${lawTab === 'EXIGENCES' ? 'text-emerald-400' : 'text-slate-400'}`} />
+          <span>Exigences du donneur d'ordre et du site</span>
+          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+            lawTab === 'EXIGENCES' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
+          }`}>
+            {activeExigencesSite.length}
+          </span>
+        </button>
       </div>
 
       {/* Sélecteur de Site pour l'Audit Réglementaire (ISO 45001 §6.1.3 & §9.1.2) */}
@@ -365,7 +758,9 @@ export function LawModule() {
         </div>
       </div>
 
-      {lawOfMonth && (
+      {lawTab === 'LEGAL' && (
+        <>
+          {lawOfMonth && (
         <div className="bg-slate-900 p-10 rounded-[3rem] shadow-2xl relative overflow-hidden group">
           <div className="relative z-10 space-y-6">
             <div className="flex justify-between items-start">
@@ -593,9 +988,16 @@ export function LawModule() {
 
                       {/* Select 1 : Applicable ? */}
                       <div>
-                        <label className="block text-[9px] font-black uppercase text-slate-500 tracking-wider mb-1">
-                          Applicable à nos activités ? (Clause 6.1.3)
-                        </label>
+                        <div className="flex items-center justify-between gap-1 mb-1">
+                          <label className="block text-[9px] font-black uppercase text-slate-500 tracking-wider">
+                            Applicable à nos activités ? (Clause 6.1.3)
+                          </label>
+                          {ev.dateDetermination && isDateExpiree(ev.dateDetermination, PERIODE_REVUE_LEGALE_MOIS) && (
+                            <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">
+                              à renouveler (plus de 12 mois)
+                            </span>
+                          )}
+                        </div>
                         <select
                           value={applicableVal}
                           onChange={(e) => handleApplicableChange(law.id, e.target.value as any)}
@@ -605,13 +1007,35 @@ export function LawModule() {
                           <option value="OUI">Oui (Applicable)</option>
                           <option value="NON">Non (Non applicable)</option>
                         </select>
+                        {(applicableVal === 'OUI' || applicableVal === 'NON') && ev.dateDetermination && (
+                          <div className="mt-1 flex items-center justify-between flex-wrap gap-1">
+                            <span className="text-[9px] font-mono text-slate-400">Déterminée : {ev.dateDetermination}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleReconfirmerApplicabiliteLoi(law.id)}
+                              disabled={savingId === law.id}
+                              className="text-[9px] font-bold text-amber-700 hover:text-amber-800 underline flex items-center gap-1 cursor-pointer"
+                              title="Mettre à jour la date de détermination à aujourd'hui"
+                            >
+                              <RefreshCw className="w-2.5 h-2.5" />
+                              <span>Reconfirmer l'applicabilité aujourd'hui</span>
+                            </button>
+                          </div>
+                        )}
                       </div>
 
                       {/* Select 2 : Conformité */}
                       <div>
-                        <label className="block text-[9px] font-black uppercase text-slate-500 tracking-wider mb-1">
-                          Conformité réglementaire (Clause 9.1.2)
-                        </label>
+                        <div className="flex items-center justify-between gap-1 mb-1">
+                          <label className="block text-[9px] font-black uppercase text-slate-500 tracking-wider">
+                            Conformité réglementaire (Clause 9.1.2)
+                          </label>
+                          {ev.dateEvaluation && isDateExpiree(ev.dateEvaluation, PERIODE_REVUE_LEGALE_MOIS) && (
+                            <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">
+                              à renouveler (plus de 12 mois)
+                            </span>
+                          )}
+                        </div>
                         <select
                           value={statutVal}
                           onChange={(e) => handleStatutChange(law.id, e.target.value as any)}
@@ -627,6 +1051,21 @@ export function LawModule() {
                           <option value="CONFORME">Conforme</option>
                           <option value="NON_CONFORME">Non conforme</option>
                         </select>
+                        {statutVal === 'CONFORME' && ev.dateEvaluation && (
+                          <div className="mt-1 flex items-center justify-between flex-wrap gap-1">
+                            <span className="text-[9px] font-mono text-slate-400">Évaluée : {ev.dateEvaluation}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleReevaluerConformiteLoi(law.id)}
+                              disabled={savingId === law.id}
+                              className="text-[9px] font-bold text-emerald-700 hover:text-emerald-800 underline flex items-center gap-1 cursor-pointer"
+                              title="Mettre à jour la date d'évaluation à aujourd'hui avec la preuve actuelle"
+                            >
+                              <RefreshCw className="w-2.5 h-2.5" />
+                              <span>Réévaluer la conformité aujourd'hui</span>
+                            </button>
+                          </div>
+                        )}
                       </div>
 
                       {/* Champ Preuve / commentaire */}
@@ -903,6 +1342,697 @@ export function LawModule() {
           ))}
         </div>
       </div>
+      </>
+      )}
+
+      {/* 3. Onglet : Exigences du donneur d'ordre, du site et engagements volontaires (ISO 14001 §6.1.3 & §9.1.2) */}
+      {lawTab === 'EXIGENCES' && (
+        <div className="space-y-6">
+          {/* En-tête pédagogique ISO 14001 §6.1.3 */}
+          <div className="p-6 bg-gradient-to-r from-slate-900 to-slate-800 text-white rounded-[2.5rem] border border-[#D4AF37]/40 shadow-sm relative overflow-hidden">
+            <div className="relative z-10 flex items-start gap-4">
+              <div className="p-3 bg-[#D4AF37]/20 border border-[#D4AF37]/40 rounded-2xl text-[#D4AF37] shrink-0 mt-1">
+                <Layers className="w-6 h-6" />
+              </div>
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-[#D4AF37] bg-[#D4AF37]/10 px-3 py-1 rounded-full border border-[#D4AF37]/30">
+                    ISO 14001:2026 §6.1.3 & §9.1.2
+                  </span>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-300 bg-white/10 px-3 py-1 rounded-full">
+                    Chantier : {selectedSite}
+                  </span>
+                </div>
+                <h3 className="text-lg font-black text-white tracking-wide uppercase">
+                  Exigences du donneur d'ordre, du site et engagements volontaires
+                </h3>
+                <p className="text-xs text-slate-300 leading-relaxed max-w-4xl">
+                  Les obligations de conformité (ISO 14001 §6.1.3) comprennent les exigences légales <strong>et</strong> les autres exigences que l'organisme doit respecter ou choisit de respecter : cahiers des charges et règles écrites du donneur d'ordre (ex. Managem), exigences environnementales propres au site / chantier minier, autorisations des riverains ou autorités locales, et engagements volontaires d'Hydromines.
+                </p>
+              </div>
+            </div>
+            <div className="absolute -right-10 -bottom-10 w-48 h-48 bg-[#D4AF37]/10 rounded-full blur-3xl pointer-events-none" />
+          </div>
+
+          {/* Bannière de notification automatique si désactivation d'une déclaration */}
+          {exigenceNotice && (
+            <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-2xl flex items-center justify-between gap-4 text-emerald-900 text-xs font-bold">
+              <div className="flex items-center gap-2.5">
+                <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
+                <span>{exigenceNotice}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setExigenceNotice(null)}
+                className="p-1 hover:bg-emerald-100 rounded-lg text-emerald-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {/* Barre d'actions & Filtres pour Exigences */}
+          <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="relative flex-1">
+                <Search className="absolute left-6 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-300" />
+                <input
+                  type="text"
+                  placeholder="RECHERCHER UNE EXIGENCE, UN DOCUMENT SOURCE, UN THÈME..."
+                  className="w-full bg-slate-50 border-transparent rounded-[1.5rem] pl-16 pr-8 py-4 text-xs font-black uppercase tracking-widest text-slate-900 placeholder:text-slate-300 focus:ring-2 focus:ring-hydro/20 transition-all"
+                  value={exigenceSearch}
+                  onChange={(e) => setExigenceSearch(e.target.value)}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddExigence(!showAddExigence)}
+                className="px-6 py-4 bg-slate-900 hover:bg-slate-800 text-white rounded-2xl font-black text-xs uppercase tracking-wider shadow-md transition-all flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+              >
+                {showAddExigence ? (
+                  <>
+                    <ChevronUp className="w-4 h-4 text-hydro" />
+                    <span>Fermer le formulaire</span>
+                  </>
+                ) : (
+                  <>
+                    <Plus className="w-4 h-4 text-hydro" />
+                    <span>Ajouter une exigence</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {/* Thèmes filter */}
+            <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+              <button
+                type="button"
+                onClick={() => setExigenceThemeFilter('TOUS')}
+                className={`px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider border transition-all shrink-0 cursor-pointer ${
+                  exigenceThemeFilter === 'TOUS'
+                    ? 'bg-slate-900 border-slate-900 text-white shadow-sm'
+                    : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
+                }`}
+              >
+                Tous les thèmes ({activeExigencesSite.length})
+              </button>
+              {THEMES_EXIGENCES.map(th => {
+                const count = activeExigencesSite.filter(e => e.theme === th).length;
+                return (
+                  <button
+                    key={th}
+                    type="button"
+                    onClick={() => setExigenceThemeFilter(th)}
+                    className={`px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider border transition-all shrink-0 cursor-pointer ${
+                      exigenceThemeFilter === th
+                        ? 'bg-slate-900 border-slate-900 text-white shadow-sm'
+                        : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
+                    }`}
+                  >
+                    {th} {count > 0 && `(${count})`}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Formulaire repliable : Ajouter une exigence */}
+          {showAddExigence && (
+            <form
+              onSubmit={handleAddExigenceSubmit}
+              className="bg-white p-8 rounded-[2.5rem] border-2 border-slate-900/10 shadow-lg space-y-6"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 rounded-xl bg-slate-900 text-hydro">
+                    <Plus className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-black text-slate-900 uppercase tracking-wider">
+                      Nouvelle obligation de conformité
+                    </h4>
+                    <p className="text-xs text-slate-500 font-medium">
+                      Périmètre ciblé : {newSite === 'TOUS' ? 'Tous les chantiers' : newSite}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAddExigence(false)}
+                  className="p-2 hover:bg-slate-100 rounded-xl text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {newFormError && (
+                <div className="p-4 bg-red-50 border border-red-200 rounded-2xl flex items-center gap-3 text-red-800 text-xs font-bold">
+                  <AlertTriangle className="w-5 h-5 text-red-600 shrink-0" />
+                  <span>{newFormError}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {/* Source */}
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                    Source de l'exigence *
+                  </label>
+                  <select
+                    value={newSource}
+                    onChange={(e) => setNewSource(e.target.value as SourceExigence)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-900 focus:ring-2 focus:ring-hydro/20"
+                  >
+                    <option value="DONNEUR_ORDRE">Donneur d'ordre (Managem, client...)</option>
+                    <option value="SITE">Propre au site / chantier</option>
+                    <option value="AUTORITE_CLIENT">Autre autorité ou client</option>
+                    <option value="ENGAGEMENT_VOLONTAIRE">Engagement volontaire Hydromines</option>
+                  </select>
+                </div>
+
+                {/* Document Source */}
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                    Document source / Référence
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="ex: Cahier des charges environnemental Lot 2"
+                    value={newDocSource}
+                    onChange={(e) => setNewDocSource(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-900 focus:ring-2 focus:ring-hydro/20"
+                  />
+                </div>
+
+                {/* Thème */}
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                    Thème normatif *
+                  </label>
+                  <select
+                    value={newTheme}
+                    onChange={(e) => setNewTheme(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-900 focus:ring-2 focus:ring-hydro/20"
+                  >
+                    {THEMES_EXIGENCES.map(th => (
+                      <option key={th} value={th}>{th}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Intitulé */}
+                <div className="space-y-1.5 md:col-span-2">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                    Intitulé de l'exigence * (min. {MIN_INTITULE_EXIGENCE} caractères)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="ex: Séparation stricte et confinement des hydrocarbures au carreau"
+                    value={newIntitule}
+                    onChange={(e) => setNewIntitule(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-900 focus:ring-2 focus:ring-hydro/20"
+                  />
+                </div>
+
+                {/* Responsable */}
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                    Responsable de suivi (Hydromines)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="ex: Responsable HSE Chantier"
+                    value={newResponsable}
+                    onChange={(e) => setNewResponsable(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-900 focus:ring-2 focus:ring-hydro/20"
+                  />
+                </div>
+
+                {/* Périmètre (Site) */}
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                    Chantier / Périmètre
+                  </label>
+                  {canCreateGlobal ? (
+                    <select
+                      value={newSite}
+                      onChange={(e) => setNewSite(e.target.value as Site | 'TOUS')}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-900 focus:ring-2 focus:ring-hydro/20"
+                    >
+                      <option value={selectedSite}>Site actif : {selectedSite}</option>
+                      <option value="TOUS">TOUS les chantiers (Applicable partout)</option>
+                    </select>
+                  ) : (
+                    <div className="bg-slate-100 border border-slate-200 rounded-xl px-4 py-3 text-xs font-black text-slate-700">
+                      {selectedSite} (Chantier assigné)
+                    </div>
+                  )}
+                </div>
+
+                {/* Lien vers Seuil environnemental */}
+                <div className="space-y-1.5 md:col-span-2">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                    Lien facultatif vers un seuil de surveillance terrain
+                  </label>
+                  <select
+                    value={newSeuilId}
+                    onChange={(e) => setNewSeuilId(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-900 focus:ring-2 focus:ring-hydro/20"
+                  >
+                    <option value="">Aucun seuil rattaché</option>
+                    {siteSeuils.map(s => (
+                      <option key={s.id} value={s.id}>
+                        {s.nomParametre || s.parametre} (Seuil max : {s.seuilMax} {s.unite || ''}) — {s.site === 'TOUS' ? 'Tous sites' : s.site}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Description */}
+                <div className="space-y-1.5 md:col-span-3">
+                  <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                    Description / Reformulation de l'exigence *
+                  </label>
+                  <textarea
+                    rows={3}
+                    placeholder="Détaillez ici l'exigence telle que formulée ou reformulée pour les équipes opérationnelles..."
+                    value={newDescription}
+                    onChange={(e) => setNewDescription(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs font-medium text-slate-900 focus:ring-2 focus:ring-hydro/20"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowAddExigence(false)}
+                  className="px-6 py-3 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  className="px-8 py-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-md cursor-pointer"
+                >
+                  Enregistrer l'exigence
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Section D : Bloc "Aucune exigence écrite pour ce chantier" si activeExigencesSite.length === 0 */}
+          {activeExigencesSite.length === 0 && (
+            <div className="bg-white p-8 rounded-[2.5rem] border border-slate-200/80 shadow-sm space-y-6">
+              <div className="flex items-start gap-4">
+                <div className="p-3 bg-slate-100 rounded-2xl text-slate-700 shrink-0">
+                  <FileText className="w-6 h-6" />
+                </div>
+                <div className="space-y-2">
+                  <h4 className="text-base font-black text-slate-900 uppercase tracking-wider">
+                    Aucune exigence écrite enregistrée pour le chantier {selectedSite}
+                  </h4>
+                  <p className="text-xs text-slate-600 leading-relaxed max-w-3xl">
+                    L'ISO 14001 admet qu'un chantier ne dispose pas d'exigences contractuelles environnementales écrites spécifiques autres que la loi, à condition que cette situation soit <strong>formellement déclarée et justifiée</strong> par le responsable HSE du site (revue annuelle obligatoire sous 12 mois).
+                  </p>
+                </div>
+              </div>
+
+              {/* Déclaration en vigueur */}
+              {activeDeclaration && isDeclarationValide && !showDeclarationForm ? (
+                <div className="p-6 bg-emerald-50 border-2 border-emerald-300 rounded-[2rem] space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <ShieldCheck className="w-5 h-5 text-emerald-700 shrink-0" />
+                      <span className="text-xs font-black uppercase tracking-wider text-emerald-900">
+                        Déclaration formelle en vigueur (§6.1.3)
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-bold text-emerald-700 bg-white/80 px-3 py-1 rounded-full border border-emerald-200 shrink-0">
+                      Valable jusqu'au {getDeclarationExpiration(activeDeclaration.dateDeclaration)}
+                    </span>
+                  </div>
+                  <p className="text-xs text-emerald-950 font-medium italic bg-white/70 p-4 rounded-xl border border-emerald-100">
+                    « {activeDeclaration.justification} »
+                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-[10px] text-emerald-800 font-bold">
+                    <span>Déclaré le {activeDeclaration.dateDeclaration} par {activeDeclaration.declarePar || 'Responsable HSE'}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowDeclarationForm(true);
+                        setDeclarationJustif(activeDeclaration.justification || '');
+                      }}
+                      className="px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl font-black uppercase tracking-wider shadow-sm transition-all cursor-pointer"
+                    >
+                      Renouveler la déclaration
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                /* Formulaire de déclaration */
+                <div className="p-6 bg-amber-50/70 border border-amber-200 rounded-[2rem] space-y-4">
+                  <div className="flex items-center gap-2.5 text-amber-900">
+                    <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
+                    <span className="text-xs font-black uppercase tracking-wider">
+                      Déclaration requise pour valider le volet contractuel (40% de la clause 6.1.3)
+                    </span>
+                  </div>
+                  <p className="text-xs text-amber-900/80">
+                    Sans exigence enregistrée et sans déclaration formelle valide sous 12 mois, le volet contractuel de la clause 6.1.3 recevra un score de 0 point.
+                  </p>
+
+                  {declarationError && (
+                    <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-bold">
+                      {declarationError}
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-slate-700 uppercase tracking-wider">
+                      Justification formelle (min. {MIN_TEXTE_EXIGENCE} caractères) *
+                    </label>
+                    <textarea
+                      rows={3}
+                      placeholder="ex: Après revue du contrat Managem 2026 et des autorisations locales, aucune prescription environnementale écrite additionnelle aux textes légaux."
+                      value={declarationJustif}
+                      onChange={(e) => setDeclarationJustif(e.target.value)}
+                      className="w-full bg-white border border-amber-300 rounded-xl p-4 text-xs font-medium text-slate-900 focus:ring-2 focus:ring-hydro/20"
+                    />
+                    <div className="flex justify-between items-center text-[10px] text-slate-500 font-bold">
+                      <span>Règle ISO 14001 : Déclaration nominative et datée, renouvelable tous les 12 mois</span>
+                      <span>{declarationJustif.length} / {MIN_TEXTE_EXIGENCE} min</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={handleSaveDeclaration}
+                      disabled={savingDeclaration}
+                      className="px-6 py-3 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-md transition-all cursor-pointer"
+                    >
+                      {savingDeclaration ? 'Enregistrement...' : 'Enregistrer la déclaration formelle'}
+                    </button>
+                    {showDeclarationForm && (
+                      <button
+                        type="button"
+                        onClick={() => setShowDeclarationForm(false)}
+                        className="px-4 py-3 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                      >
+                        Annuler
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Liste des exigences actives */}
+          {activeExigencesSite.length > 0 && (
+            <div className="space-y-4">
+              {filteredExigences.length === 0 ? (
+                <div className="p-12 bg-white rounded-[2.5rem] border border-slate-200 text-center space-y-2">
+                  <p className="text-sm font-bold text-slate-600">Aucune exigence ne correspond à votre filtre de recherche.</p>
+                  <button
+                    type="button"
+                    onClick={() => { setExigenceSearch(''); setExigenceThemeFilter('TOUS'); }}
+                    className="text-xs font-black text-hydro uppercase tracking-wider hover:underline cursor-pointer"
+                  >
+                    Réinitialiser les filtres
+                  </button>
+                </div>
+              ) : (
+                filteredExigences.map((ex) => {
+                  const srcBadge = getSourceBadge(ex.source);
+                  const linkedSeuil = ex.seuilEnvId ? allSeuilsEnv.find(s => s.id === ex.seuilEnvId) : null;
+                  const currentApplicable = draftExigApplicables[ex.id] !== undefined ? draftExigApplicables[ex.id] : (ex.applicable || 'A_DETERMINER');
+                  const currentStatut = draftExigStatuts[ex.id] !== undefined ? draftExigStatuts[ex.id] : (ex.statutConformite || 'NON_EVALUE');
+                  const currentPreuve = draftExigPreuves[ex.id] !== undefined ? draftExigPreuves[ex.id] : (ex.preuve || '');
+                  const errorMsg = exigValidationErrors[ex.id];
+                  const isSaving = savingExigId === ex.id;
+                  const hasActivePlan = Boolean(ex.planActionId && allPlanActions.some(p => p.id === ex.planActionId && (p.statut as string) !== 'ANNULE'));
+
+                  return (
+                    <div
+                      key={ex.id}
+                      className="bg-white p-7 rounded-[2.5rem] border border-slate-200/80 shadow-sm hover:shadow-md transition-all space-y-5"
+                    >
+                      {/* Header card : Badges & Source */}
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className={`text-[9px] font-black px-3.5 py-1.5 rounded-full uppercase tracking-widest border ${srcBadge.classes}`}>
+                            {srcBadge.label}
+                          </span>
+                          <span className="text-[9px] font-black bg-slate-900 text-white px-3 py-1.5 rounded-full uppercase tracking-wider">
+                            {ex.site === 'TOUS' ? 'Tous les chantiers' : `Chantier : ${ex.site}`}
+                          </span>
+                          {ex.theme && (
+                            <span className="text-[9px] font-black bg-slate-100 text-slate-700 px-3 py-1.5 rounded-full uppercase tracking-wider border border-slate-200">
+                              {ex.theme}
+                            </span>
+                          )}
+                          {linkedSeuil && (
+                            <span className="text-[9px] font-black bg-emerald-50 text-emerald-800 px-3 py-1.5 rounded-full uppercase tracking-wider border border-emerald-200">
+                              Seuil lié : {linkedSeuil.nomParametre || linkedSeuil.parametre} (Max : {linkedSeuil.seuilMax} {linkedSeuil.unite || ''})
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Retirer bouton */}
+                        <button
+                          type="button"
+                          onClick={() => handleRetirerExigence(ex.id)}
+                          className="px-3 py-1.5 text-[10px] font-bold text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all cursor-pointer flex items-center gap-1.5"
+                          title="Archiver cette exigence (retirer du chantier sans suppression physique)"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Retirer</span>
+                        </button>
+                      </div>
+
+                      {/* Intitulé & Document */}
+                      <div className="space-y-1.5">
+                        <h4 className="text-base font-black text-slate-900 tracking-tight">
+                          {ex.intitule}
+                        </h4>
+                        {ex.documentSource && (
+                          <p className="text-xs font-bold text-slate-500 flex items-center gap-1.5">
+                            <FileText className="w-3.5 h-3.5 text-slate-400" />
+                            <span>Document d'origine : {ex.documentSource}</span>
+                          </p>
+                        )}
+                        {ex.description && (
+                          <p className="text-xs text-slate-700 font-medium leading-relaxed bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                            {ex.description}
+                          </p>
+                        )}
+                        {ex.responsable && (
+                          <p className="text-[10px] font-black uppercase text-slate-400 tracking-wider">
+                            Suivi par : <span className="text-slate-800">{ex.responsable}</span>
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Formulaire inline d'évaluation */}
+                      <div className="pt-4 border-t border-slate-100 space-y-4">
+                        {errorMsg && (
+                          <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-800 text-xs font-bold flex items-center gap-2">
+                            <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+                            <span>{errorMsg}</span>
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {/* Applicabilité */}
+                          <div className="space-y-1.5">
+                            <div className="flex justify-between items-center flex-wrap gap-1">
+                              <label className="text-[10px] font-black uppercase text-slate-500 tracking-wider">
+                                1. Applicabilité au chantier
+                              </label>
+                              <div className="flex items-center gap-1.5">
+                                {ex.dateDetermination && isDateExpiree(ex.dateDetermination, PERIODE_REVUE_EXIGENCES_MOIS) && (
+                                  <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">
+                                    à renouveler (plus de 12 mois)
+                                  </span>
+                                )}
+                                {ex.dateDetermination && (
+                                  <span className="text-[9px] font-bold text-slate-400">
+                                    Déterminée le : {ex.dateDetermination}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2">
+                              {(['OUI', 'NON', 'A_DETERMINER'] as const).map(opt => (
+                                <button
+                                  key={opt}
+                                  type="button"
+                                  onClick={() => {
+                                    setDraftExigApplicables(prev => ({ ...prev, [ex.id]: opt }));
+                                    setExigValidationErrors(prev => { const n = { ...prev }; delete n[ex.id]; return n; });
+                                  }}
+                                  className={`py-2 px-2 rounded-xl text-[10px] font-black uppercase tracking-wider border transition-all cursor-pointer ${
+                                    currentApplicable === opt
+                                      ? (opt === 'OUI' ? 'bg-emerald-600 text-white border-emerald-600' : opt === 'NON' ? 'bg-slate-800 text-white border-slate-800' : 'bg-amber-500 text-white border-amber-500')
+                                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                                  }`}
+                                >
+                                  {opt === 'A_DETERMINER' ? 'À déterminer' : opt}
+                                </button>
+                              ))}
+                            </div>
+                            {(currentApplicable === 'OUI' || currentApplicable === 'NON') && ex.dateDetermination && (
+                              <div className="flex justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() => handleReconfirmerApplicabiliteExigence(ex)}
+                                  disabled={savingExigId === ex.id}
+                                  className="text-[9px] font-bold text-amber-700 hover:text-amber-800 underline flex items-center gap-1 cursor-pointer"
+                                  title="Mettre à jour la date de détermination à aujourd'hui"
+                                >
+                                  <RefreshCw className="w-2.5 h-2.5" />
+                                  <span>Reconfirmer l'applicabilité aujourd'hui</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Conformité si OUI */}
+                          {currentApplicable === 'OUI' ? (
+                            <div className="space-y-1.5">
+                              <div className="flex justify-between items-center flex-wrap gap-1">
+                                <label className="text-[10px] font-black uppercase text-slate-500 tracking-wider">
+                                  2. Statut de conformité (§9.1.2)
+                                </label>
+                                <div className="flex items-center gap-1.5">
+                                  {ex.dateEvaluation && isDateExpiree(ex.dateEvaluation, PERIODE_REVUE_EXIGENCES_MOIS) && (
+                                    <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">
+                                      à renouveler (plus de 12 mois)
+                                    </span>
+                                  )}
+                                  {ex.dateEvaluation && (
+                                    <span className="text-[9px] font-bold text-slate-400">
+                                      Évalué le : {ex.dateEvaluation}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="grid grid-cols-3 gap-2">
+                                {(['CONFORME', 'NON_CONFORME', 'NON_EVALUE'] as const).map(opt => (
+                                  <button
+                                    key={opt}
+                                    type="button"
+                                    onClick={() => {
+                                      setDraftExigStatuts(prev => ({ ...prev, [ex.id]: opt }));
+                                      setExigValidationErrors(prev => { const n = { ...prev }; delete n[ex.id]; return n; });
+                                    }}
+                                    className={`py-2 px-2 rounded-xl text-[10px] font-black uppercase tracking-wider border transition-all cursor-pointer ${
+                                      currentStatut === opt
+                                        ? (opt === 'CONFORME' ? 'bg-emerald-600 text-white border-emerald-600' : opt === 'NON_CONFORME' ? 'bg-red-600 text-white border-red-600' : 'bg-slate-700 text-white border-slate-700')
+                                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                                    }`}
+                                  >
+                                    {opt === 'NON_EVALUE' ? 'Non évalué' : opt === 'NON_CONFORME' ? 'Non conforme' : 'Conforme'}
+                                  </button>
+                                ))}
+                              </div>
+                              {currentStatut === 'CONFORME' && ex.dateEvaluation && (
+                                <div className="flex justify-end">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleReevaluerConformiteExigence(ex)}
+                                    disabled={savingExigId === ex.id}
+                                    className="text-[9px] font-bold text-emerald-700 hover:text-emerald-800 underline flex items-center gap-1 cursor-pointer"
+                                    title="Mettre à jour la date d'évaluation à aujourd'hui avec la preuve actuelle"
+                                  >
+                                    <RefreshCw className="w-2.5 h-2.5" />
+                                    <span>Réévaluer la conformité aujourd'hui</span>
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="flex items-center text-xs font-bold text-slate-400 italic">
+                              {currentApplicable === 'NON' ? 'Exigence non applicable sur ce chantier.' : 'Détermination de l\'applicabilité requise.'}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Preuve de conformité si OUI */}
+                        {currentApplicable === 'OUI' && (
+                          <div className="space-y-1.5">
+                            <div className="flex justify-between items-center">
+                              <label className="text-[10px] font-black uppercase text-slate-500 tracking-wider">
+                                Preuve / Justification {currentStatut === 'CONFORME' ? `(obligatoire ≥ ${MIN_TEXTE_EXIGENCE} car.)` : '(recommandé)'}
+                              </label>
+                              <span className="text-[9px] font-bold text-slate-400">
+                                {currentPreuve.length} car.
+                              </span>
+                            </div>
+                            <textarea
+                              rows={2}
+                              placeholder="Référence de document, PV de contrôle, certificat de conformité, bordereau..."
+                              value={currentPreuve}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setDraftExigPreuves(prev => ({ ...prev, [ex.id]: val }));
+                                if (val.trim().length >= MIN_TEXTE_EXIGENCE) {
+                                  setExigValidationErrors(prev => { const n = { ...prev }; delete n[ex.id]; return n; });
+                                }
+                              }}
+                              className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-medium text-slate-900 focus:ring-2 focus:ring-hydro/20"
+                            />
+                            {errorMsg && (
+                              <p className="text-[10px] text-rose-600 font-bold mt-1">
+                                {errorMsg}
+                              </p>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Boutons d'action : Enregistrer + Plan d'action */}
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                          <div className="flex items-center gap-2">
+                            {currentStatut === 'NON_CONFORME' && (
+                              hasActivePlan ? (
+                                <span className="text-[10px] font-black bg-blue-50 text-blue-800 px-3 py-1.5 rounded-xl border border-blue-200 flex items-center gap-1.5">
+                                  <CheckCircle className="w-3.5 h-3.5 text-blue-600" />
+                                  <span>Plan d'action actif ({ex.planActionId})</span>
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleCreateCapaExigence(ex)}
+                                  className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-[10px] font-black uppercase tracking-wider shadow-sm transition-all cursor-pointer flex items-center gap-1.5"
+                                >
+                                  <AlertTriangle className="w-3.5 h-3.5" />
+                                  <span>Créer un plan d'action</span>
+                                </button>
+                              )
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => handleSaveExigenceEval(ex)}
+                            disabled={isSaving}
+                            className="px-6 py-2.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-md transition-all cursor-pointer flex items-center gap-2"
+                          >
+                            <Check className="w-4 h-4 text-hydro" />
+                            <span>{isSaving ? 'Enregistrement...' : 'Enregistrer'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Expert Advice Section */}
       <div className="bg-amber-900 p-12 rounded-[3.5rem] text-white relative overflow-hidden">

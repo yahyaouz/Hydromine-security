@@ -322,7 +322,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     clause: '5.1',
     titre: 'Leadership et engagement',
     description: 'Engagement actif de la direction pour l\'environnement',
-    points: 15,
+    points: 10,
     collection: 'documents_iso',
     calcDescription: 'Preuve documentée d\'engagement direction environnement en vigueur',
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
@@ -334,7 +334,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     clause: '5.2',
     titre: 'Politique environnementale',
     description: 'Politique environnementale formelle signée par la direction, affichée et communiquée aux parties intéressées',
-    points: 10,
+    points: 15,
     collection: 'documents_iso',
     calcDescription: 'Disponibilité et validité de la Politique environnementale en vigueur signée par la Direction',
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
@@ -353,6 +353,18 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     applicableSites: 'ALL'
   },
   {
+    id: '14001-6.1.1',
+    norme: 'ISO_14001',
+    clause: '6.1.1',
+    titre: 'Planification — Généralités',
+    description: 'Processus de planification : détermination des aspects, obligations de conformité, risques et opportunités à prendre en compte',
+    points: 10,
+    collection: 'documents_iso',
+    calcDescription: 'Procédure de planification en vigueur, révision non dépassée',
+    threshold: { excellent: 90, acceptable: 70, critique: 50 },
+    applicableSites: 'ALL'
+  },
+  {
     id: '14001-6.1.2',
     norme: 'ISO_14001',
     clause: '6.1.2',
@@ -360,7 +372,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     description: 'Registre structuré des aspects et impacts environnementaux par site, avec évaluation initiale et résiduelle',
     points: 15,
     collection: 'registre_risques',
-    calcDescription: 'Ratio de risques environnementaux à jour (révision non dépassée) et couverture des risques critiques par un plan d\'action',
+    calcDescription: '30 % révision à jour + 25 % critiques couverts CAPA (reporté si 0) + 20 % significativité déterminée + 15 % conditions fonctionnement (3) + 10 % cycle de vie (4 étapes)',
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
   },
@@ -393,10 +405,10 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     norme: 'ISO_14001',
     clause: '6.1.3',
     titre: 'Obligations de conformité',
-    description: 'Détermination et accès aux obligations de conformité environnementales applicables (Loi sur l\'Eau, EIE, Déchets)',
+    description: "Détermination des obligations de conformité environnementales : textes légaux applicables et exigences écrites du donneur d'ordre et du site.",
     points: 15,
     collection: 'lois_evaluations',
-    calcDescription: 'Part des textes légaux environnementaux dont l\'applicabilité a été déterminée sous 12 mois',
+    calcDescription: "60 % textes légaux déterminés sous 12 mois ; 40 % exigences du donneur d'ordre et du site déterminées sous 12 mois (ou déclaration « aucune exigence écrite » valide).",
     threshold: { excellent: 90, acceptable: 75, critique: 60 },
     applicableSites: 'ALL'
   },
@@ -408,7 +420,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     description: 'Registre distinct et traçable des risques et opportunités environnementaux, avec traçabilité vers leur source (contexte 4.1, parties intéressées 4.2, aspects 6.1.2, obligations 6.1.3) — exigence ISO 14001:2026',
     points: 15,
     collection: 'registre_risques',
-    calcDescription: 'Ratio de risques/opportunités environnementaux avec traçabilité de source documentée',
+    calcDescription: "60 % entrées à source tracée (clause d'origine et référence) + 40 % équilibre risques et opportunités (au moins un risque et une opportunité).",
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
   },
@@ -482,7 +494,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     description: 'Anomalies environnementales traitées — inclut la maîtrise des processus, produits et services fournis en externe (fournisseurs, sous-traitants) selon ISO 14001:2026',
     points: 15,
     collection: 'anomalies',
-    calcDescription: '40 % aspects avec mesures de maîtrise + 30 % prestataires évalués + 30 % anomalies environnementales traitées',
+    calcDescription: '40 % aspects avec mesures de maîtrise + 30 % prestataires environnementaux approuvés et informés + 30 % anomalies environnementales traitées',
     threshold: { excellent: 90, acceptable: 75, critique: 60 },
     applicableSites: 'ALL'
   },
@@ -506,7 +518,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     description: 'Surveillance et mesure des indicateurs environnementaux (eau, consommations, poussières, tri des déchets)',
     points: 10,
     collection: 'env_monitoring',
-    calcDescription: 'Score combiné : conformité des relevés aux seuils environnementaux applicables (50%), volume réalisé (25%) et traçabilité aux aspects significatifs (25%)',
+    calcDescription: '40 % conformité aux seuils validés + 20 % volume de relevés + 20 % traçabilité aspects AES + 20 % équipements étalonnés (composantes vides reportées)',
     threshold: { excellent: 95, acceptable: 80, critique: 60 },
     applicableSites: 'ALL',
     objectifMensuel: { parSite: 4, unite: 'relevés' }
@@ -519,7 +531,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     description: 'Évaluation périodique de conformité aux exigences légales environnementales (autorisations et prescriptions applicables à nos activités, exhaure, poussières et gestion des déblais)',
     points: 15,
     collection: 'lois_evaluations',
-    calcDescription: 'Score combiné : 40% conformité légale ENV, 30% registre documentaire, 30% surveillance terrain sur 12 mois selon seuils (composantes vides non applicables, poids reporté)',
+    calcDescription: "40 % obligations de conformité (lois et exigences du donneur d'ordre et du site ; une obligation non déterminée compte 0) + 30 % registre documentaire + 30 % surveillance terrain sur 12 mois selon les seuils validés. Les composantes sans donnée sont reportées ; les obligations ne sont sans objet que si toutes les lois environnementales sont déterminées « non applicable » depuis moins de 12 mois.",
     threshold: { excellent: 90, acceptable: 75, critique: 60 },
     applicableSites: 'ALL'
   },
@@ -531,7 +543,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     description: 'Programme d\'audits internes du système de management environnemental, réalisés par des auditeurs indépendants du site audité',
     points: 20,
     collection: 'audits',
-    calcDescription: 'Ratio quantité × qualité × impartialité des audits environnementaux réalisés',
+    calcDescription: '35 % audits vs objectif + 20 % score moyen + 20 % impartialité + 15 % objectifs renseignés + 10 % programme documenté (oui/non)',
     threshold: { excellent: 90, acceptable: 75, critique: 60 },
     applicableSites: 'ALL',
     objectifMensuel: { parSite: 1, unite: 'audits' }
@@ -544,7 +556,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     description: 'Amélioration continue du système de management environnemental démontrée par les audits, les actions correctives et les contrôles terrain',
     points: 15,
     collection: 'anomalies',
-    calcDescription: 'Pondération : 35% CAPA ENV, 35% audits terrain, 30% surveillance terrain conforme aux seuils sur 12 mois (composantes vides non applicables, poids reporté)',
+    calcDescription: "35 % CAPA environnementales résolues (anomalies et incidents des 12 derniers mois ; poids reporté s'il n'y en a aucun) + 35 % score moyen des audits environnementaux des 12 derniers mois (aucun audit = 0) + 30 % surveillance terrain conforme aux seuils validés sur 12 mois (poids reporté si aucun relevé évaluable).",
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
   },
@@ -1015,7 +1027,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     description: 'Documents environnementaux requis (aspects env., procédures déchets, plan urgence env.)',
     points: 10,
     collection: 'documents_iso',
-    calcDescription: 'Ratio documents EN_VIGUEUR / total documents ISO 14001 enregistrés',
+    calcDescription: '60 % documents ISO 14001 non archivés en vigueur et non échus + 40 % avec version, responsable et fichierUrl renseignés',
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
   },

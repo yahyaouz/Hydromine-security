@@ -30,6 +30,7 @@ interface VisionIAViewProps {
 
 export function VisionIAView({ teslaMode = false }: VisionIAViewProps) {
   const [activeModule, setActiveModule] = React.useState<number | null>(null);
+  const [toastMsg, setToastMsg] = React.useState<string | null>(null);
 
   const validatedModules = [
     { 
@@ -124,7 +125,13 @@ export function VisionIAView({ teslaMode = false }: VisionIAViewProps) {
   };
 
   return (
-    <div className={`space-y-12 pb-24 transition-colors duration-500 ${teslaMode ? 'text-zinc-100' : 'text-slate-900'}`}>
+    <div className={`space-y-12 pb-24 transition-colors duration-500 relative ${teslaMode ? 'text-zinc-100' : 'text-slate-900'}`}>
+      {toastMsg && (
+        <div className="fixed top-6 right-6 z-50 flex items-center gap-3 px-5 py-3 rounded-2xl shadow-xl border border-hydro/40 bg-slate-900/95 text-white text-xs font-bold backdrop-blur-md">
+          <span>{toastMsg}</span>
+          <button onClick={() => setToastMsg(null)} className="ml-2 text-xs opacity-75 hover:opacity-100">✕</button>
+        </div>
+      )}
       {/* Hero Vision IA */}
       <div className={`relative h-[480px] rounded-[4rem] overflow-hidden border shadow-2xl group transition-all duration-500 ${
         teslaMode 
@@ -423,7 +430,10 @@ export function VisionIAView({ teslaMode = false }: VisionIAViewProps) {
               </div>
               <div className="flex gap-4">
                  <button 
-                  onClick={() => alert("Consulation de l'Archive 2024 (5 Sites)...")}
+                  onClick={() => {
+                    setToastMsg("Consultation de l'Archive 2024 (5 Sites) : Données consolidées prêtes.");
+                    setTimeout(() => setToastMsg(null), 3500);
+                  }}
                   className="px-6 py-3 bg-white/5 border border-white/10 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-white/10 transition-all"
                 >
                    Historique 2024

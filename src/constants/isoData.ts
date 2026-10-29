@@ -1,3 +1,5 @@
+import type { EtapeCycleDeVie } from '../types';
+
 export interface IsoSiteDetail {
   text: string;
   badge?: "CRITIQUE" | "PRIORITAIRE" | "NORMAL";
@@ -392,10 +394,17 @@ export const ISO_DETAILS: IsoDetail[] = [
   }
 ];
 
-export const ETAPES_CYCLE_DE_VIE = [
-  'AMONT_FOURNISSEURS',
-  'EXTRACTION_FOND_JOUR',
-  'TRANSPORT_EXPEDITION',
-  'FERMETURE_REHABILITATION'
+export const ETAPES_CYCLE_DE_VIE: readonly EtapeCycleDeVie[] = [
+  'ACHATS_APPROVISIONNEMENT',
+  'ACTIVITE_GALERIE',
+  'LOGISTIQUE_MATERIEL',
+  'FIN_DE_VIE_DECHETS'
 ] as const;
+
+export const ETAPES_CYCLE_DE_VIE_LABELS: Record<EtapeCycleDeVie, string> = {
+  ACHATS_APPROVISIONNEMENT: 'Achats et approvisionnement (gasoil, huiles, explosifs, consommables)',
+  ACTIVITE_GALERIE: 'Activité en galerie (foration, soutènement, marinage)',
+  LOGISTIQUE_MATERIEL: 'Logistique et transport de matériel',
+  FIN_DE_VIE_DECHETS: 'Fin de vie (huiles usagées, pneus, déchets de chantier, matériel réformé)'
+};
 

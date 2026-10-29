@@ -64,7 +64,7 @@ const THEMES = [
   "Signalisation et communication au fond (Radio/Codes)",
   "Lutte contre la poussière : Abattage et Arrosage",
   "Premiers secours en milieu souterrain",
-  "Gestion des effluents et huiles usagées",
+  "Gestion des huiles usagées et des déversements",
   "Vérification des engins avant poste (Prise en main)",
   "Consignes en cas de perte de visibilité (Fumée/Poussière)",
   "Sécurité du personnel en zone de tir",
@@ -80,7 +80,7 @@ export function AvertissementModule({ onViewWorkforce }: { onViewWorkforce: (nam
   const refresh = () => setItems(db.getAvertissements());
   const filtered = (
     filterSite === "TOUS" ? items : items.filter((i) => i.site === filterSite)
-  ).filter((i) => i.nom.toLowerCase().includes(search.toLowerCase()));
+  ).filter((i) => (i.nom || "").toLowerCase().includes(search.toLowerCase()));
 
   return (
     <div className="space-y-4">
@@ -151,7 +151,7 @@ export function AvertissementModule({ onViewWorkforce }: { onViewWorkforce: (nam
                 .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
                 .map((item) => {
                   const recidiveCount = items.filter(
-                    (x) => x.nom.toLowerCase() === item.nom.toLowerCase()
+                    (x) => (x.nom || "").toLowerCase() === (item.nom || "").toLowerCase()
                   ).length;
                   
                   return (
@@ -192,9 +192,9 @@ export function AvertissementModule({ onViewWorkforce }: { onViewWorkforce: (nam
                         <div className="flex items-center gap-1.5">
                           <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Sanction :</span>
                           <span className={`text-[10px] font-black px-3 py-1.5 rounded-xl uppercase tracking-wider ${
-                            item.sanction.toLowerCase().includes("mise à pied")
+                            (item.sanction || "").toLowerCase().includes("mise à pied")
                               ? "bg-rose-600 text-white shadow-sm"
-                              : item.sanction.toLowerCase().includes("écrit")
+                              : (item.sanction || "").toLowerCase().includes("écrit")
                                 ? "bg-amber-100 text-amber-900 border border-amber-200"
                                 : "bg-amber-50 text-amber-800 border border-amber-100"
                           }`}>
@@ -240,14 +240,17 @@ export function AvertissementForm({ onSuccess }: { onSuccess: () => void }) {
     },
   });
 
+  const [formError, setFormError] = useState<string | null>(null);
+
   const siteWorkers = workers.filter((w) => w.site === data.site);
   const history = db
     .getAvertissements()
     .filter(
-      (a) => a.nom.toLowerCase() === data.nom?.toLowerCase() && data.nom !== "",
+      (a) => (a.nom || "").toLowerCase() === (data.nom || "").toLowerCase() && Boolean(data.nom),
     );
 
   const handleSave = () => {
+    setFormError(null);
     let finalSanction = "";
     if (sanctionType === "verbal") {
       finalSanction = "Rappel à l'ordre verbal";
@@ -260,22 +263,22 @@ export function AvertissementForm({ onSuccess }: { onSuccess: () => void }) {
     }
 
     if (!data.nom || !data.manquement || !data.site || !data.date) {
-      alert("Veuillez remplir tous les champs obligatoires (Salarié, Site, Manquement, Date).");
+      setFormError("Veuillez remplir tous les champs obligatoires (Salarié, Site, Manquement, Date).");
       return;
     }
 
     if (new Date(data.date) > new Date()) {
-      alert("La date de l'avertissement ne peut pas être située dans le futur.");
+      setFormError("La date de l'avertissement ne peut pas être située dans le futur.");
       return;
     }
 
     if (sanctionType === "mise à pied" && (!mapDays || mapDays < 1)) {
-      alert("Veuillez indiquer un nombre de jours de mise à pied valide (au moins 1 jour).");
+      setFormError("Veuillez indiquer un nombre de jours de mise à pied valide (au moins 1 jour).");
       return;
     }
 
     if (!finalSanction) {
-      alert("Veuillez sélectionner et spécifier une sanction valide.");
+      setFormError("Veuillez sélectionner et spécifier une sanction valide.");
       return;
     }
 
@@ -513,6 +516,12 @@ export function AvertissementForm({ onSuccess }: { onSuccess: () => void }) {
             }
           />
         </div>
+
+        {formError && (
+          <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs font-bold rounded-2xl text-center">
+            {formError}
+          </div>
+        )}
 
         <button
           onClick={handleSave}

@@ -251,7 +251,7 @@ const THEMES = [
   "Signalisation et communication au fond (Radio/Codes)",
   "Lutte contre la poussière : Abattage et Arrosage",
   "Premiers secours en milieu souterrain",
-  "Gestion des effluents et huiles usagées",
+  "Gestion des huiles usagées et des déversements",
   "Vérification des engins avant poste (Prise en main)",
   "Consignes en cas de perte de visibilité (Fumée/Poussière)",
   "Sécurité du personnel en zone de tir",
@@ -443,10 +443,12 @@ export default function App() {
     const unsubscribe = onSnapshot(banRef, (docSnap) => {
       if (docSnap.exists()) {
         const banReason = docSnap.data().reason || "Non spécifiée";
-        auth.signOut().then(() => {
-          alert(`Votre accès a été révoqué par l'administration. Raison: ${banReason}`);
-          window.location.reload();
-        });
+        setSecurityToast(`Votre accès a été révoqué par l'administration. Raison: ${banReason}`);
+        setTimeout(() => {
+          auth.signOut().then(() => {
+            window.location.reload();
+          });
+        }, 3000);
       }
     });
 
@@ -823,7 +825,7 @@ export default function App() {
 
   const handleSync = async () => {
     if (!isOnline) {
-      alert("Mode hors-ligne : Synchronisation impossible.");
+      triggerError("Mode hors-ligne : Synchronisation impossible.");
       return;
     }
     setIsSyncing(true);
@@ -2458,7 +2460,7 @@ export default function App() {
               <div className="flex flex-col items-center justify-center pt-8 pb-4 border-b border-gray-100 bg-slate-50/50 animate-fade-in">
                 <div className="flex items-center gap-2">
                   <div className="w-3 h-3 rounded-full bg-[#E82127]" />
-                  <span className="font-extrabold text-sm tracking-widest text-slate-900 uppercase">EXCELLENCE HSE</span>
+                  <span className="font-extrabold text-sm tracking-widest text-slate-900 uppercase">HYDROMINES HSE</span>
                 </div>
                 <p className="text-[8px] font-black text-rose-600 uppercase tracking-widest mt-1 font-mono">SÉCURITÉ SANS ACCIDENT</p>
               </div>

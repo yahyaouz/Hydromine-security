@@ -40,17 +40,62 @@ export const CLAUSES_ISO_45001_NON_EXIGEES: readonly string[] = [
   '45001-7.3'
 ];
 
-export function isClause45001Exigee(clauseId?: string): boolean {
-  if (!clauseId || !clauseId.startsWith('45001')) return false;
-  if (CLAUSES_ISO_45001_NON_EXIGEES.some(c => clauseId === c || clauseId.startsWith(c))) {
-    return false;
+export const CLAUSES_ISO_14001_EXIGEES: readonly string[] = [
+  '14001-4.3',
+  '14001-5.2',
+  '14001-6.1.1',
+  '14001-6.1.2',
+  '14001-6.1.3',
+  '14001-6.1.4',
+  '14001-6.2',
+  '14001-7.2',
+  '14001-7.4',
+  '14001-8.1',
+  '14001-8.2',
+  '14001-9.1',
+  '14001-9.1.2',
+  '14001-9.2',
+  '14001-9.3',
+  '14001-10.2'
+];
+
+export const CLAUSES_ISO_14001_NON_EXIGEES: readonly string[] = [
+  '14001-4.1',
+  '14001-4.2',
+  '14001-4.4',
+  '14001-5.1',
+  '14001-5.3',
+  '14001-7.1'
+];
+
+export function isClauseExigee(clauseId?: string): boolean {
+  if (!clauseId) return false;
+  if (clauseId.startsWith('45001')) {
+    if (CLAUSES_ISO_45001_NON_EXIGEES.some(c => clauseId === c || clauseId.startsWith(c))) {
+      return false;
+    }
+    return CLAUSES_ISO_45001_EXIGEES.some(c => clauseId === c || clauseId.startsWith(c));
   }
-  return CLAUSES_ISO_45001_EXIGEES.some(c => clauseId === c || clauseId.startsWith(c));
+  if (clauseId.startsWith('14001')) {
+    if (CLAUSES_ISO_14001_NON_EXIGEES.some(c => clauseId === c || clauseId.startsWith(c))) {
+      return false;
+    }
+    return CLAUSES_ISO_14001_EXIGEES.some(c => clauseId === c || clauseId.startsWith(c));
+  }
+  return false;
 }
 
+export const isClause45001Exigee = isClauseExigee;
+
 export function getDocumentExigenceLabel(doc: { clauseId?: string; exigeParNorme?: boolean }): string {
-  const isExige = doc.exigeParNorme !== undefined ? doc.exigeParNorme : isClause45001Exigee(doc.clauseId);
-  return isExige ? 'Exigé par ISO 45001' : 'Preuve recommandée';
+  const isExige = doc.exigeParNorme !== undefined ? doc.exigeParNorme : isClauseExigee(doc.clauseId);
+  if (isExige) {
+    if (doc.clauseId?.startsWith('45001')) return 'Exigé par ISO 45001';
+    if (doc.clauseId?.startsWith('14001')) return 'Exigé par ISO 14001';
+    if (doc.clauseId?.startsWith('9001')) return 'Exigé par ISO 9001';
+    return 'Exigé par la norme';
+  }
+  return 'Preuve recommandée';
 }
 
 // Type partiel — sans id, dates, statut, fichier (générés dynamiquement)
@@ -356,6 +401,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     responsable: 'Responsable HSE',
     description: 'Procédure spécifique BOU-AZZER : foration obligatoirement sous eau, port masque P3/FFP3, douche décontamination obligatoire à la remontée, interdiction manger/boire sans lavage mains. Valeur limite arsenic air : 0,01 mg/m³.',
     obligatoire: true,
+    exigeParNorme: true,
     delaiRevisionMois: 12
   },
   {
@@ -383,6 +429,49 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     responsable: 'Responsable HSE',
     description: 'Identification des aspects environnementaux significatifs de nos activités : poussières, déversements accidentels, déchets de chantier (huiles, batteries, explosifs), bruit, eau de foration. Évaluation de leur impact.',
     obligatoire: true,
+    exigeParNorme: true,
+    delaiRevisionMois: 12
+  },
+  {
+    titre: 'Critères de détermination des aspects environnementaux significatifs',
+    categorie: 'PROCEDURE',
+    normeLabel: 'ISO 14001:2026 — Clause 6.1.2',
+    clauseId: '14001-6.1.2',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'Critères établis pour décider quels aspects sont significatifs.',
+    obligatoire: true,
+    exigeParNorme: true,
+    delaiRevisionMois: 12
+  },
+  {
+    titre: 'Procédure de planification : aspects, obligations, risques et opportunités',
+    categorie: 'PROCEDURE',
+    normeLabel: 'ISO 14001:2026 — Clause 6.1.1',
+    clauseId: '14001-6.1.1',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'Processus qui encadre la détermination des aspects, des obligations de conformité, des risques et opportunités, et la planification des actions.',
+    obligatoire: true,
+    exigeParNorme: true,
+    delaiRevisionMois: 12
+  },
+  {
+    titre: 'Registre des obligations de conformité environnementales',
+    categorie: 'REGISTRE',
+    normeLabel: 'ISO 14001:2026 — Clause 6.1.3',
+    clauseId: '14001-6.1.3',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'Exigences légales et autres exigences applicables, y compris les exigences environnementales du donneur d\'ordre, avec leur applicabilité.',
+    obligatoire: true,
+    exigeParNorme: true,
     delaiRevisionMois: 12
   },
   {
@@ -396,6 +485,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     responsable: 'Responsable HSE',
     description: 'Veille et évaluation annuelle de conformité aux exigences environnementales applicables : arrêtés miniers, conformité réglementaire et conventions de gestion des déchets dangereux.',
     obligatoire: true,
+    exigeParNorme: true,
     delaiRevisionMois: 12
   },
   {
@@ -409,6 +499,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     responsable: 'Responsable HSE',
     description: 'Plan d\'intervention d\'urgence environnementale : fuites d\'hydrocarbures ou de produits chimiques en galerie, déversements accidentels, rétention et récupération immédiate.',
     obligatoire: true,
+    exigeParNorme: true,
     delaiRevisionMois: 12
   },
   {
@@ -422,7 +513,50 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     responsable: 'Responsable HSE',
     description: 'Procédure de collecte, stockage et élimination des déchets dangereux de chantier : huiles usées, batteries de lampes frontales, emballages explosifs.',
     obligatoire: true,
+    exigeParNorme: true,
     delaiRevisionMois: 24
+  },
+  {
+    titre: 'Critères opératoires et maîtrise des opérations à impact environnemental',
+    categorie: 'PROCEDURE',
+    normeLabel: 'ISO 14001:2026 — Clause 8.1',
+    clauseId: '14001-8.1',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'Critères de fonctionnement et dispositions de maîtrise sur chantier.',
+    obligatoire: true,
+    exigeParNorme: true,
+    delaiRevisionMois: 12
+  },
+  {
+    titre: 'Plan de surveillance et de mesure environnementale',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 14001:2026 — Clause 9.1',
+    clauseId: '14001-9.1',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'Ce qui est mesuré, méthodes, critères d\'évaluation, indicateurs, fréquence, analyse.',
+    obligatoire: true,
+    exigeParNorme: true,
+    delaiRevisionMois: 12
+  },
+  {
+    titre: 'Programme d\'audit interne environnemental',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 14001:2026 — Clause 9.2',
+    clauseId: '14001-9.2',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'Fréquence, méthodes, responsabilités, prise en compte de l\'importance environnementale des processus, des changements et des audits précédents.',
+    obligatoire: true,
+    exigeParNorme: true,
+    delaiRevisionMois: 12
   },
   {
     titre: 'Politique Environnementale',
@@ -435,6 +569,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     responsable: 'Direction Générale',
     description: 'Politique environnementale signée par la direction générale : engagements de prévention des pollutions minières, conformité réglementaire environnementale et amélioration continue.',
     obligatoire: true,
+    exigeParNorme: true,
     delaiRevisionMois: 12
   },
 
@@ -450,6 +585,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     responsable: 'Direction Générale',
     description: 'Identification des enjeux internes et externes affectant le système de management environnemental (conditions environnementales locales, climat, réglementation, biodiversité).',
     obligatoire: true,
+    exigeParNorme: false,
     delaiRevisionMois: 24
   },
   {
@@ -463,6 +599,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     responsable: 'Direction Générale',
     description: 'Liste des parties intéressées environnementales (autorités environnementales, riverains, ONG, donneurs d\'ordre) et leurs exigences applicables.',
     obligatoire: true,
+    exigeParNorme: false,
     delaiRevisionMois: 24
   },
   {
@@ -476,6 +613,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     responsable: 'Direction Générale',
     description: 'Document définissant les limites physiques et organisationnelles applicables au système de management environnemental (forage, marinage, déblais, déchets de chantier).',
     obligatoire: true,
+    exigeParNorme: true,
     delaiRevisionMois: 24
   },
   {
@@ -489,6 +627,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     responsable: 'Direction Générale',
     description: 'Cartographie des processus du SME et schéma d\'articulation démontrant les flux d\'entrées/sorties et la maîtrise des aspects environnementaux significatifs.',
     obligatoire: true,
+    exigeParNorme: false,
     delaiRevisionMois: 24
   },
   {
@@ -502,6 +641,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     responsable: 'Direction Générale',
     description: 'Document formalisant l\'engagement de la direction sur la protection de l\'environnement, la prévention des pollutions et l\'allocation des ressources nécessaires.',
     obligatoire: true,
+    exigeParNorme: false,
     delaiRevisionMois: 12
   },
   {
@@ -515,6 +655,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     responsable: 'Direction Générale',
     description: 'Organigramme et fiches de fonction définissant les responsabilités environnementales à tous les niveaux de l\'exploitation.',
     obligatoire: true,
+    exigeParNorme: false,
     delaiRevisionMois: 24
   },
   {

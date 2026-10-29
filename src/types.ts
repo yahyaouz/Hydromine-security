@@ -86,6 +86,39 @@ export interface LoiEvaluation {
   synced?: boolean;
 }
 
+export type SourceExigence =
+  | 'DONNEUR_ORDRE'          // exigence écrite du donneur d'ordre
+  | 'SITE'                   // exigence propre au chantier / au site
+  | 'AUTORITE_CLIENT'        // autre autorité ou autre client
+  | 'ENGAGEMENT_VOLONTAIRE'; // engagement que Hydromines a choisi de respecter
+
+export interface ExigenceConformite {
+  id: string;
+  kind: 'EXIGENCE' | 'DECLARATION_AUCUNE';
+  site: Site | 'TOUS';
+  actif: boolean;                       // false = retirée (jamais supprimée)
+  // --- kind === 'EXIGENCE' ---
+  source?: SourceExigence;
+  documentSource?: string;              // texte libre : nom ou référence du document d'origine
+  intitule?: string;                    // ≥ 5 caractères
+  description?: string;                 // l'exigence reformulée par l'utilisateur
+  theme?: string;                       // un libellé de THEMES_EXIGENCES
+  seuilEnvId?: string;                  // lien facultatif vers un seuil de seuils_env
+  applicable?: 'OUI' | 'NON' | 'A_DETERMINER';
+  dateDetermination?: string;           // AAAA-MM-JJ
+  statutConformite?: 'CONFORME' | 'NON_CONFORME' | 'NON_EVALUE';
+  dateEvaluation?: string;              // AAAA-MM-JJ
+  preuve?: string;                      // ≥ 15 caractères pour CONFORME
+  planActionId?: string;
+  responsable?: string;
+  // --- kind === 'DECLARATION_AUCUNE' ---
+  dateDeclaration?: string;             // AAAA-MM-JJ
+  justification?: string;               // ≥ 15 caractères
+  declarePar?: string;
+  createdAt?: string;
+  synced?: boolean;
+}
+
 // Hiérarchie des mesures ISO 45001:2018 §8.1.2 : ELIMINATION = 8.1.2 a) ; SUBSTITUTION = b) ; INGENIERIE_COLLECTIVE = c) contrôles techniques et réorganisation du travail ; ORGANISATIONNELLE = d) contrôles administratifs y compris formation ; EPI = e).
 export type TypeMesurePrevention = 
   | 'ELIMINATION'
@@ -95,10 +128,10 @@ export type TypeMesurePrevention =
   | 'EPI';
 
 export type EtapeCycleDeVie = 
-  | 'AMONT_FOURNISSEURS'
-  | 'EXTRACTION_FOND_JOUR'
-  | 'TRANSPORT_EXPEDITION'
-  | 'FERMETURE_REHABILITATION';
+  | 'ACHATS_APPROVISIONNEMENT'
+  | 'ACTIVITE_GALERIE'
+  | 'LOGISTIQUE_MATERIEL'
+  | 'FIN_DE_VIE_DECHETS';
 
 export type UrgenceType = 'SST' | 'ENVIRONNEMENT' | 'MIXTE';
 
@@ -113,12 +146,13 @@ export interface SuiviMedicalTravailleur {
 export interface EquipementCritiqueEtalonnage {
   id: string;
   nom: string;
-  type: 'DETECTEUR_4GAZ' | 'ANEMOMETRE' | 'BALANCE_PESAGE' | 'SONOMÈTRE' | 'AUTRE';
+  type: 'DETECTEUR_4GAZ' | 'ANEMOMETRE' | 'POUSSIEROMETRE' | 'SONOMÈTRE' | 'AUTRE';
   site: Site | 'TOUS';
   dateDernierEtalonnage: string;
   dateProchainEtalonnage: string;
   certificatUrl?: string;
   conforme: boolean;
+  usageEnvironnemental?: boolean;
 }
 
 export interface SatisfactionClientDonneurOrdre {
@@ -761,6 +795,7 @@ export interface RevueDirection {
   risquesOpportunites?: string;
   evolutionObligationsPartiesInteressees?: string; // Entrée ISO 14001 §9.3 b 2
   evolutionAspectsSignificatifs?: string;          // Entrée ISO 14001 §9.3 b 3
+  communicationsPartiesInteressees?: string;       // Entrée ISO 14001 §9.3 b 4 (plaintes comprises)
   decisions: DecisionRevueDirection[];
   entreeOpportunitesAmelioration?: string;
   opportunitesAmelioration: string;
@@ -805,6 +840,10 @@ export interface RisqueRegistre {
   dateProchaineRevision: string;
   statut: 'ACTIF' | 'MAITRISE' | 'OBSOLETE';
   etapeCycleDeVie?: EtapeCycleDeVie;
+  aspectSignificatif?: boolean;
+  critereSignificativite?: string;
+  conditionFonctionnement?: 'NORMALE' | 'ANORMALE' | 'URGENCE';
+  maitriseOuInfluence?: 'MAITRISE' | 'INFLUENCE';
   documentDirLie?: string;
   sourceTracable?: {
     clauseOrigine: '4.1' | '4.2' | '6.1.2' | '6.1.3';
@@ -883,6 +922,8 @@ export interface Fournisseur {
   dateProchaineReevaluation: string;
   planActionId?: string;
   responsable: string;
+  exigencesEnvCommuniquees?: boolean;
+  dateCommunicationExigencesEnv?: string;
   createdAt: string;
   synced?: boolean;
 }
@@ -940,6 +981,8 @@ export interface SeuilEnv {
   nature: SeuilNature;
   referenceLegale?: string;
   actif: boolean;
+  valide?: boolean;
+  dateValidation?: string;
   createdAt?: string;
   synced?: boolean;
 }

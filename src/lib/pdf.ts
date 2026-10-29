@@ -143,11 +143,35 @@ export const sanitizePhotoForPDF = (photo: string | null | undefined): Promise<s
 };
 
 let cachedLogoBase64: string | null = null;
+
+// Preload logo eagerly for PDF generation
+if (typeof document !== 'undefined') {
+  const preloadImg = new Image();
+  preloadImg.crossOrigin = "anonymous";
+  preloadImg.onload = () => {
+    try {
+      const w = preloadImg.naturalWidth || 128;
+      const h = preloadImg.naturalHeight || 128;
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(preloadImg, 0, 0);
+        cachedLogoBase64 = canvas.toDataURL('image/png');
+      }
+    } catch {
+      // canvas export error ignored
+    }
+  };
+  preloadImg.src = "/logo_transparent.png";
+}
+
 const getSidebarLogoBase64 = (): string => {
   if (cachedLogoBase64) return cachedLogoBase64;
   if (typeof document !== 'undefined') {
-    const img = document.querySelector('img[src="/logo.png"]') as HTMLImageElement;
-    if (img && img.complete) {
+    const img = (document.querySelector('img[src*="logo"]') || document.querySelector('img[src="/logo.png"]')) as HTMLImageElement;
+    if (img && img.complete && (img.naturalWidth || 0) > 0) {
       try {
         let w = img.naturalWidth || img.width || 128;
         let h = img.naturalHeight || img.height || 128;
@@ -163,7 +187,7 @@ const getSidebarLogoBase64 = (): string => {
           return cachedLogoBase64;
         }
       } catch (e) {
-        console.warn("Failed to extract logo.png canvas", e);
+        console.warn("Failed to extract logo canvas", e);
       }
     }
   }
@@ -639,7 +663,7 @@ export const generateMonthlyHSEReport = async (
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(footerText[0], footerText[1], footerText[2]);
-    doc.text("L'Esprit de Sécurité Permanent est Obligatoire – EXCELLENCE HSE", 12, 198);
+    doc.text("L'Esprit de Sécurité Permanent est Obligatoire – HYDROMINES HSE", 12, 198);
     doc.text(`Diapositive ${slideNum} sur ${totalSlides}`, 285, 198, { align: 'right' });
   };
 
@@ -1326,7 +1350,7 @@ export const generateMonthlyHSEReport = async (
           doc.setFont('helvetica', 'black');
           doc.setFontSize(6.5);
           doc.setTextColor(16, 185, 129); // Emerald
-          doc.text("RITUEL HYDRO-MINES EXCELLENCE HSE", centerX, centerY + 11.5, { align: 'center' });
+          doc.text("RITUEL HYDROMINES HSE", centerX, centerY + 11.5, { align: 'center' });
 
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(5.5);
@@ -3679,7 +3703,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
   doc.setTextColor(212, 175, 55);
-  doc.text('HYDROMINES · EXCELLENCE HSE', 48, 24);
+  doc.text('HYDROMINES HSE', 48, 24);
 
   doc.setFontSize(9);
   doc.setFont('helvetica', 'bold');
@@ -4609,15 +4633,19 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   doc.text(`Suivi des consommations de ressources, rejets de poussières de galerie et gestion des déchets (${siteLabel})`, 14, 25);
   doc.line(14, 28, 196, 28);
 
-  const envRows = envMonitoringList.map(m => [
-    m.date || '-',
-    m.site || '',
-    m.consommationEau != null ? `${m.consommationEau.toLocaleString()} m³` : '-',
-    m.consommationGasoil != null ? `${m.consommationGasoil.toLocaleString()} L` : '-',
-    m.poussieres != null ? `${m.poussieres} mg/m³` : '-',
-    m.dechetsProduits != null ? `${m.dechetsProduits.toLocaleString()} kg` : '-',
-    m.conforme !== false ? 'CONFORME ✓' : 'ÉCART / CAPA'
-  ]);
+  const envRows = envMonitoringList.map(m => {
+    const evalResult = db.getEnvMonitoringEvaluation(m);
+    const statusText = !evalResult.evaluable ? 'NON ÉVALUÉ' : (evalResult.conforme ? 'CONFORME ✓' : 'ÉCART / CAPA');
+    return [
+      m.date || '-',
+      m.site || '',
+      m.consommationEau != null ? `${m.consommationEau.toLocaleString()} m³` : '-',
+      m.consommationGasoil != null ? `${m.consommationGasoil.toLocaleString()} L` : '-',
+      m.poussieres != null ? `${m.poussieres} mg/m³` : '-',
+      m.dechetsProduits != null ? `${m.dechetsProduits.toLocaleString()} kg` : '-',
+      statusText
+    ];
+  });
 
   autoTable(doc, {
     startY: 32,
@@ -4768,7 +4796,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   const typeEqLabels: Record<string, string> = {
     'DETECTEUR_4GAZ': 'Détecteur 4-Gaz Portatif (CO/NO2/O2/H2S)',
     'ANEMOMETRE': 'Anémomètre d\'Aérage Minier',
-    'BALANCE_PESAGE': 'Instrument de Pesage / Balance',
+    'POUSSIEROMETRE': 'Poussièromètre (mesure de poussières)',
     'SONOMÈTRE': 'Sonomètre d\'ambiance atelier/fond',
     'AUTRE': 'Instrument Critique Minier'
   };
@@ -4812,7 +4840,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   const prestationLabels: Record<string, string> = {
     'SOUS_TRAITANCE_TRAVAUX': 'Travaux miniers / Forage',
     'FOURNITURE_MATERIEL': 'Fourniture explosifs / Matériel',
-    'SERVICE_EXTERNE': 'Traitement effluents / Service',
+    'SERVICE_EXTERNE': 'Service externe / Prestation',
     'TRANSPORT': 'Transport lourd (déblais/matériaux)',
     'AUTRE': 'Prestation minière'
   };

@@ -384,6 +384,20 @@
         "actif": { "type": "boolean" }
       },
       "required": ["id", "site", "parametre", "nomParametre", "seuilMax", "unite", "nature", "actif"]
+    },
+    "ExigenceConformite": {
+      "title": "ExigenceConformite",
+      "description": "ISO 14001 Clause 6.1.3 Compliance obligations from client and site",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "kind": { "type": "string", "enum": ["EXIGENCE", "DECLARATION_AUCUNE"] },
+        "site": { "type": "string" },
+        "actif": { "type": "boolean" },
+        "intitule": { "type": "string" },
+        "statutConformite": { "type": "string" }
+      },
+      "required": ["id", "kind", "site", "actif"]
     }
   },
   "firestore": {
@@ -415,6 +429,7 @@
     "/fournisseurs/{id}": { "schema": "Fournisseur", "description": "ISO 9001 Clause 8.4 External Providers" },
     "/permis_travail/{id}": { "schema": "PermisTravail", "description": "ISO 45001 Clause 8.1 Work Permits" },
     "/communications_externes/{id}": { "schema": "CommunicationExterne", "description": "ISO 14001 Clause 7.4 External Communications" },
-    "/seuils_env/{id}": { "schema": "SeuilEnv", "description": "ISO 14001 Environmental Thresholds" }
+    "/seuils_env/{id}": { "schema": "SeuilEnv", "description": "ISO 14001 Environmental Thresholds" },
+    "/exigences_conformite/{id}": { "schema": "ExigenceConformite", "description": "ISO 14001 Clause 6.1.3 Compliance Obligations" }
   }
 }

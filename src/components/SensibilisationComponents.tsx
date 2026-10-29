@@ -68,7 +68,7 @@ const THEMES = [
   "Signalisation et communication au fond (Radio/Codes)",
   "Lutte contre la poussière : Abattage et Arrosage",
   "Premiers secours en milieu souterrain",
-  "Gestion des effluents et huiles usagées",
+  "Gestion des huiles usagées et des déversements",
   "Vérification des engins avant poste (Prise en main)",
   "Consignes en cas de perte de visibilité (Fumée/Poussière)",
   "Sécurité du personnel en zone de tir",
@@ -146,7 +146,7 @@ export function SensibilisationModule() {
       const itemNorme = item.norme || "SECURITE";
       return itemNorme === filterNorme;
     })
-    .filter((item) => item.theme.toLowerCase().includes(search.toLowerCase()))
+    .filter((item) => (item.theme || "").toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
   const filteredExercices = exercices
@@ -1474,18 +1474,19 @@ export const THEME_PRESETS: Record<string, { risques: string[]; prevention: stri
     ],
     urgence: "Face à l'accident : sécurisez le lieu (sécurité d'abord), protégez le blessé contre d'autres chutes, puis lancez l'appel d'urgence."
   },
-  "Gestion des effluents et huiles usagées": {
+  "Gestion des huiles usagées et des déversements": {
     risques: [
-      "Infiltration irrémédiable d'hydrocarbures altérant la qualité de l'eau souterraine.",
-      "Accumulation de graisses combustibles à proximité des zones de mécanique du fond.",
+      "Infiltration irrémédiable d'hydrocarbures altérant la qualité des sols et nappes d'eau souterraine.",
+      "Accumulation de graisses et huiles combustibles à proximité des zones de mécanique du fond.",
       "Chutes et glissades de compagnons par pellicule d'huile projetée sur la piste."
     ],
     prevention: [
       "Placer des plateaux et cuves d'égouttage sous les engins lors de chaque vidange.",
-      "Entreposer tous les fûts de liquides techniques dans les zones de rétention étanches.",
-      "Épandre des absorbants d'origine minérale sur toute flaque résiduelle décelée."
+      "Entreposer tous les fûts d'huiles et liquides techniques dans les zones de rétention étanches.",
+      "Épandre des absorbants d'origine minérale sur toute flaque résiduelle ou fuite décelée.",
+      "Assurer la récupération et la traçabilité complète des huiles usagées."
     ],
-    urgence: "Notre devoir de mineur intègre la protection de l'environnement de travail. Contenez toute fuite d'huile d'engin par des absorbants ou de la sciure !"
+    urgence: "Notre devoir de mineur intègre la protection de l'environnement de travail. Contenez toute fuite d'huile ou déversement par des absorbants ou de la sciure !"
   },
   "Vérification des engins avant poste (Prise en main)": {
     risques: [
@@ -1541,6 +1542,23 @@ export const THEME_PRESETS: Record<string, { risques: string[]; prevention: stri
   }
 };
 
+// Table de rétro-compatibilité en lecture pour les anciens libellés de thèmes hors métier
+export const THEME_LEGACY_MAP: Record<string, string> = {
+  'Gestion des effluents et huiles usagées': 'Gestion des huiles usagées et des déversements',
+};
+
+export const normalizeTheme = (theme?: string | null): string => {
+  if (!theme) return '';
+  return THEME_LEGACY_MAP[theme] || theme;
+};
+
+// Rétro-compatibilité : assurer que l'ancien libellé pointe vers le nouveau contenu
+for (const [oldTheme, newTheme] of Object.entries(THEME_LEGACY_MAP)) {
+  if (THEME_PRESETS[newTheme]) {
+    THEME_PRESETS[oldTheme] = THEME_PRESETS[newTheme];
+  }
+}
+
 export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () => void; editingItem: any }) {
   const [data, setData] = useState<Partial<Sensibilisation>>(() => {
     if (editingItem) {
@@ -1583,6 +1601,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
     };
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [customFieldsTouched, setCustomFieldsTouched] = useState({
     esprit: !!editingItem,
     risques: !!editingItem,
@@ -1628,7 +1647,8 @@ Dans le cadre de l'animation active de notre culture « Zéro Accident » chez E
 • ANIMATION & ÉCHANGES PARTICIPATIFS :
 La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Les discussions ont favorisé une prise de parole libre et proactive de la part de l'ensemble de l'équipe. Chacun a pu contribuer activement en partageant ses observations opérationnelles directes et ses remarques pragmatiques sur les meilleures pratiques de terrain.`;
 
-  const preset = THEME_PRESETS[data.theme || ""] || null;
+  const effectiveTheme = normalizeTheme(data.theme);
+  const preset = THEME_PRESETS[effectiveTheme] || THEME_PRESETS[data.theme || ""] || null;
   const presetQualite = THEME_PRESETS_QUALITE[data.theme || ""] || null;
 
   const defaultRisques = isQualite
@@ -1758,43 +1778,44 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
   };
 
   const handleSave = async () => {
+    setFormError(null);
     if (!data.site || !data.theme) {
-      alert("ERREUR : Le site et le thème sont obligatoires.");
+      setFormError("ERREUR : Le site et le thème sont obligatoires.");
       return;
     }
 
     if (!data.objet) {
-      alert("ERREUR : L'objet de la session est obligatoire (Compétence / formation, Sensibilisation SST — §7.3, Sensibilisation ENV — §7.3 ou Urgence / évacuation).");
+      setFormError("ERREUR : L'objet de la session est obligatoire (Compétence / formation, Sensibilisation SST — §7.3, Sensibilisation ENV — §7.3 ou Urgence / évacuation).");
       return;
     }
 
     if (data.objet === 'SENSIBILISATION_SST' && (!data.sujets73 || data.sujets73.length === 0)) {
-      alert("ERREUR : Pour une Sensibilisation SST (§7.3), vous devez sélectionner au moins un sujet normatif parmi les 6 proposés.");
+      setFormError("ERREUR : Pour une Sensibilisation SST (§7.3), vous devez sélectionner au moins un sujet normatif parmi les 6 proposés.");
       return;
     }
 
     if (data.objet === 'SENSIBILISATION_ENV' && (!data.sujetsEnv || data.sujetsEnv.length === 0)) {
-      alert("ERREUR : Pour une Sensibilisation environnementale (§7.3), vous devez sélectionner au moins un sujet normatif parmi les 4 proposés.");
+      setFormError("ERREUR : Pour une Sensibilisation environnementale (§7.3), vous devez sélectionner au moins un sujet normatif parmi les 4 proposés.");
       return;
     }
 
     if (data.date && new Date(data.date) > new Date()) {
-      alert("ERREUR : La date de la causerie ne peut pas être située dans le futur.");
+      setFormError("ERREUR : La date de la causerie ne peut pas être située dans le futur.");
       return;
     }
 
     if (!data.presents || data.presents < 1) {
-      alert("ERREUR : Le nombre de participants présents doit être d'au moins 1 personne.");
+      setFormError("ERREUR : Le nombre de participants présents doit être d'au moins 1 personne.");
       return;
     }
 
     if (!data.duree || data.duree < 5) {
-      alert("ERREUR : La durée de la sensibilisation doit être d'au moins 5 minutes.");
+      setFormError("ERREUR : La durée de la sensibilisation doit être d'au moins 5 minutes.");
       return;
     }
 
     if (!data.photo) {
-      alert("ERREUR CRITIQUE : Une photo preuve terrain est obligatoire (OBLIGATOIRE) pour enregistrer la causerie de sécurité.");
+      setFormError("ERREUR CRITIQUE : Une photo preuve terrain est obligatoire pour enregistrer la causerie de sécurité.");
       return;
     }
 
@@ -1898,8 +1919,8 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
         generateSensibilisationPDF(newItem);
       }
       onSuccess();
-    } catch (err) {
-      alert("Erreur lors de l'enregistrement.");
+    } catch (err: any) {
+      setFormError("Erreur lors de l'enregistrement de la sensibilisation : " + (err.message || err));
     } finally {
       setIsSubmitting(false);
     }
@@ -2310,6 +2331,12 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
             />
           </label>
         </div>
+
+        {formError && (
+          <div className="p-4 bg-red-50 border border-red-200 text-red-700 text-xs font-bold rounded-2xl text-center">
+            {formError}
+          </div>
+        )}
 
         <button
           onClick={handleSave}

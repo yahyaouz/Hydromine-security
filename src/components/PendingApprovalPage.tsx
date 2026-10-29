@@ -10,7 +10,7 @@ interface PendingApprovalPageProps {
 
 export function PendingApprovalPage({ accountDetails, onCancel }: PendingApprovalPageProps) {
   const isRejected = accountDetails?.rejected === true;
-  const accountName = accountDetails?.name || "Collaborateur Excellence";
+  const accountName = accountDetails?.name || "Collaborateur HydroMines";
   const accountFonction = accountDetails?.fonction || "Poste indéterminé";
   const accountSite = accountDetails?.site || "Chantier d'affectation";
   const accountEmail = accountDetails?.email || "";
@@ -36,10 +36,10 @@ export function PendingApprovalPage({ accountDetails, onCancel }: PendingApprova
             backgroundPosition: "center",
           }}
         >
-          <div className={`w-20 h-20 mx-auto mb-3 select-none flex items-center justify-center p-2 ${isRejected ? 'bg-red-950/60' : 'bg-amber-950/60'} rounded-3xl border ${isRejected ? 'border-red-500/30' : 'border-amber-500/30'} relative backdrop-blur-sm`}>
+          <div className="w-20 h-20 mx-auto mb-3 select-none flex items-center justify-center p-2.5 bg-white rounded-2xl shadow-md border border-slate-200/80 relative">
             <img 
-              src="/logo.png" 
-              alt="Excellence Corporate Logo" 
+              src="/logo_transparent.png" 
+              alt="HydroMines Corporate Logo" 
               className="w-full h-full object-contain"
             />
             <div className={`absolute -bottom-1 -right-1 p-1 ${isRejected ? 'bg-red-600' : 'bg-[#E82127]'} rounded-lg shadow text-white`}>
@@ -47,8 +47,8 @@ export function PendingApprovalPage({ accountDetails, onCancel }: PendingApprova
             </div>
           </div>
 
-          <h2 className="text-[15px] font-black uppercase tracking-widest text-[#B8960C] mb-1">
-            EXCELLENCE HSE
+          <h2 className="text-[15px] font-black uppercase tracking-widest text-[#D4AF37] mb-1">
+            HYDROMINES HSE
           </h2>
         </div>
         
@@ -73,13 +73,13 @@ export function PendingApprovalPage({ accountDetails, onCancel }: PendingApprova
                     Votre demande d'inscription a été refusée.
                   </p>
                   <p className="text-[11px] text-slate-500 leading-relaxed font-medium">
-                    Pour des raisons de de haute sécurité minière ou d'habilitation, l'administrateur a rejeté votre demande de création de compte.
+                    Pour des raisons de sécurité ou d'habilitation, l'administrateur a rejeté votre demande de création de compte.
                   </p>
                 </div>
               </div>
               <div dir="rtl" className="text-right border-t border-slate-100 pt-3 mt-3">
                 <p className="text-xs font-bold text-red-650 font-sans leading-relaxed">
-                  تم رفض طلبكم للولوج إلى منصة EXCELLENCE من طرف إدارة السلامة لعدم تمثيل معايير رخصة الدخول والمسؤولية الأمنية بالحفر والمناجم.
+                  تم رفض طلبكم للولوج إلى منصة هيدرومين للسلامة (Hydromines HSE) من طرف إدارة السلامة لعدم استيفاء معايير رخصة الدخول والمسؤولية الأمنية.
                 </p>
               </div>
             </>
@@ -88,13 +88,13 @@ export function PendingApprovalPage({ accountDetails, onCancel }: PendingApprova
               <div className="flex items-start gap-2.5 text-slate-700">
                 <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
                 <p className="text-xs font-bold leading-normal">
-                  Votre demande d'inscription à la plateforme Excellence HSE a bien été enregistrée.
+                  Votre demande d'inscription à la Plateforme Hydromines HSE a bien été enregistrée.
                 </p>
               </div>
               <div className="flex items-start gap-2.5 text-slate-700 border-t border-slate-100 pt-3">
                 <ShieldAlert className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
                 <p className="text-xs font-medium text-slate-650 leading-relaxed">
-                  Pour des raisons de haute sécurité minière, vous devez attendre que l'administrateur de l'application approuve votre inscription avant de pouvoir naviguer.
+                  Pour des raisons de sécurité, vous devez attendre que l'administrateur de l'application approuve votre inscription avant de pouvoir naviguer.
                 </p>
               </div>
             </>

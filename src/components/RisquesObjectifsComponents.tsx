@@ -20,7 +20,7 @@ import {
   ChecklistItemConfig, AuditPointage, PointageExplanation, PlannedDay, DialogueEditLog, HierarchyCategory,
   MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, HseWeeklyReport,
   IsoObligation, ObligationFrequence, ObligationStatut, ObligationEcheance, DocumentIso, DocCategorie,
-  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog
+  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog, EtapeCycleDeVie
 } from "../types";
 import { db, SecurityThreat, BannedUser } from "../lib/db";
 import { sanitizeInput, detectThreat, validateImageFile, buildThreatReport } from "../lib/security";
@@ -28,7 +28,7 @@ import { auth, db as firestore, storage } from "../lib/firebase";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { doc, onSnapshot, collection } from "firebase/firestore";
 import { PDFDownloadLink } from "./PDFDownloadLink";
-import { ISO_DETAILS } from "../constants/isoData";
+import { ISO_DETAILS, ETAPES_CYCLE_DE_VIE, ETAPES_CYCLE_DE_VIE_LABELS } from "../constants/isoData";
 import { ISO_CLAUSES_MAP, getIsoScoreStatus, getIsoScoreColor, getIsoScoreLabel } from "../constants/isoMapping";
 import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calculerDateRevision } from "../constants/documentsObligatoires";
 import { LAWS_DATA } from "../constants/laws";
@@ -65,7 +65,7 @@ const THEMES = [
   "Signalisation et communication au fond (Radio/Codes)",
   "Lutte contre la poussière : Abattage et Arrosage",
   "Premiers secours en milieu souterrain",
-  "Gestion des effluents et huiles usagées",
+  "Huiles usagées et déchets dangereux",
   "Vérification des engins avant poste (Prise en main)",
   "Consignes en cas de perte de visibilité (Fumée/Poussière)",
   "Sécurité du personnel en zone de tir",
@@ -108,6 +108,14 @@ export function RegistreRisquesModule() {
   const [formTravailleursConsultes, setFormTravailleursConsultes] = useState<string>('');
   const [formSituationTravail, setFormSituationTravail] = useState<'HABITUELLE' | 'INHABITUELLE' | 'URGENCE_POTENTIELLE' | ''>('');
   const [formPersonnesExposees, setFormPersonnesExposees] = useState<('TRAVAILLEURS' | 'INTERVENANTS_EXTERIEURS' | 'VISITEURS' | 'VOISINAGE')[]>([]);
+
+  // ISO 14001:2026 6.1.2 form states
+  const [formEtapeCycleDeVie, setFormEtapeCycleDeVie] = useState<EtapeCycleDeVie | ''>('');
+  const [formConditionFonctionnement, setFormConditionFonctionnement] = useState<'NORMALE' | 'ANORMALE' | 'URGENCE' | ''>('');
+  const [formMaitriseOuInfluence, setFormMaitriseOuInfluence] = useState<'MAITRISE' | 'INFLUENCE' | ''>('');
+  const [formAspectSignificatif, setFormAspectSignificatif] = useState<'NON_EVALUE' | 'SIGNIFICATIF' | 'NON_SIGNIFICATIF'>('NON_EVALUE');
+  const [formCritereSignificativite, setFormCritereSignificativite] = useState<string>('');
+  const [formSignificativiteError, setFormSignificativiteError] = useState<string | null>(null);
 
   const currentUser = db.getCurrentUser();
   const isAdmin = !!(currentUser && (currentUser.role === 'ADMIN_HSE' || (currentUser as any).actualRole === 'SUPER_ADMIN' || (currentUser as any).actualRole === 'ADMIN' || (currentUser as any).role === 'SUPER_ADMIN'));
@@ -156,6 +164,12 @@ export function RegistreRisquesModule() {
     setFormTravailleursConsultes('');
     setFormSituationTravail('');
     setFormPersonnesExposees([]);
+    setFormEtapeCycleDeVie('');
+    setFormConditionFonctionnement('');
+    setFormMaitriseOuInfluence('');
+    setFormAspectSignificatif('NON_EVALUE');
+    setFormCritereSignificativite('');
+    setFormSignificativiteError(null);
   };
 
   const handleOpenNew = () => {
@@ -188,6 +202,14 @@ export function RegistreRisquesModule() {
     setFormTravailleursConsultes(r.travailleursConsultes || '');
     setFormSituationTravail(r.situationTravail || '');
     setFormPersonnesExposees(r.personnesExposees || []);
+    setFormEtapeCycleDeVie(r.etapeCycleDeVie || '');
+    setFormConditionFonctionnement(r.conditionFonctionnement || '');
+    setFormMaitriseOuInfluence(r.maitriseOuInfluence || '');
+    setFormAspectSignificatif(
+      r.aspectSignificatif === true ? 'SIGNIFICATIF' : r.aspectSignificatif === false ? 'NON_SIGNIFICATIF' : 'NON_EVALUE'
+    );
+    setFormCritereSignificativite(r.critereSignificativite || '');
+    setFormSignificativiteError(null);
     setIsModalOpen(true);
   };
 
@@ -210,8 +232,16 @@ export function RegistreRisquesModule() {
       .filter(Boolean);
 
     const isEnv = formTypeRisque === 'ENVIRONNEMENT';
-    const isQualite = formTypeRisque === 'QUALITE';
     const hasSource = isEnv && formClauseOrigine && formSourceReference.trim();
+
+    // Validation: si aspect est évalué (significatif ou non significatif), le critère est obligatoire (≥10 car.)
+    if (isEnv && formAspectSignificatif !== 'NON_EVALUE') {
+      if (!formCritereSignificativite || formCritereSignificativite.trim().length < 10) {
+        setFormSignificativiteError("Le critère de significativité retenu est obligatoire et doit comporter au moins 10 caractères.");
+        return;
+      }
+    }
+    setFormSignificativiteError(null);
 
     const payload: any = {
       site: formSite,
@@ -235,6 +265,11 @@ export function RegistreRisquesModule() {
       travailleursConsultes: formTravailleursConsultes.trim() || undefined,
       situationTravail: formTypeRisque === 'SECURITE' ? (formSituationTravail || undefined) : undefined,
       personnesExposees: formTypeRisque === 'SECURITE' && formPersonnesExposees.length > 0 ? formPersonnesExposees : undefined,
+      etapeCycleDeVie: isEnv && formEtapeCycleDeVie ? formEtapeCycleDeVie : undefined,
+      conditionFonctionnement: isEnv && formConditionFonctionnement ? formConditionFonctionnement : undefined,
+      maitriseOuInfluence: isEnv && formMaitriseOuInfluence ? formMaitriseOuInfluence : undefined,
+      aspectSignificatif: isEnv && formAspectSignificatif !== 'NON_EVALUE' ? (formAspectSignificatif === 'SIGNIFICATIF') : undefined,
+      critereSignificativite: isEnv && formAspectSignificatif !== 'NON_EVALUE' && formCritereSignificativite.trim() ? formCritereSignificativite.trim() : undefined,
       sourceTracable: hasSource ? {
         clauseOrigine: formClauseOrigine as '4.1' | '4.2' | '6.1.2' | '6.1.3',
         reference: formSourceReference.trim()
@@ -484,6 +519,17 @@ export function RegistreRisquesModule() {
                               OPPORTUNITÉ
                             </span>
                           )}
+                          {r.typeRisque === 'ENVIRONNEMENT' && r.aspectSignificatif !== undefined && (
+                            r.aspectSignificatif ? (
+                              <span className="inline-block px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-bold text-[10px]">
+                                Significatif
+                              </span>
+                            ) : (
+                              <span className="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-300 font-bold text-[10px]">
+                                Non significatif
+                              </span>
+                            )
+                          )}
                         </div>
                         <p className="font-bold text-slate-900 block">{r.categorie}</p>
                         {r.documentDirLie && (
@@ -509,6 +555,30 @@ export function RegistreRisquesModule() {
                           <p className="text-[10px] text-emerald-700 bg-emerald-50 rounded px-1.5 py-0.5 inline-block border border-emerald-200">
                             👥 Consultés (§5.4 e 2) : {r.travailleursConsultes}
                           </p>
+                        )}
+                        {r.typeRisque === 'ENVIRONNEMENT' && (
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {r.etapeCycleDeVie && (
+                              <span className="text-[10px] text-teal-700 bg-teal-50 rounded px-1.5 py-0.5 border border-teal-200" title={ETAPES_CYCLE_DE_VIE_LABELS[r.etapeCycleDeVie] || r.etapeCycleDeVie}>
+                                🔄 {r.etapeCycleDeVie === 'ACHATS_APPROVISIONNEMENT' ? 'Achats' : r.etapeCycleDeVie === 'ACTIVITE_GALERIE' ? 'Galerie' : r.etapeCycleDeVie === 'LOGISTIQUE_MATERIEL' ? 'Logistique' : 'Fin de vie'}
+                              </span>
+                            )}
+                            {r.conditionFonctionnement && (
+                              <span className="text-[10px] text-sky-700 bg-sky-50 rounded px-1.5 py-0.5 border border-sky-200">
+                                ⚡ {r.conditionFonctionnement === 'NORMALE' ? 'Normale' : r.conditionFonctionnement === 'ANORMALE' ? 'Anormale' : 'Urgence'}
+                              </span>
+                            )}
+                            {r.maitriseOuInfluence && (
+                              <span className="text-[10px] text-emerald-700 bg-emerald-50 rounded px-1.5 py-0.5 border border-emerald-200">
+                                🎯 {r.maitriseOuInfluence === 'MAITRISE' ? 'Maîtrisé' : 'Influencé'}
+                              </span>
+                            )}
+                            {r.critereSignificativite && (
+                              <span className="text-[10px] text-slate-600 bg-slate-50 rounded px-1.5 py-0.5 border border-slate-200 block w-full truncate" title={r.critereSignificativite}>
+                                Critère : {r.critereSignificativite}
+                              </span>
+                            )}
+                          </div>
                         )}
                       </td>
 
@@ -643,7 +713,7 @@ export function RegistreRisquesModule() {
                     list="categories-risques-suggestions"
                     value={formCategorie}
                     onChange={(e) => setFormCategorie(e.target.value)}
-                    placeholder="Ex: Soutènement / Purge, Rejets hydriques, Contrôle qualité..."
+                    placeholder="Ex: Soutènement / Purge, Eaux de galerie, Contrôle qualité..."
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
                   />
                   <datalist id="categories-risques-suggestions">
@@ -660,7 +730,7 @@ export function RegistreRisquesModule() {
                     <option value="Relations de travail (harcèlement, intimidation)" />
                     <option value="Facteurs humains" />
                     <option value="Culture de sécurité" />
-                    <option value="Rejets hydriques & Environnement" />
+                    <option value="Eaux de galerie (pompage vers le point désigné)" />
                     <option value="Contrôle qualité" />
                   </datalist>
                 </div>
@@ -709,57 +779,203 @@ export function RegistreRisquesModule() {
                 </div>
               )}
 
-              {/* SECTION ENVIRONNEMENT ISO 14001:2026 (Clause 6.1.4 - Risques & Opportunités) */}
+              {/* SECTION ENVIRONNEMENT ISO 14001:2026 */}
               {formTypeRisque === 'ENVIRONNEMENT' && (
-                <div className="p-4 bg-emerald-950/20 border border-emerald-500/30 rounded-2xl space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="font-bold text-emerald-400 uppercase tracking-wider text-[11px] block">
-                        Exigence ISO 14001:2026 — Clause 6.1.4 (Risques & Opportunités)
-                      </span>
-                      <p className="text-[11px] text-slate-400">
-                        Identification de la nature et traçabilité documentée vers la source d&apos;origine
-                      </p>
+                <div className="space-y-4">
+                  {/* Bloc Clause 6.1.4 (Risques & Opportunités + Traçabilité) */}
+                  <div className="p-4 bg-emerald-950/20 border border-emerald-500/30 rounded-2xl space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span className="font-bold text-emerald-400 uppercase tracking-wider text-[11px] block">
+                          Exigence ISO 14001:2026 — Clause 6.1.4 (Risques & Opportunités)
+                        </span>
+                        <p className="text-[11px] text-slate-400">
+                          Identification de la nature et traçabilité documentée vers la source d&apos;origine
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div>
+                        <label className="block text-slate-300 font-semibold mb-1 text-sm">Nature de l&apos;élément *</label>
+                        <select
+                          value={formNatureRisqueOpp}
+                          onChange={(e) => setFormNatureRisqueOpp(e.target.value as 'RISQUE' | 'OPPORTUNITE')}
+                          className="w-full bg-slate-900 border border-emerald-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-400 text-sm"
+                        >
+                          <option value="RISQUE">Risque environnemental</option>
+                          <option value="OPPORTUNITE">Opportunité environnementale</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-slate-300 font-semibold mb-1 text-sm">Clause d&apos;origine</label>
+                        <select
+                          value={formClauseOrigine}
+                          onChange={(e) => setFormClauseOrigine(e.target.value as any)}
+                          className="w-full bg-slate-900 border border-emerald-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-400 text-sm"
+                        >
+                          <option value="">-- Non spécifiée (Optionnel) --</option>
+                          <option value="4.1">4.1 Contexte</option>
+                          <option value="4.2">4.2 Parties intéressées</option>
+                          <option value="6.1.2">6.1.2 Aspects environnementaux</option>
+                          <option value="6.1.3">6.1.3 Obligations de conformité</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-slate-300 font-semibold mb-1 text-sm">Référence source</label>
+                        <input
+                          type="text"
+                          value={formSourceReference}
+                          onChange={(e) => setFormSourceReference(e.target.value)}
+                          placeholder="Ex: Analyse de contexte 4.1, Registre des PI 4.2..."
+                          className="w-full bg-slate-900 border border-emerald-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-400 placeholder:text-slate-500 text-sm"
+                        />
+                      </div>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div>
-                      <label className="block text-slate-300 font-semibold mb-1">Nature</label>
-                      <select
-                        value={formNatureRisqueOpp}
-                        onChange={(e) => setFormNatureRisqueOpp(e.target.value as 'RISQUE' | 'OPPORTUNITE')}
-                        className="w-full bg-slate-900 border border-emerald-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-400"
-                      >
-                        <option value="RISQUE">Risque</option>
-                        <option value="OPPORTUNITE">Opportunité</option>
-                      </select>
+                  {/* Bloc Aspect environnemental (ISO 14001 6.1.2) */}
+                  <div className="p-4 bg-teal-950/20 border border-teal-500/30 rounded-2xl space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span className="font-bold text-teal-400 uppercase tracking-wider text-[11px] block">
+                          Aspect environnemental (ISO 14001 6.1.2)
+                        </span>
+                        <p className="text-[11px] text-slate-400">
+                          Perspective de cycle de vie, conditions de fonctionnement, maîtrise/influence et significativité
+                        </p>
+                      </div>
                     </div>
 
-                    <div>
-                      <label className="block text-slate-300 font-semibold mb-1">Clause d&apos;origine</label>
-                      <select
-                        value={formClauseOrigine}
-                        onChange={(e) => setFormClauseOrigine(e.target.value as any)}
-                        className="w-full bg-slate-900 border border-emerald-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-400"
-                      >
-                        <option value="">-- Non spécifiée (Optionnel) --</option>
-                        <option value="4.1">4.1 Contexte</option>
-                        <option value="4.2">4.2 Parties intéressées</option>
-                        <option value="6.1.2">6.1.2 Aspects environnementaux</option>
-                        <option value="6.1.3">6.1.3 Obligations de conformité</option>
-                      </select>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      {/* Étape du cycle de vie */}
+                      <div>
+                        <label className="block text-slate-300 font-semibold mb-1 text-sm">Étape du cycle de vie</label>
+                        <select
+                          value={formEtapeCycleDeVie}
+                          onChange={(e) => setFormEtapeCycleDeVie(e.target.value as any)}
+                          className="w-full bg-slate-900 border border-teal-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-teal-400 text-sm"
+                        >
+                          <option value="">Non renseignée</option>
+                          {ETAPES_CYCLE_DE_VIE.map((etape) => (
+                            <option key={etape} value={etape}>
+                              {ETAPES_CYCLE_DE_VIE_LABELS[etape]}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Condition de fonctionnement */}
+                      <div>
+                        <label className="block text-slate-300 font-semibold mb-1 text-sm">Condition de fonctionnement</label>
+                        <select
+                          value={formConditionFonctionnement}
+                          onChange={(e) => setFormConditionFonctionnement(e.target.value as any)}
+                          className="w-full bg-slate-900 border border-teal-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-teal-400 text-sm"
+                        >
+                          <option value="">Non spécifiée</option>
+                          <option value="NORMALE">Normale</option>
+                          <option value="ANORMALE">Anormale</option>
+                          <option value="URGENCE">Situation d&apos;urgence</option>
+                        </select>
+                      </div>
+
+                      {/* Maîtrisé ou influencé */}
+                      <div>
+                        <label className="block text-slate-300 font-semibold mb-1 text-sm">Maîtrisé ou influencé par Hydromines</label>
+                        <select
+                          value={formMaitriseOuInfluence}
+                          onChange={(e) => setFormMaitriseOuInfluence(e.target.value as any)}
+                          className="w-full bg-slate-900 border border-teal-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-teal-400 text-sm"
+                        >
+                          <option value="">Non spécifié</option>
+                          <option value="MAITRISE">Maîtrisé</option>
+                          <option value="INFLUENCE">Influencé</option>
+                        </select>
+                      </div>
                     </div>
 
-                    <div>
-                      <label className="block text-slate-300 font-semibold mb-1">Référence</label>
-                      <input
-                        type="text"
-                        value={formSourceReference}
-                        onChange={(e) => setFormSourceReference(e.target.value)}
-                        placeholder="Description libre de la source précise..."
-                        className="w-full bg-slate-900 border border-emerald-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-400 placeholder:text-slate-500"
-                      />
+                    {/* Évaluation de la significativité & critère */}
+                    <div className="p-3 bg-slate-950/70 border border-slate-800 rounded-xl space-y-3">
+                      <div>
+                        <label className="block text-slate-300 font-semibold mb-1 text-sm">
+                          Évaluation de la significativité (ISO 14001 §6.1.2)
+                        </label>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFormAspectSignificatif('NON_EVALUE');
+                              setFormSignificativiteError(null);
+                            }}
+                            className={`p-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                              formAspectSignificatif === 'NON_EVALUE'
+                                ? 'bg-slate-800 text-white border-slate-600 ring-2 ring-slate-500/50'
+                                : 'bg-slate-900/60 text-slate-400 border-slate-800 hover:text-slate-200'
+                            }`}
+                          >
+                            ⚪ Non encore évalué
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFormAspectSignificatif('SIGNIFICATIF');
+                              setFormSignificativiteError(null);
+                            }}
+                            className={`p-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                              formAspectSignificatif === 'SIGNIFICATIF'
+                                ? 'bg-rose-950/60 text-rose-300 border-rose-500 ring-2 ring-rose-500/50'
+                                : 'bg-slate-900/60 text-slate-400 border-slate-800 hover:text-rose-400'
+                            }`}
+                          >
+                            🔴 Aspect significatif
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFormAspectSignificatif('NON_SIGNIFICATIF');
+                              setFormSignificativiteError(null);
+                            }}
+                            className={`p-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                              formAspectSignificatif === 'NON_SIGNIFICATIF'
+                                ? 'bg-slate-700 text-slate-200 border-slate-500 ring-2 ring-slate-500/50'
+                                : 'bg-slate-900/60 text-slate-400 border-slate-800 hover:text-slate-200'
+                            }`}
+                          >
+                            🔘 Évalué non significatif
+                          </button>
+                        </div>
+                      </div>
+
+                      {formAspectSignificatif !== 'NON_EVALUE' && (
+                        <div className="space-y-1.5 pt-1">
+                          <label className="block text-slate-300 font-semibold text-xs">
+                            Critère de significativité retenu * <span className="text-slate-400 font-normal">(minimum 10 caractères)</span>
+                          </label>
+                          <input
+                            type="text"
+                            value={formCritereSignificativite}
+                            onChange={(e) => {
+                              setFormCritereSignificativite(e.target.value);
+                              if (e.target.value.trim().length >= 10) {
+                                setFormSignificativiteError(null);
+                              }
+                            }}
+                            placeholder="Ex: Criticité brute ≥ 9, obligation légale de rejet, plainte riverains..."
+                            className="w-full bg-slate-900 border border-teal-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-teal-400 placeholder:text-slate-500 text-sm"
+                          />
+                          {formSignificativiteError && (
+                            <p className="text-xs text-rose-400 font-medium">
+                              ⚠️ {formSignificativiteError}
+                            </p>
+                          )}
+                          <p className="text-[11px] text-slate-400">
+                            Précisez la règle décisionnelle ayant conduit à classer cet aspect comme {formAspectSignificatif === 'SIGNIFICATIF' ? 'significatif' : 'non significatif'}.
+                          </p>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -2128,7 +2344,7 @@ export function ChangementsSmeModule() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formIntitule.trim() || !formMotif.trim() || !formConsequences.trim() || !formResponsable.trim()) {
-      alert("Veuillez renseigner tous les champs obligatoires (Intitulé, Motif, Conséquences potentielles, Responsable).");
+      showToast("Veuillez renseigner tous les champs obligatoires (Intitulé, Motif, Conséquences potentielles, Responsable).");
       return;
     }
 
@@ -2662,7 +2878,7 @@ export function ChangementsSmeModule() {
                   required
                   value={formConsequences}
                   onChange={(e) => setFormConsequences(e.target.value)}
-                  placeholder="Analyse d'impact : rejets environnementaux, sécurité des mineurs, continuité de production, conformité..."
+                  placeholder="Analyse d'impact : déversements, déchets, consommations, sécurité des mineurs, continuité de production, conformité..."
                   className="w-full bg-amber-50/50 border border-amber-300 rounded-xl p-3 text-slate-900 focus:outline-none focus:border-amber-500 focus:bg-white font-medium"
                 />
               </div>
@@ -2889,6 +3105,9 @@ export function FournisseursModule() {
   });
   const [formPlanActionId, setFormPlanActionId] = useState<string>('');
   const [formResponsable, setFormResponsable] = useState('');
+  const [formExigencesEnvCommuniquees, setFormExigencesEnvCommuniquees] = useState(false);
+  const [formDateCommunicationExigencesEnv, setFormDateCommunicationExigencesEnv] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
 
   const loadData = useCallback(() => {
     setFournisseurs(db.getFournisseurs());
@@ -2920,6 +3139,9 @@ export function FournisseursModule() {
     setFormDateProchaineReevaluation(d.toISOString().slice(0, 10));
     setFormPlanActionId('');
     setFormResponsable('');
+    setFormExigencesEnvCommuniquees(false);
+    setFormDateCommunicationExigencesEnv('');
+    setFormError(null);
   };
 
   const handleOpenCreate = () => {
@@ -2943,17 +3165,27 @@ export function FournisseursModule() {
     setFormDateProchaineReevaluation(f.dateProchaineReevaluation);
     setFormPlanActionId(f.planActionId || '');
     setFormResponsable(f.responsable);
+    setFormExigencesEnvCommuniquees(f.exigencesEnvCommuniquees ?? false);
+    setFormDateCommunicationExigencesEnv(f.dateCommunicationExigencesEnv || '');
+    setFormError(null);
     setIsModalOpen(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     if (!formRaisonSociale.trim()) {
-      alert("Veuillez saisir la raison sociale du fournisseur.");
+      setFormError("Veuillez saisir la raison sociale du fournisseur.");
+      return;
+    }
+    if ((formTypeRisque === 'ENVIRONNEMENT' || formTypeRisque === 'MULTIPLE') && formExigencesEnvCommuniquees && !formDateCommunicationExigencesEnv.trim()) {
+      setFormError("Veuillez renseigner la date de communication des exigences environnementales.");
       return;
     }
 
-    const payload = {
+    const isEnv = formTypeRisque === 'ENVIRONNEMENT' || formTypeRisque === 'MULTIPLE';
+
+    const payload: Partial<Fournisseur> = {
       raisonSociale: sanitizeInput(formRaisonSociale),
       typeRisque: formTypeRisque,
       typePrestation: formTypePrestation,
@@ -2969,13 +3201,15 @@ export function FournisseursModule() {
       statut: formStatut,
       dateProchaineReevaluation: formDateProchaineReevaluation,
       planActionId: (formStatut === 'REJETE' || formStatut === 'A_REEVALUER') ? (formPlanActionId || undefined) : undefined,
-      responsable: sanitizeInput(formResponsable) || 'Responsable Achats/HSE'
+      responsable: sanitizeInput(formResponsable) || 'Responsable Achats/HSE',
+      exigencesEnvCommuniquees: isEnv ? formExigencesEnvCommuniquees : undefined,
+      dateCommunicationExigencesEnv: isEnv && formExigencesEnvCommuniquees ? formDateCommunicationExigencesEnv : undefined
     };
 
     if (editingFournisseur) {
       await db.updateFournisseur(editingFournisseur.id, payload);
     } else {
-      await db.createFournisseur(payload);
+      await db.createFournisseur(payload as any);
     }
 
     loadData();
@@ -3013,7 +3247,7 @@ export function FournisseursModule() {
     await db.addPlanAction(newAction);
     setFormPlanActionId(capaId);
     loadData();
-    alert(`Plan d'action correctif (CAPA) créé avec succès et rattaché à ce fournisseur (Réf: #${capaId.slice(-6)}).`);
+    showToast(`Plan d'action correctif (CAPA) créé avec succès et rattaché à ce fournisseur (Réf: #${capaId.slice(-6)}).`);
   };
 
   // Alertes critiques (> 30 jours de retard)
@@ -3320,6 +3554,19 @@ export function FournisseursModule() {
                            f.typeRisque === 'MULTIPLE' ? 'MULTIPLE' : 'QUALITÉ'}
                         </span>
                       </div>
+                      {(f.typeRisque === 'ENVIRONNEMENT' || f.typeRisque === 'MULTIPLE') && (
+                        <div className="text-[9px] mt-1 font-bold">
+                          {f.exigencesEnvCommuniquees ? (
+                            <span className="text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                              ✓ Exigences transmises ({f.dateCommunicationExigencesEnv || 'oui'})
+                            </span>
+                          ) : (
+                            <span className="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                              ⚠️ Exigences non transmises
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </td>
                     <td className="p-4">{getCriticiteBadge(f.criticite)}</td>
                     <td className="p-4">
@@ -3659,6 +3906,56 @@ export function FournisseursModule() {
                     </select>
                   </div>
                 </motion.div>
+              )}
+
+              {/* Section Exigences environnementales transmises (ISO 14001:2026 § 8.1) */}
+              {(formTypeRisque === 'ENVIRONNEMENT' || formTypeRisque === 'MULTIPLE') && (
+                <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-3">
+                  <div className="flex items-center gap-2">
+                    <ShieldAlert className="w-4 h-4 text-emerald-700" />
+                    <span className="text-xs font-black uppercase tracking-wider text-emerald-900">
+                      Exigences environnementales transmises (ISO 14001:2026 § 8.1)
+                    </span>
+                  </div>
+                  <label className="flex items-center gap-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formExigencesEnvCommuniquees}
+                      onChange={(e) => {
+                        setFormExigencesEnvCommuniquees(e.target.checked);
+                        if (e.target.checked && !formDateCommunicationExigencesEnv) {
+                          setFormDateCommunicationExigencesEnv(new Date().toISOString().slice(0, 10));
+                        }
+                      }}
+                      className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-gray-300"
+                    />
+                    <span className="text-xs font-bold text-slate-800">
+                      Exigences environnementales communiquées au prestataire
+                    </span>
+                  </label>
+                  {formExigencesEnvCommuniquees && (
+                    <div className="space-y-1 pt-1">
+                      <label className="text-[11px] font-bold text-emerald-900 block">
+                        Date de communication des exigences (obligatoire) <span className="text-rose-600">*</span>
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={formDateCommunicationExigencesEnv}
+                        onChange={(e) => setFormDateCommunicationExigencesEnv(e.target.value)}
+                        className="w-full sm:w-64 px-3 py-2 rounded-xl bg-white border border-emerald-200 text-xs text-slate-800 font-medium focus:outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Message d'erreur formulaire */}
+              {formError && (
+                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
+                  <AlertOctagon className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{formError}</span>
+                </div>
               )}
 
               {/* FOOTER ACTIONS */}

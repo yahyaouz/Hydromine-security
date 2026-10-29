@@ -66,7 +66,7 @@ const THEMES = [
   "Signalisation et communication au fond (Radio/Codes)",
   "Lutte contre la poussière : Abattage et Arrosage",
   "Premiers secours en milieu souterrain",
-  "Gestion des effluents et huiles usagées",
+  "Huiles usagées et déchets dangereux",
   "Vérification des engins avant poste (Prise en main)",
   "Consignes en cas de perte de visibilité (Fumée/Poussière)",
   "Sécurité du personnel en zone de tir",
@@ -95,6 +95,14 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
 
   // Editing state
   const [editingAnomaly, setEditingAnomaly] = useState<Anomaly | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
+
+  // Toast notification state
+  const [toastMsg, setToastMsg] = useState<{ text: string; type: "error" | "success" } | null>(null);
+  const showToast = (text: string, type: "error" | "success" = "error") => {
+    setToastMsg({ text, type });
+    setTimeout(() => setToastMsg(null), 4000);
+  };
 
   const refresh = () => setItems(db.getAnomalies());
 
@@ -239,7 +247,19 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
   );
 
   return (
-    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
+    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24 relative">
+      {/* Toast notification */}
+      {toastMsg && (
+        <div className={`fixed top-6 right-6 z-50 flex items-center gap-3 px-5 py-3 rounded-2xl shadow-xl border text-sm font-bold backdrop-blur-md transition-all ${
+          toastMsg.type === "error"
+            ? "bg-rose-900/95 border-rose-500 text-rose-100"
+            : "bg-emerald-900/95 border-emerald-500 text-emerald-100"
+        }`}>
+          <span>{toastMsg.text}</span>
+          <button onClick={() => setToastMsg(null)} className="ml-2 text-xs opacity-75 hover:opacity-100 cursor-pointer">✕</button>
+        </div>
+      )}
+
       {/* Title block */}
       <div className="flex items-center justify-between">
         <div className="space-y-1">
@@ -537,7 +557,7 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                           onChange={(e) => {
                             const newStatut = e.target.value as any;
                             if (newStatut === "RESOLU" && !a.actionImmediate && !a.actionCorrective) {
-                              alert("Pour marquer une anomalie comme RÉSOLU, une action immédiate ou une action corrective doit être renseignée dans la fiche.");
+                              showToast("Pour marquer une anomalie comme RÉSOLU, une action immédiate ou une action corrective doit être renseignée dans la fiche.", "error");
                               return;
                             }
                             db.updateAnomaly(a.id, { statut: newStatut });
@@ -839,9 +859,18 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                 </div>
               </div>
 
+              {modalError && (
+                <div className="mx-8 p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs font-bold text-rose-800">
+                  {modalError}
+                </div>
+              )}
+
               <div className="p-8 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
                 <button
-                  onClick={() => setEditingAnomaly(null)}
+                  onClick={() => {
+                    setEditingAnomaly(null);
+                    setModalError(null);
+                  }}
                   className="px-6 py-4 bg-slate-200 text-slate-700 font-bold rounded-2xl text-[10px] uppercase shadow-sm active:scale-95 transition-all"
                 >
                   Annuler
@@ -849,11 +878,12 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                 <button
                   onClick={async () => {
                     if (editingAnomaly.statut === "RESOLU" && !editingAnomaly.actionImmediate && !editingAnomaly.actionCorrective) {
-                      alert("Impossible de marquer l'anomalie comme RÉSOLU sans préciser une action immédiate ou une action corrective.");
+                      setModalError("Impossible de marquer l'anomalie comme RÉSOLU sans préciser une action immédiate ou une action corrective.");
                       return;
                     }
                     await db.updateAnomaly(editingAnomaly.id, editingAnomaly);
                     setEditingAnomaly(null);
+                    setModalError(null);
                     refresh();
                   }}
                   className="px-6 py-4 bg-hydro text-white font-black rounded-2xl text-[10px] uppercase shadow-md active:scale-95 transition-all"
@@ -873,6 +903,7 @@ export function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => v
   const [workers] = useState<Travailleur[]>(db.getTravailleurs());
   const [manualResponsable, setManualResponsable] = useState(false);
   const [sessionAnomalies, setSessionAnomalies] = useState<Partial<Anomaly>[]>([]);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const currentUser = db.getCurrentUser();
   const isHseAdmin = !!(currentUser && (currentUser.role === "ADMIN_HSE" || (currentUser as any).actualRole === "SUPER_ADMIN" || (currentUser as any).actualRole === "ADMIN"));
@@ -937,9 +968,10 @@ export function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => v
 
   const handleAddAnomalyToSession = () => {
     if (!data.description) {
-      alert("ERREUR : La description de l'anomalie est obligatoire.");
+      setFormError("ERREUR : La description de l'anomalie est obligatoire.");
       return;
     }
+    setFormError(null);
 
     const ref = `ANO-${data.site}-${new Date().getFullYear()}-${Math.floor(Math.random() * 900) + 100}`;
     const newAnomaly: Partial<Anomaly> = {
@@ -980,9 +1012,10 @@ export function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => v
     }
 
     if (finalSession.length === 0) {
-      alert("ERREUR : Veuillez d'abord consigner au moins une anomalie avec une description.");
+      setFormError("ERREUR : Veuillez d'abord consigner au moins une anomalie avec une description.");
       return;
     }
+    setFormError(null);
 
     // Save all of them to the local DB / firebase!
     finalSession.forEach((ano) => {
@@ -1261,6 +1294,13 @@ export function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => v
                 </div>
               ))}
             </div>
+          </div>
+        )}
+
+        {/* Error message */}
+        {formError && (
+          <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs font-bold text-rose-800">
+            {formError}
           </div>
         )}
 

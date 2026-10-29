@@ -64,7 +64,7 @@ const THEMES = [
   "Signalisation et communication au fond (Radio/Codes)",
   "Lutte contre la poussière : Abattage et Arrosage",
   "Premiers secours en milieu souterrain",
-  "Gestion des effluents et huiles usagées",
+  "Gestion des huiles usagées et des déversements",
   "Vérification des engins avant poste (Prise en main)",
   "Consignes en cas de perte de visibilité (Fumée/Poussière)",
   "Sécurité du personnel en zone de tir",
@@ -114,6 +114,13 @@ export function WorkforceModule({ initialSearch = "", onClearSearch }: { initial
     categoryId: "",
   });
 
+  // Toast notification state
+  const [toastMsg, setToastMsg] = useState<{ text: string; type: "success" | "error" | "info" } | null>(null);
+  const showToast = (text: string, type: "success" | "error" | "info" = "info") => {
+    setToastMsg({ text, type });
+    setTimeout(() => setToastMsg(null), 4000);
+  };
+
   const refresh = () => {
     setWorkers(db.getTravailleurs());
     setCategories(db.getHierarchyCategories());
@@ -128,7 +135,7 @@ export function WorkforceModule({ initialSearch = "", onClearSearch }: { initial
     if (initialSearch) {
       setSearch(initialSearch);
       const foundWorker = workers.find(
-        (w) => `${w.prenom} ${w.nom}`.toLowerCase() === initialSearch.toLowerCase()
+        (w) => `${w.prenom || ""} ${w.nom || ""}`.toLowerCase().trim() === initialSearch.toLowerCase().trim()
       );
       if (foundWorker) {
         setFilterSite(foundWorker.site);
@@ -139,12 +146,12 @@ export function WorkforceModule({ initialSearch = "", onClearSearch }: { initial
   const filteredWorkers = workers
     .filter((w) => w.site === filterSite)
     .filter((w) =>
-      (w.prenom + " " + w.nom).toLowerCase().includes(search.toLowerCase()),
+      ((w.prenom || "") + " " + (w.nom || "")).toLowerCase().includes((search || "").toLowerCase()),
     );
 
   const handleAdd = async () => {
     if (!newWorker.nom || !newWorker.prenom || !newWorker.poste) {
-      alert("Veuillez remplir les informations obligatoires.");
+      showToast("Veuillez remplir les informations obligatoires.", "error");
       return;
     }
     const defaultSecteur = db.getSiteConfig(filterSite).secteurs[0] || "Souterrain";
@@ -191,13 +198,13 @@ export function WorkforceModule({ initialSearch = "", onClearSearch }: { initial
       actif: true,
       categoryId: "",
     });
-    alert("🟢 Personnel enregistré avec succès dans l'effectif site Excellence !");
+    showToast("Personnel enregistré avec succès dans l'effectif site !", "success");
   };
 
   const handleUpdate = async () => {
     if (!editingWorker) return;
     if (!editingWorker.nom || !editingWorker.prenom || !editingWorker.poste) {
-      alert("Erreur: Les champs Nom, Prénom et Poste sont obligatoires.");
+      showToast("Erreur: Les champs Nom, Prénom et Poste sont obligatoires.", "error");
       return;
     }
     
@@ -221,18 +228,18 @@ export function WorkforceModule({ initialSearch = "", onClearSearch }: { initial
     }
     
     setEditingWorker(null);
-    alert("🟢 Dossier RH mis à jour avec succès !");
+    showToast("Dossier RH mis à jour avec succès !", "success");
   };
 
   const handleAddCategory = async () => {
     if (!newCategoryName.trim()) {
-      alert("Veuillez saisir un nom pour la fonction / catégorie.");
+      showToast("Veuillez saisir un nom pour la fonction / catégorie.", "error");
       return;
     }
     
     if (editingCategory) {
       await db.updateHierarchyCategory(editingCategory.id, { name: newCategoryName.trim() });
-      alert("🟢 Nom de la fonction mis à jour !");
+      showToast("Nom de la fonction mis à jour !", "success");
     } else {
       const newCat: HierarchyCategory = {
         id: "cat_" + crypto.randomUUID(),
@@ -241,7 +248,7 @@ export function WorkforceModule({ initialSearch = "", onClearSearch }: { initial
         site: filterSite,
       };
       await db.addHierarchyCategory(newCat);
-      alert("🟢 Nouvelle fonction ajoutée !");
+      showToast("Nouvelle fonction ajoutée !", "success");
     }
     
     setNewCategoryName("");
@@ -262,7 +269,7 @@ export function WorkforceModule({ initialSearch = "", onClearSearch }: { initial
     await db.updateTravailleur(workerId, updates);
     refresh();
     setWorkerToMove(null);
-    alert("🟢 Personnel réaffecté avec succès !");
+    showToast("Personnel réaffecté avec succès !", "success");
   };
 
   const handleDeleteCategory = async () => {
@@ -284,7 +291,7 @@ export function WorkforceModule({ initialSearch = "", onClearSearch }: { initial
     await db.removeHierarchyCategory(categoryToDelete.id);
     setCategoryToDelete(null);
     refresh();
-    alert("🟢 Fonction supprimée. Les branches dépendantes et membres ont été rattachés.");
+    showToast("Fonction supprimée. Les branches dépendantes et membres ont été rattachés.", "success");
   };
 
   const executeDeleteWorker = async (w: Travailleur) => {
@@ -302,7 +309,7 @@ export function WorkforceModule({ initialSearch = "", onClearSearch }: { initial
   const handleAdjustPoints = async () => {
     if (!selectedWorkerDossier) return;
     if (!pointsExplanation.trim()) {
-      alert("Erreur: Veuillez spécifier un motif ou explication pour l'ajustement du score.");
+      showToast("Erreur: Veuillez spécifier un motif ou explication pour l'ajustement du score.", "error");
       return;
     }
 
@@ -337,16 +344,18 @@ export function WorkforceModule({ initialSearch = "", onClearSearch }: { initial
     setWorkers(prev => prev.map(w => w.id === selectedWorkerDossier.id ? updatedWorker : w));
     
     setPointsExplanation("");
-    alert(`🎯 Score de Sécurité mis à jour ! Nouveau solde: ${newPoints} points.`);
+    showToast(`Score de Sécurité mis à jour ! Nouveau solde: ${newPoints} points.`, "success");
   };
 
   // Cross reference warnings registered for this worker name
   const getDisciplinaryWarningsForWorker = (worker: Travailleur) => {
-    const queryName = `${worker.prenom} ${worker.nom}`.toLowerCase();
-    const queryNomOnly = worker.nom.toLowerCase();
+    const queryName = `${worker.prenom || ""} ${worker.nom || ""}`.toLowerCase().trim();
+    const queryNomOnly = (worker.nom || "").toLowerCase().trim();
     return db.getAvertissements().filter(av => {
-      const avName = av.nom.toLowerCase();
-      return avName.includes(queryName) || avName.includes(queryNomOnly) || queryName.includes(avName);
+      const avName = (av.nom || "").toLowerCase().trim();
+      return (queryName && avName.includes(queryName)) || 
+             (queryNomOnly && avName.includes(queryNomOnly)) || 
+             (avName && queryName.includes(avName));
     });
   };
 
@@ -530,7 +539,21 @@ export function WorkforceModule({ initialSearch = "", onClearSearch }: { initial
   };
 
   return (
-    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
+    <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24 relative">
+      {/* Toast notification */}
+      {toastMsg && (
+        <div className={`fixed top-6 right-6 z-50 flex items-center gap-3 px-5 py-3 rounded-2xl shadow-xl border text-sm font-bold backdrop-blur-md transition-all ${
+          toastMsg.type === "error"
+            ? "bg-rose-900/95 border-rose-500 text-rose-100"
+            : toastMsg.type === "success"
+            ? "bg-emerald-900/95 border-emerald-500 text-emerald-100"
+            : "bg-slate-900/95 border-amber-500/50 text-white"
+        }`}>
+          <span>{toastMsg.text}</span>
+          <button onClick={() => setToastMsg(null)} className="ml-2 text-xs opacity-75 hover:opacity-100 cursor-pointer">✕</button>
+        </div>
+      )}
+
       {/* Upper header */}
       <div 
         className="p-6 rounded-[2rem] border border-[#D4AF37]/40 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300 relative overflow-hidden shadow-md text-slate-900"

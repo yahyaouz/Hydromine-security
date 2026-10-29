@@ -10,7 +10,7 @@ import { db } from "../lib/db";
 import { storage } from "../lib/firebase";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { ISO_CLAUSES_MAP } from "../constants/isoMapping";
-import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calculerDateRevision, getDocumentExigenceLabel, isClause45001Exigee } from "../constants/documentsObligatoires";
+import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calculerDateRevision, getDocumentExigenceLabel, isClauseExigee } from "../constants/documentsObligatoires";
 import { Pagination } from "./CommonUI";
 import { DemandeSuppressionModal } from "./DemandeSuppressionModal";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
@@ -36,7 +36,7 @@ export function DocumentFormModal({ editingDoc, template, onClose, onSaved }: Do
   const defaultResp = editingDoc?.responsable ?? template?.responsable ?? '';
   const defaultDesc = editingDoc?.description ?? template?.description ?? '';
   const defaultOblig = editingDoc?.obligatoire ?? template?.obligatoire ?? false;
-  const defaultExige = editingDoc?.exigeParNorme ?? template?.exigeParNorme ?? isClause45001Exigee(defaultClauseId);
+  const defaultExige = editingDoc?.exigeParNorme ?? template?.exigeParNorme ?? isClauseExigee(defaultClauseId);
 
   const [formData, setFormData] = useState({
     titre: editingDoc?.titre ?? template?.titre ?? '',
@@ -146,7 +146,7 @@ export function DocumentFormModal({ editingDoc, template, onClose, onSaved }: Do
 
       const docPayload = {
         ...formData,
-        exigeParNorme: formData.exigeParNorme !== undefined ? formData.exigeParNorme : isClause45001Exigee(formData.clauseId),
+        exigeParNorme: formData.exigeParNorme !== undefined ? formData.exigeParNorme : isClauseExigee(formData.clauseId),
         fichierUrl: uploadedUrl,
         fichierNom: uploadedNom,
         dateCreation: editingDoc?.dateCreation ?? today,
@@ -282,7 +282,7 @@ export function DocumentFormModal({ editingDoc, template, onClose, onSaved }: Do
                   ...formData,
                   clauseId: val,
                   normeLabel: opt ? opt.normeLabel : formData.normeLabel,
-                  exigeParNorme: isClause45001Exigee(val)
+                  exigeParNorme: isClauseExigee(val)
                 });
               }}
               className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-[#D4AF37] focus:bg-white transition-all cursor-pointer"
@@ -391,7 +391,7 @@ export function DocumentFormModal({ editingDoc, template, onClose, onSaved }: Do
               className="w-4 h-4 rounded text-[#D4AF37] focus:ring-[#D4AF37] bg-white border-slate-300 cursor-pointer"
             />
             <label htmlFor="obligatoireCheck" className="text-xs font-bold text-slate-700 cursor-pointer">
-              {formData.clauseId?.startsWith('45001')
+              {(formData.clauseId?.startsWith('45001') || formData.clauseId?.startsWith('14001'))
                 ? `${getDocumentExigenceLabel(formData)} (comptabilisé dans la maîtrise documentaire ISO)`
                 : "Ce document est obligatoire pour la certification ISO / conformité réglementaire"}
             </label>
@@ -898,9 +898,9 @@ export function DocumentsModule() {
                           <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold tracking-wider uppercase bg-blue-50 text-blue-700 border border-blue-200">
                             {doc.site === 'TOUS' ? 'TOUS LES SITES' : doc.site}
                           </span>
-                          {doc.clauseId?.startsWith('45001') && (
+                          {(doc.clauseId?.startsWith('45001') || doc.clauseId?.startsWith('14001')) && (
                             <span className={`px-2.5 py-1 rounded-lg text-[10px] font-black tracking-wider uppercase border ${
-                              (doc.exigeParNorme ?? isClause45001Exigee(doc.clauseId))
+                              (doc.exigeParNorme ?? isClauseExigee(doc.clauseId))
                                 ? 'bg-amber-100/90 text-amber-950 border-amber-300'
                                 : 'bg-slate-100 text-slate-700 border-slate-200'
                             }`}>
@@ -1068,9 +1068,9 @@ export function DocumentsModule() {
                               <span className="px-2 py-1 bg-slate-100 rounded border border-slate-200">
                                 Clause : <strong>{tmpl.normeLabel}</strong>
                               </span>
-                              {tmpl.clauseId?.startsWith('45001') && (
+                              {(tmpl.clauseId?.startsWith('45001') || tmpl.clauseId?.startsWith('14001')) && (
                                 <span className={`px-2 py-1 rounded border font-semibold ${
-                                  (tmpl.exigeParNorme ?? isClause45001Exigee(tmpl.clauseId))
+                                  (tmpl.exigeParNorme ?? isClauseExigee(tmpl.clauseId))
                                     ? 'bg-amber-50 text-amber-950 border-amber-300'
                                     : 'bg-slate-50 text-slate-700 border-slate-200'
                                 }`}>

@@ -336,6 +336,14 @@ service cloud.firestore {
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
+    match /exigences_conformite/{id} {
+      allow get: if canReadSite(existing().site);
+      allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create: if isValidId(id) && canAccessSite(incoming().site);
+      allow update: if canAccessSite(existing().site) && canAccessSite(incoming().site);
+      allow delete: if isAdmin() && canAccessSite(existing().site);
+    }
+
     match /exercices_urgence/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));

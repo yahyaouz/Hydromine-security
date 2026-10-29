@@ -99,7 +99,7 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
 
     // Bottom Footer Banner
     slide.addShape(pptx.ShapeType.rect, { x: 0.5, y: 6.8, w: 12.33, h: 0.04, fill: { color: GOLD_MINES } });
-    slide.addText("L'Esprit de Sécurité Permanent est Obligatoire – EXCELLENCE HSE", { x: 0.5, y: 6.9, w: 8.0, h: 0.3, fontSize: 9, color: "64748B", fontFace: "Arial" });
+    slide.addText("L'Esprit de Sécurité Permanent est Obligatoire – HYDROMINES HSE", { x: 0.5, y: 6.9, w: 8.0, h: 0.3, fontSize: 9, color: "64748B", fontFace: "Arial" });
     slide.addText(`Diapositive ${parseInt(slideIndexStr) + 1} sur ${totalSlides}`, { x: 9.8, y: 6.9, w: 3.0, h: 0.3, align: "right", fontSize: 9, color: "64748B", fontFace: "Arial" });
   };
 

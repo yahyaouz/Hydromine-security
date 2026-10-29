@@ -58,6 +58,7 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
   const [formRisquesOpportunites, setFormRisquesOpportunites] = useState('');
   const [formEvolutionObligations, setFormEvolutionObligations] = useState('');
   const [formEvolutionAspects, setFormEvolutionAspects] = useState('');
+  const [formCommunicationsPartiesInteressees, setFormCommunicationsPartiesInteressees] = useState('');
   const [formConclusionAdequationEfficacite, setFormConclusionAdequationEfficacite] = useState('');
   const [formBesoinsRessources, setFormBesoinsRessources] = useState('');
   const [formActionsObjectifsNonAtteints, setFormActionsObjectifsNonAtteints] = useState('');
@@ -101,6 +102,7 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
     setFormRisquesOpportunites('');
     setFormEvolutionObligations('');
     setFormEvolutionAspects('');
+    setFormCommunicationsPartiesInteressees('');
     setFormConclusionAdequationEfficacite('');
     setFormBesoinsRessources('');
     setFormActionsObjectifsNonAtteints('');
@@ -143,6 +145,7 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
     setFormRisquesOpportunites(r.risquesOpportunites || '');
     setFormEvolutionObligations(r.evolutionObligationsPartiesInteressees || '');
     setFormEvolutionAspects(r.evolutionAspectsSignificatifs || '');
+    setFormCommunicationsPartiesInteressees(r.communicationsPartiesInteressees || '');
     setFormConclusionAdequationEfficacite(r.conclusionAdequationEfficacite || '');
     setFormBesoinsRessources(r.besoinsRessources || '');
     setFormActionsObjectifsNonAtteints(r.actionsObjectifsNonAtteints || '');
@@ -162,7 +165,7 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
     if (!file) return;
 
     if (file.type !== 'application/pdf') {
-      alert('Veuillez sélectionner un fichier au format PDF.');
+      showToast('Veuillez sélectionner un fichier au format PDF.');
       return;
     }
 
@@ -178,7 +181,7 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
       },
       (error) => {
         console.error('Erreur téléversement compte-rendu PDF:', error);
-        alert('Erreur lors du téléversement du fichier.');
+        showToast('Erreur lors du téléversement du fichier.');
         setUploadProgress(null);
       },
       async () => {
@@ -235,6 +238,7 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
       risquesOpportunites: formRisquesOpportunites,
       evolutionObligationsPartiesInteressees: formEvolutionObligations,
       evolutionAspectsSignificatifs: formEvolutionAspects,
+      communicationsPartiesInteressees: formCommunicationsPartiesInteressees,
       conclusionAdequationEfficacite: formConclusionAdequationEfficacite,
       besoinsRessources: formBesoinsRessources,
       actionsObjectifsNonAtteints: formActionsObjectifsNonAtteints,
@@ -496,6 +500,12 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
                         <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
                           <strong className="text-[#D4AF37] block font-semibold mb-1">Aspects environnementaux significatifs (14001 §9.3 b 3) :</strong>
                           <p className="text-slate-300 whitespace-pre-wrap">{r.evolutionAspectsSignificatifs}</p>
+                        </div>
+                      )}
+                      {r.communicationsPartiesInteressees && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Communications des parties intéressées, plaintes comprises (14001 §9.3 b 4) :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.communicationsPartiesInteressees}</p>
                         </div>
                       )}
                       {r.adequationRessources && (
@@ -785,6 +795,17 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
                   </div>
 
                   <div>
+                    <label className="block text-slate-400 font-semibold mb-1">2d. Communications des parties intéressées, plaintes comprises (ISO 14001 §9.3 b 4)</label>
+                    <textarea
+                      rows={2}
+                      value={formCommunicationsPartiesInteressees}
+                      onChange={(e) => setFormCommunicationsPartiesInteressees(e.target.value)}
+                      placeholder="Communications reçues, demandes riverains, remarques client minier ONA/Managem, plaintes éventuelles..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <div>
                     <label className="block text-slate-400 font-semibold mb-1">3. Niveau de réalisation de la politique et des objectifs SST (9.3 c)</label>
                     <textarea
                       rows={2}
@@ -939,6 +960,11 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
                         placeholder="Dotations budgétaires, investissements techniques (« Aucun » si sans objet)..."
                         className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
                       />
+                      {(!editingRevue?.clauseIds || editingRevue.clauseIds.includes('14001-9.3') || (editingRevue as any)?.norme === 'ISO_14001') && (
+                        <p className="text-[11px] text-slate-400 mt-1 font-medium">
+                          ISO 14001 §9.3.3 c) : changements du système, y compris les ressources — renseigner l'un ou l'autre suffit pour ce point.
+                        </p>
+                      )}
                     </div>
                     <div>
                       <label className="block text-slate-400 font-semibold mb-1">Actions si objectifs non atteints (ISO 14001 §9.3 Sorties c)</label>
@@ -1377,9 +1403,9 @@ export function DirectionDashboard({ user }: { user: any }) {
       >
         <div className="space-y-2 relative z-10">
           <div className="flex items-center gap-3">
-            <img src={excellenceLogo} alt="Excellence Logo" className="h-9 object-contain" />
+            <img src={excellenceLogo} alt="HydroMines Logo" className="h-9 object-contain" />
             <span className="px-3 py-1 rounded-full bg-[#D4AF37]/20 text-[#B8960C] border border-[#D4AF37]/40 text-[10px] font-black uppercase tracking-widest backdrop-blur-md">
-              EXCELLENCE HSE
+              HYDROMINES HSE
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-slate-900 flex items-center gap-3">

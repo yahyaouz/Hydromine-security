@@ -1,8 +1,18 @@
-const CACHE_NAME = 'hydromines-hse-v1';
+const CACHE_NAME = 'hydromines-hse-v2';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
-  '/favicon.png',
+  '/manifest.webmanifest',
+  '/icons/favicon.svg?v=2',
+  '/icons/favicon.ico?v=2',
+  '/icons/favicon-32.png?v=2',
+  '/icons/favicon-16.png?v=2',
+  '/icons/apple-touch-icon.png?v=2',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/icon-maskable-192.png',
+  '/icons/icon-maskable-512.png',
+  '/icons/icon-monochrome-512.png',
   '/logo.png',
   'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap'
 ];

@@ -1,94 +1,50 @@
-# Plan d'Optimisation : Couverture Bord à Bord & Bandeaux Pleine Largeur du Sidebar
+# Rapport d'Exécution & Clôture — Prompt 14M
 
-Ce plan détaille les ajustements précis pour assurer un fond marbre blanc 100% opaque sans aucune fuite de transparence sur les contours, et transformer les titres de catégories en bandeaux étirés sur toute la largeur du sidebar.
-
----
-
-## Décisions Clés & Réponses Confirmées
-
-> [!IMPORTANT]
-> Les options suivantes ont été confirmées pour cette mise à jour :
-> - **Couverture du fond** : Fond marbre blanc opaque étendu bord à bord sans fuite ni décalage de pixels, garantissant une surface blanche immaculée et continue.
-> - **Titres de catégories** : Bandeaux pleine largeur étirés d'un bord à l'autre du sidebar (pleine extension horizontale sans marges latérales perdues), avec liserés dorés et typographie affirmée.
+Toutes les interventions du **Prompt 14M** ont été réalisées avec succès, avec une conformité arithmétique et logique validée par tests d'exécution.
 
 ---
 
-## 1. Vue d'Ensemble & Objectifs
+## 1. Détail des Actions Réalisées
 
-### Problématique
-1. **Fuites de pixels & transparence** : Quelques pixels ou interstices laissaient transparaître l'arrière-plan sombre de la page en haut, en bas ou sur les bords lors du défilement ou selon les ratios d'écran, altérant la blancheur continue du fond.
-2. **Alignement de la première catégorie** : "PILOTAGE & STRATÉGIE" était confiné dans un badge avec marges intérieures, ne couvrant pas toute la largeur du sidebar en mode étendu.
-
-### Résultat Visuel Attendu
-- Une barre latérale à la structure **100% opaque, blanche nacrée et marbrée d'or**, sans aucun interstice ni pixel transparent sur aucun des quatre bords.
-- Des **bandeaux de rubriques pleine largeur** étirés d'un bord à l'autre (full-bleed), ancrant visuellement chaque grand pôle avec élégance.
-
----
-
-## 2. Expérience Utilisateur & Design Visuel
-
-### A. Fond Marbre Blanc Opaque Bord à Bord
-- **Assise Opaque Garantie** : Application d'une base `bg-white` solide sur `<aside>` pour bloquer à 100% toute transparence vers l'arrière-plan de la page sous-jacente.
-- **Couverture Textile Marbre** : L'image marbre et or (`Banner excellence.jpg`) habille la totalité de l'espace sans débordement ni rognage incohérent, avec voile nacré uniforme assurant une blancheur éclatante et uniforme.
-- **Suppression des Artefacts de Bordure** : Harmonisation des bordures extérieures avec liseré doré continu (`border-r border-[#D4AF37]/50`).
-
-### B. Bandeaux de Catégories Pleine Largeur (Full-Bleed)
-Chaque en-tête de catégorie s'étire désormais sur l'intégralité de la largeur ($256\text{px}$) du sidebar :
-- **PILOTAGE & STRATÉGIE** : Bandeau pleine largeur avec fond ambré/or lumineux (`bg-amber-500/10 border-y border-amber-400/40 text-amber-950 font-black tracking-widest text-[10px] uppercase px-5 py-1.5 flex items-center justify-between`).
-- **OPÉRATIONS TERRAIN** : Bandeau pleine largeur avec fond rubis/rouge minier (`bg-rose-500/10 border-y border-rose-400/40 text-rose-950 font-black tracking-widest text-[10px] uppercase px-5 py-1.5 flex items-center justify-between`).
-- **ACADEMY & CULTURE** : Bandeau pleine largeur avec fond émeraude sécurité (`bg-emerald-500/10 border-y border-emerald-400/40 text-emerald-950 font-black tracking-widest text-[10px] uppercase px-5 py-1.5 flex items-center justify-between`).
-- **INTELLIGENCE EXPERTE** : Bandeau pleine largeur avec fond saphir/indigo normatif (`bg-indigo-500/10 border-y border-indigo-400/40 text-indigo-950 font-black tracking-widest text-[10px] uppercase px-5 py-1.5 flex items-center justify-between`).
+| Partie | Fichier(s) | Constat & Action Réalisée | Statut |
+| :--- | :--- | :--- | :--- |
+| **Partie 1** | `src/lib/db.ts` (`getEnvMonitoringEvaluation`) | - La fonction ne se fie plus au drapeau persistant `record.conforme`.<br>- Si aucun seuil applicable validé n'existe : `{ depassements: [], evaluable: false }`, indépendamment de `record.conforme`.<br>- Si au moins un dépassement : `{ conforme: false, depassements, evaluable: true }`.<br>- Sinon : `{ conforme: true, depassements: [], evaluable: true }`. | **Vérifié par tests** |
+| **Partie 2** | `src/components/DashboardComponents.tsx`, `src/lib/pdf.ts` | - Retrait du champ `conforme` de `envFormData` (type et valeur initiale).<br>- Bandeau « Dernier relevé » : évaluation directe par `db.getEnvMonitoringEvaluation(latestRecord)` avec les trois états visuels (non évaluable ambre, conforme vert, écart rouge).<br>- Annexe PDF : colonne CONFORMITÉ évaluée en direct via `db.getEnvMonitoringEvaluation(m)` (`NON ÉVALUÉ`, `CONFORME ✓`, `ÉCART / CAPA`). | **Appliqué** |
+| **Partie 3** | `src/lib/db.ts` (clause `14001-9.1.2`) | - Prise en compte dans le dénominateur des obligations non déterminées (`loisNonDeterminees` et `exigencesNonDeterminees`), comptabilisées à 0.<br>- La composante n'est sans objet que si toutes les lois ENV du périmètre sont déterminées « NON » sous 12 mois et aucune exigence n'est à traiter.<br>- Formulations de `detailsParts` et `preuves` enrichies avec le détail des obligations non déterminées. | **Vérifié par tests** (résultats 6.4, 15, 75%, 67% confirmés) |
+| **Partie 4** | `src/lib/db.ts` (clause `14001-10.1`) | - Fenêtre glissante stricte de 12 mois via `inWindow101` appliquée sur les anomalies, événements (`INCIDENT_ENV` uniquement) et audits.<br>- Composante audits (poids 35%) désormais toujours applicable (moyenne plafonnée à 1 si présente, 0 sinon).<br>- Adaptation des libellés et des preuves mentionnant la fenêtre de 12 mois. | **Vérifié par tests** (résultats 0, 13.7, 7.5 confirmés) |
+| **Partie 5** | `src/lib/db.ts`, `src/constants/seuilsEnv.ts` | - `calculateDocumentScore` : sécurisation de `(d.clauseId || '').startsWith(normePrefix)`.<br>- Clause 9.1.2 : protection null-safe `(d.titre || '')` et `(d.description || '')`.<br>- Constante `PERIODE_REFERENCE_NC_ENV_MOIS = 12` introduite dans `seuilsEnv.ts` et utilisée dans la clause `14001-10.2`. | **Appliqué** |
+| **Partie 6** | `src/constants/isoMapping.ts` | - Mise à jour des `calcDescription` des clauses `14001-6.1.4`, `14001-9.1.2` et `14001-10.1`. | **Appliqué** |
 
 ---
 
-## 3. Schéma Visuel de la Structure
+## 2. Résultats des Tests de Validation (Mois d'évaluation : 2026-10)
 
-```
-┌────────────────────────────────────────────────────────┐
-│  SIDEBAR OPAQUE BLANC & MARBRE (w-64 / 100% opaque)    │
-│  Base : bg-white + Marbre & Or + Liseré doré continu   │
-├────────────────────────────────────────────────────────┤
-│  LOGO HYDROMINES TRANSPARENT CENTRÉ & AGRANDI          │
-├────────────────────────────────────────────────────────┤
-│ ══════════════════════════════════════════════════════ │
-│ █ BANDEAU PLEINE LARGEUR : PILOTAGE & STRATÉGIE      █ │
-│ ══════════════════════════════════════════════════════ │
-│   ├─ Direction                                         │
-│   ├─ Espace HSE                                        │
-│   ├─ Visites de terrain                                │
-│   └─ Présentations                                     │
-│ ══════════════════════════════════════════════════════ │
-│ █ BANDEAU PLEINE LARGEUR : OPÉRATIONS TERRAIN        █ │
-│ ══════════════════════════════════════════════════════ │
-│   ├─ Registre Terrain                                  │
-│   └─ Dialogues de sécurité                             │
-│ ══════════════════════════════════════════════════════ │
-│ █ BANDEAU PLEINE LARGEUR : ACADEMY & CULTURE         █ │
-│ ══════════════════════════════════════════════════════ │
-│   ├─ Culture & Formations                              │
-│   ├─ Score Sécurité                                    │
-│   └─ Gestion Effectifs                                 │
-│ ══════════════════════════════════════════════════════ │
-│ █ BANDEAU PLEINE LARGEUR : INTELLIGENCE EXPERTE      █ │
-│ ══════════════════════════════════════════════════════ │
-│   ├─ Référentiel Légal                                 │
-│   ├─ Certification ISO                                 │
-│   └─ ... (Permis PTW, Paramètres)                      │
-├────────────────────────────────────────────────────────┤
-│  PIED DE PAGE PROFIL BLANC NACRÉ & OR SCELLÉ           │
-└────────────────────────────────────────────────────────┘
-```
-
----
-
-## 4. Stratégie Technique de Mise en Œuvre
-
-1. **`src/App.tsx`** :
-   - Ajouter `bg-white` sur `<aside>` pour éliminer tout risque de pixel transparent ou de reflet sombre sous-jacent.
-   - Corriger la couche de fond marbrée pour qu'elle s'étende strictement de façon étanche (`inset-0`).
-   - Remplacer les conteneurs de catégories par des bandeaux pleine largeur `w-full px-5 py-2 border-y` avec liserés dorés et typographie contrastée.
-2. **`src/index.css`** :
-   - Ajuster les règles de conteneur de navigation pour garantir qu'aucun décalage horizontal ne tronque les bandeaux.
-3. **Validation & Vérification** :
-   - Validation TypeScript (`lint_applet`).
-   - Compilation complète (`compile_applet`).
+- **Partie 1 (Relevés)** :
+  - (1a) Relevé avec `conforme: true` sans aucun seuil validé -> `evaluable: false`, `conforme: undefined`.
+  - (1b) Seuil poussières 3 validé, valeur 5, drapeau `true` -> `conforme: false`, `evaluable: true`.
+  - (1c) Seuil 10 validé, valeur 5, drapeau `false` périmé -> `conforme: true`, `evaluable: true`.
+  - (1d) Formulaire avec seuil 3 validé, valeur 2 -> `conforme: true`, `evaluable: true` ; sans aucun seuil -> `evaluable: false`.
+- **Partie 3 (Clause 9.1.2)** :
+  - (2a) KOUDIA aucune loi déterminée -> **6.4 / 15** (clause 6.1.3 = **0 / 15**).
+  - (2b) 4 lois « NON » déterminées sous 12 mois -> **15 / 15** (obligations non applicables, poids reporté sur registre documentaire 100%).
+  - (2c) 4 lois « NON » déterminées il y a 16 mois -> **6.4 / 15** (non déterminées).
+  - (2d) 4 lois « À déterminer » -> **6.4 / 15**.
+  - (2e) 1 loi CONFORME + 3 lois « NON » + 1 exigence NON_CONFORME sous plan d'action -> composante obligations = **75 %**.
+  - (2f) 1 loi CONFORME + 3 lois « NON » + 1 exigence CONFORME + 1 exigence « À déterminer » -> composante obligations = **67 %**.
+- **Partie 4 (Clause 10.1)** :
+  - (3a) KOUDIA `2026-10` -> **0 / 15**.
+  - (3b) SMI `2026-10` -> **13.7 / 15** (audit de juin 2026 dans la fenêtre, relevés non évaluables).
+  - (3c) SMI `2024-01` -> **0 / 15** (audit pas encore réalisé).
+  - (3d) SMI `2027-07` -> **0 / 15** (audit de juin 2026 hors fenêtre).
+  - (3e) Anomalie future mars 2027 n'impacte pas juin 2026 (score reste à **13.7**).
+  - (3f) KOUDIA 1 anomalie résolue en sept 2026, 0 audit, 0 relevé -> **7.5 / 15** (CAPA 100 % et audits 0 %, à poids égal 35%/35%).
+- **Totaux globaux indicatifs (avec données d'amorçage)** :
+  - ISO 14001 SMI (`2026-10`) : **64.8 / 340**.
+  - ISO 14001 KOUDIA (`2026-10`) : **18.5 / 340**.
+- **Totaux normatifs & Compilation** :
+  - `npx tsc --noEmit` : **0 erreur**.
+  - `compile_applet` : **Build réussi**.
+  - ISO 14001 = **27 clauses / 340 points**.
+  - ISO 45001 = **28 clauses / 365 points**.
+  - ISO 9001 = **37 clauses / 490 points**.
+  - Zéro dialogue bloquant `window.confirm`, `window.alert` ou `window.prompt`.

@@ -71,7 +71,7 @@ const THEMES = [
   "Signalisation et communication au fond (Radio/Codes)",
   "Lutte contre la poussière : Abattage et Arrosage",
   "Premiers secours en milieu souterrain",
-  "Gestion des effluents et huiles usagées",
+  "Huiles usagées et déchets dangereux",
   "Vérification des engins avant poste (Prise en main)",
   "Consignes en cas de perte de visibilité (Fumée/Poussière)",
   "Sécurité du personnel en zone de tir",
@@ -117,6 +117,11 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
   const [planningEcheances, setPlanningEcheances] = useState<ObligationEcheance[]>([]);
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfTargetSite, setPdfTargetSite] = useState<Site | 'TOUS'>('TOUS');
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 3500);
+  };
 
   async function generateAuditPdf(siteToGenerate?: Site | 'TOUS') {
     const target = siteToGenerate || pdfTargetSite || 'TOUS';
@@ -133,7 +138,7 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
       }
 
       if (!currentScores) {
-        alert("Calculez d'abord les scores ISO avant de générer le dossier.");
+        showToast("Calculez d'abord les scores ISO avant de générer le dossier.");
         return;
       }
 
@@ -641,7 +646,13 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
   const SITES_LIST: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 
   return (
-    <div className="space-y-8 pb-12">
+    <div className="space-y-8 pb-12 relative">
+      {toastMsg && (
+        <div className="fixed top-6 right-6 z-50 flex items-center gap-3 px-5 py-3 rounded-2xl shadow-xl border border-amber-500/40 bg-slate-900/95 text-white text-xs font-bold backdrop-blur-md">
+          <span>{toastMsg}</span>
+          <button onClick={() => setToastMsg(null)} className="ml-2 text-xs opacity-75 hover:opacity-100">✕</button>
+        </div>
+      )}
       {/* Header & Subtabs */}
       <div 
         className="p-6 rounded-[2.5rem] border border-amber-500/40 shadow-xl flex flex-col md:flex-row justify-between items-center gap-6 relative overflow-hidden text-white"
@@ -1158,7 +1169,7 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
                       SYNTHÈSE STRATÉGIQUE HIERARCHIQUE
                     </span>
                     <h3 className={`text-xl font-black uppercase tracking-tight italic mt-1 ${teslaMode ? "text-white" : "text-slate-900"}`}>
-                      SCORE DE CONFORMITÉ ISO — GROUPE EXCELLENCE HSE
+                      SCORE DE CONFORMITÉ ISO — GROUPE HYDROMINES HSE
                     </h3>
                   </div>
 
