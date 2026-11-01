@@ -301,7 +301,14 @@ service cloud.firestore {
 
     match /iso_scores/{id} {
       allow read: if isApprovedUser();
-      allow create, update: if isApprovedUser();
+      allow create, update: if isApprovedUser() 
+        && canAccessSite(incoming().site)
+        && id == incoming().site + '_' + incoming().norme + '_' + incoming().moisAnnee
+        && incoming().norme in ['ISO_45001', 'ISO_14001', 'ISO_9001']
+        && incoming().scoreTotal is number
+        && incoming().scoreTotal >= 0
+        && incoming().pointsMax is number
+        && incoming().scoreTotal <= incoming().pointsMax;
       allow delete: if isAdmin();
     }
 
@@ -342,6 +349,13 @@ service cloud.firestore {
       allow create: if isValidId(id) && canAccessSite(incoming().site);
       allow update: if canAccessSite(existing().site) && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
+    }
+
+    match /contexte_environnemental/{id} {
+      allow get: if canReadSite(existing().site);
+      allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create, update: if canAccessSite(incoming().site) && incoming().site != 'TOUS' && id == 'ctx-' + incoming().site;
+      allow delete: if isAdmin();
     }
 
     match /exercices_urgence/{id} {

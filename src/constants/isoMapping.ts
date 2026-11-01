@@ -276,7 +276,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     description: 'Contexte de l\'organisme incluant les 5 conditions environnementales (pollution, ressources naturelles, climat, biodiversité, écosystèmes) — ISO 14001:2026',
     points: 10,
     collection: 'documents_iso',
-    calcDescription: 'Document d\'analyse du contexte environnemental en vigueur',
+    calcDescription: '50 % analyse documentaire en vigueur + 50 % conditions environnementales déterminées (5 conditions, validité 12 mois)',
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
   },
@@ -297,10 +297,10 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     norme: 'ISO_14001',
     clause: '4.3',
     titre: 'Périmètre du système',
-    description: 'Scope du système de management environnemental',
+    description: 'Scope du système de management environnemental considérant le cycle de vie',
     points: 10,
     collection: 'documents_iso',
-    calcDescription: 'Document de périmètre SME en vigueur',
+    calcDescription: '50 % périmètre documentaire en vigueur + 50 % perspective de cycle de vie déterminée (4 étapes, validité 12 mois)',
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
   },
@@ -336,7 +336,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     description: 'Politique environnementale formelle signée par la direction, affichée et communiquée aux parties intéressées',
     points: 15,
     collection: 'documents_iso',
-    calcDescription: 'Disponibilité et validité de la Politique environnementale en vigueur signée par la Direction',
+    calcDescription: '70 % politique environnementale en vigueur signée par la direction + 30 % engagements formels documentés (3 engagements)',
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
   },
@@ -420,7 +420,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     description: 'Registre distinct et traçable des risques et opportunités environnementaux, avec traçabilité vers leur source (contexte 4.1, parties intéressées 4.2, aspects 6.1.2, obligations 6.1.3) — exigence ISO 14001:2026',
     points: 15,
     collection: 'registre_risques',
-    calcDescription: "60 % entrées à source tracée (clause d'origine et référence) + 40 % équilibre risques et opportunités (au moins un risque et une opportunité).",
+    calcDescription: "45 % traçabilité de source + 30 % équilibre risques et opportunités + 25 % conditions environnementales pertinentes (4.1) reliées (reporté à 60/40 si 0 condition Oui).",
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
   },
@@ -432,7 +432,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     description: 'Actions planifiées face aux aspects significatifs, risques et opportunités et obligations de conformité',
     points: 15,
     collection: 'plan_actions',
-    calcDescription: 'Part des risques environnementaux avec plan d\'action (40%), responsable et échéance (30%), et efficacité clôturée (30%)',
+    calcDescription: 'Couverture des risques actifs et obligations non conformes par plan (40%), responsable et échéance (30%), et efficacité clôturée (30%)',
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
   },
@@ -1039,7 +1039,7 @@ export const ISO_CLAUSES_MAP: IsoClause[] = [
     description: 'Revue périodique du système de management environnemental par la direction',
     points: 15,
     collection: 'revues_direction',
-    calcDescription: '35 % entrées + 35 % sorties + 15 % suivi des décisions + 15 % compte rendu conservé',
+    calcDescription: '35 % entrées + 35 % sorties (sorties n/5 ou n/6 [6 si au moins un objectif environnemental clos n\'est pas atteint]) + 15 % suivi des décisions + 15 % compte rendu conservé',
     threshold: { excellent: 90, acceptable: 70, critique: 50 },
     applicableSites: 'ALL'
   },

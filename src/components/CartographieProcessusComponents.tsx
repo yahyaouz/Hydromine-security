@@ -35,6 +35,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { IsoNorme } from "../types";
 import { db } from "../lib/db";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
+import { ContexteEnvironnementalModule } from "./ContexteEnvironnementalModule";
 
 interface CartographieProcessusProps {
   onNavigate: (tab: string) => void;
@@ -1277,6 +1278,11 @@ export const CartographieProcessusModule: React.FC<CartographieProcessusProps> =
           </div>
         </div>
       )}
+
+      {/* Module Contexte, Périmètre et Politique Environnementale (ISO 14001:2026 §4.1, §4.3, §5.2) */}
+      <div className="mt-12 pt-8 border-t border-slate-200 dark:border-zinc-800">
+        <ContexteEnvironnementalModule teslaMode={teslaMode} />
+      </div>
     </div>
   );
 };

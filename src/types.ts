@@ -133,6 +133,45 @@ export type EtapeCycleDeVie =
   | 'LOGISTIQUE_MATERIEL'
   | 'FIN_DE_VIE_DECHETS';
 
+export type PertinenceCondition = 'OUI' | 'NON' | 'A_DETERMINER';
+export type NiveauMaitriseCycleVie = 'MAITRISE' | 'INFLUENCE' | 'HORS_PERIMETRE' | 'A_DETERMINER';
+
+export interface ConditionEnv {
+  code: 'POLLUTION' | 'RESSOURCES_NATURELLES' | 'CLIMAT' | 'BIODIVERSITE' | 'SANTE_ECOSYSTEMES';
+  libelle?: string;
+  pertinence: PertinenceCondition;
+  analyse: string;
+  dateDetermination?: string;
+  responsable?: string;
+  auteur?: string;
+}
+
+export interface EtapeCycleVieEnv {
+  etape: EtapeCycleDeVie;
+  libelle?: string;
+  niveau: NiveauMaitriseCycleVie;
+  justification: string;
+  dateDetermination?: string;
+  responsable?: string;
+}
+
+export interface EngagementPolitique {
+  code: 'PROTECTION_PREVENTION_POLLUTION' | 'CONFORMITE_OBLIGATIONS' | 'AMELIORATION_CONTINUE';
+  libelle?: string;
+  reference: string;
+  dateRevue?: string;
+}
+
+export interface ContexteEnvironnemental {
+  id: string; // ctx-<chantier>
+  site: Site; // jamais 'TOUS'
+  conditions: ConditionEnv[];
+  cycleVie: EtapeCycleVieEnv[];
+  engagements: EngagementPolitique[];
+  updatedAt: string;
+  synced?: boolean;
+}
+
 export type UrgenceType = 'SST' | 'ENVIRONNEMENT' | 'MIXTE';
 
 export interface SuiviMedicalTravailleur {
@@ -822,7 +861,7 @@ export type NiveauGravite = 1 | 2 | 3 | 4;
 export interface RisqueRegistre {
   id: string;
   site: Site;
-  typeRisque: 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE';
+  typeRisque: 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE';
   categorie: string;
   activiteConcernee: string;
   dangerIdentifie: string;
@@ -860,7 +899,7 @@ export interface RisqueRegistre {
 export interface ObjectifCible {
   id: string;
   site: Site | 'TOUS';
-  typeRisque: 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE';
+  typeRisque: 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE';
   intitule: string;
   clauseLiee: string;
   indicateur: string;
@@ -1013,3 +1052,5 @@ export function isSuperAdminUser(user?: UserProfile | null): boolean {
     user.name === 'Ouzrirou Yahya'
   );
 }
+
+

@@ -1,8 +1,9 @@
-import { Site, Sensibilisation, DialogueSecurite, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse, CommunicationExterne, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, DocumentIso, RevueDirection, RisqueRegistre, ObjectifCible, ChangementSME, Fournisseur, PermisTravail, NiveauProbabilite, NiveauGravite, SatisfactionClientDonneurOrdre, EquipementCritiqueEtalonnage, LoiEvaluation, ExerciceUrgence, CoordinationSite, SeuilEnv, SeuilParametre, DemandeSuppression, ExigenceConformite } from '../types';
+import { Site, Sensibilisation, DialogueSecurite, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse, CommunicationExterne, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, DocumentIso, RevueDirection, RisqueRegistre, ObjectifCible, ChangementSME, Fournisseur, PermisTravail, NiveauProbabilite, NiveauGravite, SatisfactionClientDonneurOrdre, EquipementCritiqueEtalonnage, LoiEvaluation, ExerciceUrgence, CoordinationSite, SeuilEnv, SeuilParametre, DemandeSuppression, ExigenceConformite, ContexteEnvironnemental, ConditionEnv, EtapeCycleVieEnv, EngagementPolitique } from '../types';
 import { ISO_CLAUSES_MAP, IsoClause, getIsoScoreStatus } from '../constants/isoMapping';
 import { DOCUMENTS_OBLIGATOIRES, DocumentTemplate } from '../constants/documentsObligatoires';
 import { LAWS_DATA, PERIODE_REVUE_LEGALE_MOIS, CATEGORIES_LOIS_SST, CATEGORIES_LOIS_ENV } from '../constants/laws';
 import { PERIODE_REVUE_EXIGENCES_MOIS, MIN_TEXTE_EXIGENCE } from '../constants/exigences';
+import { PERIODE_REVUE_CONTEXTE_MOIS, MIN_TEXTE_CONTEXTE } from '../constants/contexteEnvironnemental';
 import { PERIODE_REVUE_DIRECTION_MOIS, MIN_TEXTE_REVUE, PART_CR_ARCHIVE_SANS_REVUE } from '../constants/revueDirection';
 import { DELAI_SUIVI_OBJECTIF_JOURS, MIN_TEXTE_RESSOURCES_OBJECTIF } from '../constants/objectifs';
 import { PERIODE_COMPETENCE_EFFICACITE_MOIS, PERIODE_COUVERTURE_SUJETS_73_MOIS, PERIODE_COUVERTURE_SUJETS_ENV_MOIS } from '../constants/sensibilisation';
@@ -315,7 +316,7 @@ class DB {
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
       'vehicle_checks', 'locked_months', 'emergency_alerts', 'env_monitoring',
-      'audit_schedules', 'dialogues', 'iso_scores', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage', 'fournisseurs', 'permis_travail', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'demandes_suppression', 'exigences_conformite'
+      'audit_schedules', 'dialogues', 'iso_scores', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage', 'fournisseurs', 'permis_travail', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'demandes_suppression', 'exigences_conformite', 'contexte_environnemental'
     ];
 
     if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') {
@@ -326,7 +327,7 @@ class DB {
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
       'vehicle_checks', 'env_monitoring', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage', 'fournisseurs', 'permis_travail',
-      'dialogues', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'demandes_suppression', 'exigences_conformite'
+      'dialogues', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'demandes_suppression', 'exigences_conformite', 'contexte_environnemental'
     ];
 
 
@@ -542,8 +543,6 @@ class DB {
         }
       ];
       this.save('travailleurs', initialTravailleurs);
-      // Try to seed firebase if empty
-      initialTravailleurs.forEach(t => this.pushToFirebase('travailleurs', t));
     }
 
     const oldStats = localStorage.getItem(this.prefix + 'stats_heures');
@@ -627,7 +626,6 @@ class DB {
         }
       ];
       this.save('audits', initialAudits);
-      initialAudits.forEach(a => this.pushToFirebase('audits', a));
     }
 
     if (!localStorage.getItem(this.prefix + 'site_configs')) {
@@ -806,7 +804,6 @@ class DB {
       });
 
       this.save('hierarchy_categories', defaultCategories);
-      defaultCategories.forEach(c => this.pushToFirebase('hierarchy_categories', c));
     }
 
     if (!localStorage.getItem(this.prefix + 'changements_sme')) {
@@ -895,7 +892,6 @@ class DB {
         }
       ];
       this.save('changements_sme', initialChangements);
-      initialChangements.forEach(c => this.pushToFirebase('changements_sme', c));
     }
 
     if (!localStorage.getItem(this.prefix + 'equipements_etalonnage')) {
@@ -906,7 +902,6 @@ class DB {
         { id: 'eq-5', nom: 'Sonomètre Intégrateur Cirrus Optimus Red (Bruit galeries/ateliers)', type: 'SONOMÈTRE', site: 'BOU-AZZER', dateDernierEtalonnage: '2026-04-20', dateProchainEtalonnage: '2026-10-20', conforme: true }
       ];
       this.save('equipements_etalonnage', initialEquipements);
-      initialEquipements.forEach(e => this.pushToFirebase('equipements_etalonnage', e));
     }
 
     if (!localStorage.getItem(this.prefix + 'permis_travail')) {
@@ -1023,7 +1018,6 @@ class DB {
         }
       ];
       this.save('permis_travail', initialPermis);
-      initialPermis.forEach(p => this.pushToFirebase('permis_travail', p));
     }
 
     if (!localStorage.getItem(this.prefix + 'fournisseurs')) {
@@ -1094,7 +1088,6 @@ class DB {
         }
       ];
       this.save('fournisseurs', initialFournisseurs);
-      initialFournisseurs.forEach(f => this.pushToFirebase('fournisseurs', f));
     }
 
     if (!localStorage.getItem(this.prefix + 'satisfaction_clients')) {
@@ -1131,7 +1124,6 @@ class DB {
         }
       ];
       this.save('satisfaction_clients', initialSatisfaction);
-      initialSatisfaction.forEach(s => this.pushToFirebase('satisfaction_clients', s));
     }
 
     if (!localStorage.getItem(this.prefix + 'env_monitoring')) {
@@ -1144,13 +1136,11 @@ class DB {
         { id: 'env-6', site: 'BOU-AZZER', date: '2026-06-14', consommationEau: 1100, consommationGasoil: 2950, poussieres: 1.7, dechetsProduits: 490, conforme: true, synced: true }
       ];
       this.save('env_monitoring', initialEnv);
-      initialEnv.forEach(e => this.pushToFirebase('env_monitoring', e));
     }
 
     if (!localStorage.getItem(this.prefix + 'seuils_env')) {
       const initialSeuils: SeuilEnv[] = DEFAULT_SEUILS_ENV;
       this.save('seuils_env', initialSeuils);
-      initialSeuils.forEach(s => this.pushToFirebase('seuils_env', s));
     }
 
     if (!localStorage.getItem(this.prefix + 'documents_iso')) {
@@ -1309,7 +1299,6 @@ class DB {
         }
       ];
       this.save('documents_iso', initialDocsIso);
-      initialDocsIso.forEach(d => this.pushToFirebase('documents_iso', d));
     }
 
     if (!localStorage.getItem(this.prefix + 'registre_risques')) {
@@ -1428,7 +1417,6 @@ class DB {
         }
       ];
       this.save('registre_risques', initialRisques);
-      initialRisques.forEach(r => this.pushToFirebase('registre_risques', r));
     }
 
     if (!localStorage.getItem(this.prefix + 'revues_direction')) {
@@ -1486,7 +1474,6 @@ class DB {
         }
       ];
       this.save('revues_direction', initialRevues);
-      initialRevues.forEach(r => this.pushToFirebase('revues_direction', r));
     }
 
     if (!localStorage.getItem(this.prefix + 'sensibilisations')) {
@@ -1573,7 +1560,6 @@ class DB {
         }
       ];
       this.save('sensibilisations', initialSensibilisations);
-      initialSensibilisations.forEach(s => this.pushToFirebase('sensibilisations', s));
     }
 
     if (!localStorage.getItem(this.prefix + 'dialogues')) {
@@ -1631,7 +1617,6 @@ class DB {
         }
       ];
       this.save('dialogues', initialDialogues);
-      initialDialogues.forEach(d => this.pushToFirebase('dialogues', d));
     }
 
     if (!localStorage.getItem(this.prefix + 'anomalies')) {
@@ -1686,7 +1671,6 @@ class DB {
         }
       ];
       this.save('anomalies', initialAnomalies);
-      initialAnomalies.forEach(a => this.pushToFirebase('anomalies', a));
     }
 
     if (!localStorage.getItem(this.prefix + 'evenements')) {
@@ -1715,7 +1699,6 @@ class DB {
         }
       ];
       this.save('evenements', initialEvenements);
-      initialEvenements.forEach(e => this.pushToFirebase('evenements', e));
     }
 
     // Mise à jour ou complétion des audits internes pour inclure des audits récents 2026
@@ -1796,7 +1779,6 @@ class DB {
         }
       ];
       this.save('audits', [...audits2026, ...currentAudits]);
-      audits2026.forEach(a => this.pushToFirebase('audits', a));
     }
   }
 
@@ -2933,7 +2915,7 @@ class DB {
       'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 
       'revues_direction', 'registre_risques', 'hierarchy_categories', 'locked_months',
       'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage',
-      'dialogues', 'fournisseurs', 'permis_travail', 'audit_schedules', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'exigences_conformite'
+      'dialogues', 'fournisseurs', 'permis_travail', 'audit_schedules', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'exigences_conformite', 'contexte_environnemental'
     ];
     let count = 0;
     collections.forEach(col => {
@@ -2957,7 +2939,7 @@ class DB {
       'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 
       'revues_direction', 'registre_risques', 'hierarchy_categories', 'locked_months',
       'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage',
-      'dialogues', 'fournisseurs', 'permis_travail', 'audit_schedules', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'exigences_conformite'
+      'dialogues', 'fournisseurs', 'permis_travail', 'audit_schedules', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'exigences_conformite', 'contexte_environnemental'
     ];
     
     let totalSynced = 0;
@@ -3546,6 +3528,47 @@ class DB {
 
   private normalizeStatut(val?: string): string {
     return (val || "").trim().replace(/[\s_-]+/g, "_").toUpperCase();
+  }
+
+  private getApplicableEnvObligations(
+    site: Site | 'TOUS',
+    mois: string,
+    allLoiEvaluations: LoiEvaluation[],
+    allExigences: ExigenceConformite[]
+  ): { loisApplicables: LoiEvaluation[]; exigencesApplicables: ExigenceConformite[] } {
+    const isAllSites = site === 'TOUS';
+    const endOfMonth = this.getEndOfMonthDate(mois);
+    const endOfMonthStr = this.getEndOfMonthDateStr(mois);
+
+    const targetEndLegal = new Date(endOfMonth);
+    targetEndLegal.setMonth(targetEndLegal.getMonth() - PERIODE_REVUE_LEGALE_MOIS);
+    const twelveMonthsAgoLegalStr = targetEndLegal.toISOString().slice(0, 10);
+
+    const targetEndExig = new Date(endOfMonth);
+    targetEndExig.setMonth(targetEndExig.getMonth() - PERIODE_REVUE_EXIGENCES_MOIS);
+    const twelveMonthsAgoExigStr = targetEndExig.toISOString().slice(0, 10);
+
+    const envLawIds = new Set(LAWS_DATA.filter(l => CATEGORIES_LOIS_ENV.includes(l.category)).map(l => l.id));
+
+    // Lois : chantier (ou TOUS), catégorie environnementale, applicable = OUI, date de détermination sous PERIODE_REVUE_LEGALE_MOIS mois
+    const loisApplicables = allLoiEvaluations.filter(e => {
+      const matchSite = isAllSites || e.site === site;
+      const isEnvLaw = envLawIds.has(e.lawId);
+      const isAppOui = e.applicable === 'OUI';
+      const inWindow = Boolean(e.dateDetermination && e.dateDetermination <= endOfMonthStr && e.dateDetermination >= twelveMonthsAgoLegalStr);
+      return matchSite && isEnvLaw && isAppOui && inWindow;
+    });
+
+    // Exigences : chantier ou TOUS, actives, type EXIGENCE, applicable = OUI, détermination sous PERIODE_REVUE_EXIGENCES_MOIS mois
+    const exigencesApplicables = allExigences.filter(e => {
+      const matchSite = isAllSites || e.site === site || e.site === 'TOUS';
+      const isExig = e.kind === 'EXIGENCE' && e.actif !== false;
+      const isAppOui = e.applicable === 'OUI';
+      const inWindow = Boolean(e.dateDetermination && e.dateDetermination <= endOfMonthStr && e.dateDetermination >= twelveMonthsAgoExigStr);
+      return matchSite && isExig && isAppOui && inWindow;
+    });
+
+    return { loisApplicables, exigencesApplicables };
   }
 
   private calculateDocumentScore(
@@ -5261,7 +5284,34 @@ class DB {
     const allEquipements = this.getEquipementsEtalonnage(siteFilter);
     const allSeuils = this.getSeuilsEnv();
     const allExigences = this.getExigencesConformite();
+    const allContexte = this.get<ContexteEnvironnemental>('contexte_environnemental') || [];
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const endOfMonth = this.getEndOfMonthDate(mois);
     const endOfMonthDateStr = this.getEndOfMonthDateStr(mois);
+    const isCurrentOrFutureMonth = mois >= todayStr.slice(0, 7);
+    const refDateStr = isCurrentOrFutureMonth ? todayStr : endOfMonthDateStr;
+
+    const targetStartContexte = new Date(isCurrentOrFutureMonth ? todayStr : endOfMonth);
+    targetStartContexte.setMonth(targetStartContexte.getMonth() - PERIODE_REVUE_CONTEXTE_MOIS);
+    const twelveMonthsAgoContexteStr = targetStartContexte.toISOString().slice(0, 10);
+
+    const isConditionDeterminee = (c: ConditionEnv): boolean => {
+      return (c.pertinence === 'OUI' || c.pertinence === 'NON') &&
+        Boolean(c.analyse && c.analyse.trim().length >= MIN_TEXTE_CONTEXTE) &&
+        Boolean(c.dateDetermination && c.dateDetermination <= refDateStr && c.dateDetermination >= twelveMonthsAgoContexteStr);
+    };
+
+    const isEtapeDeterminee = (e: EtapeCycleVieEnv): boolean => {
+      return e.niveau !== 'A_DETERMINER' &&
+        Boolean(e.justification && e.justification.trim().length >= MIN_TEXTE_CONTEXTE) &&
+        Boolean(e.dateDetermination && e.dateDetermination <= refDateStr && e.dateDetermination >= twelveMonthsAgoContexteStr);
+    };
+
+    const isEngagementDocumente = (eg: EngagementPolitique): boolean => {
+      return Boolean(eg.reference && eg.reference.trim().length >= MIN_TEXTE_CONTEXTE);
+    };
+
+    const targetSitesList: Site[] = ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'];
 
     for (const clause of clauses) {
       let scoreObtenu = 0;
@@ -5270,9 +5320,30 @@ class DB {
 
       if (clause.id === '14001-4.1') {
         const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-4.1', allDocs, endOfMonthDateStr);
-        scoreObtenu = docResult.score;
-        detail = docResult.detail;
-        preuves = docResult.preuves;
+        const ratioDoc = docResult.score / clause.points;
+
+        let numConditions = 0;
+        let denomConditions = 5;
+        if (isAllSites) {
+          denomConditions = 25;
+          numConditions = targetSitesList.reduce((sum, s) => {
+            const ctx = allContexte.find(c => c.site === s);
+            return sum + (ctx ? ctx.conditions.filter(isConditionDeterminee).length : 0);
+          }, 0);
+        } else {
+          const ctx = allContexte.find(c => c.site === site);
+          numConditions = ctx ? ctx.conditions.filter(isConditionDeterminee).length : 0;
+        }
+
+        const ratioConditions = numConditions / denomConditions;
+        const combinedRatio = (0.50 * ratioDoc) + (0.50 * ratioConditions);
+        scoreObtenu = Math.round(combinedRatio * clause.points * 10) / 10;
+        detail = `Contexte documentaire (50%) : ${Math.round(ratioDoc * 100)}%, Conditions environnementales (50%) : ${numConditions}/${denomConditions} (${Math.round(ratioConditions * 100)}%)`;
+        preuves = [
+          `Analyse documentaire du contexte (§4.1, 50%) : ${docResult.score}/${clause.points} pts (${Math.round(ratioDoc * 100)}%)`,
+          `Conditions environnementales (§4.1 ISO 14001:2026, 50%) : ${numConditions}/${denomConditions} condition(s) déterminée(s) sous ${PERIODE_REVUE_CONTEXTE_MOIS} mois avec analyse documentée (≥${MIN_TEXTE_CONTEXTE} car.) (${Math.round(ratioConditions * 100)}%)`,
+          "5 conditions requises : Niveaux de pollution, Disponibilité des ressources naturelles, Changement climatique, Biodiversité, Santé des écosystèmes"
+        ];
       } else if (clause.id === '14001-4.2') {
         const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-4.2', allDocs, endOfMonthDateStr);
         scoreObtenu = docResult.score;
@@ -5280,9 +5351,32 @@ class DB {
         preuves = docResult.preuves;
       } else if (clause.id === '14001-4.3') {
         const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-4.3', allDocs, endOfMonthDateStr);
-        scoreObtenu = docResult.score;
-        detail = docResult.detail;
-        preuves = docResult.preuves;
+        const ratioDoc = docResult.score / clause.points;
+
+        let numEtapes = 0;
+        let denomEtapes = 4;
+        if (isAllSites) {
+          denomEtapes = 20;
+          numEtapes = targetSitesList.reduce((sum, s) => {
+            const ctx = allContexte.find(c => c.site === s);
+            const list = ctx ? (ctx.cycleVie || []) : [];
+            return sum + list.filter(isEtapeDeterminee).length;
+          }, 0);
+        } else {
+          const ctx = allContexte.find(c => c.site === site);
+          const list = ctx ? (ctx.cycleVie || []) : [];
+          numEtapes = list.filter(isEtapeDeterminee).length;
+        }
+
+        const ratioEtapes = numEtapes / denomEtapes;
+        const combinedRatio = (0.50 * ratioDoc) + (0.50 * ratioEtapes);
+        scoreObtenu = Math.round(combinedRatio * clause.points * 10) / 10;
+        detail = `Périmètre documentaire (50%) : ${Math.round(ratioDoc * 100)}%, Perspective de cycle de vie (50%) : ${numEtapes}/${denomEtapes} (${Math.round(ratioEtapes * 100)}%)`;
+        preuves = [
+          `Document de périmètre (§4.3, 50%) : ${docResult.score}/${clause.points} pts (${Math.round(ratioDoc * 100)}%)`,
+          `Perspective de cycle de vie (§4.3 ISO 14001:2026, 50%) : ${numEtapes}/${denomEtapes} étape(s) déterminée(s) sous ${PERIODE_REVUE_CONTEXTE_MOIS} mois (maîtrise / influence / hors périmètre, ≥${MIN_TEXTE_CONTEXTE} car.) (${Math.round(ratioEtapes * 100)}%)`,
+          "4 étapes requises : Achats/Approvisionnement, Activité galerie, Logistique/Matériel, Fin de vie/Déchets"
+        ];
       } else if (clause.id === '14001-4.4') {
         const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-4.4', allDocs, endOfMonthDateStr);
         scoreObtenu = docResult.score;
@@ -5295,9 +5389,32 @@ class DB {
         preuves = docResult.preuves;
       } else if (clause.id === '14001-5.2') {
         const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-5.2', allDocs, endOfMonthDateStr);
-        scoreObtenu = docResult.score;
-        detail = docResult.detail;
-        preuves = docResult.preuves;
+        const ratioDoc = docResult.score / clause.points;
+
+        let numEngagements = 0;
+        let denomEngagements = 3;
+        if (isAllSites) {
+          denomEngagements = 15;
+          numEngagements = targetSitesList.reduce((sum, s) => {
+            const ctx = allContexte.find(c => c.site === s);
+            const list = ctx ? (ctx.engagements || []) : [];
+            return sum + list.filter(isEngagementDocumente).length;
+          }, 0);
+        } else {
+          const ctx = allContexte.find(c => c.site === site);
+          const list = ctx ? (ctx.engagements || []) : [];
+          numEngagements = list.filter(isEngagementDocumente).length;
+        }
+
+        const ratioEngagements = numEngagements / denomEngagements;
+        const combinedRatio = (0.70 * ratioDoc) + (0.30 * ratioEngagements);
+        scoreObtenu = Math.round(combinedRatio * clause.points * 10) / 10;
+        detail = `Politique environnementale signée (70%) : ${Math.round(ratioDoc * 100)}%, Engagements documentés (30%) : ${numEngagements}/${denomEngagements} (${Math.round(ratioEngagements * 100)}%)`;
+        preuves = [
+          `Politique environnementale officielle (§5.2, 70%) : ${docResult.score}/${clause.points} pts (en vigueur et signée par la direction)`,
+          `Engagements formels de la politique (§5.2 ISO 14001:2026, 30%) : ${numEngagements}/${denomEngagements} engagement(s) documenté(s) (≥${MIN_TEXTE_CONTEXTE} car.) (${Math.round(ratioEngagements * 100)}%)`,
+          "3 engagements obligatoires : Prévention de la pollution, Respect des obligations de conformité, Amélioration continue du SME"
+        ];
       } else if (clause.id === '14001-5.3') {
         const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-5.3', allDocs, endOfMonthDateStr);
         scoreObtenu = docResult.score;
@@ -5311,9 +5428,10 @@ class DB {
       } else if (clause.id === '14001-6.1.2') {
         const todayStr = this.getEndOfMonthDateStr(mois);
         const allRisks = allRisques.filter(r => 
-          r.typeRisque === 'ENVIRONNEMENT' &&
+          (r.typeRisque === 'ENVIRONNEMENT' || r.typeRisque === 'MULTIPLE') &&
           (r.natureRisqueOpportunite ?? 'RISQUE') === 'RISQUE'
         );
+        // Ne compte que les risques en cours (ACTIF) ou stabilisés sous surveillance (MAITRISE), à l'exclusion des risques archivés ou annulés (OBSOLETE)
         const activeRisks = allRisks.filter(r => r.statut === 'ACTIF' || r.statut === 'MAITRISE');
 
         if (activeRisks.length === 0) {
@@ -5402,7 +5520,7 @@ class DB {
         target90DaysAgo.setDate(target90DaysAgo.getDate() - DELAI_SUIVI_OBJECTIF_JOURS);
         const target90DaysAgoStr = target90DaysAgo.toISOString().slice(0, 10);
 
-        const objectifsEnv = allObjectifs.filter(o => o.typeRisque === 'ENVIRONNEMENT' || (o.typeRisque as string) === 'MULTIPLE');
+        const objectifsEnv = allObjectifs.filter(o => o.typeRisque === 'ENVIRONNEMENT' || o.typeRisque === 'MULTIPLE');
         const limiteControle = "La cohérence avec la politique et la prise en compte des aspects environnementaux ne sont pas contrôlées.";
 
         if (objectifsEnv.length === 0) {
@@ -5607,7 +5725,7 @@ class DB {
         ];
       } else if (clause.id === '14001-6.1.4') {
         const risquesEnv = allRisques.filter(r => 
-          r.typeRisque === 'ENVIRONNEMENT' && (r.statut === 'ACTIF' || r.statut === 'MAITRISE')
+          (r.typeRisque === 'ENVIRONNEMENT' || r.typeRisque === 'MULTIPLE') && (r.statut === 'ACTIF' || r.statut === 'MAITRISE')
         );
         if (risquesEnv.length === 0) {
           scoreObtenu = 0;
@@ -5618,45 +5736,116 @@ class DB {
           const avecTracabilite = risquesEnv.filter(r => r.sourceTracable && r.sourceTracable.clauseOrigine && r.sourceTracable.reference).length;
           const ratioA = avecTracabilite / risquesEnv.length;
 
-          // B (40%) : Détermination des risques et opportunités (0.5 pour >= 1 RISQUE + 0.5 pour >= 1 OPPORTUNITE)
+          // B (30% ou 40%) : Détermination des risques et opportunités (0.5 pour >= 1 RISQUE + 0.5 pour >= 1 OPPORTUNITE)
           const nbRisques = risquesEnv.filter(r => (r.natureRisqueOpportunite ?? 'RISQUE') === 'RISQUE').length;
           const nbOpportunites = risquesEnv.filter(r => r.natureRisqueOpportunite === 'OPPORTUNITE').length;
           const ratioB = (nbRisques > 0 ? 0.5 : 0) + (nbOpportunites > 0 ? 0.5 : 0);
 
-          const combinedRatio = (0.60 * ratioA) + (0.40 * ratioB);
-          scoreObtenu = Math.round(combinedRatio * clause.points * 10) / 10;
-          detail = `Traçabilité de source (60%) : ${avecTracabilite}/${risquesEnv.length} (${Math.round(ratioA * 100)}%), Risques & opportunités identifiés (40%) : ${nbRisques} risque(s) & ${nbOpportunites} opportunité(s) (${Math.round(ratioB * 100)}%)`;
-          preuves = [
-            `Traçabilité documentée (§6.1.4, 60%) : ${avecTracabilite}/${risquesEnv.length} entrée(s) tracée(s) vers leur source (4.1/4.2/6.1.2/6.1.3)`,
-            `Équilibre risques et opportunités (40%) : ${nbRisques} risque(s) et ${nbOpportunites} opportunité(s) déterminée(s) (${Math.round(ratioB * 100)}%)`
-          ];
+          // C (25%) : Conditions environnementales 4.1 déterminées « OUI » reliées aux risques / opportunités
+          let totalConditionsOui = 0;
+          let conditionsOuiReliees = 0;
+
+          if (isAllSites) {
+            targetSitesList.forEach(s => {
+              const ctx = allContexte.find(c => c.site === s);
+              if (ctx) {
+                const condsOui = ctx.conditions.filter(c => isConditionDeterminee(c) && c.pertinence === 'OUI');
+                totalConditionsOui += condsOui.length;
+                condsOui.forEach(c => {
+                  const hasLinkedRisk = allRisques.some(r =>
+                    (r.site === s || (r.site as string) === 'TOUS') &&
+                    (r.typeRisque === 'ENVIRONNEMENT' || r.typeRisque === 'MULTIPLE') &&
+                    (r.statut === 'ACTIF' || r.statut === 'MAITRISE') &&
+                    r.sourceTracable &&
+                    r.sourceTracable.clauseOrigine === '4.1' &&
+                    r.sourceTracable.reference === c.code
+                  );
+                  if (hasLinkedRisk) conditionsOuiReliees++;
+                });
+              }
+            });
+          } else {
+            const ctx = allContexte.find(c => c.site === site);
+            if (ctx) {
+              const condsOui = ctx.conditions.filter(c => isConditionDeterminee(c) && c.pertinence === 'OUI');
+              totalConditionsOui = condsOui.length;
+              condsOui.forEach(c => {
+                const hasLinkedRisk = risquesEnv.some(r =>
+                  r.sourceTracable &&
+                  r.sourceTracable.clauseOrigine === '4.1' &&
+                  r.sourceTracable.reference === c.code
+                );
+                if (hasLinkedRisk) conditionsOuiReliees++;
+              });
+            }
+          }
+
+          if (totalConditionsOui === 0) {
+            // Composante C non applicable -> poids reporté à 60% / 40%
+            const combinedRatio = (0.60 * ratioA) + (0.40 * ratioB);
+            scoreObtenu = Math.round(combinedRatio * clause.points * 10) / 10;
+            detail = `Traçabilité de source (60%) : ${avecTracabilite}/${risquesEnv.length} (${Math.round(ratioA * 100)}%), Risques & opportunités identifiés (40%) : ${nbRisques} risque(s) & ${nbOpportunites} opportunité(s) (${Math.round(ratioB * 100)}%)`;
+            preuves = [
+              `Traçabilité documentée (§6.1.4, 60%) : ${avecTracabilite}/${risquesEnv.length} entrée(s) tracée(s) vers leur source (4.1/4.2/6.1.2/6.1.3)`,
+              `Équilibre risques et opportunités (40%) : ${nbRisques} risque(s) et ${nbOpportunites} opportunité(s) déterminée(s) (${Math.round(ratioB * 100)}%)`,
+              "Conditions environnementales 4.1 : aucune condition déterminée « Oui » (composante non applicable, poids reporté à 60/40)"
+            ];
+          } else {
+            const ratioC = conditionsOuiReliees / totalConditionsOui;
+            const combinedRatio = (0.45 * ratioA) + (0.30 * ratioB) + (0.25 * ratioC);
+            scoreObtenu = Math.round(combinedRatio * clause.points * 10) / 10;
+            detail = `Traçabilité de source (45%) : ${avecTracabilite}/${risquesEnv.length} (${Math.round(ratioA * 100)}%), Risques & opportunités (30%) : ${nbRisques} risque(s) & ${nbOpportunites} opportunité(s) (${Math.round(ratioB * 100)}%), Conditions 4.1 reliées (25%) : ${conditionsOuiReliees}/${totalConditionsOui} (${Math.round(ratioC * 100)}%)`;
+            preuves = [
+              `Traçabilité documentée (§6.1.4, 45%) : ${avecTracabilite}/${risquesEnv.length} entrée(s) tracée(s) vers leur source (4.1/4.2/6.1.2/6.1.3)`,
+              `Équilibre risques et opportunités (30%) : ${nbRisques} risque(s) et ${nbOpportunites} opportunité(s) déterminée(s) (${Math.round(ratioB * 100)}%)`,
+              `Conditions environnementales pertinentes (§6.1.4 / §4.1, 25%) : ${conditionsOuiReliees}/${totalConditionsOui} condition(s) « Oui » reliée(s) à au moins un risque/opportunité (${Math.round(ratioC * 100)}%)`
+            ];
+          }
         }
       } else if (clause.id === '14001-6.1.5') {
         // Planification d'actions (Clause 6.1.5 ISO 14001:2026)
+        // Population évaluable :
+        // 1. Risques actifs ENVIRONNEMENT ou MULTIPLE de nature RISQUE
+        // 2. Obligations de conformité applicables non conformes (lois ENV et exigences client/site/volontaires au statut NON_CONFORME)
+        const { loisApplicables, exigencesApplicables } = this.getApplicableEnvObligations(site, mois, allLoiEvaluations, allExigences);
+
+        const loisNC = loisApplicables.filter(l => l.statutConformite === 'NON_CONFORME');
+        const exigencesNC = exigencesApplicables.filter(e => e.statutConformite === 'NON_CONFORME');
+
         // Risques actifs ENVIRONNEMENT ou MULTIPLE de nature RISQUE
         const risquesActifsEnv = allRisques.filter(r => {
           const matchSite = isAllSites || r.site === site;
-          const matchType = r.typeRisque === 'ENVIRONNEMENT' || (r.typeRisque as any) === 'MULTIPLE';
+          const matchType = r.typeRisque === 'ENVIRONNEMENT' || r.typeRisque === 'MULTIPLE';
           const matchStatut = r.statut === 'ACTIF';
           const isRisque = (r.natureRisqueOpportunite ?? 'RISQUE') === 'RISQUE';
           return matchSite && matchType && matchStatut && isRisque;
         });
 
-        if (risquesActifsEnv.length === 0) {
+        const nbRisques = risquesActifsEnv.length;
+        const nbObligationsNC = loisNC.length + exigencesNC.length;
+        const totalPopulation = nbRisques + nbObligationsNC;
+
+        if (totalPopulation === 0) {
           scoreObtenu = 0;
-          detail = "Aucun risque environnemental actif enregistré (clause 6.1.5)";
+          detail = "Aucun risque environnemental actif ni obligation non conforme enregistrée (clause 6.1.5)";
           preuves = [
-            "0 risque environnemental actif dans le registre pour ce périmètre",
-            "Score 0 : absence de risques actifs pour évaluer la planification d'actions"
+            "0 risque environnemental actif et 0 obligation de conformité non conforme enregistrée pour ce périmètre",
+            "Score 0 : absence de risques actifs ou d'obligations non conformes pour évaluer la planification d'actions"
           ];
         } else {
           const plansMap = new Map(allPlanActions.map(p => [p.id, p]));
-          // A (40 %) : part avec planActionId valide
           const risquesAvecPlanValide = risquesActifsEnv.filter(r => Boolean(r.planActionId && plansMap.has(r.planActionId)));
-          const ratioA = risquesAvecPlanValide.length / risquesActifsEnv.length;
+          const loisAvecPlanValide = loisNC.filter(l => Boolean(l.planActionId && plansMap.has(l.planActionId)));
+          const exigencesAvecPlanValide = exigencesNC.filter(e => Boolean(e.planActionId && plansMap.has(e.planActionId)));
+
+          const totalCouverts = risquesAvecPlanValide.length + loisAvecPlanValide.length + exigencesAvecPlanValide.length;
+          const ratioA = totalCouverts / totalPopulation;
 
           // Plans d'action liés
-          const plansLiesIds = new Set(risquesAvecPlanValide.map(r => r.planActionId!));
+          const plansLiesIds = new Set<string>();
+          risquesAvecPlanValide.forEach(r => plansLiesIds.add(r.planActionId!));
+          loisAvecPlanValide.forEach(l => plansLiesIds.add(l.planActionId!));
+          exigencesAvecPlanValide.forEach(e => plansLiesIds.add(e.planActionId!));
           const plansLies = Array.from(plansLiesIds).map(id => plansMap.get(id)!).filter(Boolean);
 
           // B (30 %) : part des plans liés qui ont un responsable et une échéance (champs responsable et delai de PlanAction)
@@ -5678,9 +5867,9 @@ class DB {
             ratioC = plansClosEfficaces / plansClos.length;
             const ratioFinal = (0.40 * ratioA) + (0.30 * ratioB) + (0.30 * ratioC);
             scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
-            detail = `Planification d'actions (§6.1.5) : couverture plans (40%) ${risquesAvecPlanValide.length}/${risquesActifsEnv.length} (${Math.round(ratioA * 100)}%), attributs responsable/échéance (30%) ${plansAvecRespEtDelai}/${plansLies.length} (${Math.round(ratioB * 100)}%), efficacité plans clos (30%) ${plansClosEfficaces}/${plansClos.length} (${Math.round(ratioC * 100)}%)`;
+            detail = `Planification d'actions (§6.1.5) : couverture plans (40%) ${totalCouverts}/${totalPopulation} (${Math.round(ratioA * 100)}% [${risquesAvecPlanValide.length}/${nbRisques} risque(s), ${loisAvecPlanValide.length + exigencesAvecPlanValide.length}/${nbObligationsNC} obligation(s) NC]), attributs responsable/échéance (30%) ${plansAvecRespEtDelai}/${plansLies.length} (${Math.round(ratioB * 100)}%), efficacité plans clos (30%) ${plansClosEfficaces}/${plansClos.length} (${Math.round(ratioC * 100)}%)`;
             preuves = [
-              `Couverture des risques actifs par un plan d'action validé (40%) : ${risquesAvecPlanValide.length}/${risquesActifsEnv.length} risque(s)`,
+              `Couverture des risques actifs et obligations non conformes par un plan d'action validé (40%) : ${totalCouverts}/${totalPopulation} élément(s) (${nbRisques} risque(s) actif(s), ${nbObligationsNC} obligation(s) non conforme(s))`,
               `Définition des responsabilités et échéances (30%) : ${plansAvecRespEtDelai}/${plansLies.length} plan(s) lié(s) avec responsable et délai documentés`,
               `Évaluation de l'efficacité (§6.1.5, 30%) : ${plansClosEfficaces}/${plansClos.length} plan(s) clos avec commentaire d'efficacité (≥15 car.)`
             ];
@@ -5688,9 +5877,9 @@ class DB {
             // Report du poids de C sur A et B selon règle 3 (ratio = Σ(poids × valeur) / Σ(poids applicables))
             const ratioFinal = (0.40 * ratioA + 0.30 * ratioB) / 0.70;
             scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
-            detail = `Planification d'actions (§6.1.5) : couverture plans ${risquesAvecPlanValide.length}/${risquesActifsEnv.length} (${Math.round(ratioA * 100)}%), responsable/échéance ${plansAvecRespEtDelai}/${plansLies.length || 1} (${Math.round(ratioB * 100)}%) · 0 plan clos (composante efficacité non applicable, poids reporté)`;
+            detail = `Planification d'actions (§6.1.5) : couverture plans ${totalCouverts}/${totalPopulation} (${Math.round(ratioA * 100)}% [${risquesAvecPlanValide.length}/${nbRisques} risque(s), ${loisAvecPlanValide.length + exigencesAvecPlanValide.length}/${nbObligationsNC} obligation(s) NC]), responsable/échéance ${plansAvecRespEtDelai}/${plansLies.length || 1} (${Math.round(ratioB * 100)}%) · 0 plan clos (composante efficacité non applicable, poids reporté)`;
             preuves = [
-              `Couverture des risques actifs par un plan d'action (poids reporté à 57,1%) : ${risquesAvecPlanValide.length}/${risquesActifsEnv.length} risque(s) couvert(s)`,
+              `Couverture des risques actifs et obligations non conformes (poids reporté à 57,1%) : ${totalCouverts}/${totalPopulation} élément(s) couvert(s) (${nbRisques} risque(s) actif(s), ${nbObligationsNC} obligation(s) non conforme(s))`,
               `Définition des responsabilités et échéances (poids reporté à 42,9%) : ${plansAvecRespEtDelai}/${plansLies.length} plan(s) lié(s) avec responsable et délai documentés`,
               "Efficacité des plans (§6.1.5, 30%) : Aucun plan lié clôturé — composante non applicable (poids reporté sur A et B)"
             ];
@@ -5861,7 +6050,7 @@ class DB {
         // A (40%) : Maîtrise des aspects — part des risques actifs ENVIRONNEMENT / MULTIPLE ayant mesuresMaitrise.length >= 1
         // Aucun risque environnemental actif -> clause = 0
         const activeRisksEnv = allRisques.filter(r => 
-          (r.typeRisque === 'ENVIRONNEMENT' || (r.typeRisque as string) === 'MULTIPLE') &&
+          (r.typeRisque === 'ENVIRONNEMENT' || r.typeRisque === 'MULTIPLE') &&
           (r.statut === 'ACTIF' || r.statut === 'MAITRISE') &&
           (r.natureRisqueOpportunite ?? 'RISQUE') === 'RISQUE'
         );
@@ -6149,12 +6338,9 @@ class DB {
         const siteSeuilsAll = allSeuils.filter(s => s.actif && (s.site === 'TOUS' || s.site === site));
         const nonValidesSeuilsCount = siteSeuilsAll.filter(s => !s.valide).length;
 
-        // A (40%) : Obligations de conformité applicables (textes légaux ENV + exigences client/site/volontaires avec applicable === 'OUI')
+        // A (40%) : Obligations de conformité applicables (textes légaux ENV + exigences client/site/volontaires avec applicable === 'OUI' déterminées sous 12 mois)
         const envLawIds = new Set(LAWS_DATA.filter(l => CATEGORIES_LOIS_ENV.includes(l.category)).map(l => l.id));
-        const loisApplicables = allLoiEvaluations.filter(e => {
-          const matchSite = isAllSites || e.site === site;
-          return matchSite && e.applicable === 'OUI' && envLawIds.has(e.lawId);
-        });
+        const { loisApplicables, exigencesApplicables } = this.getApplicableEnvObligations(site, mois, allLoiEvaluations, allExigences);
 
         let conformesLois = 0;
         let sousCapaLois = 0;
@@ -6168,13 +6354,6 @@ class DB {
             }
           }
         }
-
-        const exigencesApplicables = allExigences.filter(e => 
-          e.kind === 'EXIGENCE' && 
-          e.actif !== false && 
-          e.applicable === 'OUI' && 
-          (isAllSites || e.site === site || e.site === 'TOUS')
-        );
 
         let conformesExigences = 0;
         let sousCapaExigences = 0;
@@ -6298,7 +6477,7 @@ class DB {
           if (hasObligations) {
             detailsParts.push(`Conformité obligations ENV : ${Math.round(ratioA * 100)}% (${conformesTotal} conf., ${sousCapaTotal} sous CAPA / ${totalApplicables} obligations [lois applicables : ${loisApplicables.length}, exigences applicables : ${exigencesApplicables.length}, non déterminées : ${totalNonDeterminees}])`);
           } else {
-            detailsParts.push("Conformité obligations : non applicable (toutes les lois environnementales déterminées « non applicable » depuis moins de 12 mois, aucune exigence à traiter)");
+            detailsParts.push("Conformité obligations : non applicable (toutes les lois environnementales déterminées « non applicable » depuis moins de 12 mois, aucune exigence à traiter). Applicabilité déclarée non applicable pour toutes les lois environnementales : la justification doit pouvoir être présentée à l'auditeur.");
           }
           if (hasDocs) detailsParts.push(`Registre ENV : ${docsEnVigueur}/${totalDocs} doc(s) en vigueur (${Math.round(ratioDocs * 100)}%)`);
           else detailsParts.push("Registre ENV : non applicable (0 doc)");
@@ -6319,7 +6498,7 @@ class DB {
           preuves = [
             hasObligations
               ? `Conformité obligations environnementales (lois + exigences donneur d'ordre/site) : ${conformesTotal} conforme(s) <12m (${conformesLois} lois, ${conformesExigences} exigences), ${sousCapaTotal} sous CAPA active (${sousCapaLois} lois, ${sousCapaExigences} exigences) sur ${totalApplicables} obligation(s) applicable(s) (dont ${totalNonDeterminees} non déterminée(s), comptée(s) 0) (${Math.round(ratioA * 100)}%)`
-              : "Conformité obligations environnementales : toutes les lois environnementales sont déterminées « non applicable » depuis moins de 12 mois et aucune exigence n'est à traiter (composante non applicable, poids reporté)",
+              : "Conformité obligations environnementales : toutes les lois environnementales sont déterminées « non applicable » depuis moins de 12 mois et aucune exigence n'est à traiter (composante non applicable, poids reporté). Applicabilité déclarée non applicable pour toutes les lois environnementales : la justification doit pouvoir être présentée à l'auditeur.",
             hasDocs
               ? `Registre documentaire légal environnemental : ${docsEnVigueur}/${totalDocs} document(s) EN_VIGUEUR (${Math.round(ratioDocs * 100)}%)`
               : "Registre documentaire légal environnemental : 0 document en vigueur (composante non applicable, poids reporté)",
@@ -6827,24 +7006,42 @@ class DB {
           const countI = entreesList.filter(Boolean).length;
           const ratioI = countI / 13;
 
-          // O = sorties renseignées / 6 (ISO 14001:2026 §9.3.3 a-f) :
+          // Détection d'objectifs environnementaux clos non atteints (§6.2)
+          const hasObjectifNonAtteint = allObjectifs.some(o => {
+            const matchSite = isAllSites || o.site === site || o.site === 'TOUS';
+            const matchType = o.typeRisque === 'ENVIRONNEMENT' || o.typeRisque === 'MULTIPLE';
+            const isClosNonAtteint = o.statut === 'NON_ATTEINT' || o.statut === 'ABANDONNE';
+            return matchSite && matchType && isClosNonAtteint;
+          });
+
+          // O = sorties renseignées (ISO 14001:2026 §9.3.3) :
           // a) conclusionAdequationEfficacite
           // b) opportunitesAmelioration
-          // c) besoinsChangementSMQSE ou besoinsRessources (changements y compris les ressources)
-          // d) actionsObjectifsNonAtteints
-          // e) integrationProcessus
-          // f) implicationsStrategiques — « Aucun » est une valeur valable
+          // c) besoinsChangementSMQSE ou besoinsRessources (une seule sortie : l'une ou l'autre suffit)
+          // d) integrationProcessus
+          // e) implicationsStrategiques — la valeur « Aucun » est valable
+          // + si hasObjectifNonAtteint : 6e sortie conditionnelle actionsObjectifsNonAtteints (≥ MIN_TEXTE_REVUE car.), dénominateur 6 ; sinon sans objet, dénominateur 5
           const checkTextO = (val?: string) => Boolean(val && val.trim().length > 0);
-          const sortiesList = [
+          const baseSorties = [
             checkTextO(recent.conclusionAdequationEfficacite),
             checkTextO(recent.opportunitesAmelioration),
             checkTextO(recent.besoinsChangementSMQSE) || checkTextO(recent.besoinsRessources),
-            checkTextO(recent.actionsObjectifsNonAtteints),
             checkTextO(recent.integrationProcessus),
             checkTextO(recent.implicationsStrategiques)
           ];
-          const countO = sortiesList.filter(Boolean).length;
-          const ratioO = countO / 6;
+          const countBase = baseSorties.filter(Boolean).length;
+
+          let countO: number;
+          let denomO: number;
+          if (hasObjectifNonAtteint) {
+            denomO = 6;
+            const actionObjValid = Boolean(recent.actionsObjectifsNonAtteints && recent.actionsObjectifsNonAtteints.trim().length >= MIN_TEXTE_REVUE);
+            countO = countBase + (actionObjValid ? 1 : 0);
+          } else {
+            denomO = 5;
+            countO = countBase;
+          }
+          const ratioO = countO / denomO;
 
           // S = suivi des décisions (TERMINE 1 ; EN_COURS délai non dépassé 0,5 ; dépassé 0 ; aucune décision -> 0)
           let ratioS = 0;
@@ -6880,11 +7077,11 @@ class DB {
           // score = (0,35 I + 0,35 O + 0,15 S + 0,15 D) × points
           const finalRatio = (0.35 * ratioI) + (0.35 * ratioO) + (0.15 * ratioS) + (0.15 * ratioD);
           scoreObtenu = Math.round(finalRatio * clause.points * 10) / 10;
-          detail = `Revue de direction ENV tenue le ${recent.dateRevue} (périodicité 12 mois respectée) : entrées ${countI}/13 (${Math.round(ratioI * 100)}%), sorties ${countO}/6 (${Math.round(ratioO * 100)}%), décisions (${Math.round(ratioS * 100)}%), CR conservé : ${ratioD === 1 ? 'OUI' : 'NON'}`;
+          detail = `Revue de direction ENV tenue le ${recent.dateRevue} (périodicité 12 mois respectée) : entrées ${countI}/13 (${Math.round(ratioI * 100)}%), sorties ${countO}/${denomO} (${Math.round(ratioO * 100)}%), décisions (${Math.round(ratioS * 100)}%), CR conservé : ${ratioD === 1 ? 'OUI' : 'NON'}`;
           preuves = [
             `Revue de direction environnementale réalisée le ${recent.dateRevue} (Période: ${recent.periode || 'N/A'}, organisée sous ${PERIODE_REVUE_DIRECTION_MOIS} mois)`,
             `Éléments d'entrée ISO 14001 §9.3 (35%) : ${countI}/13 rubriques renseignées (≥${MIN_TEXTE_REVUE} car.)`,
-            `Éléments de sortie ISO 14001 §9.3 (35%) : ${countO}/6 décisions & orientations documentées`,
+            `Éléments de sortie ISO 14001 §9.3 (35%) : ${countO}/${denomO} orientations et décisions documentées${hasObjectifNonAtteint ? ' (dont action objectifs non atteints requise, dénominateur 6)' : ' (action objectifs non atteints sans objet : aucun objectif clos non atteint, dénominateur 5)'}`,
             totalDecisions > 0
               ? `Suivi des décisions (15%) : ${terminesCount} clôturée(s), ${enCoursNonEchusCount} en cours sous délai, ${echusCount} échue(s) sur ${totalDecisions} décision(s)`
               : "Suivi des décisions (15%) : 0 décision enregistrée — composante à 0%",
@@ -8696,6 +8893,9 @@ class DB {
         case 'dialogues':
           success = await this.deleteDialogue(demande.recordId);
           break;
+        case 'contexte_environnemental':
+          success = await this.deleteContexteEnvironnemental(demande.recordId);
+          break;
         default:
           console.warn(`Collection non gérée pour suppression: ${demande.collection}`);
           success = false;
@@ -8841,6 +9041,63 @@ class DB {
       }
     }
     return true;
+  }
+
+  // Contexte, périmètre et politique environnementale (ISO 14001:2026 §4.1, §4.3, §5.2)
+  getContexteEnvironnemental(site: Site): ContexteEnvironnemental | undefined {
+    const all = this.get<ContexteEnvironnemental>('contexte_environnemental') || [];
+    return all.find(c => c.site === site || c.id === `ctx-${site}`);
+  }
+
+  async saveContexteEnvironnemental(data: Omit<ContexteEnvironnemental, 'id' | 'synced'> & { id?: string }): Promise<ContexteEnvironnemental> {
+    const current = this.get<ContexteEnvironnemental>('contexte_environnemental') || [];
+    const id = `ctx-${data.site}`;
+
+    const item: ContexteEnvironnemental = {
+      ...data,
+      id,
+      site: data.site,
+      updatedAt: new Date().toISOString(),
+      synced: false
+    };
+
+    const targetIdx = current.findIndex(c => c.id === id);
+    let updated: ContexteEnvironnemental[];
+    if (targetIdx >= 0) {
+      updated = [...current];
+      updated[targetIdx] = { ...updated[targetIdx], ...item };
+    } else {
+      updated = [item, ...current];
+    }
+
+    this.save('contexte_environnemental', updated);
+
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+      try {
+        await setDoc(doc(firestore, 'contexte_environnemental', id), this.clean(item));
+        const syncedUpdated = (this.get<ContexteEnvironnemental>('contexte_environnemental') || []).map(c => c.id === id ? { ...c, synced: true } : c);
+        this.save('contexte_environnemental', syncedUpdated);
+      } catch (err) {
+        console.error("Erreur sync contexte environnemental:", err);
+      }
+    }
+    return item;
+  }
+
+  async deleteContexteEnvironnemental(id: string): Promise<boolean> {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      console.warn(`[db] Appareil hors ligne : impossible de supprimer contexte_environnemental/${id}`);
+      return false;
+    }
+    try {
+      await deleteDoc(doc(firestore, 'contexte_environnemental', id));
+      const current = this.get<ContexteEnvironnemental>('contexte_environnemental') || [];
+      this.save('contexte_environnemental', current.filter(c => c.id !== id));
+      return true;
+    } catch (e) {
+      console.warn(`Échec suppression Firestore contexte_environnemental/${id}:`, e);
+      return false;
+    }
   }
 }
 

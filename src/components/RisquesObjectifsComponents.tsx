@@ -824,14 +824,44 @@ export function RegistreRisquesModule() {
                       </div>
 
                       <div>
-                        <label className="block text-slate-300 font-semibold mb-1 text-sm">Référence source</label>
-                        <input
-                          type="text"
-                          value={formSourceReference}
-                          onChange={(e) => setFormSourceReference(e.target.value)}
-                          placeholder="Ex: Analyse de contexte 4.1, Registre des PI 4.2..."
-                          className="w-full bg-slate-900 border border-emerald-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-400 placeholder:text-slate-500 text-sm"
-                        />
+                        <label className="block text-slate-300 font-semibold mb-1 text-sm">
+                          Référence source {formClauseOrigine === '4.1' && '(Condition 4.1)'}
+                        </label>
+                        {formClauseOrigine === '4.1' ? (
+                          (() => {
+                            const ctx = db.getContexteEnvironnemental(formSite);
+                            const conditionsOui = (ctx?.conditions || []).filter((c) => c.pertinence === 'OUI');
+                            if (conditionsOui.length === 0) {
+                              return (
+                                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">
+                                  Déterminez d&apos;abord les conditions environnementales dans la page Cartographie des processus
+                                </div>
+                              );
+                            }
+                            return (
+                              <select
+                                value={formSourceReference}
+                                onChange={(e) => setFormSourceReference(e.target.value)}
+                                className="w-full bg-slate-900 border border-emerald-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-400 text-sm"
+                              >
+                                <option value="">-- Sélectionner la condition environnementale déterminée --</option>
+                                {conditionsOui.map((c) => (
+                                  <option key={c.code} value={c.code}>
+                                    {c.libelle ? `${c.libelle} (${c.code})` : c.code}
+                                  </option>
+                                ))}
+                              </select>
+                            );
+                          })()
+                        ) : (
+                          <input
+                            type="text"
+                            value={formSourceReference}
+                            onChange={(e) => setFormSourceReference(e.target.value)}
+                            placeholder="Ex: Analyse de contexte 4.1, Registre des PI 4.2..."
+                            className="w-full bg-slate-900 border border-emerald-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-400 placeholder:text-slate-500 text-sm"
+                          />
+                        )}
                       </div>
                     </div>
                   </div>
