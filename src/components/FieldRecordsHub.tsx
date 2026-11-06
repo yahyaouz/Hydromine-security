@@ -5,9 +5,7 @@ import {
   ClipboardCheck, 
   Activity, 
   Search, 
-  Slash, 
-  Zap, 
-  Filter
+  Slash
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import bannerExcellence from '../assets/images/Banner excellence.jpg';

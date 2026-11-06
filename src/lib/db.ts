@@ -1,4 +1,5 @@
 import { Site, Sensibilisation, DialogueSecurite, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse, CommunicationExterne, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, DocumentIso, RevueDirection, RisqueRegistre, ObjectifCible, ChangementSME, Fournisseur, PermisTravail, NiveauProbabilite, NiveauGravite, SatisfactionClientDonneurOrdre, EquipementCritiqueEtalonnage, LoiEvaluation, ExerciceUrgence, CoordinationSite, SeuilEnv, SeuilParametre, DemandeSuppression, ExigenceConformite, ContexteEnvironnemental, ConditionEnv, EtapeCycleVieEnv, EngagementPolitique } from '../types';
+import { getTodayLocalDateString } from './dateUtils';
 import { ISO_CLAUSES_MAP, IsoClause, getIsoScoreStatus } from '../constants/isoMapping';
 import { DOCUMENTS_OBLIGATOIRES, DocumentTemplate } from '../constants/documentsObligatoires';
 import { LAWS_DATA, PERIODE_REVUE_LEGALE_MOIS, CATEGORIES_LOIS_SST, CATEGORIES_LOIS_ENV } from '../constants/laws';
@@ -399,6 +400,10 @@ class DB {
 
   onChange(cb: () => void) {
     this.listeners.push(cb);
+    // Renvoie une fonction de désinscription (évite l'accumulation d'écouteurs au démontage d'un composant)
+    return () => {
+      this.listeners = this.listeners.filter(l => l !== cb);
+    };
   }
 
   private notify() {
@@ -1888,19 +1893,40 @@ class DB {
       this.save('anomalies', data);
 
       // Si le statut de l'anomalie change, synchroniser également l'action CAPA liée si existante
-      if (updates.statut) {
+      if (updates.statut || (updates as any).commentaireResolution !== undefined) {
         const manualActions = this.get<PlanAction>('plan_actions');
         const mIdx = manualActions.findIndex(p => p.originId === id || p.id === id || p.id === `capa-${id}`);
         if (mIdx > -1) {
-          const capaStatus = updates.statut === 'RESOLU' ? 'TERMINE' : (updates.statut === 'EN COURS' ? 'EN COURS' : 'A FAIRE');
+          const statutFinal = updates.statut || updated.statut;
+          const capaStatus = statutFinal === 'RESOLU' ? 'TERMINE' : (statutFinal === 'EN COURS' ? 'EN COURS' : 'A FAIRE');
           manualActions[mIdx].statut = capaStatus;
           if (capaStatus === 'TERMINE') {
-            manualActions[mIdx].clotureDate = new Date().toISOString().slice(0, 10);
+            // Clôture tracée : date locale, commentaire et auteur repris de la résolution de l'anomalie
+            manualActions[mIdx].clotureDate = (updates as any).dateResolution || (data[idx] as any).dateResolution || manualActions[mIdx].clotureDate || getTodayLocalDateString();
+            const comm = (updates as any).commentaireResolution || (data[idx] as any).commentaireResolution;
+            if (comm) (manualActions[mIdx] as any).commentaireCloture = comm;
+            const par = (updates as any).resoluPar || (data[idx] as any).resoluPar;
+            if (par) (manualActions[mIdx] as any).cloturePar = par;
+          } else if ((manualActions[mIdx] as any).clotureDate) {
+            // Réouverture : on retire seulement la date de clôture
+            (manualActions[mIdx] as any).clotureDate = "";
           }
+          // Marqué « non synchronisé » tant que le serveur n'a pas confirmé : le moteur de synchro le renverra si on est hors ligne
+          (manualActions[mIdx] as any).synced = false;
           this.save('plan_actions', manualActions);
-          this.pushToFirebase('plan_actions', manualActions[mIdx]).catch(() => {});
+          const planId = manualActions[mIdx].id;
+          this.pushToFirebase('plan_actions', manualActions[mIdx]).then((ok) => {
+            if (ok) {
+              const latest = this.get<PlanAction>('plan_actions').map(p => p.id === planId ? { ...p, synced: true } : p);
+              this.save('plan_actions', latest);
+            }
+          }).catch(() => {});
         }
       }
+
+      // Hors ligne : la modification reste en local (synced = false) et sera envoyée par le moteur de synchronisation.
+      // Sans cette garde, updateDoc reste en attente indéfiniment et bloque l'appelant.
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
 
       try {
         const cleanUpdates = this.clean(updates);
@@ -2064,6 +2090,19 @@ class DB {
     const data = this.getEmergencyAlerts();
     const withSync = { ...a, synced: false };
     this.save('emergency_alerts', [withSync, ...data]);
+    const success = await this.pushToFirebase('emergency_alerts', a);
+    if (success) {
+      const updated = this.getEmergencyAlerts().map(item => item.id === a.id ? { ...item, synced: true } : item);
+      this.save('emergency_alerts', updated);
+    }
+  }
+
+  // Crée ou met à jour une alerte par identifiant (évite les doublons quand un accident est ré-enregistré)
+  async upsertEmergencyAlert(a: EmergencyAlert) {
+    const data = this.getEmergencyAlerts();
+    const withSync = { ...a, synced: false };
+    const exists = data.some(x => x.id === a.id);
+    this.save('emergency_alerts', exists ? data.map(x => x.id === a.id ? withSync : x) : [withSync, ...data]);
     const success = await this.pushToFirebase('emergency_alerts', a);
     if (success) {
       const updated = this.getEmergencyAlerts().map(item => item.id === a.id ? { ...item, synced: true } : item);
@@ -2279,24 +2318,42 @@ class DB {
     if (index > -1) {
       const oldVal = data[index];
       const user = this.getCurrentUser();
-      
-      const changes = Object.keys(updates).filter(key => {
-        if (key === 'history' || key === 'synced' || key === 'statut' || key === 'planAction') return false;
-        return JSON.stringify((oldVal as any)[key]) !== JSON.stringify((updates as any)[key]);
+
+      // Vide = chaîne vide, null ou undefined : un champ optionnel qui reste vide n'est pas une modification
+      const norm = (v: any) => (v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0)) ? '' : JSON.stringify(v);
+      const planSummary = (p: any) => p ? [p.description, p.responsable, p.delai, p.statut].filter(Boolean).join(' | ') : '';
+
+      const changes: { field: string; oldValue: any; newValue: any }[] = Object.keys(updates).filter(key => {
+        if (key === 'history' || key === 'synced' || key === 'statut' || key === 'planAction' || key === 'createdAt' || key === 'id') return false;
+        return norm((oldVal as any)[key]) !== norm((updates as any)[key]);
       }).map(key => ({
         field: key,
         oldValue: (oldVal as any)[key],
         newValue: (updates as any)[key]
       }));
+      // Le statut et le plan d'actions sont aussi tracés dans l'historique
+      if ('statut' in updates && updates.statut !== oldVal.statut) {
+        changes.push({ field: 'statut', oldValue: oldVal.statut, newValue: updates.statut });
+      }
+      if ('planAction' in updates && planSummary(oldVal.planAction) !== planSummary(updates.planAction)) {
+        changes.push({ field: 'planAction', oldValue: planSummary(oldVal.planAction), newValue: planSummary(updates.planAction) });
+      }
 
-      const updated = { ...oldVal, ...updates, synced: false };
-      
+      const updated: Evenement = { ...oldVal, ...updates, synced: false };
+
+      // Cohérence des jours perdus (même règle qu'à la création) : un accident avec arrêt compte au moins 1 jour
+      if ('type' in updates || 'estLTA' in updates || 'joursPerdus' in updates) {
+        if (updated.type === 'ACCIDENT') {
+          updated.joursPerdus = updated.estLTA ? Math.max(1, Number(updated.joursPerdus) || 1) : 0;
+        }
+      }
+
       if (changes.length > 0) {
         const log: EvenementLog = {
           id: crypto.randomUUID(),
           timestamp: new Date().toISOString(),
-          userId: user.id,
-          userName: user.name,
+          userId: user?.id || 'inconnu',
+          userName: user?.name || 'Utilisateur inconnu',
           changes
         };
         updated.history = [log, ...(updated.history || [])];
@@ -2304,6 +2361,11 @@ class DB {
 
       data[index] = updated;
       this.save('evenements', data);
+
+      // Hors ligne : la modification reste en local (synced = false) et sera envoyée par le moteur de synchronisation.
+      // Sans cette garde, updateDoc reste en attente indéfiniment et bloque l'appelant.
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+
       try {
         const cleanUpdated = this.clean(updated);
         await updateDoc(doc(firestore, 'evenements', id), cleanUpdated as any);
@@ -2496,28 +2558,41 @@ class DB {
 
   // Centralized Plan Action
   getPlanActions() {
+    // Vocabulaire unique : l'ancien statut « FAIT » (onglet Flash Accidents) équivaut à « TERMINE »
+    const normStatut = (st: any) => (st === 'FAIT' ? 'TERMINE' : st);
     const ev = this.getEvenements().filter(e => e.planAction).map(e => ({
       ...e.planAction!,
+      statut: normStatut(e.planAction!.statut),
       originId: e.id,
       originType: 'INCIDENT' as const,
       site: e.site
     }));
     const av = this.getAvertissements().filter(e => e.planAction).map(e => ({
       ...e.planAction!,
+      statut: normStatut(e.planAction!.statut),
       originId: e.id,
       originType: 'AVERTISSEMENT' as const,
       site: e.site
     }));
-    const an = this.getAnomalies().map(a => ({
-      id: a.id,
-      description: a.actionCorrective,
-      responsable: a.responsable,
-      delai: a.delai,
-      statut: a.statut === 'RESOLU' ? 'TERMINE' : (a.statut === 'EN COURS' ? 'EN COURS' : 'A FAIRE') as any,
-      originId: a.id,
-      originType: 'ANOMALIE' as const,
-      site: a.site
-    }));
+    const an = this.getAnomalies().map(a => {
+      const resolu = a.statut === 'RESOLU';
+      return {
+        id: a.id,
+        // Une anomalie sans action corrective rédigée reste visible, avec un libellé explicite
+        description: (a.actionCorrective || '').trim() ? a.actionCorrective : `Traiter l'anomalie : ${a.description || ''}`,
+        responsable: a.responsable,
+        delai: a.delai,
+        statut: resolu ? 'TERMINE' : (a.statut === 'EN COURS' ? 'EN COURS' : 'A FAIRE') as any,
+        originId: a.id,
+        originType: 'ANOMALIE' as const,
+        site: a.site,
+        typeMesure: (a as any).typeMesure,
+        justificationHierarchie: (a as any).justificationHierarchie,
+        commentaireCloture: resolu ? a.commentaireResolution : undefined,
+        cloturePar: resolu ? a.resoluPar : undefined,
+        clotureDate: resolu ? a.dateResolution : undefined,
+      };
+    });
     const manual = this.get<PlanAction>('plan_actions').map(m => ({
       ...m,
       originType: m.originType || ('MANUEL' as const)
@@ -2537,72 +2612,116 @@ class DB {
   }
 
   async updatePlanAction(id: string, updates: Partial<PlanAction>) {
-    const finalUpdates = { ...updates };
+    const finalUpdates: any = { ...updates };
+    if (finalUpdates.statut === ('FAIT' as any)) finalUpdates.statut = 'TERMINE';
     if (finalUpdates.statut === 'TERMINE' && !finalUpdates.clotureDate) {
-      finalUpdates.clotureDate = new Date().toISOString().slice(0, 10);
+      finalUpdates.clotureDate = getTodayLocalDateString();
     }
+    const user = this.getCurrentUser();
 
+    // Écrit sur le serveur en arrière-plan ; l'enregistrement local (marqué non synchronisé) est déjà fait.
+    const pushAndMark = async (col: string, itemId: string, getItem: () => any) => {
+      const ok = await this.pushToFirebase(col, getItem());
+      if (ok) {
+        const latest = this.get<any>(col).map((x: any) => x.id === itemId ? { ...x, synced: true } : x);
+        this.save(col, latest);
+      }
+    };
+
+    // 1) Plan d'action d'un Flash Accident : l'identifiant reçu est celui du PLAN (et non celui de l'accident)
     const events = this.getEvenements();
-    const evIdx = events.findIndex(e => e.id === id);
-    if (evIdx > -1 && events[evIdx].planAction) {
-      const updatedAction = { ...events[evIdx].planAction!, ...finalUpdates };
-      events[evIdx].planAction = updatedAction as any;
-      if (finalUpdates.statut === 'TERMINE') events[evIdx].statut = 'CLOTURE';
+    const evIdx = events.findIndex(e => e.planAction && (e.planAction.id === id || e.id === id));
+    if (evIdx > -1) {
+      const ev = events[evIdx];
+      const before = ev.planAction!;
+      const updatedAction = { ...before, ...finalUpdates };
+      ev.planAction = updatedAction as any;
+      const nouveauStatutEv = finalUpdates.statut === 'TERMINE' ? 'CLOTURE' : (finalUpdates.statut ? 'OUVERT' : ev.statut);
+      const changes: { field: string; oldValue: any; newValue: any }[] = [];
+      if (finalUpdates.statut && finalUpdates.statut !== (before.statut === ('FAIT' as any) ? 'TERMINE' : before.statut)) {
+        changes.push({ field: 'planAction', oldValue: `Plan : ${before.statut}`, newValue: `Plan : ${finalUpdates.statut}` });
+      }
+      if (nouveauStatutEv !== ev.statut) {
+        changes.push({ field: 'statut', oldValue: ev.statut, newValue: nouveauStatutEv });
+        ev.statut = nouveauStatutEv as any;
+      }
+      if (changes.length > 0) {
+        ev.history = [{
+          id: crypto.randomUUID(),
+          timestamp: new Date().toISOString(),
+          userId: user?.id || 'inconnu',
+          userName: user?.name || 'Utilisateur inconnu',
+          changes
+        } as any, ...(ev.history || [])];
+      }
+      ev.synced = false;
       this.save('evenements', events);
-      await this.pushToFirebase('evenements', events[evIdx]);
+      await pushAndMark('evenements', ev.id, () => ev);
       return;
     }
 
+    // 2) Plan d'action d'un Rappel à l'ordre
     const averts = this.getAvertissements();
-    const avIdx = averts.findIndex(e => e.id === id);
-    if (avIdx > -1 && averts[avIdx].planAction) {
+    const avIdx = averts.findIndex(e => e.planAction && (e.planAction.id === id || e.id === id));
+    if (avIdx > -1) {
       averts[avIdx].planAction = { ...averts[avIdx].planAction!, ...finalUpdates } as any;
+      averts[avIdx].synced = false;
       this.save('avertissements', averts);
-      await this.pushToFirebase('avertissements', averts[avIdx]);
+      await pushAndMark('avertissements', averts[avIdx].id, () => averts[avIdx]);
       return;
     }
 
+    // 3) Action issue d'une anomalie : on met à jour l'anomalie elle-même (sa résolution est tracée, le plan lié suit)
     const anos = this.getAnomalies();
     const anIdx = anos.findIndex(a => a.id === id);
     if (anIdx > -1) {
-      const statusMap: Record<string, any> = { 'A FAIRE': 'A FAIRE', 'EN COURS': 'EN COURS', 'TERMINE': 'RESOLU' };
+      const anoUpdates: any = {};
       if (finalUpdates.statut) {
-        anos[anIdx].statut = statusMap[finalUpdates.statut] || anos[anIdx].statut;
-        // save closure comment if provided
-        if (finalUpdates.statut === 'TERMINE' && finalUpdates.commentaireCloture) {
-          anos[anIdx].actionCorrective = `${anos[anIdx].actionCorrective || ''} (Clôturé: ${finalUpdates.commentaireCloture})`;
+        anoUpdates.statut = finalUpdates.statut === 'TERMINE' ? 'RESOLU' : finalUpdates.statut;
+        if (finalUpdates.statut === 'TERMINE') {
+          anoUpdates.commentaireResolution = finalUpdates.commentaireCloture || '';
+          anoUpdates.dateResolution = finalUpdates.clotureDate;
+          anoUpdates.resoluPar = finalUpdates.cloturePar || user?.name || '';
+        } else if (anos[anIdx].statut === 'RESOLU') {
+          anoUpdates.commentaireResolution = '';
+          anoUpdates.dateResolution = '';
+          anoUpdates.resoluPar = '';
         }
-        this.save('anomalies', anos);
-        await this.pushToFirebase('anomalies', anos[anIdx]);
+      }
+      if ('typeMesure' in finalUpdates) anoUpdates.typeMesure = finalUpdates.typeMesure;
+      if ('justificationHierarchie' in finalUpdates) anoUpdates.justificationHierarchie = finalUpdates.justificationHierarchie;
+      if (Object.keys(anoUpdates).length > 0) {
+        await this.updateAnomaly(id, anoUpdates);
       }
       return;
     }
 
+    // 4) Action manuelle (ou liée à une anomalie par un ancien identifiant « capa- »)
     const manualActions = this.get<PlanAction>('plan_actions');
     const mIdx = manualActions.findIndex(p => p.id === id || p.originId === id);
     if (mIdx > -1) {
-      manualActions[mIdx] = { ...manualActions[mIdx], ...finalUpdates };
+      manualActions[mIdx] = { ...manualActions[mIdx], ...finalUpdates, synced: false } as any;
       this.save('plan_actions', manualActions);
-      await this.pushToFirebase('plan_actions', manualActions[mIdx]);
+      const planId = manualActions[mIdx].id;
+      const planObj = manualActions[mIdx];
 
-      // If this action originated from an anomaly, sync back the anomaly status
-      const actionObj = manualActions[mIdx];
-      if (actionObj.originId || actionObj.id.startsWith('capa-')) {
-        const anoId = actionObj.originId || actionObj.id.replace(/^capa-/, '');
-        const anosList = this.getAnomalies();
-        const aIndex = anosList.findIndex(a => a.id === anoId || a.id === actionObj.originId);
-        if (aIndex > -1) {
-          const statusMap: Record<string, any> = { 'A FAIRE': 'A FAIRE', 'EN COURS': 'EN COURS', 'TERMINE': 'RESOLU' };
-          if (finalUpdates.statut) {
-            anosList[aIndex].statut = statusMap[finalUpdates.statut] || anosList[aIndex].statut;
-            if (finalUpdates.statut === 'TERMINE' && finalUpdates.commentaireCloture) {
-              anosList[aIndex].actionCorrective = `${anosList[aIndex].actionCorrective || ''} (Clôturé: ${finalUpdates.commentaireCloture})`;
-            }
-            this.save('anomalies', anosList);
-            await this.pushToFirebase('anomalies', anosList[aIndex]);
-          }
+      // Si cette action est rattachée à une anomalie, on reporte le statut sur l'anomalie
+      const anoId = planObj.originId || (planObj.id.startsWith('capa-') ? planObj.id.replace(/^capa-/, '') : '');
+      const linked = anoId ? this.getAnomalies().find(a => a.id === anoId) : undefined;
+      if (linked && finalUpdates.statut) {
+        const anoUpdates: any = { statut: finalUpdates.statut === 'TERMINE' ? 'RESOLU' : finalUpdates.statut };
+        if (finalUpdates.statut === 'TERMINE') {
+          anoUpdates.commentaireResolution = finalUpdates.commentaireCloture || '';
+          anoUpdates.dateResolution = finalUpdates.clotureDate;
+          anoUpdates.resoluPar = finalUpdates.cloturePar || user?.name || '';
+        } else if (linked.statut === 'RESOLU') {
+          anoUpdates.commentaireResolution = '';
+          anoUpdates.dateResolution = '';
+          anoUpdates.resoluPar = '';
         }
+        await this.updateAnomaly(linked.id, anoUpdates);
       }
+      await pushAndMark('plan_actions', planId, () => this.get<any>('plan_actions').find((x: any) => x.id === planId) || planObj);
       return;
     }
   }

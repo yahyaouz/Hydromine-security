@@ -205,7 +205,7 @@ import {
 
 import { FieldRecordsHub } from "./components/FieldRecordsHub";
 import { PilotageDashboard } from "./components/PilotageDashboard";
-import { EvenementReportModal, compressAudioToWavBase64 } from "./components/EvenementReportModal";
+import { EvenementReportModal } from "./components/EvenementReportModal";
 import { MonthlyReportsModule } from "./components/MonthlyReportsModule";
 import { OnboardingPage } from "./components/OnboardingPage";
 import { PendingApprovalPage } from "./components/PendingApprovalPage";
@@ -220,7 +220,7 @@ import { SettingsModule, compressImage } from "./components/SettingsModule";
 import { SensibilisationModule, SensibilisationForm } from "./components/SensibilisationComponents";
 import { LawModule } from "./components/LawModule";
 import { SafetyFlashCard, ThemeDeepDive, SafetyQuiz, SafetyCultureModule, HistoryView, BirdPyramidWidget } from "./components/SafetyCultureComponents";
-import { EvenementModule, VoiceRecorder, EvenementForm } from "./components/EvenementComponents";
+import { EvenementModule, EvenementForm } from "./components/EvenementComponents";
 import { AnomalyModule, AnomalyForm } from "./components/AnomalyComponents";
 import { AvertissementModule, AvertissementForm } from "./components/AvertissementComponents";
 import { ScoreSecuriteModule } from "./components/ScoreSecuriteModule";

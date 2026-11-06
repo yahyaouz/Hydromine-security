@@ -26,6 +26,62 @@ import {
 import { motion, AnimatePresence } from "motion/react";
 import { Evenement, Witness, EvenementLog } from "../types";
 import { PDFDownloadLink } from "./PDFDownloadLink";
+import { db } from "../lib/db";
+
+// Échelle de gravité unique (1 à 5), identique au formulaire, au PDF et aux alertes
+export const GRAVITE_LABELS: Record<number, string> = {
+  1: "Bénin",
+  2: "Modéré",
+  3: "Sérieux",
+  4: "Grave",
+  5: "Critique",
+};
+
+const TITRE_PAR_TYPE: Record<string, string> = {
+  "ACCIDENT": "Enquête & Étude d'Accident",
+  "INCIDENT": "Enquête & Étude d'Incident",
+  "QUASI ACCIDENT": "Analyse de Quasi-accident",
+  "QUASI_ACCIDENT": "Analyse de Quasi-accident",
+  "SOIN": "Dossier de Soin",
+  "INCIDENT_ENV": "Étude d'Incident Environnemental",
+};
+
+const EFFET_PAR_TYPE = (type: string, prenom: string, nom: string): string => {
+  const agent = `${prenom || ""} ${nom || ""}`.trim();
+  switch (type) {
+    case "ACCIDENT": return `Accident de l'agent ${agent}`;
+    case "INCIDENT": return `Incident impliquant ${agent}`;
+    case "QUASI ACCIDENT":
+    case "QUASI_ACCIDENT": return `Quasi-accident impliquant ${agent}`;
+    case "SOIN": return `Soin dispensé à ${agent}`;
+    case "INCIDENT_ENV": return `Incident environnemental signalé par ${agent}`;
+    default: return `Événement impliquant ${agent}`;
+  }
+};
+
+const LIBELLES_CHAMPS: Record<string, string> = {
+  type: "Nature", site: "Site", nom: "Nom", prenom: "Prénom", localisation: "Localisation",
+  date: "Date", heure: "Heure", gravite: "Gravité", equipement: "Équipement",
+  causeDirecte: "Description des faits", causeRacine: "Cause racine", photo: "Photo",
+  temoins: "Témoins", statut: "Statut", estLTA: "Accident avec arrêt", joursPerdus: "Jours perdus",
+  planAction: "Plan d'actions", typeLesion: "Type de lésion", partieCorps: "Partie du corps",
+  ishikawaMatiere: "Ishikawa — Matière", ishikawaMateriel: "Ishikawa — Matériel",
+  ishikawaMilieu: "Ishikawa — Milieu", ishikawaMethode: "Ishikawa — Méthode",
+  travailleursConsultes: "Travailleurs consultés", risqueReevalueId: "Risque réévalué",
+  descriptionAudio: "Dictée audio",
+};
+
+const formatValeurHistorique = (v: any): string => {
+  if (v === undefined || v === null || v === "") return "Vide";
+  if (typeof v === "boolean") return v ? "Oui" : "Non";
+  if (Array.isArray(v)) {
+    if (v.length === 0) return "Vide";
+    return v.map((x) => (x && typeof x === "object" ? (x.nomComplet || x.description || "élément") : String(x))).join(", ");
+  }
+  if (typeof v === "object") return v.description || "Modifié";
+  const str = String(v);
+  return str.startsWith("data:") ? "(fichier)" : str;
+};
 
 interface EvenementReportModalProps {
   item: Evenement;
@@ -263,7 +319,7 @@ export function EvenementReportModal({
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-black uppercase tracking-widest bg-red-100 text-red-600 px-3 py-1 rounded-full border border-red-200 flex items-center gap-1.5">
-                  <AlertTriangle className="w-3.5 h-3.5" /> Enquête & Étude d'Accident
+                  <AlertTriangle className="w-3.5 h-3.5" /> {TITRE_PAR_TYPE[item.type] || "Étude d'Événement"}
                 </span>
                 <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
                   Site : {item.site}
@@ -278,12 +334,13 @@ export function EvenementReportModal({
                 Rapport d'Analyse : {item.prenom} {item.nom}
               </h2>
               <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wide flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-slate-500" /> Lieu : {item.localisation} • Enregistré le {item.date} à {item.heure}
+                <MapPin className="w-3.5 h-3.5 text-slate-500" /> Lieu : {item.localisation} • Survenu le {item.date} à {item.heure}
               </p>
             </div>
 
             <button
               onClick={onClose}
+              aria-label="Fermer l'étude"
               className="w-12 h-12 bg-white border border-slate-200 hover:border-slate-300 text-slate-800 rounded-2xl flex items-center justify-center font-black shadow-sm hover:shadow-md transition-all active:scale-95"
             >
               ✕
@@ -334,9 +391,9 @@ export function EvenementReportModal({
                     <div>
                       <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">Impact & Gravité</p>
                       <p className="text-xs font-black text-slate-900 uppercase">
-                        Niveau {item.gravite} / 4 
+                        Niveau {item.gravite} / 5
                         <span className="text-[10px] text-slate-400 font-bold ml-1">
-                          ({item.gravite === 1 ? "Bénin" : item.gravite === 2 ? "Modéré" : item.gravite === 3 ? "Grave" : "Critique"})
+                          ({GRAVITE_LABELS[item.gravite] || "Non renseigné"})
                         </span>
                       </p>
                     </div>
@@ -436,14 +493,7 @@ export function EvenementReportModal({
                           label="Enregistrement audio des faits constatés" 
                         />
                       </div>
-                    ) : (
-                      <div className="p-4 bg-slate-50 border border-slate-100 rounded-2xl flex items-center gap-3">
-                        <Info className="w-4 h-4 text-slate-400" />
-                        <span className="text-[10px] font-bold text-slate-400 uppercase">
-                          Aucun enregistrement vocal attaché par l'animateur HSE.
-                        </span>
-                      </div>
-                    )}
+                    ) : null}
                   </div>
 
                   {/* Right Column (Photo Attachment) */}
@@ -482,7 +532,7 @@ export function EvenementReportModal({
                     materiel={item.ishikawaMateriel}
                     milieu={item.ishikawaMilieu}
                     methode={item.ishikawaMethode}
-                    effet={`Accident d'exposition de l'agent ${item.prenom} ${item.nom}`}
+                    effet={EFFET_PAR_TYPE(item.type, item.prenom, item.nom)}
                   />
                 </div>
 
@@ -526,11 +576,7 @@ export function EvenementReportModal({
                                 label={`Témoignage oral - ${temoin.nomComplet}`} 
                               />
                             </div>
-                          ) : (
-                            <span className="text-[8px] font-bold text-slate-350 uppercase block pt-1 italic">
-                              ⚠️ Déclaration audio non disponible ou manquante.
-                            </span>
-                          )}
+                          ) : null}
 
                           <div className="absolute top-0 right-0 p-4 opacity-5 group-hover/wit:opacity-10 transition-opacity">
                             <Users className="w-14 h-14" />
@@ -603,7 +649,12 @@ export function EvenementReportModal({
                           <p className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
                             Risque réévalué suite à l'événement (10.2 c)
                           </p>
-                          <p className="font-semibold text-slate-800 mt-0.5">Identifiant du risque : {item.risqueReevalueId}</p>
+                          <p className="font-semibold text-slate-800 mt-0.5">
+                            {(() => {
+                              const r = db.getRegistreRisques().find((x) => x.id === item.risqueReevalueId);
+                              return r ? `[${r.site}] ${r.dangerIdentifie} (${r.activiteConcernee})` : "Risque du registre (introuvable ou supprimé)";
+                            })()}
+                          </p>
                         </div>
                       )}
                     </div>
@@ -770,9 +821,6 @@ export function EvenementReportModal({
                             <p className="text-xs font-black text-slate-800 uppercase leading-none">
                               {log.userName}
                             </p>
-                            <span className="text-[8px] font-bold text-slate-400 capitalize bg-slate-100 px-2 py-0.5 rounded-full">
-                              Animateur HSE
-                            </span>
                           </div>
                           <span className="text-[9px] font-black text-slate-400 font-mono">
                             {new Date(log.timestamp).toLocaleString("fr-FR")}
@@ -785,11 +833,11 @@ export function EvenementReportModal({
                               key={idx} 
                               className="p-3 bg-slate-50/50 rounded-xl flex flex-col gap-1.5 border border-slate-100"
                             >
-                              <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest">{change.field}</span>
+                              <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest">{LIBELLES_CHAMPS[change.field] || change.field}</span>
                               <div className="flex items-center justify-between text-[10px] font-bold leading-normal">
-                                <span className="text-red-500 line-through opacity-70 break-all max-w-[120px] truncate">{String(change.oldValue || "Vide")}</span>
+                                <span className="text-red-500 line-through opacity-70 break-all max-w-[120px] truncate">{formatValeurHistorique(change.oldValue)}</span>
                                 <span className="text-slate-300">→</span>
-                                <span className="text-emerald-600 break-all max-w-[120px] truncate">{String(change.newValue || "Vide")}</span>
+                                <span className="text-emerald-600 break-all max-w-[120px] truncate">{formatValeurHistorique(change.newValue)}</span>
                               </div>
                             </div>
                           ))}
@@ -836,127 +884,4 @@ export function EvenementReportModal({
       </motion.div>
     </div>
   );
-}
-
-// Reusable audio resampler and WAV encoder helpers
-function writeString(view: DataView, offset: number, string: string) {
-  for (let i = 0; i < string.length; i++) {
-    view.setUint8(offset + i, string.charCodeAt(i));
-  }
-}
-
-function floatTo16BitPCM(output: DataView, offset: number, input: Float32Array) {
-  for (let i = 0; i < input.length; i++, offset += 2) {
-    let s = Math.max(-1, Math.min(1, input[i]));
-    output.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
-  }
-}
-
-function bufferToWav(buffer: AudioBuffer): Blob {
-  const numOfChan = buffer.numberOfChannels;
-  const sampleRate = buffer.sampleRate;
-  const bitDepth = 16;
-  
-  let result;
-  if (numOfChan === 1) {
-    result = buffer.getChannelData(0);
-  } else {
-    // Merge channels to mono
-    const c0 = buffer.getChannelData(0);
-    const c1 = buffer.getChannelData(1);
-    result = new Float32Array(c0.length);
-    for (let i = 0; i < c0.length; i++) {
-      result[i] = (c0[i] + c1[i]) / 2;
-    }
-  }
-
-  const arrayBuffer = new ArrayBuffer(44 + result.length * 2);
-  const view = new DataView(arrayBuffer);
-  
-  writeString(view, 0, "RIFF");
-  view.setUint32(4, 36 + result.length * 2, true);
-  writeString(view, 8, "WAVE");
-  writeString(view, 12, "fmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true); // Raw PCM
-  view.setUint16(22, 1, true); // Mono
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * 1 * (bitDepth / 8), true);
-  view.setUint16(32, 1 * (bitDepth / 8), true);
-  view.setUint16(34, bitDepth, true);
-  writeString(view, 36, "data");
-  view.setUint32(40, result.length * 2, true);
-  
-  floatTo16BitPCM(view, 44, result);
-  
-  return new Blob([view], { type: "audio/wav" });
-}
-
-// Function to compress raw recorded audio blobs to mono 16kHz WAV format
-export async function compressAudioToWavBase64(audioBlob: Blob): Promise<string> {
-  let audioCtx: AudioContext | null = null;
-  try {
-    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AudioContextClass) {
-      throw new Error("Web Audio Context isn't supported on this browser.");
-    }
-    audioCtx = new AudioContextClass();
-    const arrayBuffer = await audioBlob.arrayBuffer();
-    
-    let originalBuffer: AudioBuffer | null = null;
-    try {
-      originalBuffer = await audioCtx.decodeAudioData(arrayBuffer);
-    } catch (e) {
-      console.warn("Could not decode audio data natively. Falling back to default WebM encoder.", e);
-    } finally {
-      if (audioCtx && audioCtx.state !== 'closed') {
-        try { audioCtx.close(); } catch(e) {}
-      }
-    }
-
-    if (!originalBuffer) {
-      // Return normal FileReader flow as absolute fallback
-      return new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.readAsDataURL(audioBlob);
-        reader.onloadend = () => resolve(reader.result as string);
-      });
-    }
-
-    // Downsample to 16000Hz mono using OfflineAudioContext for massive size saving (compressing 5x+)
-    const targetSampleRate = 16000;
-    const duration = originalBuffer.duration;
-    const offlineCtx = new OfflineAudioContext(
-      1, // Mono
-      Math.round(targetSampleRate * duration),
-      targetSampleRate
-    );
-
-    const source = offlineCtx.createBufferSource();
-    source.buffer = originalBuffer;
-    source.connect(offlineCtx.destination);
-    source.start();
-
-    const resampledBuffer = await offlineCtx.startRendering();
-    
-    // Encode downsampled mono buffer into universal 16-bit PCM WAV Blob
-    const wavBlob = bufferToWav(resampledBuffer);
-    
-    return new Promise<string>((resolve) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(wavBlob);
-      reader.onloadend = () => {
-        resolve(reader.result as string);
-      };
-    });
-  } catch (err) {
-    console.error("Downsampling/compression failed. Storing original Base64 fallback.", err);
-    return new Promise<string>((resolve) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(audioBlob);
-      reader.onloadend = () => {
-        resolve(reader.result as string);
-      };
-    });
-  }
 }

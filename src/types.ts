@@ -297,6 +297,13 @@ export interface Anomaly {
   gps?: { lat: number; lng: number };
   synced: boolean;
   planActionId?: string;
+  actionImmediate?: string;
+  typeMesure?: TypeMesurePrevention;
+  justificationHierarchie?: string;
+  detecteur?: string;
+  commentaireResolution?: string;
+  dateResolution?: string;
+  resoluPar?: string;
 }
 
 export interface EvenementLog {

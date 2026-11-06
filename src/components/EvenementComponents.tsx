@@ -1,6 +1,6 @@
 import { compressImage } from "./SettingsModule";
 import { BirdPyramidWidget, HistoryView } from "./SafetyCultureComponents";
-import { EvenementReportModal, compressAudioToWavBase64 } from "./EvenementReportModal";
+import { EvenementReportModal, GRAVITE_LABELS } from "./EvenementReportModal";
 import React, { useState, useEffect, useRef, cloneElement, useCallback } from "react";
 import {
   Shield, Home, BookOpen, AlertTriangle, Slash, BarChart2, BarChart3, CheckCircle, RefreshCcw, User,
@@ -88,14 +88,33 @@ export function EvenementModule() {
   const [items, setItems] = useState<Evenement[]>(db.getEvenements());
   const [deleteTarget, setDeleteTarget] = useState<Evenement | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showToast = (msg: string) => {
     setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 3500);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToastMsg(null), 3500);
   };
   const [filterSite, setFilterSite] = useState<string>(defaultSite);
   const [search, setSearch] = useState("");
 
+  // Fermeture du formulaire : protège une saisie non enregistrée
+  const [formDirty, setFormDirty] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false);
+  const closeForm = () => {
+    setConfirmClose(false);
+    setFormDirty(false);
+    setShowForm(false);
+    setEditingItem(null);
+  };
+  const requestCloseForm = () => {
+    if (formDirty) setConfirmClose(true);
+    else closeForm();
+  };
+
   const refresh = () => setItems(db.getEvenements());
+
+  const normalizeText = (t?: string | null): string =>
+    (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
   const getElapsedHours = (item: Evenement) => {
     let dateObj: Date;
@@ -114,7 +133,12 @@ export function EvenementModule() {
   };
 
   useEffect(() => {
-    db.onChange(refresh);
+    // db.onChange renvoie une fonction de désinscription (évite l'accumulation d'écouteurs)
+    const off: any = db.onChange(refresh);
+    return () => {
+      if (typeof off === "function") off();
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+    };
   }, []);
 
   const filteredItems = items
@@ -125,22 +149,34 @@ export function EvenementModule() {
       }
       return filterSite === "TOUS" || item.site === filterSite;
     })
-    .filter(
-      (item) =>
-        (item.localisation || "").toLowerCase().includes(search.toLowerCase()) ||
-        (item.nom || "").toLowerCase().includes(search.toLowerCase()) ||
-        (item.type || "").toLowerCase().includes(search.toLowerCase()),
-    )
-    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    .filter((item) => {
+      const q = normalizeText(search);
+      if (!q) return true;
+      return (
+        normalizeText(item.localisation).includes(q) ||
+        normalizeText(item.nom).includes(q) ||
+        normalizeText(item.prenom).includes(q) ||
+        normalizeText(item.type).includes(q) ||
+        normalizeText(item.causeDirecte).includes(q) ||
+        normalizeText(item.equipement).includes(q)
+      );
+    })
+    .sort((a, b) => `${b.date || ""} ${b.heure || ""}`.localeCompare(`${a.date || ""} ${a.heure || ""}`));
 
   const toggleStatut = (id: string) => {
     const item = items.find((i) => i.id === id);
     if (item && item.planAction) {
-      const newStatus = item.planAction.statut === "FAIT" ? "A FAIRE" : "FAIT";
-      db.updateEvenement(id, {
-        planAction: { ...item.planAction, statut: newStatus },
-        statut: newStatus === "FAIT" ? "CLOTURE" : "OUVERT",
-      });
+      // Vocabulaire unique avec le module Plans d'Actions : TERMINE (l'ancien « FAIT » est reconnu)
+      const done = (item.planAction.statut as string) === "TERMINE" || (item.planAction.statut as string) === "FAIT";
+      if (done && !isUserAdmin) {
+        showToast("🔒 Action clôturée : seul un administrateur HSE peut la rouvrir.");
+        return;
+      }
+      const updates = done
+        ? { statut: "A FAIRE" as const, clotureDate: "", cloturePar: "", commentaireCloture: "" }
+        : { statut: "TERMINE" as const, cloturePar: user?.name || "", clotureDate: getTodayLocalDateString() };
+      // Mise à jour locale immédiate ; l'envoi au serveur continue en arrière-plan
+      db.updatePlanAction(item.planAction.id, updates).catch((e) => console.warn("Envoi du plan en attente :", e));
       refresh();
     }
   };
@@ -189,6 +225,7 @@ export function EvenementModule() {
       <BirdPyramidWidget site={filterSite} />
 
       <div className="space-y-4">
+        <React.Fragment key={`${filterSite}|${search}`}>
         <Pagination
           items={filteredItems}
           itemsPerPage={5}
@@ -221,14 +258,6 @@ export function EvenementModule() {
                     <p className="text-[10px] text-gray-400 font-medium flex items-center gap-1">
                       <MapPin className="w-3 h-3" /> {item.localisation}
                     </p>
-                    {item.descriptionAudio && (
-                      <div className="flex items-center gap-1 px-2 py-0.5 bg-red-50 rounded-lg">
-                        <Mic className="w-2.5 h-2.5 text-red-500 animate-pulse" />
-                        <span className="text-[7px] font-black text-red-500 uppercase tracking-widest">
-                          Dictée Audio
-                        </span>
-                      </div>
-                    )}
                     {item.temoins && item.temoins.length > 0 && (
                       <div className="flex items-center gap-1 px-2 py-0.5 bg-blue-50 rounded-lg">
                         <Users className="w-2.5 h-2.5 text-blue-500" />
@@ -241,7 +270,7 @@ export function EvenementModule() {
                 </div>
                 <div className="flex flex-col items-end gap-2">
                   <div className="flex items-center gap-1">
-                    {user.role === "ADMIN_HSE" &&
+                    {isUserAdmin &&
                       item.history &&
                       item.history.length > 0 && (
                         <button
@@ -254,7 +283,7 @@ export function EvenementModule() {
                       )}
                     {(() => {
                       const elapsed = getElapsedHours(item);
-                      const isEditable = user.role === "ADMIN_HSE" || elapsed <= 48;
+                      const isEditable = isUserAdmin || elapsed <= 48;
                       if (!isEditable) {
                         return (
                           <button
@@ -306,7 +335,7 @@ export function EvenementModule() {
 
               <div className="p-4 bg-gray-50 rounded-2xl space-y-3">
                 <p className="text-[11px] text-gray-600 font-medium leading-relaxed italic">
-                  "{item.causeDirecte}"
+                  {item.causeDirecte ? `"${item.causeDirecte}"` : "Description des faits non renseignée"}
                 </p>
 
                 {item.planAction && (
@@ -318,12 +347,12 @@ export function EvenementModule() {
                       <button
                         onClick={() => toggleStatut(item.id)}
                         className={`text-[8px] font-black px-3 py-1 rounded-full transition-all border ${
-                          item.planAction.statut === "FAIT"
+                          (item.planAction.statut as string) === "TERMINE" || (item.planAction.statut as string) === "FAIT"
                             ? "bg-emerald-500 border-emerald-500 text-white"
                             : "bg-white border-gray-300 text-gray-500"
                         }`}
                       >
-                        {item.planAction.statut === "FAIT"
+                        {(item.planAction.statut as string) === "TERMINE" || (item.planAction.statut as string) === "FAIT"
                           ? "RÉSOLU"
                           : "MARQUER RÉALISÉE"}
                       </button>
@@ -348,10 +377,10 @@ export function EvenementModule() {
                   onClick={() => setViewingReport(item)}
                   className="flex items-center gap-1.5 px-4 py-2 bg-slate-900 text-white rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-mines hover:text-white transition-all shadow-sm active:scale-95"
                 >
-                  <BookOpen className="w-3.5 h-3.5" /> Consulter l'Étude d'Accident
+                  <BookOpen className="w-3.5 h-3.5" /> Consulter l'Étude
                 </button>
                 <span className="text-[8px] font-bold text-gray-400 font-mono tracking-wide">
-                  Enregistré : {item.date} • {item.heure}
+                  Survenu le {item.date} • {item.heure}
                 </span>
               </div>
 
@@ -361,6 +390,7 @@ export function EvenementModule() {
             </motion.div>
           )}
         />
+        </React.Fragment>
       </div>
 
       <AnimatePresence>
@@ -372,23 +402,44 @@ export function EvenementModule() {
             className="fixed inset-0 z-50 overflow-y-auto bg-black/60 shadow-2xl pt-20"
           >
             <div className="min-h-full">
-              <div className="sticky top-0 p-4 flex justify-end">
+              <div className="sticky top-0 z-10 p-4 flex flex-col items-end gap-3">
                 <button
-                  onClick={() => {
-                    setShowForm(false);
-                    setEditingItem(null);
-                  }}
+                  onClick={requestCloseForm}
+                  aria-label="Fermer la saisie"
                   className="w-12 h-12 bg-white/20 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black"
                 >
                   ✕
                 </button>
+                {confirmClose && (
+                  <div className="w-full max-w-xl p-4 bg-white border border-amber-300 rounded-2xl shadow-xl space-y-3">
+                    <p className="text-xs font-bold text-slate-800">
+                      Les informations saisies ne sont pas enregistrées et seront perdues si vous quittez.
+                    </p>
+                    <div className="flex gap-2 justify-end">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmClose(false)}
+                        className="px-4 py-2.5 bg-slate-900 text-white font-black rounded-xl text-[10px] uppercase"
+                      >
+                        Continuer la saisie
+                      </button>
+                      <button
+                        type="button"
+                        onClick={closeForm}
+                        className="px-4 py-2.5 bg-red-100 text-red-700 font-black rounded-xl text-[10px] uppercase"
+                      >
+                        Quitter sans enregistrer
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
               <EvenementForm
                 initialData={editingItem || undefined}
+                onDirtyChange={setFormDirty}
                 onSuccess={() => {
                   refresh();
-                  setShowForm(false);
-                  setEditingItem(null);
+                  closeForm();
                 }}
               />
             </div>
@@ -422,7 +473,7 @@ export function EvenementModule() {
               setViewingReport(null);
               setShowForm(true);
             }}
-            isEditable={user.role === "ADMIN_HSE" || getElapsedHours(viewingReport) <= 48}
+            isEditable={isUserAdmin || getElapsedHours(viewingReport) <= 48}
             generatePDF={generateEvenementPDF}
           />
         )}
@@ -461,185 +512,30 @@ export function EvenementModule() {
     </div>
   );
 }
-export function VoiceRecorder({
-  onRecordingComplete,
-  label,
-}: {
-  onRecordingComplete: (base64: string) => void;
-  label: string;
-}) {
-  const [isRecording, setIsRecording] = useState(false);
-  const [audioUrl, setAudioUrl] = useState<string | null>(null);
-  const [duration, setDuration] = useState(0);
-  const [micError, setMicError] = useState<string | null>(null);
-  const timerRef = useRef<any>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
-
-  const startRecording = async () => {
-    setMicError(null);
-    try {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error(
-          "L'API MediaDevices n'est pas supportée par ce navigateur.",
-        );
-      }
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mimeType = MediaRecorder.isTypeSupported("audio/webm")
-        ? "audio/webm"
-        : "audio/mp4";
-      const mediaRecorder = new MediaRecorder(stream, { mimeType });
-      mediaRecorderRef.current = mediaRecorder;
-      chunksRef.current = [];
-
-      mediaRecorder.ondataavailable = (e) => {
-        if (e.data.size > 0) chunksRef.current.push(e.data);
-      };
-
-      mediaRecorder.onstop = async () => {
-        const audioBlob = new Blob(chunksRef.current, { type: "audio/webm" });
-        const url = URL.createObjectURL(audioBlob);
-        setAudioUrl(url);
-
-        try {
-          const compressed = await compressAudioToWavBase64(audioBlob);
-          onRecordingComplete(compressed);
-        } catch (e) {
-          console.error("Failed to compress voice, falling back to raw reader:", e);
-          const reader = new FileReader();
-          reader.readAsDataURL(audioBlob);
-          reader.onloadend = () => {
-            onRecordingComplete(reader.result as string);
-          };
-        }
-      };
-
-      mediaRecorder.start();
-      setIsRecording(true);
-      setDuration(0);
-      timerRef.current = setInterval(() => setDuration((d) => d + 1), 1000);
-    } catch (err: any) {
-      console.error("Mic error:", err);
-      setMicError(`Erreur micro : ${err.message || "Assurez-vous d'autoriser l'accès au micro."}`);
-    }
-  };
-
-  const stopRecording = () => {
-    if (mediaRecorderRef.current && isRecording) {
-      mediaRecorderRef.current.stop();
-      mediaRecorderRef.current.stream
-        .getTracks()
-        .forEach((track) => track.stop());
-      setIsRecording(false);
-      clearInterval(timerRef.current);
-    }
-  };
-
-  const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, "0")}`;
-  };
-
-  return (
-    <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 flex flex-col gap-3 group/voice transition-all hover:bg-slate-100/50">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Mic
-            className={`w-3 h-3 ${isRecording ? "text-red-600" : "text-slate-400"}`}
-          />
-          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-            {label}
-          </span>
-        </div>
-        {isRecording && (
-          <div className="flex items-center gap-2 bg-red-50 px-2 py-0.5 rounded-full border border-red-100">
-            <div className="w-1.5 h-1.5 bg-red-600 rounded-full animate-pulse" />
-            <span className="text-[10px] font-black text-red-600 tabular-nums">
-              {formatTime(duration)}
-            </span>
-          </div>
-        )}
-      </div>
-
-      <div className="flex items-center gap-2">
-        {!isRecording ? (
-          <button
-            type="button"
-            onClick={startRecording}
-            className="p-4 bg-white border border-slate-200 text-slate-900 rounded-[1.5rem] shadow-sm hover:shadow-md hover:border-hydro/30 transition-all flex items-center justify-center gap-3 flex-1 group/btn"
-          >
-            <div className="w-8 h-8 rounded-full bg-hydro/10 flex items-center justify-center group-hover/btn:bg-hydro group-hover/btn:text-white transition-all">
-              <Mic className="w-4 h-4" />
-            </div>
-            <div className="text-left">
-              <p className="text-[10px] font-black uppercase tracking-widest leading-none mb-0.5">
-                Démarrer la dictée
-              </p>
-              <p className="text-[8px] font-bold text-slate-400 uppercase tracking-tighter">
-                Autorisez le micro si demandé
-              </p>
-            </div>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={stopRecording}
-            className="p-4 bg-slate-900 text-white rounded-[1.5rem] shadow-xl hover:bg-slate-800 transition-all flex items-center justify-center gap-3 flex-1 animate-shimmer"
-          >
-            <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
-              <Square className="w-4 h-4 fill-white" />
-            </div>
-            <div className="text-left">
-              <p className="text-[10px] font-black uppercase tracking-widest leading-none mb-0.5">
-                Arrêter & Sauvegarder
-              </p>
-              <p className="text-[8px] font-bold text-white/50 uppercase tracking-tighter">
-                Enregistrement en cours...
-              </p>
-            </div>
-          </button>
-        )}
-
-        {audioUrl && !isRecording && (
-          <div className="flex items-center gap-2">
-            <audio src={audioUrl} controls className="h-10 rounded-lg w-40" />
-            <button
-              type="button"
-              onClick={() => {
-                setAudioUrl(null);
-              }}
-              className="p-3 bg-red-50 text-red-600 rounded-xl hover:bg-red-100 transition-all"
-            >
-              <RotateCcw className="w-4 h-4" />
-            </button>
-          </div>
-        )}
-      </div>
-
-      {micError && (
-        <p className="text-[11px] text-red-600 font-semibold px-1">{micError}</p>
-      )}
-    </div>
-  );
-}
-
 export function EvenementForm({
   onSuccess,
   initialData,
+  onDirtyChange,
 }: {
   onSuccess: () => void;
   initialData?: Evenement;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [workers] = useState<Travailleur[]>(db.getTravailleurs());
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  const formUser = db.getCurrentUser();
+  const formIsAdmin = !!(formUser && (formUser.role === "ADMIN_HSE" || (formUser as any).actualRole === "SUPER_ADMIN" || (formUser as any).actualRole === "ADMIN"));
+  // Un utilisateur non administrateur déclare uniquement pour son propre chantier
+  const lockedSite: Site | null = formIsAdmin ? null : ((formUser?.site as Site) || "SMI");
+
   const [manualWorkerMode, setManualWorkerMode] = useState(() => {
     if (!initialData) return false;
     const initialNom = (initialData.nom || "").trim().toLowerCase();
     const initialPrenom = (initialData.prenom || "").trim().toLowerCase();
     if (!initialNom && !initialPrenom) return true;
-    return !workers.some(w => {
+    return !workers.filter(w => w.site === initialData.site && w.actif !== false).some(w => {
       const wNom = (w.nom || "").trim().toLowerCase();
       const wPrenom = (w.prenom || "").trim().toLowerCase();
       return wNom === initialNom && wPrenom === initialPrenom;
@@ -659,7 +555,7 @@ export function EvenementForm({
         nom: initialData.nom || "",
         prenom: initialData.prenom || "",
         localisation: initialData.localisation || "",
-        date: initialData.date || new Date().toISOString().slice(0, 10),
+        date: initialData.date || getTodayLocalDateString(),
         heure: initialData.heure || "12:00",
         causeDirecte: initialData.causeDirecte || "",
         causeRacine: initialData.causeRacine || "",
@@ -678,7 +574,7 @@ export function EvenementForm({
     }
     return {
       type: "ACCIDENT",
-      site: "SMI",
+      site: lockedSite || "SMI",
       gravite: 1,
       estLTA: false,
       date: getTodayLocalDateString(),
@@ -710,18 +606,34 @@ export function EvenementForm({
     statut: "En attente",
   });
 
+  const [witnessError, setWitnessError] = useState<string | null>(null);
+
+  // Prévient la fenêtre parente qu'une saisie est en cours (protection contre la fermeture accidentelle)
+  const initialSnapshot = useRef<string>(JSON.stringify(data));
+  useEffect(() => {
+    if (onDirtyChange) {
+      onDirtyChange(
+        JSON.stringify(data) !== initialSnapshot.current || (newWitness.nomComplet || "").trim() !== "",
+      );
+    }
+  }, [data, newWitness.nomComplet]);
+
   const addWitness = () => {
-    if (!newWitness.nomComplet) return;
+    const nomComplet = sanitizeInput(newWitness.nomComplet || "").trim();
+    if (!nomComplet) {
+      setWitnessError("Le nom du témoin est obligatoire.");
+      return;
+    }
+    setWitnessError(null);
     const witness: Witness = {
       id: crypto.randomUUID(),
-      nomComplet: newWitness.nomComplet!,
-      fonction: newWitness.fonction || "",
-      matricule: newWitness.matricule || "",
-      telephone: newWitness.telephone || "",
+      nomComplet,
+      fonction: sanitizeInput(newWitness.fonction || "").trim(),
+      matricule: sanitizeInput(newWitness.matricule || "").trim(),
+      telephone: sanitizeInput(newWitness.telephone || "").trim(),
       statut: (newWitness.statut as any) || "En attente",
-      audioDescription: newWitness.audioDescription,
     };
-    setData({ ...data, temoins: [...(data.temoins || []), witness] });
+    setData((prev) => ({ ...prev, temoins: [...(prev.temoins || []), witness] }));
     setNewWitness({
       nomComplet: "",
       fonction: "",
@@ -732,13 +644,19 @@ export function EvenementForm({
   };
 
   const removeWitness = (id: string) => {
-    setData({
-      ...data,
-      temoins: (data.temoins || []).filter((w) => w.id !== id),
-    });
+    setData((prev) => ({
+      ...prev,
+      temoins: (prev.temoins || []).filter((w) => w.id !== id),
+    }));
   };
 
-  const siteWorkers = workers.filter((w) => w.site === data.site);
+  // Seuls les travailleurs actifs du chantier choisi sont proposés
+  const siteWorkers = workers.filter((w) => w.site === data.site && w.actif !== false);
+  const selectedWorker = siteWorkers.find(
+    (w) =>
+      (w.nom || "").trim().toLowerCase() === (data.nom || "").trim().toLowerCase() &&
+      (w.prenom || "").trim().toLowerCase() === (data.prenom || "").trim().toLowerCase(),
+  );
 
   const handleCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -764,71 +682,117 @@ export function EvenementForm({
       }
 
       const reader = new FileReader();
+      reader.onerror = () => {
+        setFormError("ERREUR : la photo n'a pas pu être lue. Réessayez.");
+      };
       reader.onloadend = () => {
+        if (reader.error) return;
         const rawResult = reader.result as string;
-        compressImage(rawResult).then((compressedResult) => {
-          setData({ ...data, photo: compressedResult });
-        });
+        compressImage(rawResult)
+          .then((compressedResult) => {
+            // Mise à jour fonctionnelle : ne réécrit pas ce qui a été saisi pendant la compression
+            setData((prev) => ({ ...prev, photo: compressedResult }));
+          })
+          .catch(() => {
+            setFormError("ERREUR : la photo n'a pas pu être traitée. Réessayez.");
+          });
       };
       reader.readAsDataURL(file);
     }
   };
 
-  const handleWorkerSelect = (fullName: string) => {
-    if (!fullName) return;
-    const [prenom, ...rest] = fullName.split(" ");
-    const nom = rest.join(" ");
-    setData({ ...data, prenom, nom });
+  // Sélection par identifiant : fonctionne aussi pour les prénoms composés
+  const handleWorkerSelect = (workerId: string) => {
+    const w = siteWorkers.find((x) => x.id === workerId);
+    if (!w) {
+      setData((prev) => ({ ...prev, prenom: "", nom: "" }));
+      return;
+    }
+    setData((prev) => ({ ...prev, prenom: w.prenom, nom: w.nom }));
+  };
+
+  const todayStr = getTodayLocalDateString();
+
+  // Contrôle de la saisie : renvoie un message d'erreur, ou null si tout est valide
+  const validate = (): string | null => {
+    if (!(data.nom || "").trim()) return "ERREUR : Le nom de la personne concernée est obligatoire.";
+    if (!data.date) return "ERREUR : La date de l'événement est obligatoire.";
+    if (data.date > todayStr) return "ERREUR : La date de l'événement ne peut pas être dans le futur.";
+    if (data.date === todayStr && data.heure && data.heure > getCurrentLocalTimeString()) {
+      return "ERREUR : L'heure de l'événement ne peut pas être dans le futur.";
+    }
+    if (!(data.localisation || "").trim()) return "ERREUR : La localisation précise est obligatoire.";
+    if (!(data.causeDirecte || "").trim()) return "ERREUR : La description des faits est obligatoire.";
+    if (data.type === "ACCIDENT" && data.estLTA && !(Number(data.joursPerdus) >= 1)) {
+      return "ERREUR : Un accident avec arrêt doit déclarer au moins 1 jour perdu.";
+    }
+    const pa = data.planAction;
+    const planDesc = (pa?.description || "").trim();
+    const planResp = (pa?.responsable || "").trim();
+    const planDelai = pa?.delai || "";
+    if (planDesc || planResp || planDelai) {
+      if (!planDesc) return "ERREUR : Plan d'action incomplet : décrivez l'action à entreprendre.";
+      if (!planResp) return "ERREUR : Plan d'action incomplet : le responsable est obligatoire.";
+      if (!planDelai) return "ERREUR : Plan d'action incomplet : le délai est obligatoire.";
+      if (planDelai < (data.date as string)) return "ERREUR : Le délai du plan d'action ne peut pas précéder la date de l'événement.";
+    }
+    return null;
   };
 
   const handleSave = async () => {
     setFormError(null);
-    if (!data.nom) {
-      setFormError("ERREUR : Le nom de la personne concernée est obligatoire.");
+    const err = validate();
+    if (err) {
+      setFormError(err);
       return;
     }
 
     setIsSaving(true);
     try {
+      const eventId = initialData?.id || crypto.randomUUID();
+      const planDesc = sanitizeInput(data.planAction?.description || "").trim();
+      const gravite = data.gravite as number;
+
       const newItem: Evenement = {
-        id: initialData?.id || crypto.randomUUID(),
+        id: eventId,
         type: data.type as any,
-        site: data.site as Site,
-        nom: data.nom!,
-        prenom: data.prenom!,
-        localisation: data.localisation || "Secteur non spécifié",
+        site: (lockedSite || data.site) as Site,
+        nom: sanitizeInput(data.nom || "").trim(),
+        prenom: sanitizeInput(data.prenom || "").trim(),
+        localisation: sanitizeInput(data.localisation || "").trim(),
         date: data.date!,
         heure: data.heure!,
-        causeDirecte: data.causeDirecte!,
-        causeRacine: data.causeRacine!,
-        gravite: data.gravite!,
+        causeDirecte: sanitizeInput(data.causeDirecte || "").trim(),
+        causeRacine: sanitizeInput(data.causeRacine || "").trim(),
+        gravite,
         estLTA: data.type === "ACCIDENT" ? !!data.estLTA : false,
         joursPerdus:
           data.type === "ACCIDENT" && data.estLTA
-            ? Number(data.joursPerdus) || 0
+            ? Math.max(1, Number(data.joursPerdus) || 1)
             : 0,
         typeLesion: data.typeLesion || "",
         partieCorps: data.partieCorps || "",
-        ishikawaMatiere: data.ishikawaMatiere || "",
-        ishikawaMateriel: data.ishikawaMateriel || "",
-        ishikawaMilieu: data.ishikawaMilieu || "",
-        ishikawaMethode: data.ishikawaMethode || "",
-        travailleursConsultes: data.travailleursConsultes?.trim() || undefined,
+        ishikawaMatiere: sanitizeInput(data.ishikawaMatiere || "").trim(),
+        ishikawaMateriel: sanitizeInput(data.ishikawaMateriel || "").trim(),
+        ishikawaMilieu: sanitizeInput(data.ishikawaMilieu || "").trim(),
+        ishikawaMethode: sanitizeInput(data.ishikawaMethode || "").trim(),
+        travailleursConsultes: sanitizeInput(data.travailleursConsultes || "").trim() || undefined,
         risqueReevalueId: data.risqueReevalueId || undefined,
-        equipement: data.equipement!,
+        equipement: sanitizeInput(data.equipement || "").trim(),
         photo: data.photo || undefined,
-        descriptionAudio: data.descriptionAudio,
+        // Les dictées audio ne sont plus proposées ; une éventuelle dictée déjà enregistrée est conservée telle quelle
+        descriptionAudio: initialData?.descriptionAudio,
         temoins: data.temoins || [],
         statut: (initialData?.statut as any) || "OUVERT",
-        planAction: data.planAction?.description
+        planAction: planDesc
           ? ({
               id: initialData?.planAction?.id || crypto.randomUUID(),
-              originId: initialData?.id || "",
+              originId: eventId,
               originType: "INCIDENT",
-              site: data.site as Site,
-              description: data.planAction.description,
-              responsable: data.planAction.responsable || "A désigner",
-              delai: data.planAction.delai || data.date!,
+              site: (lockedSite || data.site) as Site,
+              description: planDesc,
+              responsable: sanitizeInput(data.planAction?.responsable || "").trim(),
+              delai: data.planAction?.delai as string,
               statut: initialData?.planAction?.statut || "A FAIRE",
             } as any)
           : null,
@@ -837,32 +801,35 @@ export function EvenementForm({
         createdAt: initialData?.createdAt || new Date().toISOString(),
       };
 
-      if (initialData) {
-        await db.updateEvenement(initialData.id, newItem);
-      } else {
-        await db.addEvenement(newItem);
-      }
+      // L'enregistrement local est immédiat ; l'envoi au serveur peut être lent ou impossible (mine) :
+      // on n'attend donc le serveur que 2,5 s au maximum avant de refermer le formulaire.
+      const op = initialData ? db.updateEvenement(initialData.id, newItem) : db.addEvenement(newItem);
+      op.catch((e) => console.warn("Envoi serveur de l'événement en attente :", e));
+      await Promise.race([op, new Promise<void>((resolve) => setTimeout(resolve, 2500))]);
 
-      // Alerte automatique gravité >= 4 → tous les sites
-      if (newItem.gravite >= 4) {
-        const existingAlerts = db.getEmergencyAlerts();
-        const alreadyAlerted = existingAlerts.some(
-          (al) => al.message.includes(`Accident de niveau ${newItem.gravite}`) && al.message.includes(newItem.nom)
-        );
-        if (!alreadyAlerted) {
-          const alertId = crypto.randomUUID();
-          await db.addEmergencyAlert({
+      // Alerte automatique gravité >= 4 → tous les sites : une seule alerte par accident (identifiant fixe),
+      // mise à jour si la gravité ou le lieu changent. Aucun nom de personne n'est diffusé.
+      if (gravite >= 4) {
+        const alertId = `alert-evt-${eventId}`;
+        const niveau = gravite >= 5 ? "CRITIQUE" : "URGENT";
+        const message = `⚠️ ALERTE SÉCURITÉ INTER-SITES (${newItem.site}) : accident de niveau ${gravite}/5 (${GRAVITE_LABELS[gravite]}) signalé à ${newItem.localisation}. Type de lésion : ${newItem.typeLesion || "Non défini"}. Rappel des consignes à toutes les équipes.`;
+        const existing = db.getEmergencyAlerts().find((al) => al.id === alertId);
+        if (!existing || existing.message !== message || existing.niveau !== niveau) {
+          db.upsertEmergencyAlert({
             id: alertId,
-            site: 'TOUS',
-            message: `⚠️ ALERTE DE SÉCURITÉ GOBALE INTER-SITES (${newItem.site}) : Accident grave de niveau ${newItem.gravite}/5 signalé à ${newItem.localisation}. Agent impacté : ${newItem.prenom} ${newItem.nom}. Type lésion : ${newItem.typeLesion || 'Non défini'}. Redoublez d'efforts sur la purge (Boutrefeu / Purgeurs) !`,
+            site: "TOUS",
+            message,
             date: newItem.date,
-            emetteur: "Expert HSE Senior / Alerte Automatique",
-            niveau: newItem.gravite >= 5 ? 'CRITIQUE' : 'URGENT'
-          });
+            emetteur: "Alerte automatique — Flash Accident",
+            niveau,
+          } as any).catch((e) => console.warn("Alerte inter-sites en attente d'envoi :", e));
         }
       }
 
-      generateEvenementPDF(newItem);
+      // Rapport PDF généré à la déclaration (pas à chaque modification : le bouton PDF reste disponible)
+      if (!initialData) {
+        Promise.resolve(generateEvenementPDF(newItem)).catch((e) => console.warn("Génération PDF impossible :", e));
+      }
       onSuccess();
     } catch (e: any) {
       console.error("Error saving accident report:", e);
@@ -930,6 +897,7 @@ export function EvenementForm({
             <select
               className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-gray-700 shadow-sm"
               value={data.site}
+              disabled={!formIsAdmin}
               onChange={(e) =>
                 setData({
                   ...data,
@@ -939,7 +907,7 @@ export function EvenementForm({
                 })
               }
             >
-              {SITES.map((s) => (
+              {(formIsAdmin ? SITES : [lockedSite as Site]).map((s) => (
                 <option key={s} value={s}>
                   {s}
                 </option>
@@ -967,12 +935,12 @@ export function EvenementForm({
             {!manualWorkerMode ? (
               <select
                 className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-gray-700 shadow-sm"
-                value={data.nom ? `${data.prenom} ${data.nom}` : ""}
+                value={selectedWorker?.id || ""}
                 onChange={(e) => handleWorkerSelect(e.target.value)}
               >
                 <option value="">-- Sélectionner dans les effectifs --</option>
                 {siteWorkers.map((w) => (
-                  <option key={w.id} value={`${w.prenom} ${w.nom}`}>
+                  <option key={w.id} value={w.id}>
                     {w.prenom} {w.nom} ({w.poste})
                   </option>
                 ))}
@@ -1006,6 +974,7 @@ export function EvenementForm({
                 type="date"
                 className="w-full bg-white border border-gray-100 rounded-[1.25rem] px-5 py-3 text-xs font-bold shadow-sm"
                 value={data.date}
+                max={todayStr}
                 onChange={(e) => setData({ ...data, date: e.target.value })}
               />
             </div>
@@ -1047,6 +1016,9 @@ export function EvenementForm({
                 </button>
               ))}
             </div>
+            <p className="text-[10px] font-black text-gray-500 uppercase tracking-wider ml-1 pt-1">
+              Niveau {data.gravite} / 5 — {GRAVITE_LABELS[data.gravite as number] || ""}
+            </p>
           </div>
         </div>
 
@@ -1079,9 +1051,10 @@ export function EvenementForm({
             </label>
             <input
               type="number"
+              min={1}
               className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-gray-700 shadow-sm"
               value={data.joursPerdus || ""}
-              placeholder="Nombre de jours..."
+              placeholder="Nombre de jours (1 minimum)..."
               onChange={(e) =>
                 setData({ ...data, joursPerdus: parseInt(e.target.value) || 0 })
               }
@@ -1142,19 +1115,6 @@ export function EvenementForm({
           </div>
         )}
 
-        {/* Voice Dictation for Description */}
-        <div className="space-y-3">
-          <label className="block text-[10px] font-black text-gray-400 uppercase ml-1 tracking-widest">
-            Dictée Vocale : Description des Faits
-          </label>
-          <VoiceRecorder
-            label="Enregistrement Animateur HSE"
-            onRecordingComplete={(audio) =>
-              setData({ ...data, descriptionAudio: audio })
-            }
-          />
-        </div>
-
         <div className="space-y-5">
           <div className="space-y-2">
             <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
@@ -1191,7 +1151,7 @@ export function EvenementForm({
           <div className="space-y-5">
             <div className="space-y-1">
               <label className="block text-[10px] font-black text-gray-400 uppercase ml-1 tracking-widest">
-                Localisation précise
+                Localisation précise *
               </label>
               <div className="relative">
                 <MapPin className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-300" />
@@ -1230,7 +1190,7 @@ export function EvenementForm({
         <div className="space-y-4">
           <div className="space-y-1">
             <label className="block text-[10px] font-black text-gray-400 uppercase ml-1 tracking-widest">
-              Description des faits
+              Description des faits *
             </label>
             <textarea
               className="w-full bg-white border border-gray-100 rounded-[2rem] px-6 py-6 h-32 text-sm font-medium shadow-sm"
@@ -1267,14 +1227,6 @@ export function EvenementForm({
                     <p className="text-[9px] font-bold text-slate-400 uppercase">
                       {w.fonction} • {w.matricule}
                     </p>
-                    {w.audioDescription && (
-                      <div className="flex items-center gap-1 text-emerald-600">
-                        <Mic className="w-3 h-3" />
-                        <span className="text-[8px] font-black uppercase">
-                          Témoignage Audio Enregistré
-                        </span>
-                      </div>
-                    )}
                   </div>
                   <div className="flex items-center gap-2">
                     <span
@@ -1341,16 +1293,18 @@ export function EvenementForm({
                   />
                 </div>
 
-                <VoiceRecorder
-                  label="Dictée Vocale du Témoin"
-                  onRecordingComplete={(audio) =>
-                    setNewWitness({
-                      ...newWitness,
-                      audioDescription: audio,
-                      statut: "Déclaration recueillie",
-                    })
-                  }
-                />
+                <select
+                  className="w-full bg-slate-50 border-none rounded-xl px-4 py-3 text-xs font-bold"
+                  value={newWitness.statut || "En attente"}
+                  onChange={(e) => setNewWitness({ ...newWitness, statut: e.target.value as any })}
+                >
+                  <option value="En attente">Déclaration en attente</option>
+                  <option value="Déclaration recueillie">Déclaration recueillie</option>
+                </select>
+
+                {witnessError && (
+                  <p className="text-[11px] text-red-600 font-semibold px-1">{witnessError}</p>
+                )}
 
                 <button
                   type="button"
@@ -1563,7 +1517,7 @@ export function EvenementForm({
         >
           {isSaving ? (
             <>
-              <Clock className="w-5 h-5 animate-spin" /> Enregistrement dans la base Firebase...
+              <Clock className="w-5 h-5 animate-spin" /> Enregistrement en cours...
             </>
           ) : (
             <>

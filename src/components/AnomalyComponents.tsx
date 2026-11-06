@@ -51,26 +51,39 @@ import bannerExcellence from "../assets/images/Banner excellence.jpg";
 import { getTodayLocalDateString, getCurrentLocalTimeString } from "../lib/dateUtils";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
-const THEMES = [
-  "Gestion des parois et purge (Puits/Galeries)",
-  "Risques Gaz : CO, NO2 et méthane au fond",
-  "Ventilation : Circuit d'air et barrages",
-  "Manipulation des explosifs et tirs de mine",
-  "Consignation et Lock-Out électrique",
-  "Circulation des engins en rampe et galeries",
-  "Soutènement : Boulonnage, Grillage et Gunitage",
-  "Incendie au fond : Utilisation des auto-sauveteurs",
-  "Travail en hauteur sur échelles et plateformes",
-  "Manutention manuelle et ergonomie en milieu exigu",
-  "Risques liés aux convoyeurs et points rentrants",
-  "Signalisation et communication au fond (Radio/Codes)",
-  "Lutte contre la poussière : Abattage et Arrosage",
-  "Premiers secours en milieu souterrain",
-  "Huiles usagées et déchets dangereux",
-  "Vérification des engins avant poste (Prise en main)",
-  "Consignes en cas de perte de visibilité (Fumée/Poussière)",
-  "Sécurité du personnel en zone de tir",
-  "Gestion des déchets et propreté des galeries",
+// ---------- Aides (heure LOCALE, jamais UTC) ----------
+const parseLocalDay = (d?: string): Date | null => {
+  const parts = (d || "").split("T")[0].split("-").map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return null;
+  return new Date(parts[0], parts[1] - 1, parts[2]);
+};
+
+const formatLocalDay = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+const addDaysLocal = (nb: number): string => {
+  const n = new Date();
+  return formatLocalDay(new Date(n.getFullYear(), n.getMonth(), n.getDate() + nb));
+};
+
+// Référence séquentielle par chantier et par année : ANO-SMI-2026-001, -002, ...
+// `refsEnAttente` = références déjà attribuées dans la séance de saisie en cours.
+const nextAnomalyRef = (site: string, refsEnAttente: string[] = []): string => {
+  const year = new Date().getFullYear();
+  const prefix = `ANO-${site}-${year}-`;
+  let max = 0;
+  [...db.getAnomalies().map((a) => a.ref), ...refsEnAttente].forEach((r) => {
+    if (typeof r === "string" && r.startsWith(prefix)) {
+      const num = parseInt(r.slice(prefix.length), 10);
+      if (!isNaN(num) && num > max) max = num;
+    }
+  });
+  return `${prefix}${String(max + 1).padStart(3, "0")}`;
+};
+
+const CATEGORIES_COMPTEURS = [
+  "Soutènement", "Chute de blocs", "Électricité", "Incendie", "Engins", "Explosifs", "Ventilation",
+  "Qualité", "Production", "Matériel", "Équipement", "Environnement",
 ];
 
 export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => void }) {
@@ -96,18 +109,48 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
   // Editing state
   const [editingAnomaly, setEditingAnomaly] = useState<Anomaly | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
+  // Photo de la fiche au moment de l'ouverture : sert de base pour ne renvoyer que ce que l'utilisateur a modifié
+  const editBase = useRef<Anomaly | null>(null);
+  const openEdit = (a: Anomaly, override: Partial<Anomaly> = {}) => {
+    editBase.current = a;
+    setModalError(null);
+    setEditingAnomaly({ ...a, ...override });
+  };
+
+  // Fermeture de la saisie : protège les anomalies consignées mais non enregistrées
+  const [formPending, setFormPending] = useState(0);
+  const [confirmClose, setConfirmClose] = useState(false);
+  const requestCloseForm = () => {
+    if (formPending > 0) {
+      setConfirmClose(true);
+    } else {
+      setShowForm(false);
+    }
+  };
+  const forceCloseForm = () => {
+    setConfirmClose(false);
+    setFormPending(0);
+    setShowForm(false);
+  };
 
   // Toast notification state
   const [toastMsg, setToastMsg] = useState<{ text: string; type: "error" | "success" } | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showToast = (text: string, type: "error" | "success" = "error") => {
     setToastMsg({ text, type });
-    setTimeout(() => setToastMsg(null), 4000);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToastMsg(null), 4000);
   };
 
   const refresh = () => setItems(db.getAnomalies());
 
   useEffect(() => {
-    db.onChange(refresh);
+    // db.onChange renvoie une fonction de désinscription : on s'en sert pour ne pas accumuler d'écouteurs
+    const off: any = db.onChange(refresh);
+    return () => {
+      if (typeof off === "function") off();
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+    };
   }, []);
 
   // Normalization helper for accent-insensitive and safe string matching
@@ -116,33 +159,27 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
     return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
   };
 
-  // Helper function to resolve zones dynamically from settings config
-  const getZonesForSite = (siteName: string) => {
+  // Secteurs : uniquement ceux configurés dans Paramètres > Chantiers (aucune zone inventée)
+  const getZonesForSite = (siteName: string): string[] => {
     try {
       const cfg = db.getSiteConfig(siteName as Site);
-      if (cfg && cfg.secteurs && cfg.secteurs.length > 0) {
+      if (cfg && Array.isArray(cfg.secteurs)) {
         return cfg.secteurs;
       }
     } catch (e) {
       console.error("Erreur récupération zones configs:", e);
     }
-    if (siteName === "SMI") {
-      return ["Imiter 1", "Imiter 2", "Imiter Est"];
-    }
-    return [
-      "Galerie Nord",
-      "Galerie Sud",
-      "Niveau 300",
-      "Niveau 450",
-      "Chantier d'Avancement",
-      "Atelier Fond",
-      "Zone Dynamitage",
-      "Puits Principal"
-    ];
+    return [];
   };
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = getTodayLocalDateString();
   const today = new Date();
+  const currentMonthStr = todayStr.slice(0, 7);
+  const currentYearStr = todayStr.slice(0, 4);
+  // Vraie semaine en cours : du lundi au dimanche (heure locale)
+  const dayIndexMonday = (today.getDay() + 6) % 7;
+  const weekStart = new Date(today.getFullYear(), today.getMonth(), today.getDate() - dayIndexMonday);
+  const weekEnd = new Date(today.getFullYear(), today.getMonth(), today.getDate() - dayIndexMonday + 6);
 
   // Multi-criteria filter execution with safe text search
   const filtered = items.filter((i) => {
@@ -154,21 +191,22 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
       ? (isHseAdmin ? true : currentItemSite === userSite)
       : currentItemSite === selectedSite;
 
-    const matchCategory = selectedCategory === "TOUS" || i.categorie === selectedCategory;
+    const matchCategory = selectedCategory === "TOUS" || i.categorie === selectedCategory ||
+      (selectedCategory === "Environnement" && i.categorie === "ENV");
     const matchCriticite = selectedCriticite === "TOUS" || i.criticite === selectedCriticite;
 
     let matchTime = true;
-    if (timeFilter !== "TOUS" && i.date) {
-      const itemDate = new Date(i.date);
-      const diffTime = today.getTime() - itemDate.getTime();
-      const diffDays = diffTime / (1000 * 60 * 60 * 24);
-
-      if (timeFilter === "SEMAINE") {
-         matchTime = diffDays <= 7 && diffDays >= 0;
+    if (timeFilter !== "TOUS") {
+      const itemDay = parseLocalDay(i.date);
+      if (!itemDay) {
+        // Une anomalie sans date lisible n'appartient à aucune période
+        matchTime = false;
+      } else if (timeFilter === "SEMAINE") {
+        matchTime = itemDay.getTime() >= weekStart.getTime() && itemDay.getTime() <= weekEnd.getTime();
       } else if (timeFilter === "MOIS") {
-         matchTime = itemDate.getFullYear() === today.getFullYear() && itemDate.getMonth() === today.getMonth();
+        matchTime = (i.date || "").startsWith(currentMonthStr);
       } else if (timeFilter === "ANNEE") {
-         matchTime = itemDate.getFullYear() === today.getFullYear();
+        matchTime = (i.date || "").startsWith(currentYearStr);
       }
     }
 
@@ -195,26 +233,23 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
     return matchStatus && matchSite && matchCategory && matchCriticite && matchTime && matchSearch;
   });
 
-  // Category counts for current month and selected site
+  // Compteurs du mois en cours pour le chantier sélectionné (les anomalies sans date ne sont comptées nulle part)
   const getCategoryCount = (cat: string) => {
     return items.filter((i) => {
       const currentItemSite = i.site || "SMI";
       const matchSite = selectedSite === "TOUS"
         ? (isHseAdmin ? true : currentItemSite === userSite)
         : currentItemSite === selectedSite;
-      
-      let matchTime = true;
-      if (i.date) {
-        const itemDate = new Date(i.date);
-        matchTime = itemDate.getFullYear() === today.getFullYear() && itemDate.getMonth() === today.getMonth();
-      }
-      return i.categorie === cat && matchSite && matchTime;
+      const matchTime = !!i.date && i.date.startsWith(currentMonthStr);
+      const matchCat = i.categorie === cat || (cat === "Environnement" && i.categorie === "ENV");
+      return matchCat && matchSite && matchTime;
     }).length;
   };
 
   // Recurrence rule logic (site, zone, category in last 30 days)
   const getRecurrenceCount = (ano: Anomaly) => {
-    const anoDate = new Date(ano.date);
+    const anoDate = parseLocalDay(ano.date);
+    if (!anoDate) return [];
     return items.filter((prev) => {
       if (prev.id === ano.id) return false;
       const sameSite = (prev.site || "SMI") === (ano.site || "SMI");
@@ -223,9 +258,10 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
       
       if (!sameSite || !sameZone || !sameCat) return false;
 
-      const prevDate = new Date(prev.date);
+      const prevDate = parseLocalDay(prev.date);
+      if (!prevDate) return false;
       const diffTime = anoDate.getTime() - prevDate.getTime();
-      const diffDays = diffTime / (1000 * 60 * 60 * 24);
+      const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
       return diffDays >= 0 && diffDays <= 30;
     });
   };
@@ -234,7 +270,10 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
   const groupedReportsMap: Record<string, { site: Site; date: string; anomalies: Anomaly[] }> = {};
   items.forEach((ano) => {
     const site = ano.site || "SMI";
-    const dateStr = ano.date || new Date().toISOString().slice(0, 10);
+    // Un non-administrateur ne voit que les rapports de son chantier ; une anomalie sans date ne peut pas figurer dans un rapport journalier
+    if (!isHseAdmin && site !== userSite) return;
+    const dateStr = ano.date;
+    if (!dateStr) return;
     const key = `${site}_${dateStr}`;
     if (!groupedReportsMap[key]) {
       groupedReportsMap[key] = { site, date: dateStr, anomalies: [] };
@@ -245,6 +284,67 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
   const groupedReportsList = Object.values(groupedReportsMap).sort(
     (a, b) => (b.date || "").localeCompare(a.date || "")
   );
+
+  const saveEditedAnomaly = async () => {
+    if (!editingAnomaly) return;
+    const e = editingAnomaly;
+    const original = editBase.current && editBase.current.id === e.id ? editBase.current : items.find((i) => i.id === e.id);
+
+    const description = sanitizeInput(e.description || "").trim();
+    const responsable = sanitizeInput(e.responsable || "").trim();
+    const actionCorrective = sanitizeInput(e.actionCorrective || "").trim();
+    if (!description) { setModalError("La description de l'anomalie est obligatoire."); return; }
+    if (!responsable) { setModalError("Le responsable de l'action est obligatoire."); return; }
+    if (e.delai && e.date && e.delai < e.date && e.delai !== original?.delai) {
+      setModalError("Le délai de résolution ne peut pas précéder la date de constat.");
+      return;
+    }
+
+    const passeEnResolu = e.statut === "RESOLU" && original?.statut !== "RESOLU";
+    const commentaire = sanitizeInput(e.commentaireResolution || "").trim();
+    if (e.statut === "RESOLU" && !e.actionImmediate && !actionCorrective) {
+      setModalError("Impossible de marquer l'anomalie comme RÉSOLU sans préciser une action immédiate ou une action corrective.");
+      return;
+    }
+    if (passeEnResolu && commentaire.length < 15) {
+      setModalError("Le commentaire de résolution est obligatoire (15 caractères minimum) : décrivez ce qui a été fait.");
+      return;
+    }
+
+    const next: Anomaly = { ...e, description, responsable, actionCorrective };
+    if (e.statut === "RESOLU") {
+      next.commentaireResolution = commentaire;
+      if (passeEnResolu) {
+        next.dateResolution = getTodayLocalDateString();
+        next.resoluPar = (currentUser as any)?.name || (currentUser as any)?.email || "";
+      }
+    } else {
+      next.commentaireResolution = "";
+      next.dateResolution = "";
+      next.resoluPar = "";
+    }
+
+    // On n'envoie que les champs réellement modifiés (évite d'écraser une mise à jour faite ailleurs)
+    const updates: Partial<Anomaly> = {};
+    (Object.keys(next) as (keyof Anomaly)[]).forEach((k) => {
+      if (!original || JSON.stringify((original as any)[k]) !== JSON.stringify((next as any)[k])) {
+        (updates as any)[k] = (next as any)[k];
+      }
+    });
+
+    // L'enregistrement local est immédiat ; l'envoi au serveur se fait en arrière-plan (réseau lent ou absent en mine)
+    if (Object.keys(updates).length > 0) {
+      db.updateAnomaly(e.id, updates)
+        .then(() => refresh())
+        .catch((err) => {
+          console.error("Erreur enregistrement anomalie:", err);
+          showToast("Échec de l'envoi au serveur. La modification reste enregistrée sur cet appareil.", "error");
+        });
+    }
+    setEditingAnomaly(null);
+    setModalError(null);
+    refresh();
+  };
 
   return (
     <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24 relative">
@@ -301,8 +401,8 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
             <h3 className="text-xs font-black text-slate-900 uppercase tracking-widest flex items-center gap-2">
               <Activity className="w-4 h-4 text-hydro" /> Compteurs Anomalies ce Mois
             </h3>
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-              {["Soutènement", "Chute de blocs", "Électricité", "Incendie", "Engins", "Explosifs", "Ventilation"].map((cat) => {
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+              {CATEGORIES_COMPTEURS.map((cat) => {
                 const count = getCategoryCount(cat);
                 return (
                   <div
@@ -374,7 +474,7 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                     <option value={userSite}>{userSite}</option>
                   ) : (
                     <>
-                      <option value="TOUS">-- SMI + TOUS LES SITES --</option>
+                      <option value="TOUS">-- TOUS LES SITES --</option>
                       {SITES.map((s) => (
                         <option key={s} value={s}>{s}</option>
                       ))}
@@ -438,7 +538,7 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                   onChange={(e) => setTimeFilter(e.target.value as any)}
                 >
                   <option value="TOUS">-- TOUT SANS LIMITE --</option>
-                  <option value="SEMAINE">CETTE SEMAINE</option>
+                  <option value="SEMAINE">CETTE SEMAINE (LUN.–DIM.)</option>
                   <option value="MOIS">CE MOIS-CI</option>
                   <option value="ANNEE">CETTE ANNÉE</option>
                 </select>
@@ -460,6 +560,7 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
           </div>
 
           <div className="space-y-4">
+            <React.Fragment key={`${filter}|${selectedSite}|${selectedCategory}|${selectedCriticite}|${timeFilter}|${searchTerm}`}>
             <Pagination
               items={filtered}
               itemsPerPage={5}
@@ -502,7 +603,7 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                       </div>
                       <div className="flex items-center gap-2">
                         <button
-                          onClick={() => setEditingAnomaly(a)}
+                          onClick={() => openEdit(a)}
                           className="p-3 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-xl transition-all shadow-sm"
                           title="Modifier les détails de cette anomalie"
                         >
@@ -556,11 +657,17 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                           value={a.statut}
                           onChange={(e) => {
                             const newStatut = e.target.value as any;
-                            if (newStatut === "RESOLU" && !a.actionImmediate && !a.actionCorrective) {
-                              showToast("Pour marquer une anomalie comme RÉSOLU, une action immédiate ou une action corrective doit être renseignée dans la fiche.", "error");
+                            if (newStatut === a.statut) return;
+                            if (newStatut === "RESOLU") {
+                              // La résolution exige une action et un commentaire : on ouvre la fiche pour les saisir
+                              openEdit(a, { statut: "RESOLU" });
                               return;
                             }
-                            db.updateAnomaly(a.id, { statut: newStatut });
+                            // Réouverture : on efface les traces de la résolution précédente
+                            const updates: Partial<Anomaly> = a.statut === "RESOLU"
+                              ? { statut: newStatut, dateResolution: "", resoluPar: "", commentaireResolution: "" }
+                              : { statut: newStatut };
+                            db.updateAnomaly(a.id, updates);
                             setItems(db.getAnomalies());
                           }}
                           className={`w-full py-4 text-[10px] font-black uppercase rounded-2xl border-transparent ${
@@ -573,6 +680,12 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                           <option value="EN COURS" className="text-slate-900 font-bold">EN COURS</option>
                           <option value="RESOLU" className="text-slate-900 font-bold">RÉSOLU</option>
                         </select>
+                        {a.statut === "RESOLU" && (a.dateResolution || a.commentaireResolution) && (
+                          <p className="text-[10px] text-emerald-700 font-bold leading-snug pt-1">
+                            Résolu{a.dateResolution ? ` le ${a.dateResolution}` : ""}{a.resoluPar ? ` par ${a.resoluPar}` : ""}
+                            {a.commentaireResolution ? ` — ${a.commentaireResolution}` : ""}
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -590,7 +703,7 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                             className="flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-3 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest cursor-pointer transition-all shadow-xs"
                           >
                             <ClipboardCheck className="w-3.5 h-3.5 text-emerald-500" />
-                            LIEN CAPA
+                            PLANS D'ACTIONS
                           </button>
                         )}
 
@@ -607,6 +720,7 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                 );
               }}
             />
+            </React.Fragment>
           </div>
         </>
       )}
@@ -640,7 +754,7 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                     RAPPORT JOURNALIER CAA
                   </h4>
                   <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wide mt-1">
-                    {r.anomalies.length} CHASSE(S) AUX ANOMALIES ENREGISTRÉE(S)
+                    {r.anomalies.length} ANOMALIE(S) ENREGISTRÉE(S)
                   </p>
                 </div>
                 
@@ -669,19 +783,44 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
             className="fixed inset-0 z-50 bg-black/60 pt-20 overflow-y-auto"
           >
             <div className="min-h-full">
-              <div className="sticky top-0 p-4 flex justify-end">
+              <div className="sticky top-0 z-10 p-4 flex flex-col items-end gap-3">
                 <button
-                  onClick={() => setShowForm(false)}
+                  onClick={requestCloseForm}
+                  aria-label="Fermer la saisie"
                   className="w-12 h-12 bg-white/40 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black"
                 >
                   ✕
                 </button>
+                {confirmClose && (
+                  <div className="w-full max-w-xl p-4 bg-white border border-amber-300 rounded-2xl shadow-xl space-y-3">
+                    <p className="text-xs font-bold text-slate-800">
+                      {formPending} anomalie(s) consignée(s) ou en cours de saisie ne sont pas enregistrées et seront perdues si vous quittez.
+                    </p>
+                    <div className="flex gap-2 justify-end">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmClose(false)}
+                        className="px-4 py-2.5 bg-slate-900 text-white font-black rounded-xl text-[10px] uppercase"
+                      >
+                        Continuer la saisie
+                      </button>
+                      <button
+                        type="button"
+                        onClick={forceCloseForm}
+                        className="px-4 py-2.5 bg-red-100 text-red-700 font-black rounded-xl text-[10px] uppercase"
+                      >
+                        Quitter sans enregistrer
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
               <AnomalyForm
                 onSuccess={() => {
                   refresh();
-                  setShowForm(false);
+                  forceCloseForm();
                 }}
+                onDirtyChange={setFormPending}
                 getZonesForSite={getZonesForSite}
               />
             </div>
@@ -715,7 +854,8 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                   </div>
                 </div>
                 <button
-                  onClick={() => setEditingAnomaly(null)}
+                  onClick={() => { setEditingAnomaly(null); setModalError(null); }}
+                  aria-label="Fermer la fiche"
                   className="w-10 h-10 bg-white/10 hover:bg-white/20 text-white rounded-full flex items-center justify-center font-black transition-all"
                 >
                   ✕
@@ -747,15 +887,28 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Zone / Secteur</label>
-                    <select
-                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs"
-                      value={editingAnomaly.zone}
-                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, zone: e.target.value })}
-                    >
-                      {getZonesForSite(editingAnomaly.site).map((z) => (
-                        <option key={z} value={z}>{z}</option>
-                      ))}
-                    </select>
+                    {(() => {
+                      const zonesConfigurees = getZonesForSite(editingAnomaly.site);
+                      // Une zone ancienne (hors configuration actuelle) reste sélectionnable pour ne pas être modifiée sans le vouloir
+                      const zonesAffichees = editingAnomaly.zone && !zonesConfigurees.includes(editingAnomaly.zone)
+                        ? [editingAnomaly.zone, ...zonesConfigurees]
+                        : zonesConfigurees;
+                      return zonesAffichees.length === 0 ? (
+                        <p className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-[10px] font-bold text-amber-800">
+                          Aucun secteur configuré pour ce chantier. Ajoutez-les dans Paramètres › Chantiers.
+                        </p>
+                      ) : (
+                        <select
+                          className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs"
+                          value={editingAnomaly.zone}
+                          onChange={(e) => setEditingAnomaly({ ...editingAnomaly, zone: e.target.value })}
+                        >
+                          {zonesAffichees.map((z) => (
+                            <option key={z} value={z}>{z}</option>
+                          ))}
+                        </select>
+                      );
+                    })()}
                   </div>
                 </div>
 
@@ -857,6 +1010,20 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                     </select>
                   </div>
                 </div>
+
+                {editingAnomaly.statut === "RESOLU" && (
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+                      Commentaire de résolution (ce qui a été fait — 15 caractères minimum)
+                    </label>
+                    <textarea
+                      className="w-full bg-emerald-50/50 border border-emerald-200 text-slate-800 rounded-2xl px-5 py-4 font-medium text-xs h-20"
+                      placeholder="Décrivez la mesure réalisée et la vérification effectuée..."
+                      value={editingAnomaly.commentaireResolution || ""}
+                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, commentaireResolution: e.target.value })}
+                    />
+                  </div>
+                )}
               </div>
 
               {modalError && (
@@ -876,16 +1043,7 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                   Annuler
                 </button>
                 <button
-                  onClick={async () => {
-                    if (editingAnomaly.statut === "RESOLU" && !editingAnomaly.actionImmediate && !editingAnomaly.actionCorrective) {
-                      setModalError("Impossible de marquer l'anomalie comme RÉSOLU sans préciser une action immédiate ou une action corrective.");
-                      return;
-                    }
-                    await db.updateAnomaly(editingAnomaly.id, editingAnomaly);
-                    setEditingAnomaly(null);
-                    setModalError(null);
-                    refresh();
-                  }}
+                  onClick={saveEditedAnomaly}
                   className="px-6 py-4 bg-hydro text-white font-black rounded-2xl text-[10px] uppercase shadow-md active:scale-95 transition-all"
                 >
                   Enregistrer les corrections
@@ -899,7 +1057,7 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
   );
 }
 
-export function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => void; getZonesForSite: (site: string) => string[] }) {
+export function AnomalyForm({ onSuccess, getZonesForSite, onDirtyChange }: { onSuccess: () => void; getZonesForSite: (site: string) => string[]; onDirtyChange?: (pending: number) => void }) {
   const [workers] = useState<Travailleur[]>(db.getTravailleurs());
   const [manualResponsable, setManualResponsable] = useState(false);
   const [sessionAnomalies, setSessionAnomalies] = useState<Partial<Anomaly>[]>([]);
@@ -923,10 +1081,17 @@ export function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => v
     criticite: "Faible",
     responsable: "",
     actionCorrective: "",
-    delai: new Date(Date.now() + 86400000 * 7).toISOString().slice(0, 10),
+    delai: addDaysLocal(7),
     statut: "A FAIRE",
     photo: "",
   });
+
+  // Prévient la fenêtre parente qu'il reste des anomalies non enregistrées
+  useEffect(() => {
+    if (onDirtyChange) {
+      onDirtyChange(sessionAnomalies.length + ((data.description || "").trim() ? 1 : 0));
+    }
+  }, [sessionAnomalies.length, data.description]);
 
   const handleCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -952,39 +1117,61 @@ export function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => v
       }
 
       const reader = new FileReader();
+      reader.onerror = () => {
+        setFormError("ERREUR : la photo n'a pas pu être lue. Réessayez.");
+      };
       reader.onloadend = () => {
+        if (reader.error) return;
         const rawResult = reader.result as string;
-        compressImage(rawResult).then((compressedResult) => {
-          setData((prev) => ({ ...prev, photo: compressedResult }));
-        });
+        compressImage(rawResult)
+          .then((compressedResult) => {
+            setData((prev) => ({ ...prev, photo: compressedResult }));
+          })
+          .catch(() => {
+            setFormError("ERREUR : la photo n'a pas pu être traitée. Réessayez.");
+          });
       };
       reader.readAsDataURL(file);
     }
   };
 
   // Filter workers based on the selected site
-  const filteredWorkers = workers.filter(w => w.site === data.site);
-  const displayWorkers = filteredWorkers.length > 0 ? filteredWorkers : workers;
+  // Seuls les travailleurs actifs du chantier choisi sont proposés (saisie manuelle possible sinon)
+  const displayWorkers = workers.filter(w => w.site === data.site && w.actif !== false);
+
+  // Contrôle de la saisie en cours : renvoie un message d'erreur, ou null si tout est valide
+  const validateCurrent = (): string | null => {
+    if (!(data.description || "").trim()) return "ERREUR : La description de l'anomalie est obligatoire.";
+    if (!data.zone) return "ERREUR : Aucun secteur choisi. Les secteurs se configurent dans Paramètres › Chantiers.";
+    if (!(data.responsable || "").trim()) return "ERREUR : Le responsable de l'action est obligatoire.";
+    if (data.delai && data.date && data.delai < data.date) {
+      return "ERREUR : Le délai de résolution ne peut pas précéder la date de constat.";
+    }
+    return null;
+  };
+
+  const buildAnomaly = (refsEnAttente: string[]): Partial<Anomaly> => ({
+    ...(data as any),
+    id: crypto.randomUUID(),
+    ref: nextAnomalyRef(data.site as string, refsEnAttente),
+    description: sanitizeInput(data.description || "").trim(),
+    responsable: sanitizeInput(data.responsable || "").trim(),
+    actionCorrective: sanitizeInput(data.actionCorrective || "").trim(),
+    synced: false,
+  });
 
   const handleAddAnomalyToSession = () => {
-    if (!data.description) {
-      setFormError("ERREUR : La description de l'anomalie est obligatoire.");
+    const err = validateCurrent();
+    if (err) {
+      setFormError(err);
       return;
     }
     setFormError(null);
 
-    const ref = `ANO-${data.site}-${new Date().getFullYear()}-${Math.floor(Math.random() * 900) + 100}`;
-    const newAnomaly: Partial<Anomaly> = {
-      ...(data as any),
-      id: crypto.randomUUID(),
-      ref,
-      responsable: data.responsable || `${data.site} - À désigner`,
-      synced: false,
-    };
-
+    const newAnomaly = buildAnomaly(sessionAnomalies.map((a) => a.ref as string));
     setSessionAnomalies((prev) => [...prev, newAnomaly]);
 
-    // Keep fields like site, zone, date, workers, delay etc. but RESET description, actionCorrective and photo so they can quickly type the next one!
+    // On garde site, zone, date, responsable, délai ; on réinitialise description, action corrective et photo
     setData((prev) => ({
       ...prev,
       description: "",
@@ -999,16 +1186,14 @@ export function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => v
 
   const handleFinalSave = () => {
     const finalSession = [...sessionAnomalies];
-    // If user filled out description on screen, treat it as the last anomaly of the session
-    if (data.description) {
-      const ref = `ANO-${data.site}-${new Date().getFullYear()}-${Math.floor(Math.random() * 900) + 100}`;
-      finalSession.push({
-        ...(data as any),
-        id: crypto.randomUUID(),
-        ref,
-        responsable: data.responsable || `${data.site} - À désigner`,
-        synced: false,
-      });
+    // Si une description est saisie à l'écran, elle devient la dernière anomalie de la séance
+    if ((data.description || "").trim()) {
+      const err = validateCurrent();
+      if (err) {
+        setFormError(err);
+        return;
+      }
+      finalSession.push(buildAnomaly(finalSession.map((a) => a.ref as string)));
     }
 
     if (finalSession.length === 0) {
@@ -1017,9 +1202,13 @@ export function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => v
     }
     setFormError(null);
 
-    // Save all of them to the local DB / firebase!
+    // Les références sont recalculées au moment de l'enregistrement : garantit l'unicité même si
+    // une anomalie a été ajoutée entre-temps (synchronisation d'un autre appareil)
+    const refsAttribuees: string[] = [];
     finalSession.forEach((ano) => {
-      db.addAnomaly(ano as Anomaly);
+      const ref = nextAnomalyRef(ano.site as string, refsAttribuees);
+      refsAttribuees.push(ref);
+      db.addAnomaly({ ...(ano as Anomaly), ref });
     });
 
     onSuccess();
@@ -1052,13 +1241,14 @@ export function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => v
               onChange={(e) => {
                 const s = e.target.value;
                 const nextZones = getZonesForSite(s);
-                setData({ ...data, site: s as any, zone: nextZones[0] || "" });
+                // Le responsable appartient au chantier précédent : on le réinitialise pour éviter une valeur cachée
+                setData({ ...data, site: s as any, zone: nextZones[0] || "", responsable: manualResponsable ? data.responsable : "" });
               }}
               disabled={!isHseAdmin}
             >
               {availableSites.map((s) => (
                 <option key={s} value={s} className="bg-slate-900 text-white font-bold">
-                  {s} {s === "SMI" ? "(SAISIE AUTO)" : ""}
+                  {s}
                 </option>
               ))}
             </select>
@@ -1067,17 +1257,23 @@ export function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => v
             <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
               Zone / Quartier
             </label>
-            <select
-              className="w-full bg-white border border-slate-200 text-slate-900 rounded-2xl px-5 py-4 font-black focus:outline-none focus:ring-2 focus:ring-hydro text-xs shadow-sm"
-              value={data.zone}
-              onChange={(e) => setData({ ...data, zone: e.target.value })}
-            >
-              {activeZones.map((z) => (
-                <option key={z} value={z}>
-                  {z}
-                </option>
-              ))}
-            </select>
+            {activeZones.length === 0 ? (
+              <p className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-[10px] font-bold text-amber-800">
+                Aucun secteur configuré pour ce chantier. Ajoutez-les dans Paramètres › Chantiers.
+              </p>
+            ) : (
+              <select
+                className="w-full bg-white border border-slate-200 text-slate-900 rounded-2xl px-5 py-4 font-black focus:outline-none focus:ring-2 focus:ring-hydro text-xs shadow-sm"
+                value={data.zone}
+                onChange={(e) => setData({ ...data, zone: e.target.value })}
+              >
+                {activeZones.map((z) => (
+                  <option key={z} value={z}>
+                    {z}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
         </div>
 
@@ -1169,7 +1365,7 @@ export function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => v
                 value={data.responsable || ""}
                 onChange={(e) => setData({ ...data, responsable: e.target.value })}
               >
-                <option value="">-- Choisir un responsable --</option>
+                <option value="">-- Choisir un responsable (obligatoire) --</option>
                 {displayWorkers.map((w) => (
                   <option key={w.id} value={`${w.prenom} ${w.nom}`}>
                     {w.prenom} {w.nom} ({w.poste})
@@ -1253,6 +1449,7 @@ export function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => v
               type="date"
               className="w-full bg-white border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
               value={data.delai}
+              min={data.date}
               onChange={(e) => setData({ ...data, delai: e.target.value })}
             />
           </div>
@@ -1319,7 +1516,7 @@ export function AnomalyForm({ onSuccess, getZonesForSite }: { onSuccess: () => v
             onClick={handleFinalSave}
             className="py-5 bg-hydro text-white font-black rounded-3xl shadow-xl uppercase tracking-wider text-[11px] hover:bg-amber-600 active:scale-95 transition-all flex items-center justify-center gap-2"
           >
-            <CheckCircle className="w-4 h-4" /> Enregistrer & Quitter ({sessionAnomalies.length + (data.description ? 1 : 0)})
+            <CheckCircle className="w-4 h-4" /> Enregistrer & Quitter ({sessionAnomalies.length + ((data.description || "").trim() ? 1 : 0)})
           </button>
         </div>
       </div>

@@ -47,6 +47,7 @@ import {
   generateIsoAuditPdf,
 } from "../lib/pdf";
 import { Pagination } from "./CommonUI";
+import { getTodayLocalDateString } from "../lib/dateUtils";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
@@ -88,10 +89,21 @@ export function CAPAModule() {
   const user = db.getCurrentUser();
   const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
   const defaultSite = isUserAdmin ? "TOUS" : (user?.site || "SMI");
+  const userName = user?.name || "";
 
-  const [siteFilter, setSiteFilter] = useState<string>(defaultSite);
+  // Filtres de site distincts pour chaque onglet ; un non-administrateur reste enfermé dans son chantier
+  const [siteFilterActions, setSiteFilterActions] = useState<string>(defaultSite);
+  const [siteFilterCoord, setSiteFilterCoord] = useState<string>(defaultSite);
+  const [activeMainTab, setActiveMainTab] = useState<"ACTIONS" | "COORDINATION">("ACTIONS");
+  const siteFilter = isUserAdmin ? (activeMainTab === "ACTIONS" ? siteFilterActions : siteFilterCoord) : defaultSite;
+  const setSiteFilter = (v: string) => {
+    if (!isUserAdmin) return;
+    if (activeMainTab === "ACTIONS") setSiteFilterActions(v);
+    else setSiteFilterCoord(v);
+  };
   const [sourceFilter, setSourceFilter] = useState<string>("TOUS");
   const [searchQuery, setSearchQuery] = useState("");
+  const [reopenTarget, setReopenTarget] = useState<PlanAction | null>(null);
 
   // States for requested improvements
   // 1. Manual Creation State
@@ -117,12 +129,11 @@ export function CAPAModule() {
   const [closureError, setClosureError] = useState("");
 
   // Coordination states (ISO 45001 §8.1.1)
-  const [activeMainTab, setActiveMainTab] = useState<"ACTIONS" | "COORDINATION">("ACTIONS");
   const [coordinations, setCoordinations] = useState<CoordinationSite[]>(db.getCoordinationsSite());
   const [showCoordinationModal, setShowCoordinationModal] = useState(false);
 
   // Form states for Coordination
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = getTodayLocalDateString();
   const [coordDate, setCoordDate] = useState(todayStr);
   const [coordSite, setCoordSite] = useState<Site>((siteFilter !== "TOUS" ? siteFilter : (user?.site !== "TOUS" ? user.site : "SMI")) as Site);
   const [coordPartie, setCoordPartie] = useState<'DONNEUR_ORDRE' | 'AUTRE_ENTREPRISE'>('DONNEUR_ORDRE');
@@ -145,8 +156,15 @@ export function CAPAModule() {
   };
 
   useEffect(() => {
-    db.onChange(refresh);
+    // db.onChange renvoie une fonction de désinscription (évite l'accumulation d'écouteurs)
+    const off: any = db.onChange(refresh);
+    return () => {
+      if (typeof off === "function") off();
+    };
   }, []);
+
+  const normalizeText = (t?: string | null): string =>
+    (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
   // Auto close notification after 6s
   useEffect(() => {
@@ -158,21 +176,39 @@ export function CAPAModule() {
     }
   }, [notification.show]);
 
+  // Différence en jours calendaires (heure locale, sans décalage UTC)
   const getDaysDifference = (today: string, delai: string) => {
     if (!delai) return 0;
-    const t = new Date(today);
-    const d = new Date(delai);
-    t.setHours(0, 0, 0, 0);
-    d.setHours(0, 0, 0, 0);
-    const diffTime = t.getTime() - d.getTime();
-    return Math.floor(diffTime / (1000 * 60 * 60 * 24));
+    const [ty, tm, td] = today.split("-").map(Number);
+    const [dy, dm, dd] = delai.split("-").map(Number);
+    if ([ty, tm, td, dy, dm, dd].some(isNaN)) return 0;
+    const t = new Date(ty, tm - 1, td).getTime();
+    const d = new Date(dy, dm - 1, dd).getTime();
+    return Math.round((t - d) / (1000 * 60 * 60 * 24));
   };
 
   // 3. Status rotation click wrapper with backward blocking
+  const reopenAction = (a: PlanAction) => {
+    // Mise à jour locale immédiate ; l'envoi au serveur continue en arrière-plan
+    db.updatePlanAction(a.id, {
+      statut: "A FAIRE",
+      commentaireCloture: "",
+      cloturePar: "",
+      clotureDate: ""
+    }).catch((e) => console.warn("Envoi de la réouverture en attente :", e));
+    setReopenTarget(null);
+    setNotification({
+      show: true,
+      message: "L'administrateur a réouvert l'action avec succès.",
+      type: "success"
+    });
+    refresh();
+  };
+
   const handleStatusChangeClick = (a: PlanAction) => {
     if (a.statut === "TERMINE") {
-      // Trying to move backward from Closed -> Admin check
-      if (user.role !== "ADMIN_HSE") {
+      // Retour arrière depuis « clôturé » : réservé à l'administrateur, avec confirmation
+      if (!isUserAdmin) {
         setNotification({
           show: true,
           message: "🔒 Action Clôturée : Seul un Administrateur HSE (ADMIN) possède les permissions requises pour annuler la clôture d'une action.",
@@ -180,21 +216,9 @@ export function CAPAModule() {
         });
         return;
       }
-      // ADMIN is allowed to reopen
-      db.updatePlanAction(a.id, {
-        statut: "A FAIRE",
-        commentaireCloture: "",
-        cloturePar: "",
-        clotureDate: ""
-      });
-      setNotification({
-        show: true,
-        message: "L'administrateur a réouvert l'action avec succès.",
-        type: "success"
-      });
-      refresh();
+      setReopenTarget(a);
     } else if (a.statut === "A FAIRE") {
-      db.updatePlanAction(a.id, { statut: "EN COURS" });
+      db.updatePlanAction(a.id, { statut: "EN COURS" }).catch((e) => console.warn("Envoi en attente :", e));
       refresh();
     } else if (a.statut === "EN COURS") {
       // Must prompt for closure proof written comment
@@ -220,6 +244,10 @@ export function CAPAModule() {
       setNotification({ show: true, message: "L'échéance de délai est obligatoire.", type: "error" });
       return;
     }
+    if (newDelai < todayStr) {
+      setNotification({ show: true, message: "L'échéance ne peut pas être antérieure à aujourd'hui : une action créée en retard fausserait le suivi.", type: "error" });
+      return;
+    }
     if ((newTypeMesure === "ORGANISATIONNELLE" || newTypeMesure === "EPI") && (!newJustificationHierarchie.trim() || newJustificationHierarchie.trim().length < 15)) {
       setNotification({
         show: true,
@@ -231,22 +259,22 @@ export function CAPAModule() {
 
     const newAction: PlanAction = {
       id: crypto.randomUUID(),
-      description: newDesc.trim(),
-      responsable: newResp.trim(),
+      description: sanitizeInput(newDesc).trim(),
+      responsable: sanitizeInput(newResp).trim(),
       delai: newDelai,
       statut: "A FAIRE",
       originId: crypto.randomUUID(),
       originType: "MANUEL",
-      site: newSite,
+      site: (isUserAdmin ? newSite : ((user?.site as Site) || "SMI")),
       typeMesure: newTypeMesure ? newTypeMesure : undefined,
-      justificationHierarchie: (newTypeMesure === "ORGANISATIONNELLE" || newTypeMesure === "EPI") ? newJustificationHierarchie.trim() : undefined,
+      justificationHierarchie: (newTypeMesure === "ORGANISATIONNELLE" || newTypeMesure === "EPI") ? sanitizeInput(newJustificationHierarchie).trim() : undefined,
       commentaireCloture: "",
       cloturePar: "",
       clotureDate: "",
       createdAt: todayStr
     };
 
-    await db.addPlanAction(newAction);
+    db.addPlanAction(newAction).catch((e) => console.warn("Envoi de l'action en attente :", e));
     setNewDesc("");
     setNewResp("");
     setNewDelai("");
@@ -282,10 +310,10 @@ export function CAPAModule() {
       return;
     }
 
-    await db.updatePlanAction(hierarchieActionId, {
+    db.updatePlanAction(hierarchieActionId, {
       typeMesure: selectedTypeMesure,
-      justificationHierarchie: (selectedTypeMesure === "ORGANISATIONNELLE" || selectedTypeMesure === "EPI") ? selectedJustification.trim() : undefined
-    });
+      justificationHierarchie: (selectedTypeMesure === "ORGANISATIONNELLE" || selectedTypeMesure === "EPI") ? sanitizeInput(selectedJustification).trim() : undefined
+    }).catch((e) => console.warn("Envoi du niveau 8.1.2 en attente :", e));
 
     setShowHierarchieModal(false);
     setHierarchieActionId(null);
@@ -308,12 +336,12 @@ export function CAPAModule() {
     }
 
     if (closingActionId) {
-      await db.updatePlanAction(closingActionId, {
+      db.updatePlanAction(closingActionId, {
         statut: "TERMINE",
-        commentaireCloture: closureComment.trim(),
-        cloturePar: user.name,
+        commentaireCloture: sanitizeInput(closureComment).trim(),
+        cloturePar: userName,
         clotureDate: todayStr
-      });
+      }).catch((e) => console.warn("Envoi de la clôture en attente :", e));
 
       setNotification({
         show: true,
@@ -328,7 +356,13 @@ export function CAPAModule() {
     }
   };
 
-  // 5. CSV Export Utility
+  // 5. Export CSV : fichier généré par Blob (le caractère # ne coupe plus le contenu) et cellules protégées contre l'injection de formules Excel
+  const csvCell = (v: any): string => {
+    let t = String(v ?? "");
+    if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;
+    return `"${t.replace(/"/g, '""')}"`;
+  };
+
   const handleExportCSV = () => {
     const headers = [
       "ID",
@@ -347,25 +381,25 @@ export function CAPAModule() {
       a.id,
       a.originType === "MANUEL" ? "CONSIGNATION DIRECTE" : a.originType,
       a.site,
-      `"${a.description.replace(/"/g, '""')}"`,
-      `"${a.responsable.replace(/"/g, '""')}"`,
+      a.description,
+      a.responsable,
       a.delai || "N/C",
       a.statut,
-      a.commentaireCloture ? `"${a.commentaireCloture.replace(/"/g, '""')}"` : "N/A",
+      a.commentaireCloture || "N/A",
       a.cloturePar || "N/A",
       a.clotureDate || "N/A"
-    ]);
+    ].map(csvCell));
 
-    const csvContent = "data:text/csv;charset=utf-8,\uFEFF"
-      + [headers.join(","), ...rows.map(e => e.join(","))].join("\n");
-
-    const encodedUri = encodeURI(csvContent);
+    const csvContent = "\uFEFF" + [headers.map(csvCell).join(","), ...rows.map(r => r.join(","))].join("\r\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `EXPORT_PLAN_ACTIONS_CAPA_EXCELLENCE_${todayStr}.csv`);
+    link.href = url;
+    link.download = `EXPORT_PLAN_ACTIONS_CAPA_EXCELLENCE_${todayStr}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 
     setNotification({
       show: true,
@@ -377,6 +411,14 @@ export function CAPAModule() {
   const handleSaveCoordination = async (e: React.FormEvent) => {
     e.preventDefault();
     setCoordError("");
+    if (!coordDate) {
+      setCoordError("La date de la coordination est obligatoire.");
+      return;
+    }
+    if (coordDate > todayStr) {
+      setCoordError("La date d'une coordination déjà réalisée ne peut pas être dans le futur.");
+      return;
+    }
     if (!coordInterlocuteur.trim()) {
       setCoordError("Le nom et la fonction de l'interlocuteur sont obligatoires.");
       return;
@@ -387,18 +429,18 @@ export function CAPAModule() {
     }
 
     const newCoord: CoordinationSite = {
-      id: `coord-${Date.now()}`,
-      site: coordSite,
+      id: crypto.randomUUID(),
+      site: (isUserAdmin ? coordSite : ((user?.site as Site) || "SMI")),
       date: coordDate,
       partie: coordPartie,
       objet: coordObjet,
-      interlocuteur: coordInterlocuteur.trim(),
-      observations: coordObservations.trim(),
+      interlocuteur: sanitizeInput(coordInterlocuteur).trim(),
+      observations: sanitizeInput(coordObservations).trim(),
       planActionId: coordPlanActionId ? coordPlanActionId : undefined,
       createdAt: todayStr,
     };
 
-    await db.addCoordinationSite(newCoord);
+    db.addCoordinationSite(newCoord).catch((e) => console.warn("Envoi de la coordination en attente :", e));
     setNotification({
       show: true,
       message: "Coordination de site enregistrée avec succès (ISO 45001 §8.1.1 multi-employeurs) !",
@@ -420,33 +462,35 @@ export function CAPAModule() {
   const filteredCoordinations = coordinations
     .filter((c) => siteFilter === "TOUS" || c.site === siteFilter)
     .filter((c) => {
-      if (!searchQuery.trim()) return true;
-      const q = searchQuery.toLowerCase();
+      const q = normalizeText(searchQuery);
+      if (!q) return true;
       return (
-        c.interlocuteur.toLowerCase().includes(q) ||
-        c.observations.toLowerCase().includes(q) ||
-        c.partie.toLowerCase().includes(q) ||
-        c.objet.toLowerCase().includes(q)
+        normalizeText(c.interlocuteur).includes(q) ||
+        normalizeText(c.observations).includes(q) ||
+        normalizeText(c.partie).includes(q) ||
+        normalizeText(c.objet).includes(q)
       );
     })
     .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
-  // Stats on total actions database
-  const total = actions.length;
-  const termine = actions.filter((a) => a.statut === "TERMINE").length;
-  const enCours = actions.filter((a) => a.statut === "EN COURS").length;
-  const aFaire = actions.filter((a) => a.statut === "A FAIRE").length;
-  const overdue = actions.filter(
+  // Périmètre des indicateurs : le site choisi (administrateur) ou le chantier de l'utilisateur
+  const scopedActions = actions.filter((a) => siteFilter === "TOUS" || a.site === siteFilter);
+  const total = scopedActions.length;
+  const termine = scopedActions.filter((a) => a.statut === "TERMINE").length;
+  const enCours = scopedActions.filter((a) => a.statut === "EN COURS").length;
+  const aFaire = scopedActions.filter((a) => a.statut === "A FAIRE").length;
+  const overdue = scopedActions.filter(
     (a) => a.statut !== "TERMINE" && a.delai && a.delai < todayStr
   ).length;
-  
+
   // 4. Escalated delays > 7 days
-  const escalatedActions = actions.filter(
+  const escalatedActions = scopedActions.filter(
     (a) => a.statut !== "TERMINE" && a.delai && getDaysDifference(todayStr, a.delai) > 7
   );
   const escalatedCount = escalatedActions.length;
 
-  const rate = total > 0 ? Math.round((termine / total) * 100) : 100;
+  // Sans aucune action, le taux n'est pas défini (pas de « 100 % » inventé)
+  const rate: number | null = total > 0 ? Math.round((termine / total) * 100) : null;
 
   // Filter actions safely
   const filtered = actions.filter((a) => {
@@ -460,12 +504,16 @@ export function CAPAModule() {
       (sourceFilter === "MANUEL" && a.originType === "MANUEL") ||
       (sourceFilter === "AUDIT" && a.originType === "AUDIT") ||
       (sourceFilter === "VGP" && a.originType === "VGP") ||
-      (sourceFilter === "FOURNISSEUR" && a.originType === "FOURNISSEUR");
+      (sourceFilter === "FOURNISSEUR" && a.originType === "FOURNISSEUR") ||
+      (sourceFilter === "URGENCE" && a.originType === "URGENCE") ||
+      (sourceFilter === "COORDINATION" && a.originType === "COORDINATION");
 
+    const q = normalizeText(searchQuery);
     const matchSearch =
-      searchQuery === "" ||
-      a.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      a.responsable.toLowerCase().includes(searchQuery.toLowerCase());
+      q === "" ||
+      normalizeText(a.description).includes(q) ||
+      normalizeText(a.responsable).includes(q) ||
+      normalizeText(a.site).includes(q);
 
     return matchStatus && matchSite && matchSource && matchSearch;
   });
@@ -515,8 +563,8 @@ export function CAPAModule() {
           </h2>
           <p className="text-xs text-gray-500 font-bold uppercase tracking-wider">
             {activeMainTab === "ACTIONS"
-              ? `Corrective and Preventive Actions Portal • Niveau d'accès : ${user.role} (${user.name})`
-              : `ISO 45001:2018 Clause 8.1.1 in fine • Donneur d'ordre & entreprises extérieures • ${user.name}`}
+              ? `Corrective and Preventive Actions Portal • Niveau d'accès : ${user?.role || "—"} (${userName})`
+              : `ISO 45001:2018 Clause 8.1.1 in fine • Donneur d'ordre & entreprises extérieures • ${userName}`}
           </p>
         </div>
 
@@ -590,7 +638,7 @@ export function CAPAModule() {
       {activeMainTab === "ACTIONS" ? (
         <>
           {/* 4. Escalade Retard +7J (Notification visible à l'ADMIN) */}
-      {user.role === "ADMIN_HSE" && escalatedCount > 0 && (
+      {isUserAdmin && escalatedCount > 0 && (
         <div className="bg-gradient-to-r from-red-600 to-rose-700 text-white p-5 rounded-[2rem] border border-red-500/30 shadow-lg relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-4 animate-pulse">
           <div className="space-y-1 relative z-10">
             <span className="text-[8px] font-black uppercase tracking-[0.2em] bg-white/20 text-white px-2.5 py-1 rounded-full border border-white/10">
@@ -671,7 +719,7 @@ export function CAPAModule() {
           <span className="text-[9px] font-black text-emerald-600 uppercase tracking-widest">Résolues</span>
           <div className="flex items-baseline gap-2 pt-2">
             <span className="text-2xl font-black text-emerald-600 leading-none">{termine}</span>
-            <span className="text-[10px] font-semibold text-gray-400">({rate}%)</span>
+            <span className="text-[10px] font-semibold text-gray-400">({rate === null ? "—" : `${rate}%`})</span>
           </div>
         </div>
 
@@ -690,12 +738,12 @@ export function CAPAModule() {
       <div className="bg-white p-6 rounded-[2rem] border border-gray-100 shadow-sm space-y-2">
         <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-wider">
           <span className="text-slate-500 flex items-center gap-1.5">Taux de Résolution CAPA</span>
-          <span className="text-emerald-500 font-black">{rate}%</span>
+          <span className="text-emerald-500 font-black">{rate === null ? "—" : `${rate}%`}</span>
         </div>
         <div className="w-full bg-slate-100 h-3.5 rounded-full overflow-hidden">
           <motion.div
             initial={{ width: 0 }}
-            animate={{ width: `${rate}%` }}
+            animate={{ width: `${rate ?? 0}%` }}
             transition={{ duration: 1 }}
             className="h-full bg-emerald-500 rounded-full"
           />
@@ -771,6 +819,8 @@ export function CAPAModule() {
               <option value="AUDIT">CONSTATS D'AUDIT</option>
               <option value="VGP">VÉRIFICATIONS VGP</option>
               <option value="FOURNISSEUR">ÉVALUATIONS FOURNISSEURS</option>
+              <option value="URGENCE">EXERCICES D'URGENCE</option>
+              <option value="COORDINATION">COORDINATIONS DE SITE</option>
               <option value="MANUEL">CONSIGNATIONS MANUELLES DIRECTES</option>
             </select>
           </div>
@@ -787,7 +837,11 @@ export function CAPAModule() {
             </p>
           </div>
         ) : (
-          filtered.map((a) => {
+          <React.Fragment key={`${filter}|${siteFilter}|${sourceFilter}|${searchQuery}`}>
+          <Pagination
+            items={filtered}
+            itemsPerPage={10}
+            renderItem={(a: PlanAction) => {
             const isExceeded = a.statut !== "TERMINE" && a.delai && a.delai < todayStr;
             const delayDays = a.delai ? getDaysDifference(todayStr, a.delai) : 0;
             const isEscalated = a.statut !== "TERMINE" && delayDays > 7;
@@ -868,13 +922,13 @@ export function CAPAModule() {
                     }`}
                     title={
                       a.statut === "TERMINE"
-                        ? "Action Clôturée (Verrouillée. Double-clic par Admin requis pour réouvrir)"
+                        ? "Action Clôturée (Verrouillée : seul un administrateur peut la rouvrir, après confirmation)"
                         : "Cliquer pour incrémenter l'état"
                     }
                   >
                     {a.statut === "TERMINE" ? (
                       <div className="flex items-center gap-1">
-                        {user.role !== "ADMIN_HSE" && <Lock className="w-3 h-3 text-emerald-100 shrink-0" />}
+                        {!isUserAdmin && <Lock className="w-3 h-3 text-emerald-100 shrink-0" />}
                         <CheckCircle className="w-5 h-5 shrink-0" />
                       </div>
                     ) : a.statut === "EN COURS" ? (
@@ -895,7 +949,7 @@ export function CAPAModule() {
                       "{a.commentaireCloture}"
                     </p>
                     <div className="text-[8px] font-black uppercase text-emerald-600/80 pt-1 leading-none">
-                      Validateur : {a.cloturePar || "HSE Expert"} • Date de clôture : {a.clotureDate || a.delai}
+                      Validateur : {a.cloturePar || "HSE Expert"} • Date de clôture : {a.clotureDate || "non renseignée"}
                     </div>
                   </div>
                 )}
@@ -969,7 +1023,9 @@ export function CAPAModule() {
                 </div>
               </motion.div>
             );
-          })
+            }}
+          />
+          </React.Fragment>
         )}
       </div>
         </>
@@ -1018,6 +1074,7 @@ export function CAPAModule() {
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
+            {isUserAdmin ? (
             <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
               {["TOUS", ...SITES].map((s) => (
                 <button
@@ -1029,6 +1086,11 @@ export function CAPAModule() {
                 </button>
               ))}
             </div>
+            ) : (
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                Chantier : {user?.site || "SMI"}
+              </p>
+            )}
           </div>
 
           {/* Liste des enregistrements */}
@@ -1125,7 +1187,10 @@ export function CAPAModule() {
                     <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
                       <span className="text-[10px] font-black bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
                         <Check className="w-3.5 h-3.5 text-emerald-600" />
-                        Action CAPA rattachée : #{c.planActionId.slice(-6)}
+                        Action CAPA rattachée : {(() => {
+                          const pa = actions.find((x) => x.id === c.planActionId);
+                          return pa ? `${(pa.description || "").slice(0, 80)} (${pa.statut})` : `#${c.planActionId.slice(-6)} (introuvable)`;
+                        })()}
                       </span>
                     </div>
                   )}
@@ -1133,6 +1198,35 @@ export function CAPAModule() {
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Confirmation de réouverture d'une action clôturée (administrateur) */}
+      {reopenTarget && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-[2.5rem] border border-slate-100 max-w-md w-full shadow-2xl p-6 space-y-4">
+            <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight">Rouvrir cette action ?</h3>
+            <p className="text-xs text-slate-600 font-medium leading-relaxed">
+              « {reopenTarget.description} »<br />
+              La preuve de clôture, la date et le validateur seront effacés. L'action repassera à « A FAIRE ».
+            </p>
+            <div className="flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setReopenTarget(null)}
+                className="px-5 py-3 rounded-xl border border-slate-200 text-xs font-black text-slate-500 hover:bg-slate-50 uppercase tracking-wider"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={() => reopenAction(reopenTarget)}
+                className="px-5 py-3 rounded-xl bg-rose-600 text-white text-xs font-black hover:bg-rose-500 uppercase tracking-wider"
+              >
+                Rouvrir l'action
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -1195,7 +1289,7 @@ export function CAPAModule() {
 
               <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 text-[10px] text-slate-500 space-y-1">
                 <span className="font-extrabold text-slate-700 block uppercase tracking-wide">🔍 Signature numérique de l'action</span>
-                En validant, l'action sera datée au <span className="font-bold text-slate-800 font-mono">{todayStr}</span> au nom de l'agent <span className="font-bold text-slate-800">{user.name}</span>.
+                En validant, l'action sera datée au <span className="font-bold text-slate-800 font-mono">{todayStr}</span> au nom de l'agent <span className="font-bold text-slate-800">{userName}</span>.
               </div>
 
               <div className="flex items-center justify-end gap-2.5 pt-3">
@@ -1255,7 +1349,7 @@ export function CAPAModule() {
                   Site Excellence concerné
                 </label>
                 <select
-                  value={newSite}
+                  value={isUserAdmin ? newSite : ((user?.site as Site) || "SMI")}
                   onChange={(e) => setNewSite(e.target.value as Site)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-700 disabled:opacity-75 disabled:bg-slate-100"
                   disabled={!isUserAdmin}
@@ -1307,6 +1401,7 @@ export function CAPAModule() {
                   <input
                     type="date"
                     required
+                    min={todayStr}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-800"
                     value={newDelai}
                     onChange={(e) => setNewDelai(e.target.value)}
@@ -1515,6 +1610,7 @@ export function CAPAModule() {
                   <input
                     type="date"
                     required
+                    max={todayStr}
                     value={coordDate}
                     onChange={(e) => setCoordDate(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800"
@@ -1526,11 +1622,12 @@ export function CAPAModule() {
                     Site minier concerné *
                   </label>
                   <select
-                    value={coordSite}
+                    value={isUserAdmin ? coordSite : ((user?.site as Site) || "SMI")}
                     onChange={(e) => setCoordSite(e.target.value as Site)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800"
+                    disabled={!isUserAdmin}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800 disabled:opacity-75 disabled:bg-slate-100"
                   >
-                    {SITES.map((s) => (
+                    {(isUserAdmin ? SITES : [((user?.site as Site) || "SMI")]).map((s) => (
                       <option key={s} value={s}>{s}</option>
                     ))}
                   </select>
@@ -1611,7 +1708,7 @@ export function CAPAModule() {
                     .filter(a => a.site === coordSite || coordSite === 'TOUS')
                     .map(a => (
                       <option key={a.id} value={a.id}>
-                        #{a.id.slice(-6)} • {a.description.slice(0, 60)} ({a.statut})
+                        #{a.id.slice(-6)} • {(a.description || "").slice(0, 60)} ({a.statut})
                       </option>
                     ))}
                 </select>
@@ -1644,7 +1741,7 @@ export function CAPAModule() {
           onClose={() => setDeleteTargetCoord(null)}
           collection="coordinations_site"
           recordId={deleteTargetCoord.id}
-          libelle={`Coordination ${deleteTargetCoord.entrepriseExterieure} (${deleteTargetCoord.interlocuteur})`}
+          libelle={`Coordination du ${deleteTargetCoord.date} — ${deleteTargetCoord.interlocuteur}`}
           site={deleteTargetCoord.site}
           currentUser={user}
           onDirectDelete={async () => {

@@ -1,29 +1,48 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
-  FileText, Plus, Search, Filter, CheckCircle, AlertTriangle, Clock,
-  Calendar, Building, FileCheck, RefreshCw, Upload, X, Shield, ChevronDown,
-  ChevronRight, ArrowRight, Eye, Edit2, Edit, Trash2, Download, Check, AlertOctagon,
-  ExternalLink, Layers, FolderOpen, Paperclip, Award, BarChart2, BarChart3,
-  TrendingUp, TrendingDown, Users, Activity, HelpCircle, Scale, ShieldCheck,
-  ShieldAlert, RefreshCcw, Info, ClipboardCheck, FileDown, ChevronUp
+  FileText, Plus, CheckCircle, AlertTriangle,
+  Calendar, Upload, X, ChevronDown,
+  Edit, Trash2, Paperclip, Award, BarChart2,
+  TrendingUp, Users, Activity,
+  ClipboardCheck, FileDown, ChevronUp, RefreshCw
 } from "lucide-react";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine
 } from "recharts";
 import {
-  Site, RevueDirection, DecisionRevueDirection, IsoScoreResult,
-  IsoScoreStatus, IsoNorme
+  Site, RevueDirection, DecisionRevueDirection, IsoScoreResult
 } from "../types";
 import { db } from "../lib/db";
 import { storage } from "../lib/firebase";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
-import { DOCUMENTS_OBLIGATOIRES } from "../constants/documentsObligatoires";
-import { getIsoScoreStatus, getIsoScoreColor, getIsoScoreLabel } from "../constants/isoMapping";
-import { CircularGauge } from "./VGPComponents";
-import { generateIsoAuditPdf } from "../lib/pdf";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
 import excellenceLogo from "../assets/images/excellence_logo.webp";
 import { DemandeSuppressionModal } from "./DemandeSuppressionModal";
+
+// ---------- Aides de date (heure LOCALE, jamais UTC) ----------
+const localMonth = (d: Date = new Date()): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+const localDay = (d: Date = new Date()): string =>
+  `${localMonth(d)}-${String(d.getDate()).padStart(2, '0')}`;
+
+// Jours entiers écoulés entre une date AAAA-MM-JJ et aujourd'hui (minuit local). null si date illisible.
+const joursDepuis = (dateStr?: string): number | null => {
+  if (!dateStr) return null;
+  const parts = dateStr.split('T')[0].split('-').map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return null;
+  const d = new Date(parts[0], parts[1] - 1, parts[2]);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((today.getTime() - d.getTime()) / 86400000);
+};
+
+// Seuils d'affichage de la page Direction (jauges, graphique, bandeau, alertes)
+const SEUIL_AUDIT = 85;
+const SEUIL_ATTENTION = 70;
+const RETARD_PLAN_ACTION_JOURS = 15;
+const MAX_PDF_MO = 20;
+
+const newRevueId = () => `revue_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
 export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onUpdateScores?: () => void }) {
   const [revues, setRevues] = useState<RevueDirection[]>([]);
@@ -33,12 +52,17 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
   const [expandedRevueId, setExpandedRevueId] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [activeFormTab, setActiveFormTab] = useState<'GENERAL' | 'ENTREES' | 'DECISIONS' | 'PIECES'>('GENERAL');
+  const [saving, setSaving] = useState(false);
+  // Identifiant fixe pour une nouvelle revue : le PDF téléversé est rangé sous le même id que la revue créée
+  const draftIdRef = useRef<string>(newRevueId());
+  // Compteur de session de formulaire : ignore les téléversements terminés après fermeture/réinitialisation
+  const formSessionRef = useRef(0);
 
   // Form State
   const [formSite, setFormSite] = useState<Site | 'TOUS'>('TOUS');
   const [formPeriode, setFormPeriode] = useState('');
-  const [formDateRevue, setFormDateRevue] = useState(new Date().toISOString().slice(0, 10));
-  const [formResponsable, setFormResponsable] = useState(user?.displayName || user?.email || 'Direction HSE');
+  const [formDateRevue, setFormDateRevue] = useState(localDay());
+  const [formResponsable, setFormResponsable] = useState(user?.name || user?.displayName || user?.email || 'Direction HSE');
   const [formStatut, setFormStatut] = useState<'PLANIFIEE' | 'REALISEE' | 'CLOTUREE'>('REALISEE');
   const [formParticipants, setFormParticipants] = useState('');
   const [formSuiviActions, setFormSuiviActions] = useState('');
@@ -79,11 +103,13 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
   }, [loadRevues]);
 
   const resetForm = () => {
+    formSessionRef.current += 1;
+    draftIdRef.current = newRevueId();
     setEditingRevue(null);
     setFormSite('TOUS');
     setFormPeriode(`${new Date().getFullYear()}-Q${Math.ceil((new Date().getMonth() + 1) / 3)}`);
-    setFormDateRevue(new Date().toISOString().slice(0, 10));
-    setFormResponsable(user?.displayName || user?.email || 'Direction HSE');
+    setFormDateRevue(localDay());
+    setFormResponsable(user?.name || user?.displayName || user?.email || 'Direction HSE');
     setFormStatut('REALISEE');
     setFormParticipants('Membres de la Direction, Responsables HSE, Chefs de site');
     setFormSuiviActions('');
@@ -122,10 +148,11 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
   };
 
   const handleOpenEdit = (r: RevueDirection) => {
+    formSessionRef.current += 1;
     setEditingRevue(r);
     setFormSite(r.site || 'TOUS');
     setFormPeriode(r.periode || '');
-    setFormDateRevue(r.dateRevue || new Date().toISOString().slice(0, 10));
+    setFormDateRevue(r.dateRevue || localDay());
     setFormResponsable(r.responsable || '');
     setFormStatut(r.statut || 'REALISEE');
     setFormParticipants(Array.isArray(r.participants) ? r.participants.join(', ') : (r.participants || ''));
@@ -162,33 +189,52 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    // Permet de re-sélectionner le même fichier après une erreur
+    e.target.value = '';
     if (!file) return;
 
-    if (file.type !== 'application/pdf') {
+    if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) {
       showToast('Veuillez sélectionner un fichier au format PDF.');
       return;
     }
+    if (file.size > MAX_PDF_MO * 1024 * 1024) {
+      showToast(`Fichier trop volumineux (maximum ${MAX_PDF_MO} Mo).`);
+      return;
+    }
 
-    const tempId = editingRevue ? editingRevue.id : `revue_${Date.now()}`;
-    const storageRef = ref(storage, `revues_direction/${tempId}/${Date.now()}_${file.name}`);
+    const session = formSessionRef.current;
+    const targetId = editingRevue ? editingRevue.id : draftIdRef.current;
+    const safeName = file.name.replace(/[^\w.\-]+/g, '_');
+    const storageRef = ref(storage, `revues_direction/${targetId}/${Date.now()}_${safeName}`);
     const uploadTask = uploadBytesResumable(storageRef, file);
+    setUploadProgress(0);
 
     uploadTask.on(
       'state_changed',
       (snapshot) => {
+        if (session !== formSessionRef.current) return;
         const progress = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
-        setUploadProgress(progress);
+        setUploadProgress(Math.min(progress, 99));
       },
       (error) => {
         console.error('Erreur téléversement compte-rendu PDF:', error);
+        if (session !== formSessionRef.current) return;
         showToast('Erreur lors du téléversement du fichier.');
         setUploadProgress(null);
       },
       async () => {
-        const downloadUrl = await getDownloadURL(uploadTask.snapshot.ref);
-        setFormFileUrl(downloadUrl);
-        setFormFileName(file.name);
-        setUploadProgress(100);
+        try {
+          const downloadUrl = await getDownloadURL(uploadTask.snapshot.ref);
+          if (session !== formSessionRef.current) return;
+          setFormFileUrl(downloadUrl);
+          setFormFileName(file.name);
+          setUploadProgress(100);
+        } catch (err) {
+          console.error('Erreur récupération du lien du compte-rendu PDF:', err);
+          if (session !== formSessionRef.current) return;
+          showToast('Fichier envoyé mais lien introuvable. Réessayez.');
+          setUploadProgress(null);
+        }
       }
     );
   };
@@ -212,7 +258,31 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const id = editingRevue ? editingRevue.id : `revue_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
+    if (saving) return;
+
+    if (uploadProgress !== null && uploadProgress < 100) {
+      showToast('Téléversement du PDF en cours — patientez avant d\'enregistrer.');
+      setActiveFormTab('PIECES');
+      return;
+    }
+    const decisionsNettoyees = formDecisions.map(d => ({
+      ...d,
+      texte: (d.texte || '').trim(),
+      responsable: (d.responsable || '').trim(),
+      delai: (d.delai || '').trim(),
+    }));
+    if (decisionsNettoyees.some(d => !d.texte)) {
+      showToast('Chaque décision doit avoir un libellé (ou supprimez la ligne vide).');
+      setActiveFormTab('DECISIONS');
+      return;
+    }
+    if (formDateCommunicationSorties && formDateRevue && formDateCommunicationSorties < formDateRevue) {
+      showToast('La date de communication aux travailleurs ne peut pas précéder la date de la revue.');
+      setActiveFormTab('DECISIONS');
+      return;
+    }
+
+    const id = editingRevue ? editingRevue.id : draftIdRef.current;
     const participantsList = formParticipants.split(',').map(p => p.trim()).filter(Boolean);
 
     const payload: RevueDirection = {
@@ -227,7 +297,7 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
       resultatsAudits: formAudits,
       satisfactionPartiesInteressees: formSatisfaction,
       adequationRessources: formRessources,
-      decisions: formDecisions,
+      decisions: decisionsNettoyees,
       entreeOpportunitesAmelioration: formEntreeOpportunites,
       opportunitesAmelioration: formOpportunites,
       besoinsChangementSMQSE: formBesoinsChangement,
@@ -249,20 +319,31 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
       statut: formStatut,
       fichierCompteRenduUrl: formFileUrl,
       fichierCompteRenduNom: formFileName,
-      clauseIds: ['45001-9.3', '14001-9.3', '9001-9.3'],
+      // Une édition conserve les normes d'origine ; une nouvelle revue couvre les trois normes
+      clauseIds: editingRevue?.clauseIds && editingRevue.clauseIds.length > 0
+        ? editingRevue.clauseIds
+        : ['45001-9.3', '14001-9.3', '9001-9.3'],
       createdAt: editingRevue ? editingRevue.createdAt : new Date().toISOString(),
     };
 
-    if (editingRevue) {
-      await db.updateRevueDirection(id, payload);
-    } else {
-      await db.createRevueDirection(payload);
+    setSaving(true);
+    try {
+      if (editingRevue) {
+        await db.updateRevueDirection(id, payload);
+      } else {
+        await db.createRevueDirection(payload);
+      }
+      setIsModalOpen(false);
+      resetForm();
+      loadRevues();
+      if (onUpdateScores) onUpdateScores();
+      showToast('Revue de direction enregistrée.');
+    } catch (err) {
+      console.error('Erreur enregistrement revue de direction:', err);
+      showToast('Échec de l\'enregistrement. Réessayez.');
+    } finally {
+      setSaving(false);
     }
-
-    setIsModalOpen(false);
-    resetForm();
-    loadRevues();
-    if (onUpdateScores) onUpdateScores();
   };
 
   const [deleteTarget, setDeleteTarget] = useState<RevueDirection | null>(null);
@@ -277,10 +358,20 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
   };
 
   const handleToggleDecisionStatus = async (revue: RevueDirection, decisionIndex: number) => {
-    const updatedDecisions = [...revue.decisions];
-    const current = updatedDecisions[decisionIndex].statut;
-    updatedDecisions[decisionIndex].statut = current === 'TERMINE' ? 'EN_COURS' : 'TERMINE';
-    await db.updateRevueDirection(revue.id, { decisions: updatedDecisions });
+    const decisions = revue.decisions || [];
+    if (!decisions[decisionIndex]) return;
+    // Copie immuable : on ne modifie jamais l'objet partagé avec le cache avant la sauvegarde
+    const updatedDecisions: DecisionRevueDirection[] = decisions.map((d, i) => {
+      if (i !== decisionIndex) return d;
+      const next: DecisionRevueDirection['statut'] = d.statut === 'TERMINE' ? 'EN_COURS' : 'TERMINE';
+      return { ...d, statut: next };
+    });
+    try {
+      await db.updateRevueDirection(revue.id, { decisions: updatedDecisions });
+    } catch (err) {
+      console.error('Erreur mise à jour décision:', err);
+      showToast('Échec de la mise à jour de la décision.');
+    }
     loadRevues();
     if (onUpdateScores) onUpdateScores();
   };
@@ -341,7 +432,7 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
           {revues.map((r) => {
             const totalDecisions = r.decisions ? r.decisions.length : 0;
             const terminesCount = r.decisions ? r.decisions.filter(d => d.statut === 'TERMINE').length : 0;
-            const ratioPct = totalDecisions > 0 ? Math.round((terminesCount / totalDecisions) * 100) : 100;
+            const ratioPct = totalDecisions > 0 ? Math.round((terminesCount / totalDecisions) * 100) : 0;
             const isExpanded = expandedRevueId === r.id;
 
             const badgeColor = r.statut === 'CLOTUREE' 
@@ -418,8 +509,14 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
                   <div>
                     <span className="text-slate-400 block text-[10px] font-semibold uppercase">Avancement des Décisions</span>
                     <div className="flex items-center gap-2 mt-1">
-                      <strong className="text-white font-mono text-sm">{terminesCount} / {totalDecisions}</strong>
-                      <span className="text-slate-400">({ratioPct}%)</span>
+                      {totalDecisions > 0 ? (
+                        <>
+                          <strong className="text-white font-mono text-sm">{terminesCount} / {totalDecisions}</strong>
+                          <span className="text-slate-400">({ratioPct}%)</span>
+                        </>
+                      ) : (
+                        <span className="text-slate-400 italic">Aucune décision enregistrée</span>
+                      )}
                     </div>
                   </div>
                   <div className="md:col-span-2 flex items-center">
@@ -1152,9 +1249,10 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-[#D4AF37] hover:bg-[#B8960C] text-slate-950 font-black text-xs uppercase tracking-wider cursor-pointer shadow-lg transition-all"
+                  disabled={saving}
+                  className="px-6 py-2.5 rounded-xl bg-[#D4AF37] hover:bg-[#B8960C] text-slate-950 font-black text-xs uppercase tracking-wider cursor-pointer shadow-lg transition-all disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  {editingRevue ? 'Enregistrer les modifications' : 'Créer la Revue de Direction'}
+                  {saving ? 'Enregistrement…' : (editingRevue ? 'Enregistrer les modifications' : 'Créer la Revue de Direction')}
                 </button>
               </div>
             </form>
@@ -1200,7 +1298,7 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
 
 export function DirectionDashboard({ user }: { user: any }) {
   const SITES: Site[] = ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'];
-  const currentMonth = new Date().toISOString().slice(0, 7);
+  const currentMonth = localMonth();
 
   const [isoGroupe, setIsoGroupe] = useState<{
     iso45001: IsoScoreResult;
@@ -1210,29 +1308,40 @@ export function DirectionDashboard({ user }: { user: any }) {
 
   const [isoHistory, setIsoHistory] = useState<{
     mois: string;
-    score45001: number;
-    score14001: number;
-    score9001: number;
+    score45001: number | null;
+    score14001: number | null;
+    score9001: number | null;
   }[]>([]);
 
   const [loading, setLoading] = useState(true);
-  const [pageLoadTime] = useState(new Date());
+  const [isoError, setIsoError] = useState<string | null>(null);
+  const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
   const [currentTime, setCurrentTime] = useState(new Date());
+  // Bloc 1 : mois en cours réel ou cumul depuis le début
+  const [periodeMode, setPeriodeMode] = useState<'MOIS' | 'CUMUL'>('MOIS');
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const fusionnerHistorique = (
     h45001: IsoScoreResult[],
     h14001: IsoScoreResult[],
     h9001: IsoScoreResult[]
   ) => {
-    const moisMap: Record<string, { score45001: number; score14001: number; score9001: number }> = {};
+    const moisMap: Record<string, { score45001: number | null; score14001: number | null; score9001: number | null }> = {};
 
     const registerItem = (item: IsoScoreResult, key: 'score45001' | 'score14001' | 'score9001') => {
       if (!item) return;
       const m = item.moisAnnee || item.period || item.calculatedAt?.slice(0, 7) || currentMonth;
       if (!moisMap[m]) {
-        moisMap[m] = { score45001: 0, score14001: 0, score9001: 0 };
+        // null = pas de valeur pour ce mois (le graphique laisse un trou au lieu de tracer un faux 0)
+        moisMap[m] = { score45001: null, score14001: null, score9001: null };
       }
-      moisMap[m][key] = Math.round(item.pourcentage || 0);
+      moisMap[m][key] = typeof item.pourcentage === 'number' && !isNaN(item.pourcentage)
+        ? Math.round(item.pourcentage)
+        : null;
     };
 
     (h45001 || []).forEach(item => registerItem(item, 'score45001'));
@@ -1257,10 +1366,16 @@ export function DirectionDashboard({ user }: { user: any }) {
         db.getIsoScoreHistory('TOUS', 'ISO_14001', 3),
         db.getIsoScoreHistory('TOUS', 'ISO_9001', 3),
       ]);
+      if (!mountedRef.current) return;
       setIsoGroupe(scores);
       setIsoHistory(fusionnerHistorique(hist45001 || [], hist14001 || [], hist9001 || []));
+      setIsoError(null);
+      setLastRefresh(new Date());
     } catch (err) {
       console.error("Erreur chargement scores ISO Direction:", err);
+      if (mountedRef.current) {
+        setIsoError("Impossible de calculer les scores ISO pour le moment.");
+      }
     }
   }, [currentMonth]);
 
@@ -1286,38 +1401,69 @@ export function DirectionDashboard({ user }: { user: any }) {
     };
   }, [loadIsoScores]);
 
-  // Synchronous calculations for Bloc 1 and Bloc 3
+  // Calculs synchrones pour le Bloc 1 et le Bloc 3
+  // Période du Bloc 1 : mois en cours réel (AAAA-MM) ou cumul complet ('TOUS')
+  const periodeArg = periodeMode === 'MOIS' ? currentMonth : 'TOUS';
+  const dansPeriode = (date?: string) => periodeArg === 'TOUS' || !!(date && date.startsWith(periodeArg));
+
+  const allEvenements = db.getEvenements();
+  const allAnomalies = db.getAnomalies();
+  const allAudits = db.getAudits();
+  const allSensibilisations = db.getSensibilisations();
+  const allStatsHeures = db.getStatsHeures();
+
   const sitesData = SITES.map(site => {
-    const score = db.getSafetyScore(site);
-    const tf1 = db.getTF1(site);
-    const tg = db.getTG(site);
-    const jours = db.getDaysSinceLastAccident(site);
-    const anomaliesOuvertes = db.getAnomalies()
-      .filter(a => a.site === site && a.statut !== 'RESOLU').length;
-    const evenementsSite = db.getEvenements()
+    const score = db.getSafetyScore(site, periodeArg);
+    const tf1 = db.getTF1(site, periodeArg);
+    const tg = db.getTG(site, periodeArg);
+
+    // Heures réellement saisies pour la période : sans elles, TF1/TG n'ont pas de sens
+    // (le moteur y substitue des heures par défaut — on ne les affiche pas).
+    const heuresSaisies = allStatsHeures
+      .filter(h => h.site === site && dansPeriode(h.periode))
+      .reduce((acc, h) => acc + (Number(h.heures) || 0), 0);
+    const hasHeures = heuresSaisies > 0;
+
+    const evenementsSite = allEvenements
       .filter(e => e.site === site)
       .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     const dernierEvenement = evenementsSite[0] || null;
 
-    const hasSufficientData = score > 0 || anomaliesOuvertes > 0 ||
-      db.getSensibilisations().some(s => s.site === site);
+    // Jours sans accident : indépendant de la période. null = aucun accident enregistré.
+    const aDejaEuAccident = evenementsSite.some(e => e.type === 'ACCIDENT' && e.estLTA !== false);
+    const jours: number | null = aDejaEuAccident ? db.getDaysSinceLastAccident(site) : null;
+
+    // Arriéré d'anomalies : toujours cumulé (une anomalie ouverte reste ouverte)
+    const anomaliesOuvertes = allAnomalies
+      .filter(a => a.site === site && a.statut !== 'RESOLU').length;
+
+    // Un chantier a des données s'il existe au moins une trace réelle sur la période
+    const hasSufficientData =
+      evenementsSite.some(e => dansPeriode(e.date)) ||
+      anomaliesOuvertes > 0 ||
+      allAnomalies.some(a => a.site === site && dansPeriode(a.date)) ||
+      allAudits.some(a => !a.deleted && a.site === site && dansPeriode(a.date)) ||
+      allSensibilisations.some(s => s.site === site && dansPeriode(s.date)) ||
+      hasHeures;
+
+    const tf1Evaluable = hasHeures ? tf1 : 0;
 
     let status: 'VERT' | 'AMBER' | 'ROUGE' | 'EN_ATTENTE' = 'VERT';
     if (!hasSufficientData) {
       status = 'EN_ATTENTE';
-    } else if (score < 60 || tf1 > 10 || anomaliesOuvertes > 5) {
+    } else if (score < 60 || tf1Evaluable > 10 || anomaliesOuvertes > 5) {
       status = 'ROUGE';
-    } else if (score < 75 || tf1 > 5 || anomaliesOuvertes > 2) {
+    } else if (score < 75 || tf1Evaluable > 5 || anomaliesOuvertes > 2) {
       status = 'AMBER';
     }
 
-    return { site, score, tf1, tg, jours, anomaliesOuvertes, dernierEvenement, hasSufficientData, status };
+    return { site, score, tf1, tg, hasHeures, jours, anomaliesOuvertes, dernierEvenement, hasSufficientData, status };
   });
 
   // Alertes pour Bloc 3
   const alertes: { niveau: 'CRITIQUE' | 'URGENT' | 'ATTENTION'; texte: string }[] = [];
 
-  const accidentsMois = db.getEvenements().filter(e =>
+  const accidentsMois = allEvenements.filter(e =>
     e.type === 'ACCIDENT' && e.date?.startsWith(currentMonth)
   );
   if (accidentsMois.length > 0) {
@@ -1329,16 +1475,14 @@ export function DirectionDashboard({ user }: { user: any }) {
 
   const capaEnRetard = db.getPlanActions().filter(p => {
     if (p.statut === 'TERMINE') return false;
-    if (!p.delai) return false;
-    const delaiTime = new Date(p.delai).getTime();
-    if (isNaN(delaiTime)) return false;
-    const joursDepasse = Math.floor((Date.now() - delaiTime) / 86400000);
-    return joursDepasse > 15;
+    const joursDepasse = joursDepuis(p.delai);
+    if (joursDepasse === null) return false;
+    return joursDepasse > RETARD_PLAN_ACTION_JOURS;
   });
   if (capaEnRetard.length > 0) {
     alertes.push({
       niveau: 'URGENT',
-      texte: `${capaEnRetard.length} plan(s) d'action en retard de plus de 15 jours`
+      texte: `${capaEnRetard.length} plan(s) d'action en retard de plus de ${RETARD_PLAN_ACTION_JOURS} jours`
     });
   }
 
@@ -1356,21 +1500,29 @@ export function DirectionDashboard({ user }: { user: any }) {
     });
   }
 
-  if (isoGroupe && isoGroupe.iso45001.pourcentage < 70) {
-    alertes.push({
-      niveau: 'ATTENTION',
-      texte: `Conformité ISO 45001 insuffisante : ${isoGroupe.iso45001.pourcentage}%`
-    });
+  if (isoGroupe) {
+    const insuffisantes = [
+      { norme: 'ISO 45001', pct: isoGroupe.iso45001.pourcentage },
+      { norme: 'ISO 14001', pct: isoGroupe.iso14001.pourcentage },
+      { norme: 'ISO 9001', pct: isoGroupe.iso9001.pourcentage },
+    ].filter(n => (n.pct || 0) < SEUIL_ATTENTION);
+    if (insuffisantes.length > 0) {
+      alertes.push({
+        niveau: 'ATTENTION',
+        texte: `Conformité insuffisante (< ${SEUIL_ATTENTION}%) : ${insuffisantes.map(n => `${n.norme} ${Math.round(n.pct || 0)}%`).join(' · ')}`
+      });
+    }
   }
 
   const priorityMap = { CRITIQUE: 1, URGENT: 2, ATTENTION: 3 };
   alertes.sort((a, b) => priorityMap[a.niveau] - priorityMap[b.niveau]);
   const displayedAlerts = alertes.slice(0, 5);
+  const alertesMasquees = alertes.length - displayedAlerts.length;
 
   const isAllIsoReady = isoGroupe &&
-    isoGroupe.iso45001.pourcentage >= 85 &&
-    isoGroupe.iso14001.pourcentage >= 85 &&
-    isoGroupe.iso9001.pourcentage >= 85;
+    isoGroupe.iso45001.pourcentage >= SEUIL_AUDIT &&
+    isoGroupe.iso14001.pourcentage >= SEUIL_AUDIT &&
+    isoGroupe.iso9001.pourcentage >= SEUIL_AUDIT;
 
   if (loading) {
     return (
@@ -1431,10 +1583,34 @@ export function DirectionDashboard({ user }: { user: any }) {
 
       {/* BLOC 1 — STATUT DES 5 CHANTIERS */}
       <div className="space-y-4">
-        <h2 className="text-sm font-black uppercase tracking-wider text-[#B8960C] flex items-center gap-2">
-          <Activity className="w-4 h-4" />
-          ÉTAT DES CHANTIERS · MOIS EN COURS
-        </h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h2 className="text-sm font-black uppercase tracking-wider text-[#B8960C] flex items-center gap-2">
+            <Activity className="w-4 h-4" />
+            {periodeMode === 'MOIS'
+              ? `ÉTAT DES CHANTIERS · MOIS EN COURS (${new Date().toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })})`
+              : 'ÉTAT DES CHANTIERS · CUMUL DEPUIS LE DÉBUT'}
+          </h2>
+          <div className="inline-flex rounded-full border border-[#D4AF37]/40 bg-white/85 p-0.5 text-[10px] font-black uppercase tracking-wider self-start sm:self-auto">
+            {([
+              { id: 'MOIS', label: 'Mois en cours' },
+              { id: 'CUMUL', label: 'Cumul' },
+            ] as const).map(opt => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setPeriodeMode(opt.id)}
+                aria-pressed={periodeMode === opt.id}
+                className={`px-3 py-1.5 rounded-full transition-all cursor-pointer ${
+                  periodeMode === opt.id
+                    ? 'bg-[#D4AF37] text-slate-950 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 overflow-x-auto pb-2">
           {sitesData.map((item) => {
@@ -1455,7 +1631,7 @@ export function DirectionDashboard({ user }: { user: any }) {
                   </div>
                   <div className="py-6 text-center">
                     <p className="text-xs text-slate-400 font-medium italic">
-                      En attente de données terrain
+                      {periodeMode === 'MOIS' ? 'Aucune donnée terrain ce mois-ci' : 'En attente de données terrain'}
                     </p>
                   </div>
                   <div className="pt-2 border-t border-slate-100 text-[10px] text-slate-400 text-center">
@@ -1520,18 +1696,26 @@ export function DirectionDashboard({ user }: { user: any }) {
                   <div className="grid grid-cols-2 gap-2 text-[11px] pt-1.5 border-t border-slate-100">
                     <div>
                       <span className="text-slate-400 block text-[10px] font-semibold">TF1</span>
-                      <strong className="text-slate-800 font-mono text-xs">{item.tf1.toFixed(1)}</strong>
+                      <strong className="text-slate-800 font-mono text-xs" title={item.hasHeures ? undefined : 'Heures travaillées non saisies'}>
+                        {item.hasHeures ? item.tf1.toFixed(2) : '—'}
+                      </strong>
                     </div>
                     <div>
                       <span className="text-slate-400 block text-[10px] font-semibold">TG</span>
-                      <strong className="text-slate-800 font-mono text-xs">{item.tg.toFixed(1)}</strong>
+                      <strong className="text-slate-800 font-mono text-xs" title={item.hasHeures ? undefined : 'Heures travaillées non saisies'}>
+                        {item.hasHeures ? item.tg.toFixed(3) : '—'}
+                      </strong>
                     </div>
                   </div>
 
                   <div className="space-y-1 text-[11px] pt-1.5 border-t border-slate-100">
                     <div className="flex justify-between text-slate-700">
                       <span className="text-slate-500 font-medium">Sans accident :</span>
-                      <span className="font-bold font-mono text-emerald-700">{item.jours}j</span>
+                      {item.jours === null ? (
+                        <span className="font-bold font-mono text-slate-500" title="Aucun accident enregistré">—</span>
+                      ) : (
+                        <span className="font-bold font-mono text-emerald-700">{item.jours}j</span>
+                      )}
                     </div>
                     <div className="flex justify-between text-slate-700">
                       <span className="text-slate-500 font-medium">Anomalies ouvertes :</span>
@@ -1568,14 +1752,28 @@ export function DirectionDashboard({ user }: { user: any }) {
 
         <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-6">
           {!isoGroupe ? (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-center">
-              {[1, 2, 3].map(i => (
-                <div key={i} className="flex flex-col items-center justify-center p-6 space-y-3 animate-pulse">
-                  <div className="w-24 h-24 rounded-full border-4 border-slate-200 bg-slate-100" />
-                  <div className="h-4 w-20 bg-slate-200 rounded" />
-                </div>
-              ))}
-            </div>
+            isoError ? (
+              <div className="p-6 text-center space-y-3">
+                <p className="text-sm font-semibold text-red-700">{isoError}</p>
+                <button
+                  type="button"
+                  onClick={() => { setIsoError(null); loadIsoScores(); }}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#D4AF37]/15 text-[#B8960C] border border-[#D4AF37]/40 text-xs font-black uppercase tracking-wider cursor-pointer hover:bg-[#D4AF37]/25 transition-all"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Réessayer
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-center">
+                {[1, 2, 3].map(i => (
+                  <div key={i} className="flex flex-col items-center justify-center p-6 space-y-3 animate-pulse">
+                    <div className="w-24 h-24 rounded-full border-4 border-slate-200 bg-slate-100" />
+                    <div className="h-4 w-20 bg-slate-200 rounded" />
+                  </div>
+                ))}
+              </div>
+            )
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {[
@@ -1584,7 +1782,8 @@ export function DirectionDashboard({ user }: { user: any }) {
                 { norme: 'ISO 9001', score: isoGroupe.iso9001 },
               ].map(({ norme, score }) => {
                 const pct = Math.round(score.pourcentage || 0);
-                const strokeColor = pct >= 85 ? '#D4AF37' : pct >= 70 ? '#F59E0B' : '#EF4444';
+                // La couleur suit la valeur réelle (non arrondie), comme le bandeau d'audit
+                const strokeColor = (score.pourcentage || 0) >= SEUIL_AUDIT ? '#D4AF37' : (score.pourcentage || 0) >= SEUIL_ATTENTION ? '#F59E0B' : '#EF4444';
                 const circumference = 2 * Math.PI * 40;
                 const dashoffset = circumference * (1 - pct / 100);
 
@@ -1627,7 +1826,7 @@ export function DirectionDashboard({ user }: { user: any }) {
               </span>
             ) : (
               <span className="text-xs text-slate-600 font-semibold tracking-wide">
-                Seuil pour audit : <strong className="text-[#B8960C]">85/100</strong> sur l'ensemble des 3 normes
+                Seuil pour audit : <strong className="text-[#B8960C]">{SEUIL_AUDIT}/100</strong> sur l'ensemble des 3 normes
               </span>
             )}
           </div>
@@ -1666,6 +1865,11 @@ export function DirectionDashboard({ user }: { user: any }) {
                 </div>
               );
             })}
+            {alertesMasquees > 0 && (
+              <p className="text-xs text-slate-500 font-semibold text-center pt-1">
+                + {alertesMasquees} autre(s) point(s) d'attention non affiché(s)
+              </p>
+            )}
           </div>
         )}
       </div>
@@ -1706,6 +1910,7 @@ export function DirectionDashboard({ user }: { user: any }) {
                 />
                 <YAxis domain={[0, 100]} stroke="#64748b" fontSize={11} />
                 <Tooltip
+                  formatter={(v: any) => (v === null || v === undefined ? '—' : `${v}%`)}
                   contentStyle={{
                     backgroundColor: '#ffffff',
                     borderColor: '#e2e8f0',
@@ -1716,10 +1921,10 @@ export function DirectionDashboard({ user }: { user: any }) {
                   }}
                 />
                 <ReferenceLine
-                  y={85}
+                  y={SEUIL_AUDIT}
                   stroke="#B8960C"
                   strokeDasharray="4 2"
-                  label={{ value: 'Seuil audit (85%)', fill: '#B8960C', fontSize: 10, position: 'top' }}
+                  label={{ value: `Seuil audit (${SEUIL_AUDIT}%)`, fill: '#B8960C', fontSize: 10, position: 'top' }}
                 />
                 <Line type="monotone" dataKey="score45001" name="ISO 45001" stroke="#D4AF37" strokeWidth={3} dot={{ r: 4 }} />
                 <Line type="monotone" dataKey="score14001" name="ISO 14001" stroke="#10B981" strokeWidth={2} dot={{ r: 4 }} />
@@ -1735,7 +1940,7 @@ export function DirectionDashboard({ user }: { user: any }) {
 
       {/* FOOTER */}
       <div className="pt-6 border-t border-slate-200 text-center text-xs text-slate-500 font-medium">
-        Données chargées à {pageLoadTime.toLocaleTimeString('fr-FR')} · Excellence HSE · Confidentiel Direction
+        {lastRefresh ? `Scores ISO actualisés à ${lastRefresh.toLocaleTimeString('fr-FR')}` : 'Scores ISO non actualisés'} · Excellence HSE · Confidentiel Direction
       </div>
     </div>
   );
