@@ -1,78 +1,67 @@
-import React, { useState, useEffect, useRef, cloneElement, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import {
-  Shield, Home, BookOpen, AlertTriangle, Slash, BarChart2, BarChart3, CheckCircle, RefreshCcw, User,
-  MapPin, Clock, ChevronRight, ChevronLeft, ChevronDown, PlusCircle, Edit2, UserPlus, FolderTree,
-  Move, TrendingDown, TrendingUp, Triangle, Users, Settings, Plus, Sparkles, FileText, Filter,
-  Search, Trash2, ChartArea, FileDown, ClipboardCheck, Activity, Newspaper, ShieldCheck, BrainCircuit,
-  Award, Camera, Timer, History, Edit, Lock, Globe, Calendar, Zap, Wind, Flame, Lightbulb,
-  ArrowLeft, ArrowRight, ShieldAlert, Book, HelpCircle, Scale, ExternalLink, AlertOctagon, Mic,
-  MessageSquare, Square, Play, Pause, Circle, RotateCcw, Cpu, XCircle, Bell, TriangleAlert,
-  Moon, Sun, Trophy, Sliders, PanelLeftOpen, PanelLeftClose, LogOut, Send, Eye, Megaphone,
-  Info, Mail, Monitor, Smartphone, Wifi, WifiOff, RefreshCw, FolderOpen, Paperclip, ChevronUp,
-  Upload, X, Target, Check, Layers
+  Shield, CheckCircle, User, MapPin, Clock, Edit2, Users, Settings, Plus, Sparkles,
+  FileText, Trash2, FileDown, ClipboardCheck, Activity, ShieldCheck, BrainCircuit,
+  History, Lock, ShieldAlert, MessageSquare, Cpu, Trophy, Send, Eye, Megaphone, Monitor,
+  X
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import {
-  Site, AuditSection, Sensibilisation, Evenement, Avertissement, StatsHeures, Travailleur, Audit,
-  PlanAction, UserProfile, Anomaly, EmergencyAlert, Take5, VehicleCheck, EnvMonitoring, LockedMonth,
-  LegalReference, LawCategory, SafetyFlash, SafetyToolTemplate, EnrichedSafetyTheme, SafetyQuizQuestion,
-  Witness, RisqueRegistre, ObjectifCible, NiveauProbabilite, NiveauGravite, VLEP, SiteConfig,
-  ChecklistItemConfig, AuditPointage, PointageExplanation, PlannedDay, DialogueEditLog, HierarchyCategory,
-  MessageOfficiel, MessageReponse, CommunicationExterne, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, HseWeeklyReport,
-  IsoObligation, ObligationFrequence, ObligationStatut, ObligationEcheance, DocumentIso, DocCategorie,
-  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog,
-  SeuilEnv, SeuilParametre, SeuilNature, EquipementCritiqueEtalonnage
+  Site, StatsHeures, UserProfile, LockedMonth, SiteConfig, ChecklistItemConfig,
+  MessageOfficiel, MessageReponse, CommunicationExterne, SeuilEnv, SeuilParametre,
+  SeuilNature, EquipementCritiqueEtalonnage, ParametreEditLog
 } from "../types";
 import { db, SecurityThreat, BannedUser } from "../lib/db";
-import { sanitizeInput, detectThreat, validateImageFile, buildThreatReport } from "../lib/security";
-import { auth, db as firestore, storage } from "../lib/firebase";
-import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
-import { doc, onSnapshot, collection } from "firebase/firestore";
-import { PDFDownloadLink } from "./PDFDownloadLink";
+import { sanitizeInput, detectThreat } from "../lib/security";
+import { db as firestore } from "../lib/firebase";
+import { onSnapshot, collection } from "firebase/firestore";
 import { DemandeSuppressionModal } from "./DemandeSuppressionModal";
-import { ISO_DETAILS } from "../constants/isoData";
-import { ISO_CLAUSES_MAP, getIsoScoreStatus, getIsoScoreColor, getIsoScoreLabel } from "../constants/isoMapping";
-import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calculerDateRevision } from "../constants/documentsObligatoires";
-import { LAWS_DATA } from "../constants/laws";
-import { VLEP_DATA } from "../constants/vlep";
-import { SAFETY_FLASHES, SAFETY_TOOLS, ENRICHED_THEMES } from "../constants/safetyCulture";
-import {
-  generateSensibilisationPDF,
-  generateEvenementPDF,
-  generateSafetyHighlightsPDF,
-  generateAuditPDF,
-  generateAnomalyPDF,
-  generateDailyAnomalyPDF,
-  generateMonthlyHSEReport,
-  generateLegalAuditPDF,
-  generateIsoAuditPdf,
-} from "../lib/pdf";
-import { Pagination } from "./CommonUI";
+import { EnvSatisfactionPanel } from "./EnvSatisfactionPanel";
+import { generateMonthlyHSEReport } from "../lib/pdf";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
-const THEMES = [
-  "Gestion des parois et purge (Puits/Galeries)",
-  "Risques Gaz : CO, NO2 et méthane au fond",
-  "Ventilation : Circuit d'air et barrages",
-  "Manipulation des explosifs et tirs de mine",
-  "Consignation et Lock-Out électrique",
-  "Circulation des engins en rampe et galeries",
-  "Soutènement : Boulonnage, Grillage et Gunitage",
-  "Incendie au fond : Utilisation des auto-sauveteurs",
-  "Travail en hauteur sur échelles et plateformes",
-  "Manutention manuelle et ergonomie en milieu exigu",
-  "Risques liés aux convoyeurs et points rentrants",
-  "Signalisation et communication au fond (Radio/Codes)",
-  "Lutte contre la poussière : Abattage et Arrosage",
-  "Premiers secours en milieu souterrain",
-  "Gestion des huiles usagées et des déversements",
-  "Vérification des engins avant poste (Prise en main)",
-  "Consignes en cas de perte de visibilité (Fumée/Poussière)",
-  "Sécurité du personnel en zone de tir",
-  "Gestion des déchets et propreté des galeries",
-];
 
+// Dates locales (jamais UTC)
+const monthBounds = (offset: number) => {
+  const now = new Date();
+  return { start: new Date(now.getFullYear(), now.getMonth() + offset, 1), end: new Date(now.getFullYear(), now.getMonth() + offset + 1, 1) };
+};
+const monthLabel = (offset: number): string => {
+  const { start } = monthBounds(offset);
+  return start.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+};
+const inLeaderboardPeriod = (filter: string, date: Date): boolean => {
+  if (filter === "TOUS") return true;
+  const { start, end } = monthBounds(filter === "CE_MOIS" ? 0 : -1);
+  return date >= start && date < end;
+};
+const IA_SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
+const localDateStr = (d: Date = new Date()): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+// Différences champ par champ pour le journal des paramètres
+const diffFields = (
+  prev: Record<string, any> | undefined,
+  next: Record<string, any>,
+  labels: Record<string, string>
+): { field: string; oldVal: string | number; newVal: string | number }[] => {
+  const out: { field: string; oldVal: string | number; newVal: string | number }[] = [];
+  for (const k of Object.keys(labels)) {
+    const o = prev?.[k] ?? "";
+    const n = next?.[k] ?? "";
+    if (String(o) !== String(n)) out.push({ field: labels[k], oldVal: typeof o === "boolean" ? (o ? "Oui" : "Non") : o, newVal: typeof n === "boolean" ? (n ? "Oui" : "Non") : n });
+  }
+  return out;
+};
+const SEUIL_LABELS: Record<string, string> = {
+  site: "Site", parametre: "Paramètre", nomParametre: "Désignation", seuilMax: "Seuil max", seuilMin: "Seuil min",
+  unite: "Unité", nature: "Nature", referenceLegale: "Référence (source)", actif: "Actif", valide: "Validé", dateValidation: "Date de validation",
+};
+const EQUIP_LABELS: Record<string, string> = {
+  nom: "Désignation", type: "Type", site: "Site", dateDernierEtalonnage: "Dernier étalonnage", dateProchainEtalonnage: "Prochaine échéance",
+  certificatUrl: "Certificat (lien)", conforme: "Certificat conforme", usageEnvironnemental: "Usage environnemental",
+};
 export function SettingsModule({
   user,
   setUser,
@@ -86,9 +75,6 @@ export function SettingsModule({
   messagesOfficiels?: MessageOfficiel[];
   messagesReponses?: MessageReponse[];
 }) {
-  const [name, setName] = useState(user.name);
-  const [role, setRole] = useState(user.role);
-  const [site, setSite] = useState(user.site);
 
   const [accounts, setAccounts] = useState<any[]>([]);
   const [accountsLoading, setAccountsLoading] = useState(true);
@@ -108,10 +94,21 @@ export function SettingsModule({
   const [selectedLeaderboardUser, setSelectedLeaderboardUser] = useState<string | null>(null);
   const [leaderboardMonthFilter, setLeaderboardMonthFilter] = useState<string>("TOUS");
 
-  const isSuperAdmin = (user as any).actualRole === "SUPER_ADMIN" || (user.role as string) === "SUPER_ADMIN" || (user as any).email === "yahyaouzrirou@gmail.com" || user.name === "Ouzrirou Yahya";
+  const isSuperAdmin = (user as any).actualRole === "SUPER_ADMIN" || (user.role as string) === "SUPER_ADMIN" || (user as any).email === "yahyaouzrirou@gmail.com";
   const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
   const [deleteTargetItem, setDeleteTargetItem] = useState<{ id: string; libelle: string; site: Site; collection: string; directDelete: () => Promise<boolean | void> } | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{ title: string; message: string; confirmLabel: string; onConfirm: () => void | Promise<void> } | null>(null);
+  const [paramLogs, setParamLogs] = useState<ParametreEditLog[]>(() => db.getParametreEditLogs());
+  const [journalOpen, setJournalOpen] = useState<Record<string, boolean>>({});
+  const logParam = (
+    refType: ParametreEditLog["refType"], refId: string, site: string, libelle: string,
+    changes: { field: string; oldVal: string | number; newVal: string | number }[]
+  ) => {
+    if (changes.length === 0) return;
+    void db.addParametreEditLog({ refType, refId, site, libelle, changes });
+    setTimeout(() => setParamLogs(db.getParametreEditLogs()), 0);
+  };
   const showToast = (msg: string) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(null), 3500);
@@ -156,6 +153,15 @@ export function SettingsModule({
   const handleBanUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!banEmail.trim() || !banReason.trim()) return;
+    const target = banEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target)) {
+      showToast("Adresse e-mail invalide.");
+      return;
+    }
+    if (target === "yahyaouzrirou@gmail.com" || target === (((user as any).email as string) || "").toLowerCase()) {
+      showToast("Impossible de bannir votre propre compte ou le compte super-admin.");
+      return;
+    }
     try {
       await db.rawBanEmail(banEmail.trim().toLowerCase(), banReason.trim(), (user as any).email || user.name, true);
       setBanEmail("");
@@ -167,13 +173,19 @@ export function SettingsModule({
   };
 
   const handleUnbanUser = async (email: string) => {
-    if (!confirm(`Voulez-vous réhabiliter (débannir) ${email} ?`)) return;
-    try {
-      await db.rawUnbanEmail(email);
-      showToast(`L'utilisateur ${email} a été réhabilité.`);
-    } catch (e: any) {
-      showToast(`Erreur lors du débannissement: ${e.message}`);
-    }
+    setConfirmAction({
+      title: "Réhabiliter l'utilisateur",
+      message: `Voulez-vous réhabiliter (débannir) ${email} ?`,
+      confirmLabel: "Réhabiliter",
+      onConfirm: async () => {
+        try {
+          await db.rawUnbanEmail(email);
+          showToast(`L'utilisateur ${email} a été réhabilité.`);
+        } catch (e: any) {
+          showToast(`Erreur lors du débannissement: ${e.message}`);
+        }
+      },
+    });
   };
 
   const [msgTitre, setMsgTitre] = useState("");
@@ -187,12 +199,12 @@ export function SettingsModule({
   // Communications Externes (ISO 14001 §7.4)
   const [commSubTab, setCommSubTab] = useState<'INTERNE' | 'EXTERNE'>('INTERNE');
   const [commSite, setCommSite] = useState<Site>('SMI');
-  const [commDate, setCommDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [commDate, setCommDate] = useState(() => localDateStr());
   const [commNorme, setCommNorme] = useState<'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE'>('ENVIRONNEMENT');
   const [commDestinataire, setCommDestinataire] = useState<'DONNEUR_ORDRE' | 'AUTORITE' | 'AUTRE'>('DONNEUR_ORDRE');
   const [commObjet, setCommObjet] = useState('');
   const [commResume, setCommResume] = useState('');
-  const [commDecisionConsignee, setCommDecisionConsignee] = useState(true);
+  const [commDecisionConsignee, setCommDecisionConsignee] = useState(false);
   const [isSavingComm, setIsSavingComm] = useState(false);
   const [commList, setCommList] = useState<CommunicationExterne[]>(() => db.getCommunicationsExternes());
 
@@ -205,8 +217,8 @@ export function SettingsModule({
     site: Site | 'TOUS';
     parametre: SeuilParametre;
     nomParametre: string;
-    seuilMax: number;
-    seuilMin?: number;
+    seuilMax: string;
+    seuilMin: string;
     unite: string;
     nature: SeuilNature;
     referenceLegale: string;
@@ -217,7 +229,8 @@ export function SettingsModule({
     site: 'TOUS',
     parametre: 'poussieres',
     nomParametre: '',
-    seuilMax: 5.0,
+    seuilMax: '',
+    seuilMin: '',
     unite: 'mg/m³',
     nature: 'INTERNE',
     referenceLegale: '',
@@ -237,48 +250,60 @@ export function SettingsModule({
       setSeuilFormError("Le nom du paramètre est obligatoire.");
       return;
     }
+    const maxStr = String(seuilFormData.seuilMax).trim();
+    const minStr = String(seuilFormData.seuilMin).trim();
+    const maxNum = Number(maxStr);
+    const minNum = Number(minStr);
+    if (maxStr === "" || !Number.isFinite(maxNum)) {
+      setSeuilFormError("La valeur du seuil max est obligatoire (aucune valeur par défaut n'est appliquée).");
+      return;
+    }
+    if (minStr !== "" && !Number.isFinite(minNum)) {
+      setSeuilFormError("Le seuil min doit être un nombre.");
+      return;
+    }
+    if (minStr !== "" && minNum >= maxNum) {
+      setSeuilFormError("Le seuil min doit être strictement inférieur au seuil max.");
+      return;
+    }
+    if (!seuilFormData.unite.trim()) {
+      setSeuilFormError("L'unité est obligatoire.");
+      return;
+    }
     if (seuilFormData.valide && (!seuilFormData.referenceLegale || seuilFormData.referenceLegale.trim().length < 5)) {
       setSeuilFormError("La référence (source) est obligatoire (minimum 5 caractères) pour un seuil validé avec le donneur d'ordre ou le chantier.");
       return;
     }
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = localDateStr();
     const dateValidation = seuilFormData.valide ? (seuilFormData.dateValidation || todayStr) : undefined;
+    const previous = editingSeuilId ? seuilsEnvList.find(x => x.id === editingSeuilId) : undefined;
     try {
+      const base = {
+        site: seuilFormData.site,
+        parametre: seuilFormData.parametre,
+        nomParametre: seuilFormData.nomParametre.trim(),
+        seuilMax: maxNum,
+        seuilMin: minStr !== "" ? minNum : undefined,
+        unite: seuilFormData.unite.trim(),
+        nature: seuilFormData.nature,
+        referenceLegale: seuilFormData.referenceLegale.trim() || undefined,
+        actif: seuilFormData.actif,
+        valide: seuilFormData.valide,
+        dateValidation,
+      };
       if (editingSeuilId) {
-        const updated: SeuilEnv = {
-          id: editingSeuilId,
-          site: seuilFormData.site,
-          parametre: seuilFormData.parametre,
-          nomParametre: seuilFormData.nomParametre.trim(),
-          seuilMax: Number(seuilFormData.seuilMax) || 0,
-          seuilMin: seuilFormData.seuilMin !== undefined ? Number(seuilFormData.seuilMin) : undefined,
-          unite: seuilFormData.unite,
-          nature: seuilFormData.nature,
-          referenceLegale: seuilFormData.referenceLegale.trim() || undefined,
-          actif: seuilFormData.actif,
-          valide: seuilFormData.valide,
-          dateValidation,
-          synced: false
-        };
+        const updated: SeuilEnv = { ...(previous || {}), id: editingSeuilId, ...base, synced: false } as SeuilEnv;
         await db.updateSeuilEnv(updated);
+        logParam("SEUIL", editingSeuilId, base.site, `Seuil ${base.nomParametre}`, diffFields(previous, base, SEUIL_LABELS));
       } else {
         const item: SeuilEnv = {
           id: crypto.randomUUID(),
-          site: seuilFormData.site,
-          parametre: seuilFormData.parametre,
-          nomParametre: seuilFormData.nomParametre.trim(),
-          seuilMax: Number(seuilFormData.seuilMax) || 0,
-          seuilMin: seuilFormData.seuilMin !== undefined ? Number(seuilFormData.seuilMin) : undefined,
-          unite: seuilFormData.unite,
-          nature: seuilFormData.nature,
-          referenceLegale: seuilFormData.referenceLegale.trim() || undefined,
-          actif: seuilFormData.actif,
-          valide: seuilFormData.valide,
-          dateValidation,
+          ...base,
           createdAt: new Date().toISOString(),
           synced: false
         };
         await db.addSeuilEnv(item);
+        logParam("SEUIL", item.id, base.site, `Seuil ${base.nomParametre}`, [{ field: "Création", oldVal: "", newVal: `${base.nomParametre} (${base.seuilMax} ${base.unite})` }]);
       }
       refreshSeuils();
       setShowSeuilModal(false);
@@ -287,6 +312,15 @@ export function SettingsModule({
     } catch (err: any) {
       setSeuilFormError("Erreur lors de l'enregistrement du seuil : " + err.message);
     }
+  };
+
+  // Toute modification d'une valeur d'un seuil déjà validé retire la validation : elle doit être reconfirmée avec la source
+  const numericSeuilChange = (patch: Partial<typeof seuilFormData>) => {
+    setSeuilFormData(f => {
+      const prev = editingSeuilId ? seuilsEnvList.find(x => x.id === editingSeuilId) : undefined;
+      const reset = prev?.valide ? { valide: false, dateValidation: undefined } : {};
+      return { ...f, ...patch, ...reset };
+    });
   };
 
   // Équipements Critiques & Étalonnage (ISO 9001 §7.1.5, ISO 45001 §9.1.1, ISO 14001 §9.1)
@@ -307,10 +341,10 @@ export function SettingsModule({
     nom: '',
     type: 'DETECTEUR_4GAZ',
     site: 'TOUS',
-    dateDernierEtalonnage: new Date().toISOString().slice(0, 10),
+    dateDernierEtalonnage: '',
     dateProchainEtalonnage: '',
     certificatUrl: '',
-    conforme: true,
+    conforme: false,
     usageEnvironnemental: false
   });
 
@@ -325,11 +359,24 @@ export function SettingsModule({
       setEquipementFormError("Le nom de l'équipement est obligatoire.");
       return;
     }
+    if (!equipementFormData.dateDernierEtalonnage) {
+      setEquipementFormError("La date du dernier étalonnage est obligatoire.");
+      return;
+    }
     if (!equipementFormData.dateProchainEtalonnage) {
       setEquipementFormError("La date du prochain étalonnage est obligatoire.");
       return;
     }
+    if (equipementFormData.dateDernierEtalonnage > localDateStr()) {
+      setEquipementFormError("La date du dernier étalonnage ne peut pas être dans le futur.");
+      return;
+    }
+    if (equipementFormData.dateProchainEtalonnage < equipementFormData.dateDernierEtalonnage) {
+      setEquipementFormError("La prochaine échéance doit être postérieure au dernier étalonnage.");
+      return;
+    }
     try {
+      const previousEq = editingEquipementId ? equipementsList.find(x => x.id === editingEquipementId) : undefined;
       const item: EquipementCritiqueEtalonnage = {
         id: editingEquipementId || crypto.randomUUID(),
         nom: equipementFormData.nom.trim(),
@@ -342,6 +389,8 @@ export function SettingsModule({
         usageEnvironnemental: equipementFormData.usageEnvironnemental
       };
       await db.saveEquipementEtalonnage(item);
+      logParam("EQUIPEMENT", item.id, item.site, `Équipement ${item.nom}`,
+        previousEq ? diffFields(previousEq, item, EQUIP_LABELS) : [{ field: "Création", oldVal: "", newVal: item.nom }]);
       refreshEquipements();
       setShowEquipementModal(false);
       setEditingEquipementId(null);
@@ -360,7 +409,10 @@ export function SettingsModule({
       collection: 'seuils_env',
       directDelete: async () => {
         const ok = await db.deleteSeuilEnv(id);
-        if (ok) refreshSeuils();
+        if (ok) {
+          refreshSeuils();
+          logParam("SEUIL", id, s?.site || "TOUS", `Seuil ${s?.nomParametre || ""}`, [{ field: "Suppression", oldVal: s?.nomParametre || "", newVal: "" }]);
+        }
         return ok;
       }
     });
@@ -369,6 +421,7 @@ export function SettingsModule({
   const handleToggleSeuilActif = async (s: SeuilEnv) => {
     try {
       await db.updateSeuilEnv({ ...s, actif: !s.actif });
+      logParam("SEUIL", s.id, s.site, `Seuil ${s.nomParametre}`, [{ field: "Actif", oldVal: s.actif ? "Oui" : "Non", newVal: s.actif ? "Non" : "Oui" }]);
       refreshSeuils();
     } catch (err: any) {
       showToast("Erreur mise à jour : " + err.message);
@@ -379,6 +432,10 @@ export function SettingsModule({
     e.preventDefault();
     if (!commObjet.trim() || !commResume.trim()) {
       showToast("L'objet et le résumé sont obligatoires.");
+      return;
+    }
+    if (!(user.name || "").trim()) {
+      showToast("Utilisateur non identifié : reconnectez-vous pour consigner la communication.");
       return;
     }
     setIsSavingComm(true);
@@ -392,14 +449,16 @@ export function SettingsModule({
         objet: commObjet.trim(),
         resume: commResume.trim(),
         decisionConsignee: commDecisionConsignee,
+        auteur: user.name.trim(),
         synced: false,
         createdAt: new Date().toISOString()
       };
       await db.addCommunicationExterne(item);
+      logParam("COMMUNICATION", item.id, item.site, `Communication ${item.objet}`, [{ field: "Création", oldVal: "", newVal: item.objet }]);
       setCommList(db.getCommunicationsExternes());
       setCommObjet('');
       setCommResume('');
-      setCommDecisionConsignee(true);
+      setCommDecisionConsignee(false);
       showToast("Communication externe consignée avec succès (ISO 14001 §7.4) !");
     } catch (err: any) {
       showToast("Erreur lors de l'enregistrement: " + err.message);
@@ -417,7 +476,10 @@ export function SettingsModule({
       collection: 'communications_externes',
       directDelete: async () => {
         const ok = await db.deleteCommunicationExterne(id);
-        if (ok) setCommList(db.getCommunicationsExternes());
+        if (ok) {
+          setCommList(db.getCommunicationsExternes());
+          logParam("COMMUNICATION", id, c?.site || "TOUS", `Communication ${c?.objet || ""}`, [{ field: "Suppression", oldVal: c?.objet || "", newVal: "" }]);
+        }
         return ok;
       }
     });
@@ -425,6 +487,42 @@ export function SettingsModule({
 
   const [activeTracksMsgId, setActiveTracksMsgId] = useState<string | null>(null);
   const [activeRepliesMsgId, setActiveRepliesMsgId] = useState<string | null>(null);
+
+  const renderParamJournal = (types: ParametreEditLog["refType"][], testid: string) => {
+    const list = paramLogs.filter((l) => types.includes(l.refType));
+    const open = !!journalOpen[testid];
+    return (
+      <div className="bg-white rounded-[2rem] border border-slate-200/80 shadow-sm" data-testid={testid}>
+        <button
+          type="button"
+          data-testid={`${testid}-toggle`}
+          onClick={() => setJournalOpen((o) => ({ ...o, [testid]: !o[testid] }))}
+          className="w-full flex items-center justify-between gap-3 px-6 py-4 cursor-pointer"
+        >
+          <span className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-700">
+            <ClipboardCheck className="w-4 h-4 text-slate-400" /> Journal des modifications ({list.length})
+          </span>
+        </button>
+        {open && (
+          <div className="px-6 pb-5 space-y-2 max-h-96 overflow-y-auto">
+            {list.length === 0 ? (
+              <p className="text-xs text-slate-400 italic">Aucune modification enregistrée.</p>
+            ) : list.slice(0, 100).map((l) => (
+              <div key={l.id} className="p-3 bg-slate-50 border border-slate-100 rounded-xl text-[11px] space-y-1" data-testid={`${testid}-row`}>
+                <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-slate-700">
+                  <span>{l.site} · {l.libelle}</span>
+                  <span className="text-slate-400 font-mono">{new Date(l.modifiedAt).toLocaleString("fr-FR")} · {l.modifiedBy || "auteur non renseigné"}</span>
+                </div>
+                {l.changes.map((c, i) => (
+                  <p key={i} className="text-slate-600">{c.field} : {String(c.oldVal) || "—"} → {String(c.newVal) || "—"}</p>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -461,6 +559,10 @@ export function SettingsModule({
       return;
     }
     
+    if (!(user.name || "").trim() || !user.id) {
+      showToast("Utilisateur non identifié : reconnectez-vous pour diffuser un message.");
+      return;
+    }
     setIsSendingMsg(true);
     setComposerBanner("");
     try {
@@ -469,8 +571,8 @@ export function SettingsModule({
         contenu: sanitizedContenu.slice(0, 1000),
         importance: msgImportance,
         norme: msgNorme,
-        auteur: user.name || "Administrateur HSE",
-        auteurUid: user.id || "admin",
+        auteur: user.name.trim(),
+        auteurUid: user.id,
         destinataires: msgDestinataires,
       });
 
@@ -501,13 +603,6 @@ export function SettingsModule({
     } finally {
       setIsSendingMsg(false);
     }
-  };
-
-  const loadAccounts = async () => {
-    setAccountsLoading(true);
-    const list = await db.getAccounts();
-    setAccounts(list);
-    setAccountsLoading(false);
   };
 
   const handleUpdateAccount = async (uid: string, field: string, value: any) => {
@@ -542,16 +637,21 @@ export function SettingsModule({
   };
 
   const handleRejectUser = async (uid: string, name: string) => {
-    if (confirm(`Êtes-vous sûr de vouloir refuser et supprimer le compte de ${name} ?`)) {
-      try {
-        await db.rejectUser(uid);
-        if (onSuccess) onSuccess(`Compte refusé — Le compte de ${name} a été supprimé.`);
-        db.logAuditEvent("REFUS_COMPTE", `Compte de ${name} (${uid}) a été supprimé.`);
-      } catch (e: any) {
-        console.error("Error rejecting user:", e);
-        showToast("Erreur lors du refus du compte");
-      }
-    }
+    setConfirmAction({
+      title: "Refuser le compte",
+      message: `Êtes-vous sûr de vouloir refuser et supprimer le compte de ${name} ?`,
+      confirmLabel: "Refuser et supprimer",
+      onConfirm: async () => {
+        try {
+          await db.rejectUser(uid);
+          if (onSuccess) onSuccess(`Compte refusé — Le compte de ${name} a été supprimé.`);
+          db.logAuditEvent("REFUS_COMPTE", `Compte de ${name} (${uid}) a été supprimé.`);
+        } catch (e: any) {
+          console.error("Error rejecting user:", e);
+          showToast("Erreur lors du refus du compte");
+        }
+      },
+    });
   };
 
   useEffect(() => {
@@ -581,14 +681,14 @@ export function SettingsModule({
   const [hoursFilterYear, setHoursFilterYear] = useState<string>('TOUS');
 
   const [monthToLock, setMonthToLock] = useState(
-    new Date().toISOString().slice(0, 7),
+    localDateStr().slice(0, 7),
   );
-  const [siteHours, setSiteHours] = useState<Record<Site, number>>({
-    SMI: 0,
-    OUMEJRANE: 0,
-    KOUDIA: 0,
-    OUANSIMI: 0,
-    "BOU-AZZER": 0,
+  const [siteHours, setSiteHours] = useState<Record<Site, string>>({
+    SMI: "",
+    OUMEJRANE: "",
+    KOUDIA: "",
+    OUANSIMI: "",
+    "BOU-AZZER": "",
   });
 
   // Site Config variables
@@ -633,20 +733,35 @@ export function SettingsModule({
     };
     setCurrentConfig(updated);
     db.saveSiteConfig(updated);
+    logParam("CONFIG_SITE", `${configSite}-secteurs`, configSite, `Secteurs ${configSite}`, [{ field: "Ajout secteur", oldVal: "", newVal: trimmed }]);
     setNewSector("");
     if (onSuccess)
       onSuccess(`Secteur "${trimmed}" ajouté avec succès pour ${configSite}`);
   };
 
   const handleDeleteSector = (secToDelete: string) => {
-    if (!confirm(`Voulez-vous supprimer le secteur "${secToDelete}" ?`)) return;
-    const updated: SiteConfig = {
-      ...currentConfig,
-      secteurs: currentConfig.secteurs.filter((s) => s !== secToDelete),
-    };
-    setCurrentConfig(updated);
-    db.saveSiteConfig(updated);
-    if (onSuccess) onSuccess("Secteur supprimé et sauvegardé");
+    const used = (db.getTravailleurs() || []).filter(
+      (w) => w.site === configSite && w.secteur === secToDelete && w.actif !== false
+    ).length;
+    if (used > 0) {
+      showToast(`Secteur « ${secToDelete} » utilisé par ${used} travailleur(s) actif(s) : suppression impossible.`);
+      return;
+    }
+    setConfirmAction({
+      title: "Supprimer le secteur",
+      message: `Voulez-vous supprimer le secteur "${secToDelete}" de ${configSite} ?`,
+      confirmLabel: "Supprimer",
+      onConfirm: () => {
+        const updated: SiteConfig = {
+          ...currentConfig,
+          secteurs: currentConfig.secteurs.filter((s) => s !== secToDelete),
+        };
+        setCurrentConfig(updated);
+        db.saveSiteConfig(updated);
+        logParam("CONFIG_SITE", `${configSite}-secteurs`, configSite, `Secteurs ${configSite}`, [{ field: "Suppression secteur", oldVal: secToDelete, newVal: "" }]);
+        if (onSuccess) onSuccess("Secteur supprimé et sauvegardé");
+      },
+    });
   };
 
   const handleAddChecklistItem = () => {
@@ -658,7 +773,7 @@ export function SettingsModule({
       category: newItemCategory,
       label: trimmedLabel,
       conformeDefault: newItemConforme.trim() || "Conforme",
-      ecartDefault: newItemEcart.trim() || (activeChecklistNorme === 'SECURITE' ? "boulonnage à planifier" : "Non conforme"),
+      ecartDefault: newItemEcart.trim() || "Non conforme",
     };
     const currentList = currentConfig[key] || [];
     const updated: SiteConfig = {
@@ -667,12 +782,14 @@ export function SettingsModule({
     };
     setCurrentConfig(updated);
     db.saveSiteConfig(updated);
+    logParam("CONFIG_SITE", newItem.id, configSite, `Grille ${activeChecklistNorme} ${configSite}`, [{ field: "Ajout point de contrôle", oldVal: "", newVal: trimmedLabel }]);
     setNewItemLabel("");
     setNewItemConforme("");
     setNewItemEcart("");
     if (onSuccess) onSuccess("Point de contrôle ajouté et sauvegardé");
   };
 
+  // Modification locale pendant la frappe ; l'enregistrement (et le journal) se fait à la sortie du champ
   const handleUpdateChecklistItem = (
     id: string,
     field: "label" | "conformeDefault" | "ecartDefault" | "category",
@@ -680,86 +797,131 @@ export function SettingsModule({
   ) => {
     const key = getChecklistKey(activeChecklistNorme);
     const currentList = currentConfig[key] || [];
-    const updated: SiteConfig = {
+    setCurrentConfig({
       ...currentConfig,
-      [key]: currentList.map((item) => {
-        if (item.id === id) {
-          return { ...item, [field]: value };
-        }
-        return item;
-      }),
-    };
-    setCurrentConfig(updated);
-    db.saveSiteConfig(updated);
+      [key]: currentList.map((item) => (item.id === id ? { ...item, [field]: value } : item)),
+    });
+  };
+
+  const commitChecklistEdits = () => {
+    const key = getChecklistKey(activeChecklistNorme);
+    const stored = db.getSiteConfig(configSite);
+    const before = stored[key] || [];
+    const after = currentConfig[key] || [];
+    if (after.some((i) => !i.label.trim())) {
+      showToast("Le libellé d'un point de contrôle ne peut pas être vide : modification annulée.");
+      setCurrentConfig(stored);
+      return;
+    }
+    const FIELD_LABELS: Record<string, string> = { label: "libellé", conformeDefault: "texte si OUI", ecartDefault: "texte si NON", category: "catégorie" };
+    const changes: { field: string; oldVal: string | number; newVal: string | number }[] = [];
+    after.forEach((item) => {
+      const b = before.find((x) => x.id === item.id);
+      if (!b) return;
+      (Object.keys(FIELD_LABELS) as Array<keyof typeof FIELD_LABELS>).forEach((f) => {
+        const o = (b as any)[f] ?? "";
+        const n = (item as any)[f] ?? "";
+        if (String(o) !== String(n)) changes.push({ field: `Point « ${b.label} » : ${FIELD_LABELS[f]}`, oldVal: o, newVal: n });
+      });
+    });
+    if (changes.length === 0) return;
+    db.saveSiteConfig(currentConfig);
+    logParam("CONFIG_SITE", `${configSite}-${key}`, configSite, `Grille ${activeChecklistNorme} ${configSite}`, changes);
   };
 
   const handleDeleteChecklistItem = (idToDelete: string) => {
-    if (!confirm("Voulez-vous supprimer ce point de contrôle ?")) return;
     const key = getChecklistKey(activeChecklistNorme);
     const currentList = currentConfig[key] || [];
-    const updated: SiteConfig = {
-      ...currentConfig,
-      [key]: currentList.filter(
-        (item) => item.id !== idToDelete,
-      ),
-    };
-    setCurrentConfig(updated);
-    db.saveSiteConfig(updated);
-    if (onSuccess) onSuccess("Point de contrôle supprimé");
+    const target = currentList.find((i) => i.id === idToDelete);
+    setConfirmAction({
+      title: "Supprimer le point de contrôle",
+      message: `Voulez-vous supprimer le point de contrôle « ${target?.label || ""} » ?`,
+      confirmLabel: "Supprimer",
+      onConfirm: () => {
+        const updated: SiteConfig = {
+          ...currentConfig,
+          [key]: currentList.filter((item) => item.id !== idToDelete),
+        };
+        setCurrentConfig(updated);
+        db.saveSiteConfig(updated);
+        logParam("CONFIG_SITE", idToDelete, configSite, `Grille ${activeChecklistNorme} ${configSite}`, [{ field: "Suppression point de contrôle", oldVal: target?.label || "", newVal: "" }]);
+        if (onSuccess) onSuccess("Point de contrôle supprimé");
+      },
+    });
   };
 
   const refresh = () => {
     setStats(db.getStatsHeures());
     setLocked(db.getLockedMonths());
+    setParamLogs(db.getParametreEditLogs());
+    setSeuilsEnvList(db.getSeuilsEnv());
+    setEquipementsList(db.getEquipementsEtalonnage());
+    setCommList(db.getCommunicationsExternes());
   };
 
   useEffect(() => {
-    db.onChange(refresh);
+    const off = db.onChange(refresh);
+    return () => { if (typeof off === "function") off(); };
   }, []);
 
   useEffect(() => {
     const hours = db.getStatsHeures().filter((h) => h.periode === monthToLock);
-    const newSiteHours = {
-      SMI: 0,
-      OUMEJRANE: 0,
-      KOUDIA: 0,
-      OUANSIMI: 0,
-      "BOU-AZZER": 0,
+    const newSiteHours: Record<Site, string> = {
+      SMI: "", OUMEJRANE: "", KOUDIA: "", OUANSIMI: "", "BOU-AZZER": "",
     };
     hours.forEach((h) => {
-      newSiteHours[h.site] = h.heures;
+      newSiteHours[h.site] = String(h.heures);
     });
     setSiteHours(newSiteHours);
-  }, [monthToLock]);
+  }, [monthToLock, stats]);
 
-  const saveHours = () => {
-    SITES.forEach((s) => {
-      if (siteHours[s] > 0) {
-        db.saveStatsHeure({
-          id: `${s}_${monthToLock}`,
-          site: s,
-          periode: monthToLock,
-          heures: siteHours[s],
-          joursPerdus: 0,
-        });
+  const monthIsLocked = db.isMonthLocked(monthToLock + "-01");
+
+  const saveHours = async () => {
+    if (monthIsLocked) {
+      showToast("Mois clôturé : les heures ne sont plus modifiables.");
+      return;
+    }
+    const existing = db.getStatsHeures();
+    let savedCount = 0;
+    for (const s of SITES) {
+      const raw = (siteHours[s] ?? "").trim();
+      if (raw === "") continue;
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n < 0) {
+        showToast(`Heures invalides pour ${s} : saisir un nombre positif ou nul.`);
+        return;
       }
-    });
+      const prev = existing.find((h) => h.site === s && h.periode === monthToLock);
+      if (prev && prev.heures === n) continue;
+      await db.saveStatsHeure({
+        id: prev?.id || `${s}_${monthToLock}`,
+        site: s,
+        periode: monthToLock,
+        heures: n,
+        joursPerdus: prev?.joursPerdus ?? 0,
+      });
+      logParam("HEURES", `${s}_${monthToLock}`, s, `Heures ${s} ${monthToLock}`,
+        prev
+          ? [{ field: "Heures travaillées", oldVal: prev.heures, newVal: n }]
+          : [{ field: "Heures travaillées (saisie)", oldVal: "", newVal: n }]);
+      savedCount++;
+    }
     refresh();
-    showToast("Heures enregistrées pour la période " + monthToLock);
+    showToast(savedCount > 0 ? `Heures enregistrées pour la période ${monthToLock}` : "Aucune modification à enregistrer.");
   };
 
   const handleLock = () => {
-    if (
-      confirm(
-        "Voulez-vous clore le mois " +
-          monthToLock +
-          " ? Cette action protégera les données contre toute modification.",
-      )
-    ) {
-      db.lockMonth(monthToLock, user.name);
-      refresh();
-      if (onSuccess) onSuccess("Mois " + monthToLock + " clôturé avec succès");
-    }
+    setConfirmAction({
+      title: "Clôturer le mois",
+      message: `Voulez-vous clore le mois ${monthToLock} ? Cette action protégera les données contre toute modification.`,
+      confirmLabel: "Clôturer le mois",
+      onConfirm: () => {
+        db.lockMonth(monthToLock, user.name);
+        refresh();
+        if (onSuccess) onSuccess("Mois " + monthToLock + " clôturé avec succès");
+      },
+    });
   };
 
   const handleGenerateMonthly = async () => {
@@ -986,66 +1148,26 @@ export function SettingsModule({
           </div>
           <div className="flex items-center gap-6">
             <div className="w-16 h-16 bg-slate-900 text-hydro rounded-2xl flex items-center justify-center text-xl font-black shadow-xl shrink-0">
-              {name
+              {(user.name || "")
                 .split(" ")
+                .filter(Boolean)
                 .map((n) => n[0])
                 .join("")}
             </div>
-            <div className="flex-1 space-y-4">
+            <div className="flex-1 space-y-4" data-testid="profil-readonly">
               <div className="space-y-1">
-                <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
-                  Nom complet
-                </label>
-                <input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full bg-slate-50 border-transparent rounded-xl px-4 py-3 text-xs font-black"
-                  placeholder="NOM COMPLET"
-                />
+                <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Nom complet</label>
+                <div className="w-full bg-slate-50 rounded-xl px-4 py-3 text-xs font-black text-slate-800">{user.name}</div>
               </div>
               <div className="space-y-1">
-                <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
-                  Rôle HSE
-                </label>
-                <select
-                  value={role}
-                  onChange={(e) => setRole(e.target.value as any)}
-                  className="w-full bg-slate-50 border-transparent rounded-xl px-4 py-3 text-[10px] font-black uppercase"
-                >
-                  <option value="ADMIN_HSE">
-                    ADMINISTRATEUR HSE (YAHYA OUZRIROU)
-                  </option>
-                  <option value="CHEF_SITE">CHEF DE SITE</option>
-                  <option value="INSPECTEUR">ANIMATEUR HSE / INSPECTEUR</option>
-                </select>
+                <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Rôle HSE</label>
+                <div className="w-full bg-slate-50 rounded-xl px-4 py-3 text-[10px] font-black uppercase text-slate-800">{user.role === "ADMIN_HSE" ? "ADMINISTRATEUR HSE" : user.role === "CHEF_SITE" ? "CHEF DE SITE" : user.role === "INSPECTEUR" ? "ANIMATEUR HSE / INSPECTEUR" : String(user.role || "")}</div>
               </div>
               <div className="space-y-1">
-                <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">
-                  Affectation Site
-                </label>
-                <select
-                  value={site}
-                  onChange={(e) => setSite(e.target.value as any)}
-                  className="w-full bg-slate-50 border-transparent rounded-xl px-4 py-3 text-[10px] font-black uppercase"
-                >
-                  <option value="TOUS">TOUS LES SITES</option>
-                  {SITES.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
+                <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Affectation Site</label>
+                <div className="w-full bg-slate-50 rounded-xl px-4 py-3 text-[10px] font-black uppercase text-slate-800">{user.site === "TOUS" ? "TOUS LES SITES" : user.site}</div>
               </div>
-              <button
-                onClick={() => {
-                  setUser({ ...user, name, role, site: site as any });
-                  if (onSuccess)
-                    onSuccess("Profil mis à jour : " + name + " (" + role + ")");
-                }}
-                className="w-full py-2.5 bg-hydro hover:bg-slate-800 text-white text-[9px] font-black uppercase tracking-widest rounded-xl transition-all cursor-pointer"
-              >
-                Mettre à jour le profil
-              </button>
+              <p className="text-[10px] text-slate-400 font-bold">Rôle et affectation sont attribués depuis l'onglet « Accès » et ne se modifient pas ici.</p>
             </div>
           </div>
         </div>
@@ -1343,11 +1465,14 @@ export function SettingsModule({
                     type="number"
                     placeholder="H. Travail"
                     className="w-full bg-white border border-slate-100 rounded-lg px-3 py-2 text-[10px] font-black"
-                    value={siteHours[s] || 0}
+                    min={0}
+                    step={1}
+                    disabled={monthIsLocked}
+                    value={siteHours[s] ?? ""}
                     onChange={(e) =>
                       setSiteHours({
                         ...siteHours,
-                        [s]: parseInt(e.target.value) || 0,
+                        [s]: e.target.value,
                       })
                     }
                   />
@@ -1358,6 +1483,8 @@ export function SettingsModule({
             <div className="flex gap-2 pt-2">
               <button
                 onClick={saveHours}
+                disabled={monthIsLocked}
+                data-testid="heures-save"
                 className="flex-1 py-4 bg-slate-800 hover:bg-slate-900 text-white text-[9px] font-black uppercase tracking-widest rounded-2xl flex items-center justify-center gap-2 cursor-pointer transition-all"
               >
                 <ClipboardCheck className="w-4 h-4" /> Sauver Heures
@@ -1409,9 +1536,9 @@ export function SettingsModule({
                   className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[9px] font-black uppercase text-slate-700 outline-none"
                 >
                   <option value="TOUS">ANNÉE: TOUTES</option>
-                  <option value="2026">2026</option>
-                  <option value="2025">2025</option>
-                  <option value="2024">2024</option>
+                  {Array.from(new Set<string>([localDateStr().slice(0, 4), ...stats.map((x) => x.periode.slice(0, 4))]))
+                    .sort((a, b) => b.localeCompare(a))
+                    .map((y) => <option key={y} value={y}>{y}</option>)}
                 </select>
               </div>
             </div>
@@ -1424,7 +1551,7 @@ export function SettingsModule({
                     <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider">Période</th>
                     <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider">Heures de Travail</th>
                     <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider">Statut Clôture</th>
-                    {user.role === 'ADMIN_HSE' && <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider text-right">Actions</th>}
+                    {isUserAdmin && <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider text-right">Actions</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -1451,7 +1578,7 @@ export function SettingsModule({
                             </span>
                           )}
                         </td>
-                        {user.role === 'ADMIN_HSE' && (
+                        {isUserAdmin && (
                           <td className="py-3 px-4 text-right">
                             <button
                               disabled={isLocked}
@@ -1464,6 +1591,7 @@ export function SettingsModule({
                                   directDelete: async () => {
                                     const ok = await db.deleteStatsHeure(st.id);
                                     if (ok) {
+                                      logParam("HEURES", st.id, st.site, `Heures ${st.site} ${st.periode}`, [{ field: "Suppression", oldVal: st.heures, newVal: "" }]);
                                       refresh();
                                       if (onSuccess) onSuccess("Enregistrement d'heures supprimé.");
                                     }
@@ -1491,7 +1619,7 @@ export function SettingsModule({
                     return sSite && sYear;
                   }).length === 0 && (
                     <tr>
-                      <td colSpan={user.role === 'ADMIN_HSE' ? 5 : 4} className="py-8 text-center text-[10px] text-slate-400 font-bold uppercase italic0">
+                      <td colSpan={isUserAdmin ? 5 : 4} className="py-8 text-center text-[10px] text-slate-400 font-bold uppercase italic0">
                         Aucune saisie d'heures trouvée pour les filtres sélectionnés
                       </td>
                     </tr>
@@ -1502,6 +1630,8 @@ export function SettingsModule({
           </div>
         </div>
       )}
+
+      {activeTab === "HEURES" && renderParamJournal(["HEURES"], "param-journal-heures")}
 
       {/* Tab 4: Configuration Chantiers */}
       {activeTab === "CHANTIERS" && (
@@ -1686,6 +1816,7 @@ export function SettingsModule({
                                 <input
                                   type="text"
                                   value={item.label}
+                                  onBlur={commitChecklistEdits}
                                   onChange={(e) =>
                                     handleUpdateChecklistItem(
                                       item.id,
@@ -1705,6 +1836,7 @@ export function SettingsModule({
                                   <input
                                     type="text"
                                     value={item.conformeDefault}
+                                    onBlur={commitChecklistEdits}
                                     onChange={(e) =>
                                       handleUpdateChecklistItem(
                                         item.id,
@@ -1724,6 +1856,7 @@ export function SettingsModule({
                                   <input
                                     type="text"
                                     value={item.ecartDefault}
+                                    onBlur={commitChecklistEdits}
                                     onChange={(e) =>
                                       handleUpdateChecklistItem(
                                         item.id,
@@ -1903,12 +2036,12 @@ export function SettingsModule({
             </div>
           </div>
 
-          {/* Bloc Seuils Environnementaux (ISO 14001:2026 - Clauses 9.1 & 9.1.2) */}
+          {/* Bloc Seuils Environnementaux (ISO 14001 - Clauses 9.1 & 9.1.2) */}
           <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-50 pb-5">
               <div className="space-y-1">
                 <h3 className="text-[10px] font-black text-emerald-600 uppercase tracking-widest flex items-center gap-2">
-                  <Activity className="w-3.5 h-3.5 text-emerald-600" /> Seuils Environnementaux (ISO 14001:2026 - Clauses 9.1 & 9.1.2)
+                  <Activity className="w-3.5 h-3.5 text-emerald-600" /> Seuils Environnementaux (ISO 14001 - Clauses 9.1 & 9.1.2)
                 </h3>
                 <p className="text-xs font-black text-slate-800 uppercase tracking-tight">
                   Paramètres de surveillance des chantiers fond (Poussières TSP, Eau, Gasoil, Déchets)
@@ -1924,7 +2057,8 @@ export function SettingsModule({
                     site: configSite,
                     parametre: 'poussieres',
                     nomParametre: '',
-                    seuilMax: 5.0,
+                    seuilMax: '',
+                    seuilMin: '',
                     unite: 'mg/m³',
                     nature: 'INTERNE',
                     referenceLegale: '',
@@ -2033,8 +2167,8 @@ export function SettingsModule({
                                     site: s.site,
                                     parametre: s.parametre,
                                     nomParametre: s.nomParametre,
-                                    seuilMax: s.seuilMax,
-                                    seuilMin: s.seuilMin,
+                                    seuilMax: String(s.seuilMax),
+                                    seuilMin: s.seuilMin !== undefined ? String(s.seuilMin) : '',
                                     unite: s.unite,
                                     nature: s.nature,
                                     referenceLegale: s.referenceLegale || '',
@@ -2141,29 +2275,23 @@ export function SettingsModule({
                           const param = e.target.value as SeuilParametre;
                           let defaultUnite = 'mg/m³';
                           let defaultNom = 'Poussières TSP en suspension';
-                          let defaultMax = 5.0;
-                          let defaultMin: number | undefined = undefined;
                           if (param === 'consommationEau') {
                             defaultUnite = 'm³';
                             defaultNom = 'Consommation d\'eau de forage et abattage poussières';
-                            defaultMax = 2000;
                           } else if (param === 'consommationGasoil') {
                             defaultUnite = 'L';
                             defaultNom = 'Consommation de carburant engins fond';
-                            defaultMax = 15000;
                           } else if (param === 'dechetsProduits') {
                             defaultUnite = '%';
                             defaultNom = 'Taux de tri et valorisation des déchets';
-                            defaultMax = 100;
-                            defaultMin = 70;
                           }
-                          setSeuilFormData({
-                            ...seuilFormData,
+                          // Aucune valeur de seuil préremplie : à saisir depuis la source (donneur d'ordre, texte, etc.)
+                          numericSeuilChange({
                             parametre: param,
                             unite: defaultUnite,
                             nomParametre: defaultNom,
-                            seuilMax: defaultMax,
-                            seuilMin: defaultMin
+                            seuilMax: '',
+                            seuilMin: ''
                           });
                         }}
                         className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold"
@@ -2196,7 +2324,7 @@ export function SettingsModule({
                         step="0.01"
                         required
                         value={seuilFormData.seuilMax}
-                        onChange={(e) => setSeuilFormData({ ...seuilFormData, seuilMax: parseFloat(e.target.value) || 0 })}
+                        onChange={(e) => numericSeuilChange({ seuilMax: e.target.value })}
                         className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold"
                       />
                     </div>
@@ -2206,11 +2334,8 @@ export function SettingsModule({
                       <input
                         type="number"
                         step="0.01"
-                        value={seuilFormData.seuilMin ?? ''}
-                        onChange={(e) => setSeuilFormData({
-                          ...seuilFormData,
-                          seuilMin: e.target.value !== '' ? parseFloat(e.target.value) : undefined
-                        })}
+                        value={seuilFormData.seuilMin}
+                        onChange={(e) => numericSeuilChange({ seuilMin: e.target.value })}
                         placeholder="Ex: 70 (%)"
                         className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold"
                       />
@@ -2222,7 +2347,7 @@ export function SettingsModule({
                         type="text"
                         required
                         value={seuilFormData.unite}
-                        onChange={(e) => setSeuilFormData({ ...seuilFormData, unite: e.target.value })}
+                        onChange={(e) => numericSeuilChange({ unite: e.target.value })}
                         className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold"
                       />
                     </div>
@@ -2285,7 +2410,7 @@ export function SettingsModule({
             </div>
           )}
 
-          {/* Bloc Équipements Critiques & Étalonnage (ISO 9001:2026 §7.1.5, ISO 45001 §9.1.1, ISO 14001 §9.1) */}
+          {/* Bloc Équipements Critiques & Étalonnage (ISO 9001 §7.1.5, ISO 45001 §9.1.1, ISO 14001 §9.1) */}
           <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-50 pb-5">
               <div className="space-y-1">
@@ -2306,11 +2431,11 @@ export function SettingsModule({
                     nom: '',
                     type: 'POUSSIEROMETRE',
                     site: configSite,
-                    dateDernierEtalonnage: new Date().toISOString().slice(0, 10),
+                    dateDernierEtalonnage: '',
                     dateProchainEtalonnage: '',
                     certificatUrl: '',
-                    conforme: true,
-                    usageEnvironnemental: true
+                    conforme: false,
+                    usageEnvironnemental: false
                   });
                   setShowEquipementModal(true);
                 }}
@@ -2377,8 +2502,8 @@ export function SettingsModule({
                             {e.dateDernierEtalonnage || '—'}
                           </td>
                           <td className="py-3 text-center font-bold text-[11px]">
-                            <span className={e.dateProchainEtalonnage && e.dateProchainEtalonnage < new Date().toISOString().slice(0, 10) ? 'text-rose-600 font-black' : 'text-slate-900'}>
-                              {e.dateProchainEtalonnage || '—'}
+                            <span className={e.dateProchainEtalonnage && e.dateProchainEtalonnage < localDateStr() ? 'text-rose-600 font-black' : 'text-slate-900'}>
+                              {e.dateProchainEtalonnage || '—'}{e.dateProchainEtalonnage && e.dateProchainEtalonnage < localDateStr() ? ' · ÉCHU' : ''}
                             </span>
                           </td>
                           <td className="py-3 text-center">
@@ -2510,7 +2635,7 @@ export function SettingsModule({
                       </span>
                     </label>
                     <p className="text-[11px] text-emerald-800 pl-6.5 font-medium mt-1">
-                      Cocher si cet appareil sert à la surveillance environnementale (ISO 14001:2026 Clause 9.1).
+                      Cocher si cet appareil sert à la surveillance environnementale (ISO 14001 Clause 9.1).
                     </p>
                   </div>
 
@@ -2576,6 +2701,11 @@ export function SettingsModule({
           )}
         </div>
       )}
+
+      {activeTab === "CHANTIERS" && (
+        <EnvSatisfactionPanel user={user} isAdmin={isUserAdmin} onLog={logParam} onSuccess={showToast} />
+      )}
+      {activeTab === "CHANTIERS" && renderParamJournal(["SEUIL", "EQUIPEMENT", "CONFIG_SITE", "ENVIRONNEMENT", "SATISFACTION"], "param-journal-chantiers")}
 
       {/* Tab 5: Messagerie Officielle (Fully functional Composer or Inbox based on roles) */}
       {activeTab === "MESSAGERIE" && (
@@ -3241,6 +3371,8 @@ export function SettingsModule({
         </div>
       )}
 
+      {activeTab === "MESSAGERIE" && commSubTab === "EXTERNE" && renderParamJournal(["COMMUNICATION"], "param-journal-comm")}
+
       {activeTab === "CYBER" && isSuperAdmin && (
         <div className="space-y-6 text-left font-sans">
           {/* Dashboard Header Banner */}
@@ -3258,7 +3390,7 @@ export function SettingsModule({
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
               </span>
               <span className="text-[10px] font-mono tracking-widest text-emerald-400 font-bold uppercase">
-                SHIELD SECURE CONNECTED
+                DÉTECTION DES SAISIES ACTIVE
               </span>
             </div>
 
@@ -3289,7 +3421,7 @@ export function SettingsModule({
               <span className="text-[9px] font-mono tracking-wider text-slate-400 uppercase font-bold">Menaces Détectées</span>
               <div className="flex items-baseline justify-between">
                 <span className="text-3xl font-mono font-black text-white">{totalThreats}</span>
-                <span className="text-[9px] font-mono text-emerald-400 font-bold">BLOCKED ✓</span>
+                <span className="text-[9px] font-mono text-slate-400 font-bold">{securityThreats.filter(t => t.blocked).length} bloquée(s) · {securityThreats.filter(t => !t.blocked).length} tracée(s)</span>
               </div>
             </div>
 
@@ -3322,7 +3454,7 @@ export function SettingsModule({
               <span className="text-[9px] font-mono tracking-wider text-slate-400 uppercase font-bold">Champ le Plus Visé</span>
               <div className="space-y-0.5">
                 <p className="text-xs font-mono font-black text-amber-500 truncate">{mostTargetedField}</p>
-                <p className="text-[8px] font-mono text-slate-500 uppercase">{maxFieldCount} tentatives bloquées</p>
+                <p className="text-[8px] font-mono text-slate-500 uppercase">{maxFieldCount} tentatives détectées</p>
               </div>
             </div>
           </div>
@@ -3516,7 +3648,6 @@ export function SettingsModule({
                 <tbody className="divide-y font-mono text-[10px]">
                   {auditLogs.slice(0, 15).map((log) => {
                     const date = log.timestamp?.toDate ? log.timestamp.toDate() : new Date(log.timestamp);
-                    const isNewDevice = log.deviceInfo?.includes("NOUVEAU DEVICE") || log.deviceInfo?.screenResolution && log.action === "CONNEXION" && !localStorage.getItem("device_" + log.id);
                     const suspiciousFlag = log.sessionInfo?.suspiciousDetails || log.suspiciousFlag;
                     return (
                       <tr key={log.id} className={`hover:bg-slate-50/50 ${suspiciousFlag ? 'bg-red-50/50' : ''}`}>
@@ -3526,11 +3657,6 @@ export function SettingsModule({
                         <td>
                           <div>
                             <span className="font-bold text-slate-800 uppercase">{log.action || "CONNEXION"}</span>
-                            {isNewDevice && (
-                              <span className="ml-2 px-1.5 py-0.5 bg-red-105 bg-red-100 text-red-700 rounded text-[8px] font-sans font-black animate-pulse">
-                                NOUVEAU DEVICE 🔴
-                              </span>
-                            )}
                             {suspiciousFlag && (
                               <span className="ml-2 px-1.5 py-0.5 bg-red-600 text-white rounded text-[8px] font-sans font-black">
                                 🚨 SUSPECT: {suspiciousFlag}
@@ -3541,14 +3667,14 @@ export function SettingsModule({
                         <td className="text-slate-650 font-semibold">{log.email}</td>
                         <td>
                           <div className="text-[9px]">
-                            <p>{log.deviceInfo?.timezone || "UTC"}</p>
-                            <p className="text-slate-400">{log.deviceInfo?.language || "fr-FR"}</p>
+                            <p>{log.deviceInfo?.timezone || "non renseigné"}</p>
+                            <p className="text-slate-400">{log.deviceInfo?.language || "non renseigné"}</p>
                           </div>
                         </td>
                         <td>
                           <div className="text-[9px]">
-                            <p className="text-slate-650 truncate max-w-xs">{log.deviceInfo?.platform || log.deviceInfo || "WebBrowser"}</p>
-                            <p className="text-slate-400">{log.deviceInfo?.screenResolution || "Inconnue"}</p>
+                            <p className="text-slate-650 truncate max-w-xs">{log.deviceInfo?.platform || (typeof log.deviceInfo === "string" ? log.deviceInfo : "non renseigné")}</p>
+                            <p className="text-slate-400">{log.deviceInfo?.screenResolution || "non renseigné"}</p>
                           </div>
                         </td>
                       </tr>
@@ -3625,7 +3751,7 @@ export function SettingsModule({
                 </div>
 
                 <div className="p-4 bg-slate-900 border-t border-slate-850 flex items-center justify-between text-[10px]">
-                  <span className="text-slate-500">BLOCKED STATUS: TRUE</span>
+                  <span className="text-slate-500">STATUT : {selectedThreatDetails.blocked ? "BLOQUÉE" : "TRACÉE (non bloquée)"}</span>
                   <div className="flex gap-2">
                     <button
                       type="button"
@@ -3671,7 +3797,7 @@ export function SettingsModule({
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
               </span>
               <span className="text-[10px] font-mono tracking-widest text-emerald-600 font-bold uppercase">
-                COGNITIVE HSE CORE ONLINE
+                SYNTHÈSE DES DONNÉES DE LA PLATEFORME
               </span>
             </div>
 
@@ -3680,16 +3806,12 @@ export function SettingsModule({
                 <div className="flex items-center gap-3">
                   <BrainCircuit className="w-6 h-6 text-indigo-650 animate-pulse" />
                   <h3 className="text-base font-black tracking-widest uppercase text-slate-900 leading-tight">
-                    AGENT IA DE SUPERVISION INTERNE & AUDIT GLOBAL
+                    SUPERVISION INTERNE & SYNTHÈSE MULTI-CHANTIER
                   </h3>
                 </div>
                 <p className="text-[11px] text-slate-500 uppercase tracking-wide max-w-2xl leading-relaxed">
-                  ANALYSEUR COMPORTEMENTAL, DIAGNOSTIC HSE MULTI-CHANTIER ET CONSOLE DE TRACE EN TEMPS RÉEL DE L'EXPERT SENIOR CERTIFIÉ « MEILLEUR HSE DU MONDE »
+                  SYNTHÈSE FACTUELLE DES ANOMALIES, ACTIONS ET ACTIVITÉ DES COMPTES, CALCULÉE À PARTIR DES DONNÉES ENREGISTRÉES
                 </p>
-              </div>
-              <div className="bg-indigo-50/70 border border-indigo-100 p-3 rounded-2xl text-center shrink-0">
-                <p className="text-[9px] font-mono text-indigo-600 font-black uppercase">CERTIFICATE</p>
-                <p className="text-xs font-black text-indigo-950">MEILLEUR HSE DU MONDE</p>
               </div>
             </div>
           </div>
@@ -3716,8 +3838,8 @@ export function SettingsModule({
                   </div>
                   <div className="space-y-1">
                     <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Chantiers Actifs</p>
-                    <p className="text-sm font-black text-slate-800 leading-none">5 CHANTIERS</p>
-                    <p className="text-[9px] text-slate-400 uppercase">SMI, Bou-Azzer & Plus</p>
+                    <p className="text-sm font-black text-slate-800 leading-none">{IA_SITES.length} CHANTIERS</p>
+                    <p className="text-[9px] text-slate-400 uppercase">{IA_SITES.join(", ")}</p>
                   </div>
                 </div>
 
@@ -3755,11 +3877,11 @@ export function SettingsModule({
                     <ShieldAlert className="w-5 h-5" />
                   </div>
                   <div className="space-y-1">
-                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Menaces Bloquées</p>
+                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Menaces Détectées</p>
                     <p className="text-sm font-black text-rose-650 leading-none font-mono">
                       {totalThreatsDetected} ALERTE{totalThreatsDetected > 1 ? "S" : ""}
                     </p>
-                    <p className="text-[9px] text-slate-400 uppercase font-bold text-rose-600">FILTRAGE IA ACTIF</p>
+                    <p className="text-[9px] text-slate-400 uppercase font-bold text-rose-600">{securityThreats.filter(t => t.blocked).length} bloquée(s) · {securityThreats.filter(t => !t.blocked).length} tracée(s)</p>
                   </div>
                 </div>
               </div>
@@ -3777,17 +3899,19 @@ export function SettingsModule({
                 <div className="border-b border-dashed pb-3">
                   <h4 className="text-xs font-black uppercase text-slate-800 tracking-wider flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-cyan-600 animate-spin-slow" />
-                    RAPPORT DES SUGGESTIONS DE MODIFICATIONS (AUDIT HSE IA SENIOR)
+                    SITUATION PAR CHANTIER (DONNÉES ENREGISTRÉES)
                   </h4>
                   <p className="text-[9px] font-bold text-slate-400 uppercase">
-                    Propositions d'actions immédiates par l'Expert HSE Senior d’EXCELLENCE (Focalisé sur la lecture rapide)
+                    Anomalies ouvertes, anomalies critiques et actions en retard, calculées à partir des données de la plateforme
                   </p>
                 </div>
 
                 {/* Sub-grid of sites */}
                 <div className="space-y-4">
-                  {["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"].map((siteName) => {
-                    const siteAnomalies = db.getAnomalies().filter(a => a.site === siteName);
+                  {IA_SITES.map((siteName) => {
+                    const siteAnomalies = db.getAnomalies().filter(a => a.site === siteName && a.statut !== "RESOLU");
+                    const today = localDateStr();
+                    const lateActions = db.getPlanActions().filter(a => a.site === siteName && a.statut !== "TERMINE" && /^\d{4}-\d{2}-\d{2}/.test(a.delai || "") && (a.delai || "").slice(0, 10) < today).length;
                     const siteSensibilisations = db.getSensibilisations().filter(s => s.site === siteName);
                     const critCount = siteAnomalies.filter(a => a.criticite === "CRITIQUE" || a.criticite === "Haute").length;
 
@@ -3800,7 +3924,7 @@ export function SettingsModule({
                           </span>
                           <div className="flex items-center gap-1.5">
                             <span className="px-2 py-0.5 bg-slate-100 border border-slate-200 rounded text-[8px] font-bold text-slate-600 uppercase">
-                              {siteAnomalies.length} Anomalies
+                              {siteAnomalies.length} Anomalies ouvertes
                             </span>
                             <span className="px-2 py-0.5 bg-slate-100 border border-slate-200 rounded text-[8px] font-bold text-slate-600 uppercase">
                               {siteSensibilisations.length} Sensibilisations
@@ -3813,46 +3937,10 @@ export function SettingsModule({
                           </div>
                         </div>
 
-                        {/* Suggestions from senior expert - Super legible bold structure */}
-                        <div className="text-xs space-y-2 text-slate-600">
-                          <p className="font-bold text-slate-850 uppercase text-[9px] tracking-wider text-indigo-950 flex items-center gap-1">
-                            <span>🚀 ACTIONS CONCRÈTES SUGGÉRÉES :</span>
-                          </p>
-                          <ul className="space-y-1.5 pl-1">
-                            <li className="flex items-start gap-1.5">
-                              <span className="text-indigo-600 font-bold">●</span>
-                              <span>
-                                {siteAnomalies.length > 0 
-                                  ? <>Priorité de fermeture impérative sur les <strong>{siteAnomalies.length} anomalies actives</strong>. Concentrer les ressources sur les <strong>zones de fond</strong>.</>
-                                  : <><strong>Zéro écart critique actif</strong>. Continuer le programme de surveillance autonome.</>
-                                }
-                              </span>
-                            </li>
-                            <li className="flex items-start gap-1.5">
-                              <span className="text-indigo-600 font-bold">●</span>
-                              <span>
-                                {siteName === "SMI" || siteName === "BOU-AZZER" 
-                                  ? <><strong>Risques d'éboulement</strong> : Exécuter systématiquement un <strong>contrôle de purge géoréférencé</strong> sous la supervision du <strong>Boutefeu d'EXCELLENCE</strong>.</>
-                                  : <><strong>Risques mécaniques</strong> : Vérifier minutieusement l'état des <strong>EPI</strong> et le pointage d'habilitation horaire.</>
-                                }
-                              </span>
-                            </li>
-                          </ul>
-
-                          {/* Authentic Moroccan Arabic Darija translation block */}
-                          <div className="bg-indigo-950/[0.03] p-4 rounded-xl border border-indigo-950/10 space-y-2 text-right" dir="rtl">
-                            <h5 className="text-[10px] font-black text-indigo-900 uppercase tracking-wider text-right font-sans">
-                              ⚠️ تحذير وإرشاد السلامة العملياتية بالدريجة (لهجة المناجم فEXCELLENCE) :
-                            </h5>
-                            
-                            <div className="space-y-1.5 text-slate-700 text-xs font-sans">
-                              <p><strong className="text-indigo-950">1. الروح د السيكوريتي (R-ROU7 D S-SEKURITÉ) :</strong> الصحّة والسلامة هي اللولى فخدمتنا اليومية فEXCELLENCE.</p>
-                              <p><strong className="text-indigo-950">2. الخطر (L-KHATAR) :</strong> تساقط الأحجار كيهدد حياة الخدامة فالمناجم ولازم نردو ليه البال مزيان.</p>
-                              <p><strong className="text-indigo-950">3. الوقاية (L-WI7TAYA) :</strong> لازم تركيب Soutènement صحيح ومراقبة مستمرة ديال البلاصة قبل ما يدخل حتى واحد للعمل.</p>
-                              <p><strong className="text-indigo-950">4. يلا كان الخطر (ILA KAN L-KHATAR) :</strong> حبس الخدمة فالبلاصة، خرّج الخدامة للبرّا، وعلم البوتباف وإدارة السلامة فالحين.</p>
-                            </div>
-                          </div>
-                        </div>
+                        <ul className="text-xs space-y-1.5 text-slate-600 pl-1" data-testid={`ia-synthese-${siteName}`}>
+                          <li><strong>{siteAnomalies.length}</strong> anomalie(s) ouverte(s), dont <strong>{critCount}</strong> critique(s) ou de criticité haute.</li>
+                          <li><strong>{lateActions}</strong> action(s) du plan d'actions en retard (échéance dépassée, non terminées).</li>
+                        </ul>
                       </div>
                     );
                   })}
@@ -3867,10 +3955,10 @@ export function SettingsModule({
                   <div>
                     <h4 className="text-xs font-black uppercase text-slate-800 tracking-wider flex items-center gap-2">
                       <Trophy className="w-4 h-4 text-amber-500" />
-                      CLASSEMENT D'ENGAGEMENT SÉCURITÉ (HEURES & CONTRIBUTIONS)
+                      ACTIVITÉ DES COMPTES (ACTIONS TRACÉES & MINUTES)
                     </h4>
                     <p className="text-[9px] font-bold text-slate-400 uppercase">
-                      Classement des profils d'EXCELLENCE les plus actifs dans la culture de sécurité
+                      Actions enregistrées dans le journal d'audit et minutes de connexion, par compte
                     </p>
                   </div>
 
@@ -3896,7 +3984,7 @@ export function SettingsModule({
                           : "text-slate-500 hover:text-slate-900 hover:bg-slate-50"
                       }`}
                     >
-                      Juin 2026 (Ce mois)
+                      {monthLabel(0)} (Ce mois)
                     </button>
                     <button
                       type="button"
@@ -3907,38 +3995,25 @@ export function SettingsModule({
                           : "text-slate-500 hover:text-slate-900 hover:bg-slate-50"
                       }`}
                     >
-                      Mai 2026 (Mois d'avant)
+                      {monthLabel(-1)} (Mois précédent)
                     </button>
                   </div>
                 </div>
 
-                {/* Score system explanation banner - Clear barème for the user */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-indigo-50/40 p-3 rounded-2xl text-[9px] text-[#1D4ED8]">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8]"></span>
-                    <span><strong>1 Action HSE enregistrée</strong> = +30 Points</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8]"></span>
-                    <span><strong>1 Minute de vigilance active</strong> = +5 Points</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8]"></span>
-                    <span><strong>Bonus Zéro Menace Cyber</strong> = +50 Points d'honneur</span>
-                  </div>
-                </div>
+                <p className="text-[9px] font-bold text-slate-400 uppercase" data-testid="activite-note">
+                  Les minutes de connexion sont cumulées depuis la création du compte : elles ne sont pas ventilées par mois. Aucun score ni classement n'est calculé.
+                </p>
 
                 <div className="overflow-x-auto text-xs text-slate-650">
                   <table className="w-full text-left">
                     <thead>
                       <tr className="border-b uppercase text-[9px] font-black text-slate-400 tracking-widest">
-                        <th className="py-2.5">Rang</th>
-                        <th>Nom d'Utilisateur</th>
+                        <th className="py-2.5">Nom d'Utilisateur</th>
                         <th>Email / Profil</th>
                         <th>Chantier</th>
-                        <th>Minutes Passées</th>
-                        <th>Actions HSE</th>
-                        <th>Score d'Honneur (Auteur)</th>
+                        <th>Minutes cumulées</th>
+                        <th>Actions tracées</th>
+                        <th>Alertes cyber</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y text-xs font-sans">
@@ -3960,42 +4035,22 @@ export function SettingsModule({
                           const filteredLogsForScore = userLogs.filter(log => {
                             if (leaderboardMonthFilter === "TOUS") return true;
                             const date = log.timestamp?.toDate ? log.timestamp.toDate() : new Date(log.timestamp);
-                            const isJune = date.getFullYear() === 2026 && date.getMonth() === 5;
-                            const isMay = date.getFullYear() === 2026 && date.getMonth() === 4;
-                            if (leaderboardMonthFilter === "CE_MOIS") return isJune;
-                            if (leaderboardMonthFilter === "MOIS_DERNIER") return isMay;
-                            return true;
+                            return inLeaderboardPeriod(leaderboardMonthFilter, date);
                           });
 
-                          const displayMin = leaderboardMonthFilter === "MOIS_DERNIER" ? 0 : totalMin;
-                          const hasCyberThreat = securityThreats.some(t => 
+                          const displayMin: number | null = leaderboardMonthFilter === "TOUS" ? totalMin : null;
+                          const cyberCount = securityThreats.filter(t => 
                             t.userId === acc.uid || 
                             t.userEmail?.toLowerCase().trim() === acc.email?.toLowerCase().trim()
-                          );
-
-                          // HIGHLY RECOGNIZED ACCURATE & FAIR gamification formula
-                          const pointsFromActions = filteredLogsForScore.length * 30;
-                          const pointsFromMinutes = displayMin * 5;
-                          const pointsCyberBonus = (!hasCyberThreat && (filteredLogsForScore.length > 0 || displayMin > 0)) ? 50 : 0;
-                          const score = pointsFromActions + pointsFromMinutes + pointsCyberBonus;
+                          ).length;
 
                           return { 
                             ...acc, 
-                            stats: { 
-                              minutes: displayMin, 
-                              actions: filteredLogsForScore.length, 
-                              score,
-                              hasCyberThreat,
-                              pointsFromActions, 
-                              pointsFromMinutes, 
-                              pointsCyberBonus
-                            } 
+                            stats: { minutes: displayMin, actions: filteredLogsForScore.length, cyberCount } 
                           };
                         })
-                        .sort((a, b) => b.stats.score - a.stats.score)
-                        .map((acc, idx) => {
-                          const medal = idx === 0 ? "👑" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : "👤";
-                          const isBest = idx === 0;
+                        .sort((a, b) => (a.name || "").localeCompare(b.name || "", "fr"))
+                        .map((acc) => {
                           const isSelected = selectedLeaderboardUser === acc.uid;
 
                           return (
@@ -4005,36 +4060,19 @@ export function SettingsModule({
                               className={`cursor-pointer transition-all border-l-4 ${
                                 isSelected 
                                   ? "bg-indigo-50 border-l-indigo-600 font-semibold" 
-                                  : isBest 
-                                    ? "bg-amber-50/30 hover:bg-amber-50/50 border-l-amber-500 font-medium" 
-                                    : "hover:bg-slate-50/80 border-l-transparent"
+                                  : "hover:bg-slate-50/80 border-l-transparent"
                               }`}
                             >
-                              <td className="py-3 font-mono font-black text-center">{medal} {idx + 1}</td>
-                              <td className="text-slate-900 font-bold max-w-xs truncate">{acc.name || "Collaborateur"}</td>
+                              <td className="py-3 text-slate-900 font-bold max-w-xs truncate">{acc.name || "Collaborateur"}</td>
                               <td className="font-mono text-[10px] text-slate-500">{acc.email || "—"}</td>
                               <td>
                                 <span className="px-2 py-0.5 bg-slate-100 rounded text-[9px] font-bold uppercase text-slate-600 font-sans">
                                   {acc.site || "SMI"}
                                 </span>
                               </td>
-                              <td className="font-mono font-black text-slate-700">{acc.stats.minutes} min</td>
+                              <td className="font-mono font-black text-slate-700">{acc.stats.minutes === null ? "—" : `${acc.stats.minutes} min`}</td>
                               <td className="font-mono font-bold text-indigo-650">{acc.stats.actions} actions</td>
-                              <td>
-                                <div className="flex items-center gap-1.5 font-sans">
-                                  <span className="font-mono font-black text-emerald-600">{acc.stats.score} pts</span>
-                                  {isBest && (
-                                    <span className="px-1.5 py-0.5 bg-amber-500 text-white rounded text-[8px] font-black uppercase tracking-wider animate-pulse font-sans">
-                                      MEILLEUR HSE 🏅
-                                    </span>
-                                  )}
-                                  {isSelected && (
-                                    <span className="px-1.5 py-0.5 bg-indigo-600 text-white rounded text-[8px] font-black uppercase tracking-wider font-sans">
-                                      ÉVALUÉ 🔎
-                                    </span>
-                                  )}
-                                </div>
-                              </td>
+                              <td className="font-mono font-bold text-slate-700">{acc.stats.cyberCount}</td>
                             </tr>
                           );
                         })}
@@ -4063,24 +4101,14 @@ export function SettingsModule({
                   const filteredLogsForDetails = userLogs.filter(log => {
                     if (leaderboardMonthFilter === "TOUS") return true;
                     const date = log.timestamp?.toDate ? log.timestamp.toDate() : new Date(log.timestamp);
-                    const isJune = date.getFullYear() === 2026 && date.getMonth() === 5;
-                    const isMay = date.getFullYear() === 2026 && date.getMonth() === 4;
-                    if (leaderboardMonthFilter === "CE_MOIS") return isJune;
-                    if (leaderboardMonthFilter === "MOIS_DERNIER") return isMay;
-                    return true;
+                            return inLeaderboardPeriod(leaderboardMonthFilter, date);
                   });
 
-                  const displayMin = leaderboardMonthFilter === "MOIS_DERNIER" ? 0 : totalMin;
-                  const hasCyberThreat = securityThreats.some(t => 
+                  const displayMin: number | null = leaderboardMonthFilter === "TOUS" ? totalMin : null;
+                  const cyberCount = securityThreats.filter(t => 
                     t.userId === selectedUserAcc.uid || 
                     t.userEmail?.toLowerCase().trim() === selectedUserAcc.email?.toLowerCase().trim()
-                  );
-
-                  // Breakdowns
-                  const ptsActions = filteredLogsForDetails.length * 30;
-                  const ptsMinutes = displayMin * 5;
-                  const ptsCyber = (!hasCyberThreat && (filteredLogsForDetails.length > 0 || displayMin > 0)) ? 50 : 0;
-                  const calculatedScoreForPeriod = ptsActions + ptsMinutes + ptsCyber;
+                  ).length;
 
                   return (
                     <motion.div 
@@ -4117,33 +4145,20 @@ export function SettingsModule({
                       {/* Detail blocks */}
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                         <div className="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-xs space-y-1">
-                          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Points Gagnés ({leaderboardMonthFilter === "TOUS" ? "Global" : leaderboardMonthFilter === "CE_MOIS" ? "Juin 2026" : "Mai 2026"})</p>
-                          <p className="text-emerald-600 text-lg font-black font-mono leading-none">{calculatedScoreForPeriod} PTS</p>
+                          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Période</p>
+                          <p className="text-slate-800 text-sm font-black leading-none">{leaderboardMonthFilter === "TOUS" ? "Global" : leaderboardMonthFilter === "CE_MOIS" ? monthLabel(0) : monthLabel(-1)}</p>
                         </div>
                         <div className="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-xs space-y-1">
-                          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Assiduité en ligne</p>
-                          <p className="text-slate-800 text-sm font-black font-mono leading-none">{displayMin} MIN</p>
-                          <p className="text-[8px] text-slate-400 uppercase">({ptsMinutes} pts accumulés)</p>
+                          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Minutes cumulées</p>
+                          <p className="text-slate-800 text-sm font-black font-mono leading-none">{displayMin === null ? "—" : `${displayMin} MIN`}</p>
                         </div>
                         <div className="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-xs space-y-1">
-                          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Actions Recensées</p>
+                          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Actions tracées</p>
                           <p className="text-slate-800 text-sm font-black font-mono leading-none">{filteredLogsForDetails.length} ACTIONS</p>
-                          <p className="text-[8px] text-slate-400 uppercase">({ptsActions} pts accumulés)</p>
                         </div>
                         <div className="bg-white p-3.5 rounded-2xl border border-slate-100 shadow-xs space-y-1">
-                          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Statut Cybersécurité</p>
-                          {hasCyberThreat ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-rose-50 border border-rose-100 rounded-lg text-[8px] font-black text-rose-600 uppercase">
-                              ⚠️ ALERTE ACTIVE
-                            </span>
-                          ) : (
-                            <div>
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 border border-emerald-100 rounded-lg text-[8px] font-black text-emerald-600 uppercase">
-                                ✓ SÉCURISÉ
-                              </span>
-                              <p className="text-[8px] text-emerald-500 font-bold uppercase mt-0.5">Bonus +50 pts actif</p>
-                            </div>
-                          )}
+                          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Alertes cyber</p>
+                          <p className="text-slate-800 text-sm font-black font-mono leading-none">{cyberCount}</p>
                         </div>
                       </div>
 
@@ -4278,7 +4293,7 @@ export function SettingsModule({
                               </span>
                             </div>
                             <p className="font-black text-slate-800 uppercase text-[10px] tracking-wide mb-1 flex items-center gap-1.5 font-sans">
-                              {isThreatTyped ? "🚨 COMPORTEMENT BLOQUÉ" : log.action}
+                              {isThreatTyped ? "🚨 SAISIE SUSPECTE DÉTECTÉE" : log.action}
                               {log.suspiciousAlert === "HIGH" && <span className="text-red-650 lowercase text-[8px] animate-pulse">!cyber_shield!</span>}
                             </p>
                             <p className="text-slate-500 font-medium mb-1 break-all text-[11px] font-sans">
@@ -4286,7 +4301,7 @@ export function SettingsModule({
                             </p>
                             <div className="flex items-center gap-1 bg-slate-100 p-1.5 rounded-lg text-[9px] font-mono text-slate-500 truncate">
                               <Monitor className="w-3 h-3 text-slate-400 shrink-0" />
-                              <span>{log.screenResolution || "Auto. Resolution"} | {log.platform || "WebOS"}</span>
+                              <span>{log.screenResolution || "non renseigné"} | {log.platform || "non renseigné"}</span>
                             </div>
                           </div>
                         );
@@ -4295,71 +4310,42 @@ export function SettingsModule({
                 </div>
               </div>
 
-              {/* 4. REAL-TIME INPUT TEXT DRAFT SCANNER */}
-              <div className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
-                <div className="border-b border-dashed pb-2">
-                  <h4 className="text-xs font-black uppercase text-slate-800 tracking-wider flex items-center gap-2">
-                    <Zap className="w-4 h-4 text-cyan-500 animate-pulse" />
-                    CONSOLES DES TEXTES EN COURS DE SAISIE
-                  </h4>
-                  <p className="text-[9px] font-bold text-slate-400 uppercase font-sans">
-                    Détection instantanée des ébauches et des textes en cours de frappe
-                  </p>
-                </div>
-
-                <div className="text-xs space-y-3 font-mono">
-                  <div className="bg-slate-950 text-slate-100 p-4 rounded-2xl border border-slate-800 relative overflow-hidden">
-                    <div className="flex items-center justify-between mb-2 pb-2 border-b border-slate-850">
-                      <span className="text-[9px] tracking-wider text-cyan-400 font-bold uppercase">KEYLOGGER PROTOTYPE LIVE</span>
-                      <span className="flex h-1.5 w-1.5">
-                        <span className="animate-ping absolute inline-flex h-1.5 w-1.5 rounded-full bg-cyan-400 opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-cyan-500"></span>
-                      </span>
-                    </div>
-
-                    {/* Check if we have recent draft typing stored locally */}
-                    {(() => {
-                      try {
-                        const item = localStorage.getItem("excellence_typing_draft");
-                        if (!item) {
-                          return (
-                            <p className="text-slate-500 font-mono text-[10px] italic text-center py-4">
-                              En attente d'une frappe de texte d'un collaborateur...
-                            </p>
-                          );
-                        }
-                        const p = JSON.parse(item);
-                        return (
-                          <div className="space-y-2 font-mono text-[10px]">
-                            <p className="text-slate-350">Collaborateur : <strong className="text-slate-200">{p.userName}</strong> ({p.userEmail})</p>
-                            <p className="text-slate-350">Champ Cible : <span className="bg-slate-900 border border-slate-800 px-1 py-0.5 rounded text-cyan-300 font-black">{p.field}</span></p>
-                            <div className="bg-slate-900/60 p-2.5 rounded-lg border border-slate-850 space-y-1 max-h-24 overflow-y-auto">
-                              <p className="text-slate-400 text-[8px] uppercase tracking-wide">Texte Tapé :</p>
-                              <p className="text-emerald-400 font-sans tracking-wide break-all whitespace-pre-wrap">{p.text}</p>
-                            </div>
-                            <p className="text-[8px] text-slate-500 text-right mt-1">Saisie il y a quelques secondes • {p.length} car.</p>
-                          </div>
-                        );
-                      } catch (e) {
-                        return <p className="text-slate-500 font-mono text-[10px] italic">Aucune saisie récente disponible</p>;
-                      }
-                    })()}
-                  </div>
-                </div>
-
-                <div className="p-3.5 bg-amber-50 rounded-2xl border border-amber-100 flex gap-2 text-xs text-amber-900 font-sans">
-                  <Info className="w-4 h-4 shrink-0 text-amber-700 mt-0.5" />
-                  <p className="leading-relaxed text-[11px]">
-                    Ce traceur détecte instantanément l'activité de saisie pour prévenir de manière proactive les injections malveillantes SQL/XSS, et pour évaluer de façon cognitive l'implication des utilisateurs.
-                  </p>
-                </div>
-              </div>
-
             </div>
 
           </div>
 
           <div className="h-6" />
+        </div>
+      )}
+
+      {confirmAction && (
+        <div className="fixed inset-0 z-[300] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" data-testid="confirm-modal">
+          <div className="bg-white rounded-[2rem] p-6 max-w-md w-full space-y-4 border border-slate-100 shadow-2xl">
+            <h3 className="text-sm font-black uppercase text-slate-900 tracking-wider">{confirmAction.title}</h3>
+            <p className="text-xs font-medium text-slate-600 leading-relaxed">{confirmAction.message}</p>
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                data-testid="confirm-cancel"
+                onClick={() => setConfirmAction(null)}
+                className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl text-xs font-bold cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                data-testid="confirm-ok"
+                onClick={async () => {
+                  const act = confirmAction;
+                  setConfirmAction(null);
+                  await act.onConfirm();
+                }}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer"
+              >
+                {confirmAction.confirmLabel}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

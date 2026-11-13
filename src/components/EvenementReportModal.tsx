@@ -1,30 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
-import { 
-  AlertTriangle, 
-  MapPin, 
-  User, 
-  Mic, 
-  Users, 
-  Clock, 
-  ShieldAlert, 
-  FileText, 
-  Settings, 
-  Calendar, 
-  Volume2, 
-  Play, 
-  Pause, 
-  ClipboardCheck, 
-  Download,
-  Info,
-  Archive,
-  History,
-  Phone,
-  Briefcase,
-  Layers,
-  HeartPulse
+import {
+  AlertTriangle, MapPin, User, Mic, Users, ShieldAlert, Settings, Volume2, Play, Pause,
+  ClipboardCheck, Download, Info, History, Phone, Layers, HeartPulse
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { Evenement, Witness, EvenementLog } from "../types";
+import { Evenement } from "../types";
 import { PDFDownloadLink } from "./PDFDownloadLink";
 import { db } from "../lib/db";
 

@@ -3,209 +3,27 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef, cloneElement, useCallback, lazy, Suspense } from "react";
+import React, { useState, useEffect, useRef, cloneElement, lazy, Suspense } from "react";
 import {
-  Shield,
-  Home,
-  BookOpen,
-  AlertTriangle,
-  Slash,
-  BarChart2,
-  BarChart3,
-  CheckCircle,
-  RefreshCcw,
-  User,
-  MapPin,
-  Clock,
-  ChevronRight,
-  ChevronLeft,
-  ChevronDown,
-  PlusCircle,
-  Edit2,
-  UserPlus,
-  FolderTree,
-  Move,
-  TrendingDown,
-  TrendingUp,
-  Triangle,
-  Users,
-  Settings,
-  Plus,
-  Sparkles,
-  FileText,
-  Filter,
-  Search,
-  Trash2,
-  ChartArea,
-  FileDown,
-  ClipboardCheck,
-  Activity,
-  Newspaper,
-  ShieldCheck,
-  BrainCircuit,
-  Award,
-  Camera,
-  Timer,
-  History,
-  Edit,
-  Lock,
-  Globe,
-  Calendar,
-  Zap,
-  Wind,
-  Flame,
-  Lightbulb,
-  ArrowLeft,
-  ArrowRight,
-  ShieldAlert,
-  Book,
-  HelpCircle,
-  Scale,
-  ExternalLink,
-  AlertOctagon,
-  Mic,
-  MessageSquare,
-  Square,
-  Play,
-  Pause,
-  Circle,
-  RotateCcw,
-  Cpu,
-  XCircle,
-  Bell,
-  TriangleAlert,
-  Moon,
-  Sun,
-  Trophy,
-  Sliders,
-  PanelLeftOpen,
-  PanelLeftClose,
-  LogOut,
-  Send,
-  Eye,
-  Megaphone,
-  Info,
-  Mail,
-  Monitor,
-  Smartphone,
-  Wifi,
-  WifiOff,
-  RefreshCw,
-  FolderOpen,
-  Paperclip,
-  ChevronUp,
-  Upload,
-  X,
-  Target,
-  Truck,
-  Workflow,
-  FileCheck,
+  Home, BookOpen, AlertTriangle, BarChart2, CheckCircle, RefreshCcw, Clock, Users,
+  Settings, Plus, FileText, Search, Activity, ShieldCheck, Award, Zap, ArrowRight,
+  ShieldAlert, MessageSquare, Bell, TriangleAlert, Moon, Sun, Trophy, Sliders,
+  PanelLeftOpen, PanelLeftClose, LogOut, Send, Megaphone, Mail, Monitor, Smartphone,
+  Wifi, WifiOff, FolderOpen, Target, Truck, Workflow, FileCheck
 } from "lucide-react";
 
 import { motion, AnimatePresence } from "motion/react";
-import {
-  BarChart,
-  Bar,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Cell,
-  ReferenceLine,
-} from "recharts";
 
-import { PDFDownloadLink } from "./components/PDFDownloadLink";
-import { ISO_DETAILS } from "./constants/isoData";
-import { ISO_CLAUSES_MAP, getIsoScoreStatus, getIsoScoreColor, getIsoScoreLabel } from "./constants/isoMapping";
-import { db, SecurityThreat, BannedUser } from "./lib/db";
-import { sanitizeInput, detectThreat, validateImageFile, buildThreatReport } from "./lib/security";
-import { auth, db as firestore, storage } from "./lib/firebase";
-import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
+import { db } from "./lib/db";
+import { sanitizeInput, detectThreat } from "./lib/security";
+import { auth, db as firestore } from "./lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
 import { doc, onSnapshot, collection } from "firebase/firestore";
 import { LoginPage } from "./components/LoginPage";
-import excellenceLogo from "./assets/images/excellence_logo.webp";
-import {
-  generateSensibilisationPDF,
-  generateEvenementPDF,
-  generateSafetyHighlightsPDF,
-  generateAuditPDF,
-  generateAnomalyPDF,
-  generateDailyAnomalyPDF,
-  generateMonthlyHSEReport,
-  generateLegalAuditPDF,
-  generateIsoAuditPdf,
-} from "./lib/pdf";
-import {
-  Site,
-  AuditSection,
-  Sensibilisation,
-  Evenement,
-  Avertissement,
-  StatsHeures,
-  Travailleur,
-  Audit,
-  PlanAction,
-  UserProfile,
-  Anomaly,
-  EmergencyAlert,
-  Take5,
-  VehicleCheck,
-  EnvMonitoring,
-  LockedMonth,
-  LegalReference,
-  LawCategory,
-  SafetyFlash,
-  SafetyToolTemplate,
-  EnrichedSafetyTheme,
-  SafetyQuizQuestion,
-  Witness,
-  RisqueRegistre,
-  ObjectifCible,
-  NiveauProbabilite,
-  NiveauGravite,
-  VLEP,
-  SiteConfig,
-  ChecklistItemConfig,
-  AuditPointage,
-  PointageExplanation,
-  PlannedDay,
-  DialogueEditLog,
-  HierarchyCategory,
-  MessageOfficiel,
-  MessageReponse,
-  IsoNorme,
-  IsoScoreStatus,
-  IsoClauseScore,
-  IsoScoreResult,
-  HseWeeklyReport,
-  IsoObligation,
-  ObligationFrequence,
-  ObligationStatut,
-  ObligationEcheance,
-  DocumentIso,
-  DocCategorie,
-  DocStatut,
-  RevueDirection,
-  DecisionRevueDirection,
-  DemandeSuppression,
-} from "./types";
-import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calculerDateRevision } from "./constants/documentsObligatoires";
-import { generateHseWeeklyReport } from "./lib/hseAnalytics";
-import { LAWS_DATA } from "./constants/laws";
-import { VLEP_DATA } from "./constants/vlep";
-import {
-  SAFETY_FLASHES,
-  SAFETY_TOOLS,
-  ENRICHED_THEMES,
-} from "./constants/safetyCulture";
+import { Site, UserProfile, MessageOfficiel, MessageReponse, DemandeSuppression } from "./types";
 
 import { FieldRecordsHub } from "./components/FieldRecordsHub";
 import { PilotageDashboard } from "./components/PilotageDashboard";
-import { EvenementReportModal } from "./components/EvenementReportModal";
 import { MonthlyReportsModule } from "./components/MonthlyReportsModule";
 import { OnboardingPage } from "./components/OnboardingPage";
 import { PendingApprovalPage } from "./components/PendingApprovalPage";
@@ -215,118 +33,27 @@ import bannerExcellence from "./assets/images/Banner excellence.jpg";
 
 // Modularized Components
 import { CAPAModule } from "./components/CAPAModule";
-import { AuditModule, AuditDetailModal, AuditForm } from "./components/AuditComponents";
-import { SettingsModule, compressImage } from "./components/SettingsModule";
-import { SensibilisationModule, SensibilisationForm } from "./components/SensibilisationComponents";
+import { AuditModule } from "./components/AuditComponents";
+import { SettingsModule } from "./components/SettingsModule";
+import { SensibilisationModule } from "./components/SensibilisationComponents";
 import { LawModule } from "./components/LawModule";
-import { SafetyFlashCard, ThemeDeepDive, SafetyQuiz, SafetyCultureModule, HistoryView, BirdPyramidWidget } from "./components/SafetyCultureComponents";
-import { EvenementModule, EvenementForm } from "./components/EvenementComponents";
-import { AnomalyModule, AnomalyForm } from "./components/AnomalyComponents";
-import { AvertissementModule, AvertissementForm } from "./components/AvertissementComponents";
+import { SafetyCultureModule } from "./components/SafetyCultureComponents";
+import { EvenementModule } from "./components/EvenementComponents";
+import { AnomalyModule } from "./components/AnomalyComponents";
+import { AvertissementModule } from "./components/AvertissementComponents";
 import { ScoreSecuriteModule } from "./components/ScoreSecuriteModule";
 import { WorkforceModule } from "./components/WorkforceModule";
-import { DashboardView, StatCard, EmergencyBanner } from "./components/DashboardComponents";
-import { VGPModule, VGPForm, CircularGauge } from "./components/VGPComponents";
+import { VGPModule } from "./components/VGPComponents";
 const CertificationIsoModule = lazy(() => import("./components/IsoCertificationComponents").then(m => ({ default: m.CertificationIsoModule })));
 const DocumentsModule = lazy(() => import("./components/DocumentsModule").then(m => ({ default: m.DocumentsModule })));
 const DirectionDashboard = lazy(() => import("./components/DirectionDashboard").then(m => ({ default: m.DirectionDashboard })));
 import { RegistreRisquesModule, ObjectifsCiblesModule, ChangementsSmeModule, FournisseursModule } from "./components/RisquesObjectifsComponents";
 import { CartographieProcessusModule } from "./components/CartographieProcessusComponents";
 import { PermisTravailModule } from "./components/PermisTravailComponents";
+import { EmergencyAlertBanner } from "./components/EmergencyAlertBanner";
 
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
-const THEMES = [
-  "Gestion des parois et purge (Puits/Galeries)",
-  "Risques Gaz : CO, NO2 et méthane au fond",
-  "Ventilation : Circuit d'air et barrages",
-  "Manipulation des explosifs et tirs de mine",
-  "Consignation et Lock-Out électrique",
-  "Circulation des engins en rampe et galeries",
-  "Soutènement : Boulonnage, Grillage et Gunitage",
-  "Incendie au fond : Utilisation des auto-sauveteurs",
-  "Travail en hauteur sur échelles et plateformes",
-  "Manutention manuelle et ergonomie en milieu exigu",
-  "Risques liés aux convoyeurs et points rentrants",
-  "Signalisation et communication au fond (Radio/Codes)",
-  "Lutte contre la poussière : Abattage et Arrosage",
-  "Premiers secours en milieu souterrain",
-  "Gestion des huiles usagées et des déversements",
-  "Vérification des engins avant poste (Prise en main)",
-  "Consignes en cas de perte de visibilité (Fumée/Poussière)",
-  "Sécurité du personnel en zone de tir",
-  "Gestion des déchets et propreté des galeries",
-];
-
-function Pagination({
-  items,
-  itemsPerPage,
-  renderItem,
-  noItemsMessage,
-}: {
-  items: any[];
-  itemsPerPage: number;
-  renderItem: (item: any, idx: number) => React.ReactNode;
-  noItemsMessage?: string;
-}) {
-  const [currentPage, setCurrentPage] = useState(1);
-  const totalPages = Math.ceil(items.length / itemsPerPage);
-
-  if (items.length === 0)
-    return (
-      <div className="text-center py-20 text-[10px] font-black text-gray-300 uppercase tracking-widest">
-        {noItemsMessage || "Aucun enregistrement"}
-      </div>
-    );
-
-  const currentItems = items.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage,
-  );
-
-  return (
-    <div className="space-y-4">
-      <div className="space-y-4">
-        {currentItems.map((item, idx) =>
-          renderItem(item, (currentPage - 1) * itemsPerPage + idx),
-        )}
-      </div>
-      {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-2 pt-4">
-          <button
-            disabled={currentPage === 1}
-            onClick={() => setCurrentPage((p) => p - 1)}
-            className="w-10 h-10 rounded-xl bg-white border border-slate-100 flex items-center justify-center text-slate-400 disabled:opacity-30"
-          >
-            ←
-          </button>
-          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-            Page {currentPage} / {totalPages}
-          </span>
-          <button
-            disabled={currentPage === totalPages}
-            onClick={() => setCurrentPage((p) => p + 1)}
-            className="w-10 h-10 rounded-xl bg-white border border-slate-100 flex items-center justify-center text-slate-400 disabled:opacity-30"
-          >
-            →
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-const ZONES = [
-  "Galerie Nord",
-  "Galerie Sud",
-  "Niveau 300",
-  "Niveau 450",
-  "Chantier d'Avancement",
-  "Atelier Fond",
-  "Zone Dynamitage",
-  "Puits Principal",
-];
-
 export default function App() {
   const [activeTab, setActiveTab] = useState("home");
   const [workforceSearch, setWorkforceSearch] = useState("");
@@ -351,7 +78,6 @@ export default function App() {
   const [auditsParent, setAuditsParent] = useState(db.getAudits());
   const [demandesSuppression, setDemandesSuppression] = useState<DemandeSuppression[]>(() => db.getDemandesSuppression());
   const [showNotifications, setShowNotifications] = useState(false);
-  const [pendingAccounts, setPendingAccounts] = useState<any[]>([]);
   const [pendingRequests, setPendingRequests] = useState<any[]>([]);
   const [messagesOfficiels, setMessagesOfficiels] = useState<MessageOfficiel[]>([]);
   const [messagesReponses, setMessagesReponses] = useState<MessageReponse[]>([]);
@@ -577,28 +303,14 @@ export default function App() {
           deviceInfo: navigator.userAgent
         }).then(() => {
           window.dispatchEvent(new CustomEvent("security-alert", { 
-            detail: `🛡️ CYBER-VIGILE : Tentative d'injection bloquée ou suspectée dans "${fieldId}"` 
+            detail: `🛡️ CYBER-VIGILE : Saisie suspecte détectée dans "${fieldId}"` 
           }));
         }).catch(err => console.error("Error logging security threat:", err));
       }
-      
-      // Stockage de la saisie en cours d'écriture
-      try {
-        const traceKey = "excellence_typing_draft";
-        const valTruncated = val.length > 120 ? val.substring(0, 120) + "..." : val;
-        localStorage.setItem(traceKey, JSON.stringify({
-          userId: user.id,
-          userName: user.name,
-          userEmail: (user as any).email || "unknown",
-          field: fieldId,
-          text: valTruncated,
-          length: val.length,
-          timestamp: new Date().toISOString()
-        }));
-        window.dispatchEvent(new CustomEvent("typing-updated"));
-      } catch (err) {}
     };
     
+    // Purge de l'ancien brouillon de frappe (plus enregistré)
+    try { localStorage.removeItem("excellence_typing_draft"); } catch (e) {}
     document.addEventListener("input", handleInput);
     return () => document.removeEventListener("input", handleInput);
   }, [user?.id]);
@@ -771,7 +483,6 @@ export default function App() {
       if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') {
         const localAccounts = db.getAccountsLocal();
         const pending = localAccounts.filter((acc: any) => acc.active === false);
-        setPendingAccounts(pending);
 
         // Push notification of the pending registration to admin
         pending.forEach((acc: any) => {
@@ -836,7 +547,7 @@ export default function App() {
   };
 
   const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
-  const isSuperAdmin = !!(user && ((user as any).actualRole === "SUPER_ADMIN" || (user.role as string) === "SUPER_ADMIN" || (user as any).email === "yahyaouzrirou@gmail.com" || user.name === "Ouzrirou Yahya"));
+  const isSuperAdmin = !!(user && ((user as any).actualRole === "SUPER_ADMIN" || (user.role as string) === "SUPER_ADMIN" || (user as any).email === "yahyaouzrirou@gmail.com"));
   const isDirectionAllowed = isSuperAdmin || !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "ADMIN_HSE"));
   const isHseAgent = !!(user && (user.role === "ADMIN_HSE" || user.role === "CHEF_SITE" || user.role === "INSPECTEUR" || isUserAdmin || isSuperAdmin));
 
@@ -1195,7 +906,6 @@ export default function App() {
               label="Direction"
               onClick={() => handleNavClick("direction")}
               iconColor="text-[#D4AF37]"
-              teslaMode={teslaMode}
               sidebarOpen={sidebarOpen}
             />
           )}
@@ -1205,7 +915,6 @@ export default function App() {
             label="Espace HSE"
             onClick={() => handleNavClick("home")}
             iconColor="text-blue-500"
-            teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
           <SidebarNavItem
@@ -1214,7 +923,6 @@ export default function App() {
             label="Visites de terrain"
             onClick={() => handleNavClick("audit")}
             iconColor="text-blue-500"
-            teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
           <SidebarNavItem
@@ -1223,7 +931,6 @@ export default function App() {
             label="Présentations"
             onClick={() => handleNavClick("monthly-reports")}
             iconColor="text-blue-500"
-            teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
 
@@ -1248,7 +955,6 @@ export default function App() {
             label="Registre Terrain"
             onClick={() => handleNavClick("field-hub")}
             iconColor="text-red-600"
-            teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
           <SidebarNavItem
@@ -1257,7 +963,6 @@ export default function App() {
             label="Dialogues de sécurité"
             onClick={() => handleNavClick("meeting")}
             iconColor="text-emerald-600"
-            teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
 
@@ -1277,7 +982,6 @@ export default function App() {
             label="Culture & Formations"
             onClick={() => handleNavClick("safety-culture")}
             iconColor="text-emerald-600"
-            teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
           <SidebarNavItem
@@ -1286,7 +990,6 @@ export default function App() {
             label="Score Sécurité"
             onClick={() => handleNavClick("score-securite")}
             iconColor="text-amber-600"
-            teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
           <SidebarNavItem
@@ -1295,7 +998,6 @@ export default function App() {
             label="Gestion Effectifs"
             onClick={() => handleNavClick("workforce")}
             iconColor="text-blue-600"
-            teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
 
@@ -1315,7 +1017,6 @@ export default function App() {
             label="Référentiel Légal"
             onClick={() => handleNavClick("laws")}
             iconColor="text-amber-500"
-            teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
           <SidebarNavItem
@@ -1324,7 +1025,6 @@ export default function App() {
             label="Certification ISO"
             onClick={() => handleNavClick("iso")}
             iconColor="text-[#D4AF37]"
-            teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
           {isHseAgent && (
@@ -1334,7 +1034,6 @@ export default function App() {
               label="Cartographie Processus"
               onClick={() => handleNavClick("cartographie")}
               iconColor="text-indigo-500"
-              teslaMode={teslaMode}
               sidebarOpen={sidebarOpen}
             />
           )}
@@ -1344,7 +1043,6 @@ export default function App() {
             label="Gestion Documentaire"
             onClick={() => handleNavClick("documents")}
             iconColor="text-amber-500"
-            teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
           <SidebarNavItem
@@ -1353,7 +1051,6 @@ export default function App() {
             label="Registre des Risques"
             onClick={() => handleNavClick("risks")}
             iconColor="text-rose-500"
-            teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
           <SidebarNavItem
@@ -1362,7 +1059,6 @@ export default function App() {
             label="Objectifs & Cibles"
             onClick={() => handleNavClick("objectifs")}
             iconColor="text-sky-400"
-            teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
           <SidebarNavItem
@@ -1371,7 +1067,6 @@ export default function App() {
             label="Planification Changements"
             onClick={() => handleNavClick("changements")}
             iconColor="text-teal-400"
-            teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
           <SidebarNavItem
@@ -1380,7 +1075,6 @@ export default function App() {
             label="Fournisseurs & Prestataires"
             onClick={() => handleNavClick("fournisseurs")}
             iconColor="text-amber-400"
-            teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
           <SidebarNavItem
@@ -1389,7 +1083,6 @@ export default function App() {
             label="Permis de Travail (PTW)"
             onClick={() => handleNavClick("permis-travail")}
             iconColor="text-[#D4AF37]"
-            teslaMode={teslaMode}
             sidebarOpen={sidebarOpen}
           />
 
@@ -1400,7 +1093,6 @@ export default function App() {
               label="Paramètres"
               onClick={() => handleNavClick("settings")}
               iconColor="text-amber-500"
-              teslaMode={teslaMode}
               sidebarOpen={sidebarOpen}
             />
           )}
@@ -1643,6 +1335,8 @@ export default function App() {
             </div>
           </div>
         </header>
+
+        <EmergencyAlertBanner userId={user.id} site={user.site} />
 
         <section className="flex-1 p-8 overflow-y-auto relative custom-scrollbar">
           {/* Mobile Suggestion Banner */}
@@ -2635,7 +2329,6 @@ function SidebarNavItem({
   label,
   onClick,
   iconColor = "text-slate-400",
-  teslaMode = false,
   sidebarOpen = true,
 }: {
   active: boolean;
@@ -2643,7 +2336,6 @@ function SidebarNavItem({
   label: string;
   onClick: () => void;
   iconColor?: string;
-  teslaMode?: boolean;
   sidebarOpen?: boolean;
 }) {
   return (

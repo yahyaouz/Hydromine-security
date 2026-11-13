@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Trash2, AlertTriangle, ShieldAlert, CheckCircle2, X, Clock } from 'lucide-react';
+import { Trash2, AlertTriangle, ShieldAlert, CheckCircle2, X } from 'lucide-react';
 import { Site, UserProfile, isSuperAdminUser, DemandeSuppression } from '../types';
 import { db } from '../lib/db';
 
@@ -378,44 +378,6 @@ export const RefusDemandeModal: React.FC<RefusDemandeModalProps> = ({
             </button>
           </div>
         </form>
-      </div>
-    </div>
-  );
-};
-
-export const DemandeRefuseeBanner: React.FC<{
-  collection: string;
-  recordId: string;
-}> = ({ collection, recordId }) => {
-  const demandes = db.getDemandesSuppression();
-  const refused = demandes.find(d => d.collection === collection && d.recordId === recordId && d.statut === 'REFUSEE');
-  if (!refused || !refused.motifRefus) return null;
-
-  return (
-    <div className="mt-1.5 p-2 bg-amber-50 border border-amber-200/90 rounded-xl text-[10px] text-amber-900 flex items-start gap-1.5 font-sans">
-      <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
-      <div>
-        <span className="font-bold">Suppression refusée ({refused.decideParNom || 'Super Admin'}) : </span>
-        <span>{refused.motifRefus}</span>
-      </div>
-    </div>
-  );
-};
-
-export const DemandeEnAttenteBanner: React.FC<{
-  collection: string;
-  recordId: string;
-}> = ({ collection, recordId }) => {
-  const demandes = db.getDemandesSuppression();
-  const pending = demandes.find(d => d.collection === collection && d.recordId === recordId && d.statut === 'EN_ATTENTE');
-  if (!pending) return null;
-
-  return (
-    <div className="mt-1.5 p-2 bg-blue-50 border border-blue-200/80 rounded-xl text-[10px] text-blue-900 flex items-start gap-1.5 font-sans">
-      <Clock className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
-      <div>
-        <span className="font-bold">Demande de suppression en attente ({pending.demandeParNom}) : </span>
-        <span>{pending.motif}</span>
       </div>
     </div>
   );

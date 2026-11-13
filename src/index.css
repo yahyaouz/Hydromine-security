@@ -18,13 +18,6 @@
 }
 
 /* Sidebar Styling per reference photo */
-.sidebar-wrapper {
-  @apply fixed top-0 left-0 h-full w-64 border-r flex flex-col z-50;
-}
-
-.sidebar-category {
-  @apply text-[10px] font-black uppercase tracking-[0.12em] px-5 mt-3 mb-1.5 leading-none;
-}
 
 .sidebar-item {
   @apply flex items-center gap-3 px-5 py-2.5 text-[12px] font-bold text-slate-800 hover:text-slate-950 transition-all duration-200 cursor-pointer border-l-4 border-transparent;
@@ -39,103 +32,14 @@
 }
 
 /* Main Dashboard Elements */
-.dashboard-card {
-  @apply bg-white rounded-2xl border border-slate-100 shadow-sm p-6 hover:shadow-md transition-shadow;
-}
 
 .dashboard-header {
   @apply sticky top-0 px-8 py-4 z-40 flex items-center justify-between;
 }
 
-.status-pill {
-  @apply text-[9px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider;
-}
-
-.status-pill-ok {
-  @apply bg-emerald-50 text-emerald-600;
-}
-
 /* Animations from previous turns */
-@keyframes cinematic-glow {
-  0%, 100% { filter: brightness(1) drop-shadow(0 0 10px rgba(255, 255, 255, 0.3)); transform: scale(1); }
-  50% { filter: brightness(1.25) drop-shadow(0 0 25px rgba(255, 255, 255, 0.6)); transform: scale(1.03); }
-}
-
-@keyframes title-glow {
-  0%, 100% { text-shadow: 0 0 0 rgba(255, 255, 255, 0); }
-  50% { text-shadow: 0 0 12px rgba(255, 255, 255, 0.6); }
-}
-
-@keyframes scanline {
-  0% { transform: translateY(-100%); }
-  100% { transform: translateY(100%); }
-}
-
-@keyframes radar-sweep {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-
-@keyframes grid-pulse {
-  0%, 100% { opacity: 0.15; }
-  50% { opacity: 0.35; }
-}
-
-.logo-cinematic {
-  animation: cinematic-glow 5s infinite ease-in-out;
-}
-
-.title-shining-pulse {
-  animation: title-glow 4s infinite ease-in-out;
-}
 
 /* Hyper-Premium Beyond Tesla elements */
-.cyber-panel {
-  background: rgba(10, 10, 14, 0.75);
-  backdrop-filter: blur(20px);
-  border: 1px solid rgba(232, 33, 39, 0.15);
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.8), inset 0 0 16px rgba(232, 33, 39, 0.05);
-}
-
-.cyber-grid {
-  background-size: 32px 32px;
-  background-image: 
-    linear-gradient(to right, rgba(232, 33, 39, 0.03) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(232, 33, 39, 0.03) 1px, transparent 1px);
-}
-
-.cyber-grid-light {
-  background-size: 32px 32px;
-  background-image: 
-    linear-gradient(to right, rgba(14, 165, 233, 0.03) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(14, 165, 233, 0.03) 1px, transparent 1px);
-}
-
-.cyber-scan {
-  position: relative;
-  overflow: hidden;
-}
-
-.cyber-scan::after {
-  content: " ";
-  display: block;
-  position: absolute;
-  top: 0; left: 0; right: 0; bottom: 0;
-  background: linear-gradient(to bottom, transparent 50%, rgba(232, 33, 39, 0.08) 50%), linear-gradient(to right, transparent 50%, rgba(232, 33, 39, 0.03) 50%);
-  background-size: 100% 4px, 4px 100%;
-  pointer-events: none;
-}
-
-.cyber-scanner-bar {
-  height: 2px;
-  background: linear-gradient(to right, transparent, #e82127, transparent);
-  animation: scanline 4s linear infinite;
-}
-
-.radar-sweep-effect {
-  animation: radar-sweep 8s linear infinite;
-  transform-origin: center;
-}
 
 .scrollbar-hide::-webkit-scrollbar { display: none; }
 .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
@@ -155,37 +59,6 @@
 }
 
 /* Shimmer and Glow Animations for Login Page */
-@keyframes character-shimmer {
-  0% {
-    background-position: -150% 0;
-  }
-  100% {
-    background-position: 150% 0;
-  }
-}
-
-.text-shimmer {
-  background: linear-gradient(90deg, #64748b 0%, #64748b 30%, #ffffff 50%, #64748b 70%, #64748b 100%);
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: character-shimmer 3.5s infinite linear;
-}
-
-@keyframes button-glow {
-  0%, 100% {
-    box-shadow: 0 0 8px rgba(14, 165, 233, 0.25), 0 0 15px rgba(14, 165, 233, 0.15);
-    border-color: rgba(14, 165, 233, 0.35);
-  }
-  50% {
-    box-shadow: 0 0 22px rgba(14, 165, 233, 0.6), 0 0 40px rgba(14, 165, 233, 0.35);
-    border-color: rgba(14, 165, 233, 0.7);
-  }
-}
-
-.glow-button {
-  animation: button-glow 3s infinite ease-in-out;
-}
 
 /* Custom Glistening Sweep Effect for Score Securite Tabs */
 @keyframes character-glass-shine {
@@ -195,22 +68,6 @@
   40%, 100% {
     background-position: 150% 0;
   }
-}
-
-.text-luminous-shine {
-  background: linear-gradient(90deg, #475569 0%, #64748b 25%, #ffffff 50%, #334155 75%, #475569 100%);
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: character-glass-shine 4s infinite ease-in-out;
-}
-
-.text-luminous-shine-active {
-  background: linear-gradient(90deg, #fecdd3 0%, #fff1f2 25%, #ffffff 50%, #ffe4e6 75%, #fecdd3 100%);
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: character-glass-shine 3s infinite ease-in-out;
 }
 
 /* Premium Gold Shimmer Active Text in Score Securite */
@@ -235,29 +92,6 @@
   35%, 100% {
     transform: translateX(150%) skewX(-25deg);
   }
-}
-
-.shimmer-sweep-btn {
-  position: relative;
-  overflow: hidden;
-}
-
-.shimmer-sweep-btn::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 200%;
-  height: 100%;
-  background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.45) 50%,
-    rgba(255, 255, 255, 0) 100%
-  );
-  transform: translateX(-150%) skewX(-25deg);
-  animation: tab-glow-sweep 3s infinite ease-in-out;
-  pointer-events: none;
 }
 
 /* Golden Sweep Shimmer Effect */

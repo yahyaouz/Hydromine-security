@@ -32,10 +32,7 @@ export const LAWS_DATA: LegalReference[] = [
       'Réhabilitation et sécurisation finale des sites post-exploitation',
       'Dispositions et sanctions prévues par le texte (voir le texte officiel)'
     ],
-    decisionSummary: 'L\'exploitant minier est garant de la sécurité sur ses chantiers. Le respect des règles d\'ancrage, de purge et des dispositifs de sécurité homologués est requis conformément au texte officiel.',
-    // NE PAS UTILISER pour le scoring (valeur de démonstration)
-    isCompliant: true,
-    isLawOfMonth: true
+    decisionSummary: 'L\'exploitant minier est garant de la sécurité sur ses chantiers. Le respect des règles d\'ancrage, de purge et des dispositifs de sécurité homologués est requis conformément au texte officiel.'
   },
   // Source vérifiée : Règlement général sur l'exploitation des mines autres que les mines de combustibles : arrêté viziriel du 17 hija 1356 (18 février 1938), modifié en 1951 et 1953 (mem.gov.ma, rubrique textes réglementaires)
   {
@@ -50,15 +47,13 @@ export const LAWS_DATA: LegalReference[] = [
       'Purge obligatoire des parois, toits et fronts (تساقط الأحجار / Purge)',
       'Signalétique réfléchissante de fond et circulations encadrées avec priorité aux engins lourds'
     ],
-    decisionSummary: 'Le Règlement Général sur l\'exploitation des mines encadre l\'activité opérationnelle de fond. Aucun opérateur ne doit travailler sous un toit non boulonné, purgé et validé après tirs conformément aux prescriptions applicables.',
-    // NE PAS UTILISER pour le scoring (valeur de démonstration)
-    isCompliant: true
+    decisionSummary: 'Le Règlement Général sur l\'exploitation des mines encadre l\'activité opérationnelle de fond. Aucun opérateur ne doit travailler sous un toit non boulonné, purgé et validé après tirs conformément aux prescriptions applicables.'
   },
   {
     id: 'L3_Water',
     category: 'Environnement & Eau',
     title: 'Loi 36-15 sur l\'Eau au Maroc',
-    officialName: 'Dahir n° 1-16-113 du 10 août 2016 relatif à la préservation des ressources hydriques',
+    officialName: 'Dahir n° 1-16-113 du 6 kaada 1437 (10 août 2016) portant promulgation de la loi n° 36-15 relative à l\'eau',
     date: '2016-08-10',
     keyPoints: [
       'Autorisation d\'utilisation des ressources hydriques délivrée par l\'autorité compétente',
@@ -66,9 +61,7 @@ export const LAWS_DATA: LegalReference[] = [
       'Pompage et canalisation des venues d\'eau de galerie vers le point de collecte du donneur d\'ordre',
       'Prévention des pollutions de surface et souterraines (voir le texte officiel)'
     ],
-    decisionSummary: 'La préservation des ressources en eau et le pompage des venues d\'eau de galerie vers les points de collecte désignés par le donneur d\'ordre s\'effectuent selon les prescriptions applicables (voir le texte officiel).',
-    // NE PAS UTILISER pour le scoring (valeur de démonstration)
-    isCompliant: true
+    decisionSummary: 'La préservation des ressources en eau et le pompage des venues d\'eau de galerie vers les points de collecte désignés par le donneur d\'ordre s\'effectuent selon les prescriptions applicables (voir le texte officiel).'
   },
   {
     id: 'L4_EIE',
@@ -76,15 +69,14 @@ export const LAWS_DATA: LegalReference[] = [
     title: 'Loi 12-03 relative aux études d\'impact sur l\'environnement (EIE)',
     officialName: 'Dahir n° 1-03-60 du 12 mai 2003 portant promulgation de la loi n° 12-03',
     date: '2003-05-12',
+    noteStatut: 'Abrogée par la loi 49-17 à compter de la publication de ses textes d\'application (art. 32) — à vérifier auprès du texte officiel.',
     keyPoints: [
       'Étude d\'Impact Environnemental requise pour les projets miniers assujettis',
       'Mise en œuvre du Plan de Gestion Environnementale (PGE)',
       'Surveillance active des poussières et du bruit généré par le forage et marinage',
       'Procédures de consultation formelle et conformité environnementale (voir le texte officiel)'
     ],
-    decisionSummary: 'L\'EIE définit les engagements environnementaux des chantiers miniers. La maîtrise des poussières et la prévention des pollutions sont appliquées conformément aux prescriptions du texte.',
-    // NE PAS UTILISER pour le scoring (valeur de démonstration)
-    isCompliant: true
+    decisionSummary: 'L\'EIE définit les engagements environnementaux des chantiers miniers. La maîtrise des poussières et la prévention des pollutions sont appliquées conformément aux prescriptions du texte.'
   },
   // Source vérifiée : Loi 22-16 « portant réglementation des produits explosifs à usage civil » : Dahir n° 1-18-55 du 21 chaoual 1439 (5 juillet 2018), BO n° 6696 du 2 août 2018 (adala.justice.gov.ma)
   {
@@ -99,9 +91,7 @@ export const LAWS_DATA: LegalReference[] = [
       'Ségrégation physique absolue entre explosifs actifs et moyens d\'amorçage (détonateurs)',
       'Tenue du registre d\'entrées/sorties avec numéro de lot unitaire (voir le texte officiel)'
     ],
-    decisionSummary: 'Le non-respect de la loi sur les produits explosifs ou toute divergence de registre expose le site à un arrêt d\'activité. Les tirs de mine sont planifiés minutieusement avec évacuation intégrée du fond.',
-    // NE PAS UTILISER pour le scoring (valeur de démonstration)
-    isCompliant: true
+    decisionSummary: 'Le non-respect de la loi sur les produits explosifs ou toute divergence de registre expose le site à un arrêt d\'activité. Les tirs de mine sont planifiés minutieusement avec évacuation intégrée du fond.'
   },
   {
     id: 'L6',
@@ -115,9 +105,7 @@ export const LAWS_DATA: LegalReference[] = [
       'Aptitude physique et visites de médecine du travail pour travaux souterrains',
       'Priorité absolue de la protection collective de fond sur la protection individuelle'
     ],
-    decisionSummary: 'Le Code du Travail encadre la concertation au sein du CSH et la protection des travailleurs. Les mesures de prévention et les actions d\'amélioration sont suivies conformément au texte officiel.',
-    // NE PAS UTILISER pour le scoring (valeur de démonstration)
-    isCompliant: true
+    decisionSummary: 'Le Code du Travail encadre la concertation au sein du CSH et la protection des travailleurs. Les mesures de prévention et les actions d\'amélioration sont suivies conformément au texte officiel.'
   },
   {
     id: 'L7_Waste',
@@ -131,16 +119,13 @@ export const LAWS_DATA: LegalReference[] = [
       'Interdiction stricte de déversement direct de déblais miniers dans des lits de cours d\'eau ou ravines',
       'Provisionnement des mesures de réhabilitation prévues par la réglementation'
     ],
-    decisionSummary: 'La gestion des déblais selon les consignes du donneur d\'ordre évite les pollutions de ruissellement.',
-    // NE PAS UTILISER pour le scoring (valeur de démonstration)
-    isCompliant: true
+    decisionSummary: 'La gestion des déblais selon les consignes du donneur d\'ordre évite les pollutions de ruissellement.'
   },
   {
     id: 'L8',
     category: 'Santé et Sécurité',
     title: 'Prescriptions d\'hygiène et de sécurité des chantiers souterrains',
     officialName: 'Référence officielle à confirmer par le responsable juridique',
-    date: '2015-07-01',
     referenceAConfirmer: true,
     keyPoints: [
       'Équipements de douches, vestiaires et approvisionnement continu d\'eau potable',
@@ -148,16 +133,13 @@ export const LAWS_DATA: LegalReference[] = [
       'Signalétique normalisée multilingue (Français, Arabe et illustrations) sur les dangers de fond',
       'Dispositifs d\'arrêt d\'urgence et consignes d\'isolement électrique sur chaque machine'
     ],
-    decisionSummary: 'Visibilité et propreté de l\'air sont les piliers contre l\'incidence des maladies respiratoires professionnelles. Des dispositifs d\'abattage des poussières sont mis en œuvre lors des travaux souterrains (voir le texte officiel).',
-    // NE PAS UTILISER pour le scoring (valeur de démonstration)
-    isCompliant: true
+    decisionSummary: 'Visibilité et propreté de l\'air sont les piliers contre l\'incidence des maladies respiratoires professionnelles. Des dispositifs d\'abattage des poussières sont mis en œuvre lors des travaux souterrains (voir le texte officiel).'
   },
   {
     id: 'L9_VGP',
     category: 'Équipements',
     title: 'Vérifications Générales Périodiques (VGP)',
     officialName: 'Référence officielle à confirmer par le responsable juridique',
-    date: '2020-01-01',
     referenceAConfirmer: true,
     keyPoints: [
       'Contrôle d\'adéquation de levage, charge et freinage des engins de fond',
@@ -165,9 +147,7 @@ export const LAWS_DATA: LegalReference[] = [
       'Contrôles périodiques des installations et transformateurs électriques de fond',
       'Contrôles périodiques des treuils de puits et câbles d\'extraction (voir le texte officiel)'
     ],
-    decisionSummary: 'Le carnet de maintenance VGP est tenu à jour. La réalisation des contrôles périodiques selon les prescriptions applicables assure la conformité du matériel.',
-    // NE PAS UTILISER pour le scoring (valeur de démonstration)
-    isCompliant: true
+    decisionSummary: 'Le carnet de maintenance VGP est tenu à jour. La réalisation des contrôles périodiques selon les prescriptions applicables assure la conformité du matériel.'
   },
   // Source vérifiée : Statut du personnel des entreprises minières : Dahir n° 1-60-007 du 5 rejeb 1380 (24 décembre 1960), tel que modifié (mem.gov.ma)
   {
@@ -182,16 +162,13 @@ export const LAWS_DATA: LegalReference[] = [
       'Droit d\'alerte et consignation immédiate sur le registre officiel de sécurité en présence de danger',
       'Surveillance médicale et suivi de santé du personnel minier (voir le texte officiel)'
     ],
-    decisionSummary: 'Le Statut du personnel minier consacre le rôle des Délégués de Sécurité de fond. Leurs observations consignées dans le registre réglementaire sont tenues à la disposition des autorités compétentes.',
-    // NE PAS UTILISER pour le scoring (valeur de démonstration)
-    isCompliant: true
+    decisionSummary: 'Le Statut du personnel minier consacre le rôle des Délégués de Sécurité de fond. Leurs observations consignées dans le registre réglementaire sont tenues à la disposition des autorités compétentes.'
   },
   {
     id: 'L11_Secours',
     category: 'Santé et Sécurité',
     title: 'Organisation des secours et du sauvetage sous terre',
     officialName: 'Référence officielle à confirmer par le responsable juridique',
-    date: '2018-05-15',
     referenceAConfirmer: true,
     keyPoints: [
       'Organisation d\'un corps de sauveteurs formés aux interventions souterraines et appareils respiratoires',
@@ -199,9 +176,7 @@ export const LAWS_DATA: LegalReference[] = [
       'Exercices et simulations d\'urgence périodiques selon le plan d\'organisation des secours (voir le texte officiel)',
       'Lignes de communication et transmission reliant le fond aux secours de surface'
     ],
-    decisionSummary: 'Le plan d\'organisation des secours pour le fond est tenu à jour. Chaque intervenant doit connaître les procédures et les issues de secours fléchées vers les zones sécurisées.',
-    // NE PAS UTILISER pour le scoring (valeur de démonstration)
-    isCompliant: true
+    decisionSummary: 'Le plan d\'organisation des secours pour le fond est tenu à jour. Chaque intervenant doit connaître les procédures et les issues de secours fléchées vers les zones sécurisées.'
   },
   {
     id: 'L12_OIT',
@@ -216,26 +191,21 @@ export const LAWS_DATA: LegalReference[] = [
       'Fourniture des équipements de protection et formation pratique préalable des agents',
       'Surveillance de l\'exposition et déclaration des événements selon les procédures en vigueur'
     ],
-    decisionSummary: 'La Convention n° 176 de l\'OIT constitue un cadre international de référence pour la santé et la sécurité dans les mines souterraines (référence de bonnes pratiques).',
-    // NE PAS UTILISER pour le scoring (valeur de démonstration)
-    isCompliant: true
+    decisionSummary: 'La Convention n° 176 de l\'OIT constitue un cadre international de référence pour la santé et la sécurité dans les mines souterraines (référence de bonnes pratiques).'
   },
   {
     id: 'L13_Loi49',
     category: 'Environnement & Eau',
     title: 'Loi 49-17 relative à l\'Évaluation Environnementale',
-    officialName: 'Dahir n° 1-20-41 du 5 Rejeb 1441 (4 mars 2020) portant promulgation de la loi n° 49-17',
-    date: '2020-03-04',
-    referenceAConfirmer: true,
+    officialName: 'Dahir n° 1-20-78 du 18 hija 1441 (8 août 2020) portant promulgation de la loi n° 49-17 ; BO n° 7140 du 8 rabii II 1444 (3 novembre 2022)',
+    date: '2020-08-08',
     keyPoints: [
       'Évaluation environnementale stratégique pour les projets assujettis',
       'Suivi et maîtrise des impacts cumulés (poussières, bruit, vibrations)',
       'Dispositifs d\'information et de consultation prévus par le texte officiel',
       'Mesures de suivi et respect des engagements environnementaux (voir le texte officiel)'
     ],
-    decisionSummary: 'La loi 49-17 encadre l\'évaluation environnementale des projets. Les prescriptions de mitigation applicables aux travaux souterrains sont mises en œuvre conformément au texte officiel.',
-    // NE PAS UTILISER pour le scoring (valeur de démonstration)
-    isCompliant: true
+    decisionSummary: 'La loi 49-17 encadre l\'évaluation environnementale des projets. Les prescriptions de mitigation applicables aux travaux souterrains sont mises en œuvre conformément au texte officiel.'
   },
   {
     id: 'L14_Classed',
@@ -250,8 +220,6 @@ export const LAWS_DATA: LegalReference[] = [
       'Contrôle périodique des bacs de rétention et prévention des déversements',
       'Mesures de protection du voisinage et ségrégation des zones à risques (voir le texte officiel)'
     ],
-    decisionSummary: 'Le Dahir de 1914 régit la conformité administrative des installations classées. Les prescriptions de sécurité et d\'éloignement sont appliquées selon les textes en vigueur.',
-    // NE PAS UTILISER pour le scoring (valeur de démonstration)
-    isCompliant: true
+    decisionSummary: 'Le Dahir de 1914 régit la conformité administrative des installations classées. Les prescriptions de sécurité et d\'éloignement sont appliquées selon les textes en vigueur.'
   }
 ];

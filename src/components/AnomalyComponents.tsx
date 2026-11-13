@@ -1,53 +1,16 @@
 import { compressImage } from "./SettingsModule";
-import React, { useState, useEffect, useRef, cloneElement, useCallback } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
-  Shield, Home, BookOpen, AlertTriangle, Slash, BarChart2, BarChart3, CheckCircle, RefreshCcw, User,
-  MapPin, Clock, ChevronRight, ChevronLeft, ChevronDown, PlusCircle, Edit2, UserPlus, FolderTree,
-  Move, TrendingDown, TrendingUp, Triangle, Users, Settings, Plus, Sparkles, FileText, Filter,
-  Search, Trash2, ChartArea, FileDown, ClipboardCheck, Activity, Newspaper, ShieldCheck, BrainCircuit,
-  Award, Camera, Timer, History, Edit, Lock, Globe, Calendar, Zap, Wind, Flame, Lightbulb,
-  ArrowLeft, ArrowRight, ShieldAlert, Book, HelpCircle, Scale, ExternalLink, AlertOctagon, Mic,
-  MessageSquare, Square, Play, Pause, Circle, RotateCcw, Cpu, XCircle, Bell, TriangleAlert,
-  Moon, Sun, Trophy, Sliders, PanelLeftOpen, PanelLeftClose, LogOut, Send, Eye, Megaphone,
-  Info, Mail, Monitor, Smartphone, Wifi, WifiOff, RefreshCw, FolderOpen, Paperclip, ChevronUp,
-  Upload, X, Target, Check, Layers
+  AlertTriangle, CheckCircle, Plus, Filter, Search, FileDown, ClipboardCheck, Activity,
+  Camera, Edit, Calendar, X
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import {
-  Site, AuditSection, Sensibilisation, Evenement, Avertissement, StatsHeures, Travailleur, Audit,
-  PlanAction, UserProfile, Anomaly, EmergencyAlert, Take5, VehicleCheck, EnvMonitoring, LockedMonth,
-  LegalReference, LawCategory, SafetyFlash, SafetyToolTemplate, EnrichedSafetyTheme, SafetyQuizQuestion,
-  Witness, RisqueRegistre, ObjectifCible, NiveauProbabilite, NiveauGravite, VLEP, SiteConfig,
-  ChecklistItemConfig, AuditPointage, PointageExplanation, PlannedDay, DialogueEditLog, HierarchyCategory,
-  MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, HseWeeklyReport,
-  IsoObligation, ObligationFrequence, ObligationStatut, ObligationEcheance, DocumentIso, DocCategorie,
-  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog
-} from "../types";
-import { db, SecurityThreat, BannedUser } from "../lib/db";
-import { sanitizeInput, detectThreat, validateImageFile, buildThreatReport } from "../lib/security";
-import { auth, db as firestore, storage } from "../lib/firebase";
-import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
-import { doc, onSnapshot, collection } from "firebase/firestore";
+import { Site, Travailleur, Anomaly } from "../types";
+import { db } from "../lib/db";
+import { sanitizeInput, validateImageFile } from "../lib/security";
 import { PDFDownloadLink } from "./PDFDownloadLink";
-import { ISO_DETAILS } from "../constants/isoData";
-import { ISO_CLAUSES_MAP, getIsoScoreStatus, getIsoScoreColor, getIsoScoreLabel } from "../constants/isoMapping";
-import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calculerDateRevision } from "../constants/documentsObligatoires";
-import { LAWS_DATA } from "../constants/laws";
-import { VLEP_DATA } from "../constants/vlep";
-import { SAFETY_FLASHES, SAFETY_TOOLS, ENRICHED_THEMES } from "../constants/safetyCulture";
-import {
-  generateSensibilisationPDF,
-  generateEvenementPDF,
-  generateSafetyHighlightsPDF,
-  generateAuditPDF,
-  generateAnomalyPDF,
-  generateDailyAnomalyPDF,
-  generateMonthlyHSEReport,
-  generateLegalAuditPDF,
-  generateIsoAuditPdf,
-} from "../lib/pdf";
+import { generateAnomalyPDF, generateDailyAnomalyPDF } from "../lib/pdf";
 import { Pagination } from "./CommonUI";
-import bannerExcellence from "../assets/images/Banner excellence.jpg";
 import { getTodayLocalDateString, getCurrentLocalTimeString } from "../lib/dateUtils";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];

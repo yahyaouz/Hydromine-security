@@ -1,133 +1,98 @@
-import React, { useState, useEffect, useRef, cloneElement, useCallback } from "react";
-import {
-  Shield, Home, BookOpen, AlertTriangle, Slash, BarChart2, BarChart3, CheckCircle, RefreshCcw, User,
-  MapPin, Clock, ChevronRight, ChevronLeft, ChevronDown, PlusCircle, Edit2, UserPlus, FolderTree,
-  Move, TrendingDown, TrendingUp, Triangle, Users, Settings, Plus, Sparkles, FileText, Filter,
-  Search, Trash2, ChartArea, FileDown, ClipboardCheck, Activity, Newspaper, ShieldCheck, BrainCircuit,
-  Award, Camera, Timer, History, Edit, Lock, Globe, Calendar, Zap, Wind, Flame, Lightbulb,
-  ArrowLeft, ArrowRight, ShieldAlert, Book, HelpCircle, Scale, ExternalLink, AlertOctagon, Mic,
-  MessageSquare, Square, Play, Pause, Circle, RotateCcw, Cpu, XCircle, Bell, TriangleAlert,
-  Moon, Sun, Trophy, Sliders, PanelLeftOpen, PanelLeftClose, LogOut, Send, Eye, Megaphone,
-  Info, Mail, Monitor, Smartphone, Wifi, WifiOff, RefreshCw, FolderOpen, Paperclip, ChevronUp,
-  Upload, X, Target, Check, Layers
-} from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { Users, Award, History, Scale, Trophy } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import {
-  Site, AuditSection, Sensibilisation, Evenement, Avertissement, StatsHeures, Travailleur, Audit,
-  PlanAction, UserProfile, Anomaly, EmergencyAlert, Take5, VehicleCheck, EnvMonitoring, LockedMonth,
-  LegalReference, LawCategory, SafetyFlash, SafetyToolTemplate, EnrichedSafetyTheme, SafetyQuizQuestion,
-  Witness, RisqueRegistre, ObjectifCible, NiveauProbabilite, NiveauGravite, VLEP, SiteConfig,
-  ChecklistItemConfig, AuditPointage, PointageExplanation, PlannedDay, DialogueEditLog, HierarchyCategory,
-  MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, HseWeeklyReport,
-  IsoObligation, ObligationFrequence, ObligationStatut, ObligationEcheance, DocumentIso, DocCategorie,
-  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog
-} from "../types";
-import { db, SecurityThreat, BannedUser } from "../lib/db";
-import { sanitizeInput, detectThreat, validateImageFile, buildThreatReport } from "../lib/security";
-import { auth, db as firestore, storage } from "../lib/firebase";
-import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
-import { doc, onSnapshot, collection } from "firebase/firestore";
-import { PDFDownloadLink } from "./PDFDownloadLink";
-import { ISO_DETAILS } from "../constants/isoData";
-import { ISO_CLAUSES_MAP, getIsoScoreStatus, getIsoScoreColor, getIsoScoreLabel } from "../constants/isoMapping";
-import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calculerDateRevision } from "../constants/documentsObligatoires";
-import { LAWS_DATA } from "../constants/laws";
-import { VLEP_DATA } from "../constants/vlep";
-import { SAFETY_FLASHES, SAFETY_TOOLS, ENRICHED_THEMES } from "../constants/safetyCulture";
-import {
-  generateSensibilisationPDF,
-  generateEvenementPDF,
-  generateSafetyHighlightsPDF,
-  generateAuditPDF,
-  generateAnomalyPDF,
-  generateDailyAnomalyPDF,
-  generateMonthlyHSEReport,
-  generateLegalAuditPDF,
-  generateIsoAuditPdf,
-} from "../lib/pdf";
-import { Pagination } from "./CommonUI";
+import { Site, Travailleur, Audit } from "../types";
+import { db } from "../lib/db";
+import { AUDIT_POINTAGE_POINTS } from "../lib/auditUtils";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
-const THEMES = [
-  "Gestion des parois et purge (Puits/Galeries)",
-  "Risques Gaz : CO, NO2 et méthane au fond",
-  "Ventilation : Circuit d'air et barrages",
-  "Manipulation des explosifs et tirs de mine",
-  "Consignation et Lock-Out électrique",
-  "Circulation des engins en rampe et galeries",
-  "Soutènement : Boulonnage, Grillage et Gunitage",
-  "Incendie au fond : Utilisation des auto-sauveteurs",
-  "Travail en hauteur sur échelles et plateformes",
-  "Manutention manuelle et ergonomie en milieu exigu",
-  "Risques liés aux convoyeurs et points rentrants",
-  "Signalisation et communication au fond (Radio/Codes)",
-  "Lutte contre la poussière : Abattage et Arrosage",
-  "Premiers secours en milieu souterrain",
-  "Gestion des huiles usagées et des déversements",
-  "Vérification des engins avant poste (Prise en main)",
-  "Consignes en cas de perte de visibilité (Fumée/Poussière)",
-  "Sécurité du personnel en zone de tir",
-  "Gestion des déchets et propreté des galeries",
-];
 
+// Dates locales (jamais UTC)
+const localDateStr = (d: Date = new Date()): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const fmtDate = (s?: string): string => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || "");
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : (s || "N/D");
+};
+const fmtPts = (n: number): string => (n > 0 ? `+${n}` : `${n}`) + (Math.abs(n) > 1 ? " Points" : " Point");
+const ptsClasses = (n: number): string =>
+  n > 0 ? "bg-emerald-50 text-emerald-700 border-emerald-100"
+  : n < 0 ? "bg-rose-50 text-rose-700 border-rose-100"
+  : "bg-gray-50 text-slate-500 border-slate-150";
 export function ScoreSecuriteModule() {
   const currentUser = db.getCurrentUser();
-  const isUserAdmin = !!(currentUser && (currentUser.role === "ADMIN_HSE" || (currentUser as any).actualRole === "SUPER_ADMIN" || (currentUser as any).actualRole === "ADMIN"));
-  const defaultSite = isUserAdmin ? "TOUS" : (currentUser?.site || "SMI");
+  const cu: any = currentUser || {};
+  const isUserAdmin = cu.role === "ADMIN_HSE" || cu.role === "SUPER_ADMIN" || cu.actualRole === "SUPER_ADMIN" || cu.actualRole === "ADMIN";
+  const canPickSite = isUserAdmin || cu.site === "TOUS";
+  const defaultSite: Site | "TOUS" = canPickSite ? "TOUS" : ((cu.site as Site) || "SMI");
   const [filterSite, setFilterSite] = useState<Site | "TOUS">(defaultSite);
   const [activeSubTab, setActiveSubTab] = useState<"leaderboard" | "chefs" | "feed">("leaderboard");
-  const [workers, setWorkers] = useState<Travailleur[]>([]);
-  const [audits, setAudits] = useState<Audit[]>([]);
-  const [exportCopied, setExportCopied] = useState(false);
+  const [workers, setWorkers] = useState<Travailleur[]>(() => db.getTravailleurs() || []);
+  const [audits, setAudits] = useState<Audit[]>(() => db.getAudits() || []);
+  const [exportState, setExportState] = useState<"idle" | "ok" | "error">("idle");
 
   useEffect(() => {
-    setWorkers(db.getTravailleurs() || []);
-    setAudits(db.getAudits() || []);
+    const refresh = () => {
+      setWorkers(db.getTravailleurs() || []);
+      setAudits(db.getAudits() || []);
+    };
+    const off = db.onChange(refresh);
+    return () => { if (typeof off === "function") off(); };
   }, []);
 
-  const refreshData = () => {
-    setWorkers(db.getTravailleurs() || []);
-    setAudits(db.getAudits() || []);
+  const monthKey = localDateStr().slice(0, 7);
+
+  // Seuls les travailleurs actifs du site filtré entrent dans les classements
+  const siteWorkers = workers.filter(w => w.actif !== false && (filterSite === "TOUS" || w.site === filterSite));
+
+  const byPointsThenName = (a: Travailleur, b: Travailleur) =>
+    (b.points || 0) - (a.points || 0) ||
+    `${a.nom} ${a.prenom}`.localeCompare(`${b.nom} ${b.prenom}`, "fr");
+  const leaderboard = [...siteWorkers].sort(byPointsThenName);
+  // Rang avec ex æquo : mêmes points = même rang
+  const rankOf = (idx: number, list: Travailleur[]) => {
+    let r = idx;
+    while (r > 0 && (list[r - 1].points || 0) === (list[idx].points || 0)) r--;
+    return r + 1;
   };
 
-  const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
+  // Meilleur score du mois : somme des pointages datés du mois en cours (points > 0 uniquement)
+  const monthPoints = (w: Travailleur) =>
+    (w.pointsExplanations || [])
+      .filter(e => (e.date || "").startsWith(monthKey))
+      .reduce((sum, e) => sum + (Number(e.point) || 0), 0);
+  const champion = [...siteWorkers]
+    .map(w => ({ w, pts: monthPoints(w) }))
+    .filter(x => x.pts > 0)
+    .sort((a, b) => b.pts - a.pts || `${a.w.nom} ${a.w.prenom}`.localeCompare(`${b.w.nom} ${b.w.prenom}`, "fr"))[0];
 
-  // Zero-accident challenge stats
-  const siteWorkers = filterSite === "TOUS" ? workers : workers.filter(w => w.site === filterSite);
-  
-  // Sort by points desc to find "L'homme de sécurité"
-  const leaderboard = [...siteWorkers].sort((a, b) => (b.points || 0) - (a.points || 0));
-  const champion = leaderboard[0];
-
-  // Helper to identify "Chefs" / Supervisors supporting performance & safety
+  // Superviseurs : détection par mot-clé du poste (liste restreinte aux fonctions d'encadrement)
   const isChef = (w: Travailleur) => {
     const p = (w.poste || "").toLowerCase();
-    return p.includes("chef") || 
-           p.includes("superviseur") || 
-           p.includes("porion") || 
-           p.includes("responsable") || 
-           p.includes("ingénieur") || 
-           p.includes("foreman") || 
-           p.includes("boutefeu") ||
+    return p.includes("chef") ||
+           p.includes("superviseur") ||
+           p.includes("porion") ||
+           p.includes("foreman") ||
            p.includes("directeur");
   };
-
   const chefWorkers = siteWorkers.filter(isChef);
-  const topChefs = [...chefWorkers].sort((a, b) => (b.points || 0) - (a.points || 0));
+  const topChefs = [...chefWorkers].sort(byPointsThenName);
 
-  // Count visits by auditeurs to find "Animateur HSE actif"
-  const auditeurVisitsCount = audits.reduce((acc, au) => {
-    const aud = au.auditeur || "Inconnu";
-    acc[aud] = (acc[aud] || 0) + 1;
-    return acc;
-  }, {} as Record<string, number>);
-
+  // Animateur le plus actif : audits du mois en cours, du site filtré, auditeur renseigné
+  const auditeurVisitsCount = audits
+    .filter(au => (filterSite === "TOUS" || au.site === filterSite) && (au.date || "").startsWith(monthKey))
+    .reduce((acc, au) => {
+      const aud = (au.auditeur || "").trim();
+      if (!aud || aud.toLowerCase() === "inconnu") return acc;
+      acc[aud] = (acc[aud] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
   const bestAnimator = Object.entries(auditeurVisitsCount)
-    .sort((a, b) => (b[1] as number) - (a[1] as number))[0];
+    .sort((a, b) => (b[1] as number) - (a[1] as number) || a[0].localeCompare(b[0], "fr"))[0];
 
-  // Global pointed behaviors feed
-  const pointsFeed = workers.flatMap(w => 
+  // Fil des pointages (site filtré)
+  const pointsFeed = siteWorkers.flatMap(w =>
     (w.pointsExplanations || []).map(exp => ({
       ...exp,
       workerName: `${w.prenom} ${w.nom}`,
@@ -137,58 +102,47 @@ export function ScoreSecuriteModule() {
       secteur: w.secteur,
       poste: w.poste
     }))
-  ).sort((a, b) => {
-    const timeA = a.date ? new Date(a.date).getTime() : 0;
-    const timeB = b.date ? new Date(b.date).getTime() : 0;
-    return timeB - timeA;
-  });
+  ).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  const filteredFeed = pointsFeed;
 
-  const filteredFeed = filterSite === "TOUS" 
-    ? pointsFeed 
-    : pointsFeed.filter(item => item.site === filterSite);
+  // Export : même contenu pour le téléchargement et la copie, limité au site filtré et aux travailleurs actifs
+  const buildExportData = () => siteWorkers.map(w => ({
+    matricule: w.matricule,
+    nom: w.nom,
+    prenom: w.prenom,
+    poste: w.poste,
+    site: w.site,
+    secteur: w.secteur || "",
+    scoreSecuriteCumule: w.points || 0,
+    observations: (w.pointsExplanations || []).map(exp => ({
+      date: exp.date,
+      rating: exp.rating,
+      pointsImpact: exp.point,
+      motif: exp.explanation,
+      auditeur: exp.auditeur
+    }))
+  }));
 
-  // Generate clean export payload
   const handleExportDataJson = () => {
-    const exportData = workers.map(w => ({
-      matricule: w.matricule,
-      nom: w.nom,
-      prenom: w.prenom,
-      poste: w.poste,
-      site: w.site,
-      secteur: w.secteur,
-      scoreSecuriteCumule: w.points || 0,
-      observations: (w.pointsExplanations || []).map(exp => ({
-        date: exp.date,
-        rating: exp.rating,
-        pointsImpact: exp.point,
-        motif: exp.explanation,
-        auditeur: exp.auditeur
-      }))
-    }));
-
-    const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(
-      JSON.stringify(exportData, null, 2)
-    )}`;
+    if (!isUserAdmin) return;
+    const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(JSON.stringify(buildExportData(), null, 2))}`;
     const downloadAnchor = document.createElement("a");
     downloadAnchor.setAttribute("href", jsonString);
-    downloadAnchor.setAttribute("download", `excellence_scores_securite_${new Date().toISOString().slice(0, 10)}.json`);
+    downloadAnchor.setAttribute("download", `excellence_scores_securite_${filterSite}_${localDateStr()}.json`);
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
   };
 
-  const handleCopyClipboard = () => {
-    const exportData = workers.map(w => ({
-      matricule: w.matricule,
-      nom: w.nom,
-      prenom: w.prenom,
-      poste: w.poste,
-      site: w.site,
-      score: w.points || 0
-    }));
-    navigator.clipboard.writeText(JSON.stringify(exportData, null, 2));
-    setExportCopied(true);
-    setTimeout(() => setExportCopied(false), 2000);
+  const handleCopyClipboard = async () => {
+    if (!isUserAdmin) return;
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(buildExportData(), null, 2));
+      setExportState("ok");
+    } catch (e) {
+      setExportState("error");
+    }
+    setTimeout(() => setExportState("idle"), 2500);
   };
 
   return (
@@ -218,7 +172,7 @@ export function ScoreSecuriteModule() {
             <p className="text-xs sm:text-sm text-amber-100/90 font-bold leading-relaxed mt-2 [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
               Le système de pointage opérationnel d'évaluation d'esprit de sécurité terrain d'
               <strong className="text-[#D4AF37]">Excellence</strong> associe intrinsèquement la <strong>productivité utile</strong> à la 
-              <strong> préservation de la vie</strong>. Chaque interaction et audit donne lieu à une mise à jour directe du score individuel et collectif. Référentiel à exporter vers la plateforme de production en temps réel.
+              <strong> préservation de la vie</strong>. Les pointages saisis lors des audits terrain et les ajustements manuels mettent à jour le score individuel. Les scores peuvent être exportés au format JSON.
             </p>
           </div>
           
@@ -245,30 +199,30 @@ export function ScoreSecuriteModule() {
         </p>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <div className="p-3.5 bg-emerald-50/50 rounded-2xl border border-emerald-100 flex flex-col justify-between">
-            <span className="text-[10px] font-black text-emerald-800 uppercase tracking-wider">FÉLICITATIONS</span>
+            <span className="text-[10px] font-black text-emerald-800 uppercase tracking-wider">EXCELLENT</span>
             <div className="mt-2">
-              <span className="text-lg font-black text-emerald-700 block font-mono">+1 Point</span>
+              <span className="text-lg font-black text-emerald-700 block font-mono">{fmtPts(AUDIT_POINTAGE_POINTS['Excellent'])}</span>
               <span className="text-[9px] text-slate-500 font-bold">Comportement exceptionnel</span>
             </div>
           </div>
           <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-100 flex flex-col justify-between">
             <span className="text-[10px] font-black text-slate-600 uppercase tracking-wider">MOYEN</span>
             <div className="mt-2">
-              <span className="text-lg font-black text-slate-700 block font-mono">0 Point</span>
+              <span className="text-lg font-black text-slate-700 block font-mono">{fmtPts(AUDIT_POINTAGE_POINTS['Moyen'])}</span>
               <span className="text-[9px] text-slate-500 font-bold">Conformité standard attendue</span>
             </div>
           </div>
           <div className="p-3.5 bg-amber-50/50 rounded-2xl border border-amber-100 flex flex-col justify-between">
             <span className="text-[10px] font-black text-amber-800 uppercase tracking-wider">AVERTISSEMENT VERBAL</span>
             <div className="mt-2">
-              <span className="text-lg font-black text-amber-700 block font-mono">-1 Point</span>
+              <span className="text-lg font-black text-amber-700 block font-mono">{fmtPts(AUDIT_POINTAGE_POINTS['Avertissement verbal'])}</span>
               <span className="text-[9px] text-slate-500 font-bold">Incursion mineure / Oubli</span>
             </div>
           </div>
           <div className="p-3.5 bg-rose-50/50 rounded-2xl border border-rose-100 flex flex-col justify-between">
             <span className="text-[10px] font-black text-rose-800 uppercase tracking-wider">AVERTISSEMENT ÉCRIT</span>
             <div className="mt-2">
-              <span className="text-lg font-black text-rose-700 block font-mono">-2 Points</span>
+              <span className="text-lg font-black text-rose-700 block font-mono">{fmtPts(AUDIT_POINTAGE_POINTS['Avertissement écrit'])}</span>
               <span className="text-[9px] text-slate-500 font-bold">Écart majeur / Non-respect</span>
             </div>
           </div>
@@ -283,23 +237,23 @@ export function ScoreSecuriteModule() {
             <Trophy className="w-8 h-8" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[9px] font-black text-amber-700 uppercase tracking-widest font-mono">L'homme de Sécurité du Mois</p>
+            <p className="text-[9px] font-black text-amber-700 uppercase tracking-widest font-mono">Meilleur score du mois</p>
             {champion ? (
               <>
                 <p className="text-base font-black text-slate-800 uppercase truncate mt-0.5">
-                  {champion.prenom} {champion.nom}
+                  {champion.w.prenom} {champion.w.nom}
                 </p>
                 <div className="flex items-center gap-2 mt-1">
                   <span className="bg-emerald-50 text-emerald-700 text-[10px] font-black px-2 py-0.5 rounded-full">
-                    {champion.points || 0} Points Cumulés
+                    {fmtPts(champion.pts)} ce mois
                   </span>
                   <span className="text-[10px] text-slate-400 font-extrabold uppercase truncate">
-                    {champion.site} • {champion.secteur || "Souterrain"} 
+                    {champion.w.site}{champion.w.secteur ? ` • ${champion.w.secteur}` : ""}
                   </span>
                 </div>
               </>
             ) : (
-              <p className="text-xs text-slate-500 font-bold italic mt-0.5">Aucun mineur enregistré</p>
+              <p className="text-xs text-slate-500 font-bold italic mt-0.5">Aucun point positif enregistré ce mois-ci</p>
             )}
           </div>
         </div>
@@ -318,7 +272,7 @@ export function ScoreSecuriteModule() {
                 </p>
                 <div className="flex items-center gap-2 mt-1">
                   <span className="bg-[#D4AF37]/15 text-[#B8960C] text-[10px] font-black px-2 py-0.5 rounded-full">
-                    {bestAnimator[1]} Audits Terrain
+                    {bestAnimator[1]} audit(s) ce mois
                   </span>
                   <span className="text-[10px] text-slate-400 font-extrabold uppercase">
                     Vigilance Active
@@ -326,7 +280,7 @@ export function ScoreSecuriteModule() {
                 </div>
               </>
             ) : (
-              <p className="text-xs text-slate-500 font-bold italic mt-0.5">Aucun audit enregistré</p>
+              <p className="text-xs text-slate-500 font-bold italic mt-0.5">Aucun audit ce mois-ci</p>
             )}
           </div>
         </div>
@@ -377,7 +331,7 @@ export function ScoreSecuriteModule() {
         </div>
 
         {/* Site filters */}
-        {isUserAdmin && (
+        {canPickSite && (
           <div className="flex gap-1 bg-slate-100 p-1 rounded-xl">
             <button
               onClick={() => setFilterSite("TOUS")}
@@ -433,7 +387,7 @@ export function ScoreSecuriteModule() {
                                 ? "bg-amber-100 text-amber-900"
                                 : "bg-slate-100 text-slate-500"
                             }`}>
-                              #{idx + 1}
+                              #{rankOf(idx, leaderboard)}
                             </div>
                             <div className="min-w-0">
                               <p className="font-extrabold text-slate-800 text-sm truncate uppercase">
@@ -441,7 +395,7 @@ export function ScoreSecuriteModule() {
                               </p>
                               <p className="text-[10px] text-slate-450 uppercase font-black tracking-wider flex items-center gap-2">
                                 <span className="bg-rose-50 text-[#E82127] border border-rose-100 px-1 py-0.2 rounded font-mono text-[8px] font-black">{w.poste}</span>
-                                <span>{w.site} ({w.secteur || "Souterrain"})</span>
+                                <span>{w.site} {w.secteur ? `(${w.secteur})` : ""}</span>
                               </p>
                             </div>
                           </div>
@@ -452,13 +406,7 @@ export function ScoreSecuriteModule() {
                             </span>
                             
                             {/* Score Points */}
-                            <span className={`text-[11px] font-black min-w-[55px] text-center py-1 px-3 rounded-full border ${
-                              (w.points || 0) > 5
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-100"
-                                : (w.points || 0) < 5
-                                ? "bg-rose-50 text-rose-750 border-rose-100"
-                                : "bg-gray-50 text-slate-500 border-slate-150"
-                            }`}>
+                            <span className={`text-[11px] font-black min-w-[55px] text-center py-1 px-3 rounded-full border ${ptsClasses(w.points || 0)}`}>
                               {w.points || 0} pts
                             </span>
                           </div>
@@ -476,7 +424,7 @@ export function ScoreSecuriteModule() {
                                   <div className="space-y-0.5">
                                     <span className="text-slate-700 font-bold">"{h.explanation}"</span>
                                     <span className="text-[9px] text-slate-400 font-semibold block">
-                                      Auditeur: {h.auditeur || "Animateur"} • {new Date(h.date).toLocaleDateString()}
+                                      Auteur : {h.auditeur || "non renseigné"} • {fmtDate(h.date)}
                                     </span>
                                   </div>
                                   <span className={`text-[9px] font-black px-1.5 py-0.5 rounded uppercase shrink-0 ${
@@ -498,7 +446,7 @@ export function ScoreSecuriteModule() {
                   })
                 ) : (
                   <div className="p-12 text-center text-slate-450 font-bold italic">
-                    Aucun personnel qualifié d'esprit sécurité trouvé.
+                    Aucun travailleur actif enregistré pour ce site.
                   </div>
                 )}
               </div>
@@ -521,14 +469,14 @@ export function ScoreSecuriteModule() {
                 ENGAGEMENT CONTRACTUEL DES CHEFS DE CHANTIER / PORIONS
               </h4>
               <p className="text-[11px] text-slate-600 leading-relaxed leading-relaxed font-sans">
-                À chaque inspection et visite terrain menée par l'animateur HSE, un score est obligatoirement attribué aux superviseurs et parrains du chantier rencontrés en plus des opérateurs. Ils sont le garant final de la performance globale et de la conformité au protocole "Zéro Risque".
+                Les superviseurs du chantier (postes contenant : chef, superviseur, porion, foreman, directeur) peuvent recevoir un pointage lors des audits terrain, comme les opérateurs.
               </p>
             </div>
 
             <div className="bg-white rounded-[2rem] border border-slate-100 overflow-hidden shadow-sm">
               <div className="divide-y divide-slate-100">
                 {topChefs.length > 0 ? (
-                  topChefs.map((w, idx) => {
+                  topChefs.map((w) => {
                     const sortedHistory = [...(w.pointsExplanations || [])].sort(
                       (a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime()
                     );
@@ -549,7 +497,7 @@ export function ScoreSecuriteModule() {
                                 </span>
                               </div>
                               <p className="text-[10px] text-slate-450 uppercase font-black tracking-wider mt-0.5">
-                                {w.poste} • {w.site} ({w.secteur || "Souterrain"})
+                                {w.poste} • {w.site} {w.secteur ? `(${w.secteur})` : ""}
                               </p>
                             </div>
                           </div>
@@ -559,13 +507,7 @@ export function ScoreSecuriteModule() {
                               {w.matricule}
                             </span>
                             
-                            <span className={`text-[11px] font-black min-w-[55px] text-center py-1 px-3 rounded-full border ${
-                              (w.points || 0) > 5
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-100"
-                                : (w.points || 0) < 5
-                                ? "bg-rose-50 text-rose-750 border-rose-100"
-                                : "bg-gray-50 text-slate-500 border-slate-150"
-                            }`}>
+                            <span className={`text-[11px] font-black min-w-[55px] text-center py-1 px-3 rounded-full border ${ptsClasses(w.points || 0)}`}>
                               {w.points || 0} pts
                             </span>
                           </div>
@@ -583,7 +525,7 @@ export function ScoreSecuriteModule() {
                                   <div className="space-y-0.5">
                                     <span className="text-slate-700 font-bold">"{h.explanation}"</span>
                                     <span className="text-[9px] text-slate-400 font-semibold block">
-                                      Inspecteur: {h.auditeur || "Animateur"} • {new Date(h.date).toLocaleDateString()}
+                                      Auteur : {h.auditeur || "non renseigné"} • {fmtDate(h.date)}
                                     </span>
                                   </div>
                                   <span className={`text-[9px] font-black px-1.5 py-0.5 rounded uppercase shrink-0 ${
@@ -605,7 +547,7 @@ export function ScoreSecuriteModule() {
                   })
                 ) : (
                   <div className="p-12 text-center text-slate-450 font-bold italic">
-                    Aucun superviseur enregistré pour ce site ou secteur.
+                    Aucun superviseur repéré pour ce site (postes contenant : chef, superviseur, porion, foreman, directeur).
                   </div>
                 )}
               </div>
@@ -635,20 +577,22 @@ export function ScoreSecuriteModule() {
                     Utilisez les formulaires d'extraction ci-dessous pour injecter directement le registre de pointage <strong className="text-[#E82127]">Excellence (EXCELLENCE)</strong> dans votre module ERP ou outil d'analyse de performance globale.
                   </p>
                 </div>
-                <div className="flex gap-2 shrink-0">
+                {isUserAdmin ? (<div className="flex gap-2 shrink-0">
                   <button
+                    data-testid="score-copy"
                     onClick={handleCopyClipboard}
                     className="bg-slate-800 hover:bg-slate-700 text-white font-mono font-bold text-[10px] px-3.5 py-2.5 rounded-xl border border-slate-700 uppercase transition-all flex items-center gap-2"
                   >
-                    {exportCopied ? "Données Copiées ✔" : "Copier le JSON"}
+                    {exportState === "ok" ? "Données Copiées ✔" : exportState === "error" ? "Copie impossible" : "Copier le JSON"}
                   </button>
                   <button
+                    data-testid="score-download"
                     onClick={handleExportDataJson}
                     className="bg-[#E82127] hover:bg-red-600 text-white font-mono font-black text-[10px] px-3.5 py-2.5 rounded-xl uppercase transition-all flex items-center gap-2"
                   >
                     Télécharger l'Export
                   </button>
-                </div>
+                </div>) : (<p className="text-[10px] font-bold text-slate-400 shrink-0">Export réservé aux administrateurs HSE.</p>)}
               </div>
             </div>
 
@@ -699,15 +643,15 @@ export function ScoreSecuriteModule() {
                       </div>
 
                       <div className="flex justify-between items-center text-[10px] text-slate-400 pr-1 pt-1 font-bold">
-                        <span>Inspecteur Auditeur: <strong className="text-slate-600">{feedItem.auditeur}</strong></span>
-                        <span>Enregistré le: {feedItem.date ? new Date(feedItem.date).toLocaleDateString() : 'N/D'}</span>
+                        <span>Auteur : <strong className="text-slate-600">{feedItem.auditeur || "non renseigné"}</strong></span>
+                        <span>Enregistré le: {fmtDate(feedItem.date)}</span>
                       </div>
                     </div>
                   </div>
                 ))
               ) : (
                 <div className="bg-white text-center p-12 rounded-3xl border border-slate-100 text-slate-400 font-bold italic">
-                  Aucun pointage n'a été enregistré pour le moment. Remplissez un audit terrain pour commencer !
+                  Aucun pointage enregistré pour ce site. Les pointages viennent des audits terrain et des ajustements manuels.
                 </div>
               )}
             </div>

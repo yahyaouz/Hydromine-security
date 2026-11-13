@@ -18,7 +18,7 @@ export const CONDITIONS_PERMIS: readonly ConditionPermisDef[] = [
   },
   {
     cle: 'surveillanceIncendie',
-    libelle: "Bâche anti-étincelles en place, extincteur à proximité et surveillance incendie 2 h après les travaux",
+    libelle: "Bâche anti-étincelles en place, extincteur à proximité et surveillance incendie après les travaux (durée selon la procédure du site)",
   },
   {
     cle: 'protectionChute',

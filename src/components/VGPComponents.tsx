@@ -1,96 +1,135 @@
-import React, { useState, useEffect, useRef, cloneElement, useCallback } from "react";
-import {
-  Shield, Home, BookOpen, AlertTriangle, Slash, BarChart2, BarChart3, CheckCircle, RefreshCcw, User,
-  MapPin, Clock, ChevronRight, ChevronLeft, ChevronDown, PlusCircle, Edit2, UserPlus, FolderTree,
-  Move, TrendingDown, TrendingUp, Triangle, Users, Settings, Plus, Sparkles, FileText, Filter,
-  Search, Trash2, ChartArea, FileDown, ClipboardCheck, Activity, Newspaper, ShieldCheck, BrainCircuit,
-  Award, Camera, Timer, History, Edit, Lock, Globe, Calendar, Zap, Wind, Flame, Lightbulb,
-  ArrowLeft, ArrowRight, ShieldAlert, Book, HelpCircle, Scale, ExternalLink, AlertOctagon, Mic,
-  MessageSquare, Square, Play, Pause, Circle, RotateCcw, Cpu, XCircle, Bell, TriangleAlert,
-  Moon, Sun, Trophy, Sliders, PanelLeftOpen, PanelLeftClose, LogOut, Send, Eye, Megaphone,
-  Info, Mail, Monitor, Smartphone, Wifi, WifiOff, RefreshCw, FolderOpen, Paperclip, ChevronUp,
-  Upload, X, Target, Check, Layers
-} from "lucide-react";
+import React, { useState, useEffect, useRef } from "react";
+import { Search, Plus, Activity, CheckCircle, AlertTriangle, Trash2 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import {
-  Site, AuditSection, Sensibilisation, Evenement, Avertissement, StatsHeures, Travailleur, Audit,
-  PlanAction, UserProfile, Anomaly, EmergencyAlert, Take5, VehicleCheck, EnvMonitoring, LockedMonth,
-  LegalReference, LawCategory, SafetyFlash, SafetyToolTemplate, EnrichedSafetyTheme, SafetyQuizQuestion,
-  Witness, RisqueRegistre, ObjectifCible, NiveauProbabilite, NiveauGravite, VLEP, SiteConfig,
-  ChecklistItemConfig, AuditPointage, PointageExplanation, PlannedDay, DialogueEditLog, HierarchyCategory,
-  MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, HseWeeklyReport,
-  IsoObligation, ObligationFrequence, ObligationStatut, ObligationEcheance, DocumentIso, DocCategorie,
-  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog
-} from "../types";
-import { db, SecurityThreat, BannedUser } from "../lib/db";
-import { sanitizeInput, detectThreat, validateImageFile, buildThreatReport } from "../lib/security";
-import { auth, db as firestore, storage } from "../lib/firebase";
-import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
-import { doc, onSnapshot, collection } from "firebase/firestore";
-import { PDFDownloadLink } from "./PDFDownloadLink";
-import { ISO_DETAILS } from "../constants/isoData";
-import { ISO_CLAUSES_MAP, getIsoScoreStatus, getIsoScoreColor, getIsoScoreLabel } from "../constants/isoMapping";
-import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calculerDateRevision } from "../constants/documentsObligatoires";
-import { LAWS_DATA } from "../constants/laws";
-import { VLEP_DATA } from "../constants/vlep";
-import { SAFETY_FLASHES, SAFETY_TOOLS, ENRICHED_THEMES } from "../constants/safetyCulture";
-import {
-  generateSensibilisationPDF,
-  generateEvenementPDF,
-  generateSafetyHighlightsPDF,
-  generateAuditPDF,
-  generateAnomalyPDF,
-  generateDailyAnomalyPDF,
-  generateMonthlyHSEReport,
-  generateLegalAuditPDF,
-  generateIsoAuditPdf,
-} from "../lib/pdf";
+import { Site, VehicleCheck, IsoScoreStatus } from "../types";
+import { db } from "../lib/db";
+import { sanitizeInput } from "../lib/security";
+import { getTodayLocalDateString } from "../lib/dateUtils";
+import { getIsoScoreColor } from "../constants/isoMapping";
 import { Pagination } from "./CommonUI";
-import bannerExcellence from "../assets/images/Banner excellence.jpg";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
-const THEMES = [
-  "Gestion des parois et purge (Puits/Galeries)",
-  "Risques Gaz : CO, NO2 et méthane au fond",
-  "Ventilation : Circuit d'air et barrages",
-  "Manipulation des explosifs et tirs de mine",
-  "Consignation et Lock-Out électrique",
-  "Circulation des engins en rampe et galeries",
-  "Soutènement : Boulonnage, Grillage et Gunitage",
-  "Incendie au fond : Utilisation des auto-sauveteurs",
-  "Travail en hauteur sur échelles et plateformes",
-  "Manutention manuelle et ergonomie en milieu exigu",
-  "Risques liés aux convoyeurs et points rentrants",
-  "Signalisation et communication au fond (Radio/Codes)",
-  "Lutte contre la poussière : Abattage et Arrosage",
-  "Premiers secours en milieu souterrain",
-  "Gestion des huiles usagées et des déversements",
-  "Vérification des engins avant poste (Prise en main)",
-  "Consignes en cas de perte de visibilité (Fumée/Poussière)",
-  "Sécurité du personnel en zone de tir",
-  "Gestion des déchets et propreté des galeries",
+
+// Points de contrôle VGP : aucun n'est présélectionné, l'inspecteur doit répondre à chacun
+const VGP_CHECKLIST: string[] = [
+  "Niveau Huile & Eau",
+  "État des Pneus / Train",
+  "Klaxon & Signalisation SONORE",
+  "Éclairage & Gyrophare",
+  "Système de FREINAGE",
+  "Direction & Directionnel",
+  "Extincteur présent & vérifié",
 ];
 
+const normalizeText = (t?: string | null): string =>
+  (t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+
+// 2026-11-06 → 06/11/2026 (valeur non conforme au format ISO renvoyée telle quelle)
+const formatDateFr = (d?: string | null): string => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || "");
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : d || "";
+};
+
+const isAdminUser = (u: any): boolean =>
+  !!(u && (u.role === "ADMIN_HSE" || u.actualRole === "SUPER_ADMIN" || u.actualRole === "ADMIN"));
+
 export function VGPModule() {
+  const user = db.getCurrentUser();
+  const isAdmin = isAdminUser(user);
+  const userSite = user?.site && user.site !== "TOUS" ? (user.site as string) : "";
+
   const [showForm, setShowForm] = useState(false);
-  const [items, setItems] = useState<VehicleCheck[]>(db.getVehicleChecks());
+  const [, setVersion] = useState(0);
   const [search, setSearch] = useState("");
   const [selectedEngine, setSelectedEngine] = useState<string>("TOUS");
+  const [siteFilterAdmin, setSiteFilterAdmin] = useState<string>("TOUS");
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [notice, setNotice] = useState<{ text: string; type: "success" | "error" | "warning" } | null>(null);
 
-  const refresh = () => setItems(db.getVehicleChecks());
+  // Rafraîchit la liste quand les données changent (clôture de l'anomalie liée, synchro...)
+  useEffect(() => {
+    const off = db.onChange(() => setVersion((v) => v + 1));
+    return off;
+  }, []);
 
-  // Get a unique list of all checked engines
-  const uniqueEngines = Array.from(new Set(items.map((it) => (it.vehiculeId || "").toUpperCase().trim()))).filter(Boolean).sort();
+  // Échap ferme le formulaire
+  useEffect(() => {
+    if (!showForm) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowForm(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showForm]);
 
-  const filteredItems = items
-    .filter((it) => {
-      const vehId = (it.vehiculeId || "").toLowerCase();
-      const insp = (it.inspecteur || "").toLowerCase();
-      const q = (search || "").toLowerCase();
-      const matchesSearch = vehId.includes(q) || insp.includes(q);
-      const matchesEngine = selectedEngine === "TOUS" ? true : (it.vehiculeId || "").toUpperCase().trim() === selectedEngine.toUpperCase().trim();
-      return matchesSearch && matchesEngine;
-    });
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 7000);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  // Un non-administrateur reste enfermé dans son chantier
+  const siteFilter = isAdmin ? siteFilterAdmin : userSite;
+  const allChecks = db.getVehicleChecks();
+  const anomalies = db.getAnomalies();
+
+  const scoped = allChecks
+    .filter((it) => !siteFilter || siteFilter === "TOUS" || it.site === siteFilter)
+    .slice()
+    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+
+  const uniqueEngines = Array.from(
+    new Set(scoped.map((it) => (it.vehiculeId || "").toUpperCase().trim()))
+  )
+    .filter(Boolean)
+    .sort();
+
+  const engine = uniqueEngines.includes(selectedEngine) ? selectedEngine : "TOUS";
+
+  const filteredItems = scoped.filter((it) => {
+    const q = normalizeText(search);
+    const matchesSearch =
+      !q || normalizeText(it.vehiculeId).includes(q) || normalizeText(it.inspecteur).includes(q);
+    const matchesEngine = engine === "TOUS" || (it.vehiculeId || "").toUpperCase().trim() === engine;
+    return matchesSearch && matchesEngine;
+  });
+
+  const handleDelete = async (id: string) => {
+    if (deleting) return;
+    setDeleting(true);
+    try {
+      const res = await Promise.race([
+        db.removeVehicleCheck(id),
+        new Promise<{ ok: boolean; timeout: true }>((resolve) =>
+          setTimeout(() => resolve({ ok: false, timeout: true }), 8000)
+        ),
+      ]);
+      if ((res as any).ok) {
+        const r = res as { ok: boolean; anomalyDeleted?: boolean; anomalyKept?: boolean };
+        if (r.anomalyDeleted) {
+          setNotice({ text: "Contrôle supprimé, ainsi que son anomalie (encore « A FAIRE »).", type: "success" });
+        } else if (r.anomalyKept) {
+          setNotice({
+            text: "Contrôle supprimé. L'anomalie liée est conservée : son traitement est déjà commencé.",
+            type: "warning",
+          });
+        } else {
+          setNotice({ text: "Contrôle supprimé.", type: "success" });
+        }
+        setDeleteTarget(null);
+        setVersion((v) => v + 1);
+      } else if ((res as any).offline) {
+        setNotice({ text: "Suppression impossible hors ligne. Réessayez avec une connexion.", type: "error" });
+      } else if ((res as any).timeout) {
+        setNotice({ text: "Le serveur ne répond pas. Réessayez dans un instant.", type: "error" });
+      } else {
+        setNotice({ text: "Échec de la suppression. Vérifiez vos droits et votre connexion.", type: "error" });
+      }
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
@@ -100,33 +139,69 @@ export function VGPModule() {
         </h2>
         <button
           onClick={() => setShowForm(true)}
+          aria-label="Nouveau contrôle VGP"
           className="w-14 h-14 bg-orange-600 text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all"
         >
           <Plus className="w-8 h-8" />
         </button>
       </div>
 
+      {notice && (
+        <div
+          role="status"
+          className={`p-4 rounded-2xl text-xs font-bold leading-relaxed border ${
+            notice.type === "error"
+              ? "bg-rose-50 text-rose-800 border-rose-200"
+              : notice.type === "warning"
+              ? "bg-amber-50 text-amber-900 border-amber-200"
+              : "bg-emerald-50 text-emerald-800 border-emerald-200"
+          }`}
+        >
+          {notice.text}
+        </div>
+      )}
+
       {/* Engine History Search Panel */}
       <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-4">
         <p className="text-[10px] font-black text-orange-600 uppercase tracking-widest pl-2 border-l-2 border-orange-500">
           Recherche & Fiche Historique par Engin
         </p>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className={`grid grid-cols-1 ${isAdmin ? "md:grid-cols-3" : "md:grid-cols-2"} gap-3`}>
           <div className="relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
             <input
               type="text"
               placeholder="Chercher ID Engin ou Inspecteur..."
+              aria-label="Chercher un engin ou un inspecteur"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full bg-slate-50 border-transparent rounded-2xl pl-12 pr-5 py-5 text-[10px] font-black uppercase tracking-widest text-slate-900 placeholder:text-slate-300 focus:bg-white focus:border-slate-200 transition-all"
             />
           </div>
 
+          {isAdmin && (
+            <div className="relative">
+              <select
+                value={siteFilterAdmin}
+                onChange={(e) => setSiteFilterAdmin(e.target.value)}
+                aria-label="Filtrer par chantier"
+                className="w-full bg-slate-50 border-transparent rounded-2xl px-5 py-5 text-[10px] font-black uppercase tracking-widest text-slate-900 shadow-sm"
+              >
+                <option value="TOUS">-- TOUS LES CHANTIERS --</option>
+                {SITES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div className="relative">
             <select
-              value={selectedEngine}
+              value={engine}
               onChange={(e) => setSelectedEngine(e.target.value)}
+              aria-label="Historique par engin"
               className="w-full bg-slate-50 border-transparent rounded-2xl px-5 py-5 text-[10px] font-black uppercase tracking-widest text-slate-900 shadow-sm"
             >
               <option value="TOUS">-- TOUT LE VÉHICULAIRE --</option>
@@ -139,10 +214,10 @@ export function VGPModule() {
           </div>
         </div>
 
-        {selectedEngine !== "TOUS" && (
+        {engine !== "TOUS" && (
           <div className="flex items-center justify-between p-4 bg-orange-50/50 border border-orange-100 rounded-2xl">
             <p className="text-xs font-bold text-orange-950">
-              📍 Filtre actif : Historique complet pour l'engin <span className="font-extrabold text-orange-600">{selectedEngine}</span> ({filteredItems.length} inspections)
+              📍 Filtre actif : Historique complet pour l'engin <span className="font-extrabold text-orange-600">{engine}</span> ({filteredItems.length} inspections)
             </p>
             <button
               onClick={() => setSelectedEngine("TOUS")}
@@ -155,94 +230,163 @@ export function VGPModule() {
       </div>
 
       <div className="space-y-4">
-        <Pagination
-          items={filteredItems}
-          itemsPerPage={5}
-          renderItem={(item) => {
-            const nonCompliantCheckpoints = item.items.filter((it) => !it.conforme);
-            const isNonConforme = nonCompliantCheckpoints.length > 0;
+        <React.Fragment key={`${siteFilter}|${engine}|${search}`}>
+          <Pagination
+            items={filteredItems}
+            itemsPerPage={5}
+            renderItem={(item: VehicleCheck) => {
+              const checkpoints = Array.isArray(item.items) ? item.items : [];
+              const nonCompliantCheckpoints = checkpoints.filter((it) => !it.conforme);
+              const isNonConforme = nonCompliantCheckpoints.length > 0;
+              const linked = item.anomalyId ? anomalies.find((a) => a.id === item.anomalyId) : undefined;
+              const isDeleting = deleteTarget === item.id;
 
-            return (
-              <div
-                key={item.id}
-                className={`p-6 bg-white border rounded-[2.5rem] shadow-sm space-y-4 hover:shadow-md transition-all relative overflow-hidden ${
-                  isNonConforme ? "border-rose-100 bg-white" : "border-slate-100 bg-white"
-                }`}
-              >
-                {isNonConforme && (
-                  <div className="absolute top-0 left-0 right-0 h-1 bg-red-600" />
-                )}
+              return (
+                <div
+                  key={item.id}
+                  className={`p-6 bg-white border rounded-[2.5rem] shadow-sm space-y-4 hover:shadow-md transition-all relative overflow-hidden ${
+                    isNonConforme ? "border-rose-100 bg-white" : "border-slate-100 bg-white"
+                  }`}
+                >
+                  {isNonConforme && <div className="absolute top-0 left-0 right-0 h-1 bg-red-600" />}
 
-                <div className="flex justify-between items-start gap-4">
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[8px] font-black bg-slate-900 text-orange-400 px-3 py-1 rounded-full uppercase tracking-widest">
-                        {item.site}
-                      </span>
-                      {isNonConforme ? (
-                        <span className="text-[9px] font-black bg-red-50 text-red-600 border border-red-100 px-2.5 py-1 rounded-full uppercase tracking-wider animate-pulse flex items-center gap-1">
-                          🚨 NON CONFORME • CAPA Auto
+                  <div className="flex justify-between items-start gap-4">
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[8px] font-black bg-slate-900 text-orange-400 px-3 py-1 rounded-full uppercase tracking-widest">
+                          {item.site}
                         </span>
-                      ) : (
-                        <span className="text-[9px] font-black bg-emerald-50 text-emerald-700 border border-emerald-100 px-2.5 py-1 rounded-full uppercase tracking-wider flex items-center gap-1">
-                          ✔ CONFORME
-                        </span>
+                        {isNonConforme ? (
+                          <span className="text-[9px] font-black bg-red-50 text-red-600 border border-red-100 px-2.5 py-1 rounded-full uppercase tracking-wider animate-pulse flex items-center gap-1">
+                            🚨 NON CONFORME • CAPA Auto
+                          </span>
+                        ) : (
+                          <span className="text-[9px] font-black bg-emerald-50 text-emerald-700 border border-emerald-100 px-2.5 py-1 rounded-full uppercase tracking-wider flex items-center gap-1">
+                            ✔ CONFORME
+                          </span>
+                        )}
+                      </div>
+
+                      <h4 className="text-xl font-black text-slate-900 tracking-tight">
+                        {(item.vehiculeId || "").toUpperCase()}
+                      </h4>
+                      <p className="text-[10px] text-slate-400 font-bold uppercase">
+                        Inspecté par {item.inspecteur} • {formatDateFr(item.date)}
+                      </p>
+                    </div>
+
+                    <div className="flex items-start gap-3">
+                      <div className="text-right shrink-0">
+                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-wider">
+                          Horamètre / KM
+                        </p>
+                        <p className="text-lg font-black text-slate-900 leading-none pt-1">
+                          {item.kilometrage} <span className="text-[8px] text-slate-400 uppercase">hrs/km</span>
+                        </p>
+                      </div>
+                      {isAdmin && (
+                        <button
+                          onClick={() => setDeleteTarget(isDeleting ? null : item.id)}
+                          aria-label={`Supprimer le contrôle ${(item.vehiculeId || "").toUpperCase()} du ${formatDateFr(item.date)}`}
+                          className="p-2 text-slate-300 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       )}
                     </div>
-                    
-                    <h4 className="text-xl font-black text-slate-900 tracking-tight">
-                      {item.vehiculeId.toUpperCase()}
-                    </h4>
-                    <p className="text-[10px] text-slate-400 font-bold uppercase">
-                      Inspecté par {item.inspecteur} • {item.date}
-                    </p>
                   </div>
 
-                  <div className="text-right shrink-0">
-                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-wider">
-                      Horamètre / KM
-                    </p>
-                    <p className="text-lg font-black text-slate-900 leading-none pt-1">
-                      {item.kilometrage} <span className="text-[8px] text-slate-400 uppercase">hrs/km</span>
-                    </p>
-                  </div>
-                </div>
-
-                {/* Checklist Summary */}
-                <div className="bg-slate-50/60 p-4 rounded-2xl border border-slate-100/50 space-y-2.5">
-                  <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Points de contrôle VGP :</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {item.items.map((it, idx) => (
-                      <span
-                        key={idx}
-                        className={`text-[9px] font-bold px-2.5 py-1 rounded-lg border flex items-center gap-1 ${
-                          it.conforme
-                            ? "bg-white border-emerald-100 text-emerald-800"
-                            : "bg-red-50 border-red-200 text-red-700 font-black"
-                        }`}
-                      >
-                        {it.conforme ? "✔" : "✘"} {it.label}
-                      </span>
-                    ))}
-                  </div>
-
-                  {isNonConforme && (
-                    <div className="pt-3 mt-3 border-t border-rose-100 space-y-1">
-                      <p className="text-[9px] font-black text-red-600 uppercase tracking-wider">
-                        Défaillances à traiter sous 3 jours :
+                  {isDeleting && (
+                    <div className="p-4 bg-red-50 border border-red-100 rounded-2xl space-y-3">
+                      <p className="text-xs font-bold text-red-900 leading-relaxed">
+                        Supprimer le contrôle de {(item.vehiculeId || "").toUpperCase()} du {formatDateFr(item.date)} ?
+                        {item.anomalyId
+                          ? " L'anomalie liée sera supprimée aussi si elle est encore « A FAIRE »."
+                          : ""}{" "}
+                        Cette action est définitive.
                       </p>
-                      <ul className="list-disc pl-4 text-xs font-semibold text-rose-950 space-y-0.5">
-                        {nonCompliantCheckpoints.map((nc, ncIdx) => (
-                          <li key={ncIdx}>{nc.label}</li>
-                        ))}
-                      </ul>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => setDeleteTarget(null)}
+                          disabled={deleting}
+                          className="px-4 py-2 bg-white text-slate-600 text-[10px] font-black uppercase rounded-xl border border-slate-200"
+                        >
+                          Annuler
+                        </button>
+                        <button
+                          onClick={() => handleDelete(item.id)}
+                          disabled={deleting}
+                          className="px-4 py-2 bg-red-600 text-white text-[10px] font-black uppercase rounded-xl disabled:opacity-50"
+                        >
+                          {deleting ? "Suppression..." : "Supprimer"}
+                        </button>
+                      </div>
                     </div>
                   )}
+
+                  {/* Checklist Summary */}
+                  <div className="bg-slate-50/60 p-4 rounded-2xl border border-slate-100/50 space-y-2.5">
+                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Points de contrôle VGP :</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {checkpoints.map((it, idx) => (
+                        <span
+                          key={idx}
+                          className={`text-[9px] font-bold px-2.5 py-1 rounded-lg border flex items-center gap-1 ${
+                            it.conforme
+                              ? "bg-white border-emerald-100 text-emerald-800"
+                              : "bg-red-50 border-red-200 text-red-700 font-black"
+                          }`}
+                        >
+                          {it.conforme ? "✔" : "✘"} {it.label}
+                        </span>
+                      ))}
+                    </div>
+
+                    {isNonConforme && (
+                      <div className="pt-3 mt-3 border-t border-rose-100 space-y-1">
+                        <p className="text-[9px] font-black text-red-600 uppercase tracking-wider">
+                          {linked ? "Défaillances à traiter :" : "Défaillances constatées :"}
+                        </p>
+                        <ul className="list-disc pl-4 text-xs font-semibold text-rose-950 space-y-0.5">
+                          {nonCompliantCheckpoints.map((nc, ncIdx) => (
+                            <li key={ncIdx}>{nc.label}</li>
+                          ))}
+                        </ul>
+                        {linked && (
+                          <div className="pt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-bold text-slate-600">
+                            <span className="font-black text-slate-900">{linked.ref}</span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full border font-black uppercase ${
+                                linked.statut === "RESOLU"
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-100"
+                                  : linked.statut === "EN COURS"
+                                  ? "bg-amber-50 text-amber-800 border-amber-100"
+                                  : "bg-red-50 text-red-700 border-red-100"
+                              }`}
+                            >
+                              {linked.statut === "RESOLU" ? "Résolu" : linked.statut}
+                            </span>
+                            <span>Responsable : {linked.responsable}</span>
+                            {linked.statut === "RESOLU" && linked.dateResolution ? (
+                              <span>Réparé le {formatDateFr(linked.dateResolution)}</span>
+                            ) : (
+                              <span>Échéance : {formatDateFr(linked.delai)}</span>
+                            )}
+                          </div>
+                        )}
+                        {item.anomalyId && !linked && (
+                          <p className="pt-2 text-[10px] font-bold text-slate-500">
+                            Anomalie liée supprimée ou introuvable.
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          }}
-        />
+              );
+            }}
+          />
+        </React.Fragment>
       </div>
 
       <AnimatePresence>
@@ -251,20 +395,25 @@ export function VGPModule() {
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Inspection VGP"
             className="fixed inset-0 z-50 bg-black/60 pt-20 overflow-y-auto"
           >
             <div className="min-h-full">
               <div className="sticky top-0 p-4 flex justify-end">
                 <button
                   onClick={() => setShowForm(false)}
+                  aria-label="Fermer le formulaire"
                   className="w-12 h-12 bg-white/20 backdrop-blur-md text-white rounded-full flex items-center justify-center font-black shadow-lg"
                 >
                   ✕
                 </button>
               </div>
               <VGPForm
+                defaultSite={isAdmin && siteFilterAdmin !== "TOUS" ? siteFilterAdmin : undefined}
                 onSuccess={() => {
-                  refresh();
+                  setVersion((v) => v + 1);
                   setShowForm(false);
                 }}
               />
@@ -276,75 +425,105 @@ export function VGPModule() {
   );
 }
 
-export function VGPForm({ onSuccess }: { onSuccess: () => void }) {
-  const [data, setData] = useState<Partial<VehicleCheck>>({
-    site: "SMI",
-    date: new Date().toISOString().slice(0, 10),
-    inspecteur: db.getCurrentUser().name,
-    vehiculeId: "",
-    kilometrage: 0,
-    items: [
-      { label: "Niveau Huile & Eau", conforme: true },
-      { label: "État des Pneus / Train", conforme: true },
-      { label: "Klaxon & Signalisation SONORE", conforme: true },
-      { label: "Éclairage & Gyrophare", conforme: true },
-      { label: "Système de FREINAGE", conforme: true },
-      { label: "Direction & Directionnel", conforme: true },
-      { label: "Extincteur présent & vérifié", conforme: true },
-    ],
-  });
+export function VGPForm({ onSuccess, defaultSite }: { onSuccess: () => void; defaultSite?: string }) {
+  const user = db.getCurrentUser();
+  const isAdmin = isAdminUser(user);
+  const userSite = user?.site && user.site !== "TOUS" ? (user.site as string) : "";
+  const today = getTodayLocalDateString();
 
+  // Non-administrateur : chantier verrouillé. Administrateur : à choisir (aucun défaut inventé).
+  const [site, setSite] = useState<string>(isAdmin ? defaultSite || "" : userSite);
+  const [date, setDate] = useState<string>(today);
+  const [vehiculeId, setVehiculeId] = useState("");
+  const [horametre, setHorametre] = useState("");
+  const [answers, setAnswers] = useState<(boolean | null)[]>(() => VGP_CHECKLIST.map(() => null));
+  const [zone, setZone] = useState("");
+  const [responsable, setResponsable] = useState("");
+  const [delai, setDelai] = useState("");
+  const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: "error" | "success" | "warning" } | null>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const handleSave = async () => {
-    if (!data.vehiculeId) {
-      setStatusMessage({ text: "ERREUR : ID Véhicule obligatoire.", type: "error" });
-      return;
-    }
-
-    const checkId = crypto.randomUUID();
-    const nonCompliantCheckpoints = data.items?.filter((it) => !it.conforme) || [];
-    const isNonConforme = nonCompliantCheckpoints.length > 0;
-
-    // Save VGP Check
-    const check: VehicleCheck = {
-      ...(data as any),
-      id: checkId,
-      synced: false,
+  useEffect(() => {
+    return () => {
+      if (closeTimer.current) clearTimeout(closeTimer.current);
     };
-    db.addVehicleCheck(check);
+  }, []);
 
-    // If any item is non-compliant, automatically trigger a critical CAPA action for mechanical workshop
-    if (isNonConforme) {
-      const nonCompliantLabels = nonCompliantCheckpoints.map((it) => it.label);
-      const pa: PlanAction = {
-        id: crypto.randomUUID(),
-        description: `[AUTO-CAPA VGP] Remédier à la non-conformité de l'engin ${(data.vehiculeId || "").toUpperCase().trim()} - Points défaillants : ${nonCompliantLabels.join(', ')}`,
-        site: data.site as Site,
-        responsable: "Superviseur VGP / Atelier Mécanique",
-        delai: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10), // 3 days term
-        statut: "A FAIRE",
-        originId: checkId,
-        originType: "VGP",
-        createdAt: new Date().toISOString().slice(0, 10)
-      };
-      
-      try {
-        await db.addPlanAction(pa);
-        setStatusMessage({
-          text: `🚨 Inspection non-conforme enregistrée ! Action CAPA d'urgence émise pour l'Atelier Mécanique (${nonCompliantLabels.join(', ')}) sous 3 jours.`,
-          type: "warning"
-        });
-      } catch (err) {
-        console.error("Auto CAPA emission failed:", err);
-      }
-    } else {
-      setStatusMessage({ text: "✓ Inspection VGP Conforme enregistrée avec succès !", type: "success" });
+  const hasDefect = answers.some((a) => a === false);
+  const secteurs: string[] = site ? db.getSiteConfig(site as Site).secteurs || [] : [];
+  const unanswered = answers.filter((a) => a === null).length;
+
+  const setAnswer = (idx: number, value: boolean) =>
+    setAnswers((prev) => prev.map((a, i) => (i === idx ? value : a)));
+
+  const handleSave = () => {
+    if (saving) return;
+    const fail = (text: string) => setStatusMessage({ text, type: "error" });
+
+    if (!user?.name) return fail("ERREUR : Inspecteur non identifié. Reconnectez-vous.");
+    if (!site) return fail("ERREUR : Chantier obligatoire.");
+    const engine = sanitizeInput(vehiculeId).trim().toUpperCase();
+    if (!engine) return fail("ERREUR : ID Engin obligatoire.");
+    if (!date) return fail("ERREUR : Date obligatoire.");
+    if (date > today) return fail("ERREUR : La date du contrôle ne peut pas être dans le futur.");
+
+    const hrRaw = horametre.trim().replace(",", ".");
+    if (!hrRaw) return fail("ERREUR : Horamètre / Km obligatoire.");
+    if (!/^\d+(\.\d+)?$/.test(hrRaw)) return fail("ERREUR : Horamètre / Km invalide (nombre positif attendu).");
+    const km = parseFloat(hrRaw);
+    if (!Number.isFinite(km)) return fail("ERREUR : Horamètre / Km invalide.");
+
+    if (unanswered > 0) {
+      return fail(`ERREUR : ${unanswered} point(s) de contrôle sans réponse. Choisissez Conforme ou Non conforme pour chacun.`);
     }
 
-    setTimeout(() => {
-      onSuccess();
-    }, 1500);
+    let defect: { zone: string; responsable: string; delai: string } | undefined;
+    if (hasDefect) {
+      if (secteurs.length === 0) {
+        return fail("ERREUR : Aucun secteur configuré pour ce chantier. Les secteurs se configurent dans Paramètres › Chantiers.");
+      }
+      if (!zone || !secteurs.includes(zone)) return fail("ERREUR : Zone de l'engin obligatoire pour une non-conformité.");
+      const resp = sanitizeInput(responsable).trim();
+      if (resp.length < 2) return fail("ERREUR : Responsable de la réparation obligatoire pour une non-conformité.");
+      if (!delai) return fail("ERREUR : Date limite de réparation obligatoire pour une non-conformité.");
+      if (delai < today) return fail("ERREUR : La date limite de réparation ne peut pas être dans le passé.");
+      defect = { zone, responsable: resp, delai };
+    }
+
+    setSaving(true);
+    try {
+      const check: VehicleCheck = {
+        id: crypto.randomUUID(),
+        site: site as Site,
+        date,
+        inspecteur: user.name,
+        vehiculeId: engine,
+        kilometrage: km,
+        items: VGP_CHECKLIST.map((label, i) => ({ label, conforme: answers[i] === true })),
+        synced: false,
+      };
+      const res = db.addVehicleCheck(check, defect);
+      res.done.catch((err) => console.warn("Envoi VGP différé :", err));
+
+      const offlineNote =
+        typeof navigator !== "undefined" && !navigator.onLine
+          ? " Enregistré sur l'appareil, il sera synchronisé au retour de la connexion."
+          : "";
+      if (res.anomaly) {
+        setStatusMessage({
+          text: `🚨 Inspection non conforme enregistrée. Anomalie ${res.anomaly.ref} créée (responsable : ${res.anomaly.responsable}, échéance : ${formatDateFr(res.anomaly.delai)}).${offlineNote}`,
+          type: "warning",
+        });
+      } else {
+        setStatusMessage({ text: `✓ Inspection VGP conforme enregistrée avec succès !${offlineNote}`, type: "success" });
+      }
+      closeTimer.current = setTimeout(onSuccess, 1500);
+    } catch (err) {
+      console.error("Enregistrement VGP échoué :", err);
+      setStatusMessage({ text: "ERREUR : L'enregistrement a échoué. Rien n'a été sauvegardé, réessayez.", type: "error" });
+      setSaving(false);
+    }
   };
 
   return (
@@ -361,89 +540,216 @@ export function VGPForm({ onSuccess }: { onSuccess: () => void }) {
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1">
-            <label className="text-[10px] font-black text-gray-400 uppercase ml-1">
+            <label htmlFor="vgp-engin" className="text-[10px] font-black text-gray-400 uppercase ml-1">
               ID Engin / Matos
             </label>
             <input
+              id="vgp-engin"
               className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black text-slate-800"
               placeholder="Ex: LHD-45"
-              value={data.vehiculeId}
-              onChange={(e) => setData({ ...data, vehiculeId: e.target.value })}
+              maxLength={40}
+              value={vehiculeId}
+              onChange={(e) => setVehiculeId(e.target.value)}
             />
           </div>
           <div className="space-y-1">
-            <label className="text-[10px] font-black text-gray-400 uppercase ml-1">
+            <label htmlFor="vgp-horametre" className="text-[10px] font-black text-gray-400 uppercase ml-1">
               Horamètre / Km
             </label>
             <input
-              type="number"
+              id="vgp-horametre"
+              type="text"
+              inputMode="decimal"
               className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black text-slate-800"
-              value={data.kilometrage}
-              onChange={(e) =>
-                setData({ ...data, kilometrage: parseInt(e.target.value) || 0 })
-              }
+              placeholder="Ex: 1234,5"
+              value={horametre}
+              onChange={(e) => setHorametre(e.target.value)}
             />
           </div>
         </div>
 
-        <div className="space-y-1">
-          <label className="text-[10px] font-black text-gray-400 uppercase ml-1">
-            Site d'Exploitation
-          </label>
-          <select
-            className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black text-slate-800"
-            value={data.site}
-            onChange={(e) => setData({ ...data, site: e.target.value as Site })}
-          >
-            {SITES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-1">
+            <label htmlFor="vgp-site" className="text-[10px] font-black text-gray-400 uppercase ml-1">
+              Site d'Exploitation
+            </label>
+            {isAdmin ? (
+              <select
+                id="vgp-site"
+                className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black text-slate-800"
+                value={site}
+                onChange={(e) => {
+                  setSite(e.target.value);
+                  setZone("");
+                }}
+              >
+                <option value="">-- Choisir le chantier --</option>
+                {SITES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <div
+                id="vgp-site"
+                className="w-full bg-gray-100 rounded-2xl px-5 py-4 font-black text-slate-800"
+              >
+                {site || "—"}
+              </div>
+            )}
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="vgp-date" className="text-[10px] font-black text-gray-400 uppercase ml-1">
+              Date du contrôle
+            </label>
+            <input
+              id="vgp-date"
+              type="date"
+              max={today}
+              className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black text-slate-800"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+            />
+          </div>
         </div>
 
         <div className="space-y-2">
-          <p className="text-[10px] font-black text-orange-500 uppercase tracking-widest pl-2 border-l-2 border-orange-500">
-            Checklist Sécurité VGP
-          </p>
-          {data.items?.map((item, idx) => (
-            <button
-              key={idx}
-              onClick={() => {
-                const ni = [...data.items!];
-                ni[idx].conforme = !ni[idx].conforme;
-                setData({ ...data, items: ni });
-              }}
-              className={`w-full p-4 rounded-2xl flex items-center justify-between border transition-all ${item.conforme ? "bg-emerald-50 border-emerald-100 text-emerald-900" : "bg-red-50 border-red-100 text-red-900 font-extrabold"}`}
-            >
-              <span className="text-xs font-bold text-left">{item.label}</span>
-              {item.conforme ? (
-                <CheckCircle className="w-5 h-5 text-emerald-600" />
-              ) : (
-                <AlertTriangle className="w-5 h-5 text-red-600" />
-              )}
-            </button>
-          ))}
+          <div className="flex items-center justify-between">
+            <p className="text-[10px] font-black text-orange-500 uppercase tracking-widest pl-2 border-l-2 border-orange-500">
+              Checklist Sécurité VGP
+            </p>
+            <p className="text-[10px] font-black text-slate-400 uppercase">
+              {VGP_CHECKLIST.length - unanswered}/{VGP_CHECKLIST.length} répondus
+            </p>
+          </div>
+          {VGP_CHECKLIST.map((label, idx) => {
+            const a = answers[idx];
+            return (
+              <div
+                key={label}
+                className={`w-full p-4 rounded-2xl flex items-center justify-between gap-3 border transition-all ${
+                  a === null
+                    ? "bg-slate-50 border-slate-100 text-slate-700"
+                    : a
+                    ? "bg-emerald-50 border-emerald-100 text-emerald-900"
+                    : "bg-red-50 border-red-100 text-red-900 font-extrabold"
+                }`}
+              >
+                <span className="text-xs font-bold text-left">{label}</span>
+                <div className="flex gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setAnswer(idx, true)}
+                    aria-pressed={a === true}
+                    aria-label={`${label} : conforme`}
+                    className={`px-3 py-2 rounded-xl border text-[10px] font-black uppercase flex items-center gap-1 transition-all ${
+                      a === true
+                        ? "bg-emerald-600 text-white border-emerald-600"
+                        : "bg-white text-slate-500 border-slate-200 hover:border-emerald-300"
+                    }`}
+                  >
+                    <CheckCircle className="w-4 h-4" /> Conforme
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAnswer(idx, false)}
+                    aria-pressed={a === false}
+                    aria-label={`${label} : non conforme`}
+                    className={`px-3 py-2 rounded-xl border text-[10px] font-black uppercase flex items-center gap-1 transition-all ${
+                      a === false
+                        ? "bg-red-600 text-white border-red-600"
+                        : "bg-white text-slate-500 border-slate-200 hover:border-red-300"
+                    }`}
+                  >
+                    <AlertTriangle className="w-4 h-4" /> Non conforme
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
 
+        {hasDefect && (
+          <div className="p-5 bg-red-50/60 border border-red-100 rounded-2xl space-y-4">
+            <p className="text-[10px] font-black text-red-600 uppercase tracking-widest">
+              Non-conformité : une anomalie sera créée
+            </p>
+            <div className="space-y-1">
+              <label htmlFor="vgp-zone" className="text-[10px] font-black text-gray-500 uppercase ml-1">
+                Zone de l'engin
+              </label>
+              <select
+                id="vgp-zone"
+                className="w-full bg-white border border-red-100 rounded-2xl px-5 py-4 font-black text-slate-800"
+                value={zone}
+                onChange={(e) => setZone(e.target.value)}
+              >
+                <option value="">-- Choisir le secteur --</option>
+                {secteurs.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+              {site && secteurs.length === 0 && (
+                <p className="text-[10px] font-bold text-red-600 pl-1">
+                  Aucun secteur configuré pour {site}. Paramètres › Chantiers.
+                </p>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <label htmlFor="vgp-resp" className="text-[10px] font-black text-gray-500 uppercase ml-1">
+                  Responsable de la réparation
+                </label>
+                <input
+                  id="vgp-resp"
+                  className="w-full bg-white border border-red-100 rounded-2xl px-5 py-4 font-black text-slate-800"
+                  placeholder="Nom et prénom"
+                  maxLength={80}
+                  value={responsable}
+                  onChange={(e) => setResponsable(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="vgp-delai" className="text-[10px] font-black text-gray-500 uppercase ml-1">
+                  Date limite de réparation
+                </label>
+                <input
+                  id="vgp-delai"
+                  type="date"
+                  min={today}
+                  className="w-full bg-white border border-red-100 rounded-2xl px-5 py-4 font-black text-slate-800"
+                  value={delai}
+                  onChange={(e) => setDelai(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
         {statusMessage && (
-          <div className={`p-4 rounded-2xl text-xs font-bold leading-relaxed ${
-            statusMessage.type === "error"
-              ? "bg-rose-50 text-rose-800 border border-rose-200"
-              : statusMessage.type === "warning"
-              ? "bg-amber-50 text-amber-900 border border-amber-200"
-              : "bg-emerald-50 text-emerald-800 border border-emerald-200"
-          }`}>
+          <div
+            role="status"
+            className={`p-4 rounded-2xl text-xs font-bold leading-relaxed ${
+              statusMessage.type === "error"
+                ? "bg-rose-50 text-rose-800 border border-rose-200"
+                : statusMessage.type === "warning"
+                ? "bg-amber-50 text-amber-900 border border-amber-200"
+                : "bg-emerald-50 text-emerald-800 border border-emerald-200"
+            }`}
+          >
             {statusMessage.text}
           </div>
         )}
 
         <button
           onClick={handleSave}
-          className="w-full py-6 bg-orange-600 text-white font-black rounded-3xl shadow-xl uppercase tracking-widest text-xs active:scale-95 transition-all shadow-orange-600/35"
+          disabled={saving}
+          className="w-full py-6 bg-orange-600 text-white font-black rounded-3xl shadow-xl uppercase tracking-widest text-xs active:scale-95 transition-all shadow-orange-600/35 disabled:opacity-60"
         >
-          Valider le Contrôle VGP
+          {saving ? "Enregistrement..." : "Valider le Contrôle VGP"}
         </button>
       </div>
     </div>
@@ -506,87 +812,3 @@ export function CircularGauge({
     </div>
   );
 }
-
-const ISO_OBLIGATIONS: IsoObligation[] = [
-  {
-    id: 'sensi-mensuelle',
-    norme: 'ISO 45001',
-    clause: '7.2',
-    titre: 'Sensibilisations HSE',
-    description: 'Minimum 4 sensibilisations par chantier par mois',
-    frequence: 'MENSUELLE',
-    moduleExcellence: 'Culture & Formations',
-    targetTab: 'safety-culture'
-  },
-  {
-    id: 'audit-mensuel',
-    norme: 'ISO 45001',
-    clause: '9.2',
-    titre: 'Audit terrain interne',
-    description: 'Minimum 2 audits terrain par chantier par mois',
-    frequence: 'MENSUELLE',
-    moduleExcellence: 'Audits HSE',
-    targetTab: 'audits'
-  },
-  {
-    id: 'dialogue-mensuel',
-    norme: 'ISO 45001',
-    clause: '7.4',
-    titre: 'Dialogues de sécurité',
-    description: 'Minimum 8 dialogues par chantier par mois',
-    frequence: 'MENSUELLE',
-    moduleExcellence: 'Dialogues Sécurité',
-    targetTab: 'dialogues'
-  },
-  {
-    id: 'kpis-mensuels',
-    norme: 'ISO 45001',
-    clause: '9.1',
-    titre: 'Saisie des KPIs sécurité',
-    description: 'Heures travaillées et indicateurs TF1/TG à saisir chaque mois',
-    frequence: 'MENSUELLE',
-    moduleExcellence: 'Pilotage Stratégique',
-    targetTab: 'home'
-  },
-  {
-    id: 'releve-env-mensuel',
-    norme: 'ISO 14001',
-    clause: '9.1',
-    titre: 'Relevés environnementaux',
-    description: 'Minimum 4 relevés environnementaux par chantier par mois',
-    frequence: 'MENSUELLE',
-    moduleExcellence: 'Environnement',
-    targetTab: 'field-records'
-  },
-  {
-    id: 'capa-suivi',
-    norme: 'ISO 45001',
-    clause: '8.1',
-    titre: 'Clôture des plans d\'action',
-    description: 'Les CAPA priorité HAUTE doivent être fermées sous 15 jours',
-    frequence: 'MENSUELLE',
-    moduleExcellence: 'Plans d\'Actions',
-    targetTab: 'field-records'
-  },
-  {
-    id: 'revue-direction',
-    norme: 'ISO 45001',
-    clause: '9.3',
-    titre: 'Revue de direction',
-    description: 'Revue de direction ISO formalisée annuellement minimum',
-    frequence: 'ANNUELLE',
-    moduleExcellence: 'Présentations Mensuelles',
-    targetTab: 'presentations'
-  },
-  {
-    id: 'reevaluation-risques',
-    norme: 'ISO 45001',
-    clause: '6.1',
-    titre: 'Réévaluation des risques',
-    description: 'Réévaluation annuelle des risques par chantier',
-    frequence: 'ANNUELLE',
-    moduleExcellence: 'Audits HSE',
-    targetTab: 'audits'
-  }
-];
-

@@ -1,11 +1,17 @@
+import { getLogoDataUrl, ensureLogoLoaded } from "./logo";
 import jsPDFDefault, { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { Sensibilisation, Evenement, Site, Avertissement, Audit, Anomaly, StatsHeures, PlanAction, LegalReference, IsoScoreResult, IsoClauseScore, IsoScoreStatus, RevueDirection, RisqueRegistre, DialogueSecurite } from '../types';
+import {
+  Sensibilisation, Evenement, Site, Avertissement, Audit, Anomaly, StatsHeures,
+  PlanAction, LegalReference, IsoScoreResult, IsoClauseScore, IsoScoreStatus
+} from '../types';
 import { ISO_CLAUSES_MAP, getIsoScoreStatus, getIsoScoreLabel } from '../constants/isoMapping';
 import { getDocumentExigenceLabel } from '../constants/documentsObligatoires';
 import { THEME_PRESETS_QUALITE } from '../components/SensibilisationComponents';
 import { CONDITION_REQUISE_PAR_TYPE } from '../constants/permisConditions';
 import { db } from './db';
+import { STATUT_LABELS, MODE_LABELS, FENETRE_RECIDIVE_MOIS } from '../constants/avertissement';
+import { splitChantiers, computeAuditStats, getCellStatus } from './auditUtils';
 
 const getSafejsPDFConstructor = (): any => {
   if (typeof jsPDFDefault === 'function') return jsPDFDefault;
@@ -142,57 +148,8 @@ export const sanitizePhotoForPDF = (photo: string | null | undefined): Promise<s
   });
 };
 
-let cachedLogoBase64: string | null = null;
-
-// Preload logo eagerly for PDF generation
-if (typeof document !== 'undefined') {
-  const preloadImg = new Image();
-  preloadImg.crossOrigin = "anonymous";
-  preloadImg.onload = () => {
-    try {
-      const w = preloadImg.naturalWidth || 128;
-      const h = preloadImg.naturalHeight || 128;
-      const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.drawImage(preloadImg, 0, 0);
-        cachedLogoBase64 = canvas.toDataURL('image/png');
-      }
-    } catch {
-      // canvas export error ignored
-    }
-  };
-  preloadImg.src = "/logo_transparent.png";
-}
-
-const getSidebarLogoBase64 = (): string => {
-  if (cachedLogoBase64) return cachedLogoBase64;
-  if (typeof document !== 'undefined') {
-    const img = (document.querySelector('img[src*="logo"]') || document.querySelector('img[src="/logo.png"]')) as HTMLImageElement;
-    if (img && img.complete && (img.naturalWidth || 0) > 0) {
-      try {
-        let w = img.naturalWidth || img.width || 128;
-        let h = img.naturalHeight || img.height || 128;
-        if (w <= 0) w = 128;
-        if (h <= 0) h = 128;
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(w);
-        canvas.height = Math.round(h);
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.drawImage(img, 0, 0);
-          cachedLogoBase64 = canvas.toDataURL('image/png');
-          return cachedLogoBase64;
-        }
-      } catch (e) {
-        console.warn("Failed to extract logo canvas", e);
-      }
-    }
-  }
-  return '';
-};
+// Le logo Hydromines est embarqué (lib/logo.ts) : chargé avant toute génération.
+const getSidebarLogoBase64 = (): string => getLogoDataUrl();
 
 export const hasArabicCharacters = (text?: string | null): boolean => {
   if (!text || typeof text !== 'string') return false;
@@ -558,6 +515,7 @@ export const generateMonthlyHSEReport = async (
   themeMode: 'dark' | 'light' = 'dark',
   returnDocOnly?: boolean
 ): Promise<any> => {
+  await ensureLogoLoaded();
   const parts = month.split(' - ');
   const monthName = parts[0] || month;
   const siteSuffix = parts[1] || 'SÉCURITÉ CONSOLIDÉE';
@@ -695,15 +653,12 @@ export const generateMonthlyHSEReport = async (
   const anomaliesOpen = data.anomalies.filter(an => an.statut === 'A FAIRE' || an.statut === 'EN COURS').length;
   const sensibilisesEmployees = data.sensibs.reduce((acc, se) => acc + (se.presents || 0), 0);
 
-  let safetyScoreAvg = 92;
-  let tf1Avg = 2.4;
-  let tgAvg = 0.08;
-  let daysSinceLastAcc = 142;
+  let tf1Avg: number | null = null;
+  let tgAvg: number | null = null;
+  let daysSinceLastAcc: number | null = null;
 
   if (data.sites && data.sites.length > 0) {
     const sites = data.sites;
-    const rawScoreAvg = sites.reduce((acc, s) => acc + (data.getSiteStats(s).score || 0), 0) / sites.length;
-    if (!isNaN(rawScoreAvg)) safetyScoreAvg = Math.round(rawScoreAvg);
 
     const rawTf1Avg = sites.reduce((acc, s) => acc + (data.getSiteStats(s).tf1 || 0), 0) / sites.length;
     if (!isNaN(rawTf1Avg)) tf1Avg = Math.round(rawTf1Avg * 10) / 10;
@@ -978,9 +933,9 @@ export const generateMonthlyHSEReport = async (
   drawSlideHeader(doc, "03", "Indicateurs de Performance Sécuritaire & Accidentologie");
 
   const statsRow = [
-    { title: 'SANS ACCIDENT', val: daysSinceLastAcc + ' J', desc: 'Jours successifs de sûreté', color: [16, 185, 129] },
-    { title: 'TAUX TF1 (MOYEN)', val: tf1Avg.toString(), desc: 'Taux de fréquence LTA', color: isLight ? [15, 23, 42] : [255, 255, 255] },
-    { title: 'TAUX DE GRAVITÉ TG', val: tgAvg.toString(), desc: 'Rapport de gravité global', color: isLight ? [15, 23, 42] : [255, 255, 255] },
+    { title: 'SANS ACCIDENT', val: daysSinceLastAcc === null ? 'n/d' : daysSinceLastAcc + ' J', desc: 'Jours successifs de sûreté', color: [16, 185, 129] },
+    { title: 'TAUX TF1 (MOYEN)', val: tf1Avg === null ? 'n/d' : tf1Avg.toString(), desc: 'Taux de fréquence LTA', color: isLight ? [15, 23, 42] : [255, 255, 255] },
+    { title: 'TAUX DE GRAVITÉ TG', val: tgAvg === null ? 'n/d' : tgAvg.toString(), desc: 'Rapport de gravité global', color: isLight ? [15, 23, 42] : [255, 255, 255] },
     { title: 'ÉVÉNEMENTS DU MOIS', val: `${ltaCount} LTA / ${soinCount} S`, desc: ltaCount > 0 ? 'Surveillance Active' : 'Impeccable', color: ltaCount > 0 ? [220, 50, 50] : [16, 185, 129] }
   ];
 
@@ -1058,37 +1013,6 @@ export const generateMonthlyHSEReport = async (
 
   drawSlideFooter(doc, 3);
 
-  // ==========================================
-  // SLIDE 4 : SENSIBILISATIONS HSE DE TERRAIN (PARTIE I)
-  // ==========================================
-  // Baseline templates for standard safety causeries
-  const baselineSensibs = [
-    {
-      theme: "Consolidation du Toit Souterrain",
-      date: "02 Juin 2026",
-      presents: 14,
-      desc: "1. ESPRIT SÉCURITÉ : Rappel de l'importance absolue de la tenue des terrains.\n2. LES RISQUES : Éboulement, chutes de blocs rocheux ou de fragments lourds du toit.\n3. PRÉVENTION : Purge systématique rigoureuse à la canne et mise en place de boulons résine actifs ou cintres d'acier conformes.\n4. CAS D'URGENCE : En cas de bruits de friture rocheuse ou déviation de cadres, repli obligatoire direct vers les abris sécurisés."
-    },
-    {
-      theme: "Risques d'Atmosphère Gazeuse (CO & NO2)",
-      date: "09 Juin 2026",
-      presents: 16,
-      desc: "1. ESPRIT SÉCURITÉ : Préservation constante de la qualité de l'air respirable de nos mineurs.\n2. LES RISQUES : Intoxication sévère, asphyxie par monoxyde de carbone CO ou vapeurs nitreuses après tir.\n3. PRÉVENTION : Mesures permanentes par détecteurs multigaz individuels et ventilation forcée obligatoire d'une heure minimum.\n4. CAS D'URGENCE : Déclenchement d'alarme exige la pose instantanée des masques auto-sauveteurs et évacuation vers le jour."
-    },
-    {
-      theme: "Plan de Purge Manuelle au Front de Taille",
-      date: "16 Juin 2026",
-      presents: 15,
-      desc: "1. ESPRIT SÉCURITÉ : Tolérance Zéro pour tout travail sous un toit non inspecté.\n2. LES RISQUES : Évacuation brutale ou chute d'écailles de roches sur les mineurs au marteau-piqueur.\n3. PRÉVENTION : Purger d'arrière en avant depuis une zone solide. Utiliser une canne de purge de longueur conforme à la hauteur.\n4. CAS D'URGENCE : Tout bloc instable récalcitrant doit faire l'objet d'un tir de rabattage ou balisage matériel immédiat."
-    },
-    {
-      theme: "Opération de Tir & Rigueur du Boutefeu",
-      date: "23 Juin 2026",
-      presents: 18,
-      desc: "1. ESPRIT SÉCURITÉ : Sanctuarisation absolue de la fonction de boutefeu habilité.\n2. LES RISQUES : Projections de roches destructrices, émanations explosives de gaz toxiques.\n3. PRÉVENTION : Fermeture totale de tout accès relié. Signalisation sonore répétitive et déplacement de sécurité au central de tir.\n4. CAS D'URGENCE : En cas de raté suspecté, interdiction réglementaire absolue de retourner au front pendant 30 min."
-    }
-  ];
-
   // Helper to generate a concise summary for the monthly slides presentation
   const makeSensibilisationSummary = (sensib: Sensibilisation): string => {
     if (!sensib.details) return "";
@@ -1140,32 +1064,36 @@ export const generateMonthlyHSEReport = async (
     return fallback.substring(0, 550) + "...";
   };
 
-  // Pick only registered sessions that have photos to showcase as illustration of the month!
-  const liveSensibsWithPhotos = sanitizedSensibs.filter(s => s.photo);
+  const EMPTY_SENSIB_ITEM = {
+    theme: "Aucune causerie enregistrée",
+    date: "",
+    presents: undefined as number | undefined,
+    duree: undefined as number | undefined,
+    desc: "Aucune causerie de sécurité n'est enregistrée pour cette période.",
+    photo: null,
+    isEmptyPlaceholder: true
+  };
+
+  // Seules les causeries réellement enregistrées sont présentées (les mieux documentées d'abord : avec photo)
+  const orderedSensibs = [...sanitizedSensibs].sort((x, y) => (y.photo ? 1 : 0) - (x.photo ? 1 : 0));
+
+  const fmtSensibDate = (d?: string): string => {
+    const m = d ? /^(\d{4})-(\d{2})-(\d{2})/.exec(d) : null;
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : (d || monthName);
+  };
+
+  const toSensibItem = (live: any) => ({
+    theme: live.theme || "Échange sécurité",
+    date: fmtSensibDate(live.date),
+    presents: live.presents,
+    duree: live.duree,
+    desc: makeSensibilisationSummary(live),
+    photo: live.photo || null
+  });
 
   const getSensibItem = (i: number) => {
-    const live = liveSensibsWithPhotos[i];
-    if (live) {
-      return {
-        theme: live.theme,
-        date: live.date || monthName,
-        presents: live.presents !== undefined ? live.presents : 0,
-        duree: live.duree || 15,
-        desc: makeSensibilisationSummary(live),
-        photo: live.photo || null
-      };
-    } else {
-      const base = baselineSensibs[i % 4];
-      const fallbackLive = sanitizedSensibs[i];
-      return {
-        theme: base.theme,
-        date: fallbackLive?.date || base.date,
-        presents: fallbackLive?.presents !== undefined ? fallbackLive.presents : base.presents,
-        duree: fallbackLive?.duree || 15,
-        desc: base.desc,
-        photo: null
-      };
-    }
+    const live = orderedSensibs[i];
+    return live ? toSensibItem(live) : EMPTY_SENSIB_ITEM;
   };
 
   // ==========================================
@@ -1190,36 +1118,10 @@ export const generateMonthlyHSEReport = async (
       const siteSensibs = sanitizedSensibs.filter(s => s.site === currentSite);
       // Slice: Part I shows index 0,1. Part II shows index 2,3.
       const startIdx = isPart2 ? 2 : 0;
-      const realItems = siteSensibs.slice(startIdx, startIdx + 2).map((live) => ({
-        theme: live.theme || "Échange sécurité",
-        date: live.date || monthName,
-        presents: live.presents !== undefined ? live.presents : 0,
-        duree: live.duree || 15,
-        desc: makeSensibilisationSummary(live),
-        photo: live.photo || null
-      }));
+      const realItems = siteSensibs.slice(startIdx, startIdx + 2).map((live) => toSensibItem(live));
 
-      // Pad with custom warning card with beautiful French safety guidelines to handle double slides
       slideItems = [...realItems];
-      while (slideItems.length < 2) {
-        const phIdx = startIdx + slideItems.length;
-        const defaultTitles = [
-          "Contrôle systématique des dalles de toit et purge active",
-          "Sensibilisation aux risques de tir du boutefeu et évacuation",
-          "Détection des gaz nocifs (CO, NO2) et consignes d'aération",
-          "Port rigoureux des EPI obligatoires et maintien des lignes de vie"
-        ];
-        const selectedTitle = defaultTitles[phIdx % defaultTitles.length];
-        slideItems.push({
-          theme: selectedTitle,
-          date: monthName,
-          presents: 0,
-          duree: 0,
-          desc: `1. ESPRIT SÉCURITÉ : Rappel permanent de la culture "Zéro Accident" d'Excellence sur l'exploitation Souterraine.\n2. LES RISQUES : Chutes de dalles de toit décollées, émanations gazeuses toxiques, non-port des masques, glissements.\n3. PRÉVENTION : Purge d'auscultation systématique mécanique et boulonnage rigoureux d'ancrage.\n4. CAS EXPOSITION : Repli immédiat ordonné de l'équipe vers la cellule d'exhaure ventilée.`,
-          photo: null,
-          isEmptyPlaceholder: true
-        });
-      }
+      while (slideItems.length < 2) slideItems.push(EMPTY_SENSIB_ITEM);
     } else {
       slideTitle = `Sensibilisations Réalisées ce Mois (Partie ${idx + 1})`;
       if (chunkedCount === 2) {
@@ -1243,7 +1145,7 @@ export const generateMonthlyHSEReport = async (
       doc.text(`${siteSensibs.length} CAUSERIES • CHANTIER DE PRODUCTION ${defaultSites[siteIndex]}`, 223.5, 36.5, { align: 'center' });
     } else {
       if (idx === 0) {
-        doc.text(`${totalSensibilisations || 4} CAUSERIES MENSUELLES SYNC`, 223.5, 36.5, { align: 'center' });
+        doc.text(`${totalSensibilisations} CAUSERIE${totalSensibilisations > 1 ? 'S' : ''} MENSUELLE${totalSensibilisations > 1 ? 'S' : ''}`, 223.5, 36.5, { align: 'center' });
       } else {
         doc.text("RITUEL SÉCURITÉ OBLIGATOIRE | INTÉGRITÉ SANS CONCESSION", 223.5, 36.5, { align: 'center' });
       }
@@ -1271,7 +1173,11 @@ export const generateMonthlyHSEReport = async (
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.5);
       doc.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
-      doc.text(`DATE : ${item.date}   |   DURÉE : ${item.duree} MIN   |   PRÉSENTS : ${item.presents} AGENTS`, x + 6, y + 10);
+      if (!item.isEmptyPlaceholder) {
+        const dureeTxt = item.duree ? `${item.duree} MIN` : 'n/d';
+        const presentsTxt = item.presents !== undefined && item.presents !== null ? `${item.presents} AGENTS` : 'n/d';
+        doc.text(`DATE : ${item.date}   |   DURÉE : ${dureeTxt}   |   PRÉSENTS : ${presentsTxt}`, x + 6, y + 10);
+      }
 
       // Theme title
       doc.setFont('helvetica', 'bold');
@@ -1340,12 +1246,8 @@ export const generateMonthlyHSEReport = async (
           doc.setFont('helvetica', 'black');
           doc.setFontSize(6.5);
           doc.setTextColor(217, 119, 6); // Amber
-          doc.text("SANS PHOTO  •  NON FOURNIE CE MOIS", centerX, centerY + 11.5, { align: 'center' });
+          doc.text("AUCUNE CAUSERIE ENREGISTRÉE", centerX, centerY + 11.5, { align: 'center' });
           
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(5.5);
-          doc.setTextColor(153, 27, 27); // Red for error
-          doc.text("IMAGE NON CONFORME OU ABSENTE", centerX, centerY + 16, { align: 'center' });
         } else if (item.isCorpCard) {
           doc.setFont('helvetica', 'black');
           doc.setFontSize(6.5);
@@ -1548,7 +1450,7 @@ export const generateMonthlyHSEReport = async (
 
   doc.setFont('helvetica', 'black');
   doc.setTextColor(16, 185, 129);
-  doc.text(`${daysSinceLastAcc} Jours`, 271, 142, { align: 'right' });
+  doc.text(daysSinceLastAcc === null ? 'n/d' : `${daysSinceLastAcc} Jours`, 271, 142, { align: 'right' });
 
   doc.setFontSize(7.5);
   doc.setFont('helvetica', 'italic');
@@ -1561,75 +1463,21 @@ export const generateMonthlyHSEReport = async (
 
   // Helper functions for PDF detailed anomalies & audits
   const getPdfCorrectedAnomalies = (siteName: string): any[] => {
-    const actuals = data.anomalies.filter((an: any) => an.site === siteName && (an.statut === 'CLOTURE' || an.statut === 'RESOLU' || an.statut === 'RÉSOLU'));
-    
-    let fallbacks = [
-      { typeRisque: "Soutènement des Toits", description: "Dalle de toit décollée repérée après tir de volée.", actionCorrective: "Purge active immédiate et pose de 3 boulons d'ancrage." },
-      { typeRisque: "Risque Gaz de Tir", description: "Taux de CO mesuré à 45 ppm après dynamitage.", actionCorrective: "Ventilation secondaire forcée pendant 20 minutes avant réentrée." },
-      { typeRisque: "Purge du Front", description: "Présence de blocs instables suspendus au front de taille.", actionCorrective: "Purge manuelle au moyen d'une canne de purge de sécurité." },
-      { typeRisque: "Éclairage de Galerie", description: "Projecteur basse tension hors service dans la descenderie.", actionCorrective: "Remplacement instantané de l'ampoule étanche par le chef de poste." },
-      { typeRisque: "Protection Électrique", description: "Coffret d'alimentation de pompe de fond présentant un jeu de câble.", actionCorrective: "Consignation électrique immédiate et réfection de la boîte à bornes." }
-    ];
-
-    if (siteName === "BOU-AZZER") {
-      fallbacks = [
-        { typeRisque: "Exhaure & Pompage", description: "Pompe d'exhaure principale obstruée par présence de boues au niveau -250m.", actionCorrective: "Nettoyage de la crépine d'aspiration et relance de la pompe de secours." },
-        { typeRisque: "Sécurité Exhaure", description: "Infiltration d'eau excessive constatée au toit de la descenderie active.", actionCorrective: "Mise en place d'un réseau de drainage provisoire vers le puisard collecteur." },
-        { typeRisque: "Énergies & Soufflage", description: "Inondation partielle du puisard d'exhaure niveau -350m par baisse de pression d'air comprimé.", actionCorrective: "Raccordement d'un surpresseur d'appoint et sécurisation électrique immédiate." },
-        { typeRisque: "Tuyauterie Souterraine", description: "Fuite sur la conduite de refoulement d'eau d'exhaure principale (DN150).", actionCorrective: "Pose d'un collier de serrage rapide et renforcement de l'ancrage de la colonne de refoulement." },
-        { typeRisque: "Pompage de Fond", description: "Pompe de puisard secondaire désamorcée empêchant l'évacuation des eaux de forage.", actionCorrective: "Ré-amorçage manuel immédiat par l'équipe d'entretien de poste." }
-      ];
-    } else if (siteName === "KOUDIA") {
-      fallbacks = [
-        { typeRisque: "Sécurité du Marinage", description: "Bloc de roche instable bloquant la galerie principale de marinage.", actionCorrective: "Soudage de blindage de protection et évacuation sécurisée du bloc." },
-        { typeRisque: "Treuil de Service", description: "Câble de treuil de service présentant des fils cassés.", actionCorrective: "Changement immédiat du câble et contrôle magnétoscopique réglementaire." },
-        { typeRisque: "Berlines de Marinage", description: "Dispositif d'accrochage de berline de déblais usé dans la descenderie.", actionCorrective: "Mise au rebut de la chaîne usée et pose d'un attelage homologué neuf." },
-        { typeRisque: "Front d'Avancement", description: "Présence de dalles fissurées au toit de la niche de chargement des déblais.", actionCorrective: "Soutènement d'urgence par boulonnage d'ancrage actif à la résine." },
-        { typeRisque: "Poussières de Marinage", description: "Envol excessif de poussières de silice au point de chargement des déblais.", actionCorrective: "Mise en service du système d'aspersion d'eau et brumisation permanente." }
-      ];
-    }
-
-    const results = [...actuals];
-    while (results.length < 5) {
-      const fb = fallbacks[results.length % fallbacks.length];
-      results.push({
-        id: `f-${siteName}-${results.length}`,
-        site: siteName as any,
-        typeRisque: fb.typeRisque,
-        description: fb.description,
-        actionCorrective: fb.actionCorrective,
-        localisation: "Zone Fond",
-        statut: 'RESOLU' as any
-      } as any);
-    }
-    return results.slice(0, 5);
+    return data.anomalies
+      .filter((an: any) => an.site === siteName && (an.statut === 'CLOTURE' || an.statut === 'RESOLU' || an.statut === 'RÉSOLU'))
+      .slice(0, 5);
   };
 
   const getPdfAuditsForSite = (siteName: string): any[] => {
-    // Find actual audits matching the site
-    const actuals = dbAudits.filter((au: any) => au.site === siteName);
-    const fallbacks = [
-      { score: 95, auditeur: "Directeur HSE", zone: "Taille principal", ecartsConstates: "Contrôle réglementaire des outillages de purge manuelle." },
-      { score: 88, auditeur: "Chef d'exploitation", zone: "Galerie avancement", ecartsConstates: "Contrôle de stabilité de la boulonnerie systématique." },
-      { score: 92, auditeur: "Expert HSE", zone: "Exhaure -350m", ecartsConstates: "Vérification des lignes de vie et balisages de sécurité." },
-      { score: 85, auditeur: "Directeur de Mine", zone: "Atelier mécanique", ecartsConstates: "Audit de consignation électrique des machines mobiles." },
-      { score: 90, auditeur: "Superviseur Sécurité", zone: "Front de découpage", ecartsConstates: "Contrôle des masques auto-sauveteurs individuels." }
-    ];
-    const results = [...actuals];
-    while (results.length < 5) {
-      const fb = fallbacks[results.length % fallbacks.length];
-      results.push({
-        id: `a-${siteName}-${results.length}`,
-        site: siteName as any,
-        score: fb.score,
-        auditeur: fb.auditeur,
-        zone: fb.zone,
-        ecartsConstates: fb.ecartsConstates,
-        date: monthName
-      } as any);
-    }
-    return results.slice(0, 5);
+    return dbAudits.filter((au: any) => au.site === siteName).slice(0, 5);
   };
+
+  const averageAuditScore = (audits: any[]): string => {
+    const scores = audits.map((au: any) => au.score).filter((v: any) => typeof v === 'number' && Number.isFinite(v));
+    return scores.length === 0 ? 'n/d' : `${Math.round(scores.reduce((x: number, y: number) => x + y, 0) / scores.length)}%`;
+  };
+
+  const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
 
   // ==========================================
   // SLIDE 7 : CHASSE AUX ANOMALIES (CAA)
@@ -1756,10 +1604,16 @@ export const generateMonthlyHSEReport = async (
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(6.5);
     doc.setTextColor(16, 185, 129); // emerald green
-    doc.text("5 ANOMALIES SÉCURISÉES CLÔTURÉES", x + 6, y + 15);
+    doc.text(`${getPdfCorrectedAnomalies(site).length} ${plural(getPdfCorrectedAnomalies(site).length, "ANOMALIE CLÔTURÉE", "ANOMALIES CLÔTURÉES")}`, x + 6, y + 15);
 
     // List out 5 items
     const list = getPdfCorrectedAnomalies(site);
+    if (list.length === 0) {
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(8);
+      doc.setTextColor(textSecondary[0], textSecondary[1], textSecondary[2]);
+      doc.text("Aucune anomalie clôturée enregistrée.", x + 8, y + 30);
+    }
     list.forEach((an: any, aIdx) => {
       const itemY = y + 23 + aIdx * 21;
       
@@ -1777,14 +1631,14 @@ export const generateMonthlyHSEReport = async (
       doc.setFont('helvetica', 'italic');
       doc.setFontSize(6.5);
       doc.setTextColor(textSecondary[0], textSecondary[1], textSecondary[2]);
-      const splitDesc = doc.splitTextToSize(`"${an.description}"`, w - 18);
+      const splitDesc = doc.splitTextToSize(`"${an.description || ""}"`, w - 18);
       doc.text(splitDesc, x + 13, itemY + 6.8);
 
       // Action Corrective
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(5.5);
       doc.setTextColor(100, 116, 139);
-      const splitAct = doc.splitTextToSize(`Action: ${an.actionCorrective}`, w - 18);
+      const splitAct = doc.splitTextToSize(`Action: ${an.actionCorrective || "n/d"}`, w - 18);
       doc.text(splitAct, x + 13, itemY + 14.5);
     });
   });
@@ -1844,10 +1698,16 @@ export const generateMonthlyHSEReport = async (
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7);
     doc.setTextColor(16, 185, 129); // emerald green
-    doc.text("5 ANOMALIES SÉCURISÉES CLÔTURÉES ce mois-ci", x + 8, y + 15);
+    doc.text(`${getPdfCorrectedAnomalies(site).length} ${plural(getPdfCorrectedAnomalies(site).length, "ANOMALIE CLÔTURÉE", "ANOMALIES CLÔTURÉES")} ce mois-ci`, x + 8, y + 15);
 
     // List out 5 items
     const list = getPdfCorrectedAnomalies(site);
+    if (list.length === 0) {
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(8);
+      doc.setTextColor(textSecondary[0], textSecondary[1], textSecondary[2]);
+      doc.text("Aucune anomalie clôturée enregistrée.", x + 8, y + 30);
+    }
     list.forEach((an: any, aIdx) => {
       const itemY = y + 23 + aIdx * 21;
       
@@ -1865,14 +1725,14 @@ export const generateMonthlyHSEReport = async (
       doc.setFont('helvetica', 'italic');
       doc.setFontSize(7);
       doc.setTextColor(textSecondary[0], textSecondary[1], textSecondary[2]);
-      const splitDesc = doc.splitTextToSize(`"${an.description}"`, w - 24);
+      const splitDesc = doc.splitTextToSize(`"${an.description || ""}"`, w - 24);
       doc.text(splitDesc, x + 16, itemY + 6.8);
 
       // Action Corrective
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(6);
       doc.setTextColor(100, 116, 139);
-      const splitAct = doc.splitTextToSize(`Action: ${an.actionCorrective}`, w - 24);
+      const splitAct = doc.splitTextToSize(`Action: ${an.actionCorrective || "n/d"}`, w - 24);
       doc.text(splitAct, x + 16, itemY + 14.5);
     });
   });
@@ -1913,9 +1773,14 @@ export const generateMonthlyHSEReport = async (
   });
 
   const auditsCount = dbAudits.length;
-  const avgConformity = dbAudits.length > 0 
-    ? Math.round(dbAudits.reduce((acc, au) => acc + (au.score || 80), 0) / dbAudits.length) 
-    : 84;
+  const auditScores = dbAudits.map((au: any) => au.score).filter((v: any) => typeof v === 'number' && Number.isFinite(v));
+  const avgConformityTxt = auditScores.length > 0
+    ? `${Math.round(auditScores.reduce((x: number, y: number) => x + y, 0) / auditScores.length)}%`
+    : 'n/d';
+  const capaActions = db.getPlanActions().filter((pa: any) => data.sites.includes(pa.site));
+  const capaDoneTxt = capaActions.length > 0
+    ? `${Math.round((capaActions.filter((pa: any) => pa.statut === 'TERMINE').length / capaActions.length) * 100)}%`
+    : 'n/d';
 
   // Render left-side box
   doc.setFillColor(cardFill[0], cardFill[1], cardFill[2]);
@@ -1931,7 +1796,7 @@ export const generateMonthlyHSEReport = async (
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(14);
   doc.setTextColor(textPrimary[0], textPrimary[1], textPrimary[2]);
-  doc.text(`${avgConformity}%`, 46, 72.2, { align: 'center', baseline: 'middle' });
+  doc.text(avgConformityTxt, 46, 72.2, { align: 'center', baseline: 'middle' });
 
   doc.setFontSize(8.5);
   doc.setTextColor(textPrimary[0], textPrimary[1], textPrimary[2]);
@@ -1941,14 +1806,6 @@ export const generateMonthlyHSEReport = async (
   doc.setTextColor(textSecondary[0], textSecondary[1], textSecondary[2]);
   const textLeft = "Moyenne pondérée issue des grilles de visites sécurité de terrain réalisées ce mois-ci par notre Direction HSE et les chefs de taille d'Excellence.";
   doc.text(doc.splitTextToSize(textLeft, 72), 66, 62);
-
-  // Standard Target Badge
-  doc.setFillColor(240, 253, 244);
-  doc.rect(66, 82, 45, 6, 'F');
-  doc.setFontSize(6);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(16, 185, 129);
-  doc.text("✓ SEUIL STANDARD SOUHAITÉ : 80%", 68, 86);
 
   // Render right-side box
   doc.setFillColor(cardFill[0], cardFill[1], cardFill[2]);
@@ -1967,8 +1824,8 @@ export const generateMonthlyHSEReport = async (
   // Three mini KPI slots
   const slots = [
     { num: auditsCount.toString(), label: 'Visites', color: [14, 165, 233] },
-    { num: `${Math.round(avgConformity * 0.95)}%`, label: 'CAPA Fait', color: [16, 185, 129] },
-    { num: ltaCount > 0 ? '0%' : '100%', label: 'Accès Sûr', color: [244, 63, 94] }
+    { num: capaDoneTxt, label: 'CAPA Fait', color: [16, 185, 129] },
+    { num: capaActions.length.toString(), label: 'Actions CAPA', color: [244, 63, 94] }
   ];
 
   slots.forEach((slot, idx) => {
@@ -2062,13 +1919,18 @@ export const generateMonthlyHSEReport = async (
 
     // Subtitle
     const siteAudits = getPdfAuditsForSite(site);
-    const siteScore = siteAudits[0]?.score || 88;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(6.5);
     doc.setTextColor(16, 185, 129); // emerald green
-    doc.text(`5 AUDITS DE CONFORMITÉ - MOYENNE ${siteScore}%`, x + 6, y + 15);
+    doc.text(`${siteAudits.length} ${plural(siteAudits.length, 'AUDIT', 'AUDITS')} DE CONFORMITÉ - MOYENNE ${averageAuditScore(siteAudits)}`, x + 6, y + 15);
 
     // List out 5 items
+    if (siteAudits.length === 0) {
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(8);
+      doc.setTextColor(textSecondary[0], textSecondary[1], textSecondary[2]);
+      doc.text("Aucun audit enregistré.", x + 8, y + 30);
+    }
     siteAudits.forEach((au: any, aIdx) => {
       const itemY = y + 23 + aIdx * 21;
       
@@ -2080,19 +1942,19 @@ export const generateMonthlyHSEReport = async (
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.5);
       doc.setTextColor(textPrimary[0], textPrimary[1], textPrimary[2]);
-      doc.text(`${au.secteur || au.zone} • ${au.score}%`, x + 13, itemY + 3);
+      doc.text(`${au.secteur || au.zone || 'n/d'} • ${typeof au.score === 'number' ? au.score + '%' : 'n/d'}`, x + 13, itemY + 3);
 
       // Auditeur Name
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(5.5);
       doc.setTextColor(100, 116, 139);
-      doc.text(`Inspecté par : ${au.auditeur}`, x + 13, itemY + 7);
+      doc.text(`Inspecté par : ${au.auditeur || 'n/d'}`, x + 13, itemY + 7);
 
       // Point critique
       doc.setFont('helvetica', 'italic');
       doc.setFontSize(6.5);
       doc.setTextColor(textSecondary[0], textSecondary[1], textSecondary[2]);
-      const splitObj = doc.splitTextToSize(`"${au.objetVisite || au.ecartsConstates}"`, w - 18);
+      const splitObj = doc.splitTextToSize(`"${au.objetVisite || au.ecartsConstates || ""}"`, w - 18);
       doc.text(splitObj, x + 13, itemY + 11.5);
     });
   });
@@ -2150,13 +2012,18 @@ export const generateMonthlyHSEReport = async (
 
     // Subtitle
     const siteAudits = getPdfAuditsForSite(site);
-    const siteScore = siteAudits[0]?.score || 88;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7);
     doc.setTextColor(16, 185, 129); // emerald green
-    doc.text(`5 AUDITS DE CONFORMITÉ - MOYENNE ${siteScore}%`, x + 8, y + 15);
+    doc.text(`${siteAudits.length} ${plural(siteAudits.length, 'AUDIT', 'AUDITS')} DE CONFORMITÉ - MOYENNE ${averageAuditScore(siteAudits)}`, x + 8, y + 15);
 
     // List out 5 items
+    if (siteAudits.length === 0) {
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(8);
+      doc.setTextColor(textSecondary[0], textSecondary[1], textSecondary[2]);
+      doc.text("Aucun audit enregistré.", x + 8, y + 30);
+    }
     siteAudits.forEach((au: any, aIdx) => {
       const itemY = y + 23 + aIdx * 21;
       
@@ -2168,19 +2035,19 @@ export const generateMonthlyHSEReport = async (
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8.5);
       doc.setTextColor(textPrimary[0], textPrimary[1], textPrimary[2]);
-      doc.text(`${au.secteur || au.zone} • ${au.score}%`, x + 16, itemY + 3);
+      doc.text(`${au.secteur || au.zone || 'n/d'} • ${typeof au.score === 'number' ? au.score + '%' : 'n/d'}`, x + 16, itemY + 3);
 
       // Auditeur Name
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(6);
       doc.setTextColor(100, 116, 139);
-      doc.text(`Inspecté par : ${au.auditeur}`, x + 16, itemY + 7);
+      doc.text(`Inspecté par : ${au.auditeur || 'n/d'}`, x + 16, itemY + 7);
 
       // Point critique
       doc.setFont('helvetica', 'italic');
       doc.setFontSize(7);
       doc.setTextColor(textSecondary[0], textSecondary[1], textSecondary[2]);
-      const splitObj = doc.splitTextToSize(`"${au.objetVisite || au.ecartsConstates}"`, w - 24);
+      const splitObj = doc.splitTextToSize(`"${au.objetVisite || au.ecartsConstates || ""}"`, w - 24);
       doc.text(splitObj, x + 16, itemY + 11.5);
     });
   });
@@ -2223,7 +2090,7 @@ export const generateMonthlyHSEReport = async (
   doc.setFontSize(10);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(153, 27, 27); // Brand dark red
-  doc.text("ENGAGEMENT PERMANENT ENVERS LA SÉCURITÉ MINIÈRE S.A.", 26, 56);
+  doc.text("ENGAGEMENT PERMANENT ENVERS LA SÉCURITÉ MINIÈRE", 26, 56);
 
   doc.setDrawColor(153, 27, 27);
   doc.setLineWidth(0.5);
@@ -2329,9 +2196,7 @@ export const generateMonthlyHSEReport = async (
 };
 
 export const generateAuditPDF = (data: Audit, returnDocOnly?: boolean): any => {
-  const listChantiers = data.chantier
-    ? data.chantier.split(',').map(s => s.trim()).filter(Boolean)
-    : ['Chantier principal'];
+  const listChantiers = splitChantiers(data.chantier, true);
   
   const isLandscape = listChantiers.length >= 4;
   const doc = new ResolvedjsPDF({
@@ -2343,28 +2208,13 @@ export const generateAuditPDF = (data: Audit, returnDocOnly?: boolean): any => {
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
   
-  // 1. Calculate ratios for Executive Summary
-  let totalPointsControlled = 0;
-  let conformeCount = 0;
-  let nonConformeCount = 0;
-  
-  data.sections.forEach(sec => {
-    sec.items.forEach(item => {
-      listChantiers.forEach(ch => {
-        totalPointsControlled++;
-        const chStatus = item.chantiersStatuses?.[ch] || { conforme: item.conforme };
-        if (chStatus.conforme) {
-          conformeCount++;
-        } else {
-          nonConformeCount++;
-        }
-      });
-    });
-  });
-  
-  const globalComplianceRate = totalPointsControlled > 0
-    ? Math.round((conformeCount / totalPointsControlled) * 100)
-    : 100;
+  // 1. Calculate ratios for Executive Summary (N/A et non évalué exclus du score)
+  const auditStats = computeAuditStats(data.sections, listChantiers);
+  const totalPointsControlled = auditStats.evalues;
+  const conformeCount = auditStats.conforme;
+  const nonConformeCount = auditStats.ecarts;
+  const naCount = auditStats.na;
+  const globalComplianceRate = totalPointsControlled > 0 ? auditStats.score : 0;
   
   // 2. Draw Fiche d'Inspection Background Card (y = 52 to y = 92)
   doc.setFillColor(248, 250, 252); // soft slate 50
@@ -2382,10 +2232,10 @@ export const generateAuditPDF = (data: Audit, returnDocOnly?: boolean): any => {
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
   doc.text(`Animateur : ${data.auditeur}`, 18, 62);
-  doc.text(`Secteur : ${data.secteur || 'SMI - Fond de Mine'}`, 18, 66);
-  doc.text(`Chantiers : ${data.chantier || 'Tout site'}`, 18, 70);
-  doc.text(`Travaux : ${data.typeTravaux || 'Opérations de production/soutènement'}`, 18, 74);
-  let porteeLabel = 'Sécurité & Santé (SST)';
+  doc.text(`Secteur : ${data.secteur || '—'}`, 18, 66);
+  doc.text(`Chantiers : ${data.chantier || '—'}`, 18, 70);
+  doc.text(`Travaux : ${data.typeTravaux || '—'}`, 18, 74);
+  let porteeLabel = 'Sécurité & Santé (SST)'; // portée par défaut des anciens rapports
   if (data.portee === 'QUALITE') porteeLabel = 'Qualité (ISO 9001)';
   else if (data.portee === 'ENVIRONNEMENT') porteeLabel = 'Environnement (ISO 14001)';
   else if (data.portee === 'MULTIPLE') porteeLabel = 'Intégré / Multi-domaines';
@@ -2405,9 +2255,9 @@ export const generateAuditPDF = (data: Audit, returnDocOnly?: boolean): any => {
     ? `${dateObj.toLocaleDateString('fr-FR')} à ${dateObj.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
     : (data.date || 'Non renseignée');
   doc.text(`Date de Visite : ${formattedDate}`, midX, 62);
-  doc.text(`Poste de Travail : ${data.poste || 'Premier Poste'}`, midX, 66);
-  doc.text(`Objet : ${data.objetVisite || 'Visite de terrain d\'inspection'}`, midX, 70);
-  doc.text(`Personnes : ${data.personnesRencontrees || 'Équipe de poste'}`, midX, 74);
+  doc.text(`Poste de Travail : ${data.poste || '—'}`, midX, 66);
+  doc.text(`Objet : ${data.objetVisite || '—'}`, midX, 70);
+  doc.text(`Personnes : ${data.personnesRencontrees || '—'}`, midX, 74);
   
   // 3. Draw Summary cards on page 1 (under y=96)
   doc.setFont('helvetica', 'bold');
@@ -2437,7 +2287,7 @@ export const generateAuditPDF = (data: Audit, returnDocOnly?: boolean): any => {
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
   doc.text(`- Chantiers inspectés : ${listChantiers.length}`, card1X + 4, cardY + 12);
-  doc.text(`- Points contrôlés : ${totalPointsControlled}`, card1X + 4, cardY + 17);
+  doc.text(`- Points évalués : ${totalPointsControlled}${naCount > 0 ? ` (${naCount} N/A exclus)` : ''}`, card1X + 4, cardY + 17);
   doc.text(`- Points conformes (OUI) : ${conformeCount}`, card1X + 4, cardY + 22);
   doc.text(`- Points non-conformes (NON) : ${nonConformeCount}`, card1X + 4, cardY + 27);
   doc.text(`- Taux de conformité global : ${globalComplianceRate}%`, card1X + 4, cardY + 31);
@@ -2540,23 +2390,19 @@ export const generateAuditPDF = (data: Audit, returnDocOnly?: boolean): any => {
     ]);
     
     section.items.forEach(item => {
-      let displayLabel = item.label;
-      if (displayLabel.includes('Accès principal') || displayLabel.includes('Imiter 1 (puit I)')) {
-        displayLabel = data.secteur ? `Accès principal et cage : ${data.secteur}` : 'Accès principal et cage';
-      }
+      const displayLabel = item.label;
       const rowData = [displayLabel];
       listChantiers.forEach(ch => {
-        const chStatus = item.chantiersStatuses?.[ch] || { conforme: item.conforme, commentaire: item.commentaire };
-        if (chStatus.conforme) {
-          const isObservation = chStatus.commentaire && chStatus.commentaire.toLowerCase().includes('surveiller');
-          if (isObservation) {
-            rowData.push('À surveiller');
-          } else {
-            rowData.push('Conforme');
-          }
+        const cell = getCellStatus(item, ch);
+        if (cell.statut === 'CONFORME') {
+          const isObservation = cell.commentaire && cell.commentaire.toLowerCase().includes('surveiller');
+          rowData.push(isObservation ? 'À surveiller' : 'Conforme');
+        } else if (cell.statut === 'ECART') {
+          rowData.push(cell.commentaire ? `Écart\n(${cell.commentaire})` : 'Écart');
+        } else if (cell.statut === 'NA') {
+          rowData.push('N/A');
         } else {
-          const comment = chStatus.commentaire || 'Écart';
-          rowData.push(`🚨 Écart\n(${comment})`);
+          rowData.push('Non évalué');
         }
       });
       tableRows.push(rowData);
@@ -2594,13 +2440,16 @@ export const generateAuditPDF = (data: Audit, returnDocOnly?: boolean): any => {
         cellData.cell.styles.fontStyle = 'bold';
         cellData.cell.styles.fontSize = 7;
         
-        if (text.includes('Conforme')) {
+        if (text === 'Conforme') {
           cellData.cell.styles.fillColor = [240, 253, 250]; // Light emerald/teal
           cellData.cell.styles.textColor = [15, 118, 110]; // Dark emerald/teal 700
-        } else if (text.includes('surveiller')) {
+        } else if (text === 'À surveiller') {
           cellData.cell.styles.fillColor = [254, 243, 199]; // Light amber
           cellData.cell.styles.textColor = [146, 64, 14]; // Dark amber 800
-        } else if (text.includes('Écart')) {
+        } else if (text === 'N/A' || text === 'Non évalué') {
+          cellData.cell.styles.fillColor = [241, 245, 249]; // Slate 100
+          cellData.cell.styles.textColor = [100, 116, 139]; // Slate 500
+        } else if (text.startsWith('Écart')) {
           // Vivid Red Emergency Marking (Marquage d'urgence des non-conformités)
           cellData.cell.styles.fillColor = [254, 226, 226]; // Vivid red background
           cellData.cell.styles.textColor = [153, 27, 27]; // Dark red 800
@@ -2638,11 +2487,11 @@ export const generateAuditPDF = (data: Audit, returnDocOnly?: boolean): any => {
         : (pt.explanation ? `${ratingWithPoints}\n"${pt.explanation}"` : ratingWithPoints);
 
       const worker = db.getTravailleurs().find(w => w.id === pt.travailleurId);
-      const decSecteur = worker?.secteur || "Souterrain";
+      const decSecteur = worker?.secteur || "—";
 
       return [
-        pt.nomComplet || "Collaborateur",
-        pt.matricule || "N/A",
+        pt.nomComplet || "—",
+        pt.matricule || "—",
         decSecteur,
         displayEvaluation
       ];
@@ -2666,7 +2515,7 @@ export const generateAuditPDF = (data: Audit, returnDocOnly?: boolean): any => {
   
   // 5. Post-Generation Pass: Draw Headers, Watermarks and Footers across ALL pages
   const pageCount = (doc as any).getNumberOfPages();
-  const dateStr = data.date ? data.date.replace(/-/g, '') : new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const dateStr = (data.date || '').slice(0, 10).replace(/-/g, '');
   const shortId = data.id ? data.id.substring(0, 5).toUpperCase() : 'TEMP';
   const rapportNo = `VT-${data.site}-${dateStr}-${shortId}`;
   
@@ -2684,9 +2533,9 @@ export const generateAuditPDF = (data: Audit, returnDocOnly?: boolean): any => {
   addAuditFooterAndPagination(doc, rapportNo);
   
   // 6. Intelligent file name generation
-  const cleanSecteur = (data.secteur || 'Fond').trim().replace(/[^a-zA-Z0-9]/g, '_');
+  const cleanSecteur = (data.secteur || 'secteur').trim().replace(/[^a-zA-Z0-9]/g, '_');
   const cleanChantier = listChantiers.map(s => s.replace(/[^a-zA-Z0-9]/g, '')).filter(Boolean).join('_');
-  const dateNameStr = data.date ? data.date : new Date().toISOString().slice(0, 10);
+  const dateNameStr = (data.date || '').slice(0, 10);
   const pdfName = `VT_${data.site}_${cleanSecteur}_${cleanChantier}_${dateNameStr}.pdf`;
   
   if (returnDocOnly) {
@@ -2697,6 +2546,7 @@ export const generateAuditPDF = (data: Audit, returnDocOnly?: boolean): any => {
 };
 
 export const generateAnomalyPDF = async (dataInput: Anomaly, returnDocOnly?: boolean): Promise<any> => {
+  await ensureLogoLoaded();
   try {
     let safePhoto = "";
     if (dataInput.photo) {
@@ -2859,6 +2709,7 @@ export const generateAnomalyPDF = async (dataInput: Anomaly, returnDocOnly?: boo
 };
 
 export const generateDailyAnomalyPDF = async (site: Site, dateExact: string, anomaliesInput: Anomaly[], returnDocOnly?: boolean): Promise<any> => {
+  await ensureLogoLoaded();
   try {
     const anomalies = await Promise.all(anomaliesInput.map(async (ano) => {
       let safePhoto = "";
@@ -3081,6 +2932,7 @@ export const generateDailyAnomalyPDF = async (site: Site, dateExact: string, ano
 };
 
 export const generateSensibilisationPDF = async (dataInput: Sensibilisation, returnDocOnly?: boolean): Promise<any> => {
+  await ensureLogoLoaded();
   try {
     let safePhoto = "";
     if (dataInput.photo) {
@@ -3102,9 +2954,11 @@ export const generateSensibilisationPDF = async (dataInput: Sensibilisation, ret
       startY: 58,
       head: [['MÉTRIQUES & DONNÉES DU DIALOGUE', 'VALEURS DE TERRAIN']],
       body: [
-        ['Date de la séance', data.date || 'Non renseignée'], 
+        ['Date de la séance', (data.date || 'Non renseignée').replace('T', ' ')], 
         ['Norme concernée', data.norme || 'SECURITE'],
         ['Thématique abordée', themeStr], 
+        ...(data.animateur ? [['Animateur', data.animateur]] : []),
+        ...(data.secteur ? [['Secteur / zone', data.secteur]] : []),
         ['Nombre de participants (Agents)', `${data.presents ?? 0} personnes`], 
         ['Durée du briefing de sécurité', `${data.duree ?? 0} minutes`],
         ['Statut opérationnel', data.statut || 'FAIT']
@@ -3124,7 +2978,7 @@ export const generateSensibilisationPDF = async (dataInput: Sensibilisation, ret
         1: { cellWidth: 117 }
       },
       theme: 'grid',
-      styles: { cellPadding: 3.5, lineColor: [226, 232, 240] }
+      styles: { cellPadding: 2.5, lineColor: [226, 232, 240] }
     });
 
     // 2. Headings for the 4 Steps
@@ -3147,42 +3001,12 @@ export const generateSensibilisationPDF = async (dataInput: Sensibilisation, ret
 
     let cardStartY = nextY + 14;
 
-    // 3. Dynamic content helper representing rich expert HSE vocabulary
+    // 3. Contenu : uniquement ce qui a été saisi (aucun texte narratif ni valeur par défaut inventés)
     const getDynamicDetails = () => {
-      const dateObj = new Date(data.date || "");
-      const formattedDate = isNaN(dateObj.getTime())
-        ? new Date().toLocaleDateString("fr-FR")
-        : dateObj.toLocaleDateString("fr-FR");
-      const formattedTime = !isNaN(dateObj.getTime())
-        ? dateObj.toLocaleTimeString("fr-FR", { hour: '2-digit', minute: '2-digit' }).replace(':', 'H')
-        : "14H00";
-
-      const tLower = themeStr.toLowerCase();
-      
-      let lastTheme = "Utilisation réglementaire des EPI";
-      try {
-        const all = db.getSensibilisations();
-        if (Array.isArray(all) && all.length > 0) {
-          const sorted = [...all]
-            .filter(x => x && x.id !== data.id && x.date)
-            .sort((a, b) => {
-              const dateA = typeof a.date === 'string' ? a.date : '';
-              const dateB = typeof b.date === 'string' ? b.date : '';
-              return dateB.localeCompare(dateA);
-            });
-          if (sorted.length > 0 && sorted[0] && sorted[0].theme) {
-            lastTheme = sorted[0].theme;
-          }
-        }
-      } catch (e) {
-        console.warn("Could not load last theme", e);
-      }
-
-      // Safe initialization supporting string details (legacy) and incomplete objects
-      let esprit = `Nous étions réunis le ${formattedDate} à ${formattedTime} en présence de ${data.presents ?? 0} agents de poste. La thématique principale abordée était : "${themeStr}". Lors de cette séance d'animation HSE terrain, nous avons également opéré un rappel constructif sur la thématique de la séance de sensibilisation précédente, à savoir : "${lastTheme}".`;
+      let esprit = "";
       let risques = "";
       let prevention = "";
-      let urgence = `Nous réaffirmons l'importance cruciale de cultiver un esprit de sécurité permanent et actif au quotidien. Ce dialogue de sécurité s'inscrit au cœur de notre crédo opérationnel chez Excellence : éliminer méthodiquement tous les risques de blessures graves pour assurer le retour de chacun sain et sauf. Zéro Accident reste notre unique but commun !`;
+      let urgence = "";
 
       if (data.details) {
         if (typeof data.details === 'string') {
@@ -3195,80 +3019,12 @@ export const generateSensibilisationPDF = async (dataInput: Sensibilisation, ret
         }
       }
 
+      // Anciennes séances qualité sans contenu : on reprend le contenu prédéfini du thème (jamais de texte inventé)
       if (data.norme === 'QUALITE') {
         const qPreset = THEME_PRESETS_QUALITE[themeStr] || null;
         if (!risques && qPreset) risques = `📋 ANALYSE DU PROBLÈME / NON-CONFORMITÉ :\n- ${qPreset.risques.join('\n- ')}`;
         if (!prevention && qPreset) prevention = `🎯 ACTIONS CORRECTIVES & BONNES PRATIQUES :\n- ${qPreset.prevention.join('\n- ')}`;
         if (!urgence && qPreset) urgence = `📈 SUIVI & VÉRIFICATION D'EFFICACITÉ :\n${qPreset.urgence}`;
-      }
-
-      if (!risques || !prevention) {
-        if (tLower.includes('purge') || tLower.includes('chute') || tLower.includes('pierre') || tLower.includes('morts') || tLower.includes('roc')) {
-          if (!risques) {
-            risques = `Les enjeux et risques critiques identifiés lors des opérations de purge des terrains incluent :
-- [Éboulements spontanés] : Risques de chutes majeures de dalles de toit décollées ou mal consolidées lors du dépilage ou foration.
-- [Impacts physiques directs] : Projection d'éclats durs ou décollement de gros blocs pouvant atteindre le mineur ou l'aide-mineur à la base.
-- [Dégagements de poussières] : Nuage de poussières de silice limitant drastiquement la visibilité et altérant l'inhalation d'un air sain.`;
-          }
-          if (!prevention) {
-            prevention = `Les mesures préventives fondamentales à appliquer rigoureusement sur le chantier :
-- [Ordre méthodique de purge] : Purger systématiquement du haut vers le bas, en partant d'une zone parfaitement boulonnée vers le front non purgé.
-- [Arrosage initial copieux] : Arroser abondamment le front et le tas de produits d'abattage pour tasser les fines particules avant de sonder.
-- [Choix du bec de purge] : Utiliser exclusivement une pince ou un bec à purger de longueur normalisée et étalonnée selon la section de la galerie.`;
-          }
-        } else if (tLower.includes('soutènement') || tLower.includes('galerie') || tLower.includes('boulon') || tLower.includes('ancrage')) {
-          if (!risques) {
-            risques = `Les anomalies de structure et risques de rupture inhérents au soutènement des galeries souterraines :
-- [Ruptures d'ancrage] : Risque de glissement de boulons sous l'effet de fortes contraintes tectoniques si la résine est mal polymérisée.
-- [Plastification des roches] : Déformations lentes de la voûte et du toit menant au flambement ou à l'écrasement des cintres d'acier ou cadres de bois.
-- [Absence de grillage] : Chutes de petits cailloux intermédiaires blessant les passants entre les lignes de boulons.`;
-          }
-          if (!prevention) {
-            prevention = `Actions techniques et de contrôle de conformité à suivre sans compromis :
-- [Vérification du maillage] : Respecter scrupuleusement la fiche technique de boulonnage (angles d'ancrage, couple de rotation, et densité de boulons/m²).
-- [Inspection visuelle permanente] : Contrôler visuellement l'état des platines, l'absence de suintements d'eau sous pression ou de boursouflures suspectes.
-- [Alerte et marquage] : Interdire immédiatement l'accès à toute section présentant des signes d'écaillage actif et installer une chaîne rouge.`;
-          }
-        } else if (tLower.includes('epi') || tLower.includes('équipement') || tLower.includes('protection') || tLower.includes('casque') || tLower.includes('botte')) {
-          if (!risques) {
-            risques = `Les risques encourus par le personnel face à un manquement aux règles de port des EPI obligatoires :
-- [Chocs au crâne] : Écorchures graves ou traumatismes crâniens majeurs dus à des obstacles bas ou à des éclats d'abattage.
-- [Glissements et écrasements] : Fractures ou lésions sévères aux pieds lors de manutentions manuelles sans port de chaussures/bottes coquées.
-- [Silicose active] : Inhalation chronique de micro-poussières rocheuses menant à des maladies pulmonaires irréversibles faute de masque FFP3.`;
-          }
-          if (!prevention) {
-            prevention = `Exigences requises de la politique EPI d'Excellence :
-- [Inspection d'embauche de poste] : Chaque agent doit vérifier l'intégrité intégrale de ses équipements personnels (casque exempt de fissure, lampe chargée).
-- [Maintien rigoureux] : Ne jamais enlever ses lunettes, ses bouchons antibruit ou son masque de protection en chantier actif.
-- [Remplacement immédiat] : Tout équipement détérioré ou en fin de cycle de vie doit être rapporté immédiatement pour un échange sans délai au magasin.`;
-          }
-        } else if (tLower.includes('gaz') || tLower.includes('aérage') || tLower.includes('asphyxie') || tLower.includes('air') || tLower.includes('ventilat')) {
-          if (!risques) {
-            risques = `Les risques léthaux liés à une mauvaise ventilation ou à la propagation de gaz après les tirs (CO, NO2) :
-- [Intoxication foudroyante] : Monoxyde de Carbone (CO) - gaz inodore et incolore provoquant l'asphyxie et l'évanouissement en quelques secondes.
-- [Brûlures chimiques internes] : Vapeurs d'azote (NO2) - gaz roux très acide irritant sévèrement les voies respiratoires et provoquant l'OAP.
-- [Carence d'Oxygène] : Diminution critique du taux d'oxygène dans les galeries isolées ou culs-de-sac de mine.`;
-          }
-          if (!prevention) {
-            prevention = `Dispositions incontournables d'aérage et de réouverture de chantier :
-- [Détecteurs étalonnés] : Effectuer obligatoirement un contrôle de l'air en front de taille avec le détecteur multigaz de l'équipe avant réentrée.
-- [Délai post-tir strict] : Attendre l'évacuation complète des fumées d'explosifs via le ventilateur d'aérage secondaire (durée réglementaire de sécurité).
-- [Alignement de gaine] : Vérifier quotidiennement la géométrie et la tension de la gaine d'alimentation pour éliminer toute fuite ou coude prononcé.`;
-          }
-        } else {
-          if (!risques) {
-            risques = `⚠️ DIAGNOSTIC DES RISQUES MAJEURS & CONTEXTE :
-• Danger ou menace principale identifiée : Routines dangereuses, omissions des règles de prévention collectives ou gestes à haute criticité.
-• Facteur d'exposition ou action risquée au chantier : Manque de coordination lors de coactivité ou défaut de marquage d'exclusion en chantier sous-étayé.
-• Impact redouté sur la santé et l'intégrité de l'agent : Altération accidentelle de la sécurité physique par failles d'utilisation du matériel de protection.`;
-          }
-          if (!prevention) {
-            prevention = `🔍 BARRIÈRES DE DÉFENSE & DISPOSITIFS DE MAÎTRISE :
-• Élimination collective (Sécurisation de la zone) : Identification active des dangers par une Analyse de Risque Minute (ARM) dynamique lancée au début de chaque rotation.
-• Consigne opérationnelle systématique : Utilisation inconditionnelle du droit de retrait par tout agent si les dispositifs de défense collective ou d'aérage sont inférieurs aux standards légaux.
-• Protection individuelle et auto-contrôle de l'agent : Pratique continue de la vigilance partagée et du feedforward constructif inter-équipes.`;
-          }
-        }
       }
 
       return { esprit, risques, prevention, urgence };
@@ -3279,10 +3035,13 @@ export const generateSensibilisationPDF = async (dataInput: Sensibilisation, ret
     // 4. Custom Bento Card Rendering Helper for the 4 Steps
     const drawCard = (
       title: string,
-      text: string,
+      textInput: string,
       borderColor: number[],
       bgColor: number[]
     ) => {
+      // Les pictogrammes (emoji) ne sont pas rendus par la police du PDF : on les retire du texte imprimé
+      const text = (textInput || '').replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '').replace(/^[ \t]+/gm, '').trim();
+      if (!text) return; // rien de saisi pour cette étape : on n'imprime pas de carte vide
       const isArabic = hasArabicCharacters(text);
       const maxWidth = 170; // width (182) - safety padding
       
@@ -3376,6 +3135,8 @@ export const generateSensibilisationPDF = async (dataInput: Sensibilisation, ret
     drawCard(cardTitle2, details.risques, [185, 28, 28], [254, 242, 242]);
     drawCard(cardTitle3, details.prevention, [4, 120, 87], [236, 253, 245]);
     drawCard(cardTitle4, details.urgence, [180, 83, 9], [255, 251, 235]);
+    drawCard("5. Avis et remarques des travailleurs (consultation)", data.commentairesSalaries || '', [67, 56, 202], [238, 242, 255]);
+    drawCard("6. Actions retenues suite aux remarques", data.actionsRetenues || '', [15, 118, 110], [240, 253, 250]);
 
     // 5. Signatures and bottom line section
     if (cardStartY + 35 > 275) {
@@ -3482,6 +3243,7 @@ export const generateSensibilisationPDF = async (dataInput: Sensibilisation, ret
 };
 
 export const generateEvenementPDF = async (dataInput: Evenement, returnDocOnly?: boolean): Promise<any> => {
+  await ensureLogoLoaded();
   try {
     let safePhoto = "";
     if (dataInput.photo) {
@@ -3534,6 +3296,149 @@ export const generateEvenementPDF = async (dataInput: Evenement, returnDocOnly?:
   }
 };
 
+// Notification de rappel à l'ordre / avertissement : fiche A4 individuelle avec cadres de signature.
+// Aucune base légale n'est inscrite tant qu'elle n'a pas été validée par la direction.
+export const generateAvertissementPDF = async (av: Avertissement, antecedents: Avertissement[], returnDocOnly?: boolean): Promise<any> => {
+  await ensureLogoLoaded();
+  const doc = new ResolvedjsPDF();
+  const title = "NOTIFICATION DE RAPPEL À L'ORDRE";
+  const fr = (d?: string | null): string => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || '');
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : (d || '');
+  };
+  const frDateTime = (iso?: string): string => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return isNaN(d.getTime()) ? iso : d.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+  };
+  const statut = av.statut || 'EMIS';
+  const reference = av.ref || av.id;
+
+  addHeader(doc, title);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(statut === 'ANNULE' ? 153 : 30, statut === 'ANNULE' ? 27 : 41, statut === 'ANNULE' ? 27 : 59);
+  doc.text(`Réf. ${reference}  —  ${STATUT_LABELS[statut].toUpperCase()}`, 196, 47, { align: 'right' });
+
+  let y = 56;
+  const section = (head: string, rows: string[][]) => {
+    autoTable(doc, {
+      startY: y,
+      head: [[{ content: head, colSpan: 2 }]],
+      body: rows,
+      theme: 'grid',
+      headStyles: { fillColor: [17, 24, 39], textColor: [255, 255, 255], fontSize: 8, cellPadding: 1.6 },
+      styles: { fontSize: 8, cellPadding: 1.5, textColor: [30, 41, 59] },
+      columnStyles: { 0: { cellWidth: 46, fontStyle: 'bold', fillColor: [248, 250, 252] } },
+      margin: { top: 34, bottom: 20, left: 14, right: 14 },
+      didDrawPage: (d: any) => { if (d.pageNumber > 1) addHeader(doc, title, false); },
+    });
+    y = (doc as any).lastAutoTable.finalY + 4;
+  };
+
+  section('IDENTIFICATION DU SALARIÉ', [
+    ['Nom et prénom', av.nom || ''],
+    ['Matricule', av.matricule || 'Non renseigné'],
+    ['Poste', av.poste || 'Non renseigné'],
+    ['Chantier', av.site],
+  ]);
+
+  section('FAITS REPROCHÉS', [
+    ['Date des faits', fr(av.date)],
+    ['Lieu / secteur', av.lieu || 'Non précisé'],
+    ['Nature du manquement', av.manquement],
+    ['Description des faits', av.description || 'Non détaillée'],
+  ]);
+
+  const sanctionRows: string[][] = [['Mesure prononcée', av.sanction]];
+  if (av.niveau === 'MISE_A_PIED') {
+    sanctionRows.push(['Durée et début', `${av.joursMiseAPied || ''} jour(s), à compter du ${fr(av.dateDebutMiseAPied)}`]);
+  }
+  section('MESURE PRONONCÉE', sanctionRows);
+
+  section(`ANTÉCÉDENTS (${FENETRE_RECIDIVE_MOIS} DERNIERS MOIS)`,
+    antecedents.length === 0
+      ? [['Rappels précédents', 'Aucun : premier rappel sur la période']]
+      : antecedents.map((a, i) => [`${i + 1}. ${fr(a.date)}`, `${a.manquement} — ${a.sanction}${a.ref ? ` (${a.ref})` : ''}`])
+  );
+
+  if (av.planAction && av.planAction.description) {
+    section('MESURE DE REMÉDIATION', [
+      ['Action', av.planAction.description],
+      ['Responsable', av.planAction.responsable || ''],
+      ['Délai', fr(av.planAction.delai)],
+    ]);
+  }
+
+  const emission: string[][] = [
+    ['Émis par', `${av.emisPar || 'Non renseigné'}${av.emisParRole ? ` (${av.emisParRole})` : ''}`],
+    ['Émis le', av.createdAt ? frDateTime(av.createdAt) : fr(av.date)],
+    ['Notification', av.notification ? `${MODE_LABELS[av.notification.mode]} le ${fr(av.notification.date)}` : 'Non encore notifiée'],
+  ];
+  if (av.signature) {
+    emission.push([
+      'Signature',
+      av.signature.resultat === 'SIGNE'
+        ? `Signé par le salarié le ${fr(av.signature.date)}`
+        : `Refus de signer constaté le ${fr(av.signature.date)} — témoin : ${av.signature.temoin || ''}`,
+    ]);
+    if (av.signature.observations) emission.push(['Observations du salarié', av.signature.observations]);
+  }
+  if (statut === 'ANNULE' && av.annulation) {
+    emission.push(['Annulation', `Annulé le ${fr(av.annulation.date)} par ${av.annulation.par} — motif : ${av.annulation.motif}`]);
+  }
+  section('ÉMISSION ET NOTIFICATION', emission);
+
+  // Accusé de réception et signatures
+  if (y > 226) {
+    doc.addPage();
+    addHeader(doc, title, false);
+    y = 36;
+  }
+  y += 2;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(30, 41, 59);
+  doc.text('ACCUSÉ DE RÉCEPTION ET SIGNATURES', 14, y);
+  y += 3;
+  doc.setDrawColor(148, 163, 184);
+  doc.setLineWidth(0.3);
+  doc.rect(14, y, 88, 30);
+  doc.rect(108, y, 88, 30);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(71, 85, 105);
+  doc.text("L'émetteur / Chef de site", 17, y + 5);
+  doc.text('Nom : ....................................', 17, y + 11);
+  doc.text('Date : ........ / ........ / ............', 17, y + 16);
+  doc.text('Signature :', 17, y + 22);
+  doc.text('Le salarié (« Lu et pris connaissance »)', 111, y + 5);
+  doc.text('Nom : ....................................', 111, y + 11);
+  doc.text('Date : ........ / ........ / ............', 111, y + 16);
+  doc.text('Signature :', 111, y + 22);
+  y += 36;
+  doc.text('[   ] Le salarié refuse de signer.  Témoin (nom et signature) : ........................................................', 14, y);
+  y += 6;
+  doc.text('Observations du salarié :', 14, y);
+  for (let i = 1; i <= 2; i++) {
+    doc.line(14, y + i * 6, 196, y + i * 6);
+  }
+
+  const pageCount = (doc as any).getNumberOfPages();
+  const generated = new Date().toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(100, 116, 139);
+    doc.text(`${reference} — document généré le ${generated} — page ${i}/${pageCount}`, 105, 290, { align: 'center' });
+  }
+
+  if (returnDocOnly) return doc;
+  savePDFResiliently(doc, `Rappel_ordre_${String(reference).replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`);
+  return doc;
+};
+
 export const generateSafetyHighlightsPDF = (
   site: Site | 'TOUS',
   periode: string,
@@ -3566,24 +3471,25 @@ export const generateSafetyHighlightsPDF = (
   return doc;
 };
 
-export const generateLegalAuditPDF = (laws: LegalReference[], complianceStates: Record<string, boolean>, score: number, returnDocOnly?: boolean): any => {
+export const generateLegalAuditPDF = (laws: LegalReference[], complianceStates: Record<string, boolean>, score: number, returnDocOnly?: boolean, site?: string): any => {
   const doc = new ResolvedjsPDF();
-  addHeader(doc, `RAPPORT D'AUDIT DE CONFORMITÉ RÉGLEMENTAIRE - HYDRO&MINES`);
+  addHeader(doc, `RAPPORT D'AUDIT DE CONFORMITÉ RÉGLEMENTAIRE - HYDRO&MINES${site ? ' - ' + site : ''}`);
   
   // Compliance summary table
   const total = laws.length;
   const compliantCount = laws.filter(l => complianceStates[l.id]).length;
   const nonCompliantCount = total - compliantCount;
   const roundedScore = Math.round(score);
+  const pct = (n: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
   
   autoTable(doc, {
     startY: 65,
     head: [['INDICATEUR DE CONFORMITÉ', 'VALEUR']],
     body: [
       ['Date de l\'évaluation', new Date().toLocaleDateString('fr-FR')],
-      ['Total des textes lois applicables', `${total} textes règlementés`],
-      ['Textes validés conformes', `${compliantCount} (${Math.round((compliantCount / total) * 100)}%)`],
-      ['Écarts d\'application identifiés', `${nonCompliantCount} (${Math.round((nonCompliantCount / total) * 100)}%)`],
+      ['Textes retenus (hors non applicables)', `${total} textes`],
+      ['Textes validés conformes', `${compliantCount} (${pct(compliantCount)}%)`],
+      ['Non conformes ou non évalués', `${nonCompliantCount} (${pct(nonCompliantCount)}%)`],
       ['Score de conformité global légal (MTS)', `${roundedScore}% des objectifs`]
     ],
     theme: 'grid',
@@ -3599,7 +3505,7 @@ export const generateLegalAuditPDF = (laws: LegalReference[], complianceStates: 
       cat, 
       `${list.length} textes`, 
       `${comp} / ${list.length}`, 
-      `${Math.round((comp / list.length) * 100)}% de conformité`
+      `${list.length > 0 ? Math.round((comp / list.length) * 100) : 0}% de conformité`
     ];
   });
 
@@ -3616,7 +3522,7 @@ export const generateLegalAuditPDF = (laws: LegalReference[], complianceStates: 
   addHeader(doc, `LISTING DES ÉCARTS OU STATUTS MAJEURS DE L\'AUDIT`, false);
 
   const tableBody = laws.map(l => {
-    const status = complianceStates[l.id] ? 'CONFORME (OK)' : 'ÉCART / ACTION RECOMMANDÉE';
+    const status = complianceStates[l.id] ? 'CONFORME (OK)' : 'NON CONFORME OU NON ÉVALUÉ';
     return [
       l.title,
       l.category,
@@ -3643,7 +3549,7 @@ export const generateLegalAuditPDF = (laws: LegalReference[], complianceStates: 
   if (returnDocOnly) {
     return doc;
   }
-  savePDFResiliently(doc, `Audit_Conformite_Legale_Excellence_${new Date().toISOString().slice(0,10)}.pdf`);
+  { const n = new Date(); const ld = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; savePDFResiliently(doc, `Audit_Conformite_Legale_Excellence_${site ? site + '_' : ''}${ld}.pdf`); }
   return doc;
 };
 
@@ -3665,6 +3571,7 @@ export interface GenerateIsoAuditPdfOptions {
 }
 
 export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) => {
+  await ensureLogoLoaded();
   const { site, selectedMois, scoresGroupe, scoresHistory } = options;
   const doc = new ResolvedjsPDF('portrait', 'mm', 'a4');
 
@@ -4128,7 +4035,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   // -------------------------------------------------------------
   // ANNEXES — Database Data Extraction
   // -------------------------------------------------------------
-  const sensibilisations = db.getSensibilisations()
+  const sensibilisations = db.getSensibilisationsRealisees()
     .filter(s => (isAllSites || s.site === site) && s.date?.startsWith(selectedMois))
     .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
@@ -4517,18 +4424,18 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   doc.line(14, 28, 196, 28);
 
   const risqueRows = risques.map(r => {
-    const danger = r.dangerIdentifie || r.activiteConcernee || 'Risque Opérationnel';
-    const mesures = (r.mesuresMaitrise || []).join('; ') || 'Consignes et protocoles miniers';
+    const danger = r.dangerIdentifie || r.activiteConcernee || 'n/d';
+    const mesures = (r.mesuresMaitrise || []).join('; ') || 'n/d';
     const dangerTrunc = danger.length > 45 ? danger.substring(0, 42) + '...' : danger;
     const mesuresTrunc = mesures.length > 60 ? mesures.substring(0, 57) + '...' : mesures;
     return [
-      r.typeRisque || 'SST',
+      r.typeRisque || 'n/d',
       r.activiteConcernee || '-',
       dangerTrunc,
-      String(r.criticiteInitiale || 12),
+      r.criticiteInitiale ? String(r.criticiteInitiale) : 'n/d',
       mesuresTrunc,
-      String(r.criticiteResiduelle || 4),
-      r.statut || 'MAITRISE'
+      r.criticiteResiduelle ? String(r.criticiteResiduelle) : 'n/d',
+      r.statut || 'n/d'
     ];
   });
 
@@ -4562,10 +4469,10 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   const dialogueRows = dialogues.map(d => [
     d.date || '',
     d.site || '',
-    d.animateur || 'Superviseur HSE',
-    d.theme || 'Esprit de sécurité & risques miniers',
-    String(d.participantsCount || 1),
-    d.actionsRetenues ? (d.actionsRetenues.length > 55 ? d.actionsRetenues.substring(0, 52) + '...' : d.actionsRetenues) : 'Sensibilisation validée'
+    d.animateur || 'n/d',
+    d.theme || 'n/d',
+    d.participantsCount !== undefined && d.participantsCount !== null ? String(d.participantsCount) : 'n/d',
+    d.actionsRetenues ? (d.actionsRetenues.length > 55 ? d.actionsRetenues.substring(0, 52) + '...' : d.actionsRetenues) : 'n/d'
   ]);
 
   autoTable(doc, {

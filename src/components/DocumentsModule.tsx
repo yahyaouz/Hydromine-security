@@ -1,17 +1,17 @@
 import React, { useState, useEffect, useCallback } from "react";
 import {
-  FileText, Plus, Search, Filter, CheckCircle, AlertTriangle, Clock,
-  Calendar, Building, FileCheck, RefreshCw, Upload, X, Shield, ChevronDown,
-  ChevronRight, ArrowRight, Eye, Edit2, Edit, Trash2, Download, Check, AlertOctagon,
-  ExternalLink, Layers, FolderOpen, Paperclip, Award
+  FileText, Plus, CheckCircle, AlertTriangle, Clock, X, Edit, Trash2, FolderOpen,
+  Paperclip, Award
 } from "lucide-react";
 import { Site, DocumentIso, DocCategorie, DocStatut } from "../types";
 import { db } from "../lib/db";
 import { storage } from "../lib/firebase";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { ISO_CLAUSES_MAP } from "../constants/isoMapping";
-import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calculerDateRevision, getDocumentExigenceLabel, isClauseExigee } from "../constants/documentsObligatoires";
-import { Pagination } from "./CommonUI";
+import {
+  getDocumentsManquants, DocumentTemplate, calculerDateRevision,
+  getDocumentExigenceLabel, isClauseExigee
+} from "../constants/documentsObligatoires";
 import { DemandeSuppressionModal } from "./DemandeSuppressionModal";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
 

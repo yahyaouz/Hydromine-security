@@ -1,105 +1,56 @@
-import React, { useState, useEffect, useRef, cloneElement, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
-  Shield, Home, BookOpen, AlertTriangle, Slash, BarChart2, BarChart3, CheckCircle, RefreshCcw, User,
-  MapPin, Clock, ChevronRight, ChevronLeft, ChevronDown, PlusCircle, Edit2, UserPlus, FolderTree,
-  Move, TrendingDown, TrendingUp, Triangle, Users, Settings, Plus, Sparkles, FileText, Filter,
-  Search, Trash2, ChartArea, FileDown, ClipboardCheck, Activity, Newspaper, ShieldCheck, BrainCircuit,
-  Award, Camera, Timer, History, Edit, Lock, Globe, Calendar, Zap, Wind, Flame, Lightbulb,
-  ArrowLeft, ArrowRight, ShieldAlert, Book, HelpCircle, Scale, ExternalLink, AlertOctagon, Mic,
-  MessageSquare, Square, Play, Pause, Circle, RotateCcw, Cpu, XCircle, Bell, TriangleAlert,
-  Moon, Sun, Trophy, Sliders, PanelLeftOpen, PanelLeftClose, LogOut, Send, Eye, Megaphone,
-  Info, Mail, Monitor, Smartphone, Wifi, WifiOff, RefreshCw, FolderOpen, Paperclip, ChevronUp,
-  Upload, X, Target, Check, Layers, Truck, Star, CheckSquare
+  AlertTriangle, CheckCircle, User, MapPin, Clock, Edit2, Plus, Filter, Search, Trash2,
+  Award, Edit, ShieldAlert, AlertOctagon, Sliders, X, Target, Check, Layers, Truck, Star
 } from "lucide-react";
-import { motion, AnimatePresence } from "motion/react";
+import { motion } from "motion/react";
 import {
-  Site, AuditSection, Sensibilisation, Evenement, Avertissement, StatsHeures, Travailleur, Audit,
-  PlanAction, UserProfile, Anomaly, EmergencyAlert, Take5, VehicleCheck, EnvMonitoring, LockedMonth,
-  LegalReference, LawCategory, SafetyFlash, SafetyToolTemplate, EnrichedSafetyTheme, SafetyQuizQuestion,
-  Witness, RisqueRegistre, ObjectifCible, ChangementSME, Fournisseur, NiveauProbabilite, NiveauGravite, VLEP, SiteConfig,
-  ChecklistItemConfig, AuditPointage, PointageExplanation, PlannedDay, DialogueEditLog, HierarchyCategory,
-  MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, HseWeeklyReport,
-  IsoObligation, ObligationFrequence, ObligationStatut, ObligationEcheance, DocumentIso, DocCategorie,
-  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog, EtapeCycleDeVie
+  Site, PlanAction, RisqueRegistre, ObjectifCible, ChangementSME, Fournisseur,
+  NiveauProbabilite, NiveauGravite, EtapeCycleDeVie
 } from "../types";
-import { db, SecurityThreat, BannedUser } from "../lib/db";
-import { sanitizeInput, detectThreat, validateImageFile, buildThreatReport } from "../lib/security";
-import { auth, db as firestore, storage } from "../lib/firebase";
-import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
-import { doc, onSnapshot, collection } from "firebase/firestore";
-import { PDFDownloadLink } from "./PDFDownloadLink";
-import { ISO_DETAILS, ETAPES_CYCLE_DE_VIE, ETAPES_CYCLE_DE_VIE_LABELS } from "../constants/isoData";
-import { ISO_CLAUSES_MAP, getIsoScoreStatus, getIsoScoreColor, getIsoScoreLabel } from "../constants/isoMapping";
-import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calculerDateRevision } from "../constants/documentsObligatoires";
-import { LAWS_DATA } from "../constants/laws";
-import { VLEP_DATA } from "../constants/vlep";
-import { SAFETY_FLASHES, SAFETY_TOOLS, ENRICHED_THEMES } from "../constants/safetyCulture";
-import {
-  generateSensibilisationPDF,
-  generateEvenementPDF,
-  generateSafetyHighlightsPDF,
-  generateAuditPDF,
-  generateAnomalyPDF,
-  generateDailyAnomalyPDF,
-  generateMonthlyHSEReport,
-  generateLegalAuditPDF,
-  generateIsoAuditPdf,
-} from "../lib/pdf";
-import { Pagination } from "./CommonUI";
+import { db } from "../lib/db";
+import { sanitizeInput } from "../lib/security";
+import { ETAPES_CYCLE_DE_VIE, ETAPES_CYCLE_DE_VIE_LABELS } from "../constants/isoData";
+import { getTodayLocalDateString } from "../lib/dateUtils";
 import { DemandeSuppressionModal } from "./DemandeSuppressionModal";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
-const THEMES = [
-  "Gestion des parois et purge (Puits/Galeries)",
-  "Risques Gaz : CO, NO2 et méthane au fond",
-  "Ventilation : Circuit d'air et barrages",
-  "Manipulation des explosifs et tirs de mine",
-  "Consignation et Lock-Out électrique",
-  "Circulation des engins en rampe et galeries",
-  "Soutènement : Boulonnage, Grillage et Gunitage",
-  "Incendie au fond : Utilisation des auto-sauveteurs",
-  "Travail en hauteur sur échelles et plateformes",
-  "Manutention manuelle et ergonomie en milieu exigu",
-  "Risques liés aux convoyeurs et points rentrants",
-  "Signalisation et communication au fond (Radio/Codes)",
-  "Lutte contre la poussière : Abattage et Arrosage",
-  "Premiers secours en milieu souterrain",
-  "Huiles usagées et déchets dangereux",
-  "Vérification des engins avant poste (Prise en main)",
-  "Consignes en cas de perte de visibilité (Fumée/Poussière)",
-  "Sécurité du personnel en zone de tir",
-  "Gestion des déchets et propreté des galeries",
-];
+const normalizeSearch = (s: string) =>
+  (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
 
 export function RegistreRisquesModule() {
-  const [filterSite, setFilterSite] = useState<Site | 'TOUS'>('TOUS');
+  const [filterSite, setFilterSite] = useState<Site | 'TOUS'>(() => {
+    const u: any = db.getCurrentUser();
+    const adm = !!(u && (u.role === 'ADMIN_HSE' || u.actualRole === 'SUPER_ADMIN' || u.actualRole === 'ADMIN' || u.role === 'SUPER_ADMIN'));
+    return !adm && u?.site && u.site !== 'TOUS' ? (u.site as Site) : 'TOUS';
+  });
   const [filterType, setFilterType] = useState<'TOUS' | 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE'>('TOUS');
+  const [filterStatut, setFilterStatut] = useState<'TOUS' | 'ACTIF' | 'MAITRISE' | 'OBSOLETE'>('TOUS');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 15;
   const [risques, setRisques] = useState<RisqueRegistre[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRisque, setEditingRisque] = useState<RisqueRegistre | null>(null);
 
   // Form states
-  const [formSite, setFormSite] = useState<Site>('SMI');
+  const [formSite, setFormSite] = useState<Site>(() => (filterSite === 'TOUS' ? 'SMI' : filterSite));
   const [formTypeRisque, setFormTypeRisque] = useState<'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE'>('SECURITE');
   const [formCategorie, setFormCategorie] = useState<string>('Soutènement / Purge');
   const [formActivite, setFormActivite] = useState<string>('');
   const [formDanger, setFormDanger] = useState<string>('');
   const [formConsequence, setFormConsequence] = useState<string>('');
-  const [formProbaInit, setFormProbaInit] = useState<NiveauProbabilite>(3);
-  const [formGravInit, setFormGravInit] = useState<NiveauGravite>(3);
+  const [formProbaInit, setFormProbaInit] = useState<NiveauProbabilite | ''>('');
+  const [formGravInit, setFormGravInit] = useState<NiveauGravite | ''>('');
   const [formMesuresText, setFormMesuresText] = useState<string>('');
   const [formPlanActionId, setFormPlanActionId] = useState<string>('');
-  const [formProbaRes, setFormProbaRes] = useState<NiveauProbabilite>(2);
-  const [formGravRes, setFormGravRes] = useState<NiveauGravite>(2);
+  const [formProbaRes, setFormProbaRes] = useState<NiveauProbabilite | ''>('');
+  const [formGravRes, setFormGravRes] = useState<NiveauGravite | ''>('');
   const [formResponsable, setFormResponsable] = useState<string>('');
-  const [formDateEval, setFormDateEval] = useState<string>(new Date().toISOString().slice(0, 10));
-  const [formDateRevision, setFormDateRevision] = useState<string>(() => {
-    const d = new Date();
-    d.setFullYear(d.getFullYear() + 1);
-    return d.toISOString().slice(0, 10);
-  });
+  const [formDateEval, setFormDateEval] = useState<string>('');
+  const [formDateRevision, setFormDateRevision] = useState<string>('');
   const [formStatut, setFormStatut] = useState<'ACTIF' | 'MAITRISE' | 'OBSOLETE'>('ACTIF');
   const [formDocumentDir, setFormDocumentDir] = useState<string>('');
   const [formNatureRisqueOpp, setFormNatureRisqueOpp] = useState<'RISQUE' | 'OPPORTUNITE'>('RISQUE');
@@ -108,6 +59,10 @@ export function RegistreRisquesModule() {
   const [formTravailleursConsultes, setFormTravailleursConsultes] = useState<string>('');
   const [formSituationTravail, setFormSituationTravail] = useState<'HABITUELLE' | 'INHABITUELLE' | 'URGENCE_POTENTIELLE' | ''>('');
   const [formPersonnesExposees, setFormPersonnesExposees] = useState<('TRAVAILLEURS' | 'INTERVENANTS_EXTERIEURS' | 'VISITEURS' | 'VOISINAGE')[]>([]);
+  const [formOrigineContexte, setFormOrigineContexte] = useState<string>('');
+  const [formImpactAttendu, setFormImpactAttendu] = useState<string>('');
+  const [formError, setFormError] = useState<string | null>(null);
+  const [blockedDelete, setBlockedDelete] = useState<{ risque: RisqueRegistre; nbEvenements: number } | null>(null);
 
   // ISO 14001:2026 6.1.2 form states
   const [formEtapeCycleDeVie, setFormEtapeCycleDeVie] = useState<EtapeCycleDeVie | ''>('');
@@ -119,43 +74,61 @@ export function RegistreRisquesModule() {
 
   const currentUser = db.getCurrentUser();
   const isAdmin = !!(currentUser && (currentUser.role === 'ADMIN_HSE' || (currentUser as any).actualRole === 'SUPER_ADMIN' || (currentUser as any).actualRole === 'ADMIN' || (currentUser as any).role === 'SUPER_ADMIN'));
+  const lockedSite: Site | '' = !isAdmin && currentUser?.site && currentUser.site !== 'TOUS' ? (currentUser.site as Site) : '';
 
   const loadData = useCallback(() => {
     setLoading(true);
-    let data = db.getRegistreRisques(filterSite === 'TOUS' ? undefined : filterSite);
+    let data = db.getRegistreRisques(lockedSite || (filterSite === 'TOUS' ? undefined : filterSite));
     if (filterType !== 'TOUS') {
       data = data.filter(r => (r.typeRisque || 'SECURITE') === filterType);
+    }
+    if (filterStatut !== 'TOUS') {
+      data = data.filter(r => (r.statut || 'ACTIF') === filterStatut);
+    }
+    const nq = normalizeSearch(search);
+    if (nq) {
+      data = data.filter(r => normalizeSearch([r.categorie, r.activiteConcernee, r.dangerIdentifie, r.consequencePotentielle, r.responsable, r.site].join(' ')).includes(nq));
     }
     data.sort((a, b) => (b.criticiteResiduelle ?? (b.probabiliteResiduelle * b.graviteResiduelle)) - (a.criticiteResiduelle ?? (a.probabiliteResiduelle * a.graviteResiduelle)));
     setRisques(data);
     setLoading(false);
-  }, [filterSite, filterType]);
+  }, [filterSite, filterType, filterStatut, search, lockedSite]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
+  // Les données synchronisées depuis un autre appareil apparaissent sans action locale
+  useEffect(() => {
+    const unsubscribe = db.onChange(() => loadData());
+    return () => { if (typeof unsubscribe === 'function') unsubscribe(); };
+  }, [loadData]);
+
+  // Retour à la première page quand un filtre change
+  useEffect(() => { setPage(1); }, [filterSite, filterType, filterStatut, search]);
+
   const allCapas = db.getPlanActions();
 
   const resetForm = () => {
     setEditingRisque(null);
-    setFormSite(filterSite === 'TOUS' ? 'SMI' : filterSite);
+    setFormSite(lockedSite || (filterSite === 'TOUS' ? 'SMI' : filterSite));
     setFormTypeRisque(filterType !== 'TOUS' ? filterType : 'SECURITE');
     setFormCategorie('Soutènement / Purge');
     setFormActivite('');
     setFormDanger('');
     setFormConsequence('');
-    setFormProbaInit(3);
-    setFormGravInit(3);
+    setFormProbaInit('');
+    setFormGravInit('');
     setFormMesuresText('');
     setFormPlanActionId('');
-    setFormProbaRes(2);
-    setFormGravRes(2);
-    setFormResponsable(currentUser?.name || 'Agent HSE');
-    setFormDateEval(new Date().toISOString().slice(0, 10));
-    const d = new Date();
-    d.setFullYear(d.getFullYear() + 1);
-    setFormDateRevision(d.toISOString().slice(0, 10));
+    setFormProbaRes('');
+    setFormGravRes('');
+    setFormResponsable('');
+    setFormDateEval('');
+    setFormDateRevision('');
+    setFormOrigineContexte('');
+    setFormImpactAttendu('');
+    setFormError(null);
     setFormStatut('ACTIF');
     setFormDocumentDir('');
     setFormNatureRisqueOpp('RISQUE');
@@ -185,14 +158,14 @@ export function RegistreRisquesModule() {
     setFormActivite(r.activiteConcernee || '');
     setFormDanger(r.dangerIdentifie || '');
     setFormConsequence(r.consequencePotentielle || '');
-    setFormProbaInit(r.probabiliteInitiale || 3);
-    setFormGravInit(r.graviteInitiale || 3);
+    setFormProbaInit(r.probabiliteInitiale || '');
+    setFormGravInit(r.graviteInitiale || '');
     setFormMesuresText(Array.isArray(r.mesuresMaitrise) ? r.mesuresMaitrise.join('\n') : (r.mesuresMaitrise || ''));
     setFormPlanActionId(r.planActionId || '');
-    setFormProbaRes(r.probabiliteResiduelle || 2);
-    setFormGravRes(r.graviteResiduelle || 2);
+    setFormProbaRes(r.probabiliteResiduelle || '');
+    setFormGravRes(r.graviteResiduelle || '');
     setFormResponsable(r.responsable || '');
-    setFormDateEval(r.dateEvaluation || new Date().toISOString().slice(0, 10));
+    setFormDateEval(r.dateEvaluation || '');
     setFormDateRevision(r.dateProchaineRevision || '');
     setFormStatut(r.statut || 'ACTIF');
     setFormDocumentDir(r.documentDirLie || '');
@@ -210,31 +183,78 @@ export function RegistreRisquesModule() {
     );
     setFormCritereSignificativite(r.critereSignificativite || '');
     setFormSignificativiteError(null);
+    setFormOrigineContexte(r.origineContexte || '');
+    setFormImpactAttendu(r.impactAttendu || '');
+    setFormError(null);
     setIsModalOpen(true);
   };
 
   const [deleteTarget, setDeleteTarget] = useState<RisqueRegistre | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showToast = (msg: string) => {
     setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 3500);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToastMsg(null), 3500);
   };
 
   const handleDelete = (r: RisqueRegistre) => {
+    // Un risque cité par un événement ne peut pas être supprimé : le lien serait cassé
+    const nb = db.countRisqueReferences(r.id);
+    if (nb > 0) {
+      setBlockedDelete({ risque: r, nbEvenements: nb });
+      return;
+    }
     setDeleteTarget(r);
+  };
+
+  const handleMarkObsolete = async (r: RisqueRegistre) => {
+    await db.updateRisqueRegistre(r.id, { statut: 'OBSOLETE' });
+    setBlockedDelete(null);
+    showToast('Risque passé en « Obsolète ».');
+    loadData();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     const mesuresArray = formMesuresText
       .split('\n')
       .map(s => s.trim())
       .filter(Boolean);
 
     const isEnv = formTypeRisque === 'ENVIRONNEMENT';
-    const hasSource = isEnv && formClauseOrigine && formSourceReference.trim();
 
-    // Validation: si aspect est évalué (significatif ou non significatif), le critère est obligatoire (≥10 car.)
+    // Évaluations : saisie explicite obligatoire (aucune valeur préremplie)
+    if (formProbaInit === '' || formGravInit === '' || formProbaRes === '' || formGravRes === '') {
+      setFormError("Les évaluations initiale et résiduelle (probabilité et gravité) doivent être renseignées.");
+      return;
+    }
+    if (!formResponsable.trim()) {
+      setFormError("Le responsable est obligatoire.");
+      return;
+    }
+    if (!formDateEval || !formDateRevision) {
+      setFormError("La date d'évaluation et la date de prochaine révision sont obligatoires.");
+      return;
+    }
+    if (formDateRevision < formDateEval) {
+      setFormError("La date de prochaine révision ne peut pas précéder la date d'évaluation.");
+      return;
+    }
+    if (Number(formProbaRes) * Number(formGravRes) > Number(formProbaInit) * Number(formGravInit)) {
+      setFormError("La criticité résiduelle ne peut pas dépasser la criticité initiale : les mesures de maîtrise ne peuvent pas aggraver le risque.");
+      return;
+    }
+    if (isEnv && formClauseOrigine && !formSourceReference.trim()) {
+      setFormError("Une clause d'origine est choisie : renseignez aussi la référence source (ou retirez la clause).");
+      return;
+    }
+    if (isEnv && !formClauseOrigine && formSourceReference.trim()) {
+      setFormError("Une référence source est saisie : choisissez aussi la clause d'origine (ou videz la référence).");
+      return;
+    }
+    // Si l'aspect est évalué (significatif ou non), le critère est obligatoire (≥10 car.)
     if (isEnv && formAspectSignificatif !== 'NON_EVALUE') {
       if (!formCritereSignificativite || formCritereSignificativite.trim().length < 10) {
         setFormSignificativiteError("Le critère de significativité retenu est obligatoire et doit comporter au moins 10 caractères.");
@@ -243,36 +263,40 @@ export function RegistreRisquesModule() {
     }
     setFormSignificativiteError(null);
 
+    const hasSource = isEnv && formClauseOrigine && formSourceReference.trim();
+
     const payload: any = {
-      site: formSite,
+      site: lockedSite || formSite,
       typeRisque: formTypeRisque,
-      categorie: formCategorie,
-      activiteConcernee: formActivite,
-      dangerIdentifie: formDanger,
-      consequencePotentielle: formConsequence,
+      categorie: sanitizeInput(formCategorie).trim(),
+      activiteConcernee: sanitizeInput(formActivite).trim(),
+      dangerIdentifie: sanitizeInput(formDanger).trim(),
+      consequencePotentielle: sanitizeInput(formConsequence).trim(),
       probabiliteInitiale: Number(formProbaInit) as NiveauProbabilite,
       graviteInitiale: Number(formGravInit) as NiveauGravite,
-      mesuresMaitrise: mesuresArray,
+      mesuresMaitrise: mesuresArray.map(m => sanitizeInput(m)),
       planActionId: formPlanActionId || undefined,
       probabiliteResiduelle: Number(formProbaRes) as NiveauProbabilite,
       graviteResiduelle: Number(formGravRes) as NiveauGravite,
-      responsable: formResponsable,
+      responsable: sanitizeInput(formResponsable).trim(),
       dateEvaluation: formDateEval,
       dateProchaineRevision: formDateRevision,
       statut: formStatut,
-      documentDirLie: formDocumentDir || undefined,
+      documentDirLie: formDocumentDir.trim() ? sanitizeInput(formDocumentDir).trim() : undefined,
       natureRisqueOpportunite: formNatureRisqueOpp,
-      travailleursConsultes: formTravailleursConsultes.trim() || undefined,
+      travailleursConsultes: formTravailleursConsultes.trim() ? sanitizeInput(formTravailleursConsultes).trim() : undefined,
+      origineContexte: formTypeRisque === 'SECURITE' && formOrigineContexte.trim() ? sanitizeInput(formOrigineContexte).trim() : undefined,
+      impactAttendu: formTypeRisque === 'QUALITE' && formImpactAttendu.trim() ? sanitizeInput(formImpactAttendu).trim() : undefined,
       situationTravail: formTypeRisque === 'SECURITE' ? (formSituationTravail || undefined) : undefined,
       personnesExposees: formTypeRisque === 'SECURITE' && formPersonnesExposees.length > 0 ? formPersonnesExposees : undefined,
       etapeCycleDeVie: isEnv && formEtapeCycleDeVie ? formEtapeCycleDeVie : undefined,
       conditionFonctionnement: isEnv && formConditionFonctionnement ? formConditionFonctionnement : undefined,
       maitriseOuInfluence: isEnv && formMaitriseOuInfluence ? formMaitriseOuInfluence : undefined,
       aspectSignificatif: isEnv && formAspectSignificatif !== 'NON_EVALUE' ? (formAspectSignificatif === 'SIGNIFICATIF') : undefined,
-      critereSignificativite: isEnv && formAspectSignificatif !== 'NON_EVALUE' && formCritereSignificativite.trim() ? formCritereSignificativite.trim() : undefined,
+      critereSignificativite: isEnv && formAspectSignificatif !== 'NON_EVALUE' && formCritereSignificativite.trim() ? sanitizeInput(formCritereSignificativite).trim() : undefined,
       sourceTracable: hasSource ? {
         clauseOrigine: formClauseOrigine as '4.1' | '4.2' | '6.1.2' | '6.1.3',
-        reference: formSourceReference.trim()
+        reference: sanitizeInput(formSourceReference).trim()
       } : undefined
     };
 
@@ -282,11 +306,12 @@ export function RegistreRisquesModule() {
       await db.createRisqueRegistre(payload);
     }
     setIsModalOpen(false);
+    showToast(editingRisque ? 'Risque mis à jour.' : 'Risque enregistré dans le registre.');
     loadData();
   };
 
-  const liveCritInit = Number(formProbaInit) * Number(formGravInit);
-  const liveCritRes = Number(formProbaRes) * Number(formGravRes);
+  const liveCritInit = formProbaInit === '' || formGravInit === '' ? 0 : Number(formProbaInit) * Number(formGravInit);
+  const liveCritRes = formProbaRes === '' || formGravRes === '' ? 0 : Number(formProbaRes) * Number(formGravRes);
 
   const labelsContextuels = {
     danger: formTypeRisque === 'ENVIRONNEMENT'
@@ -374,7 +399,10 @@ export function RegistreRisquesModule() {
     );
   };
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = getTodayLocalDateString();
+  const totalPages = Math.max(1, Math.ceil(risques.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageRisques = risques.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   return (
     <div className="space-y-6 pb-12 text-slate-900">
@@ -424,6 +452,9 @@ export function RegistreRisquesModule() {
           <div className="flex items-center gap-2">
             <Filter className="w-4 h-4 text-[#D4AF37]" />
             <span className="text-xs font-bold uppercase text-slate-500">Site :</span>
+            {lockedSite ? (
+              <span className="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-black uppercase text-slate-800">{lockedSite}</span>
+            ) : (
             <select
               value={filterSite}
               onChange={(e) => setFilterSite(e.target.value as any)}
@@ -436,6 +467,7 @@ export function RegistreRisquesModule() {
               <option value="OUANSIMI">Ouansimi</option>
               <option value="BOU-AZZER">Bou-Azzer</option>
             </select>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -450,6 +482,33 @@ export function RegistreRisquesModule() {
               <option value="ENVIRONNEMENT">Environnement (ISO 14001)</option>
               <option value="QUALITE">Qualité (ISO 9001)</option>
             </select>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold uppercase text-slate-500">Statut :</span>
+            <select
+              value={filterStatut}
+              onChange={(e) => setFilterStatut(e.target.value as any)}
+              className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs text-slate-800 font-semibold focus:outline-none focus:border-[#D4AF37]"
+              data-testid="rr-filter-statut"
+            >
+              <option value="TOUS">Tous statuts</option>
+              <option value="ACTIF">Actif</option>
+              <option value="MAITRISE">Maîtrisé</option>
+              <option value="OBSOLETE">Obsolète</option>
+            </select>
+          </div>
+
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Rechercher un danger, une activité, un responsable..."
+              className="bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-1.5 text-xs text-slate-800 font-semibold focus:outline-none focus:border-[#D4AF37] w-72"
+              data-testid="rr-search"
+            />
           </div>
         </div>
 
@@ -466,6 +525,16 @@ export function RegistreRisquesModule() {
           </div>
         </div>
       </div>
+
+      <details className="bg-white rounded-2xl border border-slate-200 shadow-sm px-4 py-3 text-xs text-slate-600">
+        <summary className="cursor-pointer font-black uppercase tracking-wider text-[10px] text-slate-500">
+          Critères d'évaluation utilisés par la plateforme (matrice interne Hydromines)
+        </summary>
+        <div className="mt-2 space-y-1 leading-relaxed">
+          <p>Criticité = probabilité (1 à 4) × gravité (1 à 4). Niveaux : <strong>Faible</strong> de 1 à 4, <strong>Moyen</strong> de 5 à 8, <strong>Critique</strong> à partir de 9.</p>
+          <p>La norme laisse à l'organisme le choix de ses critères d'évaluation : cette matrice est celle de la plateforme et doit être validée par la direction de Hydromines.</p>
+        </div>
+      </details>
 
       {/* TABLEAU DES RISQUES */}
       {loading ? (
@@ -500,7 +569,7 @@ export function RegistreRisquesModule() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {risques.map((r) => {
+                {pageRisques.map((r) => {
                   const critInit = r.criticiteInitiale ?? (r.probabiliteInitiale * r.graviteInitiale);
                   const critRes = r.criticiteResiduelle ?? (r.probabiliteResiduelle * r.graviteResiduelle);
                   const isRetard = r.dateProchaineRevision && r.dateProchaineRevision < todayStr;
@@ -514,6 +583,9 @@ export function RegistreRisquesModule() {
                             {r.site}
                           </span>
                           {getTypeRisqueBadge(r.typeRisque)}
+                          <span className={`inline-block px-2 py-0.5 rounded border font-bold uppercase text-[10px] ${r.statut === 'OBSOLETE' ? 'bg-slate-100 text-slate-500 border-slate-300' : r.statut === 'MAITRISE' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
+                            {r.statut === 'OBSOLETE' ? 'Obsolète' : r.statut === 'MAITRISE' ? 'Maîtrisé' : 'Actif'}
+                          </span>
                           {r.natureRisqueOpportunite === 'OPPORTUNITE' && (
                             <span className="inline-block px-2 py-0.5 rounded bg-cyan-50 text-cyan-700 border border-cyan-200 font-bold uppercase text-[10px]">
                               OPPORTUNITÉ
@@ -541,6 +613,12 @@ export function RegistreRisquesModule() {
                         <p className="font-bold text-rose-600 text-sm">{r.dangerIdentifie}</p>
                         <p className="text-slate-600 text-[11px]"><strong className="text-slate-800">Activité :</strong> {r.activiteConcernee}</p>
                         <p className="text-slate-500 text-[10px]"><strong className="text-slate-700">Conséquence :</strong> {r.consequencePotentielle}</p>
+                        {r.origineContexte && (
+                          <p className="text-[10px] text-slate-500"><strong className="text-slate-700">Origine :</strong> {r.origineContexte}</p>
+                        )}
+                        {r.impactAttendu && (
+                          <p className="text-[10px] text-slate-500"><strong className="text-slate-700">Impact attendu :</strong> {r.impactAttendu}</p>
+                        )}
                         {r.situationTravail && (
                           <p className="text-[10px] text-indigo-700 bg-indigo-50 rounded px-1.5 py-0.5 inline-block border border-indigo-200 mr-1">
                             ⚙️ Situation : {r.situationTravail === 'HABITUELLE' ? 'Habituelle' : r.situationTravail === 'INHABITUELLE' ? 'Inhabituelle' : 'Urgence potentielle'}
@@ -553,7 +631,7 @@ export function RegistreRisquesModule() {
                         )}
                         {r.travailleursConsultes && (
                           <p className="text-[10px] text-emerald-700 bg-emerald-50 rounded px-1.5 py-0.5 inline-block border border-emerald-200">
-                            👥 Consultés (§5.4 e 2) : {r.travailleursConsultes}
+                            👥 Ayant participé (§5.4 e 2) : {r.travailleursConsultes}
                           </p>
                         )}
                         {r.typeRisque === 'ENVIRONNEMENT' && (
@@ -649,6 +727,15 @@ export function RegistreRisquesModule() {
               </tbody>
             </table>
           </div>
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between px-4 py-3 border-t border-slate-100 text-xs font-bold text-slate-500">
+              <span>Page {safePage} / {totalPages} — {risques.length} risque(s)</span>
+              <div className="flex gap-2">
+                <button type="button" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} className="px-3 py-1.5 rounded-lg bg-slate-100 disabled:opacity-40 cursor-pointer" data-testid="rr-prev">Précédent</button>
+                <button type="button" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)} className="px-3 py-1.5 rounded-lg bg-slate-100 disabled:opacity-40 cursor-pointer" data-testid="rr-next">Suivant</button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -680,7 +767,8 @@ export function RegistreRisquesModule() {
                 <div>
                   <label className="block text-slate-400 font-semibold mb-1">Site *</label>
                   <select
-                    value={formSite}
+                    value={lockedSite || formSite}
+                    disabled={!!lockedSite}
                     onChange={(e) => setFormSite(e.target.value as Site)}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
                   >
@@ -769,8 +857,8 @@ export function RegistreRisquesModule() {
                       </label>
                       <input
                         type="text"
-                        value={formSourceReference}
-                        onChange={(e) => setFormSourceReference(e.target.value)}
+                        value={formOrigineContexte}
+                        onChange={(e) => setFormOrigineContexte(e.target.value)}
                         placeholder={formNatureRisqueOpp === 'OPPORTUNITE' ? "Ex: Adapter le poste de travail, éliminer le danger à la source..." : "Ex: Front de taille, méthode de tir..."}
                         className="w-full bg-slate-900 border border-rose-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-rose-400 placeholder:text-slate-500"
                       />
@@ -1042,8 +1130,8 @@ export function RegistreRisquesModule() {
                       <label className="block text-slate-300 font-semibold mb-1">Impact attendu</label>
                       <input
                         type="text"
-                        value={formSourceReference}
-                        onChange={(e) => setFormSourceReference(e.target.value)}
+                        value={formImpactAttendu}
+                        onChange={(e) => setFormImpactAttendu(e.target.value)}
                         placeholder="Ex: Gain d'efficacité processus, fidélisation client, économie..."
                         className="w-full bg-slate-900 border border-indigo-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-400 placeholder:text-slate-500"
                       />
@@ -1156,7 +1244,7 @@ export function RegistreRisquesModule() {
               <div className="p-4 bg-slate-950 rounded-2xl border border-slate-800 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-rose-400 uppercase tracking-wider">{labelsContextuels.titreEvaluation}</span>
-                  <div>{getCriticiteBadge(liveCritInit)}</div>
+                  <div>{liveCritInit > 0 && getCriticiteBadge(liveCritInit)}</div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1164,9 +1252,12 @@ export function RegistreRisquesModule() {
                     <label className="block text-slate-400 font-semibold mb-1">Probabilité Initiale (1-4) *</label>
                     <select
                       value={formProbaInit}
-                      onChange={(e) => setFormProbaInit(Number(e.target.value) as NiveauProbabilite)}
+                      onChange={(e) => setFormProbaInit((e.target.value === '' ? '' : Number(e.target.value)) as NiveauProbabilite | '')}
                       className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white"
+                      required
+                      data-testid="rr-formProbaInit"
                     >
+                      <option value="">-- Choisir --</option>
                       <option value={1}>1 - Rare / Improbable</option>
                       <option value={2}>2 - Possible (Occasionnel)</option>
                       <option value={3}>3 - Probable (Fréquent)</option>
@@ -1178,9 +1269,12 @@ export function RegistreRisquesModule() {
                     <label className="block text-slate-400 font-semibold mb-1">Gravité Initiale (1-4) *</label>
                     <select
                       value={formGravInit}
-                      onChange={(e) => setFormGravInit(Number(e.target.value) as NiveauGravite)}
+                      onChange={(e) => setFormGravInit((e.target.value === '' ? '' : Number(e.target.value)) as NiveauGravite | '')}
                       className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white"
+                      required
+                      data-testid="rr-formGravInit"
                     >
+                      <option value="">-- Choisir --</option>
                       <option value={1}>1 - Mineure (Soins bénins)</option>
                       <option value={2}>2 - Modérée (Arrêt de travail)</option>
                       <option value={3}>3 - Sérieuse (Incapacité permanente)</option>
@@ -1237,7 +1331,7 @@ export function RegistreRisquesModule() {
               <div className="p-4 bg-slate-950 rounded-2xl border border-slate-800 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-emerald-400 uppercase tracking-wider">2. Évaluation Résiduelle (Après Mesures)</span>
-                  <div>{getCriticiteBadge(liveCritRes)}</div>
+                  <div>{liveCritRes > 0 && getCriticiteBadge(liveCritRes)}</div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1245,9 +1339,12 @@ export function RegistreRisquesModule() {
                     <label className="block text-slate-400 font-semibold mb-1">Probabilité Résiduelle (1-4) *</label>
                     <select
                       value={formProbaRes}
-                      onChange={(e) => setFormProbaRes(Number(e.target.value) as NiveauProbabilite)}
+                      onChange={(e) => setFormProbaRes((e.target.value === '' ? '' : Number(e.target.value)) as NiveauProbabilite | '')}
                       className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white"
+                      required
+                      data-testid="rr-formProbaRes"
                     >
+                      <option value="">-- Choisir --</option>
                       <option value={1}>1 - Rare / Improbable</option>
                       <option value={2}>2 - Possible (Occasionnel)</option>
                       <option value={3}>3 - Probable (Fréquent)</option>
@@ -1259,9 +1356,12 @@ export function RegistreRisquesModule() {
                     <label className="block text-slate-400 font-semibold mb-1">Gravité Résiduelle (1-4) *</label>
                     <select
                       value={formGravRes}
-                      onChange={(e) => setFormGravRes(Number(e.target.value) as NiveauGravite)}
+                      onChange={(e) => setFormGravRes((e.target.value === '' ? '' : Number(e.target.value)) as NiveauGravite | '')}
                       className="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white"
+                      required
+                      data-testid="rr-formGravRes"
                     >
+                      <option value="">-- Choisir --</option>
                       <option value={1}>1 - Mineure (Soins bénins)</option>
                       <option value={2}>2 - Modérée (Arrêt de travail)</option>
                       <option value={3}>3 - Sérieuse (Incapacité permanente)</option>
@@ -1307,22 +1407,64 @@ export function RegistreRisquesModule() {
                 </div>
               </div>
 
-              {/* Consultation des travailleurs (ISO 45001 §5.4 e 2) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-slate-400 font-semibold mb-1">Statut *</label>
+                  <select
+                    value={formStatut}
+                    onChange={(e) => setFormStatut(e.target.value as 'ACTIF' | 'MAITRISE' | 'OBSOLETE')}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-rose-500"
+                    data-testid="rr-statut"
+                  >
+                    <option value="ACTIF">Actif</option>
+                    <option value="MAITRISE">Maîtrisé</option>
+                    <option value="OBSOLETE">Obsolète (n'existe plus)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Participation des travailleurs (ISO 45001 §5.4 e 2) */}
               <div className="p-4 bg-slate-950 rounded-2xl border border-slate-800 space-y-2">
                 <label className="block text-slate-400 font-semibold mb-1">
-                  Travailleurs consultés sur l'évaluation (5.4 e 2)
+                  Travailleurs ayant participé à l'évaluation (ISO 45001 §5.4 e) 2))
                 </label>
                 <textarea
                   rows={2}
                   value={formTravailleursConsultes}
                   onChange={(e) => setFormTravailleursConsultes(e.target.value)}
-                  placeholder="Noms, fonctions ou représentants non-encadrants consultés lors de l'identification et l'évaluation..."
+                  placeholder="Noms, fonctions ou représentants non-encadrants ayant participé à l'identification et à l'évaluation..."
                   className="w-full bg-slate-900 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500 text-xs"
                 />
                 <p className="text-[10px] text-slate-500 italic">
-                  Traçabilité ISO 45001 §5.4 e 2 : consultation des travailleurs non encadrants (min. 5 caractères pour validation du ratio).
+                  Traçabilité ISO 45001 §5.4 e) 2) : participation des travailleurs non encadrants à l'identification des dangers et à l'évaluation des risques et opportunités (min. 5 caractères pour validation du ratio).
                 </p>
               </div>
+
+              {formError && (
+                <p className="text-xs font-bold text-rose-300 bg-rose-950/40 border border-rose-500/40 rounded-xl px-4 py-3" data-testid="rr-error">{formError}</p>
+              )}
+
+              {editingRisque && (() => {
+                const logs = db.getRisqueEditLogs(editingRisque.id);
+                if (logs.length === 0) return null;
+                return (
+                  <div className="p-4 bg-slate-950 rounded-2xl border border-slate-800 space-y-2" data-testid="rr-journal">
+                    <span className="font-bold text-slate-300 uppercase tracking-wider text-[11px]">Historique des modifications</span>
+                    {logs.map((l) => (
+                      <div key={l.id} className="text-[10px] text-slate-400 border-t border-slate-800 pt-2">
+                        <p className="font-black uppercase tracking-wider text-slate-500">
+                          {new Date(l.modifiedAt).toLocaleDateString('fr-FR')} {new Date(l.modifiedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} — {l.modifiedBy || 'Auteur inconnu'}
+                        </p>
+                        <ul className="mt-1 space-y-0.5">
+                          {l.changes.map((c, i) => (
+                            <li key={i}><strong className="text-slate-300">{c.field}</strong> : {String(c.oldVal) || '—'} → {String(c.newVal) || '—'}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
 
               {/* FOOTER ACTION BUTTONS */}
               <div className="pt-4 border-t border-slate-800 flex items-center justify-between">
@@ -1352,7 +1494,7 @@ export function RegistreRisquesModule() {
           onClose={() => setDeleteTarget(null)}
           collection="registre_risques"
           recordId={deleteTarget.id}
-          libelle={deleteTarget.activiteProcessus ? `${deleteTarget.activiteProcessus} — ${deleteTarget.dangerAspect}` : deleteTarget.dangerAspect}
+          libelle={[deleteTarget.activiteConcernee, deleteTarget.dangerIdentifie].filter(Boolean).join(' — ') || deleteTarget.categorie}
           site={deleteTarget.site}
           currentUser={currentUser}
           onDirectDelete={async () => {
@@ -1367,6 +1509,23 @@ export function RegistreRisquesModule() {
             loadData();
           }}
         />
+      )}
+
+      {blockedDelete && (
+        <div className="fixed inset-0 z-[250] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-6 space-y-4 text-white">
+            <h3 className="text-sm font-black uppercase tracking-wider text-amber-400">Suppression impossible</h3>
+            <p className="text-xs text-slate-300 leading-relaxed" data-testid="rr-delete-blocked">
+              Ce risque est cité par {blockedDelete.nbEvenements} événement(s) comme « risque réévalué ». Le supprimer casserait ce lien de traçabilité. Passez-le plutôt en « Obsolète » : il reste consultable mais n'est plus pris en compte comme risque actif.
+            </p>
+            <div className="flex gap-2">
+              {blockedDelete.risque.statut !== 'OBSOLETE' && (
+                <button type="button" onClick={() => handleMarkObsolete(blockedDelete.risque)} className="flex-1 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-xs uppercase cursor-pointer" data-testid="rr-mark-obsolete">Passer en obsolète</button>
+              )}
+              <button type="button" onClick={() => setBlockedDelete(null)} className="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-200 font-black text-xs uppercase cursor-pointer">Fermer</button>
+            </div>
+          </div>
+        </div>
       )}
 
       {toastMsg && (
@@ -1425,27 +1584,62 @@ const CLAUSES_PAR_NORME: Record<'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE', Array<
   ]
 };
 
+const localDateStr = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+const objectifSens = (o: { sens?: 'AUGMENTER' | 'REDUIRE' }) => o.sens || 'AUGMENTER';
+// Cible atteinte selon le sens : AUGMENTER → valeur ≥ cible ; REDUIRE → valeur ≤ cible
+const objectifCibleAtteinte = (actuelle: number, cible: number, sens: 'AUGMENTER' | 'REDUIRE') =>
+  sens === 'REDUIRE' ? actuelle <= cible : actuelle >= cible;
+// Cohérence statut / valeur (null = cohérent, sinon message d'erreur)
+const objectifStatutError = (statut: string, motif: string, actuelle: number, cible: number, sens?: 'AUGMENTER' | 'REDUIRE'): string | null => {
+  // Ancien objectif sans sens défini : on ne contrôle pas la valeur, seulement le motif
+  const atteinte = sens ? objectifCibleAtteinte(actuelle, cible, sens) : null;
+  if (statut === 'ATTEINT' && atteinte === false) return "Statut « Atteint » impossible : la valeur actuelle n'a pas atteint la cible.";
+  if ((statut === 'EN_COURS' || statut === 'NON_ATTEINT') && atteinte === true) {
+    return statut === 'EN_COURS'
+      ? "La cible est déjà atteinte : passez le statut à « Atteint »."
+      : "Statut « Non atteint » impossible : la cible est atteinte.";
+  }
+  if ((statut === 'NON_ATTEINT' || statut === 'ABANDONNE') && motif.trim().length < 15) {
+    return "Un motif d'au moins 15 caractères est obligatoire pour un objectif « Non atteint » ou « Abandonné ».";
+  }
+  return null;
+};
+
 export function ObjectifsCiblesModule() {
-  const [filterSite, setFilterSite] = useState<string>('TOUS');
+  const [filterSite, setFilterSite] = useState<string>(() => {
+    const u: any = db.getCurrentUser();
+    const adm = !!(u && (u.role === 'ADMIN_HSE' || u.actualRole === 'SUPER_ADMIN' || u.actualRole === 'ADMIN' || u.role === 'SUPER_ADMIN'));
+    return !adm && u?.site && u.site !== 'TOUS' ? u.site : 'TOUS';
+  });
   const [filterType, setFilterType] = useState<'TOUS' | 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE'>('TOUS');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 10;
   const [objectifs, setObjectifs] = useState<ObjectifCible[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingObjectif, setEditingObjectif] = useState<ObjectifCible | null>(null);
 
   // Quick progress update modal
   const [quickTarget, setQuickTarget] = useState<ObjectifCible | null>(null);
-  const [quickValeur, setQuickValeur] = useState<number>(0);
+  const [quickValeur, setQuickValeur] = useState<number | ''>('');
+  const [quickMotif, setQuickMotif] = useState('');
+  const [quickError, setQuickError] = useState<string | null>(null);
   const [quickStatut, setQuickStatut] = useState<'EN_COURS' | 'ATTEINT' | 'NON_ATTEINT' | 'ABANDONNE'>('EN_COURS');
 
   // Form states
-  const [formSite, setFormSite] = useState<Site>('SMI');
+  const [formSite, setFormSite] = useState<Site | 'TOUS'>('SMI');
+  const [formSens, setFormSens] = useState<'AUGMENTER' | 'REDUIRE' | ''>('');
+  const [formMotif, setFormMotif] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
   const [formTypeRisque, setFormTypeRisque] = useState<'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE'>('SECURITE');
   const [formIntitule, setFormIntitule] = useState('');
   const [formClauseLiee, setFormClauseLiee] = useState('6.2');
   const [formIndicateur, setFormIndicateur] = useState('');
-  const [formValeurCible, setFormValeurCible] = useState<number>(100);
-  const [formUniteCible, setFormUniteCible] = useState('%');
-  const [formValeurActuelle, setFormValeurActuelle] = useState<number>(0);
+  const [formValeurCible, setFormValeurCible] = useState<number | ''>('');
+  const [formUniteCible, setFormUniteCible] = useState('');
+  const [formValeurActuelle, setFormValeurActuelle] = useState<number | ''>('');
   const [formDateDebut, setFormDateDebut] = useState('');
   const [formDateEcheance, setFormDateEcheance] = useState('');
   const [formPlanActionIds, setFormPlanActionIds] = useState<string[]>([]);
@@ -1454,55 +1648,69 @@ export function ObjectifsCiblesModule() {
   const [formRessourcesNecessaires, setFormRessourcesNecessaires] = useState('');
   const [formDateCommunication, setFormDateCommunication] = useState('');
 
+  const currentUser = db.getCurrentUser();
+  const isAdmin = !!(currentUser && (currentUser.role === 'ADMIN_HSE' || (currentUser as any).actualRole === 'SUPER_ADMIN' || (currentUser as any).actualRole === 'ADMIN' || (currentUser as any).role === 'SUPER_ADMIN'));
+  const lockedSite: Site | '' = !isAdmin && currentUser?.site && currentUser.site !== 'TOUS' ? (currentUser.site as Site) : '';
+
   const loadData = useCallback(() => {
-    let data = db.getObjectifsCibles(filterSite === 'TOUS' ? undefined : (filterSite as Site));
+    let data = db.getObjectifsCibles(lockedSite || (filterSite === 'TOUS' ? undefined : (filterSite as Site)));
     if (filterType !== 'TOUS') {
       data = data.filter(o => (o.typeRisque || 'SECURITE') === filterType);
     }
+    const nq = normalizeSearch(search);
+    if (nq) {
+      data = data.filter(o => normalizeSearch([o.intitule, o.indicateur, o.responsable, o.site].join(' ')).includes(nq));
+    }
     setObjectifs(data);
-  }, [filterSite, filterType]);
+  }, [filterSite, filterType, search, lockedSite]);
 
   useEffect(() => {
     loadData();
-    const handleDbChange = () => loadData();
-    window.addEventListener('db-change', handleDbChange);
-    return () => window.removeEventListener('db-change', handleDbChange);
   }, [loadData]);
 
+  // Les données synchronisées depuis un autre appareil apparaissent sans action locale
+  useEffect(() => {
+    const unsubscribe = db.onChange(() => loadData());
+    return () => { if (typeof unsubscribe === 'function') unsubscribe(); };
+  }, [loadData]);
+
+  useEffect(() => { setPage(1); }, [filterSite, filterType, search]);
+
   const allCapas = db.getPlanActions();
-  const currentUser = db.getCurrentUser();
 
   const handleOpenCreate = () => {
     setEditingObjectif(null);
-    const initialSite: Site = filterSite === 'TOUS' ? (currentUser?.site !== 'TOUS' ? (currentUser?.site as Site) || 'SMI' : 'SMI') : (filterSite as Site);
+    const initialSite: Site = lockedSite || (filterSite === 'TOUS' ? 'SMI' : (filterSite as Site));
     const initialType = filterType !== 'TOUS' ? filterType : 'SECURITE';
     setFormSite(initialSite);
     setFormTypeRisque(initialType);
     setFormIntitule('');
     setFormClauseLiee(CLAUSES_PAR_NORME[initialType][0].value);
     setFormIndicateur('');
-    setFormValeurCible(100);
-    setFormUniteCible('%');
-    setFormValeurActuelle(0);
-    setFormDateDebut(new Date().toISOString().slice(0, 10));
-    const endOfYear = new Date();
-    endOfYear.setMonth(11, 31);
-    setFormDateEcheance(endOfYear.toISOString().slice(0, 10));
+    setFormSens('');
+    setFormValeurCible('');
+    setFormUniteCible('');
+    setFormValeurActuelle('');
+    setFormDateDebut('');
+    setFormDateEcheance('');
     setFormPlanActionIds([]);
-    setFormResponsable(currentUser?.name || 'Responsable HSE');
+    setFormResponsable('');
     setFormStatut('EN_COURS');
+    setFormMotif('');
     setFormRessourcesNecessaires('');
     setFormDateCommunication('');
+    setFormError(null);
     setIsModalOpen(true);
   };
 
   const handleOpenEdit = (obj: ObjectifCible) => {
     setEditingObjectif(obj);
-    setFormSite(obj.site === 'TOUS' ? 'SMI' : obj.site);
-    setFormTypeRisque(obj.typeRisque || 'SECURITE');
+    setFormSite(obj.site); // un objectif « TOUS » reste « TOUS »
+    setFormTypeRisque((obj.typeRisque === 'MULTIPLE' ? 'SECURITE' : obj.typeRisque) || 'SECURITE');
     setFormIntitule(obj.intitule);
     setFormClauseLiee(obj.clauseLiee || '6.2');
     setFormIndicateur(obj.indicateur);
+    setFormSens(obj.sens || ''); // ancien objectif : le sens doit être choisi explicitement
     setFormValeurCible(obj.valeurCible);
     setFormUniteCible(obj.uniteCible);
     setFormValeurActuelle(obj.valeurActuelle);
@@ -1511,8 +1719,10 @@ export function ObjectifsCiblesModule() {
     setFormPlanActionIds(obj.planActionIds || []);
     setFormResponsable(obj.responsable);
     setFormStatut(obj.statut);
+    setFormMotif(obj.motifCloture || '');
     setFormRessourcesNecessaires(obj.ressourcesNecessaires || '');
     setFormDateCommunication(obj.dateCommunication || '');
+    setFormError(null);
     setIsModalOpen(true);
   };
 
@@ -1520,69 +1730,80 @@ export function ObjectifsCiblesModule() {
     setQuickTarget(obj);
     setQuickValeur(obj.valeurActuelle);
     setQuickStatut(obj.statut);
+    setQuickMotif(obj.motifCloture || '');
+    setQuickError(null);
   };
 
   const handleQuickSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!quickTarget) return;
+    if (quickValeur === '') { setQuickError('La valeur actuelle est obligatoire.'); return; }
+    const err = objectifStatutError(quickStatut, quickMotif, Number(quickValeur), quickTarget.valeurCible, quickTarget.sens);
+    if (err) { setQuickError(err); return; }
+    setQuickError(null);
+    const closed = quickStatut === 'NON_ATTEINT' || quickStatut === 'ABANDONNE';
     await db.updateObjectifCible(quickTarget.id, {
       valeurActuelle: Number(quickValeur),
-      statut: quickStatut
+      statut: quickStatut,
+      motifCloture: closed ? sanitizeInput(quickMotif).trim() : undefined
     });
     setQuickTarget(null);
+    showToast('Progression mise à jour.');
     loadData();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formIntitule.trim()) return;
+    setFormError(null);
+    if (!formIntitule.trim() || !formIndicateur.trim() || !formUniteCible.trim() || !formResponsable.trim()) {
+      setFormError("Intitulé, indicateur, unité et responsable sont obligatoires.");
+      return;
+    }
+    if (formSens === '') { setFormError("Le sens de l'objectif (augmenter ou réduire) est obligatoire."); return; }
+    if (formValeurCible === '' || formValeurActuelle === '') { setFormError("La valeur cible et la valeur actuelle sont obligatoires."); return; }
+    if (!formDateDebut || !formDateEcheance) { setFormError("La date de début et la date d'échéance sont obligatoires."); return; }
+    if (formDateEcheance < formDateDebut) { setFormError("La date d'échéance ne peut pas précéder la date de début."); return; }
+    const err = objectifStatutError(formStatut, formMotif, Number(formValeurActuelle), Number(formValeurCible), formSens);
+    if (err) { setFormError(err); return; }
+    const closed = formStatut === 'NON_ATTEINT' || formStatut === 'ABANDONNE';
+
+    const payload = {
+      site: (lockedSite || formSite) as Site | 'TOUS',
+      typeRisque: formTypeRisque,
+      intitule: sanitizeInput(formIntitule).trim(),
+      clauseLiee: formClauseLiee.trim(),
+      indicateur: sanitizeInput(formIndicateur).trim(),
+      sens: formSens,
+      valeurCible: Number(formValeurCible),
+      uniteCible: sanitizeInput(formUniteCible).trim(),
+      valeurActuelle: Number(formValeurActuelle),
+      dateDebut: formDateDebut,
+      dateEcheance: formDateEcheance,
+      planActionIds: formPlanActionIds,
+      responsable: sanitizeInput(formResponsable).trim(),
+      statut: formStatut,
+      motifCloture: closed ? sanitizeInput(formMotif).trim() : undefined,
+      ressourcesNecessaires: sanitizeInput(formRessourcesNecessaires).trim(),
+      dateCommunication: formDateCommunication.trim()
+    };
 
     if (editingObjectif) {
-      await db.updateObjectifCible(editingObjectif.id, {
-        site: formSite,
-        typeRisque: formTypeRisque,
-        intitule: formIntitule.trim(),
-        clauseLiee: formClauseLiee.trim(),
-        indicateur: formIndicateur.trim(),
-        valeurCible: Number(formValeurCible),
-        uniteCible: formUniteCible.trim(),
-        valeurActuelle: Number(formValeurActuelle),
-        dateDebut: formDateDebut,
-        dateEcheance: formDateEcheance,
-        planActionIds: formPlanActionIds,
-        responsable: formResponsable.trim(),
-        statut: formStatut,
-        ressourcesNecessaires: formRessourcesNecessaires.trim(),
-        dateCommunication: formDateCommunication.trim()
-      });
+      await db.updateObjectifCible(editingObjectif.id, payload);
     } else {
-      await db.createObjectifCible({
-        site: formSite,
-        typeRisque: formTypeRisque,
-        intitule: formIntitule.trim(),
-        clauseLiee: formClauseLiee.trim(),
-        indicateur: formIndicateur.trim(),
-        valeurCible: Number(formValeurCible),
-        uniteCible: formUniteCible.trim(),
-        valeurActuelle: Number(formValeurActuelle),
-        dateDebut: formDateDebut,
-        dateEcheance: formDateEcheance,
-        planActionIds: formPlanActionIds,
-        responsable: formResponsable.trim(),
-        statut: formStatut,
-        ressourcesNecessaires: formRessourcesNecessaires.trim(),
-        dateCommunication: formDateCommunication.trim()
-      });
+      await db.createObjectifCible(payload);
     }
     setIsModalOpen(false);
+    showToast(editingObjectif ? 'Objectif mis à jour.' : 'Objectif enregistré.');
     loadData();
   };
 
   const [deleteTarget, setDeleteTarget] = useState<ObjectifCible | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showToast = (msg: string) => {
     setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 3500);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToastMsg(null), 3500);
   };
 
   const handleDelete = (obj: ObjectifCible) => {
@@ -1625,8 +1846,10 @@ export function ObjectifsCiblesModule() {
     );
   };
 
-  const calculateProgress = (actuelle: number, cible: number) => {
-    if (cible === 0) return 0;
+  // AUGMENTER : valeur / cible ; REDUIRE : pas de pourcentage fiable sans valeur de départ → atteinte ou non
+  const calculateProgress = (actuelle: number, cible: number, sens: 'AUGMENTER' | 'REDUIRE' = 'AUGMENTER') => {
+    if (sens === 'REDUIRE') return objectifCibleAtteinte(actuelle, cible, sens) ? 100 : 0;
+    if (cible <= 0) return actuelle >= cible ? 100 : 0;
     const p = Math.round((actuelle / cible) * 100);
     return Math.max(0, Math.min(100, p));
   };
@@ -1636,10 +1859,13 @@ export function ObjectifsCiblesModule() {
   const enCoursObj = objectifs.filter(o => o.statut === 'EN_COURS').length;
   const atteintsObj = objectifs.filter(o => o.statut === 'ATTEINT').length;
   
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const threeMonthsAgo = new Date();
-  threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
-  const threeMonthsAgoStr = threeMonthsAgo.toISOString().slice(0, 10);
+  const todayStr = getTodayLocalDateString();
+  const d90 = new Date();
+  d90.setDate(d90.getDate() - 90);
+  const threeMonthsAgoStr = localDateStr(d90); // 90 jours, comme le moteur ISO
+  const totalPages = Math.max(1, Math.ceil(objectifs.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageObjectifs = objectifs.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
   
   const enRetardMaj = objectifs.filter(o => {
     if (o.statut !== 'EN_COURS') return false;
@@ -1682,7 +1908,8 @@ export function ObjectifsCiblesModule() {
 
         <div className="flex flex-wrap items-center gap-3 relative z-10">
           <select
-            value={filterSite}
+            value={lockedSite || filterSite}
+            disabled={!!lockedSite}
             onChange={(e) => setFilterSite(e.target.value)}
             className="bg-white/95 border border-[#D4AF37]/40 rounded-xl px-4 py-2.5 text-xs text-slate-900 font-bold focus:outline-none focus:ring-2 focus:ring-[#D4AF37] cursor-pointer shadow-sm"
           >
@@ -1704,6 +1931,15 @@ export function ObjectifsCiblesModule() {
             <option value="ENVIRONNEMENT">Environnement (ISO 14001)</option>
             <option value="QUALITE">Qualité (ISO 9001)</option>
           </select>
+
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Rechercher un objectif..."
+            className="bg-white/95 border border-[#D4AF37]/40 rounded-xl px-4 py-2.5 text-xs text-slate-900 font-bold focus:outline-none focus:ring-2 focus:ring-[#D4AF37] shadow-sm w-52"
+            data-testid="ob-search"
+          />
 
           <button
             onClick={handleOpenCreate}
@@ -1730,7 +1966,7 @@ export function ObjectifsCiblesModule() {
           <div className="text-2xl font-black text-emerald-600 mt-1">{atteintsObj}</div>
         </div>
         <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
-          <div className="text-xs text-amber-600 font-bold uppercase tracking-wider">Suivi Inactif (&gt;3 mois)</div>
+          <div className="text-xs text-amber-600 font-bold uppercase tracking-wider">Suivi Inactif (&gt;90 jours)</div>
           <div className="text-2xl font-black text-amber-600 mt-1">{enRetardMaj}</div>
         </div>
       </div>
@@ -1750,8 +1986,9 @@ export function ObjectifsCiblesModule() {
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
-            {objectifs.map((obj) => {
-              const progress = calculateProgress(obj.valeurActuelle, obj.valeurCible);
+            {pageObjectifs.map((obj) => {
+              const sens = objectifSens(obj);
+              const progress = calculateProgress(obj.valeurActuelle, obj.valeurCible, sens);
               const isOverdue = obj.statut === 'EN_COURS' && obj.dateEcheance < todayStr;
               const isLaggingMaj = obj.statut === 'EN_COURS' && (!obj.dateDerniereMaj || obj.dateDerniereMaj < threeMonthsAgoStr);
 
@@ -1775,12 +2012,15 @@ export function ObjectifsCiblesModule() {
                         )}
                         {isLaggingMaj && (
                           <span className="px-2 py-0.5 rounded text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                            Non révisé &gt; 3 mois
+                            Non révisé &gt; 90 jours
                           </span>
                         )}
                       </div>
 
                       <h3 className="text-lg font-bold text-slate-900">{obj.intitule}</h3>
+                      {obj.motifCloture && (
+                        <p className="text-xs text-slate-500"><strong className="text-slate-700">Motif :</strong> {obj.motifCloture}</p>
+                      )}
 
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs text-slate-500">
                         <div>
@@ -1820,7 +2060,7 @@ export function ObjectifsCiblesModule() {
                           )}
                           {obj.dateCommunication && (
                             <div className="bg-slate-50 p-2 rounded-lg border border-slate-200">
-                              <span className="text-slate-400 block text-[10px] font-semibold uppercase">Communication aux travailleurs (6.2.1 e):</span>
+                              <span className="text-slate-400 block text-[10px] font-semibold uppercase">Communication aux travailleurs (§6.2.1):</span>
                               <span className="text-emerald-700 font-semibold">Diffusé le {obj.dateCommunication}</span>
                             </div>
                           )}
@@ -1833,7 +2073,7 @@ export function ObjectifsCiblesModule() {
                       <div>
                         <div className="flex items-center justify-between text-xs mb-1.5">
                           <span className="text-slate-500 font-semibold">Progression</span>
-                          <span className="text-slate-900 font-black">{obj.valeurActuelle} / {obj.valeurCible} {obj.uniteCible} ({progress}%)</span>
+                          <span className="text-slate-900 font-black">{sens === 'REDUIRE' ? `${obj.valeurActuelle} ${obj.uniteCible} — cible ≤ ${obj.valeurCible} (${progress === 100 ? 'atteinte' : 'non atteinte'})` : `${obj.valeurActuelle} / ${obj.valeurCible} ${obj.uniteCible} (${progress}%)`}</span>
                         </div>
                         <div className="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
                           <div
@@ -1885,6 +2125,15 @@ export function ObjectifsCiblesModule() {
             })}
           </div>
         )}
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between px-4 py-3 border-t border-slate-100 text-xs font-bold text-slate-500">
+            <span>Page {safePage} / {totalPages} — {objectifs.length} objectif(s)</span>
+            <div className="flex gap-2">
+              <button type="button" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} className="px-3 py-1.5 rounded-lg bg-slate-100 disabled:opacity-40 cursor-pointer" data-testid="ob-prev">Précédent</button>
+              <button type="button" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)} className="px-3 py-1.5 rounded-lg bg-slate-100 disabled:opacity-40 cursor-pointer" data-testid="ob-next">Suivant</button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* QUICK UPDATE PROGRESS MODAL */}
@@ -1904,7 +2153,7 @@ export function ObjectifsCiblesModule() {
               </button>
             </div>
 
-            <form onSubmit={handleQuickSave} className="space-y-4">
+            <form onSubmit={handleQuickSave} noValidate className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-400 uppercase mb-1">
                   Valeur Actuelle (Cible : {quickTarget.valeurCible} {quickTarget.uniteCible})
@@ -1914,7 +2163,8 @@ export function ObjectifsCiblesModule() {
                   step="any"
                   required
                   value={quickValeur}
-                  onChange={(e) => setQuickValeur(Number(e.target.value))}
+                  onChange={(e) => setQuickValeur(e.target.value === '' ? '' : Number(e.target.value))}
+                  data-testid="ob-quick-valeur"
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white font-bold text-lg focus:outline-none focus:border-sky-500"
                 />
               </div>
@@ -1924,6 +2174,7 @@ export function ObjectifsCiblesModule() {
                 <select
                   value={quickStatut}
                   onChange={(e) => setQuickStatut(e.target.value as any)}
+                  data-testid="ob-quick-statut"
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white font-semibold focus:outline-none focus:border-sky-500"
                 >
                   <option value="EN_COURS">EN COURS</option>
@@ -1933,6 +2184,19 @@ export function ObjectifsCiblesModule() {
                 </select>
               </div>
 
+              {(quickStatut === 'NON_ATTEINT' || quickStatut === 'ABANDONNE') && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-400 uppercase mb-1">Motif (obligatoire, 15 caractères min.)</label>
+                  <textarea
+                    rows={2}
+                    value={quickMotif}
+                    onChange={(e) => setQuickMotif(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white text-sm"
+                    data-testid="ob-quick-motif"
+                  />
+                </div>
+              )}
+              {quickError && <p className="text-xs font-bold text-rose-300" data-testid="ob-quick-error">{quickError}</p>}
               <div className="pt-3 border-t border-slate-800 flex items-center justify-end space-x-3">
                 <button
                   type="button"
@@ -1977,12 +2241,13 @@ export function ObjectifsCiblesModule() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4 text-sm">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4 text-sm">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-slate-700 font-semibold mb-1 text-xs">Chantier / Site *</label>
                   <select
-                    value={formSite}
+                    value={lockedSite || formSite}
+                    disabled={!!lockedSite}
                     onChange={(e) => {
                       const newSite = e.target.value as Site;
                       setFormSite(newSite);
@@ -1998,7 +2263,8 @@ export function ObjectifsCiblesModule() {
                     <option value="OUMEJRANE">Oumejrane</option>
                     <option value="KOUDIA">Koudia</option>
                     <option value="OUANSIMI">Ouansimi</option>
-                    <option value="BOU-AZZER">Bou-AZZER</option>
+                    <option value="BOU-AZZER">Bou-Azzer</option>
+                    {formSite === 'TOUS' && <option value="TOUS">Tous les chantiers</option>}
                   </select>
                 </div>
 
@@ -2069,6 +2335,19 @@ export function ObjectifsCiblesModule() {
                 />
               </div>
 
+              <div>
+                <label className="block text-slate-700 font-semibold mb-1 text-xs">Sens de l'objectif *</label>
+                <select
+                  value={formSens}
+                  onChange={(e) => setFormSens(e.target.value as 'AUGMENTER' | 'REDUIRE' | '')}
+                  className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-sm"
+                  data-testid="ob-sens"
+                >
+                  <option value="">-- Choisir --</option>
+                  <option value="AUGMENTER">Augmenter jusqu'à la cible (ex : taux de conformité VGP, nombre de sensibilisations)</option>
+                  <option value="REDUIRE">Réduire jusqu'à la cible (ex : taux de fréquence, nombre d'accidents)</option>
+                </select>
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-slate-700 font-semibold mb-1 text-xs">Valeur Cible *</label>
@@ -2077,7 +2356,8 @@ export function ObjectifsCiblesModule() {
                     step="any"
                     required
                     value={formValeurCible}
-                    onChange={(e) => setFormValeurCible(Number(e.target.value))}
+                    onChange={(e) => setFormValeurCible(e.target.value === '' ? '' : Number(e.target.value))}
+                    data-testid="ob-cible"
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800 text-xs focus:outline-none focus:border-sky-500 focus:bg-white font-medium"
                   />
                 </div>
@@ -2089,6 +2369,7 @@ export function ObjectifsCiblesModule() {
                     required
                     value={formUniteCible}
                     onChange={(e) => setFormUniteCible(e.target.value)}
+                    data-testid="ob-unite"
                     placeholder="%, h, ppm, accidents"
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800 text-xs focus:outline-none focus:border-sky-500 focus:bg-white font-medium"
                   />
@@ -2101,7 +2382,8 @@ export function ObjectifsCiblesModule() {
                     step="any"
                     required
                     value={formValeurActuelle}
-                    onChange={(e) => setFormValeurActuelle(Number(e.target.value))}
+                    onChange={(e) => setFormValeurActuelle(e.target.value === '' ? '' : Number(e.target.value))}
+                    data-testid="ob-actuelle"
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800 text-xs focus:outline-none focus:border-sky-500 focus:bg-white font-medium"
                   />
                 </div>
@@ -2139,7 +2421,7 @@ export function ObjectifsCiblesModule() {
                     required
                     value={formResponsable}
                     onChange={(e) => setFormResponsable(e.target.value)}
-                    placeholder="Ex: Yahya O. (Directeur HSE)"
+                    placeholder="Nom et fonction du responsable"
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800 text-xs focus:outline-none focus:border-sky-500 focus:bg-white font-medium"
                   />
                 </div>
@@ -2149,6 +2431,7 @@ export function ObjectifsCiblesModule() {
                   <select
                     value={formStatut}
                     onChange={(e) => setFormStatut(e.target.value as any)}
+                    data-testid="ob-statut"
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800 text-xs focus:outline-none focus:border-sky-500 focus:bg-white font-medium"
                   >
                     <option value="EN_COURS">EN COURS</option>
@@ -2159,6 +2442,18 @@ export function ObjectifsCiblesModule() {
                 </div>
               </div>
 
+              {(formStatut === 'NON_ATTEINT' || formStatut === 'ABANDONNE') && (
+                <div>
+                  <label className="block text-slate-700 font-semibold mb-1 text-xs">Motif de clôture * (15 caractères min.)</label>
+                  <textarea
+                    rows={2}
+                    value={formMotif}
+                    onChange={(e) => setFormMotif(e.target.value)}
+                    className="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 text-sm"
+                    data-testid="ob-motif"
+                  />
+                </div>
+              )}
               <div>
                 <label className="block text-slate-700 font-semibold mb-1 text-xs">Ressources nécessaires (6.2.2 b)</label>
                 <textarea
@@ -2171,7 +2466,7 @@ export function ObjectifsCiblesModule() {
               </div>
 
               <div>
-                <label className="block text-slate-700 font-semibold mb-1 text-xs">Date de communication aux travailleurs (6.2.1 e)</label>
+                <label className="block text-slate-700 font-semibold mb-1 text-xs">Date de communication aux travailleurs (§6.2.1 — communication)</label>
                 <input
                   type="date"
                   value={formDateCommunication}
@@ -2213,6 +2508,32 @@ export function ObjectifsCiblesModule() {
                 </div>
               </div>
 
+              {formError && (
+                <p className="text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-4 py-3" data-testid="ob-error">{formError}</p>
+              )}
+
+              {editingObjectif && (() => {
+                const logs = db.getObjectifEditLogs(editingObjectif.id);
+                if (logs.length === 0) return null;
+                return (
+                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2" data-testid="ob-journal">
+                    <span className="font-bold text-slate-700 uppercase tracking-wider text-[11px]">Historique des modifications</span>
+                    {logs.map((l) => (
+                      <div key={l.id} className="text-[10px] text-slate-600 border-t border-slate-200 pt-2">
+                        <p className="font-black uppercase tracking-wider text-slate-500">
+                          {new Date(l.modifiedAt).toLocaleDateString('fr-FR')} {new Date(l.modifiedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} — {l.modifiedBy || 'Auteur inconnu'}
+                        </p>
+                        <ul className="mt-1 space-y-0.5">
+                          {l.changes.map((c, i) => (
+                            <li key={i}><strong className="text-slate-800">{c.field}</strong> : {String(c.oldVal) || '—'} → {String(c.newVal) || '—'}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+
               {/* FOOTER ACTIONS */}
               <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
                 <button
@@ -2226,7 +2547,7 @@ export function ObjectifsCiblesModule() {
                   type="submit"
                   className="px-6 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black text-xs uppercase tracking-wider shadow-md cursor-pointer transition-all"
                 >
-                  {editingObjectif ? 'Enregistrer les modifications' : 'Créer l\'objectif SSE'}
+                  {editingObjectif ? 'Enregistrer les modifications' : 'Créer l\'objectif'}
                 </button>
               </div>
             </form>
@@ -2241,7 +2562,7 @@ export function ObjectifsCiblesModule() {
           onClose={() => setDeleteTarget(null)}
           collection="objectifs_cibles"
           recordId={deleteTarget.id}
-          libelle={deleteTarget.indicateur ? `${deleteTarget.libelle} (${deleteTarget.indicateur})` : deleteTarget.libelle}
+          libelle={deleteTarget.indicateur ? `${deleteTarget.intitule} (${deleteTarget.indicateur})` : deleteTarget.intitule}
           site={deleteTarget.site}
           currentUser={currentUser}
           onDirectDelete={async () => {
@@ -2270,20 +2591,28 @@ export function ObjectifsCiblesModule() {
 
 export function ChangementsSmeModule() {
   const currentUser = db.getCurrentUser();
+  const isAdmin = !!(currentUser && (currentUser.role === 'ADMIN_HSE' || (currentUser as any).actualRole === 'SUPER_ADMIN' || (currentUser as any).actualRole === 'ADMIN' || (currentUser as any).role === 'SUPER_ADMIN'));
+  const lockedSite: Site | '' = !isAdmin && currentUser?.site && currentUser.site !== 'TOUS' ? (currentUser.site as Site) : '';
+  const PAGE_SIZE = 10;
+  const NATURE_LABELS: Record<string, string> = {
+    PROCEDE: 'Procédé', EQUIPEMENT: 'Équipement', ORGANISATION: 'Organisation', REGLEMENTAIRE: 'Réglementaire', AUTRE: 'Autre',
+  };
+
   const [filterSite, setFilterSite] = useState<Site | 'TOUS'>('TOUS');
   const [filterType, setFilterType] = useState<'TOUS' | 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE'>('TOUS');
   const [filterStatut, setFilterStatut] = useState<'TOUS' | 'PLANIFIE' | 'EN_COURS' | 'MIS_EN_OEUVRE' | 'ANNULE'>('TOUS');
   const [filterNature, setFilterNature] = useState<'TOUS' | 'PROCEDE' | 'EQUIPEMENT' | 'ORGANISATION' | 'REGLEMENTAIRE' | 'AUTRE'>('TOUS');
   const [searchTerm, setSearchTerm] = useState('');
+  const [page, setPage] = useState(1);
   const [changements, setChangments] = useState<ChangementSME[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingChangement, setEditingChangement] = useState<ChangementSME | null>(null);
 
-  // Form states
-  const [formSite, setFormSite] = useState<Site | 'TOUS'>('SMI');
-  const [formType, setFormType] = useState<'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE'>('ENVIRONNEMENT');
-  const [formTypeChangement, setFormTypeChangement] = useState<'PLANIFIE' | 'NON_PLANIFIE'>('PLANIFIE');
-  const [formNature, setFormNature] = useState<'PROCEDE' | 'EQUIPEMENT' | 'ORGANISATION' | 'REGLEMENTAIRE' | 'AUTRE'>('PROCEDE');
+  // Form states (aucune valeur pré-remplie : l'utilisateur choisit)
+  const [formSite, setFormSite] = useState<Site | 'TOUS' | ''>('');
+  const [formType, setFormType] = useState<'' | 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE'>('');
+  const [formTypeChangement, setFormTypeChangement] = useState<'' | 'PLANIFIE' | 'NON_PLANIFIE'>('');
+  const [formNature, setFormNature] = useState<'' | 'PROCEDE' | 'EQUIPEMENT' | 'ORGANISATION' | 'REGLEMENTAIRE' | 'AUTRE'>('');
   const [formIntitule, setFormIntitule] = useState('');
   const [formMotif, setFormMotif] = useState('');
   const [formConsequences, setFormConsequences] = useState('');
@@ -2292,27 +2621,40 @@ export function ChangementsSmeModule() {
   const [formRisquesOpportunites, setFormRisquesOpportunites] = useState('');
   const [formCommunication, setFormCommunication] = useState('');
   const [formRevueResultats, setFormRevueResultats] = useState('');
-  const [formDateEvaluation, setFormDateEvaluation] = useState(new Date().toISOString().slice(0, 10));
-  const [formDateMiseEnOeuvre, setFormDateMiseEnOeuvre] = useState(new Date().toISOString().slice(0, 10));
+  const [formDateEvaluation, setFormDateEvaluation] = useState('');
+  const [formDateMiseEnOeuvre, setFormDateMiseEnOeuvre] = useState('');
   const [formStatut, setFormStatut] = useState<'PLANIFIE' | 'EN_COURS' | 'MIS_EN_OEUVRE' | 'ANNULE'>('PLANIFIE');
   const [formEfficaciteVerifiee, setFormEfficaciteVerifiee] = useState(false);
   const [formResponsable, setFormResponsable] = useState('');
+  const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const loadData = useCallback(() => {
-    const list = db.getChangementsSme();
+    const list = db.getChangementsSme(lockedSite || (filterSite === 'TOUS' ? undefined : (filterSite as Site)));
     setChangments(list);
-  }, []);
+  }, [filterSite, lockedSite]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
+  // Les données synchronisées depuis un autre appareil apparaissent sans action locale
+  useEffect(() => {
+    const unsubscribe = db.onChange(() => loadData());
+    return () => { if (typeof unsubscribe === 'function') unsubscribe(); };
+  }, [loadData]);
+
+  useEffect(() => { setPage(1); }, [filterSite, filterType, filterStatut, filterNature, searchTerm]);
+
+  // Un non-admin ne modifie que les fiches de son chantier (les fiches « Groupe » restent en lecture)
+  const canEdit = (ch: ChangementSME) => isAdmin || !lockedSite || ch.site === lockedSite;
+
   const handleOpenCreate = () => {
     setEditingChangement(null);
-    setFormSite(filterSite === 'TOUS' ? 'SMI' : filterSite);
-    setFormType('ENVIRONNEMENT');
-    setFormTypeChangement('PLANIFIE');
-    setFormNature('PROCEDE');
+    setFormSite(lockedSite || '');
+    setFormType('');
+    setFormTypeChangement('');
+    setFormNature('');
     setFormIntitule('');
     setFormMotif('');
     setFormConsequences('');
@@ -2321,103 +2663,119 @@ export function ChangementsSmeModule() {
     setFormRisquesOpportunites('');
     setFormCommunication('');
     setFormRevueResultats('');
-    setFormDateEvaluation(new Date().toISOString().slice(0, 10));
-    setFormDateMiseEnOeuvre(new Date().toISOString().slice(0, 10));
+    setFormDateEvaluation('');
+    setFormDateMiseEnOeuvre('');
     setFormStatut('PLANIFIE');
     setFormEfficaciteVerifiee(false);
     setFormResponsable('');
+    setFormError('');
     setIsModalOpen(true);
   };
 
   const handleOpenEdit = (ch: ChangementSME) => {
     setEditingChangement(ch);
     setFormSite(ch.site);
-    setFormType(ch.typeRisque);
-    setFormTypeChangement(ch.typeChangement || 'PLANIFIE');
-    setFormNature(ch.natureChangement);
+    setFormType(ch.typeRisque || '');
+    setFormTypeChangement(ch.typeChangement || '');
+    setFormNature(ch.natureChangement || '');
     setFormIntitule(ch.intitule);
     setFormMotif(ch.motif);
     setFormConsequences(ch.consequencesPotentielles);
-    setFormRessources(ch.ressourcesNecessaires);
-    setFormResponsabilites(ch.responsabilitesRealloques);
+    setFormRessources(ch.ressourcesNecessaires || '');
+    setFormResponsabilites(ch.responsabilitesRealloques || '');
     setFormRisquesOpportunites(ch.risquesOpportunitesLies || '');
     setFormCommunication(ch.communicationChangement || '');
     setFormRevueResultats(ch.revueResultats || '');
-    setFormDateEvaluation(ch.dateEvaluation);
-    setFormDateMiseEnOeuvre(ch.dateMiseEnOeuvre);
+    setFormDateEvaluation(ch.dateEvaluation || '');
+    setFormDateMiseEnOeuvre(ch.dateMiseEnOeuvre || '');
     setFormStatut(ch.statut);
-    setFormEfficaciteVerifiee(ch.efficaciteVerifiee);
+    setFormEfficaciteVerifiee(!!ch.efficaciteVerifiee);
     setFormResponsable(ch.responsable);
+    setFormError('');
     setIsModalOpen(true);
   };
 
   const [deleteTarget, setDeleteTarget] = useState<ChangementSME | null>(null);
+  const [blockedDelete, setBlockedDelete] = useState<ChangementSME | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showToast = (msg: string) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
     setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 3500);
+    toastTimer.current = setTimeout(() => setToastMsg(null), 3500);
   };
+  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
 
   const handleDelete = (ch: ChangementSME) => {
+    // Un changement mis en œuvre (ou rattaché à un plan d'actions) fait partie des preuves : pas de suppression
+    if (ch.statut === 'MIS_EN_OEUVRE' || ch.planActionId) {
+      setBlockedDelete(ch);
+      return;
+    }
     setDeleteTarget(ch);
-  };
-
-  const handleToggleEfficacite = async (ch: ChangementSME) => {
-    const nextVal = !ch.efficaciteVerifiee;
-    await db.updateChangementSme(ch.id, {
-      efficaciteVerifiee: nextVal,
-      statut: nextVal ? 'MIS_EN_OEUVRE' : ch.statut
-    });
-    loadData();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formIntitule.trim() || !formMotif.trim() || !formConsequences.trim() || !formResponsable.trim()) {
-      showToast("Veuillez renseigner tous les champs obligatoires (Intitulé, Motif, Conséquences potentielles, Responsable).");
+    if (saving) return;
+    const site = (lockedSite || formSite) as Site | 'TOUS' | '';
+    const intitule = sanitizeInput(formIntitule).trim();
+    const motif = sanitizeInput(formMotif).trim();
+    const consequences = sanitizeInput(formConsequences).trim();
+    const responsable = sanitizeInput(formResponsable).trim();
+    const revue = sanitizeInput(formRevueResultats).trim();
+
+    let err = '';
+    if (!site) err = "Choisissez le site / périmètre.";
+    else if (!formType) err = "Choisissez le domaine d'impact.";
+    else if (!formTypeChangement) err = "Choisissez le type de changement (planifié ou non planifié).";
+    else if (!formNature) err = "Choisissez la nature du changement.";
+    else if (!intitule) err = "L'intitulé du changement est obligatoire.";
+    else if (!motif) err = "Le motif et l'objectif du changement sont obligatoires.";
+    else if (!consequences) err = "L'évaluation préalable des conséquences potentielles est obligatoire.";
+    else if (!formDateEvaluation) err = "La date d'évaluation est obligatoire.";
+    else if (!formDateMiseEnOeuvre) err = "La date de déploiement est obligatoire.";
+    else if (!responsable) err = "Le responsable est obligatoire.";
+    else if (formDateMiseEnOeuvre < formDateEvaluation) err = "La date de déploiement ne peut pas être antérieure à la date d'évaluation.";
+    else if (formStatut === 'MIS_EN_OEUVRE' && formDateMiseEnOeuvre > localDateStr(new Date())) err = "Un changement « Mis en œuvre » ne peut pas avoir une date de déploiement dans le futur.";
+    else if (formEfficaciteVerifiee && formStatut !== 'MIS_EN_OEUVRE') err = "L'efficacité ne peut être vérifiée que pour un changement au statut « Mis en œuvre ».";
+    else if (formEfficaciteVerifiee && !revue) err = "Renseignez la revue des résultats obtenus pour valider l'efficacité.";
+    if (err) {
+      setFormError(err);
       return;
     }
+    setFormError('');
 
-    if (editingChangement) {
-      await db.updateChangementSme(editingChangement.id, {
-        site: formSite,
-        typeRisque: formType,
-        typeChangement: formTypeChangement,
-        natureChangement: formNature,
-        intitule: formIntitule.trim(),
-        motif: sanitizeInput(formMotif),
-        consequencesPotentielles: sanitizeInput(formConsequences),
-        ressourcesNecessaires: formRessources.trim(),
-        responsabilitesRealloques: formResponsabilites.trim(),
-        risquesOpportunitesLies: formRisquesOpportunites.trim(),
-        communicationChangement: formCommunication.trim() || undefined,
-        revueResultats: formStatut === 'MIS_EN_OEUVRE' ? (formRevueResultats.trim() || undefined) : undefined,
-        dateEvaluation: formDateEvaluation,
-        dateMiseEnOeuvre: formDateMiseEnOeuvre,
-        statut: formStatut,
-        efficaciteVerifiee: formEfficaciteVerifiee,
-        responsable: formResponsable.trim(),
-      });
-    } else {
-      await db.createChangementSme({
-        site: formSite,
-        typeRisque: formType,
-        typeChangement: formTypeChangement,
-        natureChangement: formNature,
-        intitule: formIntitule.trim(),
-        motif: sanitizeInput(formMotif),
-        consequencesPotentielles: sanitizeInput(formConsequences),
-        ressourcesNecessaires: formRessources.trim(),
-        responsabilitesRealloques: formResponsabilites.trim(),
-        risquesOpportunitesLies: formRisquesOpportunites.trim(),
-        communicationChangement: formCommunication.trim() || undefined,
-        revueResultats: formStatut === 'MIS_EN_OEUVRE' ? (formRevueResultats.trim() || undefined) : undefined,
-        dateEvaluation: formDateEvaluation,
-        dateMiseEnOeuvre: formDateMiseEnOeuvre,
-        statut: formStatut,
-        efficaciteVerifiee: formEfficaciteVerifiee,
-        responsable: formResponsable.trim(),
-      });
+    const txt = (v: string) => sanitizeInput(v).trim();
+    const payload = {
+      site: site as Site | 'TOUS',
+      typeRisque: formType as ChangementSME['typeRisque'],
+      typeChangement: formTypeChangement as ChangementSME['typeChangement'],
+      natureChangement: formNature as ChangementSME['natureChangement'],
+      intitule,
+      motif,
+      consequencesPotentielles: consequences,
+      ressourcesNecessaires: txt(formRessources),
+      responsabilitesRealloques: txt(formResponsabilites),
+      risquesOpportunitesLies: txt(formRisquesOpportunites) || undefined,
+      communicationChangement: txt(formCommunication) || undefined,
+      revueResultats: formStatut === 'MIS_EN_OEUVRE' ? (revue || undefined) : undefined,
+      dateEvaluation: formDateEvaluation,
+      dateMiseEnOeuvre: formDateMiseEnOeuvre,
+      statut: formStatut,
+      efficaciteVerifiee: formEfficaciteVerifiee,
+      responsable,
+    };
+
+    setSaving(true);
+    try {
+      if (editingChangement) {
+        await db.updateChangementSme(editingChangement.id, payload);
+      } else {
+        await db.createChangementSme(payload);
+      }
+    } finally {
+      setSaving(false);
     }
 
     setIsModalOpen(false);
@@ -2426,24 +2784,39 @@ export function ChangementsSmeModule() {
 
   // Filter logic
   const filtered = changements.filter(c => {
-    if (filterSite !== 'TOUS' && c.site !== 'TOUS' && c.site !== filterSite) return false;
     if (filterType !== 'TOUS' && c.typeRisque !== filterType) return false;
     if (filterStatut !== 'TOUS' && c.statut !== filterStatut) return false;
     if (filterNature !== 'TOUS' && c.natureChangement !== filterNature) return false;
-    if (searchTerm.trim()) {
-      const q = searchTerm.toLowerCase();
-      const matchText = (c.intitule + ' ' + c.motif + ' ' + c.responsable + ' ' + c.ressourcesNecessaires + ' ' + (c.risquesOpportunitesLies || '')).toLowerCase();
-      if (!matchText.includes(q)) return false;
+    const nq = normalizeSearch(searchTerm);
+    if (nq) {
+      const matchText = normalizeSearch([c.intitule, c.motif, c.responsable, c.ressourcesNecessaires || '', c.risquesOpportunitesLies || '', c.site].join(' '));
+      if (!matchText.includes(nq)) return false;
     }
     return true;
   });
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageItems = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
-  // KPIs
+  // KPIs (périmètre du site sélectionné)
   const totalCount = changements.length;
-  const misEnOeuvreCount = changements.filter(c => c.statut === 'MIS_EN_OEUVRE').length;
+  const misEnOeuvreList = changements.filter(c => c.statut === 'MIS_EN_OEUVRE');
+  const misEnOeuvreCount = misEnOeuvreList.length;
   const enCoursCount = changements.filter(c => c.statut === 'EN_COURS' || c.statut === 'PLANIFIE').length;
-  const efficaciteCount = changements.filter(c => c.efficaciteVerifiee).length;
-  const ratioEfficacite = totalCount > 0 ? Math.round((efficaciteCount / totalCount) * 100) : 100;
+  const efficaciteCount = misEnOeuvreList.filter(c => c.efficaciteVerifiee).length;
+  const ratioEfficacite: number | null = misEnOeuvreCount > 0 ? Math.round((efficaciteCount / misEnOeuvreCount) * 100) : null;
+  const scopeLabel = lockedSite || (filterSite === 'TOUS' ? 'tous les sites' : filterSite);
+
+  // Suggestions pour le responsable : travailleurs du site (saisie libre toujours possible)
+  const responsableSuggestions = (() => {
+    const siteForSuggest = (lockedSite || formSite) as string;
+    const names = db.getTravailleurs()
+      .filter(t => t.actif !== false && (!siteForSuggest || siteForSuggest === 'TOUS' || t.site === siteForSuggest))
+      .map(t => `${t.prenom} ${t.nom}`.trim())
+      .filter(Boolean);
+    if (currentUser?.name) names.push(currentUser.name);
+    return Array.from(new Set(names)).sort((a, b) => a.localeCompare(b, 'fr'));
+  })();
 
   const getTypeBadge = (type: string) => {
     switch (type) {
@@ -2502,12 +2875,13 @@ export function ChangementsSmeModule() {
               <span>Planification des Changements (MOC)</span>
             </h2>
             <p className="text-amber-100/90 font-bold max-w-3xl text-xs sm:text-sm mt-3 leading-relaxed [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
-              Maîtrise et traçabilité des modifications impactant les procédés miniers, équipements critiques, organisations et obligations légales. Conforme aux 7 critères normatifs ISO 9001:2026 et ISO 14001:2026.
+              Maîtrise et traçabilité des modifications impactant les procédés miniers, équipements critiques, organisations et obligations légales. Chaque fiche alimente les exigences de planification et de maîtrise des changements des référentiels ISO 14001, ISO 9001 et ISO 45001.
             </p>
           </div>
 
           <button
             onClick={handleOpenCreate}
+            data-testid="chg-new"
             className="px-6 py-3.5 rounded-2xl bg-[#D4AF37] hover:bg-[#c49f2e] text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg hover:shadow-xl flex items-center gap-2 transition-all cursor-pointer active:scale-95 shrink-0"
           >
             <Plus className="w-4 h-4" />
@@ -2524,7 +2898,7 @@ export function ChangementsSmeModule() {
             <Layers className="w-4 h-4 text-teal-600" />
           </div>
           <p className="text-2xl font-black text-slate-900">{totalCount}</p>
-          <p className="text-[10px] text-slate-400">Enregistrés dans le groupe Hydromines</p>
+          <p className="text-[10px] text-slate-400">Périmètre : {scopeLabel}</p>
         </div>
 
         <div className="p-5 rounded-3xl bg-white border border-slate-200 space-y-1 shadow-sm">
@@ -2550,8 +2924,8 @@ export function ChangementsSmeModule() {
             <span>Efficacité Vérifiée</span>
             <Award className="w-4 h-4 text-teal-600" />
           </div>
-          <p className="text-2xl font-black text-teal-600">{ratioEfficacite}%</p>
-          <p className="text-[10px] text-slate-400">{efficaciteCount} validé(s) post-implémentation</p>
+          <p className="text-2xl font-black text-teal-600" data-testid="chg-kpi-eff">{ratioEfficacite === null ? '—' : `${ratioEfficacite}%`}</p>
+          <p className="text-[10px] text-slate-400">{misEnOeuvreCount === 0 ? 'Aucun changement mis en œuvre' : `${efficaciteCount} / ${misEnOeuvreCount} mis en œuvre validé(s)`}</p>
         </div>
       </div>
 
@@ -2564,6 +2938,7 @@ export function ChangementsSmeModule() {
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
+              data-testid="chg-search"
               placeholder="Rechercher par intitulé, motif, responsable, ressources..."
               className="w-full pl-11 pr-4 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#D4AF37]"
             />
@@ -2572,12 +2947,14 @@ export function ChangementsSmeModule() {
           <div className="flex flex-wrap items-center gap-3">
             {/* Site */}
             <select
-              value={filterSite}
+              value={lockedSite || filterSite}
+              disabled={!!lockedSite}
+              data-testid="chg-filter-site"
               onChange={(e) => setFilterSite(e.target.value as any)}
-              className="px-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none focus:border-[#D4AF37]"
+              className="px-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none focus:border-[#D4AF37] disabled:opacity-70"
             >
-              <option value="TOUS">Tous les sites</option>
-              {SITES.map(s => <option key={s} value={s}>{s}</option>)}
+              {!lockedSite && <option value="TOUS">Tous les sites</option>}
+              {SITES.filter(s => !lockedSite || s === lockedSite).map(s => <option key={s} value={s}>{s}</option>)}
             </select>
 
             {/* Type */}
@@ -2610,6 +2987,7 @@ export function ChangementsSmeModule() {
             {/* Statut */}
             <select
               value={filterStatut}
+              data-testid="chg-filter-statut"
               onChange={(e) => setFilterStatut(e.target.value as any)}
               className="px-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none focus:border-[#D4AF37]"
             >
@@ -2633,8 +3011,8 @@ export function ChangementsSmeModule() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-          {filtered.map((ch) => {
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6" data-testid="chg-list">
+          {pageItems.map((ch) => {
             const typeInfo = getTypeBadge(ch.typeRisque);
             const statutInfo = getStatutBadge(ch.statut);
 
@@ -2657,7 +3035,7 @@ export function ChangementsSmeModule() {
                       </span>
 
                       <span className="px-2.5 py-1 rounded-xl text-[10px] font-bold uppercase tracking-wider bg-slate-50 text-slate-600 border border-slate-200">
-                        {ch.natureChangement}
+                        {NATURE_LABELS[ch.natureChangement] || ch.natureChangement}
                       </span>
 
                       {ch.typeChangement === 'NON_PLANIFIE' && (
@@ -2703,9 +3081,15 @@ export function ChangementsSmeModule() {
                         Ressources & Responsabilités
                       </span>
                       <p className="text-slate-700 text-[11px] leading-relaxed">
-                        {ch.ressourcesNecessaires || 'Ressources internes standards'}
-                        {ch.responsabilitesRealloques && ` • ${ch.responsabilitesRealloques}`}
+                        {ch.ressourcesNecessaires
+                          ? ch.ressourcesNecessaires
+                          : <span className="italic text-slate-400">Ressources non renseignées</span>}
                       </p>
+                      {ch.responsabilitesRealloques && (
+                        <p className="text-slate-700 text-[11px] leading-relaxed">
+                          <strong>Responsabilités :</strong> {ch.responsabilitesRealloques}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -2719,21 +3103,21 @@ export function ChangementsSmeModule() {
                     </div>
                   )}
 
-                  {/* COMMUNICATION DU CHANGEMENT (6.3 e) */}
+                  {/* COMMUNICATION DU CHANGEMENT */}
                   {ch.communicationChangement && (
                     <div className="p-3 rounded-2xl bg-sky-50/50 border border-sky-200 text-xs text-slate-600">
                       <strong className="text-sky-800 text-[10px] font-black uppercase tracking-wider block mb-0.5">
-                        Communication du changement {ch.typeRisque === 'SECURITE' ? '(ISO 45001 §8.1.3)' : '(6.3 e)'} :
+                        Communication du changement :
                       </strong>
                       <span className="text-[11px] text-slate-700 leading-relaxed">{ch.communicationChangement}</span>
                     </div>
                   )}
 
-                  {/* REVUE DES RESULTATS (6.3 g) */}
+                  {/* REVUE DES RESULTATS */}
                   {ch.revueResultats && (
                     <div className="p-3 rounded-2xl bg-teal-50/60 border border-teal-200 text-xs text-slate-600">
                       <strong className="text-teal-800 text-[10px] font-black uppercase tracking-wider block mb-0.5">
-                        Revue des résultats {ch.typeRisque === 'SECURITE' ? '(ISO 45001 §8.1.3)' : '(6.3 g)'} :
+                        Revue des résultats :
                       </strong>
                       <span className="text-[11px] text-slate-700 leading-relaxed">{ch.revueResultats}</span>
                     </div>
@@ -2754,25 +3138,38 @@ export function ChangementsSmeModule() {
 
                 {/* BOTTOM ACTIONS BAR */}
                 <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
-                  <button
-                    type="button"
-                    onClick={() => handleToggleEfficacite(ch)}
-                    className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider border transition-all cursor-pointer flex items-center gap-1.5 ${
-                      ch.efficaciteVerifiee
-                        ? 'bg-teal-50 text-teal-700 border-teal-200 hover:bg-teal-100'
-                        : 'bg-slate-100 text-slate-600 border-slate-200 hover:text-slate-900'
-                    }`}
-                  >
-                    <Check className={`w-3.5 h-3.5 ${ch.efficaciteVerifiee ? 'text-teal-600' : 'text-slate-400'}`} />
-                    {ch.efficaciteVerifiee ? 'Efficacité validée' : 'Vérifier l\'efficacité'}
-                  </button>
+                  {ch.statut === 'MIS_EN_OEUVRE' && canEdit(ch) ? (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenEdit(ch)}
+                      data-testid="chg-eff-btn"
+                      title="Ouvrir la fiche pour renseigner la revue des résultats et valider l'efficacité"
+                      className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider border transition-all cursor-pointer flex items-center gap-1.5 ${
+                        ch.efficaciteVerifiee
+                          ? 'bg-teal-50 text-teal-700 border-teal-200 hover:bg-teal-100'
+                          : 'bg-slate-100 text-slate-600 border-slate-200 hover:text-slate-900'
+                      }`}
+                    >
+                      <Check className={`w-3.5 h-3.5 ${ch.efficaciteVerifiee ? 'text-teal-600' : 'text-slate-400'}`} />
+                      {ch.efficaciteVerifiee ? 'Efficacité validée' : 'Vérifier l\'efficacité'}
+                    </button>
+                  ) : (
+                    <span className="text-[10px] font-bold text-slate-400" data-testid="chg-eff-na">
+                      {ch.statut === 'MIS_EN_OEUVRE'
+                        ? (ch.efficaciteVerifiee ? 'Efficacité validée' : 'Efficacité non vérifiée')
+                        : 'Efficacité vérifiable une fois le changement mis en œuvre'}
+                    </span>
+                  )}
 
                   <div className="flex items-center gap-2">
+                    {!canEdit(ch) && <span className="text-[10px] font-bold text-slate-400">Lecture seule (fiche Groupe)</span>}
+                    {canEdit(ch) && (<>
                     <button
                       type="button"
                       onClick={() => handleOpenEdit(ch)}
                       className="p-2 rounded-xl bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200 transition-all cursor-pointer border border-slate-200"
                       title="Modifier le changement"
+                      data-testid="chg-edit"
                     >
                       <Edit2 className="w-3.5 h-3.5" />
                     </button>
@@ -2781,14 +3178,26 @@ export function ChangementsSmeModule() {
                       onClick={() => handleDelete(ch)}
                       className="p-2 rounded-xl bg-rose-50 text-rose-600 hover:text-rose-700 hover:bg-rose-100 transition-all cursor-pointer border border-rose-200"
                       title="Supprimer"
+                      data-testid="chg-delete"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
+                    </>)}
                   </div>
                 </div>
               </div>
             );
           })}
+        </div>
+      )}
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between px-4 py-3 rounded-2xl bg-white border border-slate-200 text-xs font-bold text-slate-500">
+          <span>Page {safePage} / {totalPages} — {filtered.length} changement(s)</span>
+          <div className="flex gap-2">
+            <button type="button" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} className="px-3 py-1.5 rounded-lg bg-slate-100 disabled:opacity-40 cursor-pointer" data-testid="chg-prev">Précédent</button>
+            <button type="button" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)} className="px-3 py-1.5 rounded-lg bg-slate-100 disabled:opacity-40 cursor-pointer" data-testid="chg-next">Suivant</button>
+          </div>
         </div>
       )}
 
@@ -2814,18 +3223,21 @@ export function ChangementsSmeModule() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4 text-xs" data-testid="chg-form">
               {/* Ligne 1: Site, Domaine, Type de Changement, Nature */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
                   <label className="block text-slate-700 font-semibold mb-1">Site / Périmètre *</label>
                   <select
-                    value={formSite}
+                    value={lockedSite || formSite}
+                    disabled={!!lockedSite}
+                    data-testid="chg-site"
                     onChange={(e) => setFormSite(e.target.value as any)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 focus:outline-none focus:border-teal-500 focus:bg-white font-bold"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 focus:outline-none focus:border-teal-500 focus:bg-white font-bold disabled:opacity-70"
                   >
-                    <option value="TOUS">GROUPE ENTIER (TOUS)</option>
-                    {SITES.map(s => <option key={s} value={s}>{s}</option>)}
+                    {!lockedSite && <option value="">— Choisir —</option>}
+                    {!lockedSite && <option value="TOUS">GROUPE ENTIER (TOUS)</option>}
+                    {SITES.filter(s => !lockedSite || s === lockedSite).map(s => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </div>
 
@@ -2833,9 +3245,11 @@ export function ChangementsSmeModule() {
                   <label className="block text-slate-700 font-semibold mb-1">Domaine d&apos;impact *</label>
                   <select
                     value={formType}
+                    data-testid="chg-type"
                     onChange={(e) => setFormType(e.target.value as any)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 focus:outline-none focus:border-teal-500 focus:bg-white font-bold"
                   >
+                    <option value="">— Choisir —</option>
                     <option value="ENVIRONNEMENT">Environnement (SME - ISO 14001)</option>
                     <option value="SECURITE">Santé & Sécurité (SST - ISO 45001)</option>
                     <option value="QUALITE">Qualité (SMQ - ISO 9001)</option>
@@ -2847,9 +3261,11 @@ export function ChangementsSmeModule() {
                   <label className="block text-slate-700 font-semibold mb-1">Type de changement *</label>
                   <select
                     value={formTypeChangement}
+                    data-testid="chg-typechg"
                     onChange={(e) => setFormTypeChangement(e.target.value as any)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 focus:outline-none focus:border-teal-500 focus:bg-white font-bold"
                   >
+                    <option value="">— Choisir —</option>
                     <option value="PLANIFIE">Planifié (en amont)</option>
                     <option value="NON_PLANIFIE">Non planifié (après coup / accidentel)</option>
                   </select>
@@ -2859,9 +3275,11 @@ export function ChangementsSmeModule() {
                   <label className="block text-slate-700 font-semibold mb-1">Nature du changement *</label>
                   <select
                     value={formNature}
+                    data-testid="chg-nature"
                     onChange={(e) => setFormNature(e.target.value as any)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 focus:outline-none focus:border-teal-500 focus:bg-white font-bold"
                   >
+                    <option value="">— Choisir —</option>
                     <option value="PROCEDE">Procédé minier / Méthode</option>
                     <option value="EQUIPEMENT">Équipement / Installation</option>
                     <option value="ORGANISATION">Organisationnel / RH</option>
@@ -2876,10 +3294,10 @@ export function ChangementsSmeModule() {
                 <label className="block text-slate-700 font-semibold mb-1">Intitulé du changement *</label>
                 <input
                   type="text"
-                  required
+                  data-testid="chg-intitule"
                   value={formIntitule}
                   onChange={(e) => setFormIntitule(e.target.value)}
-                  placeholder="Ex: Remplacement du floculant chimique par un réactif éco-certifié"
+                  placeholder="Intitulé court et précis du changement"
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 focus:outline-none focus:border-teal-500 focus:bg-white font-medium"
                 />
               </div>
@@ -2889,7 +3307,7 @@ export function ChangementsSmeModule() {
                 <label className="block text-slate-700 font-semibold mb-1">Motif & Objectif du changement *</label>
                 <textarea
                   rows={2}
-                  required
+                  data-testid="chg-motif"
                   value={formMotif}
                   onChange={(e) => setFormMotif(e.target.value)}
                   placeholder="Justification technique, opérationnelle ou réglementaire du changement..."
@@ -2901,11 +3319,11 @@ export function ChangementsSmeModule() {
               <div>
                 <label className="block text-amber-700 font-bold mb-1 flex items-center gap-1.5">
                   <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                  Évaluation préalable des conséquences potentielles {formType === 'SECURITE' ? '(ISO 45001 §8.1.3)' : '(Exigence ISO Clause 6.3)'} *
+                  Évaluation préalable des conséquences potentielles *
                 </label>
                 <textarea
                   rows={3}
-                  required
+                  data-testid="chg-conseq"
                   value={formConsequences}
                   onChange={(e) => setFormConsequences(e.target.value)}
                   placeholder="Analyse d'impact : déversements, déchets, consommations, sécurité des mineurs, continuité de production, conformité..."
@@ -2920,8 +3338,9 @@ export function ChangementsSmeModule() {
                   <input
                     type="text"
                     value={formRessources}
+                    data-testid="chg-ressources"
                     onChange={(e) => setFormRessources(e.target.value)}
-                    placeholder="Ex: Budget 150 kMAD, formation des opérateurs, 2 capteurs"
+                    placeholder="Matériel, budget, formation…"
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 focus:outline-none focus:border-teal-500 focus:bg-white font-medium"
                   />
                 </div>
@@ -2931,8 +3350,9 @@ export function ChangementsSmeModule() {
                   <input
                     type="text"
                     value={formResponsabilites}
+                    data-testid="chg-respons"
                     onChange={(e) => setFormResponsabilites(e.target.value)}
-                    placeholder="Ex: Chef de chantier, Superviseur HSE site"
+                    placeholder="Qui est chargé de quoi après le changement"
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 focus:outline-none focus:border-teal-500 focus:bg-white font-medium"
                   />
                 </div>
@@ -2940,12 +3360,13 @@ export function ChangementsSmeModule() {
 
               {/* Communication du changement (Critère e, ISO 9001:2026) */}
               <div>
-                <label className="block text-slate-700 font-semibold mb-1">Communication du changement (parties concernées — ISO 9001:2026 Clause 6.3 e)</label>
+                <label className="block text-slate-700 font-semibold mb-1">Communication du changement (parties concernées)</label>
                 <input
                   type="text"
                   value={formCommunication}
+                  data-testid="chg-comm"
                   onChange={(e) => setFormCommunication(e.target.value)}
-                  placeholder="Ex. : Diffusion en réunion de poste, équipes concernées, date de communication..."
+                  placeholder="Comment, à qui et quand le changement a été communiqué"
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 focus:outline-none focus:border-teal-500 focus:bg-white font-medium"
                 />
               </div>
@@ -2956,8 +3377,9 @@ export function ChangementsSmeModule() {
                 <input
                   type="text"
                   value={formRisquesOpportunites}
+                  data-testid="chg-risques"
                   onChange={(e) => setFormRisquesOpportunites(e.target.value)}
-                  placeholder="Ex: Réduction de 40% de la toxicité des boues / Risque de temps d'adaptation initial"
+                  placeholder="Risques et opportunités liés à ce changement"
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 focus:outline-none focus:border-teal-500 focus:bg-white font-medium"
                 />
               </div>
@@ -2968,7 +3390,7 @@ export function ChangementsSmeModule() {
                   <label className="block text-slate-700 font-semibold mb-1">Date évaluation *</label>
                   <input
                     type="date"
-                    required
+                    data-testid="chg-date-eval"
                     value={formDateEvaluation}
                     onChange={(e) => setFormDateEvaluation(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 focus:outline-none focus:border-teal-500 focus:bg-white font-bold"
@@ -2979,7 +3401,7 @@ export function ChangementsSmeModule() {
                   <label className="block text-slate-700 font-semibold mb-1">Date déploiement *</label>
                   <input
                     type="date"
-                    required
+                    data-testid="chg-date-dep"
                     value={formDateMiseEnOeuvre}
                     onChange={(e) => setFormDateMiseEnOeuvre(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 focus:outline-none focus:border-teal-500 focus:bg-white font-bold"
@@ -2990,18 +3412,23 @@ export function ChangementsSmeModule() {
                   <label className="block text-slate-700 font-semibold mb-1">Responsable *</label>
                   <input
                     type="text"
-                    required
+                    list="chg-responsables"
+                    data-testid="chg-responsable"
                     value={formResponsable}
                     onChange={(e) => setFormResponsable(e.target.value)}
-                    placeholder="Nom du pilote"
+                    placeholder="Nom du pilote (liste ou saisie libre)"
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 focus:outline-none focus:border-teal-500 focus:bg-white font-bold"
                   />
+                  <datalist id="chg-responsables">
+                    {responsableSuggestions.map(n => <option key={n} value={n} />)}
+                  </datalist>
                 </div>
 
                 <div>
                   <label className="block text-slate-700 font-semibold mb-1">Statut *</label>
                   <select
                     value={formStatut}
+                    data-testid="chg-statut"
                     onChange={(e) => setFormStatut(e.target.value as any)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 focus:outline-none focus:border-teal-500 focus:bg-white font-bold"
                   >
@@ -3017,14 +3444,15 @@ export function ChangementsSmeModule() {
               <div className="p-4 rounded-2xl bg-teal-50/60 border border-teal-200 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
-                    <span className="text-teal-800 font-bold block">Vérification de l&apos;efficacité post-implémentation (Critère f)</span>
+                    <span className="text-teal-800 font-bold block">Vérification de l&apos;efficacité post-implémentation</span>
                     <p className="text-[11px] text-teal-700/80">
-                      Cochez cette case dès que le changement a été évalué sur le terrain et que ses objectifs environnementaux/sécuritaires/qualité sont confirmés.
+                      Possible uniquement au statut « Mis en œuvre », avec la revue des résultats renseignée.
                     </p>
                   </div>
                   <input
                     type="checkbox"
                     checked={formEfficaciteVerifiee}
+                    data-testid="chg-efficacite"
                     onChange={(e) => setFormEfficaciteVerifiee(e.target.checked)}
                     className="w-5 h-5 rounded bg-white border-slate-300 text-teal-600 focus:ring-0 cursor-pointer shrink-0"
                   />
@@ -3033,11 +3461,12 @@ export function ChangementsSmeModule() {
                 {formStatut === 'MIS_EN_OEUVRE' && (
                   <div className="pt-3 border-t border-teal-200">
                     <label className="block text-teal-900 font-bold mb-1">
-                      Revue des résultats obtenus (Critère g, ISO 9001:2026 Clause 6.3)
+                      Revue des résultats obtenus
                     </label>
                     <textarea
                       rows={2}
                       value={formRevueResultats}
+                      data-testid="chg-revue"
                       onChange={(e) => setFormRevueResultats(e.target.value)}
                       placeholder="Ex. : Constat après mise en œuvre, écarts observés, date de clôture de la revue..."
                       className="w-full bg-white border border-teal-300 rounded-xl p-3 text-slate-900 focus:outline-none focus:border-teal-500 text-xs font-medium"
@@ -3045,6 +3474,32 @@ export function ChangementsSmeModule() {
                   </div>
                 )}
               </div>
+
+              {formError && (
+                <p className="text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-4 py-3" data-testid="chg-error">{formError}</p>
+              )}
+
+              {editingChangement && (() => {
+                const logs = db.getChangementEditLogs(editingChangement.id);
+                if (logs.length === 0) return null;
+                return (
+                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2" data-testid="chg-journal">
+                    <span className="font-bold text-slate-700 uppercase tracking-wider text-[11px]">Historique des modifications</span>
+                    {logs.map((l) => (
+                      <div key={l.id} className="text-[10px] text-slate-600 border-t border-slate-200 pt-2">
+                        <p className="font-black uppercase tracking-wider text-slate-500">
+                          {new Date(l.modifiedAt).toLocaleDateString('fr-FR')} {new Date(l.modifiedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} — {l.modifiedBy || 'Auteur inconnu'}
+                        </p>
+                        <ul className="mt-1 space-y-0.5">
+                          {l.changes.map((c, i) => (
+                            <li key={i}><strong className="text-slate-800">{c.field}</strong> : {String(c.oldVal) || '—'} → {String(c.newVal) || '—'}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
 
               {/* FOOTER ACTIONS */}
               <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
@@ -3057,12 +3512,32 @@ export function ChangementsSmeModule() {
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-black text-xs uppercase tracking-wider shadow-md cursor-pointer transition-all"
+                  disabled={saving}
+                  data-testid="chg-submit"
+                  className="px-6 py-2.5 rounded-xl bg-teal-600 disabled:opacity-60 hover:bg-teal-500 text-white font-black text-xs uppercase tracking-wider shadow-md cursor-pointer transition-all"
                 >
                   {editingChangement ? 'Enregistrer les modifications' : 'Créer la fiche de changement'}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {blockedDelete && (
+        <div className="fixed inset-0 z-[120] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4" data-testid="chg-delete-blocked">
+          <div className="bg-white border border-slate-200 rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl text-slate-900">
+            <h3 className="text-base font-black uppercase text-slate-900">Suppression impossible</h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              {blockedDelete.planActionId
+                ? "Ce changement est rattaché à un plan d'actions : il fait partie de la traçabilité et ne peut pas être supprimé."
+                : "Ce changement est mis en œuvre : il constitue une preuve de maîtrise des changements et ne peut pas être supprimé."}
+              {' '}Si la fiche a été saisie par erreur ou si le déploiement a finalement été abandonné, ouvrez-la et passez son statut à « Annulé » (la suppression devient alors possible).
+            </p>
+            <div className="flex items-center justify-between gap-3">
+              <button type="button" onClick={() => setBlockedDelete(null)} className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer hover:bg-slate-200">Fermer</button>
+              <button type="button" data-testid="chg-open-edit" onClick={() => { const t = blockedDelete; setBlockedDelete(null); handleOpenEdit(t); }} className="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-black uppercase tracking-wider cursor-pointer">Modifier la fiche</button>
+            </div>
           </div>
         </div>
       )}
@@ -3105,6 +3580,18 @@ export function ChangementsSmeModule() {
 // MODULE 4: GESTION & ÉVALUATION DES FOURNISSEURS / PRESTATAIRES EXTERNES (ISO 9001:2026 Clause 8.4)
 // ==========================================
 export function FournisseursModule() {
+  const currentUser = db.getCurrentUser();
+  const isAdmin = !!(currentUser && (currentUser.role === 'ADMIN_HSE' || (currentUser as any).actualRole === 'SUPER_ADMIN' || (currentUser as any).actualRole === 'ADMIN' || (currentUser as any).role === 'SUPER_ADMIN'));
+  const lockedSite: Site | '' = !isAdmin && currentUser?.site && currentUser.site !== 'TOUS' ? (currentUser.site as Site) : '';
+  const PAGE_SIZE = 15;
+  const TYPE_PRESTATION_LABELS: Record<string, string> = {
+    FOURNITURE_MATERIEL: 'Fourniture & Équipements',
+    SOUS_TRAITANCE_TRAVAUX: 'Sous-traitance Travaux Miniers',
+    SERVICE_EXTERNE: 'Service Externe / Conseil',
+    TRANSPORT: 'Transport & Logistique (Matériaux/Personnel)',
+    AUTRE: 'Autre Prestation',
+  };
+
   const [fournisseurs, setFournisseurs] = useState<Fournisseur[]>([]);
   const [plansActions, setPlansActions] = useState<PlanAction[]>([]);
   const [selectedSite, setSelectedSite] = useState<Site | 'TOUS'>('TOUS');
@@ -3112,66 +3599,83 @@ export function FournisseursModule() {
   const [selectedStatut, setSelectedStatut] = useState<string>('TOUS');
   const [selectedTypeRisque, setSelectedTypeRisque] = useState<string>('TOUS');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [page, setPage] = useState(1);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingFournisseur, setEditingFournisseur] = useState<Fournisseur | null>(null);
+  const [newId, setNewId] = useState('');
 
-  // Form states
+  // Form states (aucune valeur pré-remplie : l'utilisateur choisit et évalue)
   const [formRaisonSociale, setFormRaisonSociale] = useState('');
-  const [formTypeRisque, setFormTypeRisque] = useState<Fournisseur['typeRisque']>('QUALITE');
-  const [formTypePrestation, setFormTypePrestation] = useState<Fournisseur['typePrestation']>('FOURNITURE_MATERIEL');
-  const [formSite, setFormSite] = useState<Site | 'TOUS'>('TOUS');
-  const [formCriticite, setFormCriticite] = useState<Fournisseur['criticite']>('MOYENNE');
-  const [formDateEvaluation, setFormDateEvaluation] = useState(new Date().toISOString().slice(0, 10));
-  const [formDelai, setFormDelai] = useState<number>(3);
-  const [formQualite, setFormQualite] = useState<number>(3);
-  const [formSecurite, setFormSecurite] = useState<number>(3);
-  const [formPrix, setFormPrix] = useState<number>(3);
-  const [formStatut, setFormStatut] = useState<Fournisseur['statut']>('APPROUVE');
-  const [formDateProchaineReevaluation, setFormDateProchaineReevaluation] = useState(() => {
-    const d = new Date();
-    d.setFullYear(d.getFullYear() + 1);
-    return d.toISOString().slice(0, 10);
-  });
+  const [formTypeRisque, setFormTypeRisque] = useState<'' | Fournisseur['typeRisque']>('');
+  const [formTypePrestation, setFormTypePrestation] = useState<'' | Fournisseur['typePrestation']>('');
+  const [formSite, setFormSite] = useState<Site | 'TOUS' | ''>('');
+  const [formCriticite, setFormCriticite] = useState<'' | Fournisseur['criticite']>('');
+  const [formDateEvaluation, setFormDateEvaluation] = useState('');
+  const [formDelai, setFormDelai] = useState<number | ''>('');
+  const [formQualite, setFormQualite] = useState<number | ''>('');
+  const [formSecurite, setFormSecurite] = useState<number | ''>('');
+  const [formPrix, setFormPrix] = useState<number | ''>('');
+  const [formStatut, setFormStatut] = useState<'' | Fournisseur['statut']>('');
+  const [formDateProchaineReevaluation, setFormDateProchaineReevaluation] = useState('');
   const [formPlanActionId, setFormPlanActionId] = useState<string>('');
+  const [formCapaPending, setFormCapaPending] = useState(false);
+  const [formCapaDelai, setFormCapaDelai] = useState('');
   const [formResponsable, setFormResponsable] = useState('');
   const [formExigencesEnvCommuniquees, setFormExigencesEnvCommuniquees] = useState(false);
   const [formDateCommunicationExigencesEnv, setFormDateCommunicationExigencesEnv] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [dupWarning, setDupWarning] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const loadData = useCallback(() => {
-    setFournisseurs(db.getFournisseurs());
-    setPlansActions(db.getPlanActions());
-  }, []);
+    setFournisseurs(db.getFournisseurs(lockedSite || undefined));
+    setPlansActions(db.getPlanActions() as PlanAction[]);
+  }, [lockedSite]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
-  // Score live dans le formulaire
-  const currentLiveScore = Math.round(((formDelai + formQualite + formSecurite + formPrix) / 20) * 100);
+  // Les données synchronisées depuis un autre appareil apparaissent sans action locale
+  useEffect(() => {
+    const unsubscribe = db.onChange(() => loadData());
+    return () => { if (typeof unsubscribe === 'function') unsubscribe(); };
+  }, [loadData]);
+
+  useEffect(() => { setPage(1); }, [selectedSite, selectedCriticite, selectedStatut, selectedTypeRisque, searchQuery]);
+
+  const canEdit = (f: Fournisseur) => isAdmin || !lockedSite || f.site === lockedSite;
+
+  // Score live dans le formulaire (affiché seulement quand les 4 critères sont choisis)
+  const allCriteriaChosen = formDelai !== '' && formQualite !== '' && formSecurite !== '' && formPrix !== '';
+  const currentLiveScore: number | null = allCriteriaChosen
+    ? Math.round(((Number(formDelai) + Number(formQualite) + Number(formSecurite) + Number(formPrix)) / 20) * 100)
+    : null;
 
   const resetForm = () => {
     setEditingFournisseur(null);
+    setNewId(crypto.randomUUID());
     setFormRaisonSociale('');
-    setFormTypeRisque('QUALITE');
-    setFormTypePrestation('FOURNITURE_MATERIEL');
-    setFormSite('TOUS');
-    setFormCriticite('MOYENNE');
-    setFormDateEvaluation(new Date().toISOString().slice(0, 10));
-    setFormDelai(3);
-    setFormQualite(3);
-    setFormSecurite(3);
-    setFormPrix(3);
-    setFormStatut('APPROUVE');
-    const d = new Date();
-    d.setFullYear(d.getFullYear() + 1);
-    setFormDateProchaineReevaluation(d.toISOString().slice(0, 10));
+    setFormTypeRisque('');
+    setFormTypePrestation('');
+    setFormSite(lockedSite || '');
+    setFormCriticite('');
+    setFormDateEvaluation('');
+    setFormDelai('');
+    setFormQualite('');
+    setFormSecurite('');
+    setFormPrix('');
+    setFormStatut('');
+    setFormDateProchaineReevaluation('');
     setFormPlanActionId('');
+    setFormCapaPending(false);
+    setFormCapaDelai('');
     setFormResponsable('');
     setFormExigencesEnvCommuniquees(false);
     setFormDateCommunicationExigencesEnv('');
     setFormError(null);
+    setDupWarning(null);
   };
 
   const handleOpenCreate = () => {
@@ -3180,66 +3684,146 @@ export function FournisseursModule() {
   };
 
   const handleOpenEdit = (f: Fournisseur) => {
+    resetForm();
     setEditingFournisseur(f);
     setFormRaisonSociale(f.raisonSociale);
-    setFormTypeRisque(f.typeRisque || 'QUALITE');
-    setFormTypePrestation(f.typePrestation);
+    setFormTypeRisque(f.typeRisque || '');
+    setFormTypePrestation(f.typePrestation || '');
     setFormSite(f.site);
-    setFormCriticite(f.criticite);
-    setFormDateEvaluation(f.dateEvaluation);
-    setFormDelai(f.criteresEvaluation?.delaiLivraison ?? 3);
-    setFormQualite(f.criteresEvaluation?.qualitePrestation ?? 3);
-    setFormSecurite(f.criteresEvaluation?.conformiteSecurite ?? 3);
-    setFormPrix(f.criteresEvaluation?.prixCompetitivite ?? 3);
-    setFormStatut(f.statut);
-    setFormDateProchaineReevaluation(f.dateProchaineReevaluation);
+    setFormCriticite(f.criticite || '');
+    setFormDateEvaluation(f.dateEvaluation || '');
+    const c = f.criteresEvaluation;
+    setFormDelai(c?.delaiLivraison ? c.delaiLivraison : '');
+    setFormQualite(c?.qualitePrestation ? c.qualitePrestation : '');
+    setFormSecurite(c?.conformiteSecurite ? c.conformiteSecurite : '');
+    setFormPrix(c?.prixCompetitivite ? c.prixCompetitivite : '');
+    setFormStatut(f.statut || '');
+    setFormDateProchaineReevaluation(f.dateProchaineReevaluation || '');
     setFormPlanActionId(f.planActionId || '');
-    setFormResponsable(f.responsable);
+    setFormResponsable(f.responsable || '');
     setFormExigencesEnvCommuniquees(f.exigencesEnvCommuniquees ?? false);
     setFormDateCommunicationExigencesEnv(f.dateCommunicationExigencesEnv || '');
-    setFormError(null);
     setIsModalOpen(true);
   };
 
+  const [deleteTarget, setDeleteTarget] = useState<Fournisseur | null>(null);
+  const [blockedDelete, setBlockedDelete] = useState<Fournisseur | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showToast = (msg: string) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToastMsg(msg);
+    toastTimer.current = setTimeout(() => setToastMsg(null), 3500);
+  };
+  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
+
+  const handleDelete = (f: Fournisseur) => {
+    // Un prestataire lié à un plan d'action (CAPA) est conservé : traçabilité des actions issues de l'évaluation
+    if (db.getFournisseurCapas(f.id).length > 0) {
+      setBlockedDelete(f);
+      return;
+    }
+    setDeleteTarget(f);
+  };
+
+  const todayStr = localDateStr(new Date());
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     setFormError(null);
-    if (!formRaisonSociale.trim()) {
-      setFormError("Veuillez saisir la raison sociale du fournisseur.");
-      return;
-    }
-    if ((formTypeRisque === 'ENVIRONNEMENT' || formTypeRisque === 'MULTIPLE') && formExigencesEnvCommuniquees && !formDateCommunicationExigencesEnv.trim()) {
-      setFormError("Veuillez renseigner la date de communication des exigences environnementales.");
-      return;
-    }
 
+    const raison = sanitizeInput(formRaisonSociale).replace(/\s+/g, ' ').trim();
+    const responsable = sanitizeInput(formResponsable).replace(/\s+/g, ' ').trim();
+    const site = (lockedSite || formSite) as Site | 'TOUS' | '';
     const isEnv = formTypeRisque === 'ENVIRONNEMENT' || formTypeRisque === 'MULTIPLE';
+    const rejected = formStatut === 'REJETE' || formStatut === 'A_REEVALUER';
 
-    const payload: Partial<Fournisseur> = {
-      raisonSociale: sanitizeInput(formRaisonSociale),
-      typeRisque: formTypeRisque,
-      typePrestation: formTypePrestation,
-      site: formSite,
-      criticite: formCriticite,
-      dateEvaluation: formDateEvaluation,
-      criteresEvaluation: {
-        delaiLivraison: Number(formDelai),
-        qualitePrestation: Number(formQualite),
-        conformiteSecurite: Number(formSecurite),
-        prixCompetitivite: Number(formPrix)
-      },
-      statut: formStatut,
-      dateProchaineReevaluation: formDateProchaineReevaluation,
-      planActionId: (formStatut === 'REJETE' || formStatut === 'A_REEVALUER') ? (formPlanActionId || undefined) : undefined,
-      responsable: sanitizeInput(formResponsable) || 'Responsable Achats/HSE',
-      exigencesEnvCommuniquees: isEnv ? formExigencesEnvCommuniquees : undefined,
-      dateCommunicationExigencesEnv: isEnv && formExigencesEnvCommuniquees ? formDateCommunicationExigencesEnv : undefined
-    };
+    let err = '';
+    if (!raison) err = "Veuillez saisir la raison sociale du prestataire.";
+    else if (!formTypeRisque) err = "Choisissez le périmètre / type de risque évalué.";
+    else if (!formTypePrestation) err = "Choisissez le type de prestation.";
+    else if (!site) err = "Choisissez le site d'affectation.";
+    else if (!formCriticite) err = "Choisissez la criticité du prestataire.";
+    else if (!responsable) err = "Le responsable / évaluateur est obligatoire.";
+    else if (!allCriteriaChosen) err = "Évaluez les 4 critères (1 à 5) : aucune note n'est attribuée par défaut.";
+    else if (!formStatut) err = "Choisissez le statut de qualification.";
+    else if (!formDateEvaluation) err = "La date d'évaluation est obligatoire.";
+    else if (formDateEvaluation > todayStr) err = "La date d'évaluation ne peut pas être dans le futur.";
+    else if (!formDateProchaineReevaluation) err = "La date de prochaine réévaluation est obligatoire.";
+    else if (formDateProchaineReevaluation < formDateEvaluation) err = "La prochaine réévaluation ne peut pas précéder la date d'évaluation.";
+    else if (isEnv && formExigencesEnvCommuniquees && !formDateCommunicationExigencesEnv) err = "Renseignez la date de communication des exigences environnementales.";
+    else if (isEnv && formExigencesEnvCommuniquees && formDateCommunicationExigencesEnv > todayStr) err = "La date de communication ne peut pas être dans le futur.";
+    else if (rejected && formCapaPending && !formPlanActionId && site === 'TOUS') err = "Pour créer un plan d'action, choisissez un site précis (pas « Groupe »).";
+    else if (rejected && formCapaPending && !formPlanActionId && !formCapaDelai) err = "Renseignez le délai du plan d'action à créer.";
+    if (err) {
+      setFormError(err);
+      return;
+    }
 
-    if (editingFournisseur) {
-      await db.updateFournisseur(editingFournisseur.id, payload);
-    } else {
-      await db.createFournisseur(payload as any);
+    // Doublon : même raison sociale (sans accents ni casse) sur le même site → confirmation en deux temps
+    const normName = normalizeSearch(raison);
+    const identityUnchanged = !!editingFournisseur && editingFournisseur.site === site && normalizeSearch(editingFournisseur.raisonSociale) === normName;
+    const duplicate = identityUnchanged ? undefined : db.getFournisseurs().find(o =>
+      o.id !== editingFournisseur?.id && o.site === site && normalizeSearch(o.raisonSociale) === normName
+    );
+    if (duplicate && dupWarning !== normName + '|' + site) {
+      setDupWarning(normName + '|' + site);
+      setFormError(`Un prestataire « ${duplicate.raisonSociale} » existe déjà sur ce site. Cliquez à nouveau sur « Créer quand même » pour confirmer.`);
+      return;
+    }
+    setFormError(null);
+
+    const fournisseurId = editingFournisseur?.id || newId;
+    let planActionId: string | undefined = rejected ? (formPlanActionId || undefined) : undefined;
+
+    setSaving(true);
+    try {
+      // CAPA créé seulement à l'enregistrement, avec le vrai identifiant du prestataire
+      if (rejected && formCapaPending && !formPlanActionId) {
+        const capaId = crypto.randomUUID();
+        const newAction: PlanAction = {
+          id: capaId,
+          description: `[NC Fournisseur] Traitement et plan de redressement pour le prestataire : ${raison} (Statut: ${formStatut})`,
+          responsable,
+          delai: formCapaDelai,
+          statut: 'A FAIRE',
+          originId: fournisseurId,
+          originType: 'FOURNISSEUR',
+          site: site as Site,
+        };
+        await db.addPlanAction(newAction);
+        planActionId = capaId;
+      }
+
+      const payload: Partial<Fournisseur> = {
+        raisonSociale: raison,
+        typeRisque: formTypeRisque as Fournisseur['typeRisque'],
+        typePrestation: formTypePrestation as Fournisseur['typePrestation'],
+        site: site as Site | 'TOUS',
+        criticite: formCriticite as Fournisseur['criticite'],
+        dateEvaluation: formDateEvaluation,
+        criteresEvaluation: {
+          delaiLivraison: Number(formDelai),
+          qualitePrestation: Number(formQualite),
+          conformiteSecurite: Number(formSecurite),
+          prixCompetitivite: Number(formPrix)
+        },
+        statut: formStatut as Fournisseur['statut'],
+        dateProchaineReevaluation: formDateProchaineReevaluation,
+        planActionId,
+        responsable,
+        exigencesEnvCommuniquees: isEnv ? formExigencesEnvCommuniquees : undefined,
+        dateCommunicationExigencesEnv: isEnv && formExigencesEnvCommuniquees ? formDateCommunicationExigencesEnv : undefined
+      };
+
+      if (editingFournisseur) {
+        await db.updateFournisseur(editingFournisseur.id, payload);
+      } else {
+        await db.createFournisseur({ ...(payload as any), id: fournisseurId });
+      }
+    } finally {
+      setSaving(false);
     }
 
     loadData();
@@ -3247,46 +3831,14 @@ export function FournisseursModule() {
     resetForm();
   };
 
-  const currentUser = db.getCurrentUser();
-  const [deleteTarget, setDeleteTarget] = useState<Fournisseur | null>(null);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const showToast = (msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 3500);
-  };
-
-  const handleDelete = (f: Fournisseur) => {
-    setDeleteTarget(f);
-  };
-
-  // Création rapide d'un CAPA lié au fournisseur
-  const handleQuickCreateCapa = async () => {
-    const targetSite: Site = formSite === 'TOUS' ? 'SMI' : formSite;
-    const desc = `[NC Fournisseur] Traitement et plan de redressement pour le prestataire : ${formRaisonSociale || 'Inconnu'} (Statut: ${formStatut})`;
-    const capaId = `capa-fournisseur-${Date.now()}`;
-    const newAction: PlanAction = {
-      id: capaId,
-      description: desc,
-      responsable: formResponsable || 'Responsable Achats / Auditeur HSE',
-      delai: new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().slice(0, 10),
-      statut: 'A FAIRE',
-      originId: editingFournisseur?.id || 'NOUVEAU',
-      originType: 'FOURNISSEUR',
-      site: targetSite
-    };
-    await db.addPlanAction(newAction);
-    setFormPlanActionId(capaId);
-    loadData();
-    showToast(`Plan d'action correctif (CAPA) créé avec succès et rattaché à ce fournisseur (Réf: #${capaId.slice(-6)}).`);
-  };
-
-  // Alertes critiques (> 30 jours de retard)
-  const todayStr = new Date().toISOString().slice(0, 10);
+  // Alertes critiques (> 30 jours de retard sur la réévaluation planifiée)
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-  const thirtyDaysAgoStr = thirtyDaysAgo.toISOString().slice(0, 10);
+  const thirtyDaysAgoStr = localDateStr(thirtyDaysAgo);
 
-  const fournisseursCritiquesEnRetard30j = fournisseurs.filter(f => 
+  const scoped = fournisseurs.filter(f => selectedSite === 'TOUS' || f.site === selectedSite || f.site === 'TOUS');
+
+  const fournisseursCritiquesEnRetard30j = scoped.filter(f =>
     f.criticite === 'CRITIQUE' &&
     f.dateProchaineReevaluation &&
     f.dateProchaineReevaluation < thirtyDaysAgoStr &&
@@ -3300,16 +3852,15 @@ export function FournisseursModule() {
     'FAIBLE': 1
   };
 
-  const filteredFournisseurs = fournisseurs
+  const filteredFournisseurs = scoped
     .filter(f => {
-      const matchSite = selectedSite === 'TOUS' || f.site === selectedSite || f.site === 'TOUS';
       const matchCrit = selectedCriticite === 'TOUTES' || f.criticite === selectedCriticite;
       const matchStat = selectedStatut === 'TOUS' || f.statut === selectedStatut;
       const matchTypeRisque = selectedTypeRisque === 'TOUS' || (f.typeRisque || 'QUALITE') === selectedTypeRisque;
-      const matchSearch = searchQuery.trim() === '' || 
-        f.raisonSociale.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        f.responsable.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchSite && matchCrit && matchStat && matchTypeRisque && matchSearch;
+      const nq = normalizeSearch(searchQuery);
+      const matchSearch = nq === '' ||
+        normalizeSearch([f.raisonSociale, f.responsable, f.site, TYPE_PRESTATION_LABELS[f.typePrestation] || ''].join(' ')).includes(nq);
+      return matchCrit && matchStat && matchTypeRisque && matchSearch;
     })
     .sort((a, b) => {
       const weightDiff = (criticiteWeight[b.criticite] || 0) - (criticiteWeight[a.criticite] || 0);
@@ -3317,12 +3868,28 @@ export function FournisseursModule() {
       return (a.dateProchaineReevaluation || '').localeCompare(b.dateProchaineReevaluation || '');
     });
 
-  // KPI calculés
-  const totalF = fournisseurs.length;
-  const totalApprouves = fournisseurs.filter(f => f.statut === 'APPROUVE').length;
-  const totalSousCondition = fournisseurs.filter(f => f.statut === 'APPROUVE_SOUS_CONDITION').length;
-  const totalRejetes = fournisseurs.filter(f => f.statut === 'REJETE' || f.statut === 'A_REEVALUER').length;
-  const totalCritiques = fournisseurs.filter(f => f.criticite === 'CRITIQUE').length;
+  const totalPages = Math.max(1, Math.ceil(filteredFournisseurs.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageItems = filteredFournisseurs.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  // KPI calculés (périmètre du site sélectionné)
+  const totalF = scoped.length;
+  const totalApprouves = scoped.filter(f => f.statut === 'APPROUVE').length;
+  const totalSousCondition = scoped.filter(f => f.statut === 'APPROUVE_SOUS_CONDITION').length;
+  const totalRejetes = scoped.filter(f => f.statut === 'REJETE' || f.statut === 'A_REEVALUER').length;
+  const totalCritiques = scoped.filter(f => f.criticite === 'CRITIQUE').length;
+  const scopeLabel = lockedSite || (selectedSite === 'TOUS' ? 'tous les sites' : selectedSite);
+
+  // Suggestions pour le responsable : travailleurs du site (saisie libre toujours possible)
+  const responsableSuggestions = (() => {
+    const siteForSuggest = (lockedSite || formSite) as string;
+    const names = db.getTravailleurs()
+      .filter(t => t.actif !== false && (!siteForSuggest || siteForSuggest === 'TOUS' || t.site === siteForSuggest))
+      .map(t => `${t.prenom} ${t.nom}`.trim())
+      .filter(Boolean);
+    if (currentUser?.name) names.push(currentUser.name);
+    return Array.from(new Set(names)).sort((a, b) => a.localeCompare(b, 'fr'));
+  })();
 
   const getCriticiteBadge = (c: Fournisseur['criticite']) => {
     switch (c) {
@@ -3361,8 +3928,10 @@ export function FournisseursModule() {
 
   // Liste des plans d'action filtrée selon le site sélectionné
   const availablePlansActions = plansActions.filter(p => {
-    if (formSite === 'TOUS') return true;
-    return p.site === formSite;
+    const st = lockedSite || formSite;
+    if (!st) return false;
+    if (st === 'TOUS') return true;
+    return p.site === st;
   });
 
   return (
@@ -3400,6 +3969,7 @@ export function FournisseursModule() {
 
           <button
             onClick={handleOpenCreate}
+            data-testid="fou-new"
             className="px-6 py-3.5 rounded-2xl bg-[#D4AF37] hover:bg-[#c49f2e] text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg hover:shadow-xl flex items-center gap-2 transition-all cursor-pointer active:scale-95 shrink-0"
           >
             <Plus className="w-4 h-4" />
@@ -3420,11 +3990,10 @@ export function FournisseursModule() {
           </div>
           <div className="space-y-1 flex-1">
             <h4 className="text-sm font-black text-rose-800">
-              ALERTE CRITIQUE : {fournisseursCritiquesEnRetard30j.length} prestataire(s) à criticité CRITIQUE en retard de réévaluation (&gt; 30 jours)
+              ALERTE : {fournisseursCritiquesEnRetard30j.length} prestataire(s) à criticité CRITIQUE dont la réévaluation planifiée est dépassée de plus de 30 jours
             </h4>
             <p className="text-xs text-rose-700/90 leading-relaxed font-medium">
-              Conformément à la clause 8.4 ISO 9001:2026, les prestataires critiques ayant un impact direct sur les opérations ou la sécurité doivent faire l&apos;objet d&apos;un audit/réévaluation strict au moins tous les 12 mois.
-            </p>
+              ISO 9001 §8.4.1 demande d&apos;établir des critères d&apos;évaluation, de sélection, de suivi de la performance et de réévaluation des prestataires externes, et de conserver les informations documentées correspondantes. La norme ne fixe pas de fréquence : ces fiches ont simplement dépassé la date de réévaluation planifiée.</p>
             <div className="flex flex-wrap gap-2 pt-2">
               {fournisseursCritiquesEnRetard30j.map(fc => (
                 <span key={fc.id} className="px-2.5 py-1 rounded-xl bg-white border border-rose-200 text-rose-700 text-xs font-bold shadow-sm">
@@ -3441,31 +4010,31 @@ export function FournisseursModule() {
         <div className="p-4 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-1">
           <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Total Prestataires</span>
           <div className="text-2xl font-black text-slate-900">{totalF}</div>
-          <span className="text-[10px] text-slate-400">Tous sites confondus</span>
+          <span className="text-[10px] text-slate-400">Périmètre : {scopeLabel}</span>
         </div>
 
         <div className="p-4 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-1">
           <span className="text-[11px] font-bold text-rose-600 uppercase tracking-wider block">Criticité Critique</span>
           <div className="text-2xl font-black text-rose-600">{totalCritiques}</div>
-          <span className="text-[10px] text-slate-400">Suivi strict &lt; 12 mois</span>
+          <span className="text-[10px] text-slate-400">Impact direct sécurité / opérations</span>
         </div>
 
         <div className="p-4 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-1">
           <span className="text-[11px] font-bold text-emerald-600 uppercase tracking-wider block">Approuvés</span>
           <div className="text-2xl font-black text-emerald-600">{totalApprouves}</div>
-          <span className="text-[10px] text-slate-400">Conformes aux exigences</span>
+          <span className="text-[10px] text-slate-400">Qualifiés après évaluation</span>
         </div>
 
         <div className="p-4 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-1">
           <span className="text-[11px] font-bold text-amber-600 uppercase tracking-wider block">Sous Condition</span>
           <div className="text-2xl font-black text-amber-600">{totalSousCondition}</div>
-          <span className="text-[10px] text-slate-400">Plan d&apos;amélioration requis</span>
+          <span className="text-[10px] text-slate-400">Qualification assortie de conditions</span>
         </div>
 
         <div className="p-4 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-1">
           <span className="text-[11px] font-bold text-sky-600 uppercase tracking-wider block">Rejetés / Rééval.</span>
           <div className="text-2xl font-black text-sky-600">{totalRejetes}</div>
-          <span className="text-[10px] text-slate-400">Traçabilité CAPA obligatoire</span>
+          <span className="text-[10px] text-slate-400">Actions à tracer (CAPA)</span>
         </div>
       </div>
 
@@ -3474,12 +4043,14 @@ export function FournisseursModule() {
         <div className="flex flex-wrap items-center gap-2">
           {/* Site */}
           <select
-            value={selectedSite}
+            value={lockedSite || selectedSite}
+            disabled={!!lockedSite}
+            data-testid="fou-filter-site"
             onChange={(e) => setSelectedSite(e.target.value as any)}
-            className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none focus:border-[#D4AF37]"
+            className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none focus:border-[#D4AF37] disabled:opacity-70"
           >
-            <option value="TOUS">Tous les sites</option>
-            {SITES.map(s => <option key={s} value={s}>{s}</option>)}
+            {!lockedSite && <option value="TOUS">Tous les sites</option>}
+            {SITES.filter(s => !lockedSite || s === lockedSite).map(s => <option key={s} value={s}>{s}</option>)}
           </select>
 
           {/* Criticité */}
@@ -3526,8 +4097,9 @@ export function FournisseursModule() {
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
           <input
             type="text"
-            placeholder="Rechercher raison sociale..."
+            placeholder="Rechercher raison sociale, responsable, site..."
             value={searchQuery}
+            data-testid="fou-search"
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-[#D4AF37] placeholder:text-slate-400 font-medium"
           />
@@ -3559,12 +4131,12 @@ export function FournisseursModule() {
                 </td>
               </tr>
             ) : (
-              filteredFournisseurs.map((f) => {
+              pageItems.map((f) => {
                 const isOverdue = f.dateProchaineReevaluation && f.dateProchaineReevaluation < todayStr;
                 const hasCapa = Boolean(f.planActionId && f.planActionId.trim());
 
                 return (
-                  <tr key={f.id} className="hover:bg-slate-50/70 transition-colors">
+                  <tr key={f.id} data-testid="fou-row" className="hover:bg-slate-50/70 transition-colors">
                     <td className="p-4 font-bold text-slate-900">
                       <div>{f.raisonSociale}</div>
                       <div className="text-[11px] font-normal text-slate-500">Resp: {f.responsable}</div>
@@ -3639,8 +4211,11 @@ export function FournisseursModule() {
                     </td>
                     <td className="p-4 text-right">
                       <div className="flex items-center justify-end gap-1.5">
+                        {!canEdit(f) && <span className="text-[10px] font-bold text-slate-400">Lecture seule (fiche Groupe)</span>}
+                        {canEdit(f) && (<>
                         <button
                           onClick={() => handleOpenEdit(f)}
+                          data-testid="fou-edit"
                           className="p-2 rounded-xl bg-slate-100 hover:bg-[#D4AF37]/20 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
                           title="Modifier"
                         >
@@ -3650,9 +4225,11 @@ export function FournisseursModule() {
                           onClick={() => handleDelete(f)}
                           className="p-2 rounded-xl bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 transition-colors cursor-pointer"
                           title="Supprimer"
+                          data-testid="fou-delete"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
+                        </>)}
                       </div>
                     </td>
                   </tr>
@@ -3662,6 +4239,16 @@ export function FournisseursModule() {
           </tbody>
         </table>
       </div>
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between px-4 py-3 rounded-2xl bg-white border border-slate-200 text-xs font-bold text-slate-500">
+          <span>Page {safePage} / {totalPages} — {filteredFournisseurs.length} prestataire(s)</span>
+          <div className="flex gap-2">
+            <button type="button" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} className="px-3 py-1.5 rounded-lg bg-slate-100 disabled:opacity-40 cursor-pointer" data-testid="fou-prev">Précédent</button>
+            <button type="button" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)} className="px-3 py-1.5 rounded-lg bg-slate-100 disabled:opacity-40 cursor-pointer" data-testid="fou-next">Suivant</button>
+          </div>
+        </div>
+      )}
 
       {/* MODAL FORMULAIRE CRÉATION / ÉDITION */}
       {isModalOpen && (
@@ -3676,7 +4263,7 @@ export function FournisseursModule() {
                   <h3 className="text-lg font-black text-slate-900">
                     {editingFournisseur ? 'Modifier l\'évaluation du prestataire' : 'Nouvelle fiche d\'évaluation fournisseur (Clause 8.4)'}
                   </h3>
-                  <span className="text-[11px] text-slate-500">Critères ISO 9001:2026 & Exigences Sécurité Minière</span>
+                  <span className="text-[11px] text-slate-500">Critères d&apos;évaluation, de sélection et de suivi (ISO 9001 §8.4.1)</span>
                 </div>
               </div>
               <button
@@ -3687,17 +4274,17 @@ export function FournisseursModule() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4" data-testid="fou-form">
               {/* Ligne 1: Raison sociale & Périmètre/Type de Risque */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-slate-700">Raison Sociale / Nom du Prestataire *</label>
                   <input
                     type="text"
-                    required
+                    data-testid="fou-raison"
                     value={formRaisonSociale}
-                    onChange={(e) => setFormRaisonSociale(e.target.value)}
-                    placeholder="Ex: Atlas Mining Services, Managem Supply..."
+                    onChange={(e) => { setFormRaisonSociale(e.target.value); setDupWarning(null); }}
+                    placeholder="Nom du prestataire"
                     className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-[#D4AF37] focus:bg-white font-medium"
                   />
                 </div>
@@ -3706,9 +4293,11 @@ export function FournisseursModule() {
                   <label className="text-xs font-bold text-slate-700">Périmètre / Type de Risque Évalué *</label>
                   <select
                     value={formTypeRisque}
+                    data-testid="fou-type-risque"
                     onChange={(e) => setFormTypeRisque(e.target.value as any)}
                     className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-[#D4AF37] focus:bg-white font-medium"
                   >
+                    <option value="">— Choisir —</option>
                     <option value="SECURITE">Sécurité SST (ISO 45001 Clause 8.1.4)</option>
                     <option value="ENVIRONNEMENT">Environnement (ISO 14001)</option>
                     <option value="QUALITE">Qualité SMQ (ISO 9001 Clause 8.4)</option>
@@ -3719,12 +4308,14 @@ export function FournisseursModule() {
 
               {/* Ligne 2: Type de prestation */}
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700">Type de Prestation</label>
+                <label className="text-xs font-bold text-slate-700">Type de Prestation *</label>
                 <select
                   value={formTypePrestation}
+                  data-testid="fou-type-prest"
                   onChange={(e) => setFormTypePrestation(e.target.value as any)}
                   className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-[#D4AF37] focus:bg-white font-medium"
                 >
+                  <option value="">— Choisir —</option>
                   <option value="FOURNITURE_MATERIEL">Fourniture de Matériel & Équipements</option>
                   <option value="SOUS_TRAITANCE_TRAVAUX">Sous-traitance Travaux Miniers (Fond/Jour)</option>
                   <option value="SERVICE_EXTERNE">Service Externe / Conseil / Ingénierie</option>
@@ -3736,24 +4327,29 @@ export function FournisseursModule() {
               {/* Ligne 2: Site, Criticité & Responsable */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">Site d&apos;affectation</label>
+                  <label className="text-xs font-bold text-slate-700">Site d&apos;affectation *</label>
                   <select
-                    value={formSite}
-                    onChange={(e) => setFormSite(e.target.value as any)}
-                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-[#D4AF37] focus:bg-white font-medium"
+                    value={lockedSite || formSite}
+                    disabled={!!lockedSite}
+                    data-testid="fou-site"
+                    onChange={(e) => { setFormSite(e.target.value as any); setDupWarning(null); }}
+                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-[#D4AF37] focus:bg-white font-medium disabled:opacity-70"
                   >
-                    <option value="TOUS">Tous les sites (Groupe)</option>
-                    {SITES.map(s => <option key={s} value={s}>{s}</option>)}
+                    {!lockedSite && <option value="">— Choisir —</option>}
+                    {!lockedSite && <option value="TOUS">Tous les sites (Groupe)</option>}
+                    {SITES.filter(s => !lockedSite || s === lockedSite).map(s => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">Criticité du Prestataire</label>
+                  <label className="text-xs font-bold text-slate-700">Criticité du Prestataire *</label>
                   <select
                     value={formCriticite}
+                    data-testid="fou-criticite"
                     onChange={(e) => setFormCriticite(e.target.value as any)}
                     className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-[#D4AF37] focus:bg-white font-medium"
                   >
+                    <option value="">— Choisir —</option>
                     <option value="CRITIQUE">CRITIQUE (Impact direct sécurité / opérations)</option>
                     <option value="MOYENNE">MOYENNE (Impact indirect)</option>
                     <option value="FAIBLE">FAIBLE (Impact mineur)</option>
@@ -3761,14 +4357,19 @@ export function FournisseursModule() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">Responsable / Évaluateur</label>
+                  <label className="text-xs font-bold text-slate-700">Responsable / Évaluateur *</label>
                   <input
                     type="text"
+                    list="fou-responsables"
+                    data-testid="fou-responsable"
                     value={formResponsable}
                     onChange={(e) => setFormResponsable(e.target.value)}
-                    placeholder="Ex: Responsable Achats / Chef HSE"
+                    placeholder="Nom de l'évaluateur (liste ou saisie libre)"
                     className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-[#D4AF37] focus:bg-white font-medium"
                   />
+                  <datalist id="fou-responsables">
+                    {responsableSuggestions.map(n => <option key={n} value={n} />)}
+                  </datalist>
                 </div>
               </div>
 
@@ -3783,12 +4384,13 @@ export function FournisseursModule() {
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-slate-500 font-semibold">Score Global Calculé :</span>
-                    <span className={`px-2.5 py-0.5 rounded-lg text-xs font-black ${
+                    <span data-testid="fou-live-score" className={`px-2.5 py-0.5 rounded-lg text-xs font-black ${
+                      currentLiveScore === null ? 'bg-slate-100 text-slate-500 border border-slate-200' :
                       currentLiveScore >= 75 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
                       currentLiveScore >= 50 ? 'bg-amber-50 text-amber-700 border border-amber-200' :
                       'bg-rose-50 text-rose-700 border border-rose-200'
                     }`}>
-                      {currentLiveScore}%
+                      {currentLiveScore === null ? '—' : `${currentLiveScore}%`}
                     </span>
                   </div>
                 </div>
@@ -3798,9 +4400,11 @@ export function FournisseursModule() {
                     <label className="text-[11px] font-bold text-slate-700 block">1. Respect Délais (1-5)</label>
                     <select
                       value={formDelai}
-                      onChange={(e) => setFormDelai(Number(e.target.value))}
+                      data-testid="fou-delai"
+                      onChange={(e) => setFormDelai(e.target.value === '' ? '' : Number(e.target.value))}
                       className="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 focus:border-[#D4AF37]"
                     >
+                      <option value="">— Choisir —</option>
                       <option value={1}>1 - Très mauvais / Retards majeurs</option>
                       <option value={2}>2 - Insuffisant</option>
                       <option value={3}>3 - Acceptable / Délais tenus</option>
@@ -3813,9 +4417,11 @@ export function FournisseursModule() {
                     <label className="text-[11px] font-bold text-slate-700 block">2. Qualité Prestation (1-5)</label>
                     <select
                       value={formQualite}
-                      onChange={(e) => setFormQualite(Number(e.target.value))}
+                      data-testid="fou-qualite"
+                      onChange={(e) => setFormQualite(e.target.value === '' ? '' : Number(e.target.value))}
                       className="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 focus:border-[#D4AF37]"
                     >
+                      <option value="">— Choisir —</option>
                       <option value={1}>1 - Non-conforme / Rebuts</option>
                       <option value={2}>2 - Nombreuses réserves</option>
                       <option value={3}>3 - Conforme au CDC</option>
@@ -3828,9 +4434,11 @@ export function FournisseursModule() {
                     <label className="text-[11px] font-bold text-amber-700 block">3. Sécurité / HSE (1-5)</label>
                     <select
                       value={formSecurite}
-                      onChange={(e) => setFormSecurite(Number(e.target.value))}
+                      data-testid="fou-securite"
+                      onChange={(e) => setFormSecurite(e.target.value === '' ? '' : Number(e.target.value))}
                       className="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 focus:border-[#D4AF37]"
                     >
+                      <option value="">— Choisir —</option>
                       <option value={1}>1 - Manquements graves HSE</option>
                       <option value={2}>2 - EPI partiels / Risques</option>
                       <option value={3}>3 - Respect règles site</option>
@@ -3843,9 +4451,11 @@ export function FournisseursModule() {
                     <label className="text-[11px] font-bold text-slate-700 block">4. Compétitivité Prix (1-5)</label>
                     <select
                       value={formPrix}
-                      onChange={(e) => setFormPrix(Number(e.target.value))}
+                      data-testid="fou-prix"
+                      onChange={(e) => setFormPrix(e.target.value === '' ? '' : Number(e.target.value))}
                       className="w-full px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 focus:border-[#D4AF37]"
                     >
+                      <option value="">— Choisir —</option>
                       <option value={1}>1 - Hors marché / Surcoûts</option>
                       <option value={2}>2 - Peu compétitif</option>
                       <option value={3}>3 - Aligné aux prix du marché</option>
@@ -3859,12 +4469,14 @@ export function FournisseursModule() {
               {/* Ligne 4: Statut & Dates d'évaluation / réévaluation */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">Statut de qualification</label>
+                  <label className="text-xs font-bold text-slate-700">Statut de qualification *</label>
                   <select
                     value={formStatut}
+                    data-testid="fou-statut"
                     onChange={(e) => setFormStatut(e.target.value as any)}
                     className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-[#D4AF37] focus:bg-white font-medium"
                   >
+                    <option value="">— Choisir —</option>
                     <option value="APPROUVE">APPROUVÉ</option>
                     <option value="APPROUVE_SOUS_CONDITION">APPROUVÉ SOUS CONDITION</option>
                     <option value="REJETE">REJETÉ</option>
@@ -3873,10 +4485,10 @@ export function FournisseursModule() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">Date d&apos;évaluation</label>
+                  <label className="text-xs font-bold text-slate-700">Date d&apos;évaluation *</label>
                   <input
                     type="date"
-                    required
+                    data-testid="fou-date-eval"
                     value={formDateEvaluation}
                     onChange={(e) => setFormDateEvaluation(e.target.value)}
                     className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-[#D4AF37] focus:bg-white font-medium"
@@ -3884,10 +4496,10 @@ export function FournisseursModule() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">Prochaine réévaluation planifiée</label>
+                  <label className="text-xs font-bold text-slate-700">Prochaine réévaluation planifiée *</label>
                   <input
                     type="date"
-                    required
+                    data-testid="fou-date-next"
                     value={formDateProchaineReevaluation}
                     onChange={(e) => setFormDateProchaineReevaluation(e.target.value)}
                     className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-[#D4AF37] focus:bg-white font-medium"
@@ -3905,25 +4517,43 @@ export function FournisseursModule() {
                   <div className="flex items-center justify-between">
                     <div>
                       <span className="text-xs font-black uppercase text-rose-800 block">
-                        Traçabilité des Actions Correctives / CAPA (Exigence ISO 9001 Clause 8.4)
+                        Traçabilité des actions issues de l&apos;évaluation (ISO 9001 §8.4.1)
                       </span>
                       <p className="text-[11px] text-rose-700/90 font-medium">
-                        Tout prestataire rejeté ou à réévaluer doit obligatoirement être rattaché à un plan d&apos;action correctif tracé.
+                        La norme demande de conserver l&apos;information documentée des évaluations et des actions nécessaires qui en découlent : rattachez un plan d&apos;action correctif à ce prestataire.
                       </p>
                     </div>
                     <button
                       type="button"
-                      onClick={handleQuickCreateCapa}
-                      className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors cursor-pointer shrink-0 shadow-sm"
+                      data-testid="fou-capa-create"
+                      onClick={() => { setFormCapaPending(v => !v); if (!formCapaPending) setFormPlanActionId(''); }}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0 shadow-sm ${formCapaPending ? 'bg-white text-rose-700 border border-rose-300' : 'bg-rose-600 hover:bg-rose-700 text-white'}`}
                     >
-                      + Créer un CAPA Fournisseur
+                      {formCapaPending ? 'Annuler la création du CAPA' : '+ Créer un CAPA Fournisseur'}
                     </button>
                   </div>
 
+                  {formCapaPending && (
+                    <div className="space-y-1 p-3 rounded-xl bg-white border border-rose-200">
+                      <p className="text-[11px] text-rose-700 font-medium">
+                        Un plan d&apos;action correctif sera créé à l&apos;enregistrement de la fiche (site et responsable de la fiche).
+                      </p>
+                      <label className="text-xs font-bold text-slate-700 block">Délai du plan d&apos;action *</label>
+                      <input
+                        type="date"
+                        data-testid="fou-capa-delai"
+                        value={formCapaDelai}
+                        onChange={(e) => setFormCapaDelai(e.target.value)}
+                        className="w-full sm:w-64 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 font-medium"
+                      />
+                    </div>
+                  )}
                   <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-700">Sélectionner un plan d&apos;action (Site: {formSite})</label>
+                    <label className="text-xs font-bold text-slate-700">Ou sélectionner un plan d&apos;action existant (Site: {lockedSite || formSite || '—'})</label>
                     <select
                       value={formPlanActionId}
+                      disabled={formCapaPending}
+                      data-testid="fou-capa-select"
                       onChange={(e) => setFormPlanActionId(e.target.value)}
                       className="w-full px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 focus:border-rose-500 font-medium"
                     >
@@ -3938,25 +4568,21 @@ export function FournisseursModule() {
                 </motion.div>
               )}
 
-              {/* Section Exigences environnementales transmises (ISO 14001:2026 § 8.1) */}
+              {/* Section Exigences environnementales transmises (ISO 14001 §8.1) */}
               {(formTypeRisque === 'ENVIRONNEMENT' || formTypeRisque === 'MULTIPLE') && (
                 <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-3">
                   <div className="flex items-center gap-2">
                     <ShieldAlert className="w-4 h-4 text-emerald-700" />
                     <span className="text-xs font-black uppercase tracking-wider text-emerald-900">
-                      Exigences environnementales transmises (ISO 14001:2026 § 8.1)
+                      Exigences environnementales transmises (ISO 14001 §8.1)
                     </span>
                   </div>
                   <label className="flex items-center gap-3 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={formExigencesEnvCommuniquees}
-                      onChange={(e) => {
-                        setFormExigencesEnvCommuniquees(e.target.checked);
-                        if (e.target.checked && !formDateCommunicationExigencesEnv) {
-                          setFormDateCommunicationExigencesEnv(new Date().toISOString().slice(0, 10));
-                        }
-                      }}
+                      data-testid="fou-env-check"
+                      onChange={(e) => setFormExigencesEnvCommuniquees(e.target.checked)}
                       className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-gray-300"
                     />
                     <span className="text-xs font-bold text-slate-800">
@@ -3970,7 +4596,7 @@ export function FournisseursModule() {
                       </label>
                       <input
                         type="date"
-                        required
+                        data-testid="fou-env-date"
                         value={formDateCommunicationExigencesEnv}
                         onChange={(e) => setFormDateCommunicationExigencesEnv(e.target.value)}
                         className="w-full sm:w-64 px-3 py-2 rounded-xl bg-white border border-emerald-200 text-xs text-slate-800 font-medium focus:outline-none focus:border-emerald-500"
@@ -3982,11 +4608,33 @@ export function FournisseursModule() {
 
               {/* Message d'erreur formulaire */}
               {formError && (
-                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
+                <div data-testid="fou-error" className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
                   <AlertOctagon className="w-4 h-4 text-rose-600 shrink-0" />
                   <span>{formError}</span>
                 </div>
               )}
+
+              {editingFournisseur && (() => {
+                const logs = db.getFournisseurEditLogs(editingFournisseur.id);
+                if (logs.length === 0) return null;
+                return (
+                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2" data-testid="fou-journal">
+                    <span className="font-bold text-slate-700 uppercase tracking-wider text-[11px]">Historique des modifications</span>
+                    {logs.map((l) => (
+                      <div key={l.id} className="text-[10px] text-slate-600 border-t border-slate-200 pt-2">
+                        <p className="font-black uppercase tracking-wider text-slate-500">
+                          {new Date(l.modifiedAt).toLocaleDateString('fr-FR')} {new Date(l.modifiedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} — {l.modifiedBy || 'Auteur inconnu'}
+                        </p>
+                        <ul className="mt-1 space-y-0.5">
+                          {l.changes.map((c, i) => (
+                            <li key={i}><strong className="text-slate-800">{c.field}</strong> : {String(c.oldVal) || '—'} → {String(c.newVal) || '—'}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
 
               {/* FOOTER ACTIONS */}
               <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
@@ -3999,12 +4647,28 @@ export function FournisseursModule() {
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-[#D4AF37] hover:bg-[#c49f2e] text-slate-950 font-black text-xs uppercase tracking-wider shadow-md cursor-pointer transition-all"
+                  disabled={saving}
+                  data-testid="fou-submit"
+                  className="px-6 py-2.5 rounded-xl bg-[#D4AF37] hover:bg-[#c49f2e] disabled:opacity-60 text-slate-950 font-black text-xs uppercase tracking-wider shadow-md cursor-pointer transition-all"
                 >
-                  {editingFournisseur ? 'Enregistrer les modifications' : 'Créer la fiche fournisseur'}
+                  {dupWarning ? 'Créer quand même' : editingFournisseur ? 'Enregistrer les modifications' : 'Créer la fiche fournisseur'}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {blockedDelete && (
+        <div className="fixed inset-0 z-[120] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4" data-testid="fou-delete-blocked">
+          <div className="bg-white border border-slate-200 rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl text-slate-900">
+            <h3 className="text-base font-black uppercase text-slate-900">Suppression impossible</h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              « {blockedDelete.raisonSociale} » est lié à un plan d&apos;action (CAPA) : la fiche est conservée pour garder la traçabilité des actions issues de l&apos;évaluation.
+            </p>
+            <div className="flex justify-end">
+              <button type="button" onClick={() => setBlockedDelete(null)} className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer hover:bg-slate-200">Fermer</button>
+            </div>
           </div>
         </div>
       )}

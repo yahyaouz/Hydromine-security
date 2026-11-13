@@ -22,6 +22,7 @@ export interface CommunicationExterne {
   objet: string;
   resume: string;
   decisionConsignee: boolean; // « décision de communiquer ou non, consignée »
+  auteur?: string;
   synced?: boolean;
   createdAt?: string;
 }
@@ -222,21 +223,40 @@ export interface PlanAction {
   createdAt?: string;
 }
 
+export type AuditStatut = 'CONFORME' | 'ECART' | 'NA' | 'NON_EVALUE';
+
 export interface AuditSection {
   title: string;
   items: {
     label: string;
-    conforme: boolean;
+    conforme: boolean; // dérivé : true s'il n'y a aucun écart (compatibilité anciens rapports)
+    statut?: AuditStatut; // statut global dérivé (rapports récents)
     commentaire?: string;
     conformeDefault?: string;
     ecartDefault?: string;
     chantiersStatuses?: {
       [chantier: string]: {
         conforme: boolean;
+        statut?: AuditStatut; // absent = ancien rapport (conforme true/false)
         commentaire?: string;
       };
     };
   }[];
+}
+
+export interface AuditEditLog {
+  id: string;
+  auditId: string;
+  modifiedAt: string;
+  modifiedBy: string;
+  site: string;
+  chantier: string;
+  changes: {
+    field: string;
+    oldVal: string | number;
+    newVal: string | number;
+  }[];
+  synced?: boolean;
 }
 
 export interface AuditPointage {
@@ -304,6 +324,7 @@ export interface Anomaly {
   commentaireResolution?: string;
   dateResolution?: string;
   resoluPar?: string;
+  vgpCheckId?: string; // contrôle VGP à l'origine de l'anomalie
 }
 
 export interface EvenementLog {
@@ -320,6 +341,7 @@ export interface EvenementLog {
 
 export interface Evenement {
   id: string;
+  travailleurId?: string;
   type: 'ACCIDENT' | 'INCIDENT' | 'QUASI ACCIDENT' | 'QUASI_ACCIDENT' | 'SOIN' | 'INCIDENT_ENV' | string;
   site: Site;
   nom: string;
@@ -374,6 +396,12 @@ export interface Sensibilisation {
   sujetsEnv?: ('POLITIQUE_ENV' | 'ASPECTS_IMPACTS' | 'CONTRIBUTION_SME' | 'CONSEQUENCES_NC')[];
   efficaciteEvaluee?: boolean;
   sujetConsultation?: SujetConsultationSST;
+  animateur?: string;              // Animateur de la séance (obligatoire à la saisie)
+  secteur?: string;                // Secteur / zone (issu de Paramètres > secteurs du site)
+  commentairesSalaries?: string;   // Avis / remarques des travailleurs (ISO 45001 §5.4, boucle fermée)
+  actionsRetenues?: string;        // Suite donnée aux remarques (ISO 45001 §5.4, boucle fermée)
+  createdBy?: string;              // Auteur de la saisie
+  createdAt?: string;
 }
 
 export type SujetConsultationSST =
@@ -418,16 +446,48 @@ export interface DialogueEditLog {
     oldVal: string | number;
     newVal: string | number;
   }[];
+  synced?: boolean;
+}
+
+export type AvertissementNiveau = 'VERBAL' | 'ECRIT' | 'MISE_A_PIED' | 'AUTRE';
+export type AvertissementStatut = 'EMIS' | 'NOTIFIE' | 'SIGNE' | 'REFUS_SIGNATURE' | 'ANNULE';
+export type AvertissementNotificationMode = 'MAIN_PROPRE' | 'AFFICHAGE' | 'RECOMMANDE';
+
+// Ligne du journal d'un rappel à l'ordre : ajout seul, jamais modifiée ni supprimée
+export interface AvertissementLog {
+  id: string;
+  timestamp: string;
+  userId: string;
+  userName: string;
+  action: 'EMISSION' | 'NOTIFICATION' | 'SIGNATURE' | 'REFUS_SIGNATURE' | 'ANNULATION' | 'TELECHARGEMENT_PDF' | 'PLAN_REMEDIATION';
+  details?: string;
 }
 
 export interface Avertissement {
   id: string;
+  ref?: string; // RAO-<chantier>-<année>-NNN
   nom: string;
+  travailleurId?: string;
+  matricule?: string;
+  poste?: string;
   site: Site;
   manquement: string;
+  description?: string; // faits détaillés
+  lieu?: string;
   date: string;
+  niveau?: AvertissementNiveau;
+  joursMiseAPied?: number;
+  dateDebutMiseAPied?: string;
   sanction: string;
-  planAction?: PlanAction;
+  planAction?: PlanAction | null;
+  statut?: AvertissementStatut; // absent sur les anciens enregistrements = Émis
+  emisPar?: string;
+  emisParRole?: string;
+  createdAt?: string;
+  notification?: { date: string; mode: AvertissementNotificationMode; par: string };
+  signature?: { resultat: 'SIGNE' | 'REFUS'; date: string; temoin?: string; observations?: string; par: string };
+  annulation?: { date: string; motif: string; par: string };
+  historique?: AvertissementLog[];
   synced: boolean;
 }
 
@@ -506,20 +566,6 @@ export interface CoordinationSite {
   synced?: boolean;
 }
 
-export interface Take5 {
-  id: string;
-  site: Site;
-  date: string;
-  heure: string;
-  travailleur: string;
-  tache: string;
-  questions: {
-    label: string;
-    reponse: boolean;
-  }[];
-  synced: boolean;
-}
-
 export interface VehicleCheck {
   id: string;
   site: Site;
@@ -531,6 +577,7 @@ export interface VehicleCheck {
     label: string;
     conforme: boolean;
   }[];
+  anomalyId?: string; // anomalie créée automatiquement si au moins un point est non conforme
   synced: boolean;
 }
 
@@ -578,12 +625,11 @@ export interface LegalReference {
   category: LawCategory;
   title: string;
   officialName: string;
-  date: string;
+  date?: string;
   keyPoints: string[];
   decisionSummary: string;
-  isCompliant: boolean;
-  isLawOfMonth?: boolean;
   referenceAConfirmer?: boolean;
+  noteStatut?: string;
 }
 
 export interface SafetyFlash {
@@ -899,7 +945,101 @@ export interface RisqueRegistre {
   travailleursConsultes?: string; // Travailleurs consultés sur l'évaluation (Clause 5.4 e 2)
   situationTravail?: 'HABITUELLE' | 'INHABITUELLE' | 'URGENCE_POTENTIELLE'; // ISO 45001 §6.1.2.1 b) et d)
   personnesExposees?: ('TRAVAILLEURS' | 'INTERVENANTS_EXTERIEURS' | 'VISITEURS' | 'VOISINAGE')[]; // §6.1.2.1 e)
+  origineContexte?: string; // Sécurité : origine / contexte du danger ou de l'opportunité
+  impactAttendu?: string; // Qualité : impact attendu
   createdAt: string;
+  synced?: boolean;
+}
+
+export interface RisqueEditLog {
+  id: string;
+  risqueId: string;
+  site: string;
+  libelle: string;
+  modifiedAt: string;
+  modifiedBy: string;
+  changes: {
+    field: string;
+    oldVal: string | number;
+    newVal: string | number;
+  }[];
+  synced?: boolean;
+}
+
+export interface ObjectifEditLog {
+  id: string;
+  objectifId: string;
+  site: string;
+  libelle: string;
+  modifiedAt: string;
+  modifiedBy: string;
+  changes: {
+    field: string;
+    oldVal: string | number;
+    newVal: string | number;
+  }[];
+  synced?: boolean;
+}
+
+export interface ChangementEditLog {
+  id: string;
+  changementId: string;
+  site: string;
+  libelle: string;
+  modifiedAt: string;
+  modifiedBy: string;
+  changes: {
+    field: string;
+    oldVal: string | number;
+    newVal: string | number;
+  }[];
+  synced?: boolean;
+}
+
+export interface FournisseurEditLog {
+  id: string;
+  fournisseurId: string;
+  site: string;
+  libelle: string;
+  modifiedAt: string;
+  modifiedBy: string;
+  changes: {
+    field: string;
+    oldVal: string | number;
+    newVal: string | number;
+  }[];
+  synced?: boolean;
+}
+
+export interface LoiEditLog {
+  id: string;
+  refType: 'LOI' | 'EXIGENCE' | 'DECLARATION';
+  refId: string;
+  site: string;
+  libelle: string;
+  modifiedAt: string;
+  modifiedBy: string;
+  changes: {
+    field: string;
+    oldVal: string | number;
+    newVal: string | number;
+  }[];
+  synced?: boolean;
+}
+
+export interface ParametreEditLog {
+  id: string;
+  refType: 'HEURES' | 'SEUIL' | 'EQUIPEMENT' | 'CONFIG_SITE' | 'COMMUNICATION' | 'ENVIRONNEMENT' | 'SATISFACTION';
+  refId: string;
+  site: string;
+  libelle: string;
+  modifiedAt: string;
+  modifiedBy: string;
+  changes: {
+    field: string;
+    oldVal: string | number;
+    newVal: string | number;
+  }[];
   synced?: boolean;
 }
 
@@ -918,6 +1058,8 @@ export interface ObjectifCible {
   planActionIds: string[];
   responsable: string;
   statut: 'EN_COURS' | 'ATTEINT' | 'NON_ATTEINT' | 'ABANDONNE';
+  sens?: 'AUGMENTER' | 'REDUIRE'; // absent sur les anciens objectifs : traité comme AUGMENTER
+  motifCloture?: string; // obligatoire pour NON_ATTEINT / ABANDONNE
   ressourcesNecessaires?: string;
   dateCommunication?: string;
   createdAt: string;
@@ -996,7 +1138,27 @@ export interface PermisTravail {
   statut: 'EMIS' | 'EN_COURS' | 'CLOTURE' | 'ANNULE' | 'EXPIRE';
   incidentLie?: string;
   responsable: string;
+  /** Motif obligatoire lorsque le permis est annulé */
+  motifAnnulation?: string;
+  /** Clôture : qui et quand (date locale AAAA-MM-JJ) */
+  cloturePar?: string;
+  clotureLe?: string;
   createdAt: string;
+  synced?: boolean;
+}
+
+export interface PermisEditLog {
+  id: string;
+  permisId: string;
+  site: string;
+  libelle: string;
+  modifiedAt: string;
+  modifiedBy: string;
+  changes: {
+    field: string;
+    oldVal: string | number;
+    newVal: string | number;
+  }[];
   synced?: boolean;
 }
 
@@ -1055,8 +1217,7 @@ export function isSuperAdminUser(user?: UserProfile | null): boolean {
   return !!(
     (user as any).actualRole === 'SUPER_ADMIN' ||
     (user.role as string) === 'SUPER_ADMIN' ||
-    (user as any).email === 'yahyaouzrirou@gmail.com' ||
-    user.name === 'Ouzrirou Yahya'
+    (user as any).email === 'yahyaouzrirou@gmail.com'
   );
 }
 

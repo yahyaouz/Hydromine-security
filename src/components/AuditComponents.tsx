@@ -1,80 +1,31 @@
 import {
   BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell
 } from "recharts";
-import React, { useState, useEffect, useRef, cloneElement, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
-  Shield, Home, BookOpen, AlertTriangle, Slash, BarChart2, BarChart3, CheckCircle, RefreshCcw, User,
-  MapPin, Clock, ChevronRight, ChevronLeft, ChevronDown, PlusCircle, Edit2, UserPlus, FolderTree,
-  Move, TrendingDown, TrendingUp, Triangle, Users, Settings, Plus, Sparkles, FileText, Filter,
-  Search, Trash2, ChartArea, FileDown, ClipboardCheck, Activity, Newspaper, ShieldCheck, BrainCircuit,
-  Award, Camera, Timer, History, Edit, Lock, Globe, Calendar, Zap, Wind, Flame, Lightbulb,
-  ArrowLeft, ArrowRight, ShieldAlert, Book, HelpCircle, Scale, ExternalLink, AlertOctagon, Mic,
-  MessageSquare, Square, Play, Pause, Circle, RotateCcw, Cpu, XCircle, Bell, TriangleAlert,
-  Moon, Sun, Trophy, Sliders, PanelLeftOpen, PanelLeftClose, LogOut, Send, Eye, Megaphone,
-  Info, Mail, Monitor, Smartphone, Wifi, WifiOff, RefreshCw, FolderOpen, Paperclip, ChevronUp,
-  Upload, X, Target, Check, Layers, CheckCheck
+  AlertTriangle, CheckCircle, ChevronDown, Plus, FileText, Search, Trash2, FileDown,
+  ClipboardCheck, ShieldCheck, Edit, Calendar, ShieldAlert, RotateCcw, Bell, Sliders,
+  CheckCheck
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import {
-  Site, AuditSection, Sensibilisation, Evenement, Avertissement, StatsHeures, Travailleur, Audit,
-  PlanAction, UserProfile, Anomaly, EmergencyAlert, Take5, VehicleCheck, EnvMonitoring, LockedMonth,
-  LegalReference, LawCategory, SafetyFlash, SafetyToolTemplate, EnrichedSafetyTheme, SafetyQuizQuestion,
-  Witness, RisqueRegistre, ObjectifCible, NiveauProbabilite, NiveauGravite, VLEP, SiteConfig,
-  ChecklistItemConfig, AuditPointage, PointageExplanation, PlannedDay, DialogueEditLog, HierarchyCategory,
-  MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, HseWeeklyReport,
-  IsoObligation, ObligationFrequence, ObligationStatut, ObligationEcheance, DocumentIso, DocCategorie,
-  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog
+  Site, AuditSection, Travailleur, Audit, UserProfile, SiteConfig, ChecklistItemConfig,
+  AuditPointage, PlannedDay, AuditStatut, AuditEditLog
 } from "../types";
-import { db, SecurityThreat, BannedUser } from "../lib/db";
-import { sanitizeInput, detectThreat, validateImageFile, buildThreatReport } from "../lib/security";
-import { auth, db as firestore, storage } from "../lib/firebase";
-import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
-import { doc, onSnapshot, collection } from "firebase/firestore";
+import { db } from "../lib/db";
+import { sanitizeInput } from "../lib/security";
 import { PDFDownloadLink } from "./PDFDownloadLink";
-import { ISO_DETAILS } from "../constants/isoData";
-import { ISO_CLAUSES_MAP, getIsoScoreStatus, getIsoScoreColor, getIsoScoreLabel } from "../constants/isoMapping";
-import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calculerDateRevision } from "../constants/documentsObligatoires";
-import { LAWS_DATA } from "../constants/laws";
-import { VLEP_DATA } from "../constants/vlep";
-import { SAFETY_FLASHES, SAFETY_TOOLS, ENRICHED_THEMES } from "../constants/safetyCulture";
-import {
-  generateSensibilisationPDF,
-  generateEvenementPDF,
-  generateSafetyHighlightsPDF,
-  generateAuditPDF,
-  generateAnomalyPDF,
-  generateDailyAnomalyPDF,
-  generateMonthlyHSEReport,
-  generateLegalAuditPDF,
-  generateIsoAuditPdf,
-} from "../lib/pdf";
+import { generateAuditPDF } from "../lib/pdf";
 import { Pagination } from "./CommonUI";
-import bannerExcellence from "../assets/images/Banner excellence.jpg";
-import { getCurrentLocalDateTimeString } from "../lib/dateUtils";
+import { getCurrentLocalDateTimeString, getTodayLocalDateString } from "../lib/dateUtils";
+import { splitChantiers, getCellStatus, computeAuditStats, isCriticalItem, AUDIT_POINTAGE_POINTS } from "../lib/auditUtils";
+
+// Recherche insensible à la casse et aux accents
+const normText = (v: string) => (v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const isAdminUser = (u: any) => u?.role === "ADMIN_HSE" || u?.actualRole === "SUPER_ADMIN" || u?.actualRole === "ADMIN";
+const fileDate = (d?: string) => (d || "").slice(0, 10);
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
-const THEMES = [
-  "Gestion des parois et purge (Puits/Galeries)",
-  "Risques Gaz : CO, NO2 et méthane au fond",
-  "Ventilation : Circuit d'air et barrages",
-  "Manipulation des explosifs et tirs de mine",
-  "Consignation et Lock-Out électrique",
-  "Circulation des engins en rampe et galeries",
-  "Soutènement : Boulonnage, Grillage et Gunitage",
-  "Incendie au fond : Utilisation des auto-sauveteurs",
-  "Travail en hauteur sur échelles et plateformes",
-  "Manutention manuelle et ergonomie en milieu exigu",
-  "Risques liés aux convoyeurs et points rentrants",
-  "Signalisation et communication au fond (Radio/Codes)",
-  "Lutte contre la poussière : Abattage et Arrosage",
-  "Premiers secours en milieu souterrain",
-  "Gestion des huiles usagées et des déversements",
-  "Vérification des engins avant poste (Prise en main)",
-  "Consignes en cas de perte de visibilité (Fumée/Poussière)",
-  "Sécurité du personnel en zone de tir",
-  "Gestion des déchets et propreté des galeries",
-];
-
 export function AuditModule({
   user,
   setUser,
@@ -86,7 +37,13 @@ export function AuditModule({
   const [selectedAudit, setSelectedAudit] = useState<Audit | null>(null);
   const [auditToEdit, setAuditToEdit] = useState<Audit | null>(null);
   const [audits, setAudits] = useState(db.getAudits());
-  const [filterSite, setFilterSite] = useState<string>("TOUS");
+
+  // Verrou de site : un utilisateur rattaché à un site ne voit et ne crée que les visites de son site (l'admin voit tout)
+  const isAdmin = isAdminUser(user);
+  const lockedSite: string = !isAdmin && user?.site && user.site !== "TOUS" ? user.site : "";
+
+  const [filterSiteState, setFilterSite] = useState<string>("TOUS");
+  const filterSite = lockedSite || filterSiteState;
   const [filterPortee, setFilterPortee] = useState<string>("TOUS");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [subTab, setSubTab] = useState<"active" | "trash">("active");
@@ -104,11 +61,11 @@ export function AuditModule({
   }>({ show: false, message: "", type: "success" });
 
   const [plannedDays, setPlannedDays] = useState<PlannedDay[]>(db.getPlannedDays());
-  const [showCalendar, setShowCalendar] = useState<boolean>(true);
+  const [showCalendar, setShowCalendar] = useState<boolean>(false);
   const [isEditingSchedule, setIsEditingSchedule] = useState<boolean>(false);
   const [tempPlannedDays, setTempPlannedDays] = useState<PlannedDay[] | null>(null);
 
-  // Calcul des retards de rotation croisée trimestrielle (90 jours) par site
+  // Indicateur interne : sites sans audit croisé depuis plus de 90 jours
   const rotationDelays = useMemo(() => {
     const active = audits.filter(a => !a.deleted);
     const now = new Date().getTime();
@@ -142,7 +99,8 @@ export function AuditModule({
   };
 
   useEffect(() => {
-    db.onChange(refresh);
+    const off = db.onChange(refresh);
+    return () => { off(); };
   }, []);
 
   // Set timeout to close notification
@@ -155,25 +113,31 @@ export function AuditModule({
     }
   }, [notification.show]);
 
-  const isAuthorizedValidator = ['ADMIN_HSE', 'DIRECTEUR', 'CHEF_SITE', 'SUPERVISEUR'].includes(user?.role) || (user as any)?.role === 'SUPER_ADMIN';
+  // Le créateur du rapport peut le valider ; la validation est aussi ouverte aux rôles de responsabilité
+  const canValidate = (a: Audit) =>
+    isAdmin ||
+    (!!a.createurUid && a.createurUid === user?.id) ||
+    ['ADMIN_HSE', 'DIRECTEUR', 'CHEF_SITE', 'SUPERVISEUR'].includes(user?.role as string);
 
   const handleValiderAudit = async (a: Audit) => {
     const currentUser = db.getCurrentUser() || user;
-    const uid = (currentUser as any)?.uid || currentUser?.id || (user as any)?.uid || user?.id || "admin-valideur";
-    const nom = currentUser?.name || user?.name || "Responsable HSE";
-    const date = new Date().toISOString().slice(0, 10);
-
+    const uid = currentUser?.id || user?.id || "";
+    const nom = currentUser?.name || user?.name || "";
+    if (!uid || !nom) {
+      setNotification({ show: true, message: "Validation impossible", description: "Utilisateur non identifié.", type: "error" });
+      return;
+    }
     try {
       await db.updateAudit(a.id, {
         valideParUid: uid,
         valideParNom: nom,
-        dateValidation: date
+        dateValidation: getTodayLocalDateString(),
       });
       setAudits(db.getAudits());
       setNotification({
         show: true,
-        message: "Audit validé et clôturé (ISO 9001 §8.6)",
-        description: `L'audit du chantier "${a.chantier || 'N/A'}" a été validé formellement par ${nom}.`,
+        message: "Audit validé et clôturé",
+        description: `L'audit du chantier "${a.chantier || '—'}" a été validé par ${nom}.`,
         type: "success"
       });
     } catch (err) {
@@ -188,27 +152,23 @@ export function AuditModule({
   };
 
   const executeDeleteAudit = async (a: Audit) => {
-    const userRole = user.role;
     const userName = user.name;
 
-    if (userRole === "ADMIN_HSE") {
+    if (isAdmin) {
       try {
         await db.deleteAudit(a.id, userName);
         setNotification({
           show: true,
-          message: "Rapport supprimé avec succès (Transféré) !",
-          description: `Le rapport du chantier "${a.chantier || "N/A"}" a été déplacé vers le Journal de suppressions (Corbeille HSE).`,
+          message: "Rapport supprimé avec succès",
+          description: `Le rapport du chantier "${a.chantier || "—"}" a été déplacé vers le Journal des suppressions.`,
           type: "success",
         });
       } catch (error) {
-        console.error(
-          "Local recovery used for delete (Firebase out of sync):",
-          error,
-        );
+        console.error("Suppression d'audit :", error);
         setNotification({
           show: true,
-          message: "Suppression Archivée (Mode local)",
-          description: `Le rapport du chantier "${a.chantier || "N/A"}" a été déplacé vers le Journal de suppressions localement.`,
+          message: "Suppression enregistrée localement",
+          description: `Le rapport du chantier "${a.chantier || "—"}" a été déplacé vers le Journal des suppressions sur cet appareil.`,
           type: "info",
         });
       } finally {
@@ -224,16 +184,16 @@ export function AuditModule({
         });
         setNotification({
           show: true,
-          message: "Demande de suppression enregistrée !",
-          description: `Votre demande pour le chantier "${a.chantier || "N/A"}" a été transmise au Directeur HSE (Yahya Ouzrirou) pour validation.`,
+          message: "Demande de suppression enregistrée",
+          description: `Votre demande pour le chantier "${a.chantier || "—"}" a été transmise à l'Administrateur HSE pour validation.`,
           type: "success",
         });
       } catch (error) {
         console.error(error);
         setNotification({
           show: true,
-          message: "Demande sauvegardée localement (Hors-ligne)",
-          description: `La demande de suppression pour le chantier "${a.chantier || "N/A"}" a été enregistrée localement en cache.`,
+          message: "Demande enregistrée localement",
+          description: `La demande de suppression pour le chantier "${a.chantier || "—"}" est enregistrée sur cet appareil.`,
           type: "info",
         });
       } finally {
@@ -248,16 +208,16 @@ export function AuditModule({
       await db.restoreAudit(a.id);
       setNotification({
         show: true,
-        message: "Rapport d'audit restauré avec succès !",
-        description: `Le rapport du chantier "${a.chantier || "N/A"}" a été réintégré dans la liste des visites de terrain actives.`,
+        message: "Rapport d'audit restauré avec succès",
+        description: `Le rapport du chantier "${a.chantier || "—"}" a été réintégré dans la liste des visites de terrain actives.`,
         type: "success",
       });
     } catch (error) {
-      console.error("Local restore used (Firebase out of sync):", error);
+      console.error("Restauration d'audit :", error);
       setNotification({
         show: true,
         message: "Restauré localement",
-        description: `Le rapport de visite "${a.chantier || "N/A"}" a été réintégré localement dans vos rapports actifs.`,
+        description: `Le rapport de visite "${a.chantier || "—"}" a été réintégré sur cet appareil.`,
         type: "info",
       });
     } finally {
@@ -266,8 +226,10 @@ export function AuditModule({
     }
   };
 
-  const activeAudits = audits.filter((a) => !a.deleted);
-  const deletedAudits = audits.filter((a) => a.deleted);
+  // Un utilisateur rattaché à un site ne voit que son site
+  const visibleAudits = lockedSite ? audits.filter((a) => a.site === lockedSite) : audits;
+  const activeAudits = visibleAudits.filter((a) => !a.deleted);
+  const deletedAudits = visibleAudits.filter((a) => a.deleted);
 
   const auditsToFilter = subTab === "active" ? activeAudits : deletedAudits;
 
@@ -279,17 +241,17 @@ export function AuditModule({
       return p === filterPortee;
     })
     .filter((a) => {
-      const query = searchQuery.toLowerCase();
-      return (
-        a.auditeur.toLowerCase().includes(query) ||
-        (a.secteur || "").toLowerCase().includes(query) ||
-        (a.chantier || "").toLowerCase().includes(query) ||
-        (a.objetVisite || "").toLowerCase().includes(query) ||
-        (a.typeTravaux || "").toLowerCase().includes(query) ||
-        (a.personnesRencontrees || "").toLowerCase().includes(query) ||
-        (a.poste || "").toLowerCase().includes(query)
-      );
+      const query = normText(searchQuery).trim();
+      if (!query) return true;
+      return [a.auditeur, a.secteur, a.chantier, a.objetVisite, a.typeTravaux, a.personnesRencontrees, a.poste]
+        .some((v) => normText(v || "").includes(query));
     });
+
+  const sortedAudits = [...filteredAudits].sort((a, b) =>
+    subTab === "trash"
+      ? (b.deletedAt || "").localeCompare(a.deletedAt || "")
+      : (b.date || "").localeCompare(a.date || ""),
+  );
 
   return (
     <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
@@ -434,18 +396,18 @@ export function AuditModule({
               ou archivés sont historisés dans cet espace sécurisé.
             </p>
             <p className="text-[11px] text-slate-600 font-medium leading-relaxed">
-              {user.role === "ADMIN_HSE" ? (
+              {isAdmin ? (
                 <span>
-                  En tant que Directeur / Administrateur HSE, vous disposez de
+                  En tant qu'Administrateur HSE, vous disposez de
                   l'accès exclusif pour{" "}
                   <strong>Restaurer le rapport d'audit</strong> en un clic pour
                   le remettre en service actif.
                 </span>
               ) : (
                 <span>
-                  Cet historique contient les rapports archivés. Seul le
-                  Directeur HSE (Yahya Ouzrirou) est habilité à restaurer un
-                  rapport supprimé en production.
+                  Cet historique contient les rapports archivés. Seul
+                  l'Administrateur HSE est habilité à restaurer un rapport
+                  supprimé.
                 </span>
               )}
             </p>
@@ -453,8 +415,60 @@ export function AuditModule({
         </div>
       )}
 
+      {/* Planning hebdomadaire (saisi par l'utilisateur, vide par défaut) */}
+      <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setShowCalendar(!showCalendar)}
+            className="flex items-center gap-2 text-[10px] font-black text-slate-700 uppercase tracking-widest cursor-pointer"
+          >
+            <Calendar className="w-4 h-4 text-hydro" />
+            Planning de la semaine
+            <ChevronDown className={`w-4 h-4 transition-transform ${showCalendar ? "rotate-180" : ""}`} />
+          </button>
+          {showCalendar && isAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                setTempPlannedDays(plannedDays.map((d) => ({ ...d })));
+                setIsEditingSchedule(true);
+              }}
+              className="px-3 py-1.5 bg-slate-900 text-white rounded-xl text-[9px] font-black uppercase tracking-wider cursor-pointer hover:bg-slate-800 transition"
+            >
+              Éditer le planning
+            </button>
+          )}
+        </div>
+        {showCalendar && (
+          <div className="grid grid-cols-1 md:grid-cols-7 gap-2">
+            {plannedDays.map((d) => {
+              const planned = d.site !== "PAS_DE_VISITE" || !!d.note;
+              const zone = d.secteur || d.customZone || "";
+              return (
+                <div key={d.id} className="p-3 bg-slate-50 border border-slate-100 rounded-2xl space-y-1">
+                  <p className="text-[9px] font-black text-slate-800 uppercase tracking-wider">{d.dayName}</p>
+                  {planned ? (
+                    <>
+                      <p className="text-[10px] font-bold text-hydro uppercase">
+                        {d.site === "PAS_DE_VISITE" ? "Pas de visite" : d.site === "PARC_EXCELLENCE" ? "Parc Excellence" : d.site}
+                      </p>
+                      {zone && <p className="text-[9px] font-semibold text-slate-600 uppercase">{zone}</p>}
+                      {d.note && <p className="text-[9px] text-slate-500 font-medium">{d.note}</p>}
+                    </>
+                  ) : (
+                    <p className="text-[9px] font-bold text-slate-300 uppercase">Non planifié</p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
       {/* Filter and Search Bar */}
       <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm space-y-3">
+        {!lockedSite && (
         <div className="flex flex-wrap gap-1.5">
           <button
             onClick={() => setFilterSite("TOUS")}
@@ -480,9 +494,10 @@ export function AuditModule({
             </button>
           ))}
         </div>
+        )}
 
         {/* Filtre par Portée d audit */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+        <div className={`flex flex-wrap items-center gap-1.5 ${lockedSite ? "" : "pt-2 border-t border-slate-100"}`}>
           <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest mr-1">Portée :</span>
           {[
             { id: "TOUS", label: "TOUTES PORTÉES", color: "bg-slate-900" },
@@ -518,15 +533,15 @@ export function AuditModule({
       </div>
 
       <div className="space-y-4">
-        {/* Bandeau d'alerte Rotation Trimestrielle Croisée (ISO 19011) */}
-        {rotationDelays.length > 0 && subTab === "active" && (
+        {/* Indicateur interne : rotation d'audit croisé (90 jours) */}
+        {rotationDelays.length > 0 && subTab === "active" && !lockedSite && (
           <div className="p-5 bg-amber-500/10 border border-amber-500/30 rounded-[2.5rem] flex items-start gap-4 shadow-sm">
             <div className="p-2.5 bg-amber-500 text-white rounded-2xl shadow-sm shrink-0 mt-0.5">
               <AlertTriangle className="w-5 h-5" />
             </div>
             <div className="flex-1 space-y-1">
               <h4 className="text-xs font-black text-amber-950 uppercase tracking-wider flex items-center gap-2">
-                Rotation d'audit croisé en retard (Exigence Trimestrielle ISO 19011)
+                Rotation d'audit croisé en retard (plus de 90 jours)
               </h4>
               <p className="text-[11px] font-semibold text-amber-900 leading-relaxed">
                 {rotationDelays.map((r, idx) => (
@@ -559,13 +574,11 @@ export function AuditModule({
             )}
           </div>
         ) : (
-          filteredAudits
-            .sort((a, b) =>
-              subTab === "trash"
-                ? (b.deletedAt || "").localeCompare(a.deletedAt || "")
-                : (b.date || "").localeCompare(a.date || ""),
-            )
-            .map((a) => (
+          <React.Fragment key={`${subTab}|${filterSite}|${filterPortee}|${searchQuery}`}>
+          <Pagination
+            items={sortedAudits}
+            itemsPerPage={5}
+            renderItem={(a: Audit) => (
               <motion.div
                 key={a.id}
                 layout
@@ -582,7 +595,7 @@ export function AuditModule({
                     <div className="text-[9px] text-rose-600 font-semibold uppercase tracking-wider">
                       Supprimé par :{" "}
                       <strong className="font-extrabold">
-                        {a.deletedBy || "Yahya Ouzrirou"}
+                        {a.deletedBy || "—"}
                       </strong>{" "}
                       • Le{" "}
                       {a.deletedAt
@@ -641,11 +654,11 @@ export function AuditModule({
                       </span>
                     )}
                     <h4 className="text-sm font-black text-gray-900 pt-3 tracking-tight">
-                      SMI Visite - Chantier {a.chantier || "N/A"}
+                      Visite — Chantier {a.chantier || "—"}
                     </h4>
                     <p className="text-[10px] text-gray-500 font-bold uppercase tracking-tight">
                       Par: {a.auditeur} •{" "}
-                      {new Date(a.date).toLocaleDateString()}
+                      {new Date(a.date).toLocaleDateString("fr-FR")}
                     </p>
                   </div>
                   <div
@@ -665,7 +678,7 @@ export function AuditModule({
                         TYPE TRAVAUX
                       </span>
                       <span className="text-slate-800 line-clamp-1">
-                        {a.typeTravaux || "Audit Standard"}
+                        {a.typeTravaux || "—"}
                       </span>
                     </div>
                     <div className="w-[1px] bg-gray-200" />
@@ -674,7 +687,7 @@ export function AuditModule({
                         PERSONNES
                       </span>
                       <span className="text-slate-800 line-clamp-1">
-                        {a.personnesRencontrees || "Équipe"}
+                        {a.personnesRencontrees || "—"}
                       </span>
                     </div>
                   </div>
@@ -682,26 +695,37 @@ export function AuditModule({
                   <p className="text-[9px] font-black text-gray-400 uppercase tracking-[0.2em]">
                     Aperçu des écarts
                   </p>
-                  <div className="grid grid-cols-1 gap-1">
-                    {a.sections
-                      .flatMap((s) => s.items)
-                      .slice(0, 3)
-                      .map((p, idx) => (
-                        <div
-                          key={idx}
-                          className="flex items-center justify-between text-[10px] font-medium p-2 bg-gray-50 rounded-xl"
-                        >
-                          <span className="text-gray-700 truncate max-w-[80%]">
-                            {p.label}
-                          </span>
-                          {p.conforme ? (
-                            <CheckCircle className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                          ) : (
-                            <AlertTriangle className="w-3.5 h-3.5 text-red-500 shrink-0" />
-                          )}
+                  {(() => {
+                    const chs = splitChantiers(a.chantier, true);
+                    const ecarts = a.sections
+                      .flatMap((sec) => sec.items)
+                      .filter((it) => chs.some((ch) => getCellStatus(it, ch).statut === "ECART"));
+                    if (ecarts.length === 0) {
+                      return (
+                        <div className="flex items-center gap-2 text-[10px] font-bold p-2 bg-emerald-50 text-emerald-700 rounded-xl">
+                          <CheckCircle className="w-3.5 h-3.5 shrink-0" /> Aucun écart relevé
                         </div>
-                      ))}
-                  </div>
+                      );
+                    }
+                    return (
+                      <div className="grid grid-cols-1 gap-1">
+                        {ecarts.slice(0, 3).map((p, idx) => (
+                          <div
+                            key={idx}
+                            className="flex items-center justify-between text-[10px] font-medium p-2 bg-gray-50 rounded-xl"
+                          >
+                            <span className="text-gray-700 truncate max-w-[80%]">{p.label}</span>
+                            <AlertTriangle className="w-3.5 h-3.5 text-red-500 shrink-0" />
+                          </div>
+                        ))}
+                        {ecarts.length > 3 && (
+                          <p className="text-[9px] font-bold text-gray-400 uppercase pl-1">
+                            + {ecarts.length - 3} autre{ecarts.length - 3 > 1 ? "s" : ""} écart{ecarts.length - 3 > 1 ? "s" : ""}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {subTab === "trash" ? (
                     <div className="pt-2 font-sans flex flex-col gap-2">
@@ -711,7 +735,7 @@ export function AuditModule({
                       >
                         <FileText className="w-4 h-4" /> Visualiser les détails
                       </button>
-                      {user.role === "ADMIN_HSE" ? (
+                      {isAdmin ? (
                         <button
                           onClick={() => setConfirmRestoreAudit(a)}
                           className="w-full py-3.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-100 text-emerald-700 rounded-2xl text-[9.5px] font-black uppercase tracking-widest flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-sm"
@@ -738,7 +762,7 @@ export function AuditModule({
                         </button>
                         <PDFDownloadLink
                           generateFn={() => generateAuditPDF(a, true)}
-                          filename={`VT_${a.site}_${(a.secteur || 'Fond').trim().replace(/[^a-zA-Z0-9]/g, '_')}_${(a.chantier || 'principal').replace(/[^a-zA-Z0-9]/g, '_')}_${a.date || new Date().toISOString().slice(0, 10)}.pdf`}
+                          filename={`VT_${a.site}_${(a.secteur || 'secteur').trim().replace(/[^a-zA-Z0-9]/g, '_')}_${(a.chantier || 'chantier').replace(/[^a-zA-Z0-9]/g, '_')}_${fileDate(a.date)}.pdf`}
                           className="py-3 bg-gray-100 hover:bg-gray-200 text-gray-900 rounded-2xl text-[9px] font-black uppercase tracking-widest flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95"
                         >
                           <FileDown className="w-4 h-4" /> Télécharger PDF
@@ -770,14 +794,14 @@ export function AuditModule({
                         </button>
                       </div>
 
-                      {/* Validation formelle & Clôture (ISO 9001:2026 Clause 8.6) */}
-                      {!a.valideParUid && isAuthorizedValidator ? (
+                      {/* Validation et clôture du rapport */}
+                      {!a.valideParUid && canValidate(a) ? (
                         <div className="pt-1 font-sans">
                           <button
                             onClick={() => handleValiderAudit(a)}
                             className="w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-2xl text-[9px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 shadow-xs"
                           >
-                            <CheckCheck className="w-3.5 h-3.5" /> Valider et clôturer (ISO 9001 §8.6)
+                            <CheckCheck className="w-3.5 h-3.5" /> Valider et clôturer le rapport
                           </button>
                         </div>
                       ) : a.valideParNom ? (
@@ -790,7 +814,9 @@ export function AuditModule({
                   )}
                 </div>
               </motion.div>
-            ))
+            )}
+          />
+          </React.Fragment>
         )}
       </div>
 
@@ -825,6 +851,7 @@ export function AuditModule({
                 </button>
               </div>
               <AuditForm
+                user={user}
                 auditToEdit={auditToEdit}
                 onSuccess={() => {
                   refresh();
@@ -860,16 +887,16 @@ export function AuditModule({
 
                 <div className="space-y-2">
                   <h3 className="text-base font-black text-slate-900 uppercase tracking-tight">
-                    {user.role === "ADMIN_HSE"
+                    {isAdmin
                       ? "Confirmer la mise à la corbeille"
                       : "Demande de suppression HSE"}
                   </h3>
                   <p className="text-xs text-slate-500 font-medium leading-relaxed">
-                    {user.role === "ADMIN_HSE"
+                    {isAdmin
                       ? `Voulez-vous déplacer le rapport d'audit pour le chantier "${
                           confirmDeleteAudit.chantier || ""
                         }" vers le Journal des suppressions ?`
-                      : `Une demande de suppression va être transmise à Yahya Ouzrirou (Directeur HSE) pour validation. Voulez-vous continuer ?`}
+                      : `Une demande de suppression va être transmise à l'Administrateur HSE pour validation. Voulez-vous continuer ?`}
                   </p>
                 </div>
 
@@ -882,9 +909,9 @@ export function AuditModule({
                     Traduction de sécurité (Darija Minière)
                   </span>
                   <p className="text-[12px] font-bold text-slate-800 leading-normal">
-                    {user.role === "ADMIN_HSE"
+                    {isAdmin
                       ? "هل تريد إرسال تقرير EXCELLENCE إلى سلة المهملات بأمان؟ الترجمة واسترجاع البيانات ممكنة دائما من طرف المشرف."
-                      : "سيتم إرسال طلب حذف هذا التقرير لمدير EXCELLENCE يحيى أوزريرو للموافقة."}
+                      : "سيتم إرسال طلب حذف هذا التقرير لمدير EXCELLENCE للموافقة."}
                   </p>
                 </div>
 
@@ -899,7 +926,7 @@ export function AuditModule({
                     onClick={() => executeDeleteAudit(confirmDeleteAudit)}
                     className="flex-1 py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl text-[10px] font-extrabold uppercase tracking-widest cursor-pointer transition-all shadow-md shadow-red-200"
                   >
-                    {user.role === "ADMIN_HSE" ? "Archiver" : "Envoyer"}
+                    {isAdmin ? "Archiver" : "Envoyer"}
                   </button>
                 </div>
               </div>
@@ -999,7 +1026,7 @@ export function AuditModule({
                     Saisir et Éditer la planification hebdomadaire
                   </h3>
                   <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-0.5">
-                    Planification de la semaine pour l'animateur HSE (Optionnel)
+                    Planification de la semaine (optionnelle)
                   </p>
                 </div>
                 <button
@@ -1014,16 +1041,8 @@ export function AuditModule({
               <div className="space-y-4">
                 {tempPlannedDays.map((dayPlan, idx) => {
                   let siteSectors: string[] = [];
-                  if (dayPlan.site === "SMI") {
-                    siteSectors = ["IMITER 1", "IMITER 2", "IMITER EST", "PARC HYDRO"];
-                  } else if (dayPlan.site && dayPlan.site !== "PAS_DE_VISITE") {
-                    const dbSecteurs = db.getSiteConfig(dayPlan.site as any)?.secteurs || [];
-                    siteSectors = dbSecteurs.filter(
-                      (s) =>
-                        !s.toUpperCase().includes("IMITER") &&
-                        !s.toUpperCase().includes("SMI") &&
-                        !s.toUpperCase().includes("PARC")
-                    );
+                  if (dayPlan.site && dayPlan.site !== "PAS_DE_VISITE" && dayPlan.site !== "PARC_EXCELLENCE") {
+                    siteSectors = db.getSiteConfig(dayPlan.site as any)?.secteurs || [];
                   }
                   
                   const isPredefinedSite = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"].includes(dayPlan.site);
@@ -1048,21 +1067,10 @@ export function AuditModule({
                           value={dayPlan.site}
                           onChange={(e) => {
                             const val = e.target.value;
-                            const copy = [...tempPlannedDays];
-                            copy[idx].site = val;
-                            if (val === "SMI") {
-                              copy[idx].secteur = "IMITER 1";
-                            } else {
-                              const dbSecteurs = db.getSiteConfig(val as any)?.secteurs || [];
-                              const filtered = dbSecteurs.filter(
-                                (s) =>
-                                  !s.toUpperCase().includes("IMITER") &&
-                                  !s.toUpperCase().includes("SMI") &&
-                                  !s.toUpperCase().includes("PARC")
-                              );
-                              copy[idx].secteur = filtered[0] || "";
-                            }
-                            copy[idx].customZone = "";
+                            const copy = tempPlannedDays.map((d) => ({ ...d }));
+                            copy[idx].site = val as any;
+                            copy[idx].secteur = "";
+                            copy[idx].customZone = undefined;
                             setTempPlannedDays(copy);
                           }}
                         >
@@ -1082,33 +1090,35 @@ export function AuditModule({
                             </label>
                             <select
                               className="w-full bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-[10px] font-bold text-slate-800 focus:outline-none focus:border-slate-400 cursor-pointer"
-                              value={dayPlan.secteur || "AUTRE"}
+                              value={dayPlan.secteur || (dayPlan.customZone !== undefined ? "AUTRE" : "")}
                               onChange={(e) => {
                                 const val = e.target.value;
-                                const copy = [...tempPlannedDays];
+                                const copy = tempPlannedDays.map((d) => ({ ...d }));
                                 if (val === "AUTRE") {
                                   copy[idx].secteur = "";
+                                  copy[idx].customZone = "";
                                 } else {
                                   copy[idx].secteur = val;
-                                  copy[idx].customZone = "";
+                                  copy[idx].customZone = undefined;
                                 }
                                 setTempPlannedDays(copy);
                               }}
                             >
+                              <option value="">— Choisir —</option>
                               {siteSectors.map((sect) => (
                                 <option key={sect} value={sect}>{sect}</option>
                               ))}
-                              <option value="AUTRE">✍️ ZONE AUDITÉE CRÉATIVEMENT</option>
+                              <option value="AUTRE">✍️ AUTRE ZONE (saisie libre)</option>
                             </select>
 
-                            {(!dayPlan.secteur) && (
+                            {(!dayPlan.secteur && dayPlan.customZone !== undefined) && (
                               <input
                                 type="text"
                                 className="w-full bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-[10px] font-bold text-slate-700 placeholder-slate-350 focus:outline-none"
-                                placeholder="Saisir zone (ex: Imiter East, Imiter 2...)"
+                                placeholder="Saisir la zone auditée"
                                 value={dayPlan.customZone || ""}
                                 onChange={(e) => {
-                                  const copy = [...tempPlannedDays];
+                                  const copy = tempPlannedDays.map((d) => ({ ...d }));
                                   copy[idx].customZone = e.target.value;
                                   copy[idx].secteur = "";
                                   setTempPlannedDays(copy);
@@ -1124,10 +1134,10 @@ export function AuditModule({
                             <input
                               type="text"
                               className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-[10px] font-bold text-slate-800 focus:outline-none"
-                              placeholder="ex: Atelier mécanique, Station, Parc..."
+                              placeholder="Saisir le secteur du parc"
                               value={dayPlan.customZone || ""}
                               onChange={(e) => {
-                                const copy = [...tempPlannedDays];
+                                const copy = tempPlannedDays.map((d) => ({ ...d }));
                                 copy[idx].customZone = e.target.value;
                                 copy[idx].secteur = "";
                                 setTempPlannedDays(copy);
@@ -1148,10 +1158,10 @@ export function AuditModule({
                         <input
                           type="text"
                           className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-[10px] font-bold text-slate-800 placeholder-slate-350 focus:outline-none"
-                          placeholder="Indication pour la journée (ex: repos, rédaction...)"
+                          placeholder="Indication pour la journée"
                           value={dayPlan.note || ""}
                           onChange={(e) => {
-                            const copy = [...tempPlannedDays];
+                            const copy = tempPlannedDays.map((d) => ({ ...d }));
                             copy[idx].note = e.target.value;
                             setTempPlannedDays(copy);
                           }}
@@ -1173,13 +1183,13 @@ export function AuditModule({
                 <button
                   type="button"
                   onClick={() => {
-                    db.savePlannedDays(tempPlannedDays);
+                    db.savePlannedDays(tempPlannedDays).catch((e) => console.warn("savePlannedDays", e));
                     setPlannedDays(tempPlannedDays);
                     setIsEditingSchedule(false);
                     setNotification({
                       show: true,
-                      message: "PLANIFICATION ENREGISTRÉE AVEC SUCCÈS ! 📅",
-                      description: "Le calendrier de l'Animateur HSE a été synchronisé.",
+                      message: "Planification enregistrée",
+                      description: "Le planning de la semaine a été enregistré.",
                       type: "success"
                     });
                   }}
@@ -1238,69 +1248,42 @@ export function AuditDetailModal({
     label: `${a.score}%`,
   }));
 
-  // 2. RECURRENCY ANALYSIS FUNCTION
-  const checkRecurrency = (itemLabel: string): { isRecurring: boolean; count: number } => {
-    if (currentAuditIndex === -1) return { isRecurring: false, count: 0 };
-    const auditsToInspect = sameChantierAudits.slice(0, currentAuditIndex + 1).reverse(); // newest first
+  // 2. RECURRENCE : même point de contrôle en écart sur le même chantier, visites successives (3 ou plus = récurrent)
+  const checkRecurrency = (itemLabel: string, ch: string): { isRecurring: boolean; count: number } => {
+    const history = allAudits
+      .filter((a) => a.site === audit.site && !a.deleted && splitChantiers(a.chantier, true).includes(ch))
+      .sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+    const idx = history.findIndex((a) => a.id === audit.id);
+    if (idx === -1) return { isRecurring: false, count: 0 };
     let failCount = 0;
-    for (const aud of auditsToInspect) {
-      let itemConforme = true;
-      for (const s of aud.sections) {
-        const matchingItem = s.items.find((i) => i.label === itemLabel);
-        if (matchingItem) {
-          const listChForAud = aud.chantier
-            ? aud.chantier.split(",").map((s) => s.trim()).filter(Boolean)
-            : [];
-          if (listChForAud.length > 1 && matchingItem.chantiersStatuses) {
-            const activeCh = audit.chantier || "";
-            if (matchingItem.chantiersStatuses[activeCh]) {
-              itemConforme = matchingItem.chantiersStatuses[activeCh].conforme;
-            } else {
-              itemConforme = matchingItem.conforme;
-            }
-          } else {
-            itemConforme = matchingItem.conforme;
-          }
-          break;
-        }
+    for (const aud of history.slice(0, idx + 1).reverse()) {
+      let statut: AuditStatut | null = null;
+      for (const sec of aud.sections) {
+        const matchingItem = sec.items.find((i) => i.label === itemLabel);
+        if (matchingItem) { statut = getCellStatus(matchingItem, ch).statut; break; }
       }
-      if (!itemConforme) {
-        failCount++;
-      } else {
-        break;
-      }
+      if (statut === "ECART") failCount++;
+      else if (statut === "CONFORME") break;
+      // N/A, non évalué ou point absent : on ne conclut pas, on passe à la visite précédente
     }
-    return {
-      isRecurring: failCount >= 3,
-      count: failCount,
-    };
+    return { isRecurring: failCount >= 3, count: failCount };
   };
 
-  // 3. SECTION SCORE BREAKDOWN
-  const listChantiersForScore = audit.chantier
-    ? audit.chantier.split(",").map((s) => s.trim()).filter(Boolean)
-    : ["Chantier principal"];
+  // 3. SCORE PAR SECTION (N/A et non évalué exclus)
+  const listChantiersForScore = splitChantiers(audit.chantier, true);
 
   const sectionScores = audit.sections.map((sec) => {
-    let totalEval = 0;
-    let totalConf = 0;
-    sec.items.forEach((item) => {
-      listChantiersForScore.forEach((ch) => {
-        totalEval++;
-        const chStatus = item.chantiersStatuses?.[ch] || { conforme: item.conforme };
-        if (chStatus.conforme) {
-          totalConf++;
-        }
-      });
-    });
-    const pct = totalEval > 0 ? Math.round((totalConf / totalEval) * 100) : 100;
+    const st = computeAuditStats([sec], listChantiersForScore);
     return {
       title: sec.title,
-      conforme: totalConf,
-      total: totalEval,
-      pct,
+      conforme: st.conforme,
+      total: st.evalues,
+      pct: st.score,
     };
   });
+
+  const editLogs = db.getAuditEditLogs().filter((l) => l.auditId === audit.id)
+    .sort((a, b) => (b.modifiedAt || "").localeCompare(a.modifiedAt || ""));
 
   return (
     <motion.div
@@ -1361,7 +1344,7 @@ export function AuditDetailModal({
                 RAPPORT DE VISITE DE TERRAIN MINIÈRE
               </span>
               <span className="text-[10px] text-gray-400 font-black tracking-widest uppercase">
-                SMI - HSE SERVICE - {audit.site}
+                SERVICE HSE - {audit.site}
               </span>
             </div>
 
@@ -1381,7 +1364,7 @@ export function AuditDetailModal({
                     Secteur Mine :
                   </span>
                   <span className="text-slate-800 font-black">
-                    {audit.secteur || "SMI - FOND"}
+                    {audit.secteur || "—"}
                   </span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-gray-50 flex-wrap">
@@ -1389,7 +1372,7 @@ export function AuditDetailModal({
                     Chantiers Visités :
                   </span>
                   <span className="text-red-700 font-black">
-                    {audit.chantier || "N/A"}
+                    {audit.chantier || "—"}
                   </span>
                 </div>
               </div>
@@ -1399,7 +1382,7 @@ export function AuditDetailModal({
                     Date de Visite :
                   </span>
                   <span className="text-slate-800 font-black">
-                    {new Date(audit.date).toLocaleDateString()}
+                    {new Date(audit.date).toLocaleDateString("fr-FR")}
                   </span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-gray-50">
@@ -1407,7 +1390,7 @@ export function AuditDetailModal({
                     Poste de Travail :
                   </span>
                   <span className="text-amber-700 font-black uppercase">
-                    {audit.poste || "Premier Poste"}
+                    {audit.poste || "—"}
                   </span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-gray-50">
@@ -1418,7 +1401,7 @@ export function AuditDetailModal({
                     className="text-slate-800 font-bold truncate max-w-[200px]"
                     title={audit.personnesRencontrees}
                   >
-                    {audit.personnesRencontrees || "Équipe"}
+                    {audit.personnesRencontrees || "—"}
                   </span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-gray-50">
@@ -1429,7 +1412,7 @@ export function AuditDetailModal({
                     className="text-slate-800 font-bold truncate max-w-[200px]"
                     title={audit.typeTravaux}
                   >
-                    {audit.typeTravaux || "Standard"}
+                    {audit.typeTravaux || "—"}
                   </span>
                 </div>
               </div>
@@ -1440,7 +1423,7 @@ export function AuditDetailModal({
               <div className="flex items-center gap-2 border-b border-gray-200 pb-3">
                 <ShieldCheck className="w-4 h-4 text-hydro" />
                 <h4 className="text-[10px] font-black text-slate-800 uppercase tracking-widest leading-none">
-                  Performance & Évolution Historique du Chantier (6 Mois)
+                  Performance & Évolution du Chantier (6 dernières visites)
                 </h4>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
@@ -1524,7 +1507,7 @@ export function AuditDetailModal({
                           <div className={`h-full ${color}`} style={{ width: `${secScore.pct}%` }} />
                         </div>
                         <div className="text-[8px] text-slate-400 font-bold uppercase tracking-tight">
-                          {secScore.conforme} / {secScore.total} conformes
+                          {secScore.total > 0 ? `${secScore.conforme} / ${secScore.total} conformes` : "Aucun point évalué"}
                         </div>
                       </div>
                     </div>
@@ -1545,12 +1528,7 @@ export function AuditDetailModal({
               </div>
 
               {(() => {
-                const listChantiers = audit.chantier
-                  ? audit.chantier
-                      .split(",")
-                      .map((s) => s.trim())
-                      .filter(Boolean)
-                  : ["Chantier principal"];
+                const listChantiers = splitChantiers(audit.chantier, true);
                 return (
                   <div className="border border-slate-200 rounded-3xl overflow-hidden overflow-x-auto shadow-sm">
                     <table className="w-full text-[11px] text-left border-collapse min-w-[650px]">
@@ -1594,61 +1572,45 @@ export function AuditDetailModal({
                                   {item.label}
                                 </td>
                                 {listChantiers.map((ch, cIdx) => {
-                                  const chStatus = item.chantiersStatuses?.[
-                                    ch
-                                  ] || {
-                                    conforme: item.conforme,
-                                    commentaire: item.commentaire,
-                                  };
+                                  const cell = getCellStatus(item, ch);
                                   return (
                                     <td
                                       key={cIdx}
                                       className="p-4 text-center border-r border-slate-100 last:border-r-0 bg-white min-w-[150px]"
                                     >
-                                      {chStatus.conforme ? (
+                                      {cell.statut === "CONFORME" ? (
                                         <div className="space-y-1 flex flex-col items-center">
                                           <span className="inline-flex items-center gap-1 text-[8px] font-black bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md uppercase tracking-wider">
                                             ✓ Conforme
                                           </span>
-                                          {chStatus.commentaire &&
-                                            !chStatus.commentaire.startsWith(
-                                              "[",
-                                            ) && (
-                                              <p className="text-[9px] text-emerald-600 line-clamp-2 italic font-medium">
-                                                {chStatus.commentaire}
-                                              </p>
-                                            )}
+                                          {cell.commentaire && (
+                                            <p className="text-[9px] text-emerald-600 line-clamp-2 italic font-medium">
+                                              {cell.commentaire}
+                                            </p>
+                                          )}
                                         </div>
-                                      ) : (
+                                      ) : cell.statut === "ECART" ? (
                                         <div className="space-y-1 flex flex-col items-center">
                                           <span className="inline-flex items-center gap-1 text-[8px] font-black bg-rose-50 text-rose-700 px-2 py-0.5 rounded-md uppercase tracking-wider font-tag font-bold">
                                             ✗ Écart
                                           </span>
                                           {(() => {
-                                            const rec = checkRecurrency(item.label);
+                                            const rec = checkRecurrency(item.label, ch);
                                             if (rec.isRecurring) {
                                               return (
                                                 <span className="inline-flex items-center gap-1 text-[8px] font-black bg-[#fef2f2] text-red-600 border border-red-200 px-2 py-0.5 rounded-md uppercase tracking-wider animate-pulse">
-                                                  🚨 NC Récurrente ({rec.count}x)
+                                                  NC Récurrente ({rec.count}x)
                                                 </span>
                                               );
                                             }
                                             return null;
                                           })()}
-                                          {chStatus.commentaire ? (
+                                          {cell.commentaire ? (
                                             <p
                                               className="text-[9px] text-rose-600 font-bold max-w-[150px]"
-                                              style={{
-                                                wordBreak: "break-word",
-                                              }}
+                                              style={{ wordBreak: "break-word" }}
                                             >
-                                              {chStatus.commentaire.includes(
-                                                `[${ch}]:`,
-                                              )
-                                                ? chStatus.commentaire
-                                                    .replace(`[${ch}]:`, "")
-                                                    .trim()
-                                                : chStatus.commentaire}
+                                              {cell.commentaire}
                                             </p>
                                           ) : (
                                             <span className="text-[8px] text-rose-350 italic font-bold uppercase tracking-wider">
@@ -1656,6 +1618,10 @@ export function AuditDetailModal({
                                             </span>
                                           )}
                                         </div>
+                                      ) : (
+                                        <span className="inline-flex items-center gap-1 text-[8px] font-black bg-slate-100 text-slate-500 px-2 py-0.5 rounded-md uppercase tracking-wider">
+                                          {cell.statut === "NA" ? "N/A" : "Non évalué"}
+                                        </span>
                                       )}
                                     </td>
                                   );
@@ -1670,6 +1636,30 @@ export function AuditDetailModal({
                 );
               })()}
             </div>
+
+            {editLogs.length > 0 && (
+              <div className="space-y-2">
+                <h4 className="text-xs font-black text-slate-800 uppercase tracking-widest border-l-4 border-slate-900 pl-2">
+                  Historique des modifications
+                </h4>
+                <div className="space-y-2">
+                  {editLogs.map((l) => (
+                    <div key={l.id} className="bg-slate-50 border border-slate-100 rounded-2xl p-3 text-[10px] text-slate-700">
+                      <p className="font-black uppercase tracking-wider text-slate-500">
+                        {new Date(l.modifiedAt).toLocaleDateString("fr-FR")} {new Date(l.modifiedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} — {l.modifiedBy}
+                      </p>
+                      <ul className="mt-1 space-y-0.5">
+                        {l.changes.map((c, i) => (
+                          <li key={i} className="font-medium">
+                            <strong className="font-black">{c.field}</strong> : {String(c.oldVal) || "—"} → {String(c.newVal) || "—"}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Signature section */}
             <div className="grid grid-cols-2 gap-4 pt-10 text-[9px] font-black uppercase tracking-widest text-slate-400">
@@ -1695,7 +1685,7 @@ export function AuditDetailModal({
         <div className="px-6 py-4 bg-slate-950 border-t border-white/5 flex justify-end gap-2">
           <PDFDownloadLink
             generateFn={() => generateAuditPDF(audit, true)}
-            filename={`VT_${audit.site}_${(audit.secteur || 'Fond').trim().replace(/[^a-zA-Z0-9]/g, '_')}_${(audit.chantier || 'principal').replace(/[^a-zA-Z0-9]/g, '_')}_${audit.date || new Date().toISOString().slice(0, 10)}.pdf`}
+            filename={`VT_${audit.site}_${(audit.secteur || 'secteur').trim().replace(/[^a-zA-Z0-9]/g, '_')}_${(audit.chantier || 'chantier').replace(/[^a-zA-Z0-9]/g, '_')}_${fileDate(audit.date)}.pdf`}
             className="px-5 py-3.5 bg-hydro hover:bg-hydro-dark text-white rounded-2xl text-[10px] font-black uppercase tracking-widest flex items-center gap-2 cursor-pointer transition-all"
           >
             <FileDown className="w-4 h-4" /> Exporter PDF Officiel
@@ -1713,439 +1703,481 @@ export function AuditDetailModal({
   );
 }
 
-// Helper to compile site configuration checklist points into sections
-const compileChecklistToSections = (
-  checklist: ChecklistItemConfig[],
-  testChantiers: string[],
-  sectorName?: string,
-): AuditSection[] => {
+const STATUT_LABEL: Record<AuditStatut, string> = {
+  CONFORME: "Conforme",
+  ECART: "Écart",
+  NA: "N/A",
+  NON_EVALUE: "Non évalué",
+};
+
+// Grille vierge : aucun point n'est présélectionné, l'auditeur doit évaluer chaque point
+const compileChecklistToSections = (checklist: ChecklistItemConfig[]): AuditSection[] => {
   const categoriesMap: Record<string, ChecklistItemConfig[]> = {};
   checklist.forEach((item) => {
-    if (!categoriesMap[item.category]) {
-      categoriesMap[item.category] = [];
-    }
+    if (!categoriesMap[item.category]) categoriesMap[item.category] = [];
     categoriesMap[item.category].push(item);
   });
-
-  return Object.entries(categoriesMap).map(([category, items]) => {
-    return {
-      title: category,
-      items: items.map((item) => {
-        const chantiersStatuses: Record<
-          string,
-          { conforme: boolean; commentaire: string }
-        > = {};
-        testChantiers.forEach((ch) => {
-          chantiersStatuses[ch] = {
-            conforme: true,
-            commentaire: item.conformeDefault,
-          };
-        });
-
-        let labelText = item.label;
-        if (
-          labelText.includes("Accès principal") ||
-          labelText.includes("Imiter 1 (puit I)")
-        ) {
-          labelText = sectorName
-            ? `Accès principal et cage : ${sectorName}`
-            : "Accès principal et cage";
-        }
-
-        return {
-          label: labelText,
-          conforme: true,
-          commentaire: item.conformeDefault,
-          chantiersStatuses,
-          conformeDefault: item.conformeDefault,
-          ecartDefault: item.ecartDefault,
-        } as any;
-      }),
-    };
-  });
+  return Object.entries(categoriesMap).map(([category, items]) => ({
+    title: category,
+    items: items.map((item) => ({
+      label: item.label,
+      conforme: true,
+      statut: "NON_EVALUE" as AuditStatut,
+      commentaire: "",
+      chantiersStatuses: {},
+      conformeDefault: item.conformeDefault,
+      ecartDefault: item.ecartDefault,
+    })),
+  }));
 };
+
+type AuditItem = AuditSection["items"][number];
+
+/** Recalcule les champs dérivés d'un point (statut global, conforme, commentaire) à partir des cellules par chantier. */
+const deriveItem = (
+  cells: NonNullable<AuditItem["chantiersStatuses"]>,
+  chs: string[],
+): Pick<AuditItem, "statut" | "conforme" | "commentaire"> => {
+  const sts = chs.map((ch) => cells[ch]?.statut ?? "NON_EVALUE");
+  const statut: AuditStatut = sts.includes("ECART")
+    ? "ECART"
+    : sts.includes("CONFORME")
+      ? "CONFORME"
+      : sts.length > 0 && sts.every((x) => x === "NA")
+        ? "NA"
+        : "NON_EVALUE";
+  const parts = chs
+    .map((ch) => {
+      const c = cells[ch]?.commentaire;
+      return c ? (chs.length > 1 ? `[${ch}]: ${c}` : c) : "";
+    })
+    .filter(Boolean);
+  return { statut, conforme: statut !== "ECART", commentaire: parts.join(" | ") };
+};
+
+function CellEditor({
+  statut,
+  commentaire,
+  hintConforme,
+  hintEcart,
+  missing,
+  onStatut,
+  onComment,
+}: {
+  statut: AuditStatut;
+  commentaire: string;
+  hintConforme?: string;
+  hintEcart?: string;
+  missing?: boolean;
+  onStatut: (s: AuditStatut) => void;
+  onComment: (t: string) => void;
+}) {
+  const btn = (v: AuditStatut, label: string, active: string) => (
+    <button
+      type="button"
+      onClick={() => onStatut(statut === v ? "NON_EVALUE" : v)}
+      className={`px-3 py-2 rounded-xl text-[9px] font-black uppercase tracking-wider border transition cursor-pointer ${
+        statut === v ? active : "bg-white text-slate-400 border-slate-200 hover:bg-slate-50"
+      }`}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className={`space-y-2 ${missing && statut === "NON_EVALUE" ? "p-2 rounded-2xl border border-amber-300 bg-amber-50/60" : ""}`}>
+      <div className="flex flex-wrap gap-1.5 justify-center">
+        {btn("CONFORME", "Conforme", "bg-emerald-50 text-emerald-700 border-emerald-300")}
+        {btn("ECART", "Écart", "bg-rose-50 text-rose-700 border-rose-300")}
+        {btn("NA", "N/A", "bg-slate-200 text-slate-700 border-slate-300")}
+      </div>
+      {(statut === "CONFORME" || statut === "ECART") && (
+        <input
+          type="text"
+          placeholder={
+            statut === "ECART"
+              ? hintEcart || "Observation obligatoire sur l'écart"
+              : hintConforme || "Observation (facultatif)"
+          }
+          value={commentaire}
+          onChange={(e) => onComment(e.target.value)}
+          className={`w-full bg-white border px-3 py-2 rounded-xl text-[10px] font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-hydro ${
+            statut === "ECART" && !commentaire.trim() ? "border-rose-300" : "border-gray-200"
+          }`}
+        />
+      )}
+    </div>
+  );
+}
+
+const getChecklistForPortee = (
+  config: SiteConfig,
+  currentPortee: "SECURITE" | "QUALITE" | "ENVIRONNEMENT" | "MULTIPLE",
+): ChecklistItemConfig[] => {
+  if (currentPortee === "QUALITE") {
+    return config.checklistQualite && config.checklistQualite.length > 0
+      ? config.checklistQualite
+      : config.checklist || [];
+  }
+  if (currentPortee === "ENVIRONNEMENT") {
+    return config.checklistEnvironnement && config.checklistEnvironnement.length > 0
+      ? config.checklistEnvironnement
+      : config.checklist || [];
+  }
+  if (currentPortee === "MULTIPLE") {
+    const combined = [
+      ...(config.checklist || []),
+      ...(config.checklistQualite || []),
+      ...(config.checklistEnvironnement || []),
+    ];
+    return combined.length > 0 ? combined : config.checklist || [];
+  }
+  return config.checklist || [];
+};
+
+type PorteeValue = "" | "SECURITE" | "QUALITE" | "ENVIRONNEMENT" | "MULTIPLE";
 
 export function AuditForm({
   onSuccess,
   auditToEdit,
+  user,
 }: {
   onSuccess: () => void;
   auditToEdit?: Audit | null;
+  user: UserProfile;
 }) {
-  const [site, setSite] = useState<Site>(
-    auditToEdit ? auditToEdit.site : "SMI",
-  );
-  const [secteur, setSecteur] = useState<string>(
-    auditToEdit ? auditToEdit.secteur || "" : "IMITER 1",
-  );
-  const [chantier, setChantier] = useState<string>(
-    auditToEdit ? auditToEdit.chantier || "" : "1328 AC, 1203 AC",
-  );
-  const [personnes, setPersonnes] = useState<string>(
-    auditToEdit
-      ? auditToEdit.personnesRencontrees || ""
-      : "Un mineur et son aide (Mr.Imaghri et Mr.Ouhdi)",
-  );
-  const [pointagesList, setPointagesList] = useState<AuditPointage[]>(
-    auditToEdit && auditToEdit.pointages ? auditToEdit.pointages : []
-  );
+  const isEdit = !!auditToEdit;
+  const isAdmin = isAdminUser(user);
+  const lockedSite: string = !isAdmin && user?.site && user.site !== "TOUS" ? user.site : "";
+
+  const auditIdRef = useRef<string>(auditToEdit?.id || crypto.randomUUID());
+  const auditId = auditIdRef.current;
+
+  // Aucun préremplissage métier : tout est saisi par l'auditeur (le site est imposé pour un utilisateur rattaché à un site)
+  const [site, setSite] = useState<Site | "">(auditToEdit ? auditToEdit.site : ((lockedSite as Site) || ""));
+  const [secteur, setSecteur] = useState<string>(auditToEdit?.secteur || "");
+  const [chantier, setChantier] = useState<string>(auditToEdit?.chantier || "");
+  const [personnes, setPersonnes] = useState<string>(auditToEdit?.personnesRencontrees || "");
+  const [pointagesList, setPointagesList] = useState<AuditPointage[]>(auditToEdit?.pointages || []);
   const [searchWorkerQuery, setSearchWorkerQuery] = useState("");
   const [showAllWorkersSearch, setShowAllWorkersSearch] = useState(false);
-
-  // Sync personas string automatically when pointed list changes
-  useEffect(() => {
-    if (pointagesList.length > 0) {
-      const names = pointagesList
-        .map((p) => `${p.nomComplet} (${p.rating}${p.point !== 0 ? ` ${p.point > 0 ? "+" : ""}${p.point}` : ""})`)
-        .join(", ");
-      setPersonnes(names);
-    }
-  }, [pointagesList]);
-  const [objet, setObjet] = useState<string>(
-    auditToEdit
-      ? auditToEdit.objetVisite || ""
-      : "Contrôle des terrains et sensibilisations",
-  );
-  const [objectifAudit, setObjectifAudit] = useState<string>(
-    auditToEdit?.objectifAudit || "",
-  );
-  const [travaux, setTravaux] = useState<string>(
-    auditToEdit
-      ? auditToEdit.typeTravaux || ""
-      : "Forage (relevage des bosses)",
-  );
+  const [objet, setObjet] = useState<string>(auditToEdit?.objetVisite || "");
+  const [objectifAudit, setObjectifAudit] = useState<string>(auditToEdit?.objectifAudit || "");
+  const [travaux, setTravaux] = useState<string>(auditToEdit?.typeTravaux || "");
   const [date, setDate] = useState<string>(
-    auditToEdit ? auditToEdit.date : getCurrentLocalDateTimeString(),
+    auditToEdit
+      ? auditToEdit.date.length === 10 ? `${auditToEdit.date}T00:00` : auditToEdit.date
+      : getCurrentLocalDateTimeString(),
   );
-  const [auditeur, setAuditeur] = useState<string>(
-    auditToEdit ? auditToEdit.auditeur : db.getCurrentUser().name,
-  );
-  const [poste, setPoste] = useState<string>(
-    auditToEdit ? auditToEdit.poste || "" : "Premier Poste",
-  );
-  const [portee, setPortee] = useState<'SECURITE' | 'QUALITE' | 'ENVIRONNEMENT' | 'MULTIPLE'>(
-    auditToEdit?.portee || "SECURITE",
-  );
+  const auditeur = auditToEdit ? auditToEdit.auditeur : db.getCurrentUser().name;
+  const [poste, setPoste] = useState<string>(auditToEdit?.poste || "");
+  const [portee, setPortee] = useState<PorteeValue>(auditToEdit?.portee || "");
+  const [sections, setSections] = useState<AuditSection[]>(auditToEdit ? auditToEdit.sections : []);
 
-  const chsSeparated = (chVal: string = chantier) => {
-    return chVal
-      ? chVal
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean)
-      : ["Chantier principal"];
-  };
+  const [error, setError] = useState<string>("");
+  const [attempted, setAttempted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [capaInputs, setCapaInputs] = useState<Record<string, { responsable: string; delai: string }>>({});
+  const errorRef = useRef<HTMLDivElement | null>(null);
 
-  const [sections, setSections] = useState<AuditSection[]>(
-    auditToEdit ? auditToEdit.sections : [],
-  );
+  const chs = useMemo(() => splitChantiers(chantier), [chantier]);
+  const siteConfig = useMemo(() => (site ? db.getSiteConfig(site as Site) : null), [site]);
+  const secteursList: string[] = siteConfig?.secteurs || [];
 
-  const isEdit = !!auditToEdit;
-  const firstMount = useRef(true);
-
-  // 1. Set site defaults
+  // Reconstruit la grille quand le site ou la portée change (les évaluations déjà saisies sont conservées par section + libellé)
+  const initialKey = useRef({ site: auditToEdit?.site, portee: auditToEdit?.portee });
   useEffect(() => {
-    if (isEdit && firstMount.current) {
+    if (isEdit && site === initialKey.current.site && portee === initialKey.current.portee) return;
+    if (!site || !portee) {
+      setSections([]);
       return;
     }
-    const config = db.getSiteConfig(site);
-    const validSecteurs = config.secteurs || [];
-    if (site === "SMI") {
-      setSecteur(validSecteurs.includes("IMITER 1") ? "IMITER 1" : (validSecteurs[0] || ""));
-      setChantier("1328 AC, 1203 AC");
-      setPersonnes("Un mineur et son aide (Mr.Imaghri et Mr.Ouhdi)");
-      setObjet("Contrôle des terrains et sensibilisations");
-      setTravaux("Forage (relevage des bosses)");
-    } else {
-      const defaultSecteur = validSecteurs[0] || "";
-      setSecteur(defaultSecteur);
-      setChantier("Chantier Principal");
-      setPersonnes("");
-      setObjet("Visite de sécurité terrain");
-      setTravaux("Forage / Abattage");
-    }
-  }, [site]);
-
-  // Helper to get the relevant checklist points for the current portee
-  const getChecklistForPortee = (config: SiteConfig, currentPortee: 'SECURITE' | 'QUALITE' | 'ENVIRONNEMENT' | 'MULTIPLE'): ChecklistItemConfig[] => {
-    if (currentPortee === 'QUALITE') {
-      return (config.checklistQualite && config.checklistQualite.length > 0)
-        ? config.checklistQualite
-        : (config.checklist || []);
-    }
-    if (currentPortee === 'ENVIRONNEMENT') {
-      return (config.checklistEnvironnement && config.checklistEnvironnement.length > 0)
-        ? config.checklistEnvironnement
-        : (config.checklist || []);
-    }
-    if (currentPortee === 'MULTIPLE') {
-      const combined = [
-        ...(config.checklist || []),
-        ...(config.checklistQualite || []),
-        ...(config.checklistEnvironnement || []),
-      ];
-      return combined.length > 0 ? combined : (config.checklist || []);
-    }
-    return config.checklist || [];
-  };
-
-  // 2. Compute dynamic checklist compilation and keep chantiers in sync
-  useEffect(() => {
-    if (isEdit && firstMount.current) {
-      firstMount.current = false;
-      return;
-    }
-    const config = db.getSiteConfig(site);
-    const activeChs = chsSeparated();
-    const checklistToUse = getChecklistForPortee(config, portee);
-    const compiled = compileChecklistToSections(
-      checklistToUse,
-      activeChs,
-      secteur,
-    );
-
+    const config = db.getSiteConfig(site as Site);
+    const compiled = compileChecklistToSections(getChecklistForPortee(config, portee));
     setSections((prev) => {
-      if (!prev || prev.length === 0) return compiled;
-      return compiled.map((newSec) => {
-        const matchingPrevSec = prev.find((p) => p.title === newSec.title);
-        return {
-          ...newSec,
-          items: newSec.items.map((newItem) => {
-            const matchingPrevItem = matchingPrevSec?.items.find(
-              (pi) =>
-                pi.conformeDefault === newItem.conformeDefault &&
-                pi.ecartDefault === newItem.ecartDefault,
-            );
-
-            const nextStatuses: Record<
-              string,
-              { conforme: boolean; commentaire: string }
-            > = {};
-            activeChs.forEach((ch) => {
-              if (matchingPrevItem?.chantiersStatuses?.[ch]) {
-                nextStatuses[ch] = matchingPrevItem.chantiersStatuses[ch];
-              } else {
-                nextStatuses[ch] = {
-                  conforme: true,
-                  commentaire: newItem.conformeDefault || "Sain et fonctionnel",
-                };
-              }
-            });
-
-            return {
-              ...newItem,
-              chantiersStatuses: nextStatuses,
-            };
-          }),
-        };
-      });
+      const old = new Map<string, AuditItem>();
+      prev.forEach((sec) => sec.items.forEach((it) => old.set(`${sec.title}||${it.label}`, it)));
+      return compiled.map((sec) => ({
+        ...sec,
+        items: sec.items.map((it) => {
+          const o = old.get(`${sec.title}||${it.label}`);
+          return o
+            ? { ...it, chantiersStatuses: o.chantiersStatuses || {}, statut: o.statut, conforme: o.conforme, commentaire: o.commentaire }
+            : it;
+        }),
+      }));
     });
-  }, [site, secteur, chantier, portee]);
+  }, [site, portee]);
 
-  const toggleItem = (sIdx: number, iIdx: number) => {
-    const nextArr = [...sections];
-    const item = nextArr[sIdx].items[iIdx] as any;
-    const newConforme = !item.conforme;
-    item.conforme = newConforme;
-    item.commentaire = newConforme
-      ? item.conformeDefault || "Conforme"
-      : item.ecartDefault || "Écart";
-    setSections(nextArr);
-  };
-
-  const updateItemComment = (sIdx: number, iIdx: number, text: string) => {
-    const nextArr = [...sections];
-    nextArr[sIdx].items[iIdx].commentaire = text;
-    setSections(nextArr);
-  };
-
-  const loadPreset = () => {
-    const config = db.getSiteConfig(site);
-    const activeChs = chsSeparated();
-    const checklistToUse = getChecklistForPortee(config, portee);
-    const compiled = compileChecklistToSections(
-      checklistToUse,
-      activeChs,
-      secteur,
+  const setCell = (sIdx: number, iIdx: number, ch: string, patch: { statut?: AuditStatut; commentaire?: string }) => {
+    setSections((prev) =>
+      prev.map((sec, si) =>
+        si !== sIdx
+          ? sec
+          : {
+              ...sec,
+              items: sec.items.map((it, ii) => {
+                if (ii !== iIdx) return it;
+                const cur = it.chantiersStatuses?.[ch];
+                const statut: AuditStatut = patch.statut ?? cur?.statut ?? "NON_EVALUE";
+                // changement de statut : on repart sans observation (rien n'est présaisi)
+                const commentaire =
+                  patch.commentaire !== undefined
+                    ? patch.commentaire
+                    : patch.statut && patch.statut !== cur?.statut
+                      ? ""
+                      : cur?.commentaire || "";
+                const cells = {
+                  ...(it.chantiersStatuses || {}),
+                  [ch]: { statut, conforme: statut === "CONFORME", commentaire },
+                };
+                return { ...it, chantiersStatuses: cells, ...deriveItem(cells, chs) };
+              }),
+            },
+      ),
     );
-    setSections(compiled);
+  };
 
-    if (site === "SMI") {
-      setSecteur("IMITER 1");
-      setChantier("1328 AC, 1203 AC");
-      setPersonnes("Un mineur et son aide (Mr.Imaghri et Mr.Ouhdi)");
-      setObjet("Contrôle des terrains et sensibilisations");
-      setTravaux("Forage (relevage des bosses)");
-    } else {
-      setSecteur(config.secteurs[0] || "");
-      setChantier("Chantier Principal");
-      setPersonnes("");
-      setObjet("Visite de sécurité terrain");
-      setTravaux("Forage / Abattage");
-    }
+  const addPointage = (w: Travailleur) => {
+    if (pointagesList.some((p) => p.travailleurId === w.id)) return;
+    setPointagesList([
+      ...pointagesList,
+      { travailleurId: w.id, nomComplet: `${w.prenom} ${w.nom}`, matricule: w.matricule, rating: "", point: 0, explanation: "" },
+    ]);
+  };
+
+  // Écarts critiques → plan d'action (détection par mots-clés)
+  const criticalRows = useMemo(() => {
+    const plans = db.getPlanActions();
+    const rows: { id: string; marker: string; label: string; ch: string; commentaire: string; exists: boolean }[] = [];
+    sections.forEach((sec, sIdx) =>
+      sec.items.forEach((item, iIdx) =>
+        chs.forEach((ch) => {
+          const cell = getCellStatus(item, ch);
+          if (cell.statut !== "ECART" || !isCriticalItem(sec.title, item.label)) return;
+          const id = `capa-${auditId}-${sIdx}-${iIdx}-${ch.replace(/[^a-zA-Z0-9]/g, "")}`;
+          const marker = `Chantier ${ch}) : ${item.label}.`;
+          const exists = plans.some(
+            (p) => p.id === id || (p.originId === auditId && p.originType === "AUDIT" && (p.description || "").includes(marker)),
+          );
+          rows.push({ id, marker, label: item.label, ch, commentaire: cell.commentaire, exists });
+        }),
+      ),
+    );
+    return rows;
+  }, [sections, chs, auditId]);
+  const pendingCapas = criticalRows.filter((r) => !r.exists);
+
+  const fail = (msg: string) => {
+    setError(msg);
+    setAttempted(true);
+    setTimeout(() => errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
   };
 
   const handleSave = () => {
-    const activeChantiers = chsSeparated();
-    let totalEvaluated = 0;
-    let totalConforme = 0;
+    if (saving) return;
+    setError("");
 
-    sections.forEach((sec) => {
-      sec.items.forEach((item) => {
-        activeChantiers.forEach((ch) => {
-          totalEvaluated++;
-          const chStatus = item.chantiersStatuses?.[ch] || {
-            conforme: item.conforme,
-          };
-          if (chStatus.conforme) {
-            totalConforme++;
-          }
-        });
-      });
-    });
-
-    const score =
-      totalEvaluated > 0
-        ? Math.round((totalConforme / totalEvaluated) * 100)
-        : 100;
-
-    const auditId = isEdit && auditToEdit ? auditToEdit.id : crypto.randomUUID();
-    
-    // Helper function to update worker points in database
-    const updateTravailleurPoints = (
-      newPointages: AuditPointage[],
-      oldPointages: AuditPointage[] = [],
-      aId: string,
-      dateStr: string,
-      auditedBy: string,
-    ) => {
-      const currentTravailleurs = db.getTravailleurs();
-      
-      // 1. Rollback old points
-      oldPointages.forEach((oldP) => {
-        const trav = currentTravailleurs.find((t) => t.id === oldP.travailleurId || t.matricule === oldP.matricule);
-        if (trav) {
-          trav.points = (trav.points || 0) - oldP.point;
-          if (trav.pointsExplanations) {
-            trav.pointsExplanations = trav.pointsExplanations.filter(
-              (exp) => exp.auditId !== aId,
-            );
-          }
-        }
-      });
-
-      // 2. Apply new points
-      newPointages.forEach((newP) => {
-        const trav = currentTravailleurs.find((t) => t.id === newP.travailleurId || t.matricule === newP.matricule);
-        if (trav) {
-          trav.points = (trav.points || 0) + newP.point;
-          if (!trav.pointsExplanations) trav.pointsExplanations = [];
-          
-          // Only push explanation if it is not already logged for this audit to prevent duplicates
-          const alreadyLogged = trav.pointsExplanations.some(e => e.auditId === aId);
-          if (!alreadyLogged) {
-            trav.pointsExplanations.push({
-              date: dateStr,
-              point: newP.point,
-              rating: newP.rating,
-              explanation: newP.explanation || `Pointage ${newP.rating} - Esprit de Sécurité`,
-              auditId: aId,
-              auditeur: auditedBy,
-            });
-          }
-        }
-      });
-
-      db.save("travailleurs", currentTravailleurs);
-    };
-
-    if (isEdit && auditToEdit) {
-      db.updateAudit(auditToEdit.id, {
-        site,
-        secteur: secteur,
-        chantier,
-        personnesRencontrees: personnes,
-        objetVisite: objet,
-        objectifAudit: objectifAudit.trim(),
-        typeTravaux: travaux,
-        date,
-        auditeur,
-        score,
-        sections,
-        poste,
-        portee,
-        pointages: pointagesList,
-      });
-      updateTravailleurPoints(pointagesList, auditToEdit.pointages || [], auditToEdit.id, date, auditeur);
-    } else {
-      const currentUser = db.getCurrentUser();
-      db.addAudit({
-        id: auditId,
-        site,
-        secteur: secteur,
-        chantier,
-        personnesRencontrees: personnes,
-        objetVisite: objet,
-        objectifAudit: objectifAudit.trim(),
-        typeTravaux: travaux,
-        date,
-        auditeur,
-        score,
-        sections,
-        synced: false,
-        poste,
-        portee,
-        pointages: pointagesList,
-        createurUid: currentUser?.id,
-        createurSite: currentUser?.site,
-      });
-      updateTravailleurPoints(pointagesList, [], auditId, date, auditeur);
+    if (!site) return fail("Choisissez le site.");
+    if (!portee) return fail("Choisissez la portée de l'audit.");
+    if (secteursList.length > 0 && !secteur) return fail("Choisissez le secteur (liste des zones du site).");
+    if (chs.length === 0) return fail("Saisissez au moins un chantier d'inspection (séparés par une virgule s'il y en a plusieurs).");
+    if (!date) return fail("La date et l'heure de la visite sont obligatoires.");
+    if (!poste) return fail("Choisissez le poste de travail.");
+    if (!objet.trim()) return fail("L'objet de la visite est obligatoire.");
+    if (!travaux.trim()) return fail("Le type de travaux est obligatoire.");
+    if (sections.length === 0) {
+      return fail("Aucune grille de contrôle n'est configurée pour ce site et cette portée. Configurez la checklist dans Paramètres.");
     }
 
-    // Auto-generate CAPAs for high-criticality non-conformities (Requirement 4)
-    sections.forEach((sec) => {
-      sec.items.forEach((item) => {
-        activeChantiers.forEach((ch) => {
-          const chStatus = item.chantiersStatuses?.[ch] || {
-            conforme: item.conforme,
-            commentaire: item.commentaire,
-          };
-          if (!chStatus.conforme) {
-            const labelLower = item.label.toLowerCase();
-            const catLower = sec.title.toLowerCase();
-            const isHighCriticality =
-              catLower.includes("soutènement") ||
-              catLower.includes("génie minier") ||
-              labelLower.includes("purge") ||
-              labelLower.includes("bloc") ||
-              labelLower.includes("boulon") ||
-              labelLower.includes("gaz") ||
-              labelLower.includes("électr") ||
-              labelLower.includes("ventil") ||
-              labelLower.includes("radon");
-
-            if (isHighCriticality) {
-              const labelSanitized = item.label.substring(0, 15).replace(/[^a-zA-Z0-9]/g, "-");
-              const capaId = `capa-${auditId}-${labelSanitized}-${ch}`;
-              db.addPlanAction({
-                id: capaId,
-                description: `CAPA Auto (Audit ${site} - ${secteur} - Chantier ${ch}) : ${item.label}. Écart constaté : ${chStatus.commentaire || item.ecartDefault || "Non conforme"}`,
-                responsable: "Superviseur de Secteur / Chef de Chantier",
-                delai: new Date(Date.now() + 86400000 * 3).toISOString().split("T")[0], // 3 jours de délai
-                statut: "A FAIRE",
-                originId: auditId,
-                originType: "AUDIT",
-                site: site,
-                createdAt: new Date().toISOString()
-              } as any);
-            }
-          }
+    // Nettoyage : ne garder que les chantiers actifs + champs dérivés recalculés
+    const cleanSections: AuditSection[] = sections.map((sec) => ({
+      ...sec,
+      items: sec.items.map((it) => {
+        const cells: NonNullable<AuditItem["chantiersStatuses"]> = {};
+        chs.forEach((ch) => {
+          const c = it.chantiersStatuses?.[ch];
+          if (c) cells[ch] = { statut: c.statut ?? "NON_EVALUE", conforme: (c.statut ?? "NON_EVALUE") === "CONFORME", commentaire: sanitizeInput(c.commentaire || "").trim() };
         });
-      });
-    });
+        return { ...it, chantiersStatuses: cells, ...deriveItem(cells, chs) };
+      }),
+    }));
 
-    onSuccess();
+    const stats = computeAuditStats(cleanSections, chs);
+    if (stats.nonEvalues > 0) {
+      let first = "";
+      outer: for (const sec of cleanSections) {
+        for (const it of sec.items) {
+          for (const ch of chs) {
+            if (getCellStatus(it, ch).statut === "NON_EVALUE") { first = `${it.label}${chs.length > 1 ? ` (${ch})` : ""}`; break outer; }
+          }
+        }
+      }
+      return fail(`${stats.nonEvalues} point(s) ne sont pas encore évalués (Conforme / Écart / N/A). Premier point : « ${first} ».`);
+    }
+    if (stats.evalues === 0) return fail("Aucun point n'est évalué : tous les points sont N/A. Évaluez au moins un point (Conforme ou Écart).");
+    for (const sec of cleanSections) {
+      for (const it of sec.items) {
+        for (const ch of chs) {
+          const c = getCellStatus(it, ch);
+          if (c.statut === "ECART" && !c.commentaire.trim()) {
+            return fail(`L'écart « ${it.label} »${chs.length > 1 ? ` (${ch})` : ""} doit avoir une observation.`);
+          }
+        }
+      }
+    }
+
+    for (const p of pointagesList) {
+      if (!p.rating) return fail(`Choisissez l'évaluation de l'esprit de sécurité pour ${p.nomComplet}.`);
+      if (p.point < 0 && !p.explanation.trim()) return fail(`Le motif est obligatoire pour l'avertissement de ${p.nomComplet}.`);
+    }
+
+    const visitDay = date.slice(0, 10);
+    for (const r of pendingCapas) {
+      const inp = capaInputs[r.id] || { responsable: "", delai: "" };
+      if (!inp.responsable.trim()) return fail(`Plan d'action : le responsable est obligatoire pour l'écart critique « ${r.label} » (${r.ch}).`);
+      if (!inp.delai) return fail(`Plan d'action : le délai est obligatoire pour l'écart critique « ${r.label} » (${r.ch}).`);
+      if (inp.delai < visitDay) return fail(`Plan d'action : le délai de « ${r.label} » (${r.ch}) ne peut pas précéder la date de visite.`);
+    }
+
+    setSaving(true);
+    try {
+      const currentUser = db.getCurrentUser();
+      const pointagesClean: AuditPointage[] = pointagesList.map((p) => ({
+        ...p,
+        point: AUDIT_POINTAGE_POINTS[p.rating] ?? 0,
+        explanation: sanitizeInput(p.explanation || "").trim(),
+      }));
+      const personnesFinal = pointagesClean.length > 0
+        ? pointagesClean.map((p) => `${p.nomComplet} (${p.rating}${p.point !== 0 ? ` ${p.point > 0 ? "+" : ""}${p.point}` : ""})`).join(", ")
+        : sanitizeInput(personnes).trim();
+
+      const payload = {
+        site: site as Site,
+        secteur: secteur,
+        chantier: chs.join(", "),
+        personnesRencontrees: personnesFinal,
+        objetVisite: sanitizeInput(objet).trim(),
+        objectifAudit: sanitizeInput(objectifAudit).trim(),
+        typeTravaux: sanitizeInput(travaux).trim(),
+        date,
+        auditeur,
+        score: stats.score,
+        sections: cleanSections,
+        poste,
+        portee: portee as Exclude<PorteeValue, "">,
+        pointages: pointagesClean,
+      };
+
+      if (isEdit && auditToEdit) {
+        // Journal des modifications (champs métier + points de la grille)
+        const changes: AuditEditLog["changes"] = [];
+        const cmp = (field: string, a: any, b: any) => {
+          if ((a ?? "") !== (b ?? "")) changes.push({ field, oldVal: a ?? "", newVal: b ?? "" });
+        };
+        cmp("Site", auditToEdit.site, payload.site);
+        cmp("Secteur", auditToEdit.secteur, payload.secteur);
+        cmp("Chantier(s)", auditToEdit.chantier, payload.chantier);
+        cmp("Date de visite", auditToEdit.date, payload.date);
+        cmp("Poste", auditToEdit.poste, payload.poste);
+        cmp("Portée", auditToEdit.portee, payload.portee);
+        cmp("Objet", auditToEdit.objetVisite, payload.objetVisite);
+        cmp("Type de travaux", auditToEdit.typeTravaux, payload.typeTravaux);
+        cmp("Objectif de l'audit", auditToEdit.objectifAudit, payload.objectifAudit);
+        cmp("Personnes rencontrées", auditToEdit.personnesRencontrees, payload.personnesRencontrees);
+        cmp("Score", auditToEdit.score, payload.score);
+        let gridChanged = 0;
+        cleanSections.forEach((sec) =>
+          sec.items.forEach((it) =>
+            chs.forEach((ch) => {
+              const oldItem = auditToEdit.sections.flatMap((s) => s.items).find((x) => x.label === it.label);
+              const o = oldItem ? getCellStatus(oldItem, ch) : { statut: "NON_EVALUE" as AuditStatut, commentaire: "" };
+              const n = getCellStatus(it, ch);
+              if (o.statut !== n.statut || (o.commentaire || "") !== (n.commentaire || "")) {
+                gridChanged++;
+                if (gridChanged <= 10) {
+                  changes.push({
+                    field: `Point « ${it.label} »${chs.length > 1 ? ` (${ch})` : ""}`,
+                    oldVal: `${STATUT_LABEL[o.statut]}${o.commentaire ? ` — ${o.commentaire}` : ""}`,
+                    newVal: `${STATUT_LABEL[n.statut]}${n.commentaire ? ` — ${n.commentaire}` : ""}`,
+                  });
+                }
+              }
+            }),
+          ),
+        );
+        if (gridChanged > 10) changes.push({ field: "Grille de contrôle", oldVal: "", newVal: `${gridChanged - 10} autre(s) point(s) modifié(s)` });
+        if (JSON.stringify(auditToEdit.pointages || []) !== JSON.stringify(pointagesClean)) {
+          changes.push({ field: "Pointages de sécurité", oldVal: (auditToEdit.pointages || []).length, newVal: pointagesClean.length });
+        }
+
+        db.updateAudit(auditToEdit.id, payload).catch((e) => console.warn("updateAudit", e));
+        if (changes.length > 0) {
+          db.addAuditEditLog({
+            id: crypto.randomUUID(),
+            auditId: auditToEdit.id,
+            modifiedAt: new Date().toISOString(),
+            modifiedBy: currentUser?.name || auditeur,
+            site: payload.site,
+            chantier: payload.chantier,
+            changes,
+          }).catch((e) => console.warn("addAuditEditLog", e));
+        }
+      } else {
+        db.addAudit({
+          id: auditId,
+          ...payload,
+          synced: false,
+          createurUid: currentUser?.id,
+          createurSite: currentUser?.site,
+        }).catch((e) => console.warn("addAudit", e));
+      }
+
+      db.applyAuditPointages(auditId, pointagesClean, date, auditeur);
+
+      // Plans d'action des écarts critiques : responsable et délai saisis par l'auditeur, création idempotente
+      const siteLabel = [site, secteur].filter(Boolean).join(" - ");
+      pendingCapas.forEach((r) => {
+        const inp = capaInputs[r.id];
+        db.ensureAuditCapa(
+          {
+            id: r.id,
+            description: `CAPA Auto (Audit ${siteLabel} - Chantier ${r.ch}) : ${r.label}. Écart constaté : ${r.commentaire}`,
+            responsable: sanitizeInput(inp.responsable).trim(),
+            delai: inp.delai,
+            statut: "A FAIRE",
+            originId: auditId,
+            originType: "AUDIT",
+            site: site as Site,
+            createdAt: new Date().toISOString(),
+          },
+          r.marker,
+        ).catch((e) => console.warn("ensureAuditCapa", e));
+      });
+
+      onSuccess();
+    } catch (e) {
+      console.error("Enregistrement de la visite :", e);
+      setSaving(false);
+      fail("Erreur lors de l'enregistrement. Vérifiez les champs et réessayez.");
+    }
   };
+
+  const inputCls = "w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-medium text-slate-800";
+  const labelCls = "text-[9px] font-black text-gray-400 uppercase ml-1";
+
+  const localWorkers = (db.getTravailleurs() || []).filter(
+    (w) => w.actif !== false && w.site === site && !!secteur && w.secteur === secteur,
+  );
+  const searchMatches = (() => {
+    const q = normText(searchWorkerQuery).trim();
+    if (!q) return [];
+    return (db.getTravailleurs() || []).filter(
+      (w) =>
+        w.actif !== false &&
+        (!lockedSite || w.site === lockedSite) &&
+        (normText(`${w.prenom} ${w.nom}`).includes(q) || normText(w.nom + " " + w.prenom).includes(q) || normText(w.matricule || "").includes(q)),
+    );
+  })();
 
   return (
     <div className="p-6 bg-white rounded-t-[2.5rem] shadow-2xl space-y-8 pb-12 max-w-4xl mx-auto border border-gray-100">
@@ -2161,68 +2193,51 @@ export function AuditForm({
             </h3>
             <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">
               {isEdit
-                ? `Modification du rapport SMI - Chantier ${auditToEdit?.chantier}`
+                ? `Modification du rapport — Chantier ${auditToEdit?.chantier || "—"}`
                 : "Rédaction de rapport de visite de conformité"}
             </p>
           </div>
-        </div>
-
-        {/* Quick Presets Loader */}
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => loadPreset()}
-            className="px-4 py-2 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer hover:bg-slate-800 transition shadow-sm"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-hydro" /> Recharger le Modèle
-            original
-          </button>
         </div>
       </div>
 
       {/* Inputs block */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1">
-          <label className="text-[9px] font-black text-gray-400 uppercase ml-1">
-            Site / Compagnie
-          </label>
+          <label className={labelCls}>Site / Compagnie *</label>
           <select
-            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-black text-slate-800"
+            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-black text-slate-800 disabled:opacity-70"
             value={site}
-            onChange={(e) => setSite(e.target.value as any)}
+            disabled={!!lockedSite}
+            onChange={(e) => {
+              setSite(e.target.value as Site | "");
+              setSecteur("");
+            }}
           >
+            <option value="">— Choisir le site —</option>
             {SITES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
+              <option key={s} value={s}>{s}</option>
             ))}
           </select>
+          {lockedSite && <p className="text-[9px] text-slate-400 font-semibold ml-1">Site imposé par votre profil.</p>}
         </div>
 
         <div className="space-y-1">
-          <label className="text-[9px] font-black text-gray-400 uppercase ml-1">
-            Secteur Mine (Liste des Zones)
-          </label>
+          <label className={labelCls}>Secteur Mine (Liste des Zones) {secteursList.length > 0 ? "*" : ""}</label>
           <select
             className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-black text-slate-800 uppercase"
             value={secteur}
+            disabled={!site}
             onChange={(e) => setSecteur(e.target.value)}
           >
-            {db.getSiteConfig(site).secteurs.map((sec) => (
-              <option key={sec} value={sec}>
-                {sec}
-              </option>
+            <option value="">{!site ? "Choisir d'abord le site" : secteursList.length === 0 ? "Aucun secteur configuré" : "— Choisir le secteur —"}</option>
+            {secteursList.map((sec) => (
+              <option key={sec} value={sec}>{sec}</option>
             ))}
-            {db.getSiteConfig(site).secteurs.length === 0 && (
-              <option value="">Aucun secteur configuré</option>
-            )}
           </select>
         </div>
 
         <div className="space-y-1">
-          <label className="text-[9px] font-black text-gray-400 uppercase ml-1">
-            Chantier d'inspection (Ex: 1328 AC)
-          </label>
+          <label className={labelCls}>Chantier(s) d'inspection * (séparés par une virgule)</label>
           <input
             type="text"
             className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-black text-red-700"
@@ -2232,14 +2247,13 @@ export function AuditForm({
         </div>
 
         <div className="space-y-1">
-          <label className="text-[9px] font-black text-gray-400 uppercase ml-1">
-            Poste de Travail (Équipe)
-          </label>
+          <label className={labelCls}>Poste de Travail (Équipe) *</label>
           <select
             className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-black text-slate-800 uppercase"
             value={poste}
             onChange={(e) => setPoste(e.target.value)}
           >
+            <option value="">— Choisir le poste —</option>
             <option value="Premier Poste">Premier Poste (Poste 1)</option>
             <option value="Deuxième Poste">Deuxième Poste (Poste 2)</option>
             <option value="Troisième Poste">Troisième Poste (Poste 3)</option>
@@ -2247,68 +2261,46 @@ export function AuditForm({
         </div>
 
         <div className="space-y-1">
-          <label className="text-[9px] font-black text-gray-400 uppercase ml-1">
-            Portée de l'audit
-          </label>
+          <label className={labelCls}>Portée de l'audit *</label>
           <select
             className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-black text-slate-800 uppercase"
             value={portee}
-            onChange={(e) => setPortee(e.target.value as any)}
+            onChange={(e) => setPortee(e.target.value as PorteeValue)}
           >
+            <option value="">— Choisir la portée —</option>
             <option value="SECURITE">SANTÉ & SÉCURITÉ AU TRAVAIL (ISO 45001)</option>
             <option value="QUALITE">MANAGEMENT DE LA QUALITÉ (ISO 9001)</option>
             <option value="ENVIRONNEMENT">ENVIRONNEMENT (ISO 14001)</option>
-            <option value="MULTIPLE">AUDIT MULTIDISCIPLINAIRE (SMI / TOUTES NORMES)</option>
+            <option value="MULTIPLE">AUDIT MULTIDISCIPLINAIRE (TOUTES NORMES)</option>
           </select>
         </div>
 
         <div className="space-y-1">
-          <label className="text-[9px] font-black text-gray-400 uppercase ml-1">
-            Date & Heure de Visite
-          </label>
-          <input
-            type="datetime-local"
-            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-medium text-slate-800"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-          />
+          <label className={labelCls}>Date & Heure de Visite *</label>
+          <input type="datetime-local" className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />
         </div>
 
         <div className="space-y-1">
-          <label className="text-[9px] font-black text-gray-400 uppercase ml-1">
-            Object de visite
-          </label>
-          <input
-            type="text"
-            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-medium text-slate-800"
-            value={objet}
-            onChange={(e) => setObjet(e.target.value)}
-          />
+          <label className={labelCls}>Objet de la visite *</label>
+          <input type="text" className={inputCls} value={objet} onChange={(e) => setObjet(e.target.value)} />
+        </div>
+
+        <div className="space-y-1">
+          <label className={labelCls}>Type de Travaux *</label>
+          <input type="text" className={inputCls} value={travaux} onChange={(e) => setTravaux(e.target.value)} />
         </div>
 
         <div className="space-y-1 md:col-span-2">
           <label className="text-[9px] font-black text-gray-400 uppercase ml-1 flex items-center justify-between">
-            <span>Objectif de l'audit (distinct de la portée — Clause 9.2.2)</span>
-            <span className="text-[8px] text-emerald-600 lowercase font-bold">Exigence ISO 14001:2026 / 45001 / 9001</span>
+            <span>Objectif de l'audit (distinct de la portée)</span>
+            <span className="text-[8px] text-slate-400 lowercase font-bold">ISO 19011:2018, §6.2.2 (objectifs, périmètre et critères)</span>
           </label>
           <input
             type="text"
-            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-medium text-slate-800 placeholder:text-gray-400"
-            placeholder="Ex: Vérifier la conformité des contrôles opérationnels à la clause 8.1 — pas juste 'auditer le secteur X'"
+            className={`${inputCls} placeholder:text-gray-400`}
+            placeholder="Ce que cette visite doit permettre de vérifier"
             value={objectifAudit}
             onChange={(e) => setObjectifAudit(e.target.value)}
-          />
-        </div>
-
-        <div className="space-y-1">
-          <label className="text-[9px] font-black text-gray-400 uppercase ml-1">
-            Type de Travaux
-          </label>
-          <input
-            type="text"
-            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-medium text-slate-800"
-            value={travaux}
-            onChange={(e) => setTravaux(e.target.value)}
           />
         </div>
 
@@ -2318,70 +2310,48 @@ export function AuditForm({
               Personnes rencontrées & Pointage de Sécurité (Challenge Homme du Mois)
             </label>
             <p className="text-[10px] text-slate-500 font-semibold mb-3">
-              Le pointage est automatiquement comptabilisé pour désigner "L'homme de Sécurité du Mois". 
-              Sélectionnez d'abord l'effectif, puis attribuez le pointage de comportement.
+              Le pointage est comptabilisé pour désigner "L'homme de Sécurité du Mois". Sélectionnez d'abord l'effectif, puis choisissez l'évaluation.
             </p>
           </div>
 
-          {/* Quick Selection: Local Sector Workers */}
           <div className="space-y-2">
             <p className="text-[9px] font-black text-slate-400 uppercase tracking-wider">
-              Effectif du secteur actuel ({secteur || 'Souterrain'}) ({(() => {
-                const tw = db.getTravailleurs() || [];
-                return tw.filter(w => w.site === site && (secteur ? w.secteur === secteur : true)).length;
-              })()}) :
+              Effectif du secteur {secteur ? `« ${secteur} »` : ""} ({localWorkers.length}) :
             </p>
-            {(() => {
-              const tw = db.getTravailleurs() || [];
-              const locals = tw.filter(w => w.site === site && (secteur ? w.secteur === secteur : true));
-              
-              if (locals.length > 0) {
-                return (
-                  <div className="flex flex-wrap gap-2">
-                    {locals.map((w) => {
-                      const isSelected = pointagesList.some(p => p.travailleurId === w.id);
-                      return (
-                        <button
-                          key={w.id}
-                          type="button"
-                          disabled={isSelected}
-                          onClick={() => {
-                            const newP: AuditPointage = {
-                              travailleurId: w.id,
-                              nomComplet: `${w.prenom} ${w.nom}`,
-                              matricule: w.matricule,
-                              rating: 'Moyen',
-                              point: 0,
-                              explanation: ''
-                            };
-                            setPointagesList([...pointagesList, newP]);
-                          }}
-                          className={`text-[10px] font-bold px-3 py-1.5 rounded-full border transition-all ${
-                            isSelected
-                              ? "bg-slate-100 border-slate-100 text-slate-300 cursor-not-allowed"
-                              : "bg-white hover:bg-slate-50 border-slate-200 text-slate-700 active:scale-95"
-                          }`}
-                        >
-                          + {w.prenom} {w.nom} ({w.matricule})
-                        </button>
-                      );
-                    })}
-                  </div>
-                );
-              }
-              return (
-                <p className="text-[10px] text-amber-600 font-semibold italic">
-                  Aucun effectif pré-enregistré sur le secteur {secteur}. Sélectionnez "Ouvrir la recherche" pour chercher d'autres mines.
-                </p>
-              );
-            })()}
+            {!site || !secteur ? (
+              <p className="text-[10px] text-slate-400 font-semibold italic">Choisissez le site et le secteur pour afficher l'effectif.</p>
+            ) : localWorkers.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {localWorkers.map((w) => {
+                  const isSelected = pointagesList.some((p) => p.travailleurId === w.id);
+                  return (
+                    <button
+                      key={w.id}
+                      type="button"
+                      disabled={isSelected}
+                      onClick={() => addPointage(w)}
+                      className={`text-[10px] font-bold px-3 py-1.5 rounded-full border transition-all ${
+                        isSelected
+                          ? "bg-slate-100 border-slate-100 text-slate-300 cursor-not-allowed"
+                          : "bg-white hover:bg-slate-50 border-slate-200 text-slate-700 active:scale-95"
+                      }`}
+                    >
+                      + {w.prenom} {w.nom} ({w.matricule})
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-[10px] text-amber-600 font-semibold italic">
+                Aucun effectif enregistré sur le secteur {secteur}. Utilisez la recherche ci-dessous.
+              </p>
+            )}
           </div>
 
-          {/* Search other workers */}
           <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black text-slate-700 uppercase tracking-wider">
-                Chercher d'autres collaborateurs (Tous sites/secteurs)
+                Chercher un autre collaborateur {lockedSite ? "(votre site)" : "(tous sites)"}
               </span>
               <button
                 type="button"
@@ -2396,205 +2366,127 @@ export function AuditForm({
               <div className="space-y-3">
                 <input
                   type="text"
-                  placeholder="Saisissez un nom, prénom ou matricule pour chercher..."
+                  placeholder="Nom, prénom ou matricule..."
                   className="w-full bg-white border border-gray-200 rounded-xl px-4 py-2.5 text-xs font-semibold text-slate-800"
                   value={searchWorkerQuery}
                   onChange={(e) => setSearchWorkerQuery(e.target.value)}
                 />
-                
-                {/* Search result suggestions */}
                 {searchWorkerQuery.trim().length > 0 && (
                   <div className="bg-white border border-slate-100 rounded-xl divide-y divide-slate-50 shadow-sm max-h-40 overflow-y-auto">
-                    {(() => {
-                      const query = searchWorkerQuery.toLowerCase().trim();
-                      const tw = db.getTravailleurs() || [];
-                      const matches = tw.filter(w => 
-                        (w.prenom + ' ' + w.nom).toLowerCase().includes(query) ||
-                        w.matricule.toLowerCase().includes(query)
-                      );
-                      
-                      if (matches.length === 0) {
-                        return (
-                          <div className="p-3 text-center">
-                            <p className="text-[10px] text-slate-400 font-medium mb-1">Aucun collaborateur trouvé.</p>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                // Create a custom ad-hoc pointage with random UUID
-                                const adHocId = crypto.randomUUID();
-                                const adHocWorker: Travailleur = {
-                                  id: adHocId,
-                                  nom: searchWorkerQuery.toUpperCase(),
-                                  prenom: "Ouvrier",
-                                  poste: "Équipe",
-                                  site: site,
-                                  secteur: secteur || "Chantier",
-                                  matricule: "HM-EXT-" + Math.floor(100 + Math.random() * 900),
-                                  actif: true,
-                                  points: 0,
-                                  pointsExplanations: []
-                                };
-                                db.addTravailleur(adHocWorker);
-                                if (!pointagesList.some(p => p.travailleurId === adHocId)) {
-                                  setPointagesList([...pointagesList, {
-                                    travailleurId: adHocId,
-                                    nomComplet: `${adHocWorker.prenom} ${adHocWorker.nom}`,
-                                    matricule: adHocWorker.matricule,
-                                    rating: 'Moyen',
-                                    point: 0,
-                                    explanation: ''
-                                  }]);
-                                }
-                                setSearchWorkerQuery("");
-                              }}
-                              className="text-[10px] bg-indigo-50 border border-indigo-150 text-indigo-700 font-bold px-3 py-1.5 rounded-lg hover:bg-indigo-100"
-                            >
-                              Ajouter "{searchWorkerQuery}" comme nouveau collaborateur
-                            </button>
-                          </div>
-                        );
-                      }
-                      
-                      return matches.map(w => {
-                        const isSelected = pointagesList.some(p => p.travailleurId === w.id);
+                    {searchMatches.length === 0 ? (
+                      <p className="p-3 text-center text-[10px] text-slate-400 font-medium">
+                        Aucun collaborateur trouvé. Un collaborateur absent de la liste doit d'abord être créé dans Gestion Effectifs.
+                      </p>
+                    ) : (
+                      searchMatches.map((w) => {
+                        const isSelected = pointagesList.some((p) => p.travailleurId === w.id);
                         return (
                           <button
                             key={w.id}
                             type="button"
                             disabled={isSelected}
                             onClick={() => {
-                              if (!isSelected) {
-                                setPointagesList([...pointagesList, {
-                                  travailleurId: w.id,
-                                  nomComplet: `${w.prenom} ${w.nom}`,
-                                  matricule: w.matricule,
-                                  rating: 'Moyen',
-                                  point: 0,
-                                  explanation: ''
-                                }]);
-                              }
+                              addPointage(w);
                               setSearchWorkerQuery("");
                             }}
                             className="w-full text-left p-3 hover:bg-slate-50 flex justify-between items-center transition-all disabled:opacity-40"
                           >
                             <div>
                               <p className="text-xs font-bold text-slate-800">{w.prenom} {w.nom}</p>
-                              <p className="text-[9px] text-slate-400 font-semibold uppercase">{w.poste} • Site: {w.site} ({w.secteur || 'Autre'})</p>
+                              <p className="text-[9px] text-slate-400 font-semibold uppercase">{w.poste} • Site: {w.site} ({w.secteur || "—"})</p>
                             </div>
                             <span className="text-[10px] font-mono font-bold text-slate-400 bg-slate-50 px-2 py-0.5 rounded border border-slate-100">
                               {w.matricule}
                             </span>
                           </button>
                         );
-                      });
-                    })()}
+                      })
+                    )}
                   </div>
                 )}
               </div>
             )}
           </div>
 
-          {/* List of currently pointed of Esprit de Sécurité */}
           {pointagesList.length > 0 && (
             <div className="space-y-3">
               <p className="text-[9px] font-black text-slate-400 uppercase tracking-wider pl-1">
                 Collaborateurs audités & Pointage de Comportement ({pointagesList.length}) :
               </p>
-              <div className="space-y-3">
-                {pointagesList.map((p, idx) => {
-                  const tw = db.getTravailleurs() || [];
-                  const resolvedW = tw.find(w => w.id === p.travailleurId);
-                  return (
-                    <div key={idx} className="bg-white p-4 rounded-2xl border border-gray-150/80 shadow-sm flex flex-col gap-3">
-                      <div className="flex justify-between items-center bg-slate-50/50 p-2 rounded-xl border border-slate-100">
-                        <div>
-                          <span className="bg-[#e82127]/10 text-[#e82127] text-[9px] font-bold px-2 py-0.5 rounded-full uppercase mr-2 font-mono">
-                            {p.matricule || 'N/A'}
-                          </span>
-                          <span className="text-xs font-black text-slate-800 uppercase">
-                            {p.nomComplet}
-                          </span>
-                          <span className="text-[10px] text-slate-400 italic font-medium ml-2">
-                            ({resolvedW?.secteur || secteur || 'Chantier'})
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPointagesList(pointagesList.filter((_, i) => i !== idx));
-                          }}
-                          className="text-red-500 hover:text-red-700 text-xs font-bold px-2 py-1"
-                        >
-                          Retirer
-                        </button>
+              {pointagesList.map((p, idx) => {
+                const resolvedW = (db.getTravailleurs() || []).find((w) => w.id === p.travailleurId);
+                return (
+                  <div key={p.travailleurId} className="bg-white p-4 rounded-2xl border border-gray-150/80 shadow-sm flex flex-col gap-3">
+                    <div className="flex justify-between items-center bg-slate-50/50 p-2 rounded-xl border border-slate-100">
+                      <div>
+                        <span className="bg-[#e82127]/10 text-[#e82127] text-[9px] font-bold px-2 py-0.5 rounded-full uppercase mr-2 font-mono">
+                          {p.matricule || "—"}
+                        </span>
+                        <span className="text-xs font-black text-slate-800 uppercase">{p.nomComplet}</span>
+                        <span className="text-[10px] text-slate-400 italic font-medium ml-2">({resolvedW?.secteur || "—"})</span>
                       </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                        <div className="space-y-1">
-                          <label className="text-[9px] font-black text-slate-400 uppercase">
-                            Esprit de Sécurité (Pointage) :
-                          </label>
-                          <select
-                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:ring-1 focus:ring-hydro"
-                            value={p.rating}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              let pts = 0;
-                              if (val === 'Excellent') pts = 1;
-                              if (val === 'Moyen') pts = 0;
-                              if (val === 'Avertissement verbal') pts = -1;
-                              if (val === 'Avertissement écrit') pts = -2;
-                              
-                              const newList = [...pointagesList];
-                              newList[idx] = { ...newList[idx], rating: val, point: pts };
-                              setPointagesList(newList);
-                            }}
-                          >
-                            <option value="Excellent">Excellent (+1 point)</option>
-                            <option value="Moyen">Moyen (+0 points)</option>
-                            <option value="Avertissement verbal">Avertissement verbal (-1 point)</option>
-                            <option value="Avertissement écrit">Avertissement écrit (-2 points)</option>
-                          </select>
-                        </div>
-
-                        <div className="space-y-1">
-                          <label className="text-[9px] font-black text-slate-400 uppercase">
-                            Explication (Motif) :
-                          </label>
-                          <input
-                            type="text"
-                            placeholder="Saisissez les explications / circonstances observées..."
-                            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 placeholder:text-slate-400 focus:ring-1 focus:ring-hydro"
-                            value={p.explanation}
-                            onChange={(e) => {
-                              const newList = [...pointagesList];
-                              newList[idx] = { ...newList[idx], explanation: e.target.value };
-                              setPointagesList(newList);
-                            }}
-                          />
-                        </div>
+                      <button
+                        type="button"
+                        onClick={() => setPointagesList(pointagesList.filter((_, i) => i !== idx))}
+                        className="text-red-500 hover:text-red-700 text-xs font-bold px-2 py-1"
+                      >
+                        Retirer
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                      <div className="space-y-1">
+                        <label className="text-[9px] font-black text-slate-400 uppercase">Esprit de Sécurité (Pointage) * :</label>
+                        <select
+                          className={`w-full bg-slate-50 border rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:ring-1 focus:ring-hydro ${attempted && !p.rating ? "border-amber-400" : "border-slate-200"}`}
+                          value={p.rating}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            const newList = [...pointagesList];
+                            newList[idx] = { ...newList[idx], rating: val, point: AUDIT_POINTAGE_POINTS[val] ?? 0 };
+                            setPointagesList(newList);
+                          }}
+                        >
+                          <option value="">— Choisir —</option>
+                          <option value="Excellent">Excellent (+1 point)</option>
+                          <option value="Moyen">Moyen (+0 points)</option>
+                          <option value="Avertissement verbal">Avertissement verbal (-1 point)</option>
+                          <option value="Avertissement écrit">Avertissement écrit (-2 points)</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[9px] font-black text-slate-400 uppercase">
+                          Explication (Motif){p.point < 0 ? " * obligatoire" : ""} :
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Explications / circonstances observées"
+                          className={`w-full bg-slate-50 border rounded-xl px-3 py-2 text-xs font-bold text-slate-800 placeholder:text-slate-400 focus:ring-1 focus:ring-hydro ${p.point < 0 && !p.explanation.trim() ? "border-rose-300" : "border-slate-200"}`}
+                          value={p.explanation}
+                          onChange={(e) => {
+                            const newList = [...pointagesList];
+                            newList[idx] = { ...newList[idx], explanation: e.target.value };
+                            setPointagesList(newList);
+                          }}
+                        />
                       </div>
                     </div>
-                  );
-                })}
-              </div>
+                  </div>
+                );
+              })}
             </div>
           )}
 
-          {/* Legacy Summary View & backup direct inputs */}
-          <div className="space-y-1 bg-amber-50/20 p-4 rounded-2xl border border-amber-100/40">
-            <label className="text-[9px] font-black text-amber-800 uppercase ml-1 flex items-center gap-1.5 font-bold">
-              <span>⚠️</span> Copie brute de l'entête : personnes rencontrées
-            </label>
-            <input
-              type="text"
-              readOnly={pointagesList.length > 0}
-              placeholder="Sélectionnez les salariés dans la liste ci-dessus"
-              className="w-full bg-white/70 border border-gray-150 rounded-xl px-4 py-3 text-xs font-semibold text-slate-600 focus:outline-none"
-              value={personnes}
-              onChange={(e) => setPersonnes(e.target.value)}
-            />
-          </div>
+          {pointagesList.length === 0 && (
+            <div className="space-y-1 bg-slate-50/60 p-4 rounded-2xl border border-slate-100">
+              <label className="text-[9px] font-black text-slate-500 uppercase ml-1">Personnes rencontrées (texte libre, si non pointées)</label>
+              <input
+                type="text"
+                className="w-full bg-white border border-gray-150 rounded-xl px-4 py-3 text-xs font-semibold text-slate-700 focus:outline-none"
+                value={personnes}
+                onChange={(e) => setPersonnes(e.target.value)}
+              />
+            </div>
+          )}
         </div>
       </div>
 
@@ -2604,235 +2496,163 @@ export function AuditForm({
           Grille d'Évaluation Opérationnelle
         </h4>
 
-        <div className="space-y-8">
-          {sections.map((section, sIdx) => {
-            const activeChs = chsSeparated();
-            return (
-              <div
-                key={sIdx}
-                className="space-y-4 bg-slate-50 p-5 rounded-3xl border border-slate-100"
-              >
-                <div className="flex justify-between items-center px-1 ml-1">
-                  <p className="text-[10px] font-black text-hydro uppercase tracking-widest">
-                    {section.title}
-                  </p>
-                </div>
+        {sections.length === 0 ? (
+          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider text-center py-6 bg-slate-50 rounded-2xl">
+            {!site || !portee
+              ? "Choisissez le site et la portée pour charger la grille de contrôle."
+              : "Aucune grille de contrôle configurée pour ce site et cette portée (Paramètres)."}
+          </p>
+        ) : chs.length === 0 ? (
+          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider text-center py-6 bg-slate-50 rounded-2xl">
+            Saisissez le ou les chantiers d'inspection pour évaluer la grille.
+          </p>
+        ) : (
+          <div className="space-y-8">
+            {sections.map((section, sIdx) => (
+              <div key={sIdx} className="space-y-4 bg-slate-50 p-5 rounded-3xl border border-slate-100">
+                <p className="text-[10px] font-black text-hydro uppercase tracking-widest px-1 ml-1">{section.title}</p>
 
-                {activeChs.length <= 1 ? (
-                  // Traditional list when only 1 chantier is configured
+                {chs.length === 1 ? (
                   <div className="space-y-3">
-                    {section.items.map((item, iIdx) => (
-                      <div
-                        key={iIdx}
-                        className="bg-white p-5 rounded-3xl border border-gray-150/80 flex flex-col sm:flex-row sm:items-center gap-4 shadow-sm pb-5"
-                      >
-                        <div className="flex-1">
-                          <span className="text-xs font-black text-slate-800 uppercase tracking-tight block mb-2">
-                            {item.label}
-                          </span>
-                          <input
-                            type="text"
-                            placeholder="Note/Commentaire de visite (OK, Écart, etc.)"
-                            value={item.commentaire || ""}
-                            onChange={(e) =>
-                              updateItemComment(sIdx, iIdx, e.target.value)
-                            }
-                            className="w-full bg-slate-50 border border-gray-150 rounded-xl px-4 py-3 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-hydro text-slate-800"
+                    {section.items.map((item, iIdx) => {
+                      const cell = getCellStatus(item, chs[0]);
+                      return (
+                        <div key={iIdx} className="bg-white p-5 rounded-3xl border border-gray-150/80 space-y-3 shadow-sm">
+                          <span className="text-xs font-black text-slate-800 uppercase tracking-tight block">{item.label}</span>
+                          <CellEditor
+                            statut={cell.statut}
+                            commentaire={cell.commentaire}
+                            hintConforme={item.conformeDefault}
+                            hintEcart={item.ecartDefault}
+                            missing={attempted}
+                            onStatut={(s) => setCell(sIdx, iIdx, chs[0], { statut: s })}
+                            onComment={(t) => setCell(sIdx, iIdx, chs[0], { commentaire: t })}
                           />
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => toggleItem(sIdx, iIdx)}
-                          className={`px-4 py-3 rounded-xl text-[9px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                            item.conforme
-                              ? "bg-emerald-50 text-emerald-700 border border-emerald-100 hover:bg-emerald-100/55"
-                              : "bg-rose-50 text-rose-700 border border-rose-100 hover:bg-rose-100/55"
-                          }`}
-                        >
-                          {item.conforme ? (
-                            <CheckCircle className="w-4 h-4" />
-                          ) : (
-                            <AlertTriangle className="w-4 h-4" />
-                          )}
-                          {item.conforme ? "Conforme" : "Écart"}
-                        </button>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ) : (
-                  // Responsive HTML Table for Multi-Chantier Column-wise adding layout
                   <div className="overflow-x-auto border border-gray-150 rounded-3xl bg-white shadow-sm">
                     <table className="w-full text-left border-collapse">
                       <thead>
                         <tr className="bg-slate-100/80 border-b border-gray-200">
-                          <th className="p-4 text-[10px] font-black text-slate-700 uppercase tracking-wider min-w-[260px]">
-                            Point de Contrôle
-                          </th>
-                          {activeChs.map((ch, idx) => (
-                            <th
-                              key={idx}
-                              className="p-4 text-[10px] font-black text-rose-700 uppercase tracking-wider text-center min-w-[160px] border-l border-gray-150 bg-rose-50/20"
-                            >
+                          <th className="p-4 text-[10px] font-black text-slate-700 uppercase tracking-wider min-w-[260px]">Point de Contrôle</th>
+                          {chs.map((ch) => (
+                            <th key={ch} className="p-4 text-[10px] font-black text-rose-700 uppercase tracking-wider text-center min-w-[200px] border-l border-gray-150 bg-rose-50/20">
                               Chantier : {ch}
                             </th>
                           ))}
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-150">
-                        {section.items.map((item, iIdx) => {
-                          return (
-                            <tr
-                              key={iIdx}
-                              className="hover:bg-slate-50/50 transition"
-                            >
-                              <td className="p-4 align-middle">
-                                <div className="text-xs font-black text-slate-800 uppercase tracking-tight">
-                                  {item.label}
-                                </div>
-                              </td>
-                              {activeChs.map((ch, idx) => {
-                                const chStatus = item.chantiersStatuses?.[
-                                  ch
-                                ] || {
-                                  conforme: true,
-                                  commentaire: item.conformeDefault || "",
-                                };
-                                const isConforme = chStatus.conforme;
-                                return (
-                                  <td
-                                    key={idx}
-                                    className="p-4 text-center space-y-2 align-middle border-l border-gray-150 bg-slate-50/20"
-                                  >
-                                    <div className="flex justify-center">
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          const nextArr = [...sections];
-                                          const it = nextArr[sIdx].items[iIdx];
-                                          if (!it.chantiersStatuses)
-                                            it.chantiersStatuses = {};
-                                          if (!it.chantiersStatuses[ch]) {
-                                            it.chantiersStatuses[ch] = {
-                                              conforme: !isConforme,
-                                              commentaire: isConforme
-                                                ? it.ecartDefault || "Écart"
-                                                : it.conformeDefault ||
-                                                  "Sain et fonctionnel",
-                                            };
-                                          } else {
-                                            const curMode =
-                                              it.chantiersStatuses[ch].conforme;
-                                            it.chantiersStatuses[ch].conforme =
-                                              !curMode;
-                                            it.chantiersStatuses[
-                                              ch
-                                            ].commentaire = !curMode
-                                              ? it.conformeDefault ||
-                                                "Sain et fonctionnel"
-                                              : it.ecartDefault || "Écart";
-                                          }
-
-                                          // Combined state fallback calculations
-                                          const chList = chsSeparated();
-                                          it.conforme = chList.every(
-                                            (c) =>
-                                              it.chantiersStatuses?.[c]
-                                                ?.conforme ?? it.conforme,
-                                          );
-                                          it.commentaire = chList
-                                            .map((c) => {
-                                              const cCom =
-                                                it.chantiersStatuses?.[c]
-                                                  ?.commentaire;
-                                              return cCom
-                                                ? `[${c}]: ${cCom}`
-                                                : "";
-                                            })
-                                            .filter(Boolean)
-                                            .join(" | ");
-
-                                          setSections(nextArr);
-                                        }}
-                                        className={`px-3 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-wider flex items-center justify-center gap-1 cursor-pointer transition ${
-                                          isConforme
-                                            ? "bg-emerald-50 text-emerald-700 border border-emerald-100 hover:bg-emerald-100/50"
-                                            : "bg-rose-50 text-rose-700 border border-rose-100 hover:bg-rose-100/50"
-                                        }`}
-                                      >
-                                        {isConforme ? (
-                                          <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
-                                        ) : (
-                                          <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
-                                        )}
-                                        {isConforme ? "Conforme" : "Écart"}
-                                      </button>
-                                    </div>
-                                    <div>
-                                      <input
-                                        type="text"
-                                        placeholder="Observations..."
-                                        value={chStatus.commentaire || ""}
-                                        onChange={(e) => {
-                                          const nextArr = [...sections];
-                                          const it = nextArr[sIdx].items[iIdx];
-                                          if (!it.chantiersStatuses)
-                                            it.chantiersStatuses = {};
-                                          if (!it.chantiersStatuses[ch]) {
-                                            it.chantiersStatuses[ch] = {
-                                              conforme: isConforme,
-                                              commentaire: e.target.value,
-                                            };
-                                          } else {
-                                            it.chantiersStatuses[
-                                              ch
-                                            ].commentaire = e.target.value;
-                                          }
-
-                                          // Combine comments
-                                          const chList = chsSeparated();
-                                          it.commentaire = chList
-                                            .map((c) => {
-                                              const cCom =
-                                                it.chantiersStatuses?.[c]
-                                                  ?.commentaire;
-                                              return cCom
-                                                ? `[${c}]: ${cCom}`
-                                                : "";
-                                            })
-                                            .filter(Boolean)
-                                            .join(" | ");
-
-                                          setSections(nextArr);
-                                        }}
-                                        className="w-full max-w-[150px] mx-auto text-center bg-white border border-gray-200 px-2 py-1.5 rounded-xl text-[9.5px] font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-hydro"
-                                      />
-                                    </div>
-                                  </td>
-                                );
-                              })}
-                            </tr>
-                          );
-                        })}
+                        {section.items.map((item, iIdx) => (
+                          <tr key={iIdx} className="hover:bg-slate-50/50 transition">
+                            <td className="p-4 align-middle">
+                              <div className="text-xs font-black text-slate-800 uppercase tracking-tight">{item.label}</div>
+                            </td>
+                            {chs.map((ch) => {
+                              const cell = getCellStatus(item, ch);
+                              return (
+                                <td key={ch} className="p-3 align-middle border-l border-gray-150 bg-slate-50/20">
+                                  <CellEditor
+                                    statut={cell.statut}
+                                    commentaire={cell.commentaire}
+                                    hintConforme={item.conformeDefault}
+                                    hintEcart={item.ecartDefault}
+                                    missing={attempted}
+                                    onStatut={(s) => setCell(sIdx, iIdx, ch, { statut: s })}
+                                    onComment={(t) => setCell(sIdx, iIdx, ch, { commentaire: t })}
+                                  />
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
                       </tbody>
                     </table>
                   </div>
                 )}
               </div>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
+
+      {/* Plans d'action des écarts critiques */}
+      {pendingCapas.length > 0 && (
+        <div className="space-y-4 pt-4 border-t border-gray-100">
+          <div>
+            <h4 className="text-xs font-black text-rose-700 uppercase tracking-widest pl-1 border-l-4 border-rose-500 ml-1">
+              Plans d'action — écarts critiques ({pendingCapas.length})
+            </h4>
+            <p className="text-[10px] text-slate-500 font-semibold mt-2">
+              Un plan d'action est créé pour chaque écart critique. Désignez le responsable et le délai.
+            </p>
+          </div>
+          <div className="space-y-3">
+            {pendingCapas.map((r) => {
+              const inp = capaInputs[r.id] || { responsable: "", delai: "" };
+              return (
+                <div key={r.id} className="bg-rose-50/40 border border-rose-100 rounded-2xl p-4 grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+                  <div>
+                    <p className="text-[10px] font-black text-slate-800 uppercase">{r.label}</p>
+                    <p className="text-[9px] font-bold text-rose-600 uppercase">Chantier {r.ch}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[9px] font-black text-slate-400 uppercase">Responsable *</label>
+                    <input
+                      type="text"
+                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
+                      value={inp.responsable}
+                      onChange={(e) => setCapaInputs({ ...capaInputs, [r.id]: { ...inp, responsable: e.target.value } })}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[9px] font-black text-slate-400 uppercase">Délai *</label>
+                    <input
+                      type="date"
+                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
+                      value={inp.delai}
+                      onChange={(e) => setCapaInputs({ ...capaInputs, [r.id]: { ...inp, delai: e.target.value } })}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {pendingCapas.length > 1 && (
+            <button
+              type="button"
+              onClick={() => {
+                const first = capaInputs[pendingCapas[0].id] || { responsable: "", delai: "" };
+                const next = { ...capaInputs };
+                pendingCapas.forEach((r) => { next[r.id] = { ...first }; });
+                setCapaInputs(next);
+              }}
+              className="text-[10px] text-hydro font-black uppercase hover:underline cursor-pointer"
+            >
+              Appliquer la première ligne à tous les écarts critiques
+            </button>
+          )}
+        </div>
+      )}
+
+      {error && (
+        <div ref={errorRef} className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-[11px] font-bold text-rose-800 flex items-start gap-2">
+          <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+          <span>{error}</span>
+        </div>
+      )}
 
       <button
         type="button"
         onClick={handleSave}
-        className="w-full py-5 bg-hydro text-white font-black rounded-3xl shadow-xl uppercase tracking-[0.2em] hover:bg-hydro-dark active:scale-95 cursor-pointer transition-all text-xs"
+        disabled={saving}
+        className="w-full py-5 bg-hydro text-white font-black rounded-3xl shadow-xl uppercase tracking-[0.2em] hover:bg-hydro-dark active:scale-95 cursor-pointer transition-all text-xs disabled:opacity-60 disabled:cursor-not-allowed"
       >
-        {isEdit
-          ? "Enregistrer les modifications"
-          : "Valider et Enregistrer le Rapport de Visite"}
+        {isEdit ? "Enregistrer les modifications" : "Valider et Enregistrer le Rapport de Visite"}
       </button>
     </div>
   );
 }
-

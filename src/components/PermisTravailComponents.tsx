@@ -1,30 +1,10 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { 
-  FileCheck, 
-  Plus, 
-  AlertTriangle, 
-  CheckCircle2, 
-  Clock, 
-  XCircle, 
-  Filter, 
-  Search, 
-  Calendar, 
-  MapPin, 
-  User, 
-  ShieldAlert, 
-  CheckSquare, 
-  Square, 
-  X, 
-  Sparkles, 
-  Flame, 
-  Zap, 
-  ArrowUpCircle, 
-  Compass, 
-  Bomb,
-  Layers,
-  ChevronDown
+import {
+  FileCheck, Plus, AlertTriangle, CheckCircle2, Filter, Search, ShieldAlert, CheckSquare,
+  X, Flame, Zap, ArrowUpCircle, Compass, Bomb, Layers
 } from 'lucide-react';
 import { PermisTravail, Site } from '../types';
+import { DemandeSuppressionModal } from './DemandeSuppressionModal';
 import { db } from '../lib/db';
 import { 
   ReponseCondition, 
@@ -35,6 +15,13 @@ import {
 import bannerExcellence from '../assets/images/Banner excellence.jpg';
 
 const SITES: Site[] = ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'];
+
+// Date locale AAAA-MM-JJ (jamais UTC)
+const localDateStr = (d: Date = new Date()): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+const isAdminUser = (u: any): boolean =>
+  !!(u && (u.role === 'ADMIN_HSE' || u.actualRole === 'SUPER_ADMIN' || u.actualRole === 'ADMIN' || u.role === 'SUPER_ADMIN'));
 
 function getDefaultConditions(): Record<string, ReponseCondition | undefined> {
   const res: Record<string, ReponseCondition | undefined> = {};
@@ -75,7 +62,10 @@ interface PermisTravailModuleProps {
 }
 
 export function PermisTravailModule({ teslaMode = false }: PermisTravailModuleProps) {
-  const [filterSite, setFilterSite] = useState<Site | 'TOUS'>('TOUS');
+  const currentUser: any = db.getCurrentUser();
+  const isAdmin = isAdminUser(currentUser);
+  const lockedSite: Site | '' = !isAdmin && currentUser?.site && currentUser.site !== 'TOUS' ? (currentUser.site as Site) : '';
+  const [filterSite, setFilterSite] = useState<Site | 'TOUS'>(lockedSite || 'TOUS');
   const [filterType, setFilterType] = useState<string>('TOUS');
   const [filterStatut, setFilterStatut] = useState<string>('TOUS');
   const [searchQuery, setSearchQuery] = useState('');
@@ -83,6 +73,12 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPermis, setEditingPermis] = useState<PermisTravail | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [actionModal, setActionModal] = useState<{ type: 'CLOTURE' | 'ANNULATION'; permis: PermisTravail } | null>(null);
+  const [motifAction, setMotifAction] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<PermisTravail | null>(null);
 
   // Form State
   const [formData, setFormData] = useState<{
@@ -98,6 +94,7 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
     planSauvetageLie: string;
     statut: 'EMIS' | 'EN_COURS' | 'CLOTURE' | 'ANNULE' | 'EXPIRE';
     responsable: string;
+    motifAnnulation: string;
   }>({
     site: 'SMI',
     typePermis: 'ESPACE_CONFINE',
@@ -105,27 +102,32 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
     descriptionTravaux: '',
     demandeur: '',
     autorisePar: '',
-    dateEmission: new Date().toISOString().slice(0, 10),
-    dateExpiration: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+    dateEmission: localDateStr(),
+    dateExpiration: '',
     conditionsVerifiees: getDefaultConditions(),
     planSauvetageLie: '',
     statut: 'EMIS',
     responsable: '',
+    motifAnnulation: '',
   });
 
   const loadData = useCallback(() => {
-    const list = db.getPermisTravail(filterSite === 'TOUS' ? undefined : filterSite);
-    setPermisList(list);
-  }, [filterSite]);
+    const list = db.getPermisTravail(lockedSite || (filterSite === 'TOUS' ? undefined : filterSite));
+    setPermisList([...list].sort((a, b) =>
+      (b.dateEmission || '').localeCompare(a.dateEmission || '') || (b.createdAt || '').localeCompare(a.createdAt || '')
+    ));
+  }, [filterSite, lockedSite]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
   // Check for expired permits that are still active (critical safety hazard)
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = localDateStr();
+  const isEcheanceDepassee = (p: PermisTravail) =>
+    (p.statut === 'EMIS' || p.statut === 'EN_COURS') && (p.dateExpiration || '').slice(0, 10) < todayStr;
   const permisExpiresActifs = useMemo(() => {
-    return permisList.filter(p => p.statut === 'EMIS' && p.dateExpiration < todayStr);
+    return permisList.filter(p => isEcheanceDepassee(p));
   }, [permisList, todayStr]);
 
   const filteredPermis = useMemo(() => {
@@ -149,18 +151,19 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
     setEditingPermis(null);
     setFormError(null);
     setFormData({
-      site: filterSite === 'TOUS' ? 'SMI' : filterSite,
+      site: lockedSite || (filterSite === 'TOUS' ? 'SMI' : filterSite),
       typePermis: 'ESPACE_CONFINE',
       chantier: '',
       descriptionTravaux: '',
       demandeur: '',
       autorisePar: '',
-      dateEmission: new Date().toISOString().slice(0, 10),
-      dateExpiration: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+      dateEmission: localDateStr(),
+      dateExpiration: '',
       conditionsVerifiees: getDefaultConditions(),
       planSauvetageLie: '',
       statut: 'EMIS',
       responsable: '',
+      motifAnnulation: '',
     });
   };
 
@@ -185,17 +188,46 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
       planSauvetageLie: p.planSauvetageLie || '',
       statut: p.statut,
       responsable: p.responsable || '',
+      motifAnnulation: p.motifAnnulation || '',
     });
     setIsModalOpen(true);
   };
 
-  const handleCloturer = async (id: string) => {
-    await db.updatePermisTravail(id, { statut: 'CLOTURE' });
+  const readOnlyEdit = !!editingPermis && (editingPermis.statut === 'CLOTURE' || editingPermis.statut === 'ANNULE');
+
+  const openAction = (type: 'CLOTURE' | 'ANNULATION', permis: PermisTravail) => {
+    setActionModal({ type, permis });
+    setMotifAction('');
+    setActionError(null);
+  };
+
+  const confirmAction = async () => {
+    if (!actionModal || saving) return;
+    if (actionModal.type === 'ANNULATION' && motifAction.trim().length === 0) {
+      setActionError("Le motif d'annulation est obligatoire");
+      return;
+    }
+    setSaving(true);
+    const { type, permis } = actionModal;
+    if (type === 'CLOTURE') {
+      await db.updatePermisTravail(permis.id, {
+        statut: 'CLOTURE',
+        cloturePar: db.getCurrentUser()?.name || '',
+        clotureLe: localDateStr(),
+      });
+      setNotice(`Permis « ${permis.chantier} » clôturé.`);
+    } else {
+      await db.updatePermisTravail(permis.id, { statut: 'ANNULE', motifAnnulation: motifAction.trim() });
+      setNotice(`Permis « ${permis.chantier} » annulé.`);
+    }
+    setSaving(false);
+    setActionModal(null);
     loadData();
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving || readOnlyEdit) return;
     setFormError(null);
 
     // Validation 1 : Répondre obligatoirement à chaque condition
@@ -212,37 +244,51 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
       return;
     }
 
-    if (editingPermis) {
-      await db.updatePermisTravail(editingPermis.id, {
-        site: formData.site,
-        typePermis: formData.typePermis,
-        chantier: formData.chantier,
-        descriptionTravaux: formData.descriptionTravaux,
-        demandeur: formData.demandeur,
-        autorisePar: formData.autorisePar,
-        dateEmission: formData.dateEmission,
-        dateExpiration: formData.dateExpiration,
-        conditionsVerifiees: formData.conditionsVerifiees as Record<string, ReponseCondition>,
-        planSauvetageLie: formData.typePermis === 'ESPACE_CONFINE' ? formData.planSauvetageLie : undefined,
-        statut: formData.statut,
-        responsable: formData.responsable,
-      });
-    } else {
-      await db.createPermisTravail({
-        site: formData.site,
-        typePermis: formData.typePermis,
-        chantier: formData.chantier,
-        descriptionTravaux: formData.descriptionTravaux,
-        demandeur: formData.demandeur,
-        autorisePar: formData.autorisePar,
-        dateEmission: formData.dateEmission,
-        dateExpiration: formData.dateExpiration,
-        conditionsVerifiees: formData.conditionsVerifiees as Record<string, ReponseCondition>,
-        planSauvetageLie: formData.typePermis === 'ESPACE_CONFINE' ? formData.planSauvetageLie : undefined,
-        statut: formData.statut,
-        responsable: formData.responsable,
-      });
+    // Validation 3 : dates cohérentes
+    if (!formData.dateEmission || !formData.dateExpiration) {
+      setFormError("Renseignez la date d'émission et la date d'expiration");
+      return;
     }
+    if (formData.dateExpiration < formData.dateEmission) {
+      setFormError("La date d'expiration ne peut pas être antérieure à la date d'émission");
+      return;
+    }
+
+    // Validation 4 : un permis non conforme ne peut pas être émis ni en cours
+    const conformeForm = isPermisConforme({ ...(formData as any), id: editingPermis?.id || '', createdAt: '' } as PermisTravail);
+    if ((formData.statut === 'EMIS' || formData.statut === 'EN_COURS') && !conformeForm) {
+      setFormError("Un permis ne peut pas être émis ni en cours tant que la condition requise n'est pas « Oui », qu'une condition est « Non » ou que le signataire manque. Corrigez les conditions, ou enregistrez le permis comme « Annulé » avec un motif.");
+      return;
+    }
+
+    // Validation 5 : motif obligatoire pour une annulation
+    if (formData.statut === 'ANNULE' && formData.motifAnnulation.trim().length === 0) {
+      setFormError("Le motif d'annulation est obligatoire");
+      return;
+    }
+
+    setSaving(true);
+    const payload = {
+      site: lockedSite || formData.site,
+      typePermis: formData.typePermis,
+      chantier: formData.chantier.trim(),
+      descriptionTravaux: formData.descriptionTravaux.trim(),
+      demandeur: formData.demandeur.trim(),
+      autorisePar: formData.autorisePar.trim(),
+      dateEmission: formData.dateEmission,
+      dateExpiration: formData.dateExpiration,
+      conditionsVerifiees: formData.conditionsVerifiees as Record<string, ReponseCondition>,
+      planSauvetageLie: formData.typePermis === 'ESPACE_CONFINE' ? formData.planSauvetageLie.trim() : undefined,
+      statut: formData.statut,
+      responsable: formData.responsable.trim(),
+      motifAnnulation: formData.statut === 'ANNULE' ? formData.motifAnnulation.trim() : undefined,
+    };
+    if (editingPermis) {
+      await db.updatePermisTravail(editingPermis.id, payload);
+    } else {
+      await db.createPermisTravail(payload);
+    }
+    setSaving(false);
     setIsModalOpen(false);
     loadData();
   };
@@ -304,7 +350,7 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
 
   // Statut badge
   const getStatutBadge = (statut: string, isExpired: boolean) => {
-    if (isExpired && statut === 'EMIS') {
+    if (isExpired && (statut === 'EMIS' || statut === 'EN_COURS')) {
       return 'bg-rose-600 text-white border-rose-700 animate-pulse';
     }
     switch (statut) {
@@ -341,7 +387,7 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
                 Standard Haute Sécurité d'Excellence
               </span>
               <span className="text-[9px] font-black bg-white/90 text-slate-900 px-3.5 py-1.5 rounded-full uppercase tracking-widest border border-[#D4AF37]/40 backdrop-blur-md shadow-sm">
-                ISO 45001:8.1 • Travaux à Haut Risque
+                ISO 45001 §8.1.1 • Travaux à Haut Risque
               </span>
             </div>
             <div>
@@ -352,7 +398,7 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
                 <span>Permis de Travail (PTW)</span>
               </h1>
               <p className="text-amber-100/90 font-bold max-w-3xl text-xs sm:text-sm mt-3 leading-relaxed [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
-                Maîtrise opérationnelle des travaux à haut risque minier (Clause 8.1.1 & 8.1.2) : travaux par points chauds, espaces confinés, levages lourds et fouilles.
+                Planification et maîtrise opérationnelles des travaux à haut risque (ISO 45001 §8.1.1) : espaces confinés, travaux à chaud, consignation électrique, travail en hauteur, excavation, tir et minage.
               </p>
             </div>
           </div>
@@ -376,10 +422,10 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
             </div>
             <div className="flex-1">
               <h4 className="text-xs font-black uppercase tracking-wider text-rose-300">
-                Alerte Majeure : {permisExpiresActifs.length} Permis Expiré(s) Non Clôturé(s) !
+                Alerte : {permisExpiresActifs.length} permis à échéance dépassée, non clôturé(s)
               </h4>
               <p className="text-xs font-semibold mt-0.5 text-rose-100">
-                Des travaux à haut risque sont potentiellement en cours au-delà de la date d'autorisation validée. Clôturez ou réémettez immédiatement les permis concernés pour éviter une non-conformité critique en audit ISO 45001.
+                Des travaux à haut risque peuvent encore être en cours au-delà de la date d'expiration du permis. Clôturez ou réémettez les permis concernés.
               </p>
             </div>
           </div>
@@ -388,29 +434,36 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
         {/* Quick Stats Grid */}
         <div className="relative z-10 grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 pt-6 border-t border-white/20">
           <div className="p-4 rounded-2xl bg-white/90 backdrop-blur-md border border-[#D4AF37]/40 shadow-sm">
-            <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Total Émis</span>
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Total</span>
             <p className="text-2xl font-black font-tech text-[#D4AF37] mt-1">{permisList.length}</p>
           </div>
           <div className="p-4 rounded-2xl bg-white/90 backdrop-blur-md border border-[#D4AF37]/40 shadow-sm">
-            <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Actifs / Émis</span>
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Émis ou en cours</span>
             <p className="text-2xl font-black font-tech text-blue-600 mt-1">
               {permisList.filter(p => p.statut === 'EMIS' || p.statut === 'EN_COURS').length}
             </p>
           </div>
           <div className="p-4 rounded-2xl bg-white/90 backdrop-blur-md border border-[#D4AF37]/40 shadow-sm">
-            <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Clôturés avec Succès</span>
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Clôturés</span>
             <p className="text-2xl font-black font-tech text-emerald-600 mt-1">
               {permisList.filter(p => p.statut === 'CLOTURE').length}
             </p>
           </div>
           <div className={`p-4 rounded-2xl backdrop-blur-md border shadow-sm ${permisExpiresActifs.length > 0 ? 'bg-rose-500/20 border-rose-500/40 text-white' : 'bg-white/90 border-[#D4AF37]/40'}`}>
-            <span className={`text-[10px] font-black uppercase tracking-wider ${permisExpiresActifs.length > 0 ? 'text-rose-200' : 'text-slate-500'}`}>Expirés Non Clôturés</span>
+            <span className={`text-[10px] font-black uppercase tracking-wider ${permisExpiresActifs.length > 0 ? 'text-rose-200' : 'text-slate-500'}`}>Échéance dépassée, non clôturés</span>
             <p className={`text-2xl font-black font-tech mt-1 ${permisExpiresActifs.length > 0 ? 'text-rose-300 font-bold' : 'text-slate-400'}`}>
               {permisExpiresActifs.length}
             </p>
           </div>
         </div>
       </div>
+
+      {notice && (
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center justify-between" data-testid="ptw-notice">
+          <span>{notice}</span>
+          <button type="button" onClick={() => setNotice(null)} className="p-1 text-emerald-700 cursor-pointer"><X className="w-4 h-4" /></button>
+        </div>
+      )}
 
       {/* Filter & Search Bar */}
       <div className={`p-4 rounded-2xl border flex flex-wrap items-center justify-between gap-3 ${
@@ -420,12 +473,13 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700">
             <Filter className="w-3.5 h-3.5 text-gray-400" />
             <select
-              value={filterSite}
+              disabled={!!lockedSite}
+              value={lockedSite || filterSite}
               onChange={(e) => setFilterSite(e.target.value as Site | 'TOUS')}
               className="bg-transparent border-none outline-none font-black text-xs uppercase"
             >
-              <option value="TOUS">Tous les sites</option>
-              {SITES.map(s => <option key={s} value={s}>{s}</option>)}
+              {!lockedSite && <option value="TOUS">Tous les sites</option>}
+              {(lockedSite ? [lockedSite] : SITES).map(s => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
 
@@ -485,7 +539,7 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredPermis.map((p) => {
-            const isExpired = p.statut === 'EMIS' && p.dateExpiration < todayStr;
+            const isExpired = isEcheanceDepassee(p);
             const typeInfo = getTypeBadge(p.typePermis);
             const TypeIcon = typeInfo.icon;
             const parsedConds = parseExistingConditions(p);
@@ -524,10 +578,10 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60'
                           : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/60'
                       }`}>
-                        {isConforme ? '✓ Conforme 8.1' : '⚠️ Non Conforme'}
+                        {isConforme ? '✓ Contrôles complets' : '⚠️ Incomplet ou condition refusée'}
                       </span>
                       <span className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase border ${getStatutBadge(p.statut, isExpired)}`}>
-                        {isExpired ? 'EXPIRÉ ACTIF (DANGER)' : p.statut}
+                        {isExpired ? 'ÉCHÉANCE DÉPASSÉE' : p.statut}
                       </span>
                     </div>
                   </div>
@@ -579,6 +633,17 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
                       )}
                     </div>
 
+                    {p.statut === 'ANNULE' && (
+                      <div className="pt-1.5 border-t border-slate-200 dark:border-slate-700/60 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                        Motif d'annulation : {p.motifAnnulation || '—'}
+                      </div>
+                    )}
+                    {p.statut === 'CLOTURE' && (p.cloturePar || p.clotureLe) && (
+                      <div className="pt-1.5 border-t border-slate-200 dark:border-slate-700/60 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                        Clôturé par {p.cloturePar || '—'}{p.clotureLe ? ` le ${p.clotureLe}` : ''}
+                      </div>
+                    )}
+
                     {/* Plan de sauvetage lié */}
                     {p.typePermis === 'ESPACE_CONFINE' && (
                       <div className="pt-1.5 border-t border-slate-200 dark:border-slate-700/60 text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
@@ -611,21 +676,42 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-1">
-                    <button
-                      onClick={() => handleEdit(p)}
-                      className="px-3 py-1.5 rounded-xl border text-[10px] font-black uppercase text-gray-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer"
-                    >
-                      Modifier
-                    </button>
+                  <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => handleEdit(p)}
+                        data-testid={`ptw-edit-${p.id}`}
+                        className="px-3 py-1.5 rounded-xl border text-[10px] font-black uppercase text-gray-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer"
+                      >
+                        {(p.statut === 'CLOTURE' || p.statut === 'ANNULE') ? 'Consulter' : 'Modifier'}
+                      </button>
+                      {isAdmin && (
+                        <button
+                          onClick={() => setDeleteTarget(p)}
+                          className="px-3 py-1.5 rounded-xl border border-rose-200 text-[10px] font-black uppercase text-rose-600 hover:bg-rose-50 transition-all cursor-pointer"
+                        >
+                          Supprimer
+                        </button>
+                      )}
+                    </div>
 
                     {p.statut !== 'CLOTURE' && p.statut !== 'ANNULE' && (
-                      <button
-                        onClick={() => handleCloturer(p.id)}
-                        className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm transition-all cursor-pointer active:scale-95"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Clôturer le Permis
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          onClick={() => openAction('ANNULATION', p)}
+                          data-testid={`ptw-annuler-${p.id}`}
+                          className="px-3 py-1.5 rounded-xl border border-slate-300 text-[10px] font-black uppercase text-slate-600 hover:bg-slate-100 transition-all cursor-pointer"
+                        >
+                          Annuler le permis
+                        </button>
+                        <button
+                          onClick={() => openAction('CLOTURE', p)}
+                          data-testid={`ptw-cloturer-${p.id}`}
+                          className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm transition-all cursor-pointer active:scale-95"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Clôturer le Permis
+                        </button>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -646,10 +732,10 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-tight">
-                    {editingPermis ? 'Modifier le Permis de Travail' : 'Émettre un Nouveau Permis de Travail'}
+                    {readOnlyEdit ? 'Consulter le Permis de Travail' : editingPermis ? 'Modifier le Permis de Travail' : 'Émettre un Nouveau Permis de Travail'}
                   </h3>
                   <p className="text-[10px] text-gray-500 dark:text-slate-400 font-bold uppercase">
-                    ISO 45001:2018 Clause 8.1 — Maîtrise Opérationnelle des Travaux Critiques
+                    ISO 45001 §8.1 — Planification et maîtrise opérationnelles
                   </p>
                 </div>
               </div>
@@ -669,11 +755,13 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
                 </div>
               )}
 
+              <fieldset disabled={readOnlyEdit || saving} className="space-y-4 border-0 p-0 m-0 min-w-0" data-testid="ptw-form-fields">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-[10px] font-black text-gray-500 uppercase">Site Minier</label>
                   <select
-                    value={formData.site}
+                    disabled={!!lockedSite}
+                    value={lockedSite || formData.site}
                     onChange={(e) => setFormData({ ...formData, site: e.target.value as Site })}
                     className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-bold"
                   >
@@ -705,7 +793,7 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
                     <option value="ESPACE_CONFINE">Espace Confiné (Galerie non aérée, Silo, Cuve)</option>
                     <option value="TRAVAIL_CHAUD">Travail à Chaud (Soudure, Meulage, Flamme)</option>
                     <option value="CONSIGNATION_ELECTRIQUE">Consignation Électrique (LOTO)</option>
-                    <option value="TRAVAIL_HAUTEUR">Travail en Hauteur (&gt;1.80m, Échafaudage)</option>
+                    <option value="TRAVAIL_HAUTEUR">Travail en Hauteur (Échafaudage, Nacelle)</option>
                     <option value="EXCAVATION">Excavation & Tranchée Souterraine</option>
                     <option value="TIR_MINAGE">Tir & Minage Souterrain</option>
                   </select>
@@ -734,9 +822,8 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
                   >
                     <option value="EMIS">ÉMIS</option>
                     <option value="EN_COURS">EN COURS</option>
-                    <option value="CLOTURE">CLÔTURÉ</option>
-                    <option value="ANNULE">ANNULÉ</option>
                     <option value="EXPIRE">EXPIRÉ</option>
+                    <option value="ANNULE">ANNULÉ</option>
                   </select>
                 </div>
               </div>
@@ -781,7 +868,7 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black text-gray-500 uppercase">Date & Heure d'Émission</label>
+                  <label className="text-[10px] font-black text-gray-500 uppercase">Date d'Émission</label>
                   <input
                     type="date"
                     required
@@ -792,7 +879,7 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black text-gray-500 uppercase">Date & Heure d'Expiration</label>
+                  <label className="text-[10px] font-black text-gray-500 uppercase">Date d'Expiration</label>
                   <input
                     type="date"
                     required
@@ -802,6 +889,30 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
                   />
                 </div>
               </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-gray-500 uppercase">Responsable des travaux (optionnel)</label>
+                <input
+                  type="text"
+                  placeholder="Nom du responsable de l'exécution"
+                  value={formData.responsable}
+                  onChange={(e) => setFormData({ ...formData, responsable: e.target.value })}
+                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-bold"
+                />
+              </div>
+
+              {formData.statut === 'ANNULE' && (
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-gray-500 uppercase">Motif d'annulation (obligatoire)</label>
+                  <input
+                    type="text"
+                    value={formData.motifAnnulation}
+                    onChange={(e) => setFormData({ ...formData, motifAnnulation: e.target.value })}
+                    data-testid="ptw-motif-form"
+                    className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 font-bold"
+                  />
+                </div>
+              )}
 
               {/* Conditions de sécurité préalables — Choix explicite par condition */}
               <div className="p-4 rounded-2xl bg-[#D4AF37]/5 border border-[#D4AF37]/20 space-y-3">
@@ -911,24 +1022,119 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
                 </div>
               )}
 
+              </fieldset>
+
+              {editingPermis && (() => {
+                const logs = db.getPermisEditLogs(editingPermis.id);
+                if (logs.length === 0) return null;
+                return (
+                  <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2" data-testid="ptw-journal">
+                    <span className="font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider text-[11px]">Historique des modifications</span>
+                    {logs.map((l) => (
+                      <div key={l.id} className="text-[10px] text-slate-500 dark:text-slate-400 border-t border-slate-200 dark:border-slate-700 pt-2">
+                        <p className="font-black uppercase tracking-wider text-slate-500">
+                          {new Date(l.modifiedAt).toLocaleDateString('fr-FR')} {new Date(l.modifiedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} — {l.modifiedBy || 'Auteur non renseigné'}
+                        </p>
+                        <ul className="mt-1 space-y-0.5">
+                          {l.changes.map((c, i) => (
+                            <li key={i}><strong>{c.field}</strong> : {String(c.oldVal) || '—'} → {String(c.newVal) || '—'}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
                   className="px-4 py-2 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-xl text-xs font-bold"
                 >
-                  Annuler
+                  {readOnlyEdit ? 'Fermer' : 'Annuler'}
                 </button>
+                {!readOnlyEdit && (
                 <button
                   type="submit"
                   className="px-5 py-2.5 bg-[#D4AF37] hover:bg-[#c49f2e] text-slate-950 rounded-xl text-xs font-black uppercase tracking-wider shadow-md transition-all cursor-pointer"
                 >
                   {editingPermis ? 'Enregistrer les Modifications' : 'Émettre le Permis'}
                 </button>
+                )}
               </div>
             </form>
           </div>
         </div>
+      )}
+
+      {actionModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4" data-testid="ptw-action-modal">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-md w-full space-y-4 border border-slate-200 dark:border-slate-800 shadow-2xl">
+            <h3 className="text-sm font-black uppercase tracking-tight text-slate-900 dark:text-white">
+              {actionModal.type === 'CLOTURE' ? 'Clôturer le permis' : 'Annuler le permis'}
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              {actionModal.type === 'CLOTURE'
+                ? `Confirmer la clôture du permis « ${actionModal.permis.chantier} » ? La clôture sera enregistrée à votre nom, à la date du jour, et le permis passera en lecture seule.`
+                : `Annuler le permis « ${actionModal.permis.chantier} » ? Le permis passera en lecture seule.`}
+            </p>
+            {actionModal.type === 'ANNULATION' && (
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-gray-500 uppercase">Motif d'annulation (obligatoire)</label>
+                <textarea
+                  rows={2}
+                  value={motifAction}
+                  onChange={(e) => setMotifAction(e.target.value)}
+                  data-testid="ptw-motif"
+                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-xs font-medium"
+                />
+              </div>
+            )}
+            {actionError && <p className="text-xs font-bold text-rose-600" data-testid="ptw-action-error">{actionError}</p>}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setActionModal(null)}
+                data-testid="ptw-action-cancel"
+                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+              >
+                Retour
+              </button>
+              <button
+                type="button"
+                onClick={confirmAction}
+                disabled={saving}
+                data-testid="ptw-action-ok"
+                className="px-4 py-2 rounded-xl text-xs font-black uppercase bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+              >
+                {actionModal.type === 'CLOTURE' ? 'Confirmer la clôture' : "Confirmer l'annulation"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <DemandeSuppressionModal
+          isOpen={!!deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          collection="permis_travail"
+          recordId={deleteTarget.id}
+          libelle={`Permis ${deleteTarget.chantier} — ${deleteTarget.dateEmission}`}
+          site={deleteTarget.site}
+          currentUser={currentUser}
+          onDirectDelete={async () => {
+            const ok = await db.deletePermisTravail(deleteTarget.id);
+            if (ok) loadData();
+            return ok;
+          }}
+          onSuccess={(msg) => {
+            setNotice(msg);
+            setDeleteTarget(null);
+            loadData();
+          }}
+        />
       )}
     </div>
   );

@@ -25,7 +25,6 @@ export function FieldRecordsHub({ renderModule, currentTab, onTabChange }: Field
     { id: 'warnings', label: 'Rappels à l\'Ordre', icon: Slash, color: 'text-rose-500', bg: 'bg-rose-50' },
   ];
 
-  const activeTabInfo = tabs.find(t => t.id === currentTab) || tabs[0];
 
   return (
     <div className="flex flex-col gap-6 pb-20">

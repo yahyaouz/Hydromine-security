@@ -1,13 +1,4 @@
-import {
-  Site,
-  HsePreuve,
-  HseSignal,
-  HseTendance,
-  HsePointPositif,
-  HseWeeklyReport,
-  SignalNiveau,
-  SignalCategorie
-} from '../types';
+import { Site, HsePreuve, HseSignal, HseTendance, HsePointPositif, HseWeeklyReport, SignalNiveau } from '../types';
 
 const NIVEAU_PRIORITY: Record<SignalNiveau, number> = {
   CRITIQUE: 4,

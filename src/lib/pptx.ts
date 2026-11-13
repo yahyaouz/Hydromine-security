@@ -1,9 +1,18 @@
 import pptxgen from "pptxgenjs";
-import { Site, Sensibilisation } from "../types";
+import { Sensibilisation } from "../types";
+import { getLogoDataUrl, ensureLogoLoaded, LOGO_RATIO } from "./logo";
 
-export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
+const fmtDate = (d?: string): string => {
+  if (!d) return "n/d";
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : d;
+};
+
+export const generateMonthlyHSEPTTX = async (filename: string, data: any): Promise<void> => {
+  await ensureLogoLoaded();
+  const logoData = getLogoDataUrl();
   const pptx = new pptxgen();
-  pptx.layout = "LAYOUT_16x9"; // Premium 16x9 widescreen layout
+  pptx.layout = "LAYOUT_WIDE"; // 13,33 x 7,5 pouces : toutes les positions des diapositives sont calculées pour ce format
 
   // ==========================================
   // BRAND COLOR PALETTE DEFINITIONS (HEX)
@@ -15,7 +24,6 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
   const TEXT_SECONDARY = "475569";  // Slate 600
   const WHITE = "FFFFFF";
   const EMERALD = "10B981";         // Emerald 500
-  const AMBER = "F59E0B";           // Amber 500
   const SKY_LIGHT = "E0F2FE";       // Sky 100
   const SKY_DARK = "0284C7";        // Sky 700
   const BORDER_COLOR = "E2E8F0";    // Border line light gray
@@ -55,10 +63,10 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
     }
   };
 
-  let safetyScoreAvg = 92;
-  let tf1Avg = 2.4;
-  let tgAvg = 0.08;
-  let daysSinceLastAcc = 142;
+  let safetyScoreAvg: number | null = null;
+  let tf1Avg: number | null = null;
+  let tgAvg: number | null = null;
+  let daysSinceLastAcc: number | null = null;
 
   if (data.sites && data.sites.length > 0) {
     const rawSafety = data.sites.reduce((acc: number, s: any) => {
@@ -83,7 +91,7 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
       const stats = data.getSiteStats ? data.getSiteStats(s) : null;
       return stats ? (stats.daysSinceLast || 0) : 0;
     });
-    daysSinceLastAcc = daysArr.length > 0 ? Math.max(...daysArr) : 0;
+    daysSinceLastAcc = daysArr.length > 0 ? Math.max(...daysArr) : null;
   }
 
   // Common Header & Footer helper
@@ -95,7 +103,8 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
     slide.addShape(pptx.ShapeType.rect, { x: 0.5, y: 0.4, w: 12.33, h: 0.7, fill: { color: "E2E8F0" } });
     slide.addShape(pptx.ShapeType.rect, { x: 0.5, y: 0.4, w: 0.8, h: 0.7, fill: { color: GOLD_MINES } });
     slide.addText(slideIndexStr, { x: 0.5, y: 0.4, w: 0.8, h: 0.7, align: "center", fontSize: 18, color: WHITE, bold: true, fontFace: "Arial" });
-    slide.addText(slideTitle.toUpperCase(), { x: 1.5, y: 0.4, w: 11.0, h: 0.7, fontSize: 16, color: SLATE_DARK, bold: true, fontFace: "Georgia" });
+    if (logoData) slide.addImage({ data: logoData, x: 11.85, y: 0.43, h: 0.64, w: 0.64 * LOGO_RATIO });
+    slide.addText(slideTitle.toUpperCase(), { x: 1.5, y: 0.4, w: 10.2, h: 0.7, fontSize: slideTitle.length > 44 ? 14 : 16, color: SLATE_DARK, bold: true, fontFace: "Georgia" });
 
     // Bottom Footer Banner
     slide.addShape(pptx.ShapeType.rect, { x: 0.5, y: 6.8, w: 12.33, h: 0.04, fill: { color: GOLD_MINES } });
@@ -115,8 +124,8 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
   const isConsolidated = data.sites && data.sites.length > 1;
   const scopeLabel = isConsolidated ? "GOUVERNANCE GROUPE CONSOLIDÉ" : `CHANTIER MINIERS : ${data.sites[0]}`;
 
-  s1.addText("EXCELLENCE S.A. • SÉCURITÉ D'ABORD", { x: 1.2, y: 1.8, w: 10.0, h: 0.4, fontSize: 14, color: GOLD_MINES, bold: true, fontFace: "Georgia" });
-  s1.addText("REVUE DE SÉCURITÉ MENSUELLE", { x: 1.2, y: 2.3, w: 11.0, h: 1.0, fontSize: 34, color: WHITE, bold: true, fontFace: "Georgia" });
+  s1.addText("HYDROMINES • SÉCURITÉ D'ABORD", { x: 1.2, y: 1.8, w: 10.0, h: 0.4, fontSize: 14, color: GOLD_MINES, bold: true, fontFace: "Georgia" });
+  s1.addText("REVUE DE SÉCURITÉ MENSUELLE", { x: 1.2, y: 2.3, w: 8.8, h: 1.0, fontSize: 29, color: WHITE, bold: true, fontFace: "Georgia" });
   s1.addText(`Gouvernance HSE Centrale • ${scopeLabel}`, { x: 1.2, y: 3.3, w: 10.0, h: 0.5, fontSize: 18, color: "94A3B8", fontFace: "Arial" });
 
   s1.addShape(pptx.ShapeType.rect, { x: 1.2, y: 4.1, w: 6.0, h: 0.04, fill: { color: GOLD_MINES } });
@@ -125,7 +134,13 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
 
   s1.addText(`PÉRIODE CALENDAIRE : ${filename.split(" - ")[0]}`, { x: 1.2, y: 4.4, w: 8.0, h: 0.4, fontSize: 11, color: "94A3B8", fontFace: "Arial", bold: true });
   s1.addText(`RAPPORTEUR HSE : ${presenter}`, { x: 1.2, y: 4.8, w: 8.0, h: 0.4, fontSize: 12, color: "E2E8F0", fontFace: "Arial", bold: true });
-  s1.addText(`ORGANISATION : Direction Générale Excellence (Expert Senior)`, { x: 1.2, y: 5.2, w: 8.0, h: 0.4, fontSize: 11, color: "E2E8F0", fontFace: "Arial" });
+  s1.addText(`ORGANISATION : Direction Générale HYDROMINES`, { x: 1.2, y: 5.2, w: 8.0, h: 0.4, fontSize: 11, color: "E2E8F0", fontFace: "Arial" });
+
+  // Logo Hydromines sur panneau blanc (lisible sur fond sombre)
+  if (logoData) {
+    s1.addShape(pptx.ShapeType.rect, { x: 10.0, y: 0.5, w: 2.8, h: 1.7, fill: { color: WHITE } });
+    s1.addImage({ data: logoData, x: 10.0 + (2.8 - 1.5 * LOGO_RATIO) / 2, y: 0.55, h: 1.5, w: 1.5 * LOGO_RATIO });
+  }
 
   // Standard stamp watermark
   s1.addShape(pptx.ShapeType.ellipse, { x: 10.2, y: 2.3, w: 2.2, h: 2.2, line: { color: GOLD_MINES, width: 4 } });
@@ -204,9 +219,9 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
   applySlideTheme(s3, "02", "Indicateurs de Performance Sécuritaire & Accidentologie");
 
   const statsRow = [
-    { title: "SANS ACCIDENT", val: `${daysSinceLastAcc} J`, desc: "Jours consécutifs d'exploitation", col: EMERALD },
-    { title: "TAUX TF1 (MOYEN)", val: tf1Avg.toString(), desc: "Taux de fréquence consolidé LTA", col: SLATE_DARK },
-    { title: "TAUX DE GRAVITÉ TG", val: tgAvg.toString(), desc: "Intensité consolidée des chocs", col: SLATE_DARK },
+    { title: "SANS ACCIDENT", val: daysSinceLastAcc === null ? "n/d" : `${daysSinceLastAcc} J`, desc: "Jours consécutifs d'exploitation", col: EMERALD },
+    { title: "TAUX TF1 (MOYEN)", val: tf1Avg === null ? "n/d" : tf1Avg.toString(), desc: "Taux de fréquence consolidé LTA", col: SLATE_DARK },
+    { title: "TAUX DE GRAVITÉ TG", val: tgAvg === null ? "n/d" : tgAvg.toString(), desc: "Intensité consolidée des chocs", col: SLATE_DARK },
     { title: "ÉVÉNEMENTS DU MOIS", val: `${ltaCount} LTA / ${soinCount} S`, desc: ltaCount > 0 ? "Surveillance renforcée" : "Excellence Sûreté", col: ltaCount > 0 ? GOLD_MINES : EMERALD }
   ];
 
@@ -260,48 +275,6 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
     });
   }
 
-  // ==========================================
-  // HELPER TEMPLATES FOR SENSIBS (MATCHES PDF)
-  // ==========================================
-  const baselineSensibs = [
-    {
-      theme: "Purge active et sécurisation des galeries souterraines",
-      date: "02 Juin 2026",
-      presents: "14",
-      desc1: "1. ESPRIT SÉCURITÉ: Rappel du rituel d'observation et vigilance vis-à-vis du toit et des parements.",
-      desc2: "2. LES RISQUES: Éboulement, effondrement de terrain localisé ou chute de dalles décollées.",
-      desc3: "3. PRÉVENTION: Purge systématique rigoureuse et obligatoire à la canne de purge avant toute affectation de galerie souterraine. Port conforme des EPI requis de mine et balisage de zone.",
-      desc4: "4. CAS D'URGENCE: Retrait immédiat, repli en zone bunkérisée si bruits de roche, alerte radio immédiate et interdiction absolue d'accès."
-    },
-    {
-      theme: "Vérification des tirs de mines et boutefeux",
-      date: "09 Juin 2026",
-      presents: "16",
-      desc1: "1. ESPRIT SÉCURITÉ: Sanctuarisation absolue de la procédure de minage et de la fonction de boutefeu habilité.",
-      desc2: "2. LES RISQUES: Émanations de vapeurs nitreuses, tirs ratés résiduels, chocs de projections directes de débris de tir.",
-      desc3: "3. PRÉVENTION: Zone d'exclusion stricte, signal sonore répétitif d'alerte, contrôle de l'absence de personnels et respect du temps de purge des gaz par la ventilation.",
-      desc4: "4. CAS D'URGENCE: En cas d'anomalie de tir ou ratés, repli protégé absolu, respect du délai réglementaire d'attente minimale, et neutralisation."
-    },
-    {
-      theme: "Atmosphères souterraines et contrôle des gaz",
-      date: "16 Juin 2026",
-      presents: "15",
-      desc1: "1. ESPRIT SÉCURITÉ: Préservation constante de la qualité de l'air respirable de nos mineurs sous terre.",
-      desc2: "2. LES RISQUES: Intoxication sévère au monoxyde de carbone CO, asphyxie par manque d'oxygène, ou inhalation de gaz toxiques.",
-      desc3: "3. PRÉVENTION: Mesures permanentes par détecteurs multigaz portatifs étalonnés. Fonctionnement ininterrompu du ventilateur secondaire et rapports écrits systématiques.",
-      desc4: "4. CAS D'URGENCE: En cas d'anomalie visible ou dépassement CO/NO2, pose instantanée des masques sauveteurs individuels et évacuation vers la surface."
-    },
-    {
-      theme: "Soutènement permanent par cadres et boulonnage",
-      date: "23 Juin 2026",
-      presents: "18",
-      desc1: "1. ESPRIT SÉCURITÉ: Maintien continu de l'intégrité géologique structurelle des chantiers.",
-      desc2: "2. LES RISQUES: Glissements ou ruptures de strates de roche, chutes de blocs lourds au front de taille.",
-      desc3: "3. PRÉVENTION: Pose coordonnée de boulonnage d'ancrage actif des plaques de serrage, treillage de sécurité robuste et mise en place des cadres d'acier normés de mine.",
-      desc4: "4. CAS D'URGENCE: En cas de déformation visible d'un cadre ou de crépitements rocheux, arrêt immédiat, repli immédiat et information du chef de poste."
-    }
-  ];
-
   const makeSensibSummaryLines = (sensib: Sensibilisation) => {
     if (!sensib.details) return null;
     return {
@@ -312,19 +285,30 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
     };
   };
 
-  const getSensibItem = (i: number) => {
-    const live = data.sensibs[i];
-    const base = baselineSensibs[i % 4];
-    const mappedDesc = live ? makeSensibSummaryLines(live) : null;
+  const EMPTY_SENSIB = {
+    theme: "Aucune causerie enregistrée",
+    date: "",
+    presents: "",
+    duree: "",
+    desc1: "Aucune causerie de sécurité n'est enregistrée pour cette période.",
+    desc2: "", desc3: "", desc4: "",
+    empty: true
+  };
 
+  const getSensibItem = (i: number) => {
+    const live = (data.sensibs || [])[i];
+    if (!live) return EMPTY_SENSIB;
+    const mappedDesc = makeSensibSummaryLines(live);
     return {
-      theme: live?.theme || base.theme,
-      date: live?.date || base.date,
-      presents: live?.presents?.toString() || base.presents,
-      desc1: mappedDesc?.desc1 || base.desc1,
-      desc2: mappedDesc?.desc2 || base.desc2,
-      desc3: mappedDesc?.desc3 || base.desc3,
-      desc4: mappedDesc?.desc4 || base.desc4
+      theme: live.theme || "Échange sécurité",
+      date: fmtDate(live.date),
+      presents: live.presents !== undefined && live.presents !== null ? String(live.presents) : "n/d",
+      duree: live.duree ? String(live.duree) : "n/d",
+      desc1: mappedDesc?.desc1 || "",
+      desc2: mappedDesc?.desc2 || "",
+      desc3: mappedDesc?.desc3 || "",
+      desc4: mappedDesc?.desc4 || "",
+      empty: false
     };
   };
 
@@ -343,7 +327,7 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
 
     // Meta Badge line
     slide.addShape(pptx.ShapeType.rect, { x: cx + 0.2, y: cy + 0.85, w: cw - 0.4, h: 0.4, fill: { color: "F8FAFC" } });
-    slide.addText(`🗓️ DATE: ${item.date}    |    👥 PRÉSENTS: ${item.presents} AGENTS`, { x: cx + 0.3, y: cy + 0.9, w: cw - 0.6, h: 0.3, fontSize: 8.5, color: GOLD_MINES, bold: true, fontFace: "Arial" });
+    if (!item.empty) slide.addText(`🗓️ DATE: ${item.date}    |    ⏳ DURÉE: ${item.duree === 'n/d' ? 'n/d' : item.duree + ' MIN'}    |    👥 PRÉSENTS: ${item.presents === 'n/d' ? 'n/d' : item.presents + ' AGENTS'}`, { x: cx + 0.3, y: cy + 0.9, w: cw - 0.6, h: 0.3, fontSize: 8.5, color: GOLD_MINES, bold: true, fontFace: "Arial" });
 
     // Steps list
     const stepY = cy + 1.4;
@@ -370,33 +354,16 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
         applySlideTheme(s_causerie, slideIndexStr, slideTitle);
 
         // Header site badge
-        s_causerie.addShape(pptx.ShapeType.rect, { x: 7.8, y: 0.5, w: 5.0, h: 0.5, fill: { color: SLATE_DARK } });
-        s_causerie.addText(`PREUVES TERRAIN - ${activeSite} ${isPart2 ? "II" : "I"}`, { x: 7.8, y: 0.5, w: 5.0, h: 0.5, align: "center", fontSize: 10, color: WHITE, bold: true, fontFace: "Arial" });
+        s_causerie.addShape(pptx.ShapeType.rect, { x: 9.0, y: 0.5, w: 2.7, h: 0.5, fill: { color: SLATE_DARK } });
+        s_causerie.addText(`PREUVES TERRAIN - ${activeSite} ${isPart2 ? "II" : "I"}`, { x: 9.0, y: 0.5, w: 2.7, h: 0.5, align: "center", fontSize: 9, color: WHITE, bold: true, fontFace: "Arial" });
 
         const siteSensibs = (data.sensibs || []).filter((s: any) => s.site === activeSite);
         const startIdx = isPart2 ? 2 : 0;
         const slicedSensibs = siteSensibs.slice(startIdx, startIdx + 2);
 
-        // Standardized padding so each slide always shows 2 columns/cards
-        const slideItems = [...slicedSensibs];
+        const slideItems: any[] = [...slicedSensibs];
         while (slideItems.length < 2) {
-          const phIdx = startIdx + slideItems.length;
-          const defaultTitles = [
-            "Contrôle systématique des dalles de toit et purge active",
-            "Sensibilisation aux risques de tir du boutefeu et évacuation",
-            "Détection des gaz nocifs (CO, NO2) et consignes d'aération",
-            "Port rigoureux des EPI obligatoires et maintien des lignes de vie"
-          ];
-          const selectedTitle = defaultTitles[phIdx % defaultTitles.length];
-          slideItems.push({
-            theme: selectedTitle,
-            date: data.monthSelected || "Mois en cours",
-            presents: 0,
-            duree: 0,
-            desc: `Rappel permanent du référentiel "Zéro Accident" d'Excellence sur l'exploitation Souterraine.`,
-            photo: null,
-            isEmptyPlaceholder: true
-          });
+          slideItems.push({ theme: "Aucune causerie enregistrée", desc: "Aucune causerie de sécurité n'est enregistrée pour cette période.", photo: null, isEmptyPlaceholder: true });
         }
 
         slideItems.forEach((se: any, sIdx: number) => {
@@ -419,8 +386,8 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
             addPhotoToSlide(s_causerie, se.photo, { x: photoX, y: photoY, w: photoW, h: photoH });
           } else {
             s_causerie.addShape(pptx.ShapeType.rect, { x: photoX, y: photoY, w: photoW, h: photoH, fill: { color: SLATE_LIGHT } });
-            s_causerie.addText("IMAGE NON CONFORME OU ABSENTE", { x: photoX + 0.1, y: photoY + 0.9, w: photoW - 0.2, h: 0.6, align: "center", fontSize: 9, color: "475569", bold: true, fontFace: "Arial" });
-            s_causerie.addText("[ EXCELLENCE S.A. ]", { x: photoX + 0.1, y: photoY + 1.5, w: photoW - 0.2, h: 0.3, align: "center", fontSize: 8, color: GOLD_MINES, bold: true, fontFace: "Arial" });
+            s_causerie.addText(se.isEmptyPlaceholder ? "AUCUNE CAUSERIE ENREGISTRÉE" : "SANS PHOTO", { x: photoX + 0.1, y: photoY + 0.9, w: photoW - 0.2, h: 0.6, align: "center", fontSize: 9, color: "475569", bold: true, fontFace: "Arial" });
+            s_causerie.addText("HYDROMINES", { x: photoX + 0.1, y: photoY + 1.5, w: photoW - 0.2, h: 0.3, align: "center", fontSize: 8, color: GOLD_MINES, bold: true, fontFace: "Arial" });
           }
 
           // Details box position
@@ -429,12 +396,14 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
           const detailsW = cardW - 0.6;
 
           s_causerie.addText(se.theme.toUpperCase(), { x: detailsX, y: detailsY, w: detailsW, h: 0.6, fontSize: 10, bold: true, color: SLATE_DARK, fontFace: "Georgia", valign: "top" });
-          s_causerie.addText(`🗓️ DATE: ${se.date || "Revue"}   |   ⏳ DURÉE HSE: ${se.duree || 15} Min`, { x: detailsX, y: detailsY + 0.7, w: detailsW, h: 0.25, fontSize: 8.5, color: TEXT_SECONDARY, fontFace: "Arial" });
-          s_causerie.addText(`👥 PARTICIPANTS: ${se.presents || 15} AGENTS INDUITS`, { x: detailsX, y: detailsY + 1.0, w: detailsW, h: 0.25, fontSize: 8.5, color: GOLD_MINES, bold: true, fontFace: "Arial" });
+          if (!se.isEmptyPlaceholder) {
+            s_causerie.addText(`🗓️ DATE: ${fmtDate(se.date)}   |   ⏳ DURÉE : ${se.duree ? se.duree + " Min" : "n/d"}   |   👥 PRÉSENTS : ${se.presents !== undefined && se.presents !== null ? se.presents + " AGENTS" : "n/d"}`, { x: detailsX, y: detailsY + 0.7, w: detailsW, h: 0.3, fontSize: 8, color: GOLD_MINES, bold: true, fontFace: "Arial" });
+          }
 
-          // Summary guidelines
-          const summaryTxt = se.desc || `1. ESPRIT SÉCURITÉ: Viser le zéro accident.\n2. LES RISQUES: Chute de toit, intoxication gaz, purge incorrecte.\n3. PRÉVENTION: Purge continue et port d'EPI.\n4. URGENCE: Repli instantané vers la zone ventilée.`;
-          s_causerie.addText(summaryTxt, { x: detailsX, y: detailsY + 1.35, w: detailsW, h: 0.75, fontSize: 8, color: TEXT_SECONDARY, fontFace: "Arial" });
+          // Résumé : uniquement le contenu réellement saisi
+          const sl = se.isEmptyPlaceholder ? null : makeSensibSummaryLines(se);
+          const summaryTxt = se.isEmptyPlaceholder ? se.desc : (sl ? [sl.desc1, sl.desc2, sl.desc3, sl.desc4].join("\n") : "");
+          s_causerie.addText(summaryTxt, { x: detailsX, y: detailsY + 1.0, w: detailsW, h: 1.2, fontSize: 8, color: TEXT_SECONDARY, fontFace: "Arial", valign: "top" });
         });
       });
     });
@@ -452,11 +421,11 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
       applySlideTheme(s_causerie, slideIndexStr, slideTitle);
 
       // Live total indicator badge
-      s_causerie.addShape(pptx.ShapeType.rect, { x: 7.8, y: 0.5, w: 5.0, h: 0.5, fill: { color: SLATE_DARK } });
+      s_causerie.addShape(pptx.ShapeType.rect, { x: 9.0, y: 0.5, w: 2.7, h: 0.5, fill: { color: SLATE_DARK } });
       if (isFirst) {
-        s_causerie.addText(`${totalSensibilisations || 4} CAUSERIES MENSUELLES SYNC`, { x: 7.8, y: 0.5, w: 5.0, h: 0.5, align: "center", fontSize: 10, color: WHITE, bold: true, fontFace: "Arial" });
+        s_causerie.addText(`${totalSensibilisations} CAUSERIE${totalSensibilisations > 1 ? "S" : ""} MENSUELLE${totalSensibilisations > 1 ? "S" : ""}`, { x: 9.0, y: 0.5, w: 2.7, h: 0.5, align: "center", fontSize: 9, color: WHITE, bold: true, fontFace: "Arial" });
       } else {
-        s_causerie.addText("INTÉGRITÉ & SÉCURITÉ CONCÉDÉE", { x: 7.8, y: 0.5, w: 5.0, h: 0.5, align: "center", fontSize: 10, color: WHITE, bold: true, fontFace: "Arial" });
+        s_causerie.addText("INTÉGRITÉ & SÉCURITÉ CONCÉDÉE", { x: 9.0, y: 0.5, w: 2.7, h: 0.5, align: "center", fontSize: 9, color: WHITE, bold: true, fontFace: "Arial" });
       }
 
       // Draw the columns for this slide
@@ -546,7 +515,7 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
   s6.addText(`${sensibilisesEmployees} Mineurs`, { x: rX + 4.5, y: rY + 3.55, w: 1.2, h: 0.3, align: "right", fontSize: 10, color: SKY_DARK, bold: true, fontFace: "Arial" });
 
   s6.addText("Jours consécutifs d'exploitation sûre :", { x: rX + 0.3, y: rY + 3.9, w: 4.0, h: 0.3, fontSize: 9.5, color: TEXT_PRIMARY, bold: true, fontFace: "Arial" });
-  s6.addText(`${daysSinceLastAcc} Jours`, { x: rX + 4.5, y: rY + 3.9, w: 1.2, h: 0.3, align: "right", fontSize: 10, color: EMERALD, bold: true, fontFace: "Arial" });
+  s6.addText(daysSinceLastAcc === null ? "n/d" : `${daysSinceLastAcc} Jours`, { x: rX + 4.5, y: rY + 3.9, w: 1.2, h: 0.3, align: "right", fontSize: 10, color: EMERALD, bold: true, fontFace: "Arial" });
 
   // Bullet items
   s6.addText("• Tolérance Zéro : 100% des anomalies critiques doivent être isolées instantly.", { x: rX + 0.3, y: rY + 4.3, w: 5.4, h: 0.25, fontSize: 7.5, color: "64748B", fontFace: "Arial", italic: true });
@@ -610,13 +579,13 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
         values: siteAnStats.map(s => s.resolved)
       }
     ];
-  } else if (isSMIOnly) {
+  } else if (isSMIOnly && (data.anomalies || []).some((an: any) => /IMITER/i.test(an.zone || an.lieu || ""))) {
     anomaliesSectors = ["IMITER 1", "IMITER 2", "IMITER EST"];
     anomaliesChartTitle = "Anomalies par Secteur";
     const sectorAnStats = anomaliesSectors.map(sec => {
       const list = (data.anomalies || []).filter((an: any) => {
         const sStr = (an.zone || an.lieu || "").toUpperCase();
-        return sStr.includes(sec) || (sStr === "" && sec === "IMITER 1");
+        return sStr.includes(sec);
       });
       const resolved = list.filter((an: any) => (an.statut as string) === "CLOTURE" || an.statut === "RESOLU").length;
       return { sector: sec, total: list.length, resolved };
@@ -634,10 +603,10 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
       }
     ];
   } else {
-    anomaliesSectors = ["HAUTE", "MOYENNE", "BASSE"];
+    anomaliesSectors = ["CRITIQUE", "HAUTE", "MOYENNE", "FAIBLE"];
     anomaliesChartTitle = "Anomalies par Gravité";
     const typeAnStats = anomaliesSectors.map(sev => {
-      const list = (data.anomalies || []).filter((an: any) => (an.gravite || "MOYENNE").toUpperCase() === sev);
+      const list = (data.anomalies || []).filter((an: any) => (an.criticite || "").toUpperCase() === sev);
       const resolved = list.filter((an: any) => (an.statut as string) === "CLOTURE" || an.statut === "RESOLU").length;
       return { sector: sev, total: list.length, resolved };
     });
@@ -720,71 +689,23 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
     }
   }
 
-  // Helpers for detailed lists
-  const getPptxCorrectedAnomalies = (site: string) => {
-    const list = (data.anomalies || []).filter(
-      (an: any) => (an.site || "").toUpperCase() === site.toUpperCase()
-    );
-    const resolved = list.filter((an: any) => (an.statut as string) === "CLOTURE" || an.statut === "RESOLU");
-    const finalItems = resolved.slice(0, 5);
+  // Listes détaillées : uniquement des données réellement enregistrées
+  const getPptxCorrectedAnomalies = (site: string) =>
+    (data.anomalies || [])
+      .filter((an: any) => (an.site || "").toUpperCase() === site.toUpperCase())
+      .filter((an: any) => (an.statut as string) === "CLOTURE" || an.statut === "RESOLU")
+      .slice(0, 5);
 
-    while (finalItems.length < 5) {
-      const idx = finalItems.length;
-      let fallbacks = [
-        { typeRisque: "Purge", description: "Blocs instables décelés après tir", actionCorrective: "Purges répétées réalisées au boutefeu" },
-        { typeRisque: "Soutènement", description: "Boulon d'ancrage lâche sous galerie", actionCorrective: "Resserrage général et pose de plaque acier" },
-        { typeRisque: "Hydraulique", description: "Venue d'eau boueuse bloquant la voie", actionCorrective: "Mise en place de pompes d'exhaure d'urgence" },
-        { typeRisque: "Aération", description: "Poussières résiduelles en cul-de-sac", actionCorrective: "Prolongement de la manche de ventilation" },
-        { typeRisque: "Électrique", description: "Câble lumière traînant sur sol humide", actionCorrective: "Suspension sur isolateurs homologués" }
-      ];
+  const getPptxAuditsForSite = (site: string) =>
+    (data.audits || [])
+      .filter((au: any) => (au.site || "").toUpperCase() === site.toUpperCase())
+      .slice(0, 5);
 
-      if (site.toUpperCase() === "BOU-AZZER") {
-        fallbacks = [
-          { typeRisque: "Exhaure & Pompage", description: "Pompe d'exhaure principale obstruée par présence de boues au niveau -250m.", actionCorrective: "Nettoyage de la crépine d'aspiration et relance de la pompe de secours." },
-          { typeRisque: "Sécurité Exhaure", description: "Infiltration d'eau excessive constatée au toit de la descenderie active.", actionCorrective: "Mise en place d'un réseau de drainage provisoire vers le puisard collecteur." },
-          { typeRisque: "Énergies & Soufflage", description: "Inondation partielle du puisard d'exhaure niveau -350m par baisse de pression d'air comprimé.", actionCorrective: "Raccordement d'un surpresseur d'appoint et sécurisation électrique immédiate." },
-          { typeRisque: "Tuyauterie Souterraine", description: "Fuite sur la conduite de refoulement d'eau d'exhaure principale (DN150).", actionCorrective: "Pose d'un collier de serrage rapide et renforcement de l'ancrage de la colonne de refoulement." },
-          { typeRisque: "Pompage de Fond", description: "Pompe de puisard secondaire désamorcée empêchant l'évacuation des eaux de forage.", actionCorrective: "Ré-amorçage manuel immédiat par l'équipe d'entretien de poste." }
-        ];
-      } else if (site.toUpperCase() === "KOUDIA") {
-        fallbacks = [
-          { typeRisque: "Sécurité du Marinage", description: "Bloc de roche instable bloquant la galerie principale de marinage.", actionCorrective: "Soudage de blindage de protection et évacuation sécurisée du bloc." },
-          { typeRisque: "Treuil de Service", description: "Câble de treuil de service présentant des fils cassés.", actionCorrective: "Changement immédiat du câble et contrôle magnétoscopique réglementaire." },
-          { typeRisque: "Berlines de Marinage", description: "Dispositif d'accrochage de berline de déblais usé dans la descenderie.", actionCorrective: "Mise au rebut de la chaîne usée et pose d'un attelage homologué neuf." },
-          { typeRisque: "Front d'Avancement", description: "Présence de dalles fissurées au toit de la niche de chargement des déblais.", actionCorrective: "Soutènement d'urgence par boulonnage d'ancrage actif à la résine." },
-          { typeRisque: "Poussières de Marinage", description: "Envol excessif de poussières de silice au point de chargement des déblais.", actionCorrective: "Mise en service du système d'aspersion d'eau et brumisation permanente." }
-        ];
-      }
-
-      finalItems.push(fallbacks[idx % fallbacks.length]);
-    }
-    return finalItems;
+  const pptxAuditAverage = (audits: any[]): string => {
+    const scores = audits.map((au: any) => au.score).filter((v: any) => typeof v === "number" && Number.isFinite(v));
+    return scores.length === 0 ? "n/d" : `${Math.round(scores.reduce((x: number, y: number) => x + y, 0) / scores.length)}%`;
   };
-
-  const getPptxAuditsForSite = (site: string) => {
-    const list = (data.audits || []).filter(
-      (au: any) => (au.site || "").toUpperCase() === site.toUpperCase()
-    );
-    const finalItems = list.slice(0, 5);
-    while (finalItems.length < 5) {
-      const idx = finalItems.length;
-      const fallbacks = [
-        { zone: "Taille de production", score: 92, auditeur: "HSE Inspector", objetVisite: "Contrôle complet de la stabilité des galeries" },
-        { zone: "Piste de circulation", score: 88, auditeur: "Safety Officer", objetVisite: "Examen de la conformité des engins de transport" },
-        { zone: "Refuge d'urgence", score: 90, auditeur: "HSE Lead", objetVisite: "Inspection de la ventilation de secours et des masques" },
-        { zone: "Atelier du fond", score: 85, auditeur: "Expert Mine", objetVisite: "Vérification de l'isolation du réseau électrique" },
-        { zone: "Secteur de minage", score: 94, auditeur: "HSE Auditor", objetVisite: "Audit des tirs et du protocole d'assainissement mécanique" }
-      ];
-      finalItems.push({
-        zone: fallbacks[idx].zone,
-        score: fallbacks[idx].score,
-        auditeur: fallbacks[idx].auditeur,
-        objetVisite: fallbacks[idx].objetVisite,
-        secteur: fallbacks[idx].zone
-      });
-    }
-    return finalItems;
-  };
+  const pptxPlural = (n: number, one: string, many: string) => (n > 1 ? many : one);
 
   // ==========================================
   // SLIDE 7B : CHASSE AUX ANOMALIES (DETAIL PARTIE I)
@@ -804,13 +725,14 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
     s7b.addShape(pptx.ShapeType.rect, { x, y, w, h: 0.12, fill: { color: "0284C7" } });
 
     s7b.addText(`CHANTIER ${site}`, { x: x + 0.2, y: y + 0.2, w: w - 0.4, h: 0.3, fontSize: 11, bold: true, color: SLATE_DARK, fontFace: "Georgia" });
-    s7b.addText("5 ANOMALIES SÉCURISÉES CLÔTURÉES SAA", { x: x + 0.2, y: y + 0.45, w: w - 0.4, h: 0.25, fontSize: 7, color: EMERALD, bold: true, fontFace: "Arial" });
+    s7b.addText(`${getPptxCorrectedAnomalies(site).length} ${pptxPlural(getPptxCorrectedAnomalies(site).length, "ANOMALIE CLÔTURÉE", "ANOMALIES CLÔTURÉES")}`, { x: x + 0.2, y: y + 0.45, w: w - 0.4, h: 0.25, fontSize: 7, color: EMERALD, bold: true, fontFace: "Arial" });
 
     const list = getPptxCorrectedAnomalies(site);
-    list.forEach((an, aIdx) => {
+    if (list.length === 0) s7b.addText("Aucune anomalie clôturée enregistrée.", { x: x + 0.2, y: y + 0.9, w: w - 0.4, h: 0.3, fontSize: 8, color: "64748B", italic: true, fontFace: "Arial" });
+    list.forEach((an: any, aIdx: number) => {
       const itemY = y + 0.75 + aIdx * 0.76;
-      s7b.addText(`• ${an.typeRisque.toUpperCase()} : "${an.description}"`, { x: x + 0.2, y: itemY, w: w - 0.4, h: 0.38, fontSize: 7.5, color: TEXT_PRIMARY, bold: true, fontFace: "Arial" });
-      s7b.addText(`  Action: ${an.actionCorrective}`, { x: x + 0.2, y: itemY + 0.38, w: w - 0.4, h: 0.25, fontSize: 6.5, color: "64748B", italic: true, fontFace: "Arial" });
+      s7b.addText(`• ${(an.typeRisque || "n/d").toUpperCase()} : "${an.description || ""}"`, { x: x + 0.2, y: itemY, w: w - 0.4, h: 0.38, fontSize: 7.5, color: TEXT_PRIMARY, bold: true, fontFace: "Arial" });
+      s7b.addText(`  Action: ${an.actionCorrective || "n/d"}`, { x: x + 0.2, y: itemY + 0.38, w: w - 0.4, h: 0.25, fontSize: 6.5, color: "64748B", italic: true, fontFace: "Arial" });
     });
   });
 
@@ -818,8 +740,8 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
   s7b.addText(
     [
       { text: "Les autres CAA sont dans le rapport consolidé des chasses aux anomalies " },
-      { text: "EXCELLENCE ", options: { color: "B8960C", bold: true } },
-      { text: "S.A.", options: { color: "B8960C", bold: true } }
+      { text: "HYDRO", options: { color: "B8960C", bold: true } },
+      { text: "MINES", options: { color: "B8960C", bold: true } }
     ],
     { x: 0.5, y: 6.3, w: 12.3, h: 0.3, align: "center", fontSize: 8.5, color: "475569", bold: true }
   );
@@ -842,21 +764,22 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
     s7c.addShape(pptx.ShapeType.rect, { x, y, w, h: 0.12, fill: { color: GOLD_MINES } });
 
     s7c.addText(`CHANTIER ${site}`, { x: x + 0.3, y: y + 0.2, w: w - 0.6, h: 0.3, fontSize: 13, bold: true, color: SLATE_DARK, fontFace: "Georgia" });
-    s7c.addText("5 ANOMALIES SÉCURISÉES CLÔTURÉES CE MOIS-CI", { x: x + 0.3, y: y + 0.5, w: w - 0.6, h: 0.25, fontSize: 8, color: EMERALD, bold: true, fontFace: "Arial" });
+    s7c.addText(`${getPptxCorrectedAnomalies(site).length} ${pptxPlural(getPptxCorrectedAnomalies(site).length, "ANOMALIE CLÔTURÉE", "ANOMALIES CLÔTURÉES")} CE MOIS-CI`, { x: x + 0.3, y: y + 0.5, w: w - 0.6, h: 0.25, fontSize: 8, color: EMERALD, bold: true, fontFace: "Arial" });
 
     const list = getPptxCorrectedAnomalies(site);
-    list.forEach((an, aIdx) => {
+    if (list.length === 0) s7c.addText("Aucune anomalie clôturée enregistrée.", { x: x + 0.3, y: y + 0.95, w: w - 0.6, h: 0.3, fontSize: 8, color: "64748B", italic: true, fontFace: "Arial" });
+    list.forEach((an: any, aIdx: number) => {
       const itemY = y + 0.82 + aIdx * 0.76;
-      s7c.addText(`• ${an.typeRisque.toUpperCase()} : "${an.description}"`, { x: x + 0.3, y: itemY, w: w - 0.6, h: 0.38, fontSize: 8, color: TEXT_PRIMARY, bold: true, fontFace: "Arial" });
-      s7c.addText(`  Action: ${an.actionCorrective}`, { x: x + 0.3, y: itemY + 0.38, w: w - 0.6, h: 0.25, fontSize: 7, color: "64748B", italic: true, fontFace: "Arial" });
+      s7c.addText(`• ${(an.typeRisque || "n/d").toUpperCase()} : "${an.description || ""}"`, { x: x + 0.3, y: itemY, w: w - 0.6, h: 0.38, fontSize: 8, color: TEXT_PRIMARY, bold: true, fontFace: "Arial" });
+      s7c.addText(`  Action: ${an.actionCorrective || "n/d"}`, { x: x + 0.3, y: itemY + 0.38, w: w - 0.6, h: 0.25, fontSize: 7, color: "64748B", italic: true, fontFace: "Arial" });
     });
   });
 
   s7c.addText(
     [
       { text: "Les autres CAA sont dans le rapport consolidé des chasses aux anomalies " },
-      { text: "EXCELLENCE ", options: { color: "B8960C", bold: true } },
-      { text: "S.A.", options: { color: "B8960C", bold: true } }
+      { text: "HYDRO", options: { color: "B8960C", bold: true } },
+      { text: "MINES", options: { color: "B8960C", bold: true } }
     ],
     { x: 0.5, y: 6.3, w: 12.3, h: 0.3, align: "center", fontSize: 8.5, color: "475569", bold: true }
   );
@@ -873,14 +796,10 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
 
   // Conformity circular progress mimic
   s8.addShape(pptx.ShapeType.ellipse, { x: 0.8, y: 1.6, w: 1.5, h: 1.5, line: { color: GOLD_MINES, width: 6 } });
-  s8.addText(`${safetyScoreAvg}%`, { x: 0.8, y: 1.95, w: 1.5, h: 0.6, align: "center", fontSize: 20, color: SLATE_DARK, bold: true, fontFace: "Georgia" });
+  s8.addText(safetyScoreAvg === null ? "n/d" : `${safetyScoreAvg}%`, { x: 0.8, y: 1.95, w: 1.5, h: 0.6, align: "center", fontSize: 20, color: SLATE_DARK, bold: true, fontFace: "Georgia" });
 
   s8.addText("SCORE MOYEN DE SÉCURITÉ DES TAILLES", { x: 2.5, y: 1.6, w: 3.7, h: 0.35, fontSize: 10, color: SLATE_DARK, bold: true, fontFace: "Arial" });
   s8.addText("Résultat agrégé des grilles d'audit de conformité mensuelle sur l'ensemble de nos galeries d'exploitation.", { x: 2.5, y: 1.95, w: 3.7, h: 0.9, fontSize: 8.5, color: TEXT_SECONDARY, fontFace: "Arial" });
-
-  // Standard Badge limit
-  s8.addShape(pptx.ShapeType.rect, { x: 2.5, y: 2.85, w: 3.4, h: 0.3, fill: { color: "F0FDF4" } });
-  s8.addText("✓ SEUIL MINIMUM CONTRACTUEL ADMISSIBLE : 80%", { x: 2.6, y: 2.88, w: 3.2, h: 0.25, fontSize: 7, color: EMERALD, bold: true, fontFace: "Arial" });
 
   // Right card: 3 Mini statistics box representing Visites, CAPA index, Access index
   s8.addShape(pptx.ShapeType.rect, { x: 6.8, y: 1.4, w: 6.0, h: 1.9, fill: { color: WHITE }, line: { color: BORDER_COLOR, width: 1 } });
@@ -888,8 +807,8 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
 
   const slots = [
     { num: (data.audits ? data.audits.length : data.plans.length).toString(), label: "Audits", col: "0EA5E9" },
-    { num: `${Math.round(safetyScoreAvg * 0.94)}%`, label: "Taux CAPA", col: EMERALD },
-    { num: ltaCount > 0 ? "0%" : "100%", label: "Accès Sûr", col: GOLD_MINES }
+    { num: (data.plans || []).length > 0 ? `${Math.round(((data.plans || []).filter((pl: any) => pl.statut === "TERMINE").length / (data.plans || []).length) * 100)}%` : "n/d", label: "Taux CAPA", col: EMERALD },
+    { num: String((data.plans || []).length), label: "Actions CAPA", col: GOLD_MINES }
   ];
 
   slots.forEach((slot, idx) => {
@@ -913,49 +832,21 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
   let complianceTitle = "Conformité";
 
   if (isGroupConsolidated) {
-    compSectors = ["SMI", "OUMEJRANE", "OUANSIMI", "KOUDIA", "BOU-AZZER"];
     complianceTitle = "Conformité par Chantier (%)";
-    const siteCompliance = compSectors.map(site => {
-      const stats = data.getSiteStats ? data.getSiteStats(site) : null;
-      return stats ? (stats.score || 90) : 90;
-    });
-    complianceChartData = [
-      {
-        name: "Score de Conformité",
-        labels: compSectors,
-        values: siteCompliance
-      }
-    ];
-  } else if (isSMIOnly) {
-    compSectors = ["IMITER 1", "IMITER 2", "IMITER EST"];
-    complianceTitle = "Conformité par Secteur (%)";
-    const sectorCompliance = compSectors.map(sec => {
-      let scoreAvg = 90;
-      if (sec === "IMITER 1") scoreAvg = Math.min(100, safetyScoreAvg + 2);
-      else if (sec === "IMITER 2") scoreAvg = Math.max(75, safetyScoreAvg - 4);
-      else scoreAvg = Math.min(100, safetyScoreAvg - 1);
-      return scoreAvg;
-    });
-    complianceChartData = [
-      {
-        name: "Score de Conformité",
-        labels: compSectors,
-        values: sectorCompliance
-      }
-    ];
-  } else {
-    // For single sites (OUMEJRANE, KOUDIA, OUANSIMI, BOU-AZZER):
-    compSectors = [data.sites[0], "CIBLE REQUISE"];
-    complianceTitle = `Conformité du Chantier vs Cible (Site ${data.sites[0]})`;
-    complianceChartData = [
-      {
-        name: "Conformité",
-        labels: compSectors,
-        values: [safetyScoreAvg, 80]
-      }
-    ];
+    const scored = ["SMI", "OUMEJRANE", "OUANSIMI", "KOUDIA", "BOU-AZZER"]
+      .map(site => ({ site, stats: data.getSiteStats ? data.getSiteStats(site) : null }))
+      .filter(x => x.stats && typeof x.stats.score === "number");
+    compSectors = scored.map(x => x.site);
+    complianceChartData = [{ name: "Score de Conformité", labels: compSectors, values: scored.map(x => x.stats.score) }];
+  } else if (safetyScoreAvg !== null) {
+    compSectors = [data.sites[0]];
+    complianceTitle = `Conformité du Chantier (Site ${data.sites[0]})`;
+    complianceChartData = [{ name: "Conformité", labels: compSectors, values: [safetyScoreAvg] }];
   }
 
+  if (complianceChartData.length === 0 || compSectors.length === 0) {
+    s8.addText("AUCUNE DONNÉE DE CONFORMITÉ DISPONIBLE POUR CETTE PÉRIODE.", { x: 0.7, y: 4.8, w: 5.5, h: 0.5, align: "center", fontSize: 10, color: "64748B", bold: true, fontFace: "Arial" });
+  } else
   s8.addChart("bar", complianceChartData, {
     x: 0.7,
     y: 3.8,
@@ -986,13 +877,12 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
       .concat([...customAuditsList].filter((pl: any) => pl.statut === "TERMINE"));
 
     const rows = sortedCAPAs.slice(0, 3).map((pl: any) => {
-      const avancementVal = pl.statut === "TERMINE" ? "100%" : (pl.statut === "EN COURS" ? "50%" : "0%");
       const descStr = pl.description || "";
       const truncatedDesc = descStr.length > 35 ? descStr.substring(0, 32) + "..." : descStr;
       return [
         String(pl.site || ""),
         String(truncatedDesc),
-        String(pl.delai || "Revue") + ` (${avancementVal})`
+        String(pl.delai || "n/d") + ` (${pl.statut || "n/d"})`
       ];
     });
 
@@ -1042,23 +932,23 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
     s8b.addShape(pptx.ShapeType.rect, { x, y, w, h: 0.12, fill: { color: "0284C7" } });
 
     const audits = getPptxAuditsForSite(site);
-    const score = audits[0]?.score || 85;
 
     s8b.addText(`CHANTIER ${site}`, { x: x + 0.2, y: y + 0.2, w: w - 0.4, h: 0.3, fontSize: 11, bold: true, color: SLATE_DARK, fontFace: "Georgia" });
-    s8b.addText(`5 AUDITS DE CONFORMITÉ — MOYENNE ${score}%`, { x: x + 0.2, y: y + 0.45, w: w - 0.4, h: 0.25, fontSize: 7, color: EMERALD, bold: true, fontFace: "Arial" });
+    s8b.addText(`${audits.length} ${pptxPlural(audits.length, "AUDIT", "AUDITS")} DE CONFORMITÉ — MOYENNE ${pptxAuditAverage(audits)}`, { x: x + 0.2, y: y + 0.45, w: w - 0.4, h: 0.25, fontSize: 7, color: EMERALD, bold: true, fontFace: "Arial" });
 
-    audits.forEach((au, aIdx) => {
+    if (audits.length === 0) s8b.addText("Aucun audit enregistré.", { x: x + 0.2, y: y + 0.9, w: w - 0.4, h: 0.3, fontSize: 8, color: "64748B", italic: true, fontFace: "Arial" });
+    audits.forEach((au: any, aIdx: number) => {
       const itemY = y + 0.75 + aIdx * 0.76;
-      s8b.addText(`• ${au.zone || au.secteur} : ${au.score || 85}%`, { x: x + 0.2, y: itemY, w: w - 0.4, h: 0.38, fontSize: 7.5, color: TEXT_PRIMARY, bold: true, fontFace: "Arial" });
-      s8b.addText(`  Inspecté par: ${au.auditeur}  |  Obj: ${au.objetVisite}`, { x: x + 0.2, y: itemY + 0.38, w: w - 0.4, h: 0.25, fontSize: 6.5, color: "64748B", italic: true, fontFace: "Arial" });
+      s8b.addText(`• ${au.zone || au.secteur || "n/d"} : ${typeof au.score === "number" ? au.score + "%" : "n/d"}`, { x: x + 0.2, y: itemY, w: w - 0.4, h: 0.38, fontSize: 7.5, color: TEXT_PRIMARY, bold: true, fontFace: "Arial" });
+      s8b.addText(`  Inspecté par: ${au.auditeur || "n/d"}  |  Obj: ${au.objetVisite || "n/d"}`, { x: x + 0.2, y: itemY + 0.38, w: w - 0.4, h: 0.25, fontSize: 6.5, color: "64748B", italic: true, fontFace: "Arial" });
     });
   });
 
   s8b.addText(
     [
       { text: "Les autres audits de conformité de terrain sont dans le rapport consolidé des visites sécurité " },
-      { text: "EXCELLENCE ", options: { color: "B8960C", bold: true } },
-      { text: "S.A.", options: { color: "B8960C", bold: true } }
+      { text: "HYDRO", options: { color: "B8960C", bold: true } },
+      { text: "MINES", options: { color: "B8960C", bold: true } }
     ],
     { x: 0.5, y: 6.3, w: 12.3, h: 0.3, align: "center", fontSize: 8.5, color: "475569", bold: true }
   );
@@ -1081,23 +971,23 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
     s8c.addShape(pptx.ShapeType.rect, { x, y, w, h: 0.12, fill: { color: GOLD_MINES } });
 
     const audits = getPptxAuditsForSite(site);
-    const score = audits[0]?.score || 85;
 
     s8c.addText(`CHANTIER ${site}`, { x: x + 0.3, y: y + 0.2, w: w - 0.6, h: 0.3, fontSize: 13, bold: true, color: SLATE_DARK, fontFace: "Georgia" });
-    s8c.addText(`5 AUDITS DE CONFORMITÉ — MOYENNE ${score}%`, { x: x + 0.3, y: y + 0.5, w: w - 0.6, h: 0.25, fontSize: 8, color: EMERALD, bold: true, fontFace: "Arial" });
+    s8c.addText(`${audits.length} ${pptxPlural(audits.length, "AUDIT", "AUDITS")} DE CONFORMITÉ — MOYENNE ${pptxAuditAverage(audits)}`, { x: x + 0.3, y: y + 0.5, w: w - 0.6, h: 0.25, fontSize: 8, color: EMERALD, bold: true, fontFace: "Arial" });
 
-    audits.forEach((au, aIdx) => {
+    if (audits.length === 0) s8c.addText("Aucun audit enregistré.", { x: x + 0.3, y: y + 0.95, w: w - 0.6, h: 0.3, fontSize: 8, color: "64748B", italic: true, fontFace: "Arial" });
+    audits.forEach((au: any, aIdx: number) => {
       const itemY = y + 0.82 + aIdx * 0.76;
-      s8c.addText(`• ${au.zone || au.secteur} : ${au.score || 85}%`, { x: x + 0.3, y: itemY, w: w - 0.6, h: 0.38, fontSize: 8, color: TEXT_PRIMARY, bold: true, fontFace: "Arial" });
-      s8c.addText(`  Inspecté par: ${au.auditeur}  |  Obj: ${au.objetVisite}`, { x: x + 0.3, y: itemY + 0.38, w: w - 0.6, h: 0.25, fontSize: 7, color: "64748B", italic: true, fontFace: "Arial" });
+      s8c.addText(`• ${au.zone || au.secteur || "n/d"} : ${typeof au.score === "number" ? au.score + "%" : "n/d"}`, { x: x + 0.3, y: itemY, w: w - 0.6, h: 0.38, fontSize: 8, color: TEXT_PRIMARY, bold: true, fontFace: "Arial" });
+      s8c.addText(`  Inspecté par: ${au.auditeur || "n/d"}  |  Obj: ${au.objetVisite || "n/d"}`, { x: x + 0.3, y: itemY + 0.38, w: w - 0.6, h: 0.25, fontSize: 7, color: "64748B", italic: true, fontFace: "Arial" });
     });
   });
 
   s8c.addText(
     [
       { text: "Les autres audits de conformité de terrain sont dans le rapport consolidé des visites sécurité " },
-      { text: "EXCELLENCE ", options: { color: "B8960C", bold: true } },
-      { text: "S.A.", options: { color: "B8960C", bold: true } }
+      { text: "HYDRO", options: { color: "B8960C", bold: true } },
+      { text: "MINES", options: { color: "B8960C", bold: true } }
     ],
     { x: 0.5, y: 6.3, w: 12.3, h: 0.3, align: "center", fontSize: 8.5, color: "475569", bold: true }
   );
@@ -1111,7 +1001,7 @@ export const generateMonthlyHSEPTTX = (filename: string, data: any): void => {
 
   // Left card: long text commitments
   s9.addShape(pptx.ShapeType.rect, { x: 0.5, y: 1.4, w: 7.9, h: 5.1, fill: { color: WHITE }, line: { color: BORDER_COLOR, width: 1 } });
-  s9.addText("ENGAGEMENT INALIÉNABLE ENVERS LA SÉCURITÉ DE NOTRE PERSONNEL S.A.", { x: 0.8, y: 1.7, w: 7.3, h: 0.45, fontSize: 11, color: GOLD_MINES, bold: true, fontFace: "Georgia" });
+  s9.addText("ENGAGEMENT INALIÉNABLE ENVERS LA SÉCURITÉ DE NOTRE PERSONNEL", { x: 0.8, y: 1.7, w: 7.3, h: 0.45, fontSize: 11, color: GOLD_MINES, bold: true, fontFace: "Georgia" });
   s9.addShape(pptx.ShapeType.rect, { x: 0.8, y: 2.15, w: 4.0, h: 0.04, fill: { color: GOLD_MINES } });
 
   const bullets = [

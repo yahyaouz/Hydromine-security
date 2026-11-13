@@ -1409,7 +1409,7 @@ export function DirectionDashboard({ user }: { user: any }) {
   const allEvenements = db.getEvenements();
   const allAnomalies = db.getAnomalies();
   const allAudits = db.getAudits();
-  const allSensibilisations = db.getSensibilisations();
+  const allSensibilisations = db.getSensibilisationsRealisees();
   const allStatsHeures = db.getStatsHeures();
 
   const sitesData = SITES.map(site => {

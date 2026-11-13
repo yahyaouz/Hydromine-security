@@ -1,18 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import {
-  Leaf,
-  Layers,
-  FileCheck,
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  Save,
-  RotateCw,
-  Building,
-  Info,
-  Calendar,
-  AlertCircle
-} from "lucide-react";
+import { Leaf, AlertTriangle, CheckCircle2, Clock, Save, RotateCw, Building, Calendar, AlertCircle } from "lucide-react";
 import {
   Site,
   ConditionEnv,
@@ -32,7 +19,6 @@ import {
 } from "../constants/contexteEnvironnemental";
 
 interface ContexteEnvironnementalModuleProps {
-  teslaMode?: boolean;
   defaultSite?: Site;
 }
 
@@ -52,7 +38,6 @@ function getTodayIso(): string {
 }
 
 export const ContexteEnvironnementalModule: React.FC<ContexteEnvironnementalModuleProps> = ({
-  teslaMode = false,
   defaultSite
 }) => {
   const currentUser = useMemo(() => db.getCurrentUser(), []);

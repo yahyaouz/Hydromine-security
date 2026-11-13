@@ -299,6 +299,107 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Journal des modifications des dialogues de sécurité : en ajout seul (immuable), isolé par site
+    match /dialogue_edit_logs/{id} {
+      allow get: if canReadSite(existing().site);
+      allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create: if isValidId(id) && canAccessSite(incoming().site)
+        && incoming().modifiedBy is string
+        && incoming().changes is list;
+      // Ré-envoi identique autorisé (reprise de synchronisation) ; toute modification réelle est refusée
+      allow update: if request.resource.data == resource.data;
+      allow delete: if false;
+    }
+
+    // Journal des modifications des visites de terrain : en ajout seul (immuable), isolé par site
+    match /audit_edit_logs/{id} {
+      allow get: if canReadSite(existing().site);
+      allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create: if isValidId(id) && canAccessSite(incoming().site)
+        && incoming().modifiedBy is string
+        && incoming().changes is list;
+      // Ré-envoi identique autorisé (reprise de synchronisation) ; toute modification réelle est refusée
+      allow update: if request.resource.data == resource.data;
+      allow delete: if false;
+    }
+
+    match /risque_edit_logs/{id} {
+      allow get: if canReadSite(existing().site);
+      allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create: if isValidId(id) && canAccessSite(incoming().site)
+        && incoming().modifiedBy is string
+        && incoming().changes is list;
+      // Ré-envoi identique autorisé (reprise de synchronisation) ; toute modification réelle est refusée
+      allow update: if request.resource.data == resource.data;
+      allow delete: if false;
+    }
+
+    match /objectif_edit_logs/{id} {
+      allow get: if canReadSite(existing().site);
+      allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create: if isValidId(id) && canAccessSite(incoming().site)
+        && incoming().modifiedBy is string
+        && incoming().changes is list;
+      // Ré-envoi identique autorisé (reprise de synchronisation) ; toute modification réelle est refusée
+      allow update: if request.resource.data == resource.data;
+      allow delete: if false;
+    }
+
+    match /changement_edit_logs/{id} {
+      allow get: if canReadSite(existing().site);
+      allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create: if isValidId(id) && canAccessSite(incoming().site)
+        && incoming().modifiedBy is string
+        && incoming().changes is list;
+      // Ré-envoi identique autorisé (reprise de synchronisation) ; toute modification réelle est refusée
+      allow update: if request.resource.data == resource.data;
+      allow delete: if false;
+    }
+
+    match /fournisseur_edit_logs/{id} {
+      allow get: if canReadSite(existing().site);
+      allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create: if isValidId(id) && canAccessSite(incoming().site)
+        && incoming().modifiedBy is string
+        && incoming().changes is list;
+      // Ré-envoi identique autorisé (reprise de synchronisation) ; toute modification réelle est refusée
+      allow update: if request.resource.data == resource.data;
+      allow delete: if false;
+    }
+
+    match /permis_edit_logs/{id} {
+      allow get: if canReadSite(existing().site);
+      allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create: if isValidId(id) && canAccessSite(incoming().site)
+        && incoming().modifiedBy is string
+        && incoming().changes is list;
+      // Ré-envoi identique autorisé (reprise de synchronisation) ; toute modification réelle est refusée
+      allow update: if request.resource.data == resource.data;
+      allow delete: if false;
+    }
+
+    match /loi_edit_logs/{id} {
+      allow get: if canReadSite(existing().site);
+      allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create: if isValidId(id) && canAccessSite(incoming().site)
+        && incoming().modifiedBy is string
+        && incoming().changes is list;
+      // Ré-envoi identique autorisé (reprise de synchronisation) ; toute modification réelle est refusée
+      allow update: if request.resource.data == resource.data;
+      allow delete: if false;
+    }
+
+    match /parametres_edit_logs/{id} {
+      allow get: if canReadSite(existing().site);
+      allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create: if isValidId(id) && canAccessSite(incoming().site)
+        && incoming().modifiedBy is string
+        && incoming().changes is list;
+      // Ré-envoi identique autorisé (reprise de synchronisation) ; toute modification réelle est refusée
+      allow update: if request.resource.data == resource.data;
+      allow delete: if false;
+    }
+
     match /iso_scores/{id} {
       allow read: if isApprovedUser();
       allow create, update: if isApprovedUser() 

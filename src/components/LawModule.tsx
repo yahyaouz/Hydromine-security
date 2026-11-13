@@ -1,88 +1,46 @@
-import React, { useState, useEffect, useRef, cloneElement, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import {
-  Shield, Home, BookOpen, AlertTriangle, Slash, BarChart2, BarChart3, CheckCircle, RefreshCcw, User,
-  MapPin, Clock, ChevronRight, ChevronLeft, ChevronDown, PlusCircle, Edit2, UserPlus, FolderTree,
-  Move, TrendingDown, TrendingUp, Triangle, Users, Settings, Plus, Sparkles, FileText, Filter,
-  Search, Trash2, ChartArea, FileDown, ClipboardCheck, Activity, Newspaper, ShieldCheck, BrainCircuit,
-  Award, Camera, Timer, History, Edit, Lock, Globe, Calendar, Zap, Wind, Flame, Lightbulb,
-  ArrowLeft, ArrowRight, ShieldAlert, Book, HelpCircle, Scale, ExternalLink, AlertOctagon, Mic,
-  MessageSquare, Square, Play, Pause, Circle, RotateCcw, Cpu, XCircle, Bell, TriangleAlert,
-  Moon, Sun, Trophy, Sliders, PanelLeftOpen, PanelLeftClose, LogOut, Send, Eye, Megaphone,
-  Info, Mail, Monitor, Smartphone, Wifi, WifiOff, RefreshCw, FolderOpen, Paperclip, ChevronUp,
-  Upload, X, Target, Check, Layers
+  AlertTriangle, CheckCircle, MapPin, ChevronDown, Plus, FileText, Search, Trash2,
+  FileDown, ShieldCheck, History, Globe, Calendar, Wind, Lightbulb, ShieldAlert,
+  HelpCircle, Scale, ExternalLink, AlertOctagon, RefreshCw, ChevronUp, X, Check, Layers
 } from "lucide-react";
-import { motion, AnimatePresence } from "motion/react";
+import { motion } from "motion/react";
 import {
-  Site, AuditSection, Sensibilisation, Evenement, Avertissement, StatsHeures, Travailleur, Audit,
-  PlanAction, UserProfile, Anomaly, EmergencyAlert, Take5, VehicleCheck, EnvMonitoring, LockedMonth,
-  LegalReference, LawCategory, SafetyFlash, SafetyToolTemplate, EnrichedSafetyTheme, SafetyQuizQuestion,
-  Witness, RisqueRegistre, ObjectifCible, NiveauProbabilite, NiveauGravite, VLEP, SiteConfig,
-  ChecklistItemConfig, AuditPointage, PointageExplanation, PlannedDay, DialogueEditLog, HierarchyCategory,
-  MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, HseWeeklyReport,
-  IsoObligation, ObligationFrequence, ObligationStatut, ObligationEcheance, DocumentIso, DocCategorie,
-  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog, LoiEvaluation,
-  ExigenceConformite, SourceExigence, SeuilEnv
+  Site, PlanAction, LegalReference, LawCategory, LoiEvaluation, ExigenceConformite,
+  SourceExigence, LoiEditLog
 } from "../types";
-import { db, SecurityThreat, BannedUser } from "../lib/db";
-import { sanitizeInput, detectThreat, validateImageFile, buildThreatReport } from "../lib/security";
-import { auth, db as firestore, storage } from "../lib/firebase";
-import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
-import { doc, onSnapshot, collection } from "firebase/firestore";
-import { PDFDownloadLink } from "./PDFDownloadLink";
-import { ISO_DETAILS } from "../constants/isoData";
-import { ISO_CLAUSES_MAP, getIsoScoreStatus, getIsoScoreColor, getIsoScoreLabel } from "../constants/isoMapping";
-import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calculerDateRevision } from "../constants/documentsObligatoires";
+import { db } from "../lib/db";
 import { LAWS_DATA, PERIODE_REVUE_LEGALE_MOIS } from "../constants/laws";
 import { PERIODE_REVUE_EXIGENCES_MOIS, MIN_TEXTE_EXIGENCE, MIN_INTITULE_EXIGENCE, THEMES_EXIGENCES } from "../constants/exigences";
 import { VLEP_DATA } from "../constants/vlep";
-import { SAFETY_FLASHES, SAFETY_TOOLS, ENRICHED_THEMES } from "../constants/safetyCulture";
-import {
-  generateSensibilisationPDF,
-  generateEvenementPDF,
-  generateSafetyHighlightsPDF,
-  generateAuditPDF,
-  generateAnomalyPDF,
-  generateDailyAnomalyPDF,
-  generateMonthlyHSEReport,
-  generateLegalAuditPDF,
-  generateIsoAuditPdf,
-} from "../lib/pdf";
-import { Pagination } from "./CommonUI";
+import { generateLegalAuditPDF } from "../lib/pdf";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
-const THEMES = [
-  "Gestion des parois et purge (Puits/Galeries)",
-  "Risques Gaz : CO, NO2 et méthane au fond",
-  "Ventilation : Circuit d'air et barrages",
-  "Manipulation des explosifs et tirs de mine",
-  "Consignation et Lock-Out électrique",
-  "Circulation des engins en rampe et galeries",
-  "Soutènement : Boulonnage, Grillage et Gunitage",
-  "Incendie au fond : Utilisation des auto-sauveteurs",
-  "Travail en hauteur sur échelles et plateformes",
-  "Manutention manuelle et ergonomie en milieu exigu",
-  "Risques liés aux convoyeurs et points rentrants",
-  "Signalisation et communication au fond (Radio/Codes)",
-  "Lutte contre la poussière : Abattage et Arrosage",
-  "Premiers secours en milieu souterrain",
-  "Gestion des huiles usagées et des déversements",
-  "Vérification des engins avant poste (Prise en main)",
-  "Consignes en cas de perte de visibilité (Fumée/Poussière)",
-  "Sécurité du personnel en zone de tir",
-  "Gestion des déchets et propreté des galeries",
-];
 
+// Dates locales (jamais UTC) et recherche insensible aux accents
+const localDateStr = (d: Date = new Date()): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const addMonthsLocal = (dateStr: string, n: number): string => {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return localDateStr(new Date(y, (m || 1) - 1 + n, d || 1));
+};
+const normalizeSearch = (v?: string): string =>
+  (v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 export function LawModule() {
   const [laws] = useState<LegalReference[]>(LAWS_DATA);
   const [filter, setFilter] = useState<LawCategory | "TOUS">("TOUS");
   const [search, setSearch] = useState("");
 
   const currentUser = db.getCurrentUser();
-  const canCreateGlobal = currentUser?.site === 'TOUS' || currentUser?.role === 'ADMIN_HSE' || (currentUser as any)?.actualRole === 'SUPER_ADMIN';
+  const cu: any = currentUser || {};
+  const isAdmin = cu.role === 'ADMIN_HSE' || cu.role === 'SUPER_ADMIN' || cu.actualRole === 'SUPER_ADMIN' || cu.actualRole === 'ADMIN';
+  const lockedSite: Site | '' = !isAdmin && cu.site && cu.site !== 'TOUS' ? (cu.site as Site) : '';
+  const visibleSites: Site[] = lockedSite ? [lockedSite] : SITES;
+  const canCreateGlobal = isAdmin || cu.site === 'TOUS';
 
   const [lawTab, setLawTab] = useState<'LEGAL' | 'EXIGENCES'>('LEGAL');
-  const [selectedSite, setSelectedSite] = useState<Site>("SMI");
+  const [selectedSite, setSelectedSite] = useState<Site>(lockedSite || "SMI");
   const [evaluations, setEvaluations] = useState<LoiEvaluation[]>(() => db.getLoiEvaluations());
   const [exigences, setExigences] = useState<ExigenceConformite[]>(() => db.getExigencesConformite());
   const [exigenceSearch, setExigenceSearch] = useState('');
@@ -100,6 +58,12 @@ export function LawModule() {
   const [newSite, setNewSite] = useState<Site | 'TOUS'>(selectedSite);
   const [newFormError, setNewFormError] = useState<string | null>(null);
   const [exigenceNotice, setExigenceNotice] = useState<string | null>(null);
+  const [logs, setLogs] = useState<LoiEditLog[]>(() => db.getLoiEditLogs());
+  const [showJournal, setShowJournal] = useState(false);
+  const [capaForm, setCapaForm] = useState<{ key: string; responsable: string; delai: string } | null>(null);
+  const [capaError, setCapaError] = useState<string | null>(null);
+  const [capaBusy, setCapaBusy] = useState(false);
+  const [confirmRetirerId, setConfirmRetirerId] = useState<string | null>(null);
 
   // Formulaire d'édition par exigence
   const [draftExigApplicables, setDraftExigApplicables] = useState<Record<string, 'OUI' | 'NON' | 'A_DETERMINER'>>({});
@@ -114,16 +78,15 @@ export function LawModule() {
   const [declarationError, setDeclarationError] = useState<string | null>(null);
   const [savingDeclaration, setSavingDeclaration] = useState(false);
 
-  // Synchronisation des mises à jour globales
+  // Synchronisation des mises à jour (locales et temps réel)
   useEffect(() => {
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key?.includes('exigences_conformite') || e.key?.includes('lois_evaluations')) {
-        setEvaluations(db.getLoiEvaluations());
-        setExigences(db.getExigencesConformite());
-      }
+    const refresh = () => {
+      setEvaluations(db.getLoiEvaluations());
+      setExigences(db.getExigencesConformite());
+      setLogs(db.getLoiEditLogs());
     };
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
+    const off = db.onChange(refresh);
+    return () => { if (typeof off === 'function') off(); };
   }, []);
 
   // Synchroniser le site du nouveau formulaire avec selectedSite si non 'TOUS'
@@ -194,13 +157,47 @@ export function LawModule() {
     }
   };
 
+  const persistLaw = async (
+    law: LegalReference,
+    o: { applicable: 'OUI' | 'NON' | 'A_DETERMINER'; statut: 'CONFORME' | 'NON_CONFORME' | 'NON_EVALUE'; preuve: string; planActionId?: string; forceDeterm?: boolean; forceEval?: boolean }
+  ) => {
+    const ev = getEvaluationForLaw(law.id);
+    const today = localDateStr();
+    const applicable = o.applicable;
+    // La conformité ne s'évalue que pour un texte applicable
+    const statut = applicable === 'OUI' ? o.statut : 'NON_EVALUE';
+    const dateDetermination = (applicable === 'OUI' || applicable === 'NON')
+      ? ((o.forceDeterm || applicable !== ev.applicable || !ev.dateDetermination) ? today : ev.dateDetermination)
+      : undefined;
+    const evaluated = statut === 'CONFORME' || statut === 'NON_CONFORME';
+    const dateEvaluation = evaluated
+      ? ((o.forceEval || statut !== ev.statutConformite || !ev.dateEvaluation) ? today : ev.dateEvaluation)
+      : undefined;
+    await db.saveLoiEvaluation({
+      id: ev.id,
+      lawId: law.id,
+      site: selectedSite,
+      applicable,
+      dateDetermination,
+      statutConformite: statut,
+      dateEvaluation,
+      preuve: o.preuve.trim(),
+      planActionId: o.planActionId !== undefined ? o.planActionId : ev.planActionId,
+      evaluePar: evaluated ? (currentUser?.name || ev.evaluePar) : ev.evaluePar,
+    }, law.title);
+    setEvaluations(db.getLoiEvaluations());
+    setLogs(db.getLoiEditLogs());
+  };
+
   const handleSaveEvaluation = async (lawId: string) => {
+    const law = laws.find(l => l.id === lawId);
+    if (!law || (lockedSite && selectedSite !== lockedSite)) return;
     const ev = getEvaluationForLaw(lawId);
     const applicable = draftApplicables[lawId] !== undefined ? draftApplicables[lawId] : ev.applicable;
     const statutConformite = draftStatuts[lawId] !== undefined ? draftStatuts[lawId] : ev.statutConformite;
     const preuve = draftPreuves[lawId] !== undefined ? draftPreuves[lawId] : (ev.preuve || '');
 
-    if (statutConformite === 'CONFORME' && preuve.trim().length < 15) {
+    if (applicable === 'OUI' && statutConformite === 'CONFORME' && preuve.trim().length < 15) {
       setValidationErrors(prev => ({
         ...prev,
         [lawId]: "Preuve obligatoire (min. 15 caractères, règle de saisie de l'application) pour valider la conformité."
@@ -209,85 +206,64 @@ export function LawModule() {
     }
 
     setSavingId(lawId);
-    const todayStr = new Date().toISOString().slice(0, 10);
-    const dateDetermination = (applicable === 'OUI' || applicable === 'NON') ? (ev.dateDetermination || todayStr) : undefined;
-    const dateEvaluation = (statutConformite === 'CONFORME' || statutConformite === 'NON_CONFORME') ? (ev.dateEvaluation || todayStr) : undefined;
-
-    await db.saveLoiEvaluation({
-      id: ev.id,
-      lawId,
-      site: selectedSite,
-      applicable,
-      dateDetermination,
-      statutConformite,
-      dateEvaluation,
-      preuve: preuve.trim(),
-      planActionId: ev.planActionId
-    });
-
-    setEvaluations(db.getLoiEvaluations());
-    setSavingId(null);
+    try {
+      await persistLaw(law, { applicable, statut: statutConformite, preuve });
+      setDraftApplicables(prev => { const n = { ...prev }; delete n[lawId]; return n; });
+      setDraftStatuts(prev => { const n = { ...prev }; delete n[lawId]; return n; });
+      setDraftPreuves(prev => { const n = { ...prev }; delete n[lawId]; return n; });
+    } finally {
+      setSavingId(null);
+    }
   };
 
-  const handleCreateCAPA = async (law: LegalReference) => {
+  const handleCreateCAPA = async (law: LegalReference, responsable: string, delai: string): Promise<boolean> => {
     const ev = getEvaluationForLaw(law.id);
-    const paId = `pa-loi-${selectedSite}-${law.id}-${Date.now().toString().slice(-4)}`;
+    const applicable = draftApplicables[law.id] !== undefined ? draftApplicables[law.id] : ev.applicable;
+    const preuve = draftPreuves[law.id] !== undefined ? draftPreuves[law.id] : (ev.preuve || '');
+    if (applicable !== 'OUI') {
+      setCapaError("Le texte doit être déclaré applicable avant de créer un plan d'action.");
+      return false;
+    }
+    const paId = crypto.randomUUID();
     const newPA: PlanAction = {
       id: paId,
       description: `Mise en conformité légale : ${law.title} (${selectedSite})`,
-      responsable: "Responsable HSE Site",
-      delai: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
+      responsable: responsable.trim(),
+      delai,
       statut: "A FAIRE",
       originId: law.id,
       originType: "MANUEL",
       site: selectedSite,
       createdAt: new Date().toISOString()
     };
-
     await db.addPlanAction(newPA);
-    const todayStr = new Date().toISOString().slice(0, 10);
-    await db.saveLoiEvaluation({
-      id: ev.id,
-      lawId: law.id,
-      site: selectedSite,
-      applicable: ev.applicable === 'A_DETERMINER' ? 'OUI' : ev.applicable,
-      dateDetermination: ev.dateDetermination || todayStr,
-      statutConformite: 'NON_CONFORME',
-      dateEvaluation: ev.dateEvaluation || todayStr,
-      preuve: ev.preuve,
-      planActionId: paId
-    });
-
-    setEvaluations(db.getLoiEvaluations());
+    await persistLaw(law, { applicable: 'OUI', statut: 'NON_CONFORME', preuve, planActionId: paId });
+    setDraftApplicables(prev => { const n = { ...prev }; delete n[law.id]; return n; });
+    setDraftStatuts(prev => { const n = { ...prev }; delete n[law.id]; return n; });
+    setDraftPreuves(prev => { const n = { ...prev }; delete n[law.id]; return n; });
+    return true;
   };
 
   const isDateExpiree = (dateStr?: string, maxMois: number = 12): boolean => {
     if (!dateStr) return false;
-    const limit = new Date();
-    limit.setMonth(limit.getMonth() - maxMois);
-    return dateStr < limit.toISOString().slice(0, 10);
+    return addMonthsLocal(dateStr, maxMois) < localDateStr();
   };
 
   const handleReconfirmerApplicabiliteLoi = async (lawId: string) => {
+    const law = laws.find(l => l.id === lawId);
+    if (!law) return;
     const ev = getEvaluationForLaw(lawId);
-    const todayStr = new Date().toISOString().slice(0, 10);
     setSavingId(lawId);
-    await db.saveLoiEvaluation({
-      id: ev.id,
-      lawId,
-      site: selectedSite,
-      applicable: ev.applicable,
-      dateDetermination: todayStr,
-      statutConformite: ev.statutConformite,
-      dateEvaluation: ev.dateEvaluation,
-      preuve: ev.preuve || '',
-      planActionId: ev.planActionId
-    });
-    setEvaluations(db.getLoiEvaluations());
-    setSavingId(null);
+    try {
+      await persistLaw(law, { applicable: ev.applicable, statut: ev.statutConformite, preuve: ev.preuve || '', forceDeterm: true });
+    } finally {
+      setSavingId(null);
+    }
   };
 
   const handleReevaluerConformiteLoi = async (lawId: string) => {
+    const law = laws.find(l => l.id === lawId);
+    if (!law) return;
     const ev = getEvaluationForLaw(lawId);
     const preuve = (draftPreuves[lawId] !== undefined ? draftPreuves[lawId] : (ev.preuve || '')).trim();
     if (preuve.length < 15) {
@@ -297,21 +273,79 @@ export function LawModule() {
       }));
       return;
     }
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const applicable = draftApplicables[lawId] !== undefined ? draftApplicables[lawId] : ev.applicable;
     setSavingId(lawId);
-    await db.saveLoiEvaluation({
-      id: ev.id,
-      lawId,
-      site: selectedSite,
-      applicable: ev.applicable,
-      dateDetermination: ev.dateDetermination || todayStr,
-      statutConformite: 'CONFORME',
-      dateEvaluation: todayStr,
-      preuve,
-      planActionId: ev.planActionId
-    });
-    setEvaluations(db.getLoiEvaluations());
-    setSavingId(null);
+    try {
+      await persistLaw(law, { applicable, statut: 'CONFORME', preuve, forceEval: true });
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  // Mini-formulaire inline de création de plan d'action (responsable et délai saisis par l'utilisateur)
+  const renderCapaForm = (
+    key: string,
+    defaultResp: string,
+    onCreate: (responsable: string, delai: string) => Promise<boolean>,
+    btnClass: string
+  ) => {
+    if (!capaForm || capaForm.key !== key) {
+      return (
+        <button
+          type="button"
+          data-testid="capa-open"
+          onClick={() => { setCapaForm({ key, responsable: defaultResp, delai: '' }); setCapaError(null); }}
+          className={btnClass}
+        >
+          <AlertTriangle className="w-3.5 h-3.5" />
+          <span>Créer un plan d'action</span>
+        </button>
+      );
+    }
+    const submit = async () => {
+      const resp = capaForm.responsable.trim();
+      if (resp.length < 2) { setCapaError("Le responsable du plan d'action est obligatoire."); return; }
+      if (!capaForm.delai) { setCapaError("Le délai du plan d'action est obligatoire."); return; }
+      if (capaForm.delai < localDateStr()) { setCapaError("Le délai ne peut pas être antérieur à aujourd'hui."); return; }
+      setCapaBusy(true);
+      try {
+        const ok = await onCreate(resp, capaForm.delai);
+        if (ok) { setCapaForm(null); setCapaError(null); }
+      } finally {
+        setCapaBusy(false);
+      }
+    };
+    return (
+      <div className="p-3 bg-white border border-rose-200 rounded-xl space-y-2 w-full" data-testid="capa-form">
+        <input
+          type="text"
+          data-testid="capa-responsable"
+          placeholder="Responsable du plan d'action *"
+          value={capaForm.responsable}
+          onChange={(e) => setCapaForm({ ...capaForm, responsable: e.target.value })}
+          className="w-full text-xs font-bold rounded-lg border border-slate-200 p-2 bg-white text-slate-800"
+        />
+        <input
+          type="date"
+          data-testid="capa-delai"
+          min={localDateStr()}
+          value={capaForm.delai}
+          onChange={(e) => setCapaForm({ ...capaForm, delai: e.target.value })}
+          className="w-full text-xs font-bold rounded-lg border border-slate-200 p-2 bg-white text-slate-800"
+        />
+        {capaError && <p className="text-[10px] text-rose-600 font-bold" data-testid="capa-error">{capaError}</p>}
+        <div className="flex gap-2">
+          <button type="button" data-testid="capa-submit" disabled={capaBusy} onClick={submit}
+            className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer">
+            {capaBusy ? 'Création...' : 'Créer'}
+          </button>
+          <button type="button" data-testid="capa-cancel" onClick={() => { setCapaForm(null); setCapaError(null); }}
+            className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer">
+            Annuler
+          </button>
+        </div>
+      </div>
+    );
   };
 
   // Gestion des exigences du donneur d'ordre, du site et volontaires
@@ -326,25 +360,18 @@ export function LawModule() {
   const activeDeclarations = exigences.filter(
     e => e.kind === 'DECLARATION_AUCUNE' && e.actif !== false && (e.site === selectedSite || e.site === 'TOUS')
   );
-  const activeDeclaration = activeDeclarations.sort((a, b) => (b.dateDeclaration || '').localeCompare(a.dateDeclaration || ''))[0];
+  const activeDeclaration = [...activeDeclarations].sort((a, b) => (b.dateDeclaration || '').localeCompare(a.dateDeclaration || ''))[0];
 
   const isDeclarationValide = Boolean(
     activeDeclaration &&
     activeDeclaration.dateDeclaration &&
-    (() => {
-      const d = new Date(activeDeclaration.dateDeclaration);
-      const now = new Date();
-      const diffMonths = (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth());
-      return diffMonths < PERIODE_REVUE_EXIGENCES_MOIS;
-    })() &&
+    !isDateExpiree(activeDeclaration.dateDeclaration, PERIODE_REVUE_EXIGENCES_MOIS) &&
     Boolean(activeDeclaration.justification && activeDeclaration.justification.trim().length >= MIN_TEXTE_EXIGENCE)
   );
 
   const getDeclarationExpiration = (dateStr?: string) => {
     if (!dateStr) return '';
-    const d = new Date(dateStr);
-    d.setFullYear(d.getFullYear() + 1);
-    return d.toISOString().slice(0, 10);
+    return addMonthsLocal(dateStr, PERIODE_REVUE_EXIGENCES_MOIS);
   };
 
   const getSourceBadge = (source?: SourceExigence) => {
@@ -377,40 +404,72 @@ export function LawModule() {
     }
   };
 
-  const handleCreateCapaExigence = async (ex: ExigenceConformite) => {
-    const paId = `pa-exig-${selectedSite}-${ex.id}-${Date.now().toString().slice(-4)}`;
+  const persistExigence = async (
+    ex: ExigenceConformite,
+    o: { applicable: 'OUI' | 'NON' | 'A_DETERMINER'; statut: 'CONFORME' | 'NON_CONFORME' | 'NON_EVALUE'; preuve: string; planActionId?: string; forceDeterm?: boolean; forceEval?: boolean }
+  ) => {
+    const today = localDateStr();
+    const applicable = o.applicable;
+    const prevApp = ex.applicable || 'A_DETERMINER';
+    const prevStat = ex.statutConformite || 'NON_EVALUE';
+    const statut = applicable === 'OUI' ? o.statut : 'NON_EVALUE';
+    const dateDetermination = (applicable === 'OUI' || applicable === 'NON')
+      ? ((o.forceDeterm || applicable !== prevApp || !ex.dateDetermination) ? today : ex.dateDetermination)
+      : undefined;
+    const evaluated = statut === 'CONFORME' || statut === 'NON_CONFORME';
+    const dateEvaluation = evaluated
+      ? ((o.forceEval || statut !== prevStat || !ex.dateEvaluation) ? today : ex.dateEvaluation)
+      : undefined;
+    await db.saveExigenceConformite({
+      ...ex,
+      applicable,
+      dateDetermination,
+      statutConformite: statut,
+      dateEvaluation,
+      preuve: o.preuve.trim(),
+      planActionId: o.planActionId !== undefined ? o.planActionId : ex.planActionId,
+    });
+    setExigences(db.getExigencesConformite());
+    setLogs(db.getLoiEditLogs());
+  };
+
+  const canEditExigence = (ex: ExigenceConformite) => canCreateGlobal || ex.site !== 'TOUS';
+
+  const handleCreateCapaExigence = async (ex: ExigenceConformite, responsable: string, delai: string): Promise<boolean> => {
+    if (!canEditExigence(ex)) return false;
+    const applicable = draftExigApplicables[ex.id] !== undefined ? draftExigApplicables[ex.id] : (ex.applicable || 'A_DETERMINER');
+    const preuve = draftExigPreuves[ex.id] !== undefined ? draftExigPreuves[ex.id] : (ex.preuve || '');
+    if (applicable !== 'OUI') {
+      setCapaError("L'exigence doit être déclarée applicable avant de créer un plan d'action.");
+      return false;
+    }
+    const paId = crypto.randomUUID();
     const newPA: PlanAction = {
       id: paId,
-      description: `Mise en conformité exigence : ${ex.intitule || 'Exigence'} (${ex.site === 'TOUS' ? 'TOUS' : selectedSite})`,
-      responsable: ex.responsable || "Responsable HSE Site",
-      delai: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
+      description: `Mise en conformité exigence : ${ex.intitule || 'Exigence'} (${ex.site === 'TOUS' ? selectedSite : ex.site})`,
+      responsable: responsable.trim(),
+      delai,
       statut: "A FAIRE",
       originId: ex.id,
       originType: "MANUEL",
       site: ex.site === 'TOUS' ? selectedSite : ex.site,
       createdAt: new Date().toISOString()
     };
-
     await db.addPlanAction(newPA);
-    const todayStr = new Date().toISOString().slice(0, 10);
-    await db.saveExigenceConformite({
-      ...ex,
-      applicable: ex.applicable === 'A_DETERMINER' ? 'OUI' : ex.applicable,
-      dateDetermination: ex.dateDetermination || todayStr,
-      statutConformite: 'NON_CONFORME',
-      dateEvaluation: ex.dateEvaluation || todayStr,
-      planActionId: paId
-    });
-
-    setExigences(db.getExigencesConformite());
+    await persistExigence(ex, { applicable: 'OUI', statut: 'NON_CONFORME', preuve, planActionId: paId });
+    setDraftExigApplicables(prev => { const n = { ...prev }; delete n[ex.id]; return n; });
+    setDraftExigStatuts(prev => { const n = { ...prev }; delete n[ex.id]; return n; });
+    setDraftExigPreuves(prev => { const n = { ...prev }; delete n[ex.id]; return n; });
+    return true;
   };
 
   const handleSaveExigenceEval = async (ex: ExigenceConformite) => {
+    if (!canEditExigence(ex)) return;
     const applicable = draftExigApplicables[ex.id] !== undefined ? draftExigApplicables[ex.id] : (ex.applicable || 'A_DETERMINER');
     const statutConformite = draftExigStatuts[ex.id] !== undefined ? draftExigStatuts[ex.id] : (ex.statutConformite || 'NON_EVALUE');
     const preuve = draftExigPreuves[ex.id] !== undefined ? draftExigPreuves[ex.id] : (ex.preuve || '');
 
-    if (statutConformite === 'CONFORME' && preuve.trim().length < MIN_TEXTE_EXIGENCE) {
+    if (applicable === 'OUI' && statutConformite === 'CONFORME' && preuve.trim().length < MIN_TEXTE_EXIGENCE) {
       setExigValidationErrors(prev => ({
         ...prev,
         [ex.id]: `Preuve obligatoire (min. ${MIN_TEXTE_EXIGENCE} caractères) pour valider la conformité.`
@@ -419,35 +478,28 @@ export function LawModule() {
     }
 
     setSavingExigId(ex.id);
-    const todayStr = new Date().toISOString().slice(0, 10);
-    const dateDetermination = (applicable === 'OUI' || applicable === 'NON') ? (ex.dateDetermination || todayStr) : undefined;
-    const dateEvaluation = (statutConformite === 'CONFORME' || statutConformite === 'NON_CONFORME') ? (ex.dateEvaluation || todayStr) : undefined;
-
-    await db.saveExigenceConformite({
-      ...ex,
-      applicable,
-      dateDetermination,
-      statutConformite,
-      dateEvaluation,
-      preuve: preuve.trim(),
-    });
-
-    setExigences(db.getExigencesConformite());
-    setSavingExigId(null);
+    try {
+      await persistExigence(ex, { applicable, statut: statutConformite, preuve });
+      setDraftExigApplicables(prev => { const n = { ...prev }; delete n[ex.id]; return n; });
+      setDraftExigStatuts(prev => { const n = { ...prev }; delete n[ex.id]; return n; });
+      setDraftExigPreuves(prev => { const n = { ...prev }; delete n[ex.id]; return n; });
+    } finally {
+      setSavingExigId(null);
+    }
   };
 
   const handleReconfirmerApplicabiliteExigence = async (ex: ExigenceConformite) => {
-    const todayStr = new Date().toISOString().slice(0, 10);
+    if (!canEditExigence(ex)) return;
     setSavingExigId(ex.id);
-    await db.saveExigenceConformite({
-      ...ex,
-      dateDetermination: todayStr
-    });
-    setExigences(db.getExigencesConformite());
-    setSavingExigId(null);
+    try {
+      await persistExigence(ex, { applicable: ex.applicable || 'A_DETERMINER', statut: ex.statutConformite || 'NON_EVALUE', preuve: ex.preuve || '', forceDeterm: true });
+    } finally {
+      setSavingExigId(null);
+    }
   };
 
   const handleReevaluerConformiteExigence = async (ex: ExigenceConformite) => {
+    if (!canEditExigence(ex)) return;
     const preuve = (draftExigPreuves[ex.id] !== undefined ? draftExigPreuves[ex.id] : (ex.preuve || '')).trim();
     if (preuve.length < MIN_TEXTE_EXIGENCE) {
       setExigValidationErrors(prev => ({
@@ -456,21 +508,22 @@ export function LawModule() {
       }));
       return;
     }
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const applicable = draftExigApplicables[ex.id] !== undefined ? draftExigApplicables[ex.id] : (ex.applicable || 'A_DETERMINER');
     setSavingExigId(ex.id);
-    await db.saveExigenceConformite({
-      ...ex,
-      statutConformite: 'CONFORME',
-      dateEvaluation: todayStr,
-      preuve
-    });
-    setExigences(db.getExigencesConformite());
-    setSavingExigId(null);
+    try {
+      await persistExigence(ex, { applicable, statut: 'CONFORME', preuve, forceEval: true });
+    } finally {
+      setSavingExigId(null);
+    }
   };
 
   const handleRetirerExigence = async (id: string) => {
+    const ex = exigences.find(e => e.id === id);
+    if (!ex || !canEditExigence(ex)) return;
     await db.retirerExigenceConformite(id);
+    setConfirmRetirerId(null);
     setExigences(db.getExigencesConformite());
+    setLogs(db.getLoiEditLogs());
   };
 
   const handleAddExigenceSubmit = async (e: React.FormEvent) => {
@@ -485,12 +538,13 @@ export function LawModule() {
       setNewFormError("La description ou reformulation de l'exigence est requise (min. 5 caractères).");
       return;
     }
+    const siteCible: Site | 'TOUS' = canCreateGlobal ? newSite : selectedSite;
 
     const hadActiveDecl = activeExigencesSite.length === 0 && Boolean(activeDeclaration && isDeclarationValide);
 
     await db.saveExigenceConformite({
       kind: 'EXIGENCE',
-      site: newSite,
+      site: siteCible,
       actif: true,
       source: newSource,
       documentSource: newDocSource.trim() || undefined,
@@ -504,12 +558,12 @@ export function LawModule() {
     });
 
     setExigences(db.getExigencesConformite());
+    setLogs(db.getLoiEditLogs());
 
     if (hadActiveDecl) {
       setExigenceNotice("La déclaration d'absence d'exigence écrite pour ce chantier a été automatiquement clôturée par l'ajout de cette exigence.");
     }
 
-    // Reset form
     setNewIntitule('');
     setNewDescription('');
     setNewDocSource('');
@@ -523,50 +577,58 @@ export function LawModule() {
       setDeclarationError(`La justification doit comporter au moins ${MIN_TEXTE_EXIGENCE} caractères.`);
       return;
     }
+    const userName = (currentUser?.name || '').trim();
+    if (!userName) {
+      setDeclarationError("Utilisateur non identifié : reconnectez-vous pour signer la déclaration.");
+      return;
+    }
     setSavingDeclaration(true);
-    const todayStr = new Date().toISOString().slice(0, 10);
-    const userName = currentUser?.name || 'Responsable HSE';
-
-    await db.saveExigenceConformite({
-      kind: 'DECLARATION_AUCUNE',
-      site: selectedSite,
-      actif: true,
-      dateDeclaration: todayStr,
-      declarePar: userName,
-      justification: declarationJustif.trim()
-    });
-
-    setExigences(db.getExigencesConformite());
-    setSavingDeclaration(false);
-    setShowDeclarationForm(false);
-    setDeclarationJustif('');
-    setDeclarationError(null);
+    try {
+      await db.saveExigenceConformite({
+        kind: 'DECLARATION_AUCUNE',
+        site: selectedSite,
+        actif: true,
+        dateDeclaration: localDateStr(),
+        declarePar: userName,
+        justification: declarationJustif.trim()
+      });
+      setExigences(db.getExigencesConformite());
+      setLogs(db.getLoiEditLogs());
+      setShowDeclarationForm(false);
+      setDeclarationJustif('');
+      setDeclarationError(null);
+    } finally {
+      setSavingDeclaration(false);
+    }
   };
 
   const filteredExigences = activeExigencesSite.filter(e => {
     const matchTheme = exigenceThemeFilter === 'TOUS' || e.theme === exigenceThemeFilter;
-    const query = exigenceSearch.toLowerCase().trim();
+    const query = normalizeSearch(exigenceSearch);
     if (!query) return matchTheme;
     const matchSearch =
-      (e.intitule || '').toLowerCase().includes(query) ||
-      (e.documentSource || '').toLowerCase().includes(query) ||
-      (e.description || '').toLowerCase().includes(query) ||
-      (e.responsable || '').toLowerCase().includes(query) ||
-      (e.theme || '').toLowerCase().includes(query);
+      normalizeSearch(e.intitule).includes(query) ||
+      normalizeSearch(e.documentSource).includes(query) ||
+      normalizeSearch(e.description).includes(query) ||
+      normalizeSearch(e.responsable).includes(query) ||
+      normalizeSearch(e.theme).includes(query);
     return matchTheme && matchSearch;
   });
 
+  const pointKey = (lawId: string) => `${selectedSite}:${lawId}`;
+
   const togglePoint = (lawId: string, idx: number) => {
-    const lawPoints = { ...(checkedPoints[lawId] || {}) };
+    const k = pointKey(lawId);
+    const lawPoints = { ...(checkedPoints[k] || {}) };
     lawPoints[idx] = !lawPoints[idx];
-    const updated = { ...checkedPoints, [lawId]: lawPoints };
+    const updated = { ...checkedPoints, [k]: lawPoints };
     setCheckedPoints(updated);
-    localStorage.setItem("excellence_laws_points", JSON.stringify(updated));
+    try { localStorage.setItem("excellence_laws_points", JSON.stringify(updated)); } catch (e) { /* stockage indisponible */ }
     // Les points clés restent une aide de lecture et ne valent pas conformité (règle ISO 45001 §6.1.3/9.1.2)
   };
 
   const lawsCheckedCount = (lawId: string) => {
-    return Object.values(checkedPoints[lawId] || {}).filter(Boolean).length;
+    return Object.values(checkedPoints[pointKey(lawId)] || {}).filter(Boolean).length;
   };
 
   const categories: (LawCategory | "TOUS")[] = [
@@ -581,32 +643,38 @@ export function LawModule() {
 
   const filtered = laws.filter((l) => {
     const matchesFilter = filter === "TOUS" || l.category === filter;
+    const q = normalizeSearch(search);
     const matchesSearch =
-      l.title.toLowerCase().includes(search.toLowerCase()) ||
-      l.officialName.toLowerCase().includes(search.toLowerCase()) ||
-      l.category.toLowerCase().includes(search.toLowerCase()) ||
-      l.keyPoints.some((kp) => kp.toLowerCase().includes(search.toLowerCase()));
+      !q ||
+      normalizeSearch(l.title).includes(q) ||
+      normalizeSearch(l.officialName).includes(q) ||
+      normalizeSearch(l.category).includes(q) ||
+      l.keyPoints.some((kp) => normalizeSearch(kp).includes(q));
     return matchesFilter && matchesSearch;
   });
 
-  const lawOfMonth = laws.find((l) => l.isLawOfMonth);
-
-  // Statistiques de conformité dynamiques par site
+  // Statistiques de conformité par site : les textes non applicables sont exclus du calcul
   const currentSiteEvaluations = evaluations.filter((e) => e.site === selectedSite);
+  const evOf = (lawId: string) => currentSiteEvaluations.find((e) => e.lawId === lawId);
+  const applicableLaws = laws.filter((l) => evOf(l.id)?.applicable !== 'NON');
   const complianceStates: Record<string, boolean> = {};
   laws.forEach((l) => {
-    const ev = currentSiteEvaluations.find((e) => e.lawId === l.id);
-    complianceStates[l.id] = ev?.statutConformite === "CONFORME";
+    const ev = evOf(l.id);
+    complianceStates[l.id] = ev?.applicable === 'OUI' && ev?.statutConformite === "CONFORME";
   });
-  const totalCount = laws.length;
-  const compliantCount = laws.filter((l) => complianceStates[l.id]).length;
-  const complianceScore =
-    totalCount > 0 ? (compliantCount / totalCount) * 100 : 0;
+  const totalCount = applicableLaws.length;
+  const compliantCount = applicableLaws.filter((l) => complianceStates[l.id]).length;
+  const nonApplicableCount = laws.length - totalCount;
+  const complianceScore = totalCount > 0 ? (compliantCount / totalCount) * 100 : 0;
+  const gapLaws = applicableLaws.filter((l) => !complianceStates[l.id]);
 
   const evaluatedLawsCount = laws.filter(l => {
-    const ev = currentSiteEvaluations.find(e => e.lawId === l.id);
+    const ev = evOf(l.id);
     return ev && (ev.applicable === 'OUI' || ev.applicable === 'NON');
   }).length;
+
+  const siteLogs = logs.filter(l => l.site === selectedSite || l.site === 'TOUS');
+  const allPlanActionsLaw = db.getPlanActions();
 
   return (
     <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
@@ -648,23 +716,25 @@ export function LawModule() {
             <div
               className={`w-12 h-12 rounded-xl flex items-center justify-center font-black text-lg shadow-sm ${complianceScore >= 80 ? "bg-emerald-500 text-white" : "bg-amber-500 text-white"}`}
             >
-              {Math.round(complianceScore)}%
+              {totalCount > 0 ? `${Math.round(complianceScore)}%` : '–'}
             </div>
             <div>
               <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest leading-none">
                 Taux de Conformité ({selectedSite})
               </p>
               <p className="text-xs font-bold text-slate-900 mt-1">
-                {compliantCount} / {totalCount} Textes Validés
+                {compliantCount} / {totalCount} textes conformes{nonApplicableCount > 0 ? ` (${nonApplicableCount} non applicable${nonApplicableCount > 1 ? 's' : ''} exclu${nonApplicableCount > 1 ? 's' : ''})` : ''}
               </p>
             </div>
           </div>
 
           <button
+            disabled={totalCount === 0}
+            title={totalCount === 0 ? "Aucun texte applicable sur ce site" : undefined}
             onClick={() =>
-              generateLegalAuditPDF(laws, complianceStates, complianceScore)
+              generateLegalAuditPDF(applicableLaws, complianceStates, complianceScore, false, selectedSite)
             }
-            className="px-4 py-3 bg-slate-900 hover:bg-slate-800 text-white border border-[#D4AF37]/50 rounded-2xl font-black text-[10px] uppercase tracking-wider shadow-md transition-all cursor-pointer flex items-center justify-center gap-2"
+            className="px-4 py-3 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed text-white border border-[#D4AF37]/50 rounded-2xl font-black text-[10px] uppercase tracking-wider shadow-md transition-all cursor-pointer flex items-center justify-center gap-2"
           >
             <FileDown className="w-4 h-4 text-[#D4AF37]" />
             <span>Rapport PDF</span>
@@ -686,7 +756,7 @@ export function LawModule() {
             </p>
           </div>
           <div className="text-[10px] font-mono text-amber-200/80 tracking-wider font-extrabold bg-slate-900/60 px-3 py-1 rounded-full border border-[#D4AF37]/40 backdrop-blur-sm">
-            HYDROMINES HSE COMPLIANCE STANDARD v2.1
+            HYDROMINES — RÉFÉRENTIEL LÉGAL
           </div>
         </div>
       </div>
@@ -742,9 +812,10 @@ export function LawModule() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {SITES.map((s) => (
+          {visibleSites.map((s) => (
             <button
               key={s}
+              data-testid={`law-site-${s}`}
               onClick={() => setSelectedSite(s)}
               className={`px-4 py-2 rounded-xl text-xs font-black transition-all ${
                 selectedSite === s
@@ -758,47 +829,40 @@ export function LawModule() {
         </div>
       </div>
 
+      {/* Journal des modifications légales (ajout seul) */}
+      <div className="bg-white rounded-[2rem] border border-slate-200/80 shadow-sm" data-testid="loi-journal">
+        <button
+          type="button"
+          data-testid="loi-journal-toggle"
+          onClick={() => setShowJournal(v => !v)}
+          className="w-full flex items-center justify-between gap-3 px-6 py-4 cursor-pointer"
+        >
+          <span className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-700">
+            <History className="w-4 h-4 text-slate-400" /> Journal des modifications ({siteLogs.length})
+          </span>
+          <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${showJournal ? 'rotate-180' : ''}`} />
+        </button>
+        {showJournal && (
+          <div className="px-6 pb-5 space-y-2 max-h-96 overflow-y-auto">
+            {siteLogs.length === 0 ? (
+              <p className="text-xs text-slate-400 italic">Aucune modification enregistrée pour {selectedSite}.</p>
+            ) : siteLogs.slice(0, 80).map(l => (
+              <div key={l.id} className="p-3 bg-slate-50 border border-slate-100 rounded-xl text-[11px] space-y-1" data-testid="loi-journal-row">
+                <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-slate-700">
+                  <span>{l.refType === 'LOI' ? 'Texte légal' : l.refType === 'EXIGENCE' ? 'Exigence' : 'Déclaration'} · {l.libelle}</span>
+                  <span className="text-slate-400 font-mono">{new Date(l.modifiedAt).toLocaleString('fr-FR')} · {l.modifiedBy || 'auteur non renseigné'}</span>
+                </div>
+                {l.changes.map((c, i) => (
+                  <p key={i} className="text-slate-600">{c.field} : {String(c.oldVal) || '—'} → {String(c.newVal) || '—'}</p>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
       {lawTab === 'LEGAL' && (
         <>
-          {lawOfMonth && (
-        <div className="bg-slate-900 p-10 rounded-[3rem] shadow-2xl relative overflow-hidden group">
-          <div className="relative z-10 space-y-6">
-            <div className="flex justify-between items-start">
-              <span className="text-[10px] font-black text-hydro uppercase tracking-[0.3em] bg-hydro/10 px-4 py-2 rounded-full border border-hydro/20 flex items-center gap-2">
-                <Award className="w-4 h-4" /> Focus Réglementaire du Mois
-              </span>
-              <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
-                {lawOfMonth.category}
-              </span>
-            </div>
-            <div className="space-y-2">
-              <h3 className="text-3xl font-black text-white tracking-tighter italic leading-tight">
-                {lawOfMonth.title}
-              </h3>
-              <p className="text-xs text-hydro font-black uppercase tracking-widest">
-                {lawOfMonth.officialName}
-              </p>
-            </div>
-            <div className="bg-white/5 p-6 rounded-[2rem] border border-white/10 backdrop-blur-sm">
-              <p className="text-slate-300 font-medium italic leading-relaxed">
-                "{lawOfMonth.decisionSummary}"
-              </p>
-            </div>
-            <div className="flex gap-4">
-              {lawOfMonth.keyPoints.slice(0, 2).map((kp, i) => (
-                <div
-                  key={i}
-                  className="px-4 py-2 bg-white/5 rounded-xl border border-white/5 text-[9px] font-bold text-slate-400 uppercase tracking-widest"
-                >
-                  {kp}
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="absolute -bottom-20 -right-20 w-96 h-96 bg-hydro/20 blur-[120px] rounded-full" />
-        </div>
-      )}
-
       {/* Filter & Search */}
       <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
         <div className="relative">
@@ -845,7 +909,7 @@ export function LawModule() {
                   ) : (
                     <span className="text-[10px] font-bold text-slate-300 flex items-center gap-1">
                       <Calendar className="w-3 h-3" />{" "}
-                      {new Date(law.date).getFullYear()}
+                      {law.date ? law.date.slice(0, 4) : ''}
                     </span>
                   )}
                   {(() => {
@@ -892,6 +956,12 @@ export function LawModule() {
                   <p className="text-[11px] text-slate-400 font-bold uppercase tracking-[0.1em] mt-1">
                     {law.officialName}
                   </p>
+                  {law.noteStatut && (
+                    <p className="text-[11px] text-amber-700 font-bold mt-1.5 flex items-start gap-1.5" data-testid="law-note-statut">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>{law.noteStatut}</span>
+                    </p>
+                  )}
                 </div>
               </div>
               <button className="p-4 bg-slate-50 text-slate-400 rounded-2xl hover:bg-slate-900 hover:text-white transition-all group/btn">
@@ -916,7 +986,7 @@ export function LawModule() {
                   <div className="grid grid-cols-1 gap-3">
                     {law.keyPoints.map((kp, idx) => {
                       const isPointChecked = !!(
-                        checkedPoints[law.id] && checkedPoints[law.id][idx]
+                        checkedPoints[pointKey(law.id)] && checkedPoints[pointKey(law.id)][idx]
                       );
                       return (
                         <div
@@ -965,7 +1035,8 @@ export function LawModule() {
                   const draftApp = draftApplicables[law.id];
                   const applicableVal = draftApp !== undefined ? draftApp : ev.applicable;
                   const draftStat = draftStatuts[law.id];
-                  const statutVal = draftStat !== undefined ? draftStat : ev.statutConformite;
+                  const statutRaw = draftStat !== undefined ? draftStat : ev.statutConformite;
+                  const statutVal = applicableVal === 'OUI' ? statutRaw : 'NON_EVALUE';
                   const draftPrv = draftPreuves[law.id];
                   const preuveVal = draftPrv !== undefined ? draftPrv : (ev.preuve || '');
                   const isConforme = statutVal === 'CONFORME';
@@ -1038,6 +1109,7 @@ export function LawModule() {
                         </div>
                         <select
                           value={statutVal}
+                          disabled={applicableVal !== 'OUI'}
                           onChange={(e) => handleStatutChange(law.id, e.target.value as any)}
                           className={`w-full text-xs font-bold rounded-xl border p-2.5 focus:outline-none focus:border-hydro ${
                             statutVal === 'CONFORME'
@@ -1051,6 +1123,9 @@ export function LawModule() {
                           <option value="CONFORME">Conforme</option>
                           <option value="NON_CONFORME">Non conforme</option>
                         </select>
+                        {applicableVal !== 'OUI' && (
+                          <p className="text-[10px] text-slate-400 italic mt-1">La conformité ne s'évalue que pour un texte applicable.</p>
+                        )}
                         {statutVal === 'CONFORME' && ev.dateEvaluation && (
                           <div className="mt-1 flex items-center justify-between flex-wrap gap-1">
                             <span className="text-[9px] font-mono text-slate-400">Évaluée : {ev.dateEvaluation}</span>
@@ -1106,7 +1181,7 @@ export function LawModule() {
 
                         {/* Pour « Non conforme », bouton « Créer une CAPA » */}
                         {statutVal === 'NON_CONFORME' && (
-                          ev.planActionId ? (
+                          (ev.planActionId && allPlanActionsLaw.some(p => p.id === ev.planActionId)) ? (
                             <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center justify-between">
                               <div className="flex items-center gap-1.5">
                                 <ShieldAlert className="w-3.5 h-3.5 text-rose-600 shrink-0" />
@@ -1119,13 +1194,7 @@ export function LawModule() {
                               </span>
                             </div>
                           ) : (
-                            <button
-                              onClick={() => handleCreateCAPA(law)}
-                              className="w-full py-2 px-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-[10px] font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
-                            >
-                              <AlertTriangle className="w-3.5 h-3.5 text-white" />
-                              <span>Créer une CAPA</span>
-                            </button>
+                            renderCapaForm(`law:${law.id}`, '', (r, d) => handleCreateCAPA(law, r, d), "w-full py-2 px-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-[10px] font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer")
                           )
                         )}
                       </div>
@@ -1160,24 +1229,17 @@ export function LawModule() {
         </div>
 
         {/* Audit Core Analysis */}
-        {laws.filter((l) => !complianceStates[l.id]).length === 0 ? (
-          <div className="text-center py-10 space-y-4">
-            <CheckCircle className="w-16 h-16 text-emerald-500 mx-auto" />
-            <div>
-              <h4 className="text-lg font-black uppercase text-slate-800 font-tech">
-                STATUT GÉNÉRAL DE SÉCURITÉ : CONFORMITÉ ABSOLUE
-              </h4>
-              <p className="text-xs text-slate-500 mt-2 max-w-xl mx-auto leading-relaxed font-sans">
-                Félicitations ! L'évaluation montre un alignement total des opérations de <strong>EXCELLENCE</strong> avec le cadre législatif marocain et les normes internationales.
-              </p>
-            </div>
-            {/* Arabic RTL Banner */}
-            <div dir="rtl" className="bg-emerald-50/50 p-4 rounded-2xl border border-emerald-100/50 max-w-xl mx-auto space-y-1">
-              <p className="text-sm font-extrabold text-[#10B981]">تحقيق المطابقة القانونية الكاملة - EXCELLENCE</p>
-              <p className="text-xs text-slate-600 font-semibold">
-                جميع تدابير السلامة، التهوية، ومقاومة تساقط الأحجار ومراقبة الآلات مطابقة لدفاتر التحملات والقوانين الجاري بها العمل.
-              </p>
-            </div>
+        {gapLaws.length === 0 ? (
+          <div className="text-center py-10 space-y-3" data-testid="law-no-gap">
+            <CheckCircle className="w-12 h-12 text-slate-400 mx-auto" />
+            <h4 className="text-sm font-black uppercase text-slate-800 font-tech">
+              {totalCount === 0 ? "Aucun texte applicable sur ce site" : "Aucun écart ouvert"}
+            </h4>
+            <p className="text-xs text-slate-500 max-w-xl mx-auto leading-relaxed font-sans">
+              {totalCount === 0
+                ? "Tous les textes de ce site sont marqués non applicables, ou aucun n'est encore évalué."
+                : `Les ${totalCount} texte(s) applicable(s) de ${selectedSite} sont évalués conformes. Cette évaluation reste à justifier par les preuves enregistrées.`}
+            </p>
           </div>
         ) : (
           <div className="space-y-6">
@@ -1185,24 +1247,29 @@ export function LawModule() {
               <AlertTriangle className="w-6 h-6 text-amber-600 shrink-0 mt-0.5" />
               <div>
                 <h4 className="text-sm font-black uppercase text-slate-900 font-tech">
-                  {laws.filter((l) => !complianceStates[l.id]).length} Diagnostic(s) critique(s) en suspens
+                  {gapLaws.length} texte(s) applicable(s) non encore évalué(s) conforme(s)
                 </h4>
                 <p className="text-xs text-slate-600 font-medium mt-1 leading-relaxed font-sans">
-                  Des écarts réglementaires sont actifs. Voici l'action recommandée pour chacun.
+                  Voici l'action recommandée pour chacun.
                 </p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {laws.filter((l) => !complianceStates[l.id]).map((law) => {
-                const rec = "Consulter le texte officiel, confirmer l'écart avec le responsable concerné et ouvrir une action au plan d'actions (ISO 45001 §6.1.3 et §9.1.2).";
-                const recDarija = "الرجوع إلى النص الرسمي، تأكيد الفرق مع المسؤول المعني وفتح إجراء في مخطط الإجراءات.";
+              {gapLaws.map((law) => {
+                const isGap = evOf(law.id)?.applicable === 'OUI' && evOf(law.id)?.statutConformite === 'NON_CONFORME';
+                const rec = isGap
+                  ? "Consulter le texte officiel, confirmer l'écart avec le responsable concerné et ouvrir une action au plan d'actions (ISO 45001 §6.1.3 et §9.1.2)."
+                  : "Déterminer l'applicabilité de ce texte sur le site, puis évaluer sa conformité avec une preuve.";
+                const recDarija = isGap
+                  ? "الرجوع إلى النص الرسمي، تأكيد الفرق مع المسؤول المعني وفتح إجراء في مخطط الإجراءات."
+                  : "تحديد قابلية تطبيق هذا النص بالموقع ثم تقييم المطابقة مع إثبات.";
 
                 return (
                   <div key={law.id} className="p-5 rounded-2xl bg-slate-50 border border-slate-100 space-y-4">
                     <div className="flex items-center gap-2">
                       <span className="text-[8px] font-black bg-[#E82127]/10 text-[#E82127] border border-[#E82127]/20 px-2 py-0.5 rounded-md uppercase">
-                        ÉCART : {law.title}
+                        {evOf(law.id)?.applicable === 'OUI' && evOf(law.id)?.statutConformite === 'NON_CONFORME' ? 'ÉCART' : 'À ÉVALUER'} : {law.title}
                       </span>
                       <span className="text-[9px] font-mono text-slate-400 font-bold">
                         ID: {law.id}
@@ -1357,7 +1424,7 @@ export function LawModule() {
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[10px] font-black uppercase tracking-widest text-[#D4AF37] bg-[#D4AF37]/10 px-3 py-1 rounded-full border border-[#D4AF37]/30">
-                    ISO 14001:2026 §6.1.3 & §9.1.2
+                    ISO 14001 §6.1.3 & §9.1.2
                   </span>
                   <span className="text-[10px] font-black uppercase tracking-widest text-slate-300 bg-white/10 px-3 py-1 rounded-full">
                     Chantier : {selectedSite}
@@ -1653,7 +1720,7 @@ export function LawModule() {
                     Aucune exigence écrite enregistrée pour le chantier {selectedSite}
                   </h4>
                   <p className="text-xs text-slate-600 leading-relaxed max-w-3xl">
-                    L'ISO 14001 admet qu'un chantier ne dispose pas d'exigences contractuelles environnementales écrites spécifiques autres que la loi, à condition que cette situation soit <strong>formellement déclarée et justifiée</strong> par le responsable HSE du site (revue annuelle obligatoire sous 12 mois).
+                    Si aucune exigence écrite n'existe pour ce chantier, cette situation peut être consignée par une <strong>déclaration nominative, datée et justifiée</strong> du responsable HSE (mode de traçabilité de l'application). La norme demande à l'organisme de déterminer la fréquence d'évaluation de sa conformité (§9.1.2).
                   </p>
                 </div>
               </div>
@@ -1676,7 +1743,7 @@ export function LawModule() {
                     « {activeDeclaration.justification} »
                   </p>
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-[10px] text-emerald-800 font-bold">
-                    <span>Déclaré le {activeDeclaration.dateDeclaration} par {activeDeclaration.declarePar || 'Responsable HSE'}</span>
+                    <span>Déclaré le {activeDeclaration.dateDeclaration} par {activeDeclaration.declarePar || 'auteur non renseigné'}</span>
                     <button
                       type="button"
                       onClick={() => {
@@ -1699,7 +1766,7 @@ export function LawModule() {
                     </span>
                   </div>
                   <p className="text-xs text-amber-900/80">
-                    Sans exigence enregistrée et sans déclaration formelle valide sous 12 mois, le volet contractuel de la clause 6.1.3 recevra un score de 0 point.
+                    Sans exigence enregistrée ni déclaration valide, le volet « autres exigences » du score de la clause 6.1.3 reste à 0 point dans l'application.
                   </p>
 
                   {declarationError && (
@@ -1720,7 +1787,7 @@ export function LawModule() {
                       className="w-full bg-white border border-amber-300 rounded-xl p-4 text-xs font-medium text-slate-900 focus:ring-2 focus:ring-hydro/20"
                     />
                     <div className="flex justify-between items-center text-[10px] text-slate-500 font-bold">
-                      <span>Règle ISO 14001 : Déclaration nominative et datée, renouvelable tous les 12 mois</span>
+                      <span>Déclaration nominative et datée (validité dans l'application : {PERIODE_REVUE_EXIGENCES_MOIS} mois)</span>
                       <span>{declarationJustif.length} / {MIN_TEXTE_EXIGENCE} min</span>
                     </div>
                   </div>
@@ -1772,6 +1839,7 @@ export function LawModule() {
                   const currentPreuve = draftExigPreuves[ex.id] !== undefined ? draftExigPreuves[ex.id] : (ex.preuve || '');
                   const errorMsg = exigValidationErrors[ex.id];
                   const isSaving = savingExigId === ex.id;
+                  const canEditEx = canEditExigence(ex);
                   const hasActivePlan = Boolean(ex.planActionId && allPlanActions.some(p => p.id === ex.planActionId && (p.statut as string) !== 'ANNULE'));
 
                   return (
@@ -1801,15 +1869,24 @@ export function LawModule() {
                         </div>
 
                         {/* Retirer bouton */}
-                        <button
-                          type="button"
-                          onClick={() => handleRetirerExigence(ex.id)}
-                          className="px-3 py-1.5 text-[10px] font-bold text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all cursor-pointer flex items-center gap-1.5"
-                          title="Archiver cette exigence (retirer du chantier sans suppression physique)"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Retirer</span>
-                        </button>
+                        {canEditEx && (confirmRetirerId === ex.id ? (
+                          <div className="flex items-center gap-2" data-testid="ex-retirer-confirm-box">
+                            <span className="text-[10px] font-bold text-slate-600">Retirer cette exigence du chantier ?</span>
+                            <button type="button" data-testid="ex-retirer-confirm" onClick={() => handleRetirerExigence(ex.id)} className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer">Oui, retirer</button>
+                            <button type="button" onClick={() => setConfirmRetirerId(null)} className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer">Annuler</button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            data-testid="ex-retirer"
+                            onClick={() => setConfirmRetirerId(ex.id)}
+                            title="Archiver cette exigence (retirer du chantier sans suppression physique)"
+                            className="px-3 py-1.5 text-[10px] font-bold text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all cursor-pointer flex items-center gap-1.5"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Retirer</span>
+                          </button>
+                        ))}
                       </div>
 
                       {/* Intitulé & Document */}
@@ -1835,8 +1912,13 @@ export function LawModule() {
                         )}
                       </div>
 
+                      {!canEditEx && (
+                        <p className="text-[10px] font-bold text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2" data-testid="ex-readonly">
+                          Exigence Groupe (tous les chantiers) : lecture seule, modifiable par l'administration HSE.
+                        </p>
+                      )}
                       {/* Formulaire inline d'évaluation */}
-                      <div className="pt-4 border-t border-slate-100 space-y-4">
+                      <fieldset disabled={!canEditEx} className="pt-4 border-t border-slate-100 space-y-4 min-w-0 m-0 px-0 pb-0 border-x-0 border-b-0 block">
                         {errorMsg && (
                           <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-800 text-xs font-bold flex items-center gap-2">
                             <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
@@ -2002,14 +2084,7 @@ export function LawModule() {
                                   <span>Plan d'action actif ({ex.planActionId})</span>
                                 </span>
                               ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => handleCreateCapaExigence(ex)}
-                                  className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-[10px] font-black uppercase tracking-wider shadow-sm transition-all cursor-pointer flex items-center gap-1.5"
-                                >
-                                  <AlertTriangle className="w-3.5 h-3.5" />
-                                  <span>Créer un plan d'action</span>
-                                </button>
+                                renderCapaForm(`ex:${ex.id}`, ex.responsable || '', (r, d) => handleCreateCapaExigence(ex, r, d), "px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-[10px] font-black uppercase tracking-wider shadow-sm transition-all cursor-pointer flex items-center gap-1.5")
                               )
                             )}
                           </div>
@@ -2024,7 +2099,7 @@ export function LawModule() {
                             <span>{isSaving ? 'Enregistrement...' : 'Enregistrer'}</span>
                           </button>
                         </div>
-                      </div>
+                      </fieldset>
                     </div>
                   );
                 })

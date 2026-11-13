@@ -1,4 +1,4 @@
-import { DocumentIso, DocCategorie } from '../types';
+import { DocumentIso } from '../types';
 
 // Clauses ISO 45001 dont l'article exige formellement une information documentée (selon la norme ISO 45001:2018) :
 // Exigé (true) : 4.3, 5.2, 5.3, 6.1.1, 6.1.2 (et 6.1.2.2), 6.1.3, 6.2 (6.2.2), 7.2, 7.4 (7.4.1), 8.1 (8.1.1 c), 8.2, 9.1 (9.1.1), 9.1.2, 9.2 (9.2.2), 9.3, 10.2, 10.3
@@ -84,8 +84,6 @@ export function isClauseExigee(clauseId?: string): boolean {
   }
   return false;
 }
-
-export const isClause45001Exigee = isClauseExigee;
 
 export function getDocumentExigenceLabel(doc: { clauseId?: string; exigeParNorme?: boolean }): string {
   const isExige = doc.exigeParNorme !== undefined ? doc.exigeParNorme : isClauseExigee(doc.clauseId);
@@ -912,11 +910,4 @@ export function getDocumentsManquants(
     );
     return !existe;
   });
-}
-
-// Nombre total de documents obligatoires par site
-export function getNbDocumentsObligatoires(site: string): number {
-  return DOCUMENTS_OBLIGATOIRES.filter(d =>
-    d.obligatoire && (d.site === 'TOUS' || d.site === site)
-  ).length;
 }

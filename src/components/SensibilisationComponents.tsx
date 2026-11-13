@@ -1,56 +1,20 @@
 import { compressImage } from "./SettingsModule";
-import React, { useState, useEffect, useRef, cloneElement, useCallback } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
-  Shield, Home, BookOpen, AlertTriangle, Slash, BarChart2, BarChart3, CheckCircle, RefreshCcw, User,
-  MapPin, Clock, ChevronRight, ChevronLeft, ChevronDown, PlusCircle, Edit2, UserPlus, FolderTree,
-  Move, TrendingDown, TrendingUp, Triangle, Users, Settings, Plus, Sparkles, FileText, Filter,
-  Search, Trash2, ChartArea, FileDown, ClipboardCheck, Activity, Newspaper, ShieldCheck, BrainCircuit,
-  Award, Camera, Timer, History, Edit, Lock, Globe, Calendar, Zap, Wind, Flame, Lightbulb,
-  ArrowLeft, ArrowRight, ShieldAlert, Book, HelpCircle, Scale, ExternalLink, AlertOctagon, Mic,
-  MessageSquare, Square, Play, Pause, Circle, RotateCcw, Cpu, XCircle, Bell, TriangleAlert,
-  Moon, Sun, Trophy, Sliders, PanelLeftOpen, PanelLeftClose, LogOut, Send, Eye, Megaphone,
-  Info, Mail, Monitor, Smartphone, Wifi, WifiOff, RefreshCw, FolderOpen, Paperclip, ChevronUp,
-  Upload, X, Target, Check, Layers
+  BookOpen, AlertTriangle, CheckCircle, User, MapPin, Clock, Users, Plus, Search, Trash2,
+  FileDown, Camera, History, Edit, Calendar, ShieldAlert, Info, Check
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import {
-  Site, AuditSection, Sensibilisation, Evenement, Avertissement, StatsHeures, Travailleur, Audit,
-  PlanAction, UserProfile, Anomaly, EmergencyAlert, Take5, VehicleCheck, EnvMonitoring, LockedMonth,
-  LegalReference, LawCategory, SafetyFlash, SafetyToolTemplate, EnrichedSafetyTheme, SafetyQuizQuestion,
-  Witness, RisqueRegistre, ObjectifCible, NiveauProbabilite, NiveauGravite, VLEP, SiteConfig,
-  ChecklistItemConfig, AuditPointage, PointageExplanation, PlannedDay, DialogueEditLog, HierarchyCategory,
-  MessageOfficiel, MessageReponse, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, HseWeeklyReport,
-  IsoObligation, ObligationFrequence, ObligationStatut, ObligationEcheance, DocumentIso, DocCategorie,
-  DocStatut, RevueDirection, DecisionRevueDirection, EvenementLog, ExerciceUrgence, SujetConsultationSST, DialogueSecurite
-} from "../types";
-import { db, SecurityThreat, BannedUser } from "../lib/db";
-import { sanitizeInput, detectThreat, validateImageFile, buildThreatReport } from "../lib/security";
-import { auth, db as firestore, storage } from "../lib/firebase";
-import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
-import { doc, onSnapshot, collection } from "firebase/firestore";
+import { Site, Sensibilisation, PlanAction, DialogueEditLog, ExerciceUrgence, SujetConsultationSST } from "../types";
+import { db } from "../lib/db";
+import { sanitizeInput, validateImageFile } from "../lib/security";
 import { PDFDownloadLink } from "./PDFDownloadLink";
 import { DemandeSuppressionModal } from "./DemandeSuppressionModal";
-import { ISO_DETAILS } from "../constants/isoData";
-import { ISO_CLAUSES_MAP, getIsoScoreStatus, getIsoScoreColor, getIsoScoreLabel } from "../constants/isoMapping";
-import { DOCUMENTS_OBLIGATOIRES, getDocumentsManquants, DocumentTemplate, calculerDateRevision } from "../constants/documentsObligatoires";
-import { LAWS_DATA } from "../constants/laws";
-import { VLEP_DATA } from "../constants/vlep";
-import { SAFETY_FLASHES, SAFETY_TOOLS, ENRICHED_THEMES } from "../constants/safetyCulture";
 import { SUJETS_73_CONFIG, SUJETS_ENV_CONFIG } from "../constants/sensibilisation";
-import {
-  generateSensibilisationPDF,
-  generateEvenementPDF,
-  generateSafetyHighlightsPDF,
-  generateAuditPDF,
-  generateAnomalyPDF,
-  generateDailyAnomalyPDF,
-  generateMonthlyHSEReport,
-  generateLegalAuditPDF,
-  generateIsoAuditPdf,
-} from "../lib/pdf";
+import { generateSensibilisationPDF } from "../lib/pdf";
 import { Pagination } from "./CommonUI";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
-import { getCurrentLocalDateTimeString } from "../lib/dateUtils";
+import { getCurrentLocalDateTimeString, getTodayLocalDateString } from "../lib/dateUtils";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 const THEMES = [
@@ -90,8 +54,38 @@ const THEMES_ENVIRONNEMENT = [
   "Situations d'urgence environnementale",
 ];
 
+const isHseAdminUser = (u: any): boolean =>
+  !!(u && (u.role === "ADMIN_HSE" || u.actualRole === "SUPER_ADMIN" || u.actualRole === "ADMIN"));
+
+// Comparaison de texte insensible à la casse et aux accents
+const foldText = (t?: string | null): string =>
+  (t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+// Construit une entrée du journal avec l'auteur réellement connecté
+const buildEditLog = (
+  item: { id: string; site: string; theme: string },
+  changes: DialogueEditLog["changes"],
+): DialogueEditLog => {
+  const u: any = db.getCurrentUser();
+  return {
+    id: crypto.randomUUID(),
+    dialogueId: item.id,
+    modifiedAt: new Date().toISOString(),
+    modifiedBy: u?.name || u?.email || "Utilisateur non identifié",
+    site: item.site,
+    theme: item.theme,
+    changes,
+  };
+};
+
 export function SensibilisationModule() {
   const FormComponent = SensibilisationForm as any;
+  const currentUser = db.getCurrentUser();
+  const isHseAdmin = isHseAdminUser(currentUser);
+  const userSite = currentUser?.site && currentUser.site !== "TOUS" ? (currentUser.site as string) : "";
+  // Un non-administrateur rattaché à un chantier reste enfermé dans ce chantier
+  const canPickSite = isHseAdmin || !userSite;
+
   const [showForm, setShowForm] = useState(false);
   const [editingItem, setEditingItem] = useState<Sensibilisation | null>(null);
   const [showJournal, setShowJournal] = useState(false);
@@ -99,7 +93,8 @@ export function SensibilisationModule() {
     db.getDialogueEditLogs()
   );
   const [search, setSearch] = useState("");
-  const [filterSite, setFilterSite] = useState<string>("TOUS");
+  const [filterSiteState, setFilterSiteState] = useState<string>("TOUS");
+  const filterSite = canPickSite ? filterSiteState : userSite;
   const [filterNorme, setFilterNorme] = useState<string>("TOUS");
   const [items, setItems] = useState<Sensibilisation[]>(
     db.getSensibilisations(),
@@ -109,25 +104,25 @@ export function SensibilisationModule() {
   const [showExerciceModal, setShowExerciceModal] = useState(false);
   const [selectedExerciceForCapa, setSelectedExerciceForCapa] = useState<ExerciceUrgence | null>(null);
 
-  // Form state for new ExerciceUrgence
-  const [exDate, setExDate] = useState(getCurrentLocalDateTimeString().slice(0, 10));
-  const currentUser = db.getCurrentUser();
-  const [exSite, setExSite] = useState<Site>((currentUser?.site && currentUser.site !== "TOUS" ? currentUser.site : "SMI") as Site);
+  // Form state for new ExerciceUrgence (aucune valeur par défaut inventée)
+  const [exDate, setExDate] = useState(getTodayLocalDateString());
+  const [exSite, setExSite] = useState<string>(userSite);
   const [exType, setExType] = useState<'SUR_TABLE' | 'SIMULATION' | 'EVACUATION' | 'URGENCE_REELLE'>('SUR_TABLE');
   const [exTypeUrgence, setExTypeUrgence] = useState<'SST' | 'ENVIRONNEMENT' | 'MIXTE'>('SST');
   const [exScenario, setExScenario] = useState('');
-  const [exParticipants, setExParticipants] = useState<number>(10);
+  const [exParticipants, setExParticipants] = useState<string>('');
   const [exObservations, setExObservations] = useState('');
   const [exPlanRevise, setExPlanRevise] = useState(false);
   const [exPartiesExternes, setExPartiesExternes] = useState(false);
   const [exError, setExError] = useState('');
+  const [exSaving, setExSaving] = useState(false);
 
   // Quick CAPA modal state
   const [capaDesc, setCapaDesc] = useState('');
-  const [capaResp, setCapaResp] = useState('Commandement Secours / Superviseur HSE');
+  const [capaResp, setCapaResp] = useState('');
   const [capaDelai, setCapaDelai] = useState('');
   const [capaError, setCapaError] = useState('');
-  const isHseAdmin = !!(currentUser && (currentUser.role === "ADMIN_HSE" || (currentUser as any).actualRole === "SUPER_ADMIN" || (currentUser as any).actualRole === "ADMIN"));
+  const [capaSaving, setCapaSaving] = useState(false);
 
   const refresh = () => {
     setItems(db.getSensibilisations());
@@ -136,8 +131,21 @@ export function SensibilisationModule() {
   };
 
   useEffect(() => {
-    db.onChange(refresh);
+    const off = db.onChange(refresh);
+    return off;
   }, []);
+
+  // Échap ferme les fenêtres ouvertes
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (showExerciceModal) setShowExerciceModal(false);
+      else if (selectedExerciceForCapa) setSelectedExerciceForCapa(null);
+      else if (showJournal) setShowJournal(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showExerciceModal, selectedExerciceForCapa, showJournal]);
 
   const filteredItems = items
     .filter((item) => filterSite === "TOUS" || item.site === filterSite)
@@ -146,67 +154,113 @@ export function SensibilisationModule() {
       const itemNorme = item.norme || "SECURITE";
       return itemNorme === filterNorme;
     })
-    .filter((item) => (item.theme || "").toLowerCase().includes(search.toLowerCase()))
+    .filter((item) => {
+      const q = foldText(search).trim();
+      if (!q) return true;
+      return foldText(item.theme).includes(q) || foldText(item.animateur).includes(q) || foldText(item.secteur).includes(q);
+    })
     .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
   const filteredExercices = exercices
     .filter((e) => filterSite === "TOUS" || e.site === filterSite)
     .filter((e) => {
-      if (!search.trim()) return true;
-      const q = search.toLowerCase();
+      const q = foldText(search).trim();
+      if (!q) return true;
       return (
-        (e.scenario && e.scenario.toLowerCase().includes(q)) ||
-        (e.observations && e.observations.toLowerCase().includes(q)) ||
-        (e.type && e.type.toLowerCase().includes(q))
+        foldText(e.scenario).includes(q) ||
+        foldText(e.observations).includes(q) ||
+        foldText(e.type).includes(q)
       );
     })
     .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 
-  const handleCreateExercice = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Journal : visible uniquement pour les chantiers accessibles, du plus récent au plus ancien
+  const visibleLogs = historyLogs
+    .filter((l) => canPickSite || l.site === userSite)
+    .sort((a, b) => (b.modifiedAt || "").localeCompare(a.modifiedAt || ""));
+
+  const [deleteTargetItem, setDeleteTargetItem] = useState<{ id: string; libelle: string; site: Site; collection: string; directDelete: () => Promise<boolean | void> } | null>(null);
+  const [toast, setToast] = useState<{ msg: string; type: "ok" | "error" } | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showToast = (msg: string, type: "ok" | "error" = "ok") => {
+    setToast({ msg, type });
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), type === "error" ? 7000 : 3500);
+  };
+  useEffect(() => {
+    return () => {
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+    };
+  }, []);
+
+  const openExerciceModal = () => {
+    setExDate(getTodayLocalDateString());
+    setExSite(canPickSite ? (filterSite !== "TOUS" ? filterSite : "") : userSite);
+    setExType('SUR_TABLE');
+    setExTypeUrgence('SST');
+    setExScenario('');
+    setExObservations('');
+    setExParticipants('');
+    setExPlanRevise(false);
+    setExPartiesExternes(false);
     setExError('');
-    if (!exScenario.trim() || exScenario.trim().length < 15) {
-      setExError("Le scénario doit comporter au moins 15 caractères (règle de saisie de l'application pour documenter l'exercice, ISO 45001 §8.2).");
+    setShowExerciceModal(true);
+  };
+
+  const handleCreateExercice = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (exSaving) return;
+    setExError('');
+    const siteValue = canPickSite ? exSite : userSite;
+    if (!siteValue || !SITES.includes(siteValue as Site)) {
+      setExError("Le chantier de l'exercice est obligatoire.");
       return;
     }
-    if (!exParticipants || exParticipants < 1) {
-      setExError("Le nombre de participants doit être un entier supérieur ou égal à 1.");
+    if (!exDate) {
+      setExError("La date de l'exercice est obligatoire.");
       return;
     }
-    if (!exObservations.trim() || exObservations.trim().length < 15) {
-      setExError("Les observations et retours d'expérience doivent comporter au moins 15 caractères (règle de saisie de l'application).");
+    if (exDate > getTodayLocalDateString()) {
+      setExError("La date de l'exercice ne peut pas être située dans le futur.");
+      return;
+    }
+    const scenario = sanitizeInput(exScenario).trim();
+    const observations = sanitizeInput(exObservations).trim();
+    if (scenario.length < 15) {
+      setExError("Le scénario doit comporter au moins 15 caractères.");
+      return;
+    }
+    const nbParticipants = Number(exParticipants);
+    if (!exParticipants || !Number.isInteger(nbParticipants) || nbParticipants < 1) {
+      setExError("Le nombre de participants est obligatoire : un entier supérieur ou égal à 1.");
+      return;
+    }
+    if (observations.length < 15) {
+      setExError("Les observations et retours d'expérience doivent comporter au moins 15 caractères.");
       return;
     }
 
+    setExSaving(true);
     const newEx: ExerciceUrgence = {
-      id: `ex-urg-${Date.now()}`,
-      site: exSite,
+      id: `ex-urg-${crypto.randomUUID()}`,
+      site: siteValue as Site,
       date: exDate,
       type: exType,
       typeUrgence: exTypeUrgence,
-      scenario: exScenario.trim(),
-      participants: Math.round(Number(exParticipants)),
-      observations: exObservations.trim(),
+      scenario,
+      participants: nbParticipants,
+      observations,
       planRevise: exPlanRevise,
       partiesExternesInformees: exPartiesExternes,
-      createdAt: getCurrentLocalDateTimeString().slice(0, 10),
+      createdAt: getTodayLocalDateString(),
     };
 
-    await db.addExerciceUrgence(newEx);
+    // Enregistrement local immédiat ; l'envoi serveur se fait en arrière-plan (jamais bloquant, hors ligne compris)
+    db.addExerciceUrgence(newEx).catch((err) => console.warn("Exercice d'urgence : envoi serveur différé", err));
     refresh();
     setShowExerciceModal(false);
-    setExScenario('');
-    setExObservations('');
-    setExParticipants(10);
-    setExPlanRevise(false);
-    setExPartiesExternes(false);
-  };
-
-  const [deleteTargetItem, setDeleteTargetItem] = useState<{ id: string; libelle: string; site: Site; collection: string; directDelete: () => Promise<boolean | void> } | null>(null);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const showToast = (msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 3500);
+    setExSaving(false);
+    showToast("Exercice d'urgence consigné.");
   };
 
   const handleDeleteExercice = (ex: ExerciceUrgence) => {
@@ -241,47 +295,95 @@ export function SensibilisationModule() {
     });
   };
 
-  const handleCreateCapaForExercice = async (e: React.FormEvent) => {
+  const openCapaModal = (ex: ExerciceUrgence) => {
+    setSelectedExerciceForCapa(ex);
+    setCapaDesc(`Action corrective suite à l'exercice (${ex.type}) : ${ex.scenario.slice(0, 100)}`);
+    setCapaResp('');
+    setCapaDelai('');
+    setCapaError('');
+  };
+
+  const handleCreateCapaForExercice = (e: React.FormEvent) => {
     e.preventDefault();
+    if (capaSaving) return;
     setCapaError('');
     if (!selectedExerciceForCapa) return;
-    if (!capaDesc.trim() || capaDesc.trim().length < 10) {
+    const description = sanitizeInput(capaDesc).trim();
+    const responsable = sanitizeInput(capaResp).trim();
+    if (description.length < 10) {
       setCapaError("La description de l'action CAPA est obligatoire (au moins 10 caractères).");
       return;
     }
-    if (!capaResp.trim()) {
+    if (responsable.length < 2) {
       setCapaError("Veuillez désigner un responsable pour cette action.");
       return;
     }
+    if (!capaDelai) {
+      setCapaError("L'échéance de l'action est obligatoire.");
+      return;
+    }
+    if (capaDelai < getTodayLocalDateString()) {
+      setCapaError("L'échéance ne peut pas être antérieure à aujourd'hui.");
+      return;
+    }
 
-    const newCapaId = `capa-urg-${Date.now()}`;
+    setCapaSaving(true);
+    const newCapaId = `capa-urg-${crypto.randomUUID()}`;
     const newCapa: PlanAction = {
       id: newCapaId,
-      description: capaDesc.trim(),
-      responsable: capaResp.trim(),
-      delai: capaDelai || new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10),
+      description,
+      responsable,
+      delai: capaDelai,
       statut: 'A FAIRE',
       site: selectedExerciceForCapa.site,
       originType: 'URGENCE',
       originId: selectedExerciceForCapa.id,
       typeMesure: 'ORGANISATIONNELLE',
       justificationHierarchie: "Action corrective issue du débriefing de l'exercice d'urgence minier",
-      createdAt: getCurrentLocalDateTimeString().slice(0, 10),
+      createdAt: getTodayLocalDateString(),
     };
 
-    await db.addPlanAction(newCapa);
-    await db.updateExerciceUrgence(selectedExerciceForCapa.id, { planActionId: newCapaId });
+    // Enregistrements locaux immédiats ; envois serveur en arrière-plan
+    db.addPlanAction(newCapa).catch((err) => console.warn("CAPA exercice : envoi serveur différé", err));
+    db.updateExerciceUrgence(selectedExerciceForCapa.id, { planActionId: newCapaId }).catch((err) => console.warn("Exercice : mise à jour serveur différée", err));
     refresh();
     setSelectedExerciceForCapa(null);
     setCapaDesc('');
+    setCapaResp('');
     setCapaDelai('');
+    setCapaSaving(false);
+    showToast("Action corrective créée et rattachée à l'exercice.");
   };
 
   const updateStatus = (
-    id: string,
+    item: Sensibilisation,
     statut: "A FAIRE" | "EN COURS" | "FAIT",
   ) => {
-    db.updateSensibilisation(id, { statut });
+    const ancien = item.statut || "FAIT";
+    if (ancien === statut) return;
+    if (statut === "FAIT") {
+      // Passage à « FAIT » : mêmes exigences qu'à la saisie d'une séance réalisée
+      if (!item.date || new Date(item.date).getTime() > Date.now()) {
+        showToast("Impossible de passer à FAIT : la date de la séance est dans le futur.", "error");
+        return;
+      }
+      if (!item.animateur || !item.animateur.trim()) {
+        showToast("Impossible de passer à FAIT : l'animateur n'est pas renseigné. Ouvrez « Modifier » pour le compléter.", "error");
+        return;
+      }
+      if (!item.presents || item.presents < 1) {
+        showToast("Impossible de passer à FAIT : le nombre de participants n'est pas renseigné. Ouvrez « Modifier » pour le compléter.", "error");
+        return;
+      }
+      if (!item.photo) {
+        showToast("Impossible de passer à FAIT : la photo preuve est obligatoire. Ouvrez « Modifier » pour l'ajouter.", "error");
+        return;
+      }
+    }
+    db.addDialogueEditLog(
+      buildEditLog(item, [{ field: "Statut", oldVal: ancien, newVal: statut }]),
+    ).catch((err) => console.warn("Journal dialogue : envoi serveur différé", err));
+    db.updateSensibilisation(item.id, { statut }).catch((err) => console.warn("Dialogue : envoi serveur différé", err));
     refresh();
   };
 
@@ -315,7 +417,7 @@ export function SensibilisationModule() {
             title="Journal des modifications"
           >
             <History className="w-4 h-4 text-[#B8960C]" />
-            <span>Journal des Modifs ({historyLogs.length})</span>
+            <span>Journal des Modifs ({visibleLogs.length})</span>
           </button>
           <button
             onClick={() => {
@@ -323,11 +425,7 @@ export function SensibilisationModule() {
                 setEditingItem(null);
                 setShowForm(true);
               } else {
-                setExScenario('');
-                setExObservations('');
-                setExError('');
-                setExSite((filterSite !== "TOUS" ? filterSite : (currentUser?.site !== "TOUS" ? currentUser?.site : "SMI")) as Site);
-                setShowExerciceModal(true);
+                openExerciceModal();
               }
             }}
             className="w-12 h-12 bg-mines text-white rounded-xl flex items-center justify-center shadow-md active:scale-95 transition-all cursor-pointer border border-[#D4AF37]/50"
@@ -376,11 +474,17 @@ export function SensibilisationModule() {
           />
         </div>
         <div className="space-y-2">
-          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+          {!canPickSite && (
+            <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 text-white text-[9px] font-black uppercase tracking-widest">
+              <MapPin className="w-3.5 h-3.5 text-[#D4AF37]" />
+              Chantier : {userSite}
+            </div>
+          )}
+          <div className={`flex gap-2 overflow-x-auto pb-1 scrollbar-hide ${canPickSite ? "" : "hidden"}`}>
             {["TOUS", ...SITES].map((s) => (
               <button
                 key={s}
-                onClick={() => setFilterSite(s)}
+                onClick={() => setFilterSiteState(s)}
                 className={`px-6 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-widest border transition-all shrink-0 ${filterSite === s ? "bg-slate-900 border-slate-900 text-white shadow-md" : "bg-white border-slate-100 text-slate-400"}`}
               >
                 {s}
@@ -406,6 +510,12 @@ export function SensibilisationModule() {
 
       {activeTab === "SENSIBILISATIONS" ? (
         <div className="space-y-4">
+        {filteredItems.length === 0 && (
+          <div className="p-12 text-center bg-white rounded-[2.5rem] border border-slate-200 text-xs font-bold text-slate-500">
+            Aucune séance enregistrée pour ces critères.
+          </div>
+        )}
+        <React.Fragment key={`${filterSite}|${filterNorme}|${search}`}>
         <Pagination
           items={filteredItems}
           itemsPerPage={5}
@@ -461,12 +571,13 @@ export function SensibilisationModule() {
                       </span>
                     )}
                     <span className="text-[9px] font-bold text-gray-300 font-mono italic">
-                      {new Date(item.date).toLocaleDateString()}
+                      {new Date(item.date).toLocaleDateString("fr-FR")}
                     </span>
                     <select
                       value={item.statut || "FAIT"}
+                      aria-label="Statut de la séance"
                       onChange={(e) =>
-                        updateStatus(item.id, e.target.value as any)
+                        updateStatus(item, e.target.value as any)
                       }
                       className={`text-[8px] font-black px-2 py-0.5 rounded-full uppercase tracking-widest border-0 cursor-pointer ${
                         item.statut === "FAIT"
@@ -536,7 +647,7 @@ export function SensibilisationModule() {
                     <Users className="w-4 h-4" />
                   </div>
                   <span className="text-[10px] font-black text-gray-600">
-                    {item.presents}{" "}
+                    {item.presents > 0 ? item.presents : "—"}{" "}
                     <span className="text-[8px] opacity-40 uppercase">
                       Agents
                     </span>
@@ -551,7 +662,40 @@ export function SensibilisationModule() {
                     <span className="text-[8px] opacity-40 uppercase">min</span>
                   </span>
                 </div>
+                {item.animateur && (
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 bg-gray-50 rounded-lg flex items-center justify-center text-gray-400">
+                      <User className="w-4 h-4" />
+                    </div>
+                    <span className="text-[10px] font-black text-gray-600">{item.animateur}</span>
+                  </div>
+                )}
+                {item.secteur && (
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 bg-gray-50 rounded-lg flex items-center justify-center text-gray-400">
+                      <MapPin className="w-4 h-4" />
+                    </div>
+                    <span className="text-[10px] font-black text-gray-600">{item.secteur}</span>
+                  </div>
+                )}
               </div>
+
+              {(item.commentairesSalaries || item.actionsRetenues) && (
+                <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {item.commentairesSalaries && (
+                    <div className="bg-indigo-50/50 p-3 rounded-2xl border border-indigo-100">
+                      <p className="text-[8px] font-black uppercase text-indigo-500 tracking-wider">💬 Avis des travailleurs</p>
+                      <p className="text-[11px] font-semibold text-indigo-900 mt-1 whitespace-pre-wrap" dir="ltr">{item.commentairesSalaries}</p>
+                    </div>
+                  )}
+                  {item.actionsRetenues && (
+                    <div className="bg-teal-50/50 p-3 rounded-2xl border border-teal-100">
+                      <p className="text-[8px] font-black uppercase text-teal-600 tracking-wider">✅ Actions retenues</p>
+                      <p className="text-[11px] font-semibold text-teal-900 mt-1 whitespace-pre-wrap" dir="ltr">{item.actionsRetenues}</p>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* standard 4 steps and photo view inside lists */}
               {item.details && (Object.values(item.details).some(v => v)) && (
@@ -603,6 +747,7 @@ export function SensibilisationModule() {
             </motion.div>
           )}
         />
+        </React.Fragment>
       </div>
       ) : (
         <div className="space-y-4">
@@ -618,19 +763,14 @@ export function SensibilisationModule() {
                 Conformément aux clauses ISO 45001 §8.2 et ISO 14001 §8.2, réalisez des exercices sur table, simulations ou évacuations périodiques pour tester la réactivité opérationnelle.
               </p>
               <button
-                onClick={() => {
-                  setExScenario('');
-                  setExObservations('');
-                  setExError('');
-                  setExSite((filterSite !== "TOUS" ? filterSite : (currentUser?.site !== "TOUS" ? currentUser?.site : "SMI")) as Site);
-                  setShowExerciceModal(true);
-                }}
+                onClick={openExerciceModal}
                 className="mt-4 px-6 py-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-md inline-flex items-center gap-2"
               >
                 <Plus className="w-4 h-4" /> Consigner un exercice d'urgence
               </button>
             </div>
           ) : (
+            <React.Fragment key={`ex|${filterSite}|${search}`}>
             <Pagination
               items={filteredExercices}
               itemsPerPage={5}
@@ -736,13 +876,7 @@ export function SensibilisationModule() {
                           </span>
                         ) : (
                           <button
-                            onClick={() => {
-                              setSelectedExerciceForCapa(ex);
-                              setCapaDesc(`Action corrective suite à l'exercice (${ex.type}) : ${ex.scenario.slice(0, 100)}`);
-                              setCapaResp('Superviseur HSE / Commandement Secours');
-                              setCapaDelai(new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10));
-                              setCapaError('');
-                            }}
+                            onClick={() => openCapaModal(ex)}
                             className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-[10px] font-black uppercase tracking-wider transition-all shadow-sm flex items-center gap-1.5 cursor-pointer active:scale-95"
                           >
                             <Plus className="w-3.5 h-3.5" /> Créer une CAPA
@@ -754,6 +888,7 @@ export function SensibilisationModule() {
                 </motion.div>
               )}
             />
+            </React.Fragment>
           )}
         </div>
       )}
@@ -818,11 +953,14 @@ export function SensibilisationModule() {
                   <div>
                     <label className="block text-[10px] font-black uppercase text-slate-600 mb-1.5">Site minier *</label>
                     <select
-                      value={exSite}
-                      onChange={(e) => setExSite(e.target.value as Site)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800"
+                      required
+                      value={canPickSite ? exSite : userSite}
+                      disabled={!canPickSite}
+                      onChange={(e) => setExSite(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800 disabled:opacity-70"
                     >
-                      {SITES.map(s => (
+                      {canPickSite && <option value="">-- Choisir le chantier --</option>}
+                      {(canPickSite ? SITES : [userSite as Site]).map(s => (
                         <option key={s} value={s}>{s}</option>
                       ))}
                     </select>
@@ -863,7 +1001,7 @@ export function SensibilisationModule() {
                     min="1"
                     required
                     value={exParticipants}
-                    onChange={(e) => setExParticipants(parseInt(e.target.value, 10) || 1)}
+                    onChange={(e) => setExParticipants(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800"
                   />
                 </div>
@@ -937,7 +1075,8 @@ export function SensibilisationModule() {
                   </button>
                   <button
                     type="submit"
-                    className="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
+                    disabled={exSaving}
+                    className="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer disabled:opacity-60"
                   >
                     Consigner l'exercice
                   </button>
@@ -1039,7 +1178,8 @@ export function SensibilisationModule() {
                   </button>
                   <button
                     type="submit"
-                    className="px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
+                    disabled={capaSaving}
+                    className="px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer disabled:opacity-60"
                   >
                     Valider et créer la CAPA
                   </button>
@@ -1123,7 +1263,7 @@ export function SensibilisationModule() {
 
               {/* Table / Content */}
               <div className="flex-1 overflow-y-auto p-6 md:p-8 space-y-4 custom-scrollbar">
-                {historyLogs.length === 0 ? (
+                {visibleLogs.length === 0 ? (
                   <div className="py-20 text-center space-y-3">
                     <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto text-slate-300 animate-pulse">
                       <History className="w-8 h-8" />
@@ -1132,7 +1272,7 @@ export function SensibilisationModule() {
                       Aucun enregistrement de modification trouvé
                     </p>
                     <p className="text-[10px] text-slate-300 uppercase tracking-widest font-black">
-                      Les futures éditions de séances s'afficheront ici de manière transparente.
+                      Les modifications et changements de statut des séances s'afficheront ici.
                     </p>
                   </div>
                 ) : (
@@ -1147,7 +1287,7 @@ export function SensibilisationModule() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
-                        {historyLogs.map((log) => (
+                        {visibleLogs.map((log) => (
                           <tr key={log.id} className="hover:bg-slate-50/30 transition-colors">
                             <td className="p-4 pl-6 font-mono text-[9.5px] text-slate-500 font-bold whitespace-nowrap">
                               {new Date(log.modifiedAt).toLocaleString("fr-FR")}
@@ -1212,10 +1352,13 @@ export function SensibilisationModule() {
         />
       )}
 
-      {toastMsg && (
-        <div className="fixed bottom-6 right-6 z-[300] bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 text-xs font-bold flex items-center gap-2 animate-bounce">
-          <CheckCircle className="w-4 h-4 text-emerald-400" />
-          <span>{toastMsg}</span>
+      {toast && (
+        <div
+          role={toast.type === "error" ? "alert" : "status"}
+          className={`fixed bottom-6 right-6 z-[300] max-w-sm text-white px-4 py-3 rounded-2xl shadow-2xl border text-xs font-bold flex items-center gap-2 ${toast.type === "error" ? "bg-rose-700 border-rose-500" : "bg-slate-900 border-slate-700"}`}
+        >
+          {toast.type === "error" ? <AlertTriangle className="w-4 h-4 text-rose-200 shrink-0" /> : <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />}
+          <span>{toast.msg}</span>
         </div>
       )}
     </div>
@@ -1303,7 +1446,7 @@ export const THEME_PRESETS: Record<string, { risques: string[]; prevention: stri
       "Arroser abondamment les parements avant la purge pour détecter les fissures masquées.",
       "Mettre en place un balisage rouge d'exclusion physique strict pour la zone."
     ],
-    urgence: "Excellence exige un retrait instantané face à tout bruit suspect de la roche au front. Ne travaillez jamais seul ou sous une zone non purgée !"
+    urgence: "Retrait instantané exigé face à tout bruit suspect de la roche au front. Ne travaillez jamais seul ou sous une zone non purgée !"
   },
   "Risques Gaz : CO, NO2 et méthane au fond": {
     risques: [
@@ -1312,7 +1455,7 @@ export const THEME_PRESETS: Record<string, { risques: string[]; prevention: stri
       "Risque d'inflammation ou explosion du méthane accumulé en cul-de-sac souterrain."
     ],
     prevention: [
-      "Attendre au moins 30 minutes après le tir avant d'autoriser l'accès au chantier.",
+      "Respecter le délai de réentrée fixé par la consigne du site après le tir avant d'autoriser l'accès au chantier.",
       "Étalonner et tester quotidiennement le bon état des détecteurs multigaz portatifs.",
       "S'assurer du débit d'air et du fonctionnement continu de la ventilation secondaire."
     ],
@@ -1339,7 +1482,7 @@ export const THEME_PRESETS: Record<string, { risques: string[]; prevention: stri
     ],
     prevention: [
       "Autoriser uniquement le boutefeu qualifié à manipuler et connecter les détonateurs.",
-      "Balisier physiquement et poster des gardiens inflexibles à chaque accès au secteur.",
+      "Baliser physiquement et poster des gardiens inflexibles à chaque accès au secteur.",
       "Laver copieusement le front à l'eau sous pression après le tir pour déceler les ratés."
     ],
     urgence: "Au moindre doute sur la présence d'un raté après un tir, interdisez l'accès et relancez la procédure sécurisée avec le boutefeu agréé."
@@ -1355,7 +1498,7 @@ export const THEME_PRESETS: Record<string, { risques: string[]; prevention: stri
       "Réaliser systématiquement une vérification d'absence de tension (VAT) avant d'opérer.",
       "Suspendre et protéger tous les câbles d'alimentation pour éviter l'écrasement par engin."
     ],
-    urgence: "Chez Excellence, pas de consignation, pas de travail ! Verrouiller les énergies à la source est notre absolue loi de sécurité active."
+    urgence: "Pas de consignation, pas de travail ! Verrouiller les énergies à la source est notre absolue loi de sécurité active."
   },
   "Circulation des engins en rampe et galeries": {
     risques: [
@@ -1368,7 +1511,7 @@ export const THEME_PRESETS: Record<string, { risques: string[]; prevention: stri
       "Tester impérativement les freins, le klaxon et le gyrophare au début de chaque quart.",
       "Se replier systématiquement dans les niches de sécurité lors du passage de véhicules."
     ],
-    urgence: "Gardez à l'esprit que le piéton a toujours la priorité absolue de passage ! Veillez à ce que vos vestes rétroréflechissantes soient propres."
+    urgence: "Gardez à l'esprit que le piéton a toujours la priorité absolue de passage ! Veillez à ce que vos vestes rétroréfléchissantes soient propres."
   },
   "Soutènement : Boulonnage, Grillage et Gunitage": {
     risques: [
@@ -1391,7 +1534,7 @@ export const THEME_PRESETS: Record<string, { risques: string[]; prevention: stri
     ],
     prevention: [
       "Conserver son auto-sauveteur de protection accroché obligatoirement à la ceinture.",
-      "S'exercer régulièrement pour maîtriser la pose réglementaire en moins de 15 secondes.",
+      "S'exercer régulièrement pour maîtriser rapidement la pose de l'auto-sauveteur.",
       "Connaître l'emplacement des lignes de vie et le chemin des chambres de refuge du secteur."
     ],
     urgence: "En cas de perception d'émanation de fumée noire au fond : ouvrez l'auto-sauveteur, serrez le pince-nez et évacuez sans panique !"
@@ -1399,15 +1542,15 @@ export const THEME_PRESETS: Record<string, { risques: string[]; prevention: stri
   "Travail en hauteur sur échelles et plateformes": {
     risques: [
       "Chute de hauteur mortelle due à une glissade, une perte d'appui ou un déséquilibre.",
-      "Chute accidentelle d'accouplements ou outils lourds sur les mineurs au rez-de-chaussée.",
+      "Chute accidentelle d'objets ou d'outils lourds sur le personnel situé en contrebas.",
       "Renversement de plateforme mobile mal calée ou chargée au-delà des limites admises."
     ],
     prevention: [
       "S'ancrer systématiquement à l'aide d'un harnais double longe sur un point d'ancrage testé.",
       "Équiper toutes les structures surélevées de plinthes, rails et garde-corps rigides.",
-      "Balisier rigoureusement les abords au sol pour interdire le passage sous la zone."
+      "Baliser rigoureusement les abords au sol pour interdire le passage sous la zone."
     ],
-    urgence: "Tout dépassement d'une hauteur de 1,80m sans harnais de sécurité est formellement proscrit. Votre vie dépend de cet ancrage !"
+    urgence: "Tout travail en hauteur sans protection antichute adaptée est formellement proscrit. Votre vie dépend de cet ancrage !"
   },
   "Manutention manuelle et ergonomie en milieu exigu": {
     risques: [
@@ -1420,7 +1563,7 @@ export const THEME_PRESETS: Record<string, { risques: string[]; prevention: stri
       "Savoir demander de l'aide à son équipe ou privilégier les appareils de levage.",
       "Porter des gants renforcés de manutention et s'accorder de courtes pauses d'étirement."
     ],
-    urgence: "Respectez les capacités physiques de votre corps ! Pour toute manipulation de charge supérieure de 25 kg, l'aide mécanique est obligatoire."
+    urgence: "Respectez les capacités physiques de votre corps ! Au-delà de la charge limite fixée par la consigne du site, l'aide mécanique est obligatoire."
   },
   "Risques liés aux convoyeurs et points rentrants": {
     risques: [
@@ -1457,7 +1600,7 @@ export const THEME_PRESETS: Record<string, { risques: string[]; prevention: stri
     prevention: [
       "Utiliser continuellement les buses d'arrosage et brumisateurs lors de l'abattage.",
       "Arroser à grande eau le front de taille après le tir pour fixer les microparticules au sol.",
-      "Porter son demi-masque respiratoire de classe FFP3 avec rigueur tout au long du poste."
+      "Porter son demi-masque respiratoire adapté avec rigueur tout au long du poste."
     ],
     urgence: "La poussière de silice est un danger silencieux et irréversible. Protégez vos poumons aujourd'hui pour être en bonne santé demain !"
   },
@@ -1469,7 +1612,7 @@ export const THEME_PRESETS: Record<string, { risques: string[]; prevention: stri
     ],
     prevention: [
       "Mémoriser l'emplacement des brancards, valises médicales et trousses de secours.",
-      "Former chaque poste pour maintenir au moins deux secouristes du travail (SST) actifs.",
+      "Former chaque poste pour maintenir des secouristes du travail (SST) actifs.",
       "Formuler une alerte radio structurée : Qui ? Où précisément ? Quel type d'atteinte ? Combien de blessés ?"
     ],
     urgence: "Face à l'accident : sécurisez le lieu (sécurité d'abord), protégez le blessé contre d'autres chutes, puis lancez l'appel d'urgence."
@@ -1495,7 +1638,7 @@ export const THEME_PRESETS: Record<string, { risques: string[]; prevention: stri
       "Défaut d'éclairage empêchant le repérage à temps de compagnons à pied au fond."
     ],
     prevention: [
-      "Compléter soigneusement et sans omettre de ligne son livret d'autonomie (Take 5).",
+      "Compléter soigneusement et sans omettre de ligne sa fiche Take 5.",
       "Éprouver l'efficacité des freins de service, d'urgence, du klaxon et de l'extincteur.",
       "Alerter sans attendre le contremaître mécanique pour tout dommage ou fuite d'huile."
     ],
@@ -1560,6 +1703,12 @@ for (const [oldTheme, newTheme] of Object.entries(THEME_LEGACY_MAP)) {
 }
 
 export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () => void; editingItem: any }) {
+  const formUser = db.getCurrentUser();
+  const formIsAdmin = isHseAdminUser(formUser);
+  const formUserSite = formUser?.site && formUser.site !== "TOUS" ? (formUser.site as string) : "";
+  // Chantier verrouillé pour un non-administrateur rattaché à un chantier
+  const siteLocked = !formIsAdmin && !!formUserSite;
+
   const [data, setData] = useState<Partial<Sensibilisation>>(() => {
     if (editingItem) {
       return {
@@ -1570,6 +1719,10 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
         sujetsEnv: editingItem.sujetsEnv || [],
         efficaciteEvaluee: editingItem.efficaciteEvaluee ?? false,
         sujetConsultation: editingItem.sujetConsultation || undefined,
+        animateur: editingItem.animateur || "",
+        secteur: editingItem.secteur || "",
+        commentairesSalaries: editingItem.commentairesSalaries || "",
+        actionsRetenues: editingItem.actionsRetenues || "",
         details: {
           esprit: editingItem.details?.esprit || "",
           risques: editingItem.details?.risques || "",
@@ -1578,8 +1731,9 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
         },
       };
     }
+    // Nouvelle séance : aucune valeur inventée (chantier verrouillé pour un non-admin, le reste à saisir)
     return {
-      site: "SMI",
+      site: (siteLocked ? formUserSite : "") as Site,
       date: getCurrentLocalDateTimeString(),
       norme: 'SECURITE',
       objet: undefined,
@@ -1587,9 +1741,13 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
       sujetsEnv: [],
       efficaciteEvaluee: false,
       sujetConsultation: undefined,
-      theme: THEMES[0],
-      duree: 15,
-      presents: 0,
+      theme: "",
+      animateur: "",
+      secteur: "",
+      commentairesSalaries: "",
+      actionsRetenues: "",
+      duree: undefined,
+      presents: undefined,
       statut: "FAIT",
       details: {
         esprit: "",
@@ -1609,106 +1767,37 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
     urgence: !!editingItem,
   });
 
-  const [lastTheme, setLastTheme] = useState<string>("Soutènement de galeries");
+  // Secteurs du chantier, tels que configurés dans Paramètres
+  const secteursSite: string[] = data.site ? db.getSiteConfig(data.site as Site).secteurs || [] : [];
+  const secteurOptions = data.secteur && !secteursSite.includes(data.secteur) ? [data.secteur, ...secteursSite] : secteursSite;
 
-  // Charger le thème discuté lors de la dernière sensibilisation
-  useEffect(() => {
-    try {
-      const all = db.getSensibilisations();
-      if (all && all.length > 0) {
-        const sorted = [...all].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-        setLastTheme(sorted[0].theme);
-      }
-    } catch (e) {
-      console.warn(e);
-    }
-  }, []);
-
-  // Détermination dynamique des modèles de textes pré-remplis
-  const dateObj = new Date(data.date || "");
-  const formattedDate = isNaN(dateObj.getTime())
-    ? new Date().toLocaleDateString("fr-FR")
-    : dateObj.toLocaleDateString("fr-FR");
-  const formattedTime = !isNaN(dateObj.getTime())
-    ? dateObj.toLocaleTimeString("fr-FR", { hour: '2-digit', minute: '2-digit' }).replace(':', 'H')
-    : "14H00";
-
-  const isQualite = data.norme === 'QUALITE';
-
-  const defaultEsprit = isQualite
-    ? `• CADRE & CONTEXTE DE LA SÉANCE QUALITÉ :
-Dans le cadre de l'animation de notre culture Qualité et de l'amélioration continue (ISO 9001:2026), nous avons tenu notre causerie sur le thème prioritaire : « ${data.theme || ""} ». La séance du ${formattedDate} à ${formattedTime} GMT s'est déroulée de manière interactive et constructive. Nous avons rappelé l'importance de l'excellence opérationnelle et de la conformité aux exigences clients.
-
-• ANIMATION & ÉCHANGES PARTICIPATIFS :
-La séance s'est tenue en présence de ${data.presents || 0} participants. Les discussions ont favorisé une prise de parole libre pour partager les retours d'expérience sur la maîtrise des processus et les bonnes pratiques.`
-    : `• CADRE & CONTEXTE DE LA SÉANCE :
-Dans le cadre de l'animation active de notre culture « Zéro Accident » chez EXCELLENCE, nous avons tenu notre causerie hebdomadaire sur le thème prioritaire : « ${data.theme || ""} ». La séance du ${formattedDate} à ${formattedTime} GMT s'est déroulée de manière interactive et constructive pour un retour d'expérience optimal. Nous avons débuté par une récapitulation des engagements pris lors du thème précédent (« ${lastTheme} ») afin d'assurer un suivi continu et robuste de nos actions Sécurité sur le terrain.
-
-• ANIMATION & ÉCHANGES PARTICIPATIFS :
-La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Les discussions ont favorisé une prise de parole libre et proactive de la part de l'ensemble de l'équipe. Chacun a pu contribuer activement en partageant ses observations opérationnelles directes et ses remarques pragmatiques sur les meilleures pratiques de terrain.`;
-
+  // Contenu prédéfini du thème (aucun texte narratif inventé : si le thème n'a pas de modèle, le champ reste vide)
   const effectiveTheme = normalizeTheme(data.theme);
   const preset = THEME_PRESETS[effectiveTheme] || THEME_PRESETS[data.theme || ""] || null;
-  const presetQualite = THEME_PRESETS_QUALITE[data.theme || ""] || null;
+  const presetQualite = !preset ? (THEME_PRESETS_QUALITE[data.theme || ""] || null) : null;
+  const bullets = (arr: string[]) => arr.map((t) => `• ${t}`).join("\n");
 
-  const defaultRisques = isQualite
-    ? (presetQualite
-      ? `📋 ANALYSE DU PROBLÈME / NON-CONFORMITÉ :
-• Écart potentiel ou anomalie constatée : ${presetQualite.risques[0]}
-• Cause racine ou facteur d'apparition : ${presetQualite.risques[1] || "Non spécifié"}`
-      : `📋 ANALYSE DU PROBLÈME / NON-CONFORMITÉ :
-• Écart potentiel ou anomalie constatée : Risque de dérive processus, non-respect des spécifications produit/service ou défaut de traçabilité.
-• Cause racine identifiée : Défaut d'application de procédure, information documentée non à jour ou communication insuffisante.
-• Impact potentiel sur la satisfaction client : Retouche, retard de livraison ou réclamation client.`)
-    : (preset
-      ? `⚠️ DIAGNOSTIC DES RISQUES MAJEURS & IMPACTS SÉCURITÉ :
-• Danger ou menace principale identifiée : ${preset.risques[0]}
-• Facteur d'exposition ou action risquée au chantier : ${preset.risques[1]}
-• Impact redouté sur la santé et l'intégrité de l'agent : ${preset.risques[2] || "Non spécifié"}`
-      : `⚠️ DIAGNOSTIC DES RISQUES MAJEURS & IMPACTS SÉCURITÉ :
-• Danger ou menace principale identifiée : Risque majeur de chute de roches, glissement de blocs ou éboulis depuis le toit ou les parements.
-• Facteur d'exposition ou action risquée au chantier : Travail actif sous toit non purgé, manque de vigilance ou coactivité mal régulée au front.
-• Impact redouté sur la santé et l'intégrité de l'agent : Blessures corporelles graves par écrasement matériel, choc physique direct, ou lésions articulaires sévères.`);
-
-  const defaultPrevention = isQualite
-    ? (presetQualite
-      ? `🎯 ACTIONS CORRECTIVES & BONNES PRATIQUES :
-• Action de maîtrise immédiate : ${presetQualite.prevention[0]}
-• Action corrective pérenne / standard : ${presetQualite.prevention[1] || "Non spécifié"}`
-      : `🎯 ACTIONS CORRECTIVES & BONNES PRATIQUES :
-• Action de maîtrise immédiate : Isolement des éléments non conformes et application stricte des contrôles à la source.
-• Action corrective pérenne : Mise à jour de la documentation opérationnelle et diffusion des standards de travail.
-• Auto-contrôle individuel : Vérification méthodique avant transmission à l'étape suivante du processus.`)
-    : (preset
-      ? `🔍 BARRIÈRES DE DÉFENSE & DISPOSITIFS DE MAÎTRISE :
-• Élimination collective (Sécurisation de la zone) : ${preset.prevention[0]}
-• Consigne opérationnelle systématique : ${preset.prevention[1]}
-• Protection individuelle et auto-contrôle de l'agent : ${preset.prevention[2] || "Non spécifié"}`
-      : `🔍 BARRIÈRES DE DÉFENSE & DISPOSITIFS DE MAÎTRISE :
-• Élimination collective (Sécurisation de la zone) : Foration et arrosage systématique de la zone pour tasser la poussière, couplés à une purge soignée et rigoureuse.
-• Consigne opérationnelle systématique : Respect rigoureux du plan géotechnique et pose rapide de soutènement adéquat (Split Set, grillage).
-• Protection individuelle et auto-contrôle de l'agent : Signalement en temps réel de toute anomalie détectée au chef de section et port strict et continu des EPI adéquats.`);
-
-  const defaultUrgence = isQualite
-    ? (presetQualite
-      ? `📈 SUIVI & VÉRIFICATION D'EFFICACITÉ :
-• Règle de signalement / Réflexe immédiat : ${presetQualite.urgence}
-• Engagement collectif de l'équipe : Chacun s'engage à être acteur de la conformité qualité et à signaler immédiatement toute dérive.`
-      : `📈 SUIVI & VÉRIFICATION D'EFFICACITÉ :
-• Critères de suivi et indicateurs : Contrôle régulier à 30 jours pour vérifier la disparition complète de la non-conformité.
-• Engagement collectif de l'équipe : Chacun s'engage à être acteur de la conformité qualité et à signaler immédiatement toute dérive.`)
-    : (preset
-      ? `🚨 CONDUITE À TENIR EN CAS D'URGENCE & ENGAGEMENTS :
-• Consignes de repli immédiates : ${preset.urgence}
-• Engagement collectif de l'équipe : Nous réaffirmons formellement notre devoir de vigilance partagée et notre autonomie d'exercice de notre droit de retrait en cas de situation à risque non maîtrisée.`
-      : `🚨 CONDUITE À TENIR EN CAS D'URGENCE & ENGAGEMENTS :
-• Consignes de repli immédiates : Face à un bruit suspect ou vibrations anormales, arrêt immédiat du travail, repli ordonné sous une zone consolidée sûre et alerte instantanée de l'ingénieur de quart ou superviseur HSE.
-• Engagement collectif de l'équipe : Nous réaffirmons formellement notre devoir de vigilance partagée et notre autonomie d'exercice de notre droit de retrait en cas de situation à risque non maîtrisée.`);
+  const defaultEsprit = "";
+  const defaultRisques = preset
+    ? `⚠️ RISQUES IDENTIFIÉS :\n${bullets(preset.risques)}`
+    : presetQualite
+      ? `📋 ANALYSE DU PROBLÈME / NON-CONFORMITÉ :\n${bullets(presetQualite.risques)}`
+      : "";
+  const defaultPrevention = preset
+    ? `🔍 ACTIONS DE PRÉVENTION & CONSIGNES :\n${bullets(preset.prevention)}`
+    : presetQualite
+      ? `🎯 ACTIONS CORRECTIVES & BONNES PRATIQUES :\n${bullets(presetQualite.prevention)}`
+      : "";
+  const defaultUrgence = preset
+    ? `🚨 CONDUITE À TENIR EN CAS D'URGENCE :\n• ${preset.urgence}`
+    : presetQualite
+      ? `📈 SUIVI & VÉRIFICATION D'EFFICACITÉ :\n• ${presetQualite.urgence}`
+      : "";
 
   // Mettre à jour dynamiquement les textes si l'utilisateur ne les a pas modifiés manuellement
   useEffect(() => {
     setData((prev) => {
-      const details = { ...prev.details };
+      const details = { ...prev.details } as any;
       let changed = false;
 
       if (!customFieldsTouched.esprit && details.esprit !== defaultEsprit) {
@@ -1730,7 +1819,7 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
 
       return changed ? { ...prev, details } : prev;
     });
-  }, [data.date, data.presents, data.theme, lastTheme, customFieldsTouched, defaultEsprit, defaultRisques, defaultPrevention, defaultUrgence]);
+  }, [data.theme, customFieldsTouched, defaultEsprit, defaultRisques, defaultPrevention, defaultUrgence]);
 
   const handleDetailChange = (field: 'esprit' | 'risques' | 'prevention' | 'urgence', val: string) => {
     setCustomFieldsTouched((prev) => ({ ...prev, [field]: true }));
@@ -1777,151 +1866,144 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
     }
   };
 
-  const handleSave = async () => {
+  const handleSave = () => {
+    if (isSubmitting) return;
     setFormError(null);
-    if (!data.site || !data.theme) {
-      setFormError("ERREUR : Le site et le thème sont obligatoires.");
-      return;
-    }
+    const fail = (msg: string) => {
+      setFormError(msg);
+    };
+    const statut = ((data.statut as any) || "FAIT") as "A FAIRE" | "EN COURS" | "FAIT";
+    const realisee = statut === "FAIT";
 
+    const siteValue = siteLocked ? formUserSite : (data.site as string);
+    if (!siteValue || !SITES.includes(siteValue as Site)) {
+      return fail("ERREUR : Le chantier est obligatoire.");
+    }
+    if (!data.theme) {
+      return fail("ERREUR : Le thème est obligatoire.");
+    }
     if (!data.objet) {
-      setFormError("ERREUR : L'objet de la session est obligatoire (Compétence / formation, Sensibilisation SST — §7.3, Sensibilisation ENV — §7.3 ou Urgence / évacuation).");
-      return;
+      return fail("ERREUR : L'objet de la session est obligatoire (Compétence / formation, Sensibilisation SST — §7.3, Sensibilisation ENV — §7.3 ou Urgence / évacuation).");
     }
-
     if (data.objet === 'SENSIBILISATION_SST' && (!data.sujets73 || data.sujets73.length === 0)) {
-      setFormError("ERREUR : Pour une Sensibilisation SST (§7.3), vous devez sélectionner au moins un sujet normatif parmi les 6 proposés.");
-      return;
+      return fail("ERREUR : Pour une Sensibilisation SST (§7.3), vous devez sélectionner au moins un sujet normatif parmi les 6 proposés.");
     }
-
     if (data.objet === 'SENSIBILISATION_ENV' && (!data.sujetsEnv || data.sujetsEnv.length === 0)) {
-      setFormError("ERREUR : Pour une Sensibilisation environnementale (§7.3), vous devez sélectionner au moins un sujet normatif parmi les 4 proposés.");
-      return;
+      return fail("ERREUR : Pour une Sensibilisation environnementale (§7.3), vous devez sélectionner au moins un sujet normatif parmi les 4 proposés.");
     }
 
-    if (data.date && new Date(data.date) > new Date()) {
-      setFormError("ERREUR : La date de la causerie ne peut pas être située dans le futur.");
-      return;
+    if (!data.date || isNaN(new Date(data.date).getTime())) {
+      return fail("ERREUR : La date et l'heure de la séance sont obligatoires.");
+    }
+    if (realisee && new Date(data.date).getTime() > Date.now()) {
+      return fail("ERREUR : Une séance réalisée (FAIT) ne peut pas être située dans le futur. Choisissez le statut « À FAIRE » pour planifier une séance à venir.");
     }
 
-    if (!data.presents || data.presents < 1) {
-      setFormError("ERREUR : Le nombre de participants présents doit être d'au moins 1 personne.");
-      return;
+    const animateur = sanitizeInput(data.animateur || "").trim();
+    if (animateur.length < 2) {
+      return fail("ERREUR : L'animateur de la séance est obligatoire.");
+    }
+    if (secteursSite.length > 0 && (!data.secteur || !secteurOptions.includes(data.secteur))) {
+      return fail("ERREUR : Le secteur / zone de la séance est obligatoire.");
     }
 
     if (!data.duree || data.duree < 5) {
-      setFormError("ERREUR : La durée de la sensibilisation doit être d'au moins 5 minutes.");
-      return;
+      return fail("ERREUR : La durée de la séance est obligatoire (au moins 5 minutes).");
+    }
+    if (realisee && (!data.presents || data.presents < 1)) {
+      return fail("ERREUR : Le nombre de participants est obligatoire pour une séance réalisée (au moins 1 personne).");
+    }
+    if (realisee && !data.photo) {
+      return fail("ERREUR : Une photo preuve terrain est obligatoire pour une séance réalisée (FAIT).");
     }
 
-    if (!data.photo) {
-      setFormError("ERREUR CRITIQUE : Une photo preuve terrain est obligatoire pour enregistrer la causerie de sécurité.");
-      return;
+    const commentaires = sanitizeInput(data.commentairesSalaries || "").trim();
+    const actions = sanitizeInput(data.actionsRetenues || "").trim();
+    if (realisee && data.sujetConsultation && (commentaires.length < 5 || actions.length < 5)) {
+      return fail("ERREUR : Un sujet de consultation est sélectionné : renseignez l'avis des travailleurs ET les actions retenues pour fermer la boucle (ISO 45001 §5.4).");
     }
+
+    const cleanDetails = {
+      esprit: sanitizeInput(data.details?.esprit || ""),
+      risques: sanitizeInput(data.details?.risques || ""),
+      prevention: sanitizeInput(data.details?.prevention || ""),
+      urgence: sanitizeInput(data.details?.urgence || ""),
+    };
 
     setIsSubmitting(true);
 
     try {
+      const common = {
+        site: siteValue as Site,
+        date: data.date,
+        theme: data.theme,
+        norme: (data.norme as any) || "SECURITE",
+        objet: data.objet,
+        sujets73: data.objet === 'SENSIBILISATION_SST' ? (data.sujets73 || []) : undefined,
+        sujetsEnv: data.objet === 'SENSIBILISATION_ENV' ? (data.sujetsEnv || []) : undefined,
+        efficaciteEvaluee: data.objet === 'COMPETENCE' ? Boolean(data.efficaciteEvaluee) : undefined,
+        sujetConsultation: data.sujetConsultation || undefined,
+        animateur,
+        secteur: data.secteur || undefined,
+        commentairesSalaries: commentaires || undefined,
+        actionsRetenues: actions || undefined,
+        duree: data.duree,
+        presents: Number(data.presents) || 0,
+        statut,
+        details: cleanDetails as any,
+        photo: data.photo || undefined,
+      };
+
       if (editingItem) {
-        // Detect differences for journal logs
-        const changes: { field: string; oldVal: string | number; newVal: string | number }[] = [];
-        if (editingItem.site !== data.site) {
-          changes.push({ field: "Site", oldVal: editingItem.site, newVal: data.site || "" });
-        }
-        if (editingItem.objet !== data.objet) {
-          changes.push({ field: "Objet de session", oldVal: editingItem.objet || "Non renseigné", newVal: data.objet || "" });
-        }
-        if (editingItem.theme !== data.theme) {
-          changes.push({ field: "Thème", oldVal: editingItem.theme, newVal: data.theme || "" });
-        }
-        if (editingItem.presents !== data.presents) {
-          changes.push({ field: "Présents", oldVal: editingItem.presents, newVal: data.presents || 0 });
-        }
-        if (editingItem.duree !== data.duree) {
-          changes.push({ field: "Durée", oldVal: editingItem.duree, newVal: data.duree || 0 });
-        }
-        if (editingItem.statut !== data.statut) {
-          changes.push({ field: "Statut", oldVal: editingItem.statut, newVal: data.statut || "" });
-        }
-        if (editingItem.norme !== data.norme) {
-          changes.push({ field: "Norme", oldVal: editingItem.norme || "SECURITE", newVal: data.norme || "SECURITE" });
-        }
-        if (editingItem.photo !== data.photo) {
-          changes.push({ field: "Photo", oldVal: "Ancienne Photo", newVal: "Nouvelle Photo" });
-        }
-        if (editingItem.details?.esprit !== data.details?.esprit) {
-          changes.push({ field: "Esprit de sécurité", oldVal: "Texte modifié", newVal: "Texte modifié" });
-        }
-        if (editingItem.details?.risques !== data.details?.risques) {
-          changes.push({ field: "Risques", oldVal: "Texte modifié", newVal: "Texte modifié" });
-        }
-        if (editingItem.details?.prevention !== data.details?.prevention) {
-          changes.push({ field: "Prévention", oldVal: "Texte modifié", newVal: "Texte modifié" });
-        }
-        if (editingItem.details?.urgence !== data.details?.urgence) {
-          changes.push({ field: "Urgence", oldVal: "Texte modifié", newVal: "Texte modifié" });
-        }
-
-        if (changes.length > 0) {
-          const logItem: DialogueEditLog = {
-            id: crypto.randomUUID(),
-            dialogueId: editingItem.id,
-            modifiedAt: new Date().toISOString(),
-            modifiedBy: "Yahya Ouzrirou",
-            site: (data.site as Site) || editingItem.site,
-            theme: data.theme || editingItem.theme,
-            changes,
-          };
-          await db.addDialogueEditLog(logItem);
-        }
-
-        const updatedItem: Sensibilisation = {
-          ...editingItem,
-          site: data.site as Site,
-          date: data.date!,
-          theme: data.theme!,
-          norme: (data.norme as any) || editingItem.norme || "SECURITE",
-          objet: data.objet,
-          sujets73: data.objet === 'SENSIBILISATION_SST' ? (data.sujets73 || []) : undefined,
-          sujetsEnv: data.objet === 'SENSIBILISATION_ENV' ? (data.sujetsEnv || []) : undefined,
-          efficaciteEvaluee: data.objet === 'COMPETENCE' ? Boolean(data.efficaciteEvaluee) : undefined,
-          sujetConsultation: data.sujetConsultation || undefined,
-          duree: data.duree!,
-          presents: data.presents!,
-          statut: (data.statut as any) || "FAIT",
-          details: data.details as any,
-          photo: data.photo,
-          synced: false,
+        // Journal : champs métier modifiés, avec l'auteur réellement connecté (le contenu rédigé des 4 étapes n'y est pas consigné)
+        const txt = (v: any) => {
+          const t = (v === undefined || v === null || v === "") ? "Non renseigné" : String(v);
+          return t.length > 120 ? t.slice(0, 117) + "…" : t;
         };
-        await db.updateSensibilisation(editingItem.id, updatedItem);
-        generateSensibilisationPDF(updatedItem, false);
+        const changes: { field: string; oldVal: string | number; newVal: string | number }[] = [];
+        const diff = (field: string, oldV: any, newV: any) => {
+          if ((oldV ?? "") !== (newV ?? "")) changes.push({ field, oldVal: txt(oldV), newVal: txt(newV) });
+        };
+        diff("Site", editingItem.site, common.site);
+        diff("Date & heure", editingItem.date, common.date);
+        diff("Objet de session", editingItem.objet, common.objet);
+        diff("Thème", editingItem.theme, common.theme);
+        diff("Animateur", editingItem.animateur, common.animateur);
+        diff("Secteur", editingItem.secteur, common.secteur);
+        diff("Participants", editingItem.presents, common.presents);
+        diff("Durée (min)", editingItem.duree, common.duree);
+        diff("Statut", editingItem.statut || "FAIT", common.statut);
+        diff("Norme", editingItem.norme || "SECURITE", common.norme);
+        diff("Sujet de consultation §5.4", editingItem.sujetConsultation, common.sujetConsultation);
+        diff("Avis des travailleurs", editingItem.commentairesSalaries, common.commentairesSalaries);
+        diff("Actions retenues", editingItem.actionsRetenues, common.actionsRetenues);
+        diff("Sujets §7.3 SST", (editingItem.sujets73 || []).join(", "), (common.sujets73 || []).join(", "));
+        diff("Sujets §7.3 ENV", (editingItem.sujetsEnv || []).join(", "), (common.sujetsEnv || []).join(", "));
+        diff("Efficacité évaluée §7.2c", editingItem.efficaciteEvaluee ? "Oui" : "Non", common.efficaciteEvaluee ? "Oui" : "Non");
+        if ((editingItem.photo || "") !== (common.photo || "")) {
+          changes.push({ field: "Photo", oldVal: editingItem.photo ? "Ancienne photo" : "Aucune", newVal: common.photo ? "Nouvelle photo" : "Aucune" });
+        }
+
+        // Enregistrements locaux immédiats ; envois serveur en arrière-plan (jamais bloquants, hors ligne compris)
+        if (changes.length > 0) {
+          db.addDialogueEditLog(
+            buildEditLog({ id: editingItem.id, site: common.site, theme: common.theme as string }, changes),
+          ).catch((err) => console.warn("Journal dialogue : envoi serveur différé", err));
+        }
+        db.updateSensibilisation(editingItem.id, common as Partial<Sensibilisation>).catch((err) => console.warn("Dialogue : envoi serveur différé", err));
       } else {
+        const creator: any = db.getCurrentUser();
         const newItem: Sensibilisation = {
           id: crypto.randomUUID(),
-          site: data.site as Site,
-          date: data.date!,
-          theme: data.theme!,
-          norme: (data.norme as any) || "SECURITE",
-          objet: data.objet,
-          sujets73: data.objet === 'SENSIBILISATION_SST' ? (data.sujets73 || []) : undefined,
-          sujetsEnv: data.objet === 'SENSIBILISATION_ENV' ? (data.sujetsEnv || []) : undefined,
-          efficaciteEvaluee: data.objet === 'COMPETENCE' ? Boolean(data.efficaciteEvaluee) : undefined,
-          sujetConsultation: data.sujetConsultation || undefined,
-          duree: data.duree!,
-          presents: data.presents!,
-          statut: (data.statut as any) || "FAIT",
-          details: data.details as any,
-          photo: data.photo,
+          ...(common as any),
+          createdBy: creator?.name || creator?.email || undefined,
           synced: false,
         };
-
-        db.addSensibilisation(newItem);
-        generateSensibilisationPDF(newItem);
+        db.addSensibilisation(newItem).catch((err) => console.warn("Dialogue : envoi serveur différé", err));
       }
       onSuccess();
     } catch (err: any) {
-      setFormError("Erreur lors de l'enregistrement de la sensibilisation : " + (err.message || err));
-    } finally {
+      setFormError("Erreur lors de l'enregistrement de la séance : " + (err?.message || err));
       setIsSubmitting(false);
     }
   };
@@ -1936,16 +2018,19 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
         <div className="grid grid-cols-1 gap-4">
           <div className="space-y-1">
             <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">
-              Site EXCELLENCE
+              Site EXCELLENCE *
             </label>
             <select
-              className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-4 font-semibold text-slate-800"
-              value={data.site}
+              aria-label="Chantier"
+              disabled={siteLocked}
+              className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-4 font-semibold text-slate-800 disabled:opacity-70"
+              value={siteLocked ? formUserSite : (data.site || "")}
               onChange={(e) =>
-                setData({ ...data, site: e.target.value as Site })
+                setData({ ...data, site: e.target.value as Site, secteur: "" })
               }
             >
-              {SITES.map((s) => (
+              {!siteLocked && <option value="">-- Choisir le chantier --</option>}
+              {(siteLocked ? [formUserSite as Site] : SITES).map((s) => (
                 <option key={s} value={s}>
                   {s}
                 </option>
@@ -1957,7 +2042,7 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1">
             <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">
-              Date & Heure
+              Date & Heure *
             </label>
             <input
               type="datetime-local"
@@ -1968,14 +2053,16 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
           </div>
           <div className="space-y-1">
             <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">
-              Durée (min)
+              Durée (min) *
             </label>
             <input
               type="number"
+              min={5}
+              aria-label="Durée en minutes"
               className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-4 font-bold text-slate-800"
-              value={data.duree}
+              value={data.duree ?? ""}
               onChange={(e) =>
-                setData({ ...data, duree: parseInt(e.target.value) || 0 })
+                setData({ ...data, duree: e.target.value === "" ? undefined : parseInt(e.target.value, 10) || 0 })
               }
             />
           </div>
@@ -2141,7 +2228,7 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
 
         <div className="space-y-1">
           <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">
-            Thématique abordée
+            Thématique abordée *
           </label>
           <select
             className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-4 font-semibold text-slate-800"
@@ -2168,6 +2255,44 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
               </option>
             ))}
           </select>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-1">
+            <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1" htmlFor="dlg-animateur">
+              Animateur de la séance *
+            </label>
+            <input
+              id="dlg-animateur"
+              type="text"
+              maxLength={80}
+              className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-4 font-semibold text-slate-800"
+              placeholder="Nom et prénom de l'animateur"
+              value={data.animateur || ""}
+              onChange={(e) => setData({ ...data, animateur: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1" htmlFor="dlg-secteur">
+              Secteur / zone {secteursSite.length > 0 ? "*" : ""}
+            </label>
+            <select
+              id="dlg-secteur"
+              className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-4 font-semibold text-slate-800"
+              value={data.secteur || ""}
+              onChange={(e) => setData({ ...data, secteur: e.target.value })}
+            >
+              <option value="">-- Choisir le secteur --</option>
+              {secteurOptions.map((sec) => (
+                <option key={sec} value={sec}>{sec}</option>
+              ))}
+            </select>
+            {data.site && secteursSite.length === 0 && (
+              <p className="text-[10px] font-bold text-amber-600 pl-1">
+                Aucun secteur configuré pour {data.site} (Paramètres › Chantiers).
+              </p>
+            )}
+          </div>
         </div>
 
         {/* Sujet de consultation (ISO 45001 §5.4) - Facultatif */}
@@ -2199,6 +2324,41 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
           </select>
         </div>
 
+        {/* Consultation des travailleurs : boucle fermée ISO 45001 §5.4 */}
+        <div className="space-y-3 p-4 bg-indigo-50/40 rounded-2xl border border-indigo-100">
+          <p className="text-[10px] font-black text-indigo-700 uppercase tracking-widest">
+            Consultation des travailleurs (boucle fermée §5.4)
+          </p>
+          <div className="space-y-1">
+            <label className="block text-[10px] font-bold text-gray-500 uppercase ml-1" htmlFor="dlg-avis">
+              Avis et remarques des travailleurs {data.sujetConsultation && data.statut === "FAIT" ? "*" : "(facultatif)"}
+            </label>
+            <textarea
+              id="dlg-avis"
+              dir="ltr"
+              rows={3}
+              className="w-full bg-white border border-indigo-100 rounded-2xl px-4 py-3 text-sm font-medium text-slate-800"
+              placeholder="Remarques, propositions ou inquiétudes exprimées par les travailleurs..."
+              value={data.commentairesSalaries || ""}
+              onChange={(e) => setData({ ...data, commentairesSalaries: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="block text-[10px] font-bold text-gray-500 uppercase ml-1" htmlFor="dlg-actions">
+              Actions retenues suite aux remarques {data.sujetConsultation && data.statut === "FAIT" ? "*" : "(facultatif)"}
+            </label>
+            <textarea
+              id="dlg-actions"
+              dir="ltr"
+              rows={3}
+              className="w-full bg-white border border-indigo-100 rounded-2xl px-4 py-3 text-sm font-medium text-slate-800"
+              placeholder="Suite donnée aux remarques (action décidée, responsable...)"
+              value={data.actionsRetenues || ""}
+              onChange={(e) => setData({ ...data, actionsRetenues: e.target.value })}
+            />
+          </div>
+        </div>
+
         <div className="space-y-1">
           <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">
             Statut du Dialogue
@@ -2219,15 +2379,16 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
 
         <div className="space-y-1">
           <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">
-            Nombre de Travailleurs
+            Nombre de Travailleurs {data.statut === "FAIT" || !data.statut ? "*" : "(à renseigner à la réalisation)"}
           </label>
           <input
             type="number"
+            min={0}
+            aria-label="Nombre de travailleurs"
             className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-4 font-bold text-slate-800"
-            placeholder="Ex: 20"
-            value={data.presents || ""}
+            value={data.presents ?? ""}
             onChange={(e) =>
-              setData({ ...data, presents: parseInt(e.target.value) || 0 })
+              setData({ ...data, presents: e.target.value === "" ? undefined : parseInt(e.target.value, 10) || 0 })
             }
           />
         </div>
@@ -2247,7 +2408,7 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
             <textarea
               dir="ltr"
               className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3 text-sm font-medium min-h-[120px] text-slate-800 focus:bg-white focus:ring-1 focus:ring-slate-300"
-              placeholder={data.norme === 'QUALITE' ? "Contexte et enjeu qualité abordé..." : "Nous nous sommes réunis..."}
+              placeholder={data.norme === 'QUALITE' ? "Contexte et enjeu qualité abordé..." : "Contexte et déroulement de la séance..."}
               value={data.details?.esprit}
               onChange={(e) => handleDetailChange('esprit', e.target.value)}
             />
@@ -2301,7 +2462,7 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
 
         <div className="space-y-2">
           <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">
-            Preuve visuelle (Obligatoire)
+            Preuve visuelle {data.statut === "FAIT" || !data.statut ? "(obligatoire pour une séance réalisée)" : "(facultative tant que la séance n'est pas réalisée)"}
           </label>
           <label
             className={`w-full h-44 border-2 border-dashed rounded-3xl flex flex-col items-center justify-center gap-3 transition-all cursor-pointer overflow-hidden ${data.photo ? "border-hydro bg-hydro/5" : "border-gray-200 bg-gray-50"}`}
@@ -2343,7 +2504,7 @@ La séance s'est tenue en présence de ${data.presents || 0} agents de poste. Le
           disabled={isSubmitting}
           className="w-full py-5 bg-hydro text-white font-black rounded-2xl shadow-xl shadow-hydro/30 active:scale-95 transition-all mt-6 uppercase tracking-widest flex items-center justify-center gap-2 cursor-pointer text-sm"
         >
-          {isSubmitting ? "Enregistrement..." : editingItem ? <>VALIDER LA MODIFICATION</> : <>AJOUTER & GÉNÉRER PDF</>}
+          {isSubmitting ? "Enregistrement..." : editingItem ? <>VALIDER LA MODIFICATION</> : <>ENREGISTRER LA SÉANCE</>}
         </button>
       </div>
     </div>

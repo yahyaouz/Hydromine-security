@@ -1,37 +1,9 @@
 import React, { useState, useMemo } from "react";
 import {
-  Workflow,
-  Shield,
-  Layers,
-  Award,
-  ArrowRight,
-  ArrowDown,
-  ArrowUpRight,
-  CheckCircle2,
-  AlertTriangle,
-  FileText,
-  Target,
-  Truck,
-  Sliders,
-  ShieldAlert,
-  Zap,
-  BarChart2,
-  Trophy,
-  FolderOpen,
-  Eye,
-  Filter,
-  Search,
-  Maximize2,
-  RefreshCw,
-  ExternalLink,
-  ChevronRight,
-  Sparkles,
-  Info,
-  Building,
-  CheckSquare,
-  Compass
+  Workflow, Shield, Layers, Award, ArrowRight, ArrowUpRight, CheckCircle2, AlertTriangle,
+  FileText, Target, Truck, Sliders, ShieldAlert, Zap, BarChart2, Trophy, FolderOpen, Eye,
+  Filter, Search, RefreshCw, CheckSquare
 } from "lucide-react";
-import { motion, AnimatePresence } from "motion/react";
 import { IsoNorme } from "../types";
 import { db } from "../lib/db";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";

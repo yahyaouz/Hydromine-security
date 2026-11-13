@@ -41,7 +41,7 @@ export const hasDataForPeriod = (site: SiteFilter, periode: string, avecArriereA
   if (db.getEvenements().some(e => matchSite(e.site) && dansPeriode(e.date, periode))) return true;
   if (db.getAnomalies().some(a => matchSite(a.site) && (dansPeriode(a.date, periode) || (avecArriereAnomalies && a.statut !== 'RESOLU')))) return true;
   if (db.getAudits().some(a => !a.deleted && matchSite(a.site) && dansPeriode(a.date, periode))) return true;
-  if (db.getSensibilisations().some(s => matchSite(s.site) && dansPeriode(s.date, periode))) return true;
+  if (db.getSensibilisationsRealisees().some(s => matchSite(s.site) && dansPeriode(s.date, periode))) return true;
   if (db.getStatsHeures().some(h => matchSite(h.site) && dansPeriode(h.periode, periode) && Number(h.heures) > 0)) return true;
   return false;
 };

@@ -1,6 +1,19 @@
-import { Site, Sensibilisation, DialogueSecurite, DialogueEditLog, Evenement, EvenementLog, Avertissement, StatsHeures, Travailleur, Audit, PlanAction, Anomaly, UserProfile, Take5, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, ChecklistItemConfig, SiteConfig, PlannedDay, HierarchyCategory, PendingRequest, MessageOfficiel, MessageReponse, CommunicationExterne, IsoNorme, IsoScoreStatus, IsoClauseScore, IsoScoreResult, DocumentIso, RevueDirection, RisqueRegistre, ObjectifCible, ChangementSME, Fournisseur, PermisTravail, NiveauProbabilite, NiveauGravite, SatisfactionClientDonneurOrdre, EquipementCritiqueEtalonnage, LoiEvaluation, ExerciceUrgence, CoordinationSite, SeuilEnv, SeuilParametre, DemandeSuppression, ExigenceConformite, ContexteEnvironnemental, ConditionEnv, EtapeCycleVieEnv, EngagementPolitique } from '../types';
-import { getTodayLocalDateString } from './dateUtils';
-import { ISO_CLAUSES_MAP, IsoClause, getIsoScoreStatus } from '../constants/isoMapping';
+import {
+  Site, Sensibilisation, DialogueSecurite, DialogueEditLog, AuditEditLog, RisqueEditLog,
+  ObjectifEditLog, ChangementEditLog, FournisseurEditLog, LoiEditLog, ParametreEditLog,
+  PermisEditLog, AuditPointage, Evenement, EvenementLog, Avertissement, AvertissementLog,
+  AvertissementNotificationMode, StatsHeures, Travailleur, Audit, PlanAction, Anomaly,
+  UserProfile, VehicleCheck, EmergencyAlert, EnvMonitoring, LockedMonth, SiteConfig,
+  PlannedDay, HierarchyCategory, MessageOfficiel, MessageReponse,
+  CommunicationExterne, IsoNorme, IsoClauseScore, IsoScoreResult, DocumentIso,
+  RevueDirection, RisqueRegistre, ObjectifCible, ChangementSME, Fournisseur,
+  PermisTravail, SatisfactionClientDonneurOrdre, EquipementCritiqueEtalonnage,
+  LoiEvaluation, ExerciceUrgence, CoordinationSite, SeuilEnv, DemandeSuppression,
+  ExigenceConformite, ContexteEnvironnemental, ConditionEnv, EtapeCycleVieEnv,
+  EngagementPolitique
+} from '../types';
+import { getTodayLocalDateString, getCurrentLocalTimeString, getCurrentLocalDateTimeString } from './dateUtils';
+import { ISO_CLAUSES_MAP, getIsoScoreStatus } from '../constants/isoMapping';
 import { DOCUMENTS_OBLIGATOIRES, DocumentTemplate } from '../constants/documentsObligatoires';
 import { LAWS_DATA, PERIODE_REVUE_LEGALE_MOIS, CATEGORIES_LOIS_SST, CATEGORIES_LOIS_ENV } from '../constants/laws';
 import { PERIODE_REVUE_EXIGENCES_MOIS, MIN_TEXTE_EXIGENCE } from '../constants/exigences';
@@ -15,13 +28,11 @@ import { DEFAULT_SEUILS_ENV, PERIODE_REFERENCE_SURVEILLANCE_ENV_MOIS, PERIODE_RE
 import { ETAPES_CYCLE_DE_VIE } from '../constants/isoData';
 import { isPermisConforme } from '../constants/permisConditions';
 import { db as firestore, auth } from './firebase';
-import { collection, doc, setDoc, getDocs, onSnapshot, updateDoc, deleteDoc, getDoc, query, where, deleteField } from 'firebase/firestore';
+import { collection, doc, setDoc, onSnapshot, updateDoc, deleteDoc, getDoc, query, where } from 'firebase/firestore';
 import { 
   signInWithPopup, 
   GoogleAuthProvider, 
   onAuthStateChanged,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
   signOut
 } from 'firebase/auth';
 
@@ -98,34 +109,6 @@ class DB {
       }
     } catch (e) {
       console.error("Login failed:", e);
-      throw e;
-    }
-  }
-
-  async loginWithEmail(email: string, password: string) {
-    try {
-      const result = await signInWithEmailAndPassword(auth, email, password);
-      if (result.user) {
-        console.log("Connexion Email réussie");
-        await this.syncAndOnboardUser(result.user, email.split('@')[0]);
-        await this.logAuditEvent('CONNEXION_EMAIL', email);
-      }
-    } catch (e) {
-      console.error("Login with email failed:", e);
-      throw e;
-    }
-  }
-
-  async registerWithEmail(email: string, password: string, name: string, site: Site) {
-    try {
-      const result = await createUserWithEmailAndPassword(auth, email, password);
-      if (result.user) {
-        console.log("Inscription Email réussie");
-        await this.syncAndOnboardUser(result.user, name, site);
-        await this.logAuditEvent('INSCRIPTION_EMAIL', email);
-      }
-    } catch (e) {
-      console.error("Registration failed:", e);
       throw e;
     }
   }
@@ -317,7 +300,7 @@ class DB {
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
       'vehicle_checks', 'locked_months', 'emergency_alerts', 'env_monitoring',
-      'audit_schedules', 'dialogues', 'iso_scores', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage', 'fournisseurs', 'permis_travail', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'demandes_suppression', 'exigences_conformite', 'contexte_environnemental'
+      'audit_schedules', 'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'iso_scores', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage', 'fournisseurs', 'permis_travail', 'permis_edit_logs', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'demandes_suppression', 'exigences_conformite', 'contexte_environnemental'
     ];
 
     if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') {
@@ -327,8 +310,8 @@ class DB {
     const siteFilteredCollections = [
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
-      'vehicle_checks', 'env_monitoring', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage', 'fournisseurs', 'permis_travail',
-      'dialogues', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'demandes_suppression', 'exigences_conformite', 'contexte_environnemental'
+      'vehicle_checks', 'env_monitoring', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage', 'fournisseurs', 'permis_travail', 'permis_edit_logs',
+      'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'demandes_suppression', 'exigences_conformite', 'contexte_environnemental'
     ];
 
 
@@ -442,195 +425,44 @@ class DB {
     }
 
     if (!localStorage.getItem(this.prefix + 'emergency_alerts')) {
-      this.save('emergency_alerts', [
-        { id: '1', site: 'SMI', message: 'Alerte : Maintenance préventive Galerie Nord en cours. Port du masque FFP3 obligatoire.', date: new Date().toISOString(), emetteur: 'Yahya O.', niveau: 'INFO' }
-      ]);
+      this.save('emergency_alerts', []);
+      localStorage.setItem(this.prefix + 'alerts_seed_purged', '1');
+    } else if (!localStorage.getItem(this.prefix + 'alerts_seed_purged')) {
+      // Retire l'alerte de démonstration des anciennes versions, uniquement si elle n'a pas été modifiée
+      const kept = this.get<EmergencyAlert>('emergency_alerts').filter(a => !(a.id === '1' && a.message.startsWith('Alerte : Maintenance préventive Galerie Nord')));
+      this.save('emergency_alerts', kept);
+      localStorage.setItem(this.prefix + 'alerts_seed_purged', '1');
     }
 
     if (!localStorage.getItem(this.prefix + 'travailleurs')) {
-      const initialTravailleurs = [
-        { 
-          id: 'w1', 
-          nom: 'OUZRRIROU', 
-          prenom: 'Yahya', 
-          poste: 'Directeur HSE', 
-          site: 'SMI', 
-          secteur: 'IMITER EST', 
-          matricule: 'HM-001', 
-          actif: true, 
-          points: 5, 
-          pointsExplanations: [
-            { date: '2026-06-01T08:30:00Z', point: 1, rating: 'Excellent', explanation: 'Excellent accompagnement des auditeurs et propreté exemplaire de la zone.', auditeur: 'HSE Audit' },
-            { date: '2026-06-03T09:00:00Z', point: 1, rating: 'Excellent', explanation: 'Contribution exceptionnelle aux nouveaux raccordements d\'aérage.', auditeur: 'Ahmed E.' }
-          ],
-          habilitations: [{ type: 'ÉLECTRIQUE', dateObtention: '2023-01-01', dateExpiration: '2025-01-01' }], 
-          epis: [{ type: 'Casque', dotationDate: '2023-01-01', etat: 'BON' }] 
-        },
-        { 
-          id: 'w2', 
-          nom: 'EL AMRANI', 
-          prenom: 'Ahmed', 
-          poste: 'Opérateur Jumbo', 
-          site: 'OUMEJRANE', 
-          secteur: 'GALERIE SUD', 
-          matricule: 'HM-002', 
-          actif: true, 
-          points: 2, 
-          pointsExplanations: [
-            { date: '2026-06-02T14:15:00Z', point: 1, rating: 'Excellent', explanation: 'Purge soignée et systématique de son front d\'abattage.', auditeur: 'Yahya O.' }
-          ]
-        },
-        { 
-          id: 'w3', 
-          nom: 'BENALI', 
-          prenom: 'Sara', 
-          poste: 'Ingénieur Mines', 
-          site: 'KOUDIA', 
-          secteur: 'NIVEAU 300', 
-          matricule: 'HM-003', 
-          actif: true, 
-          points: 1, 
-          pointsExplanations: [] 
-        },
-        { 
-          id: 'w4', 
-          nom: 'OUZRIROU', 
-          prenom: 'YAHYA', 
-          poste: 'Boutefeu', 
-          site: 'SMI', 
-          secteur: 'IMITER EST', 
-          matricule: 'HM-004', 
-          actif: true, 
-          points: 3, 
-          pointsExplanations: [
-            { date: '2026-06-04T11:00:00Z', point: 1, rating: 'Excellent', explanation: 'Arrosage consciencieux du tas de produits abattus avant chargement.', auditeur: 'Yahya O.' }
-          ] 
-        },
-        { 
-          id: 'w5', 
-          nom: 'OUHADI', 
-          prenom: 'Lahcen', 
-          poste: 'Mineur', 
-          site: 'SMI', 
-          secteur: 'IMITER 1', 
-          matricule: 'HM-005', 
-          actif: true, 
-          points: 2, 
-          pointsExplanations: [] 
-        },
-        { 
-          id: 'w6', 
-          nom: 'IMAGHRI', 
-          prenom: 'Rachid', 
-          poste: 'Aide Mineur', 
-          site: 'SMI', 
-          secteur: 'IMITER 2', 
-          matricule: 'HM-006', 
-          actif: true, 
-          points: -1, 
-          pointsExplanations: [
-            { date: '2026-06-03T10:00:00Z', point: -1, rating: 'Avertissement verbal', explanation: 'Arrosage du chantier insuffisant lors de la foration.', auditeur: 'Sara B.' }
-          ] 
-        },
-        { 
-          id: 'w7', 
-          nom: 'SADOQ', 
-          prenom: 'Karim', 
-          poste: 'Boiseur', 
-          site: 'SMI', 
-          secteur: 'IMITER OUEST', 
-          matricule: 'HM-007', 
-          actif: true, 
-          points: -2, 
-          pointsExplanations: [
-            { date: '2026-06-04T14:40:00Z', point: -2, rating: 'Avertissement écrit', explanation: 'Travail sous un toit non purgé sans EPI réglementaire.', auditeur: 'Yahya O.' }
-          ] 
-        }
-      ];
-      this.save('travailleurs', initialTravailleurs);
+      this.save('travailleurs', []);
     }
 
-    const oldStats = localStorage.getItem(this.prefix + 'stats_heures');
-    const hasOldInvalidValues = oldStats && (oldStats.includes('450000') || oldStats.includes('320000'));
-    if (!oldStats || hasOldInvalidValues) {
-      const currentMonth = new Date().toISOString().slice(0, 7);
-      const initialStats: StatsHeures[] = [
-        { id: 'SMI_Init', site: 'SMI', periode: currentMonth, heures: 21500, joursPerdus: 0 },
-        { id: 'OUMEJRANE_Init', site: 'OUMEJRANE', periode: currentMonth, heures: 18000, joursPerdus: 0 },
-        { id: 'OUANSIMI_Init', site: 'OUANSIMI', periode: currentMonth, heures: 12000, joursPerdus: 0 },
-        { id: 'KOUDIA_Init', site: 'KOUDIA', periode: currentMonth, heures: 11000, joursPerdus: 0 },
-        { id: 'BOU-AZZER_Init', site: 'BOU-AZZER', periode: currentMonth, heures: 15500, joursPerdus: 0 },
-      ];
-      this.save('stats_heures', initialStats);
+    if (!localStorage.getItem(this.prefix + 'stats_heures')) {
+      this.save('stats_heures', []);
+      localStorage.setItem(this.prefix + 'stats_heures_seed_purged', '1');
+    } else if (!localStorage.getItem(this.prefix + 'stats_heures_seed_purged')) {
+      // Retire les heures d'initialisation fictives des anciennes versions, uniquement si elles n'ont pas été modifiées
+      const demoHeures: Record<string, number[]> = {
+        'SMI_Init': [21500, 450000, 320000], 'OUMEJRANE_Init': [18000, 450000, 320000], 'OUANSIMI_Init': [12000, 450000, 320000],
+        'KOUDIA_Init': [11000, 450000, 320000], 'BOU-AZZER_Init': [15500, 450000, 320000],
+      };
+      const kept = this.get<StatsHeures>('stats_heures').filter(s => !(demoHeures[s.id] && demoHeures[s.id].includes(s.heures) && !s.joursPerdus));
+      this.save('stats_heures', kept);
+      localStorage.setItem(this.prefix + 'stats_heures_seed_purged', '1');
     }
 
-    let hasAudits = false;
-    try {
-      const rawAudits = localStorage.getItem(this.prefix + 'audits');
-      if (rawAudits) {
-        const parsedAudits = JSON.parse(rawAudits);
-        hasAudits = Array.isArray(parsedAudits) && parsedAudits.length > 0;
+    if (!localStorage.getItem(this.prefix + 'audits')) {
+      this.save('audits', []);
+      localStorage.setItem(this.prefix + 'audit_seed_purged', '1');
+    } else if (!localStorage.getItem(this.prefix + 'audit_seed_purged')) {
+      // Retire l'audit d'exemple des anciennes versions, uniquement s'il n'a jamais été modifié (aucune entrée de journal)
+      const sampleId = 'audit-smi-17juillet2025';
+      const touched = (this.get<any>('audit_edit_logs') || []).some((l: any) => l.auditId === sampleId);
+      if (!touched) {
+        this.save('audits', this.get<Audit>('audits').filter(a => !(a.id === sampleId && a.score === 83 && a.auditeur === 'Ouzrirou Yahya')));
       }
-    } catch (e) {
-      hasAudits = false;
-    }
-
-    if (!hasAudits) {
-      const initialAudits = [
-        {
-          id: 'audit-smi-17juillet2025',
-          site: 'SMI',
-          date: '2025-07-17T08:00',
-          auditeur: 'Ouzrirou Yahya',
-          secteur: 'IMITER 1',
-          chantier: '1328 AC',
-          personnesRencontrees: 'Un mineur et son aide (Mr.Imaghri et Mr.Ouhdi)',
-          objetVisite: 'Contrôle des terrains et sensibilisations',
-          typeTravaux: 'Forage (relevage des bosses)',
-          score: 83,
-          synced: true,
-          sections: [
-            {
-              title: 'Aérage & Environnement',
-              items: [
-                { label: 'Accès principal et cage', conforme: false, commentaire: "5 Fuites d'eau comprimée de la recette Puit I vers 1328 AC" },
-                { label: 'Ventilateur (Chantier aéré)', conforme: true, commentaire: 'Chantier aéré' },
-                { label: 'Vent-tube (Chantier aéré)', conforme: true, commentaire: 'Chantier aéré' },
-                { label: 'Lutte contre la poussière (arrosage)', conforme: true, commentaire: "Galerie arrosée et bonne connaissance de mineur et son aide sur l'importance d'arrosage" }
-              ]
-            },
-            {
-              title: 'Génie Minier & Soutènement',
-              items: [
-                { label: 'Chute de blocs (Purge)', conforme: true, commentaire: 'Purge suffisante' },
-                { label: 'Carré four (Boulonné)', conforme: false, commentaire: 'Boulonnage à planifier' }
-              ]
-            },
-            {
-              title: 'Matériels & Équipements de Sécurité',
-              items: [
-                { label: 'Équipements de protection individuelle (Lampes frontales, bottes, masques anti-poussières, gants, casques)', conforme: true, commentaire: 'Nouvelles lampes frontales ok, nouvelles bottes, masques, gants, casques ok sans fissures' },
-                { label: 'Bec à purger', conforme: true, commentaire: 'En bon état' },
-                { label: 'Pince à purger', conforme: true, commentaire: 'Bonne hauteur' },
-                { label: 'État des flexibles', conforme: true, commentaire: 'Flexibles en bon état' },
-                { label: 'Conduites en P.E.H.D', conforme: true, commentaire: 'En bon état' },
-                { label: 'Manchons des conduites d\'air comprimés', conforme: true, commentaire: 'Tous les piquages et manchons protégés par des colliers métalliques' },
-                { label: 'État de perforateur', conforme: true, commentaire: 'Bon fonctionnement' },
-                { label: 'Porteanole et flexible antistatique', conforme: true, commentaire: 'En bon état, F-A : 4M' }
-              ]
-            },
-            {
-              title: 'Risques Généraux',
-              items: [
-                { label: 'Risques liés au glissement', conforme: true, commentaire: 'NON' },
-                { label: 'Risques liés à l\'inondation', conforme: false, commentaire: "5 Fuites d'eau comprimée de la recette Puit I vers 1328 AC" },
-                { label: 'Risques liés à l\'électrisation', conforme: true, commentaire: 'NON' }
-              ]
-            }
-          ]
-        }
-      ];
-      this.save('audits', initialAudits);
+      localStorage.setItem(this.prefix + 'audit_seed_purged', '1');
     }
 
     if (!localStorage.getItem(this.prefix + 'site_configs')) {
@@ -812,335 +644,92 @@ class DB {
     }
 
     if (!localStorage.getItem(this.prefix + 'changements_sme')) {
-      const initialChangements: ChangementSME[] = [
-        {
-          id: 'chg-1',
-          site: 'SMI',
-          typeRisque: 'SECURITE',
-          typeChangement: 'PLANIFIE',
-          intitule: "Modernisation de la ventilation secondaire et télémétrie des gaz CO/NO2",
-          motif: "Renforcement de l'aérage dans les chantiers d'approfondissement Imiter Est",
-          natureChangement: 'EQUIPEMENT',
-          consequencesPotentielles: "Perturbation temporaire du flux d'air lors de la permutation des ventilateurs ; risque de surpression locale.",
-          ressourcesNecessaires: "2 ventilateurs axiaux 45kW, 4 sondes télémétriques, équipe électriciens et mécaniciens mine.",
-          responsabilitesRealloques: "Responsable Aérage Fond + Chef Secteur Imiter Est désignés référents de surveillance continue.",
-          risquesOpportunitesLies: "Opportunité de réduction drastique de l'exposition aux fumées de tir ; risque de coupure électrique transitoire.",
-          dateEvaluation: '2026-05-10',
-          dateMiseEnOeuvre: '2026-06-01',
-          statut: 'MIS_EN_OEUVRE',
-          efficaciteVerifiee: true,
-          responsable: 'Yahya O.',
-          createdAt: new Date().toISOString(),
-          synced: true
-        },
-        {
-          id: 'chg-2',
-          site: 'SMI',
-          typeRisque: 'ENVIRONNEMENT',
-          typeChangement: 'PLANIFIE',
-          intitule: "Transition vers des huiles hydrauliques biodégradables sur les engins de forage",
-          motif: "Réduction de l'écotoxicité en cas de fuite accidentelle en galerie et conformité proactive ISO 14001:2026",
-          natureChangement: 'PROCEDE',
-          consequencesPotentielles: "Ajustement des protocoles de maintenance et suivi renforcé de la compatibilité avec les joints d'étanchéité existants.",
-          ressourcesNecessaires: "Cuves de stockage dédiées, formation des mécaniciens engins, kits de détection de non-compatibilité.",
-          responsabilitesRealloques: "Responsable Maintenance Engins et Responsable Environnement SMI.",
-          risquesOpportunitesLies: "Conformité proactive ISO 14001:2026 et réduction du risque de contamination des eaux d'exhaure en cas de fuite.",
-          dateEvaluation: '2026-05-15',
-          dateMiseEnOeuvre: '2026-06-05',
-          statut: 'MIS_EN_OEUVRE',
-          efficaciteVerifiee: true,
-          responsable: 'Sara B.',
-          createdAt: new Date().toISOString(),
-          synced: true
-        },
-        {
-          id: 'chg-3',
-          site: 'OUMEJRANE',
-          typeRisque: 'SECURITE',
-          typeChangement: 'PLANIFIE',
-          intitule: "Mise en service d'un nouveau Jumbo électro-hydraulique à commande déportée",
-          motif: "Éloignement de l'opérateur du front d'abattage lors de la foration pour éliminer le risque d'éboulement",
-          natureChangement: 'EQUIPEMENT',
-          consequencesPotentielles: "Besoin d'adaptation des gabarits de galeries et formation pointue des opérateurs.",
-          ressourcesNecessaires: "Jumbo Sandvik bi-bras, kit radio-commande, 40h de formation constructeur.",
-          responsabilitesRealloques: "Chef Atelier Matériel et Opérateurs Foration certifiés.",
-          risquesOpportunitesLies: "Suppression du risque d'exposition directe sous toit non soutenu pendant la foration.",
-          dateEvaluation: '2026-05-20',
-          dateMiseEnOeuvre: '2026-06-15',
-          statut: 'MIS_EN_OEUVRE',
-          efficaciteVerifiee: true,
-          responsable: 'Ahmed E.',
-          createdAt: new Date().toISOString(),
-          synced: true
-        },
-        {
-          id: 'chg-4',
-          site: 'KOUDIA',
-          typeRisque: 'QUALITE',
-          typeChangement: 'PLANIFIE',
-          intitule: "Standardisation des procédures de topographie et de contrôle d'avancement",
-          motif: "Réduction des écarts entre l'avancement déclaré et l'avancement réel mesuré en topographie",
-          natureChangement: 'PROCEDE',
-          consequencesPotentielles: "Augmentation temporaire de la charge de relevés topographiques hebdomadaires.",
-          ressourcesNecessaires: "Nouveau théodolite/station totale, fiches d'instructions de relevé standardisées.",
-          responsabilitesRealloques: "Topographe en chef et Responsable Contrôle Qualité Koudia.",
-          risquesOpportunitesLies: "Fiabilisation de la facturation d'avancement et réduction des litiges avec le donneur d'ordre.",
-          dateEvaluation: '2026-05-25',
-          dateMiseEnOeuvre: '2026-06-10',
-          statut: 'MIS_EN_OEUVRE',
-          efficaciteVerifiee: true,
-          communicationChangement: "Diffusion en réunion d'exploitation et note d'information aux équipes topographiques et chefs de poste Koudia, 28/05/2026.",
-          revueResultats: "Écarts d'avancement ramenés sous la barre des 2% à 30 jours, conformité des métrés validée avec Managem le 12/07/2026.",
-          responsable: 'Sara B.',
-          createdAt: new Date().toISOString(),
-          synced: true
-        }
-      ];
-      this.save('changements_sme', initialChangements);
+      this.save('changements_sme', []);
+    } else if (!localStorage.getItem(this.prefix + 'changements_sme_seed_purged')) {
+      // Retire les 4 changements de démonstration des anciennes versions, uniquement s'ils n'ont pas été modifiés
+      const demoResponsables: Record<string, string> = {
+        'chg-1': 'Yahya O.',
+        'chg-2': 'Sara B.',
+        'chg-3': 'Ahmed E.',
+        'chg-4': 'Sara B.',
+      };
+      const kept = this.get<ChangementSME>('changements_sme').filter(c => !(demoResponsables[c.id] && c.responsable === demoResponsables[c.id]));
+      this.save('changements_sme', kept);
+      localStorage.setItem(this.prefix + 'changements_sme_seed_purged', '1');
     }
 
     if (!localStorage.getItem(this.prefix + 'equipements_etalonnage')) {
-      const initialEquipements: EquipementCritiqueEtalonnage[] = [
-        { id: 'eq-1', nom: 'Détecteur 4-Gaz Portatif MSA ALTAIR 4XR (CO/NO2/O2/H2S)', type: 'DETECTEUR_4GAZ', site: 'SMI', dateDernierEtalonnage: '2026-05-12', dateProchainEtalonnage: '2026-11-12', conforme: true },
-        { id: 'eq-2', nom: 'Anémomètre à hélice Schiltknecht MiniAir20 (Aérage fond)', type: 'ANEMOMETRE', site: 'SMI', dateDernierEtalonnage: '2026-04-10', dateProchainEtalonnage: '2026-10-10', conforme: true },
-        { id: 'eq-3', nom: 'Détecteur 4-Gaz Portatif Dräger X-am 5000', type: 'DETECTEUR_4GAZ', site: 'OUMEJRANE', dateDernierEtalonnage: '2026-05-02', dateProchainEtalonnage: '2026-11-02', conforme: true },
-        { id: 'eq-5', nom: 'Sonomètre Intégrateur Cirrus Optimus Red (Bruit galeries/ateliers)', type: 'SONOMÈTRE', site: 'BOU-AZZER', dateDernierEtalonnage: '2026-04-20', dateProchainEtalonnage: '2026-10-20', conforme: true }
-      ];
-      this.save('equipements_etalonnage', initialEquipements);
+      this.save('equipements_etalonnage', []);
+      localStorage.setItem(this.prefix + 'equipements_seed_purged', '1');
+    } else if (!localStorage.getItem(this.prefix + 'equipements_seed_purged')) {
+      // Retire les équipements de démonstration des anciennes versions, uniquement s'ils n'ont pas été modifiés
+      const demo: Record<string, string> = { 'eq-1': 'Détecteur 4-Gaz Portatif MSA ALTAIR 4XR (CO/NO2/O2/H2S)', 'eq-2': 'Anémomètre à hélice Schiltknecht MiniAir20 (Aérage fond)', 'eq-3': 'Détecteur 4-Gaz Portatif Dräger X-am 5000', 'eq-5': 'Sonomètre Intégrateur Cirrus Optimus Red (Bruit galeries/ateliers)' };
+      const kept = this.get<any>('equipements_etalonnage').filter((q: any) => !(q.id in demo && q.nom === demo[q.id]));
+      this.save('equipements_etalonnage', kept);
+      localStorage.setItem(this.prefix + 'equipements_seed_purged', '1');
     }
 
     if (!localStorage.getItem(this.prefix + 'permis_travail')) {
-      const initialPermis: PermisTravail[] = [
-        {
-          id: 'ptw-1',
-          site: 'SMI',
-          typePermis: 'TIR_MINAGE',
-          chantier: '1328 AC - Front d\'avancement',
-          descriptionTravaux: 'Tir d\'abattage volée 4m avec détonateurs nonel et Anfomil - Boutefeu Yahya O.',
-          demandeur: 'Chef de poste SMI',
-          autorisePar: 'Directeur HSE Ouzrirou Yahya',
-          dateEmission: '2026-06-01T07:30:00Z',
-          dateExpiration: '2026-06-01T15:00:00Z',
-          conditionsVerifiees: {
-            atmosphereTestee: 'SANS_OBJET',
-            isolationEnergieVerifiee: 'SANS_OBJET',
-            surveillanceIncendie: 'SANS_OBJET',
-            protectionChute: 'SANS_OBJET',
-            perimetreBalise: 'OUI'
-          },
-          statut: 'CLOTURE',
-          responsable: 'Yahya O.',
-          createdAt: new Date().toISOString(),
-          synced: true
-        },
-        {
-          id: 'ptw-2',
-          site: 'SMI',
-          typePermis: 'ESPACE_CONFINE',
-          chantier: 'Recette Puit I - Cheminée d\'exhaure',
-          descriptionTravaux: 'Inspection et détartrage tuyauteries de pompage sous contrôle d\'atmosphère permanent',
-          demandeur: 'Équipe Entretien Mécanique',
-          autorisePar: 'Responsable SMI',
-          dateEmission: '2026-06-03T08:00:00Z',
-          dateExpiration: '2026-06-03T16:00:00Z',
-          conditionsVerifiees: {
-            atmosphereTestee: 'OUI',
-            isolationEnergieVerifiee: 'OUI',
-            surveillanceIncendie: 'SANS_OBJET',
-            protectionChute: 'SANS_OBJET',
-            perimetreBalise: 'SANS_OBJET'
-          },
-          statut: 'CLOTURE',
-          responsable: 'Karim S.',
-          createdAt: new Date().toISOString(),
-          synced: true
-        },
-        {
-          id: 'ptw-3',
-          site: 'OUMEJRANE',
-          typePermis: 'TRAVAIL_CHAUD',
-          chantier: 'Rampe Sud - Trémie 200',
-          descriptionTravaux: 'Soudure et rechargement résistant à l\'abrasion sur blindage de trémie',
-          demandeur: 'Atelier Chaudronnerie Fond',
-          autorisePar: 'Chef Secteur Oumejrane',
-          dateEmission: '2026-06-04T09:00:00Z',
-          dateExpiration: '2026-06-04T17:00:00Z',
-          conditionsVerifiees: {
-            atmosphereTestee: 'SANS_OBJET',
-            isolationEnergieVerifiee: 'SANS_OBJET',
-            surveillanceIncendie: 'OUI',
-            protectionChute: 'NON',
-            perimetreBalise: 'SANS_OBJET'
-          },
-          statut: 'CLOTURE',
-          responsable: 'Ahmed E.',
-          createdAt: new Date().toISOString(),
-          synced: true
-        },
-        {
-          id: 'ptw-4',
-          site: 'KOUDIA',
-          typePermis: 'CONSIGNATION_ELECTRIQUE',
-          chantier: 'Niveau 300 - Sous-station électrique',
-          descriptionTravaux: 'Remplacement disjoncteur cellule MT 5.5kV et vérification mise à la terre',
-          demandeur: 'Électricien Principal',
-          autorisePar: 'Directeur Technique Koudia',
-          dateEmission: '2026-06-05T08:30:00Z',
-          dateExpiration: '2026-06-05T14:30:00Z',
-          conditionsVerifiees: {
-            atmosphereTestee: 'SANS_OBJET',
-            isolationEnergieVerifiee: 'NON',
-            surveillanceIncendie: 'SANS_OBJET',
-            protectionChute: 'SANS_OBJET',
-            perimetreBalise: 'SANS_OBJET'
-          },
-          statut: 'CLOTURE',
-          responsable: 'Sara B.',
-          createdAt: new Date().toISOString(),
-          synced: true
-        },
-        {
-          id: 'ptw-5',
-          site: 'SMI',
-          typePermis: 'TRAVAIL_HAUTEUR',
-          chantier: 'Imiter Est - Cheminée d\'aérage secondaire',
-          descriptionTravaux: 'Pose filet de protection et purge des parois verticales sur nacelle certifiée',
-          demandeur: 'Équipe Soutènement',
-          autorisePar: 'Expert HSE Yahya O.',
-          dateEmission: '2026-06-06T08:00:00Z',
-          dateExpiration: '2026-06-06T18:00:00Z',
-          conditionsVerifiees: {
-            atmosphereTestee: 'SANS_OBJET',
-            isolationEnergieVerifiee: 'SANS_OBJET',
-            surveillanceIncendie: 'SANS_OBJET',
-            protectionChute: 'OUI',
-            perimetreBalise: 'SANS_OBJET'
-          },
-          statut: 'EN_COURS',
-          responsable: 'Yahya O.',
-          createdAt: new Date().toISOString(),
-          synced: true
-        }
-      ];
-      this.save('permis_travail', initialPermis);
+      this.save('permis_travail', []);
+      localStorage.setItem(this.prefix + 'permis_seed_purged', '1');
+    } else if (!localStorage.getItem(this.prefix + 'permis_seed_purged')) {
+      // Retire les 5 permis de démonstration des anciennes versions, uniquement s'ils n'ont pas été modifiés
+      const demo: Record<string, { chantier: string; autorisePar: string }> = {
+        'ptw-1': { chantier: "1328 AC - Front d'avancement", autorisePar: 'Directeur HSE Ouzrirou Yahya' },
+        'ptw-2': { chantier: "Recette Puit I - Cheminée d'exhaure", autorisePar: 'Responsable SMI' },
+        'ptw-3': { chantier: 'Rampe Sud - Trémie 200', autorisePar: 'Chef Secteur Oumejrane' },
+        'ptw-4': { chantier: 'Niveau 300 - Sous-station électrique', autorisePar: 'Directeur Technique Koudia' },
+        'ptw-5': { chantier: "Imiter Est - Cheminée d'aérage secondaire", autorisePar: 'Expert HSE Yahya O.' },
+      };
+      const kept = this.get<PermisTravail>('permis_travail').filter(p => {
+        const d = demo[p.id];
+        return !(d && p.chantier === d.chantier && p.autorisePar === d.autorisePar);
+      });
+      this.save('permis_travail', kept);
+      localStorage.setItem(this.prefix + 'permis_seed_purged', '1');
     }
 
     if (!localStorage.getItem(this.prefix + 'fournisseurs')) {
-      const initialFournisseurs: Fournisseur[] = [
-        {
-          id: 'f-1',
-          raisonSociale: 'ATLAS FORAGE & DRILLING SARL',
-          site: 'SMI',
-          typePrestation: 'SOUS_TRAITANCE_TRAVAUX',
-          typeRisque: 'SECURITE',
-          criticite: 'CRITIQUE',
-          scoreGlobal: 92,
-          statut: 'APPROUVE',
-          criteresEvaluation: { delaiLivraison: 5, qualitePrestation: 5, conformiteSecurite: 4, prixCompetitivite: 4 },
-          dateEvaluation: '2026-05-20',
-          dateProchaineReevaluation: '2026-11-20',
-          responsable: 'Yahya O.',
-          createdAt: new Date().toISOString(),
-          synced: true
-        },
-        {
-          id: 'f-2',
-          raisonSociale: 'MAGHREB EXPLOSIFS & MINAGE (CADEX)',
-          site: 'TOUS',
-          typePrestation: 'FOURNITURE_MATERIEL',
-          typeRisque: 'MULTIPLE',
-          criticite: 'CRITIQUE',
-          scoreGlobal: 96,
-          statut: 'APPROUVE',
-          criteresEvaluation: { delaiLivraison: 5, qualitePrestation: 5, conformiteSecurite: 5, prixCompetitivite: 4 },
-          dateEvaluation: '2026-05-25',
-          dateProchaineReevaluation: '2026-11-25',
-          responsable: 'Yahya O.',
-          createdAt: new Date().toISOString(),
-          synced: true
-        },
-        {
-          id: 'f-3',
-          raisonSociale: 'TRANS-MINES SUD TRANSPORT',
-          site: 'OUMEJRANE',
-          typePrestation: 'TRANSPORT',
-          typeRisque: 'SECURITE',
-          criticite: 'MOYENNE',
-          scoreGlobal: 78,
-          statut: 'APPROUVE_SOUS_CONDITION',
-          criteresEvaluation: { delaiLivraison: 4, qualitePrestation: 4, conformiteSecurite: 3, prixCompetitivite: 5 },
-          dateEvaluation: '2026-05-18',
-          dateProchaineReevaluation: '2026-08-18',
-          responsable: 'Ahmed E.',
-          createdAt: new Date().toISOString(),
-          synced: true
-        },
-        {
-          id: 'f-4',
-          raisonSociale: 'ECO-DEPUR HYDRO MAROC',
-          site: 'SMI',
-          typePrestation: 'SERVICE_EXTERNE',
-          typeRisque: 'ENVIRONNEMENT',
-          criticite: 'MOYENNE',
-          scoreGlobal: 89,
-          statut: 'APPROUVE',
-          criteresEvaluation: { delaiLivraison: 4, qualitePrestation: 5, conformiteSecurite: 4, prixCompetitivite: 4 },
-          dateEvaluation: '2026-05-10',
-          dateProchaineReevaluation: '2026-11-10',
-          responsable: 'Sara B.',
-          createdAt: new Date().toISOString(),
-          synced: true
-        }
-      ];
-      this.save('fournisseurs', initialFournisseurs);
+      this.save('fournisseurs', []);
+    } else if (!localStorage.getItem(this.prefix + 'fournisseurs_seed_purged')) {
+      // Retire les 4 fournisseurs de démonstration des anciennes versions, uniquement s'ils n'ont pas été modifiés
+      const demo: Record<string, { raisonSociale: string; responsable: string }> = {
+        'f-1': { raisonSociale: 'ATLAS FORAGE & DRILLING SARL', responsable: 'Yahya O.' },
+        'f-2': { raisonSociale: 'MAGHREB EXPLOSIFS & MINAGE (CADEX)', responsable: 'Yahya O.' },
+        'f-3': { raisonSociale: 'TRANS-MINES SUD TRANSPORT', responsable: 'Ahmed E.' },
+        'f-4': { raisonSociale: 'ECO-DEPUR HYDRO MAROC', responsable: 'Sara B.' },
+      };
+      const kept = this.get<Fournisseur>('fournisseurs').filter(f => {
+        const d = demo[f.id];
+        return !(d && f.raisonSociale === d.raisonSociale && f.responsable === d.responsable);
+      });
+      this.save('fournisseurs', kept);
+      localStorage.setItem(this.prefix + 'fournisseurs_seed_purged', '1');
     }
 
     if (!localStorage.getItem(this.prefix + 'satisfaction_clients')) {
-      const initialSatisfaction: SatisfactionClientDonneurOrdre[] = [
-        {
-          id: 'sat-1',
-          client: 'GROUPE MANAGEM — Direction Exploitation SMI',
-          site: 'SMI',
-          periode: '2026-06',
-          tauxSatisfaction: 95,
-          nbReclamations: 0,
-          tauxConformiteLots: 99,
-          commentaires: 'Avancement mensuel conforme au planning contractuel, aucun incident de sécurité signalé par le donneur d\'ordre.'
-        },
-        {
-          id: 'sat-2',
-          client: 'GROUPE MANAGEM — Direction Exploitation Koudia Aïcha',
-          site: 'KOUDIA',
-          periode: '2026-06',
-          tauxSatisfaction: 90,
-          nbReclamations: 1,
-          tauxConformiteLots: 94,
-          commentaires: 'Léger retard d\'avancement sur la rampe sud en juin, action corrective mise en place immédiatement (renfort d\'équipe).'
-        },
-        {
-          id: 'sat-3',
-          client: 'GROUPE MANAGEM — Direction Exploitation Oumejrane',
-          site: 'OUMEJRANE',
-          periode: '2026-06',
-          tauxSatisfaction: 93,
-          nbReclamations: 0,
-          tauxConformiteLots: 97,
-          commentaires: 'Qualité de foration conforme aux exigences du cahier des charges, rapports de quart systématiquement transmis dans les délais.'
-        }
-      ];
-      this.save('satisfaction_clients', initialSatisfaction);
+      this.save('satisfaction_clients', []);
+      localStorage.setItem(this.prefix + 'satisfaction_seed_purged', '1');
+    } else if (!localStorage.getItem(this.prefix + 'satisfaction_seed_purged')) {
+      // Retire les 3 enregistrements de démonstration des anciennes versions, uniquement s'ils n'ont pas été modifiés
+      const demo: Record<string, { client: string; taux: number }> = { 'sat-1': { client: 'GROUPE MANAGEM — Direction Exploitation SMI', taux: 95 }, 'sat-2': { client: 'GROUPE MANAGEM — Direction Exploitation Koudia Aïcha', taux: 90 }, 'sat-3': { client: 'GROUPE MANAGEM — Direction Exploitation Oumejrane', taux: 93 } };
+      const kept = this.get<SatisfactionClientDonneurOrdre>('satisfaction_clients').filter(s => {
+        const d = demo[s.id];
+        return !(d && s.client === d.client && s.tauxSatisfaction === d.taux);
+      });
+      this.save('satisfaction_clients', kept);
+      localStorage.setItem(this.prefix + 'satisfaction_seed_purged', '1');
     }
 
     if (!localStorage.getItem(this.prefix + 'env_monitoring')) {
-      const initialEnv: EnvMonitoring[] = [
-        { id: 'env-1', site: 'SMI', date: '2026-06-05', consommationEau: 1420, consommationGasoil: 3850, poussieres: 2.1, dechetsProduits: 650, conforme: true, synced: true },
-        { id: 'env-2', site: 'SMI', date: '2026-06-15', consommationEau: 1380, consommationGasoil: 3910, poussieres: 1.8, dechetsProduits: 580, conforme: true, synced: true },
-        { id: 'env-3', site: 'OUMEJRANE', date: '2026-06-08', consommationEau: 950, consommationGasoil: 2740, poussieres: 2.4, dechetsProduits: 420, conforme: true, synced: true },
-        { id: 'env-4', site: 'KOUDIA', date: '2026-06-10', consommationEau: 780, consommationGasoil: 2100, poussieres: 1.9, dechetsProduits: 310, conforme: true, synced: true },
-        { id: 'env-5', site: 'OUANSIMI', date: '2026-06-12', consommationEau: 640, consommationGasoil: 1850, poussieres: 2.0, dechetsProduits: 280, conforme: true, synced: true },
-        { id: 'env-6', site: 'BOU-AZZER', date: '2026-06-14', consommationEau: 1100, consommationGasoil: 2950, poussieres: 1.7, dechetsProduits: 490, conforme: true, synced: true }
-      ];
-      this.save('env_monitoring', initialEnv);
+      this.save('env_monitoring', []);
+      localStorage.setItem(this.prefix + 'env_monitoring_seed_purged', '1');
+    } else if (!localStorage.getItem(this.prefix + 'env_monitoring_seed_purged')) {
+      // Retire les 6 mesures de démonstration des anciennes versions, uniquement si elles n'ont pas été modifiées
+      const demo: Record<string, number> = { 'env-1': 1420, 'env-2': 1380, 'env-3': 950, 'env-4': 780, 'env-5': 640, 'env-6': 1100 };
+      const kept = this.get<EnvMonitoring>('env_monitoring').filter(m => !(m.id in demo && m.consommationEau === demo[m.id]));
+      this.save('env_monitoring', kept);
+      localStorage.setItem(this.prefix + 'env_monitoring_seed_purged', '1');
     }
 
     if (!localStorage.getItem(this.prefix + 'seuils_env')) {
@@ -1307,121 +896,18 @@ class DB {
     }
 
     if (!localStorage.getItem(this.prefix + 'registre_risques')) {
-      const initialRisques: RisqueRegistre[] = [
-        {
-          id: 'r-1',
-          site: 'SMI',
-          typeRisque: 'SECURITE',
-          categorie: 'Génie Minier / Terrains',
-          activiteConcernee: 'Forage et Abattage au Front de Taille',
-          dangerIdentifie: 'Chute de blocs rocheux du toit et parements (تساقط الأحجار)',
-          consequencePotentielle: 'Traumatisme crânien, écrasement corporel lourd, invalidité',
-          situationTravail: 'HABITUELLE',
-          personnesExposees: ['TRAVAILLEURS'],
-          probabiliteInitiale: 4,
-          graviteInitiale: 4,
-          criticiteInitiale: 16,
-          mesuresMaitrise: [
-            'Purge méthodique à la pince avant toute foration',
-            'Soutènement immédiat (Boulonnage Split Set + grillage soudé)',
-            'Port strict du casque minier avec jugulaire fermée',
-            'Application du droit de retrait en cas de sonnerie creuse ou fissures'
-          ],
-          probabiliteResiduelle: 1,
-          graviteResiduelle: 3,
-          criticiteResiduelle: 3,
-          responsable: 'Superviseur Fond SMI',
-          dateEvaluation: '2026-01-15',
-          dateProchaineRevision: '2027-01-15',
-          statut: 'MAITRISE',
-          createdAt: new Date().toISOString(),
-          synced: true
-        },
-        {
-          id: 'r-2',
-          site: 'OUMEJRANE',
-          typeRisque: 'SECURITE',
-          categorie: 'Atmosphère & Gaz Fond',
-          activiteConcernee: 'Retour de Tir et Déblayage Mécanisé',
-          dangerIdentifie: 'Émanation de gaz résiduels de tir toxiques (Monoxyde de Carbone CO, Dioxyde d\'Azote NO2)',
-          consequencePotentielle: 'Intoxication respiratoire aiguë, anoxie, perte de connaissance',
-          situationTravail: 'HABITUELLE',
-          personnesExposees: ['TRAVAILLEURS'],
-          probabiliteInitiale: 4,
-          graviteInitiale: 4,
-          criticiteInitiale: 16,
-          mesuresMaitrise: [
-            'Ventilation forcée continue par vent-tube minimum 45 min après tir',
-            'Mesure atmosphérique préalable obligatoire par détecteur 4-gaz étalonné',
-            'Arrosage copieux du marin de tir pour dissoudre les nitrates résiduels'
-          ],
-          probabiliteResiduelle: 1,
-          graviteResiduelle: 3,
-          criticiteResiduelle: 3,
-          responsable: 'Ingénieur Aérage Oumejrane',
-          dateEvaluation: '2026-02-10',
-          dateProchaineRevision: '2027-02-10',
-          statut: 'MAITRISE',
-          createdAt: new Date().toISOString(),
-          synced: true
-        },
-        {
-          id: 'r-3',
-          site: 'BOU-AZZER',
-          typeRisque: 'SECURITE',
-          categorie: 'Circulation & Roulage',
-          activiteConcernee: 'Évacuation des stériles et matériaux abattus par Chargeuses LHD et Dumpers Fond',
-          dangerIdentifie: 'Coactivité piétons / engins lourds en galerie à gabarit restreint',
-          consequencePotentielle: 'Collision, heurt d\'agent à pied, écrasement contre parement',
-          situationTravail: 'HABITUELLE',
-          personnesExposees: ['TRAVAILLEURS', 'INTERVENANTS_EXTERIEURS'],
-          probabiliteInitiale: 3,
-          graviteInitiale: 4,
-          criticiteInitiale: 12,
-          mesuresMaitrise: [
-            'Limitation de vitesse sous-terre à 15 km/h avec balisage rétro-réfléchissant',
-            'Aménagement de niches de refuge piéton tous les 50 mètres le long des rampes',
-            'Port obligatoire de gilet haute visibilité avec bandes rétro-réfléchissantes',
-            'Contact visuel et signal sonore avant tout dépassement'
-          ],
-          probabiliteResiduelle: 1,
-          graviteResiduelle: 3,
-          criticiteResiduelle: 3,
-          responsable: 'Chef Parc Engins Bou-Azzer',
-          dateEvaluation: '2026-03-05',
-          dateProchaineRevision: '2027-03-05',
-          statut: 'MAITRISE',
-          createdAt: new Date().toISOString(),
-          synced: true
-        },
-        {
-          id: 'r-4',
-          site: 'SMI',
-          typeRisque: 'ENVIRONNEMENT',
-          categorie: 'Gestion des Eaux en Galerie et Pollutions',
-          activiteConcernee: 'Pompage local des venues d\'eau et prévention des fuites d\'hydrocarbures',
-          dangerIdentifie: 'Fuite sur tuyauterie de refoulement ou déversement accidentel d\'huile sur engin',
-          consequencePotentielle: 'Écoulement d\'eaux boueuses en galerie, contamination locale du sol',
-          probabiliteInitiale: 3,
-          graviteInitiale: 4,
-          criticiteInitiale: 12,
-          mesuresMaitrise: [
-            'Contrôle visuel du pompage et absence de fuite sur les raccords et tuyaux',
-            'Raccordement étanche vers le point de collecte désigné par le donneur d\'ordre',
-            'Kits antipollution disponibles sur chaque engin et bacs de rétention sous groupes'
-          ],
-          probabiliteResiduelle: 1,
-          graviteResiduelle: 2,
-          criticiteResiduelle: 2,
-          responsable: 'Responsable Environnement Groupe',
-          dateEvaluation: '2026-01-25',
-          dateProchaineRevision: '2027-01-25',
-          statut: 'MAITRISE',
-          createdAt: new Date().toISOString(),
-          synced: true
-        }
-      ];
-      this.save('registre_risques', initialRisques);
+      this.save('registre_risques', []);
+    } else if (!localStorage.getItem(this.prefix + 'registre_risques_seed_purged')) {
+      // Retire les 4 risques de démonstration des anciennes versions, uniquement s'ils n'ont pas été modifiés
+      const demoResponsables: Record<string, string> = {
+        'r-1': 'Superviseur Fond SMI',
+        'r-2': 'Ingénieur Aérage Oumejrane',
+        'r-3': 'Chef Parc Engins Bou-Azzer',
+        'r-4': 'Responsable Environnement Groupe',
+      };
+      const kept = this.get<RisqueRegistre>('registre_risques').filter(r => !(demoResponsables[r.id] && r.responsable === demoResponsables[r.id]));
+      this.save('registre_risques', kept);
+      localStorage.setItem(this.prefix + 'registre_risques_seed_purged', '1');
     }
 
     if (!localStorage.getItem(this.prefix + 'revues_direction')) {
@@ -1819,14 +1305,6 @@ class DB {
     }
   }
 
-  public clearMemoryCache(key?: string) {
-    if (key) {
-      this.memoryCache.delete(key);
-    } else {
-      this.memoryCache.clear();
-    }
-  }
-
   private clean(obj: any): any {
     if (obj === null || typeof obj !== 'object') return obj;
     if (Array.isArray(obj)) return obj.map(v => this.clean(v));
@@ -1965,17 +1443,6 @@ class DB {
 
   // Hierarchy Categories
   getHierarchyCategories() { return this.get<HierarchyCategory>('hierarchy_categories'); }
-  async addHierarchyCategory(c: HierarchyCategory) {
-    const data = this.getHierarchyCategories();
-    this.save('hierarchy_categories', [...data, c]);
-    await this.pushToFirebase('hierarchy_categories', c);
-  }
-  async saveHierarchyCategories(cats: HierarchyCategory[]) {
-    this.save('hierarchy_categories', cats);
-    for (const cat of cats) {
-      await this.pushToFirebase('hierarchy_categories', cat);
-    }
-  }
   async updateHierarchyCategory(id: string, updates: Partial<HierarchyCategory>) {
     const data = this.getHierarchyCategories();
     const idx = data.findIndex(i => i.id === id);
@@ -1988,15 +1455,6 @@ class DB {
       } catch (e) {
         console.warn(`=== DIAGNOSTIC === Échec de updateHierarchyCategory pour ${id}`, e);
       }
-    }
-  }
-  async removeHierarchyCategory(id: string) {
-    const data = this.getHierarchyCategories();
-    this.save('hierarchy_categories', data.filter(c => c.id !== id));
-    try {
-      await deleteDoc(doc(firestore, 'hierarchy_categories', id));
-    } catch (e) {
-      // Safe to ignore
     }
   }
 
@@ -2012,26 +1470,46 @@ class DB {
       this.save('travailleurs', updated);
     }
   }
+  // Mise à jour locale d'abord, puis envoi en arrière-plan (document complet fusionné :
+  // fonctionne même si le document n'est pas encore sur le serveur, ne bloque jamais hors ligne).
   async updateTravailleur(id: string, updates: Partial<Travailleur>) {
     const data = this.getTravailleurs();
     const idx = data.findIndex(i => i.id === id);
-    if (idx > -1) {
-      const updated = { ...data[idx], ...updates, synced: false };
-      data[idx] = updated;
-      this.save('travailleurs', data);
-      try {
-        const cleanUpdates = this.clean(updates);
-        await updateDoc(doc(firestore, 'travailleurs', id), cleanUpdates);
-        const dataLatest = this.getTravailleurs();
-        const latestIdx = dataLatest.findIndex(i => i.id === id);
-        if (latestIdx > -1) {
-          dataLatest[latestIdx].synced = true;
-          this.save('travailleurs', dataLatest);
-        }
-      } catch (e) {
-        console.warn(`=== DIAGNOSTIC === Échec de updateTravailleur pour ${id}, fallback local`, e);
+    if (idx === -1) return;
+    const merged: Travailleur = { ...data[idx], ...updates, synced: false };
+    data[idx] = merged;
+    this.save('travailleurs', data);
+    await this.pushWorkerLatest(id);
+  }
+  private async pushWorkerLatest(id: string) {
+    const latest = this.getTravailleurs().find(i => i.id === id);
+    if (!latest) return;
+    try {
+      const ok = await this.pushToFirebase('travailleurs', latest);
+      if (ok) {
+        const d2 = this.getTravailleurs();
+        const i2 = d2.findIndex(i => i.id === id);
+        if (i2 > -1) { d2[i2] = { ...d2[i2], synced: true }; this.save('travailleurs', d2); }
       }
+    } catch (e) {
+      console.warn(`Échec de synchronisation travailleurs/${id}, conservé localement`, e);
     }
+  }
+  // Ajustement manuel de points : lit toujours la dernière version du travailleur.
+  async addWorkerPointage(id: string, entry: { date: string; point: number; rating: string; explanation: string; auditeur: string }) {
+    const data = this.getTravailleurs();
+    const idx = data.findIndex(i => i.id === id);
+    if (idx === -1) return false;
+    const w = data[idx];
+    data[idx] = {
+      ...w,
+      points: (w.points || 0) + entry.point,
+      pointsExplanations: [...(w.pointsExplanations || []), entry],
+      synced: false
+    };
+    this.save('travailleurs', data);
+    await this.pushWorkerLatest(id);
+    return true;
   }
   async removeTravailleur(id: string): Promise<boolean> {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -2051,37 +1529,108 @@ class DB {
 
   // Vehicle Checks (VGP)
   getVehicleChecks() { return this.get<VehicleCheck>('vehicle_checks'); }
-  async addVehicleCheck(v: VehicleCheck) {
-    const data = this.getVehicleChecks();
-    const withSync = { ...v, synced: false };
-    this.save('vehicle_checks', [withSync, ...data]);
-    const success = await this.pushToFirebase('vehicle_checks', v);
-    if (success) {
-      const updated = this.getVehicleChecks().map(item => item.id === v.id ? { ...item, synced: true } : item);
-      this.save('vehicle_checks', updated);
+  // Prochaine référence d'anomalie : ANO-<chantier>-<année>-NNN (même convention que le registre des anomalies)
+  getNextAnomalyRef(site: string): string {
+    const year = new Date().getFullYear();
+    const prefix = `ANO-${site}-${year}-`;
+    let max = 0;
+    this.getAnomalies().forEach(a => {
+      if (typeof a.ref === 'string' && a.ref.startsWith(prefix)) {
+        const num = parseInt(a.ref.slice(prefix.length), 10);
+        if (!isNaN(num) && num > max) max = num;
+      }
+    });
+    return `${prefix}${String(max + 1).padStart(3, '0')}`;
+  }
+
+  // Enregistre un contrôle VGP. L'enregistrement local (contrôle + anomalie éventuelle) est fait immédiatement ;
+  // l'envoi serveur se poursuit en arrière-plan (`done`) et ne bloque jamais l'interface.
+  // Si au moins un point est non conforme, `defect` (zone, responsable, délai) est obligatoire : aucune valeur inventée.
+  addVehicleCheck(
+    v: VehicleCheck,
+    defect?: { zone: string; responsable: string; delai: string }
+  ): { anomaly?: Anomaly; done: Promise<void> } {
+    const existing = this.getVehicleChecks();
+    if (existing.some(x => x.id === v.id)) return { done: Promise.resolve() }; // idempotent (double envoi)
+
+    const nonConformities = (v.items || []).filter(i => !i.conforme);
+    if (nonConformities.length > 0 && (!defect || !defect.zone || !defect.responsable || !defect.delai)) {
+      throw new Error('VGP non conforme : zone, responsable et délai sont obligatoires');
     }
 
-    // LOGIQUE DE SÉCURITÉ : Si une inspection VGP est non-conforme, on crée une anomalie automatique
-    const nonConformities = v.items.filter(i => !i.conforme);
-    if (nonConformities.length > 0) {
-      const anomaly: Anomaly = {
+    let anomaly: Anomaly | undefined;
+    if (nonConformities.length > 0 && defect) {
+      const labels = nonConformities.map(i => i.label).join(', ');
+      anomaly = {
         id: crypto.randomUUID(),
-        ref: `ANO-VGP-${v.vehiculeId}-${Date.now()}`,
+        ref: this.getNextAnomalyRef(v.site),
         site: v.site,
         date: v.date,
-        heure: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
-        description: `Défaut VGP détecté sur ${v.vehiculeId} : ${nonConformities.map(i => i.label).join(', ')}`,
-        zone: 'Garage / Parking Engins',
+        heure: getCurrentLocalTimeString(),
+        description: `Défaut VGP détecté sur ${v.vehiculeId} : ${labels}`,
+        zone: defect.zone,
         categorie: 'Engins',
         criticite: 'Haute',
-        responsable: 'Chef Atelier',
-        actionCorrective: 'Réparation immédiate et contre-visite VGP',
-        delai: new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0], // 2 jours
+        responsable: defect.responsable,
+        actionCorrective: `Réparation et contre-visite VGP de ${v.vehiculeId} : ${labels}`,
+        delai: defect.delai,
         statut: 'A FAIRE',
+        detecteur: v.inspecteur,
+        vgpCheckId: v.id,
         synced: false
       };
-      await this.addAnomaly(anomaly);
     }
+
+    const check: VehicleCheck = { ...v, synced: false };
+    if (anomaly) check.anomalyId = anomaly.id;
+    this.save('vehicle_checks', [check, ...existing]);
+    if (anomaly) this.save('anomalies', [anomaly, ...this.getAnomalies()]);
+
+    const done = (async () => {
+      const okCheck = await this.pushToFirebase('vehicle_checks', check);
+      if (okCheck) {
+        this.save('vehicle_checks', this.getVehicleChecks().map(item => item.id === check.id ? { ...item, synced: true } : item));
+      }
+      if (anomaly) {
+        const okAno = await this.pushToFirebase('anomalies', anomaly);
+        if (okAno) {
+          this.save('anomalies', this.getAnomalies().map(item => item.id === anomaly!.id ? { ...item, synced: true } : item));
+        }
+      }
+    })();
+    return { anomaly, done };
+  }
+
+  // Suppression d'un contrôle VGP (admin). L'anomalie liée est supprimée seulement si elle est encore « A FAIRE ».
+  async removeVehicleCheck(id: string): Promise<{ ok: boolean; offline?: boolean; anomalyDeleted?: boolean; anomalyKept?: boolean }> {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      console.warn(`[db] Appareil hors ligne : impossible de supprimer vehicle_checks/${id}`);
+      return { ok: false, offline: true };
+    }
+    const check = this.getVehicleChecks().find(c => c.id === id);
+    if (!check) return { ok: false };
+    try {
+      await deleteDoc(doc(firestore, 'vehicle_checks', id));
+    } catch (e) {
+      console.warn(`Échec de suppression Firestore pour vehicle_checks/${id}:`, e);
+      return { ok: false };
+    }
+    this.save('vehicle_checks', this.getVehicleChecks().filter(c => c.id !== id));
+
+    let anomalyDeleted = false;
+    let anomalyKept = false;
+    if (check.anomalyId) {
+      const ano = this.getAnomalies().find(a => a.id === check.anomalyId);
+      if (ano) {
+        if (ano.statut === 'A FAIRE') {
+          anomalyDeleted = await this.deleteAnomaly(ano.id);
+          anomalyKept = !anomalyDeleted;
+        } else {
+          anomalyKept = true;
+        }
+      }
+    }
+    return { ok: true, anomalyDeleted, anomalyKept };
   }
 
   // Emergency Alerts
@@ -2228,16 +1777,54 @@ class DB {
     return evalRes.conforme === true;
   }
 
-  // Sensibilisations (TBT)
+  // Sensibilisations (TBT / Dialogues de sécurité)
   getSensibilisations() { return this.get<Sensibilisation>('sensibilisations'); }
+
+  /** Séances réellement réalisées (statut FAIT ; un statut absent = séance historique considérée réalisée). */
+  getSensibilisationsRealisees(): Sensibilisation[] {
+    return this.getSensibilisations().filter(s => !s.statut || s.statut === 'FAIT');
+  }
+
+  /**
+   * Dialogues de sécurité consolidés pour le moteur ISO : séances réalisées de la collection `sensibilisations`
+   * (norme concernée ou MULTIPLE) + anciens enregistrements de la collection `dialogues`.
+   */
+  getDialoguesConsolides(normes: Array<'SECURITE' | 'QUALITE' | 'ENVIRONNEMENT'> = ['SECURITE']): DialogueSecurite[] {
+    const legacy = this.getDialogues();
+    const fromSensibs: DialogueSecurite[] = this.getSensibilisationsRealisees()
+      .filter(s => {
+        const n = s.norme || 'SECURITE';
+        return n === 'MULTIPLE' || (normes as string[]).includes(n);
+      })
+      .map(s => ({
+        id: s.id,
+        site: s.site,
+        date: (s.date || '').slice(0, 10),
+        animateur: s.animateur || '',
+        secteur: s.secteur,
+        theme: s.theme,
+        commentairesSalaries: s.commentairesSalaries,
+        actionsRetenues: s.actionsRetenues,
+        participantsCount: Number(s.presents) || 0,
+        dureeMinutes: Number(s.duree) || 0,
+        statut: 'FAIT' as const,
+        sujetConsultation: s.sujetConsultation,
+      }));
+    const legacyIds = new Set(legacy.map(d => d.id));
+    return [...legacy, ...fromSensibs.filter(d => !legacyIds.has(d.id))];
+  }
+
   async addSensibilisation(s: Sensibilisation) {
+    const realisee = !s.statut || s.statut === 'FAIT';
     const validated: Sensibilisation = {
       ...s,
-      presents: Math.max(1, Number(s.presents) || 1),
-      duree: Math.max(5, Number(s.duree) || 15)
+      presents: realisee ? Math.max(1, Number(s.presents) || 1) : Math.max(0, Number(s.presents) || 0),
+      duree: Math.max(5, Number(s.duree) || 5),
+      createdAt: s.createdAt || getCurrentLocalDateTimeString()
     };
     const data = this.getSensibilisations();
     const withSync = { ...validated, synced: false };
+    // Enregistrement local immédiat (synchrone) ; l'envoi serveur se fait ensuite sans bloquer l'interface
     this.save('sensibilisations', [...data, withSync]);
     const success = await this.pushToFirebase('sensibilisations', validated);
     if (success) {
@@ -2245,25 +1832,22 @@ class DB {
       this.save('sensibilisations', updated);
     }
   }
+
   async updateSensibilisation(id: string, updates: Partial<Sensibilisation>) {
     const data = this.getSensibilisations();
     const idx = data.findIndex(i => i.id === id);
-    if (idx > -1) {
-      const updated = { ...data[idx], ...updates, synced: false };
-      data[idx] = updated;
-      this.save('sensibilisations', data);
-      try {
-        const cleanUpdates = this.clean(updates);
-        await updateDoc(doc(firestore, 'sensibilisations', id), cleanUpdates);
-        const dataLatest = this.getSensibilisations();
-        const latestIdx = dataLatest.findIndex(i => i.id === id);
-        if (latestIdx > -1) {
-          dataLatest[latestIdx].synced = true;
-          this.save('sensibilisations', dataLatest);
-        }
-      } catch (e) {
-        console.warn(`=== DIAGNOSTIC === Échec de updateSensibilisation pour ${id}, fallback local`, e);
-      }
+    if (idx === -1) return;
+    const merged = { ...data[idx], ...updates, synced: false } as Sensibilisation;
+    if (!merged.statut || merged.statut === 'FAIT') {
+      merged.presents = Math.max(1, Number(merged.presents) || 1);
+    }
+    data[idx] = merged;
+    // Enregistrement local immédiat (synchrone) ; l'envoi serveur ne bloque jamais l'interface (hors ligne compris)
+    this.save('sensibilisations', data);
+    const ok = await this.pushToFirebase('sensibilisations', merged);
+    if (ok) {
+      const latest = this.getSensibilisations().map(i => i.id === id ? { ...i, synced: true } : i);
+      this.save('sensibilisations', latest);
     }
   }
 
@@ -2286,13 +1870,15 @@ class DB {
   getDialogueEditLogs() {
     return this.get<DialogueEditLog>('dialogue_edit_logs');
   }
+  /** Journal en ajout seul : enregistrement local immédiat, envoi serveur en arrière-plan (jamais bloquant). */
   async addDialogueEditLog(log: DialogueEditLog) {
+    const entry: DialogueEditLog = { ...log, synced: false };
     const data = this.getDialogueEditLogs();
-    this.save('dialogue_edit_logs', [log, ...data]);
-    try {
-      await setDoc(doc(firestore, 'dialogue_edit_logs', log.id), log);
-    } catch (e) {
-      console.warn(`=== DIAGNOSTIC === Échec de addDialogueEditLog pour ${log.id}`, e);
+    this.save('dialogue_edit_logs', [entry, ...data]);
+    const ok = await this.pushToFirebase('dialogue_edit_logs', entry);
+    if (ok) {
+      const latest = this.getDialogueEditLogs().map(l => l.id === entry.id ? { ...l, synced: true } : l);
+      this.save('dialogue_edit_logs', latest);
     }
   }
 
@@ -2397,126 +1983,324 @@ class DB {
     }
   }
 
-  // Avertissements
-  getAvertissements() { return this.get<Avertissement>('avertissements'); }
-  async addAvertissement(a: Avertissement) {
-    const data = this.getAvertissements();
-    const withSync = { ...a, synced: false };
-    this.save('avertissements', [...data, withSync]);
-    const success = await this.pushToFirebase('avertissements', a);
-    if (success) {
-      const updated = this.getAvertissements().map(item => item.id === a.id ? { ...item, synced: true } : item);
-      this.save('avertissements', updated);
+  // Avertissements (rappels à l'ordre)
+  // Tous les enregistrements, annulés compris : un rappel annulé n'est jamais supprimé (traçabilité).
+  getAllAvertissements() { return this.get<Avertissement>('avertissements'); }
+  // Rappels valides (hors annulés) : c'est cette liste que lisent les indicateurs, rapports et fiches effectif.
+  getAvertissements() { return this.getAllAvertissements().filter(a => a.statut !== 'ANNULE'); }
+
+  // Référence : RAO-<chantier>-<année>-NNN, séquentielle par chantier et par année
+  getNextAvertissementRef(site: string): string {
+    const year = new Date().getFullYear();
+    const prefix = `RAO-${site}-${year}-`;
+    let max = 0;
+    this.getAllAvertissements().forEach(a => {
+      if (typeof a.ref === 'string' && a.ref.startsWith(prefix)) {
+        const num = parseInt(a.ref.slice(prefix.length), 10);
+        if (!isNaN(num) && num > max) max = num;
+      }
+    });
+    return `${prefix}${String(max + 1).padStart(3, '0')}`;
+  }
+
+  private newAvertissementLog(action: AvertissementLog['action'], details?: string): AvertissementLog {
+    const user = this.getCurrentUser();
+    const log: AvertissementLog = {
+      id: crypto.randomUUID(),
+      timestamp: new Date().toISOString(),
+      userId: user?.id || '',
+      userName: user?.name || '',
+      action,
+    };
+    if (details) log.details = details;
+    return log;
+  }
+
+  // Envoi serveur en arrière-plan ; n'est marqué « synchronisé » que si rien n'a changé entre-temps
+  private async pushAvertissement(id: string): Promise<void> {
+    try {
+      const pushed = this.getAllAvertissements().find(a => a.id === id);
+      if (!pushed) return;
+      const ok = await this.pushToFirebase('avertissements', pushed);
+      if (!ok) return;
+      const current = this.getAllAvertissements();
+      const cur = current.find(a => a.id === id);
+      if (cur && JSON.stringify({ ...cur, synced: false }) === JSON.stringify({ ...pushed, synced: false })) {
+        this.save('avertissements', current.map(a => a.id === id ? { ...a, synced: true } : a));
+      }
+    } catch (e) {
+      console.warn(`Envoi différé du rappel à l'ordre ${id} :`, e);
     }
+  }
+
+  private mutateAvertissement(id: string, fn: (a: Avertissement) => void): boolean {
+    const all = this.getAllAvertissements();
+    const idx = all.findIndex(a => a.id === id);
+    if (idx < 0) return false;
+    const item: Avertissement = { ...all[idx], historique: [...(all[idx].historique || [])] };
+    fn(item);
+    item.synced = false;
+    all[idx] = item;
+    this.save('avertissements', all);
+    void this.pushAvertissement(id);
+    return true;
+  }
+
+  // Émission : la référence, l'émetteur, l'horodatage et la première ligne du journal sont posés ici.
+  addAvertissement(a: Avertissement): Avertissement {
+    const all = this.getAllAvertissements();
+    const dup = all.find(x => x.id === a.id);
+    if (dup) return dup; // idempotent (double envoi)
+    const user = this.getCurrentUser();
+    const item: Avertissement = {
+      ...a,
+      ref: this.getNextAvertissementRef(a.site),
+      statut: 'EMIS',
+      emisPar: user?.name || '',
+      emisParRole: user?.role,
+      createdAt: new Date().toISOString(),
+      historique: [this.newAvertissementLog('EMISSION', `${a.sanction} — ${a.manquement}`)],
+      synced: false,
+    };
+    this.save('avertissements', [...all, item]);
+    void this.pushAvertissement(item.id);
+    return item;
+  }
+
+  notifierAvertissement(id: string, n: { date: string; mode: AvertissementNotificationMode }): boolean {
+    const cur = this.getAllAvertissements().find(a => a.id === id);
+    if (!cur || (cur.statut && cur.statut !== 'EMIS')) return false;
+    const MODES: Record<AvertissementNotificationMode, string> = { MAIN_PROPRE: 'Remise en main propre', AFFICHAGE: 'Affichage', RECOMMANDE: 'Courrier recommandé' };
+    const user = this.getCurrentUser();
+    return this.mutateAvertissement(id, a => {
+      a.statut = 'NOTIFIE';
+      a.notification = { date: n.date, mode: n.mode, par: user?.name || '' };
+      a.historique!.push(this.newAvertissementLog('NOTIFICATION', `${MODES[n.mode]} le ${n.date}`));
+    });
+  }
+
+  enregistrerSignatureAvertissement(id: string, s: { resultat: 'SIGNE' | 'REFUS'; date: string; temoin?: string; observations?: string }): boolean {
+    const cur = this.getAllAvertissements().find(a => a.id === id);
+    if (!cur || cur.statut !== 'NOTIFIE') return false;
+    const user = this.getCurrentUser();
+    return this.mutateAvertissement(id, a => {
+      a.statut = s.resultat === 'SIGNE' ? 'SIGNE' : 'REFUS_SIGNATURE';
+      const sig: NonNullable<Avertissement['signature']> = { resultat: s.resultat, date: s.date, par: user?.name || '' };
+      if (s.temoin) sig.temoin = s.temoin;
+      if (s.observations) sig.observations = s.observations;
+      a.signature = sig;
+      a.historique!.push(this.newAvertissementLog(
+        s.resultat === 'SIGNE' ? 'SIGNATURE' : 'REFUS_SIGNATURE',
+        s.resultat === 'SIGNE' ? `Signé le ${s.date}` : `Refus de signer le ${s.date} — témoin : ${s.temoin || ''}`
+      ));
+    });
+  }
+
+  // Annulation (admin) avec motif obligatoire ; l'enregistrement reste consultable.
+  annulerAvertissement(id: string, motif: string): boolean {
+    const user = this.getCurrentUser();
+    const isAdmin = !!(user && (user.role === 'ADMIN_HSE' || (user as any).actualRole === 'SUPER_ADMIN' || (user as any).actualRole === 'ADMIN'));
+    const clean = (motif || '').trim();
+    const cur = this.getAllAvertissements().find(a => a.id === id);
+    if (!isAdmin || clean.length < 15 || !cur || cur.statut === 'ANNULE') return false;
+    return this.mutateAvertissement(id, a => {
+      a.statut = 'ANNULE';
+      a.annulation = { date: getTodayLocalDateString(), motif: clean, par: user?.name || '' };
+      a.historique!.push(this.newAvertissementLog('ANNULATION', clean));
+    });
+  }
+
+  journaliserTelechargementAvertissement(id: string): boolean {
+    return this.mutateAvertissement(id, a => {
+      a.historique!.push(this.newAvertissementLog('TELECHARGEMENT_PDF'));
+    });
+  }
+
+  // Rappels antérieurs du même salarié dans les 12 mois précédant ce rappel (hors annulés).
+  // Même salarié = même id si les deux en ont un, sinon même nom (anciens enregistrements).
+  getAvertissementAntecedents(av: { id: string; nom: string; travailleurId?: string; date: string; createdAt?: string }): Avertissement[] {
+    const norm = (t?: string) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const key = (x: { id: string; date?: string; createdAt?: string }) => `${x.date || ''}|${x.createdAt || ''}|${x.id}`;
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(av.date || '');
+    if (!m) return [];
+    const s = new Date(Number(m[1]), Number(m[2]) - 1 - 12, Number(m[3]));
+    const start = `${s.getFullYear()}-${String(s.getMonth() + 1).padStart(2, '0')}-${String(s.getDate()).padStart(2, '0')}`;
+    const myKey = key(av);
+    return this.getAvertissements()
+      .filter(x => x.id !== av.id
+        && (x.travailleurId && av.travailleurId ? x.travailleurId === av.travailleurId : norm(x.nom) === norm(av.nom))
+        && (x.date || '') > start
+        && key(x) < myKey)
+      .sort((a, b) => key(a).localeCompare(key(b)));
   }
 
   // Audits
   getAudits() { return this.get<Audit>('audits'); }
-  async addAudit(a: Audit) {
-    const data = this.getAudits();
-    const withSync = { ...a, synced: false };
-    this.save('audits', [...data, withSync]);
-    const success = await this.pushToFirebase('audits', a);
-    if (success) {
-      const updated = this.getAudits().map(item => item.id === a.id ? { ...item, synced: true } : item);
-      this.save('audits', updated);
+
+  private async markAuditSynced(id: string) {
+    const latest = this.getAudits();
+    const i = latest.findIndex(x => x.id === id);
+    if (i > -1) {
+      latest[i] = { ...latest[i], synced: true };
+      this.save('audits', latest);
     }
   }
+
+  /** Local d'abord (jamais bloquant hors ligne), envoi serveur ensuite. */
+  async addAudit(a: Audit) {
+    const withSync = { ...a, synced: false };
+    this.save('audits', [...this.getAudits(), withSync]);
+    const ok = await this.pushToFirebase('audits', withSync);
+    if (ok) await this.markAuditSynced(a.id);
+  }
+
+  /** Écrit le document complet (setDoc) : fonctionne aussi pour un audit créé hors ligne et pas encore sur le serveur. */
   async updateAudit(id: string, updates: Partial<Audit>) {
     const data = this.getAudits();
     const idx = data.findIndex(i => i.id === id);
-    if (idx > -1) {
-      const updated = { ...data[idx], ...updates, synced: false };
-      data[idx] = updated;
-      this.save('audits', data);
-      try {
-        const cleanUpdates = this.clean(updates);
-        await updateDoc(doc(firestore, 'audits', id), cleanUpdates);
-        const dataLatest = this.getAudits();
-        const latestIdx = dataLatest.findIndex(i => i.id === id);
-        if (latestIdx > -1) {
-          dataLatest[latestIdx].synced = true;
-          this.save('audits', dataLatest);
-        }
-      } catch (e) {
-        console.warn(`=== DIAGNOSTIC === Échec de updateAudit pour ${id}, fallback local`, e);
-      }
-    }
+    if (idx < 0) return;
+    const merged = { ...data[idx], ...updates, synced: false } as Audit;
+    data[idx] = merged;
+    this.save('audits', data);
+    const ok = await this.pushToFirebase('audits', merged);
+    if (ok) await this.markAuditSynced(id);
   }
-  async deleteAudit(id: string, deletedBy: string = 'Yahya Ouzrirou') {
+
+  async deleteAudit(id: string, deletedBy: string) {
     const data = this.getAudits();
     const idx = data.findIndex(a => a.id === id);
-    if (idx > -1) {
-      const updates = {
-        deleted: true,
-        deletedBy,
-        deletedAt: new Date().toISOString(),
-        deleteRequested: false
-      };
-      data[idx] = { ...data[idx], ...updates };
-      this.save('audits', data);
-      try {
-        const cleanUpdates = this.clean(updates);
-        await updateDoc(doc(firestore, 'audits', id), cleanUpdates);
-      } catch (e) {
-        console.warn(`=== DIAGNOSTIC === Échec de deleteAudit pour ${id}`, e);
-      }
-    }
+    if (idx < 0) return;
+    const merged = {
+      ...data[idx],
+      deleted: true,
+      deletedBy,
+      deletedAt: new Date().toISOString(),
+      deleteRequested: false,
+      synced: false,
+    } as Audit;
+    data[idx] = merged;
+    this.save('audits', data);
+    // Un rapport supprimé ne compte plus dans le challenge « Homme de Sécurité du Mois »
+    this.applyAuditPointages(id, [], merged.date, merged.auditeur);
+    const ok = await this.pushToFirebase('audits', merged);
+    if (ok) await this.markAuditSynced(id);
   }
 
   async restoreAudit(id: string) {
     const data = this.getAudits();
     const idx = data.findIndex(a => a.id === id);
-    if (idx > -1) {
-      const audit = { ...data[idx] };
-      delete audit.deleted;
-      delete audit.deletedBy;
-      delete audit.deletedAt;
-      delete audit.deleteRequested;
-      delete audit.deleteRequestedBy;
-      delete audit.deleteRequestedAt;
-      data[idx] = audit;
-      this.save('audits', data);
-      try {
-        await updateDoc(doc(firestore, 'audits', id), {
-          deleted: false,
-          deletedBy: null,
-          deletedAt: null,
-          deleteRequested: false,
-          deleteRequestedBy: null,
-          deleteRequestedAt: null
-        });
-      } catch (e) {
-        console.warn(`=== DIAGNOSTIC === Échec de restoreAudit pour ${id}`, e);
+    if (idx < 0) return;
+    const audit: any = { ...data[idx], synced: false };
+    delete audit.deleted;
+    delete audit.deletedBy;
+    delete audit.deletedAt;
+    delete audit.deleteRequested;
+    delete audit.deleteRequestedBy;
+    delete audit.deleteRequestedAt;
+    data[idx] = audit;
+    this.save('audits', data);
+    this.applyAuditPointages(id, audit.pointages || [], audit.date, audit.auditeur);
+    const ok = await this.pushToFirebase('audits', audit);
+    if (ok) await this.markAuditSynced(id);
+  }
+
+  /**
+   * Challenge « Homme de Sécurité du Mois » : applique les pointages d'un audit de façon idempotente.
+   * Retire d'abord la contribution précédente de CET audit (d'après les explications enregistrées sur chaque
+   * travailleur), puis ajoute la nouvelle. Les points saisis ailleurs (ajustements manuels) ne sont pas touchés.
+   * Correspondance par identifiant uniquement (jamais par nom).
+   */
+  applyAuditPointages(auditId: string, pointages: AuditPointage[], dateStr: string, auditeur: string) {
+    const list = this.getTravailleurs();
+    const touched = new Set<string>();
+    list.forEach(t => {
+      const prev = (t.pointsExplanations || []).filter(e => e.auditId === auditId);
+      if (prev.length > 0) {
+        t.points = (t.points || 0) - prev.reduce((sum, e) => sum + (Number(e.point) || 0), 0);
+        t.pointsExplanations = (t.pointsExplanations || []).filter(e => e.auditId !== auditId);
+        touched.add(t.id);
       }
+    });
+    pointages.forEach(p => {
+      const t = list.find(x => x.id === p.travailleurId);
+      if (!t) return;
+      t.points = (t.points || 0) + p.point;
+      t.pointsExplanations = [
+        ...(t.pointsExplanations || []),
+        {
+          date: dateStr,
+          point: p.point,
+          rating: p.rating,
+          explanation: p.explanation || `Pointage ${p.rating}`,
+          auditId,
+          auditeur,
+        },
+      ];
+      touched.add(t.id);
+    });
+    if (touched.size === 0) return;
+    list.forEach(t => { if (touched.has(t.id)) t.synced = false; });
+    this.save('travailleurs', list);
+    touched.forEach(id => {
+      const t = list.find(x => x.id === id);
+      if (!t) return;
+      this.pushToFirebase('travailleurs', t)
+        .then(ok => {
+          if (!ok) return;
+          const latest = this.getTravailleurs().map(x => x.id === id ? { ...x, synced: true } : x);
+          this.save('travailleurs', latest);
+        })
+        .catch(e => console.warn('applyAuditPointages: envoi différé', e));
+    });
+  }
+
+  /** Crée le plan d'action d'un écart critique s'il n'existe pas déjà (jamais d'écrasement d'un plan déjà suivi). */
+  async ensureAuditCapa(pa: PlanAction, marker: string): Promise<boolean> {
+    const existing = this.get<PlanAction>('plan_actions');
+    const already = existing.some(x =>
+      x.id === pa.id ||
+      (x.originId === pa.originId && x.originType === 'AUDIT' && (x.description || '').includes(marker)));
+    if (already) return false;
+    await this.addPlanAction(pa);
+    return true;
+  }
+
+  getAuditEditLogs() { return this.get<AuditEditLog>('audit_edit_logs'); }
+  /** Journal en ajout seul : local immédiat, serveur en arrière-plan. */
+  async addAuditEditLog(log: AuditEditLog) {
+    const entry: AuditEditLog = { ...log, synced: false };
+    this.save('audit_edit_logs', [entry, ...this.getAuditEditLogs()]);
+    const ok = await this.pushToFirebase('audit_edit_logs', entry);
+    if (ok) {
+      this.save('audit_edit_logs', this.getAuditEditLogs().map(l => l.id === entry.id ? { ...l, synced: true } : l));
     }
   }
 
   // Action Plan Corrective d'Audits (Schedules / Calendrier)
   getPlannedDays(): PlannedDay[] {
-    const days = this.get<PlannedDay>('audit_schedules');
-    if (days.length === 0) {
-      const initialDays: PlannedDay[] = [
-        { id: 'Lundi', dayName: 'Lundi', site: 'PAS_DE_VISITE', note: 'Reporting hebdomadaire / Bureau' },
-        { id: 'Mardi', dayName: 'Mardi', site: 'PAS_DE_VISITE', note: 'Saisie et planification' },
-        { id: 'Mercredi', dayName: 'Mercredi', site: 'PAS_DE_VISITE', note: 'Réunion de sécurité' },
-        { id: 'Jeudi', dayName: 'Jeudi', site: 'PAS_DE_VISITE', note: 'Contrôles archivage' },
-        { id: 'Vendredi', dayName: 'Vendredi', site: 'PAS_DE_VISITE', note: 'Bureau / debriefing' },
-        { id: 'Samedi', dayName: 'Samedi', site: 'PAS_DE_VISITE', note: 'Repos' },
-        { id: 'Dimanche', dayName: 'Dimanche', site: 'PAS_DE_VISITE', note: 'Repos' }
-      ];
-      localStorage.setItem(this.prefix + 'audit_schedules', JSON.stringify(initialDays));
-      return initialDays;
-    }
-    // ensure order from Monday to Sunday
     const order = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
-    return [...days].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+    const stored = this.get<PlannedDay>('audit_schedules');
+    // Notes préremplies par d'anciennes versions : ne sont pas des saisies de l'utilisateur
+    const legacySeedNotes = new Set([
+      'Reporting hebdomadaire / Bureau', 'Saisie et planification', 'Réunion de sécurité',
+      'Contrôles archivage', 'Bureau / debriefing', 'Repos',
+    ]);
+    return order.map(day => {
+      const s = stored.find(d => d.id === day);
+      if (!s) return { id: day, dayName: day, site: 'PAS_DE_VISITE' as const };
+      const seeded = s.site === 'PAS_DE_VISITE' && legacySeedNotes.has(s.note || '');
+      return seeded ? { ...s, note: '' } : s;
+    });
   }
 
+  /** Local d'abord ; envoi serveur en arrière-plan, jamais bloquant. */
   async savePlannedDays(days: PlannedDay[]) {
-    this.save('audit_schedules', days);
+    this.save('audit_schedules', days.map(d => ({ ...d, synced: false })));
     for (const d of days) {
-      await this.pushToFirebase('audit_schedules', d);
+      const ok = await this.pushToFirebase('audit_schedules', d);
+      if (ok) {
+        this.save('audit_schedules', this.get<PlannedDay>('audit_schedules').map(x => x.id === d.id ? { ...x, synced: true } : x));
+      }
     }
   }
 
@@ -2661,10 +2445,19 @@ class DB {
     }
 
     // 2) Plan d'action d'un Rappel à l'ordre
-    const averts = this.getAvertissements();
+    const averts = this.getAllAvertissements();
     const avIdx = averts.findIndex(e => e.planAction && (e.planAction.id === id || e.id === id));
     if (avIdx > -1) {
-      averts[avIdx].planAction = { ...averts[avIdx].planAction!, ...finalUpdates } as any;
+      const avBefore = averts[avIdx].planAction!;
+      const avAfter = { ...avBefore, ...finalUpdates } as any;
+      averts[avIdx].planAction = avAfter;
+      if (avBefore.statut !== avAfter.statut) {
+        const comm = (avAfter.commentaireCloture || '').trim();
+        averts[avIdx].historique = [
+          ...(averts[avIdx].historique || []),
+          this.newAvertissementLog('PLAN_REMEDIATION', `${avBefore.statut} → ${avAfter.statut}${comm ? ` — ${comm}` : ''}`)
+        ];
+      }
       averts[avIdx].synced = false;
       this.save('avertissements', averts);
       await pushAndMark('avertissements', averts[avIdx].id, () => averts[avIdx]);
@@ -2746,7 +2539,7 @@ class DB {
       return matchSite && matchPeriod;
     });
 
-    const bt = this.getSensibilisations().filter(s => {
+    const bt = this.getSensibilisationsRealisees().filter(s => {
       const matchSite = site === 'TOUS' || s.site === site;
       let matchPeriod = true;
       if (periode && periode !== 'TOUS') {
@@ -2880,11 +2673,6 @@ class DB {
     return 365;
   }
 
-  // Alias for ISO / Dashboard calculations
-  getJoursSansAccident(site: Site | 'TOUS', periode: string = 'TOUS'): number {
-    return this.getDaysSinceLastAccident(site, periode);
-  }
-
   getTF1(site: Site | 'TOUS', periode: string = 'TOUS'): number {
     const stats = this.getStatsHeures().filter(s => {
       const matchSite = site === 'TOUS' || s.site === site;
@@ -2985,47 +2773,6 @@ class DB {
     return Number(((totalJoursPerdus * 1000) / totalHours).toFixed(3));
   }
 
-  getSafetyTrend(site: Site | 'TOUS'): { trend: 'UP' | 'DOWN' | 'STABLE', value: number } {
-    const currentScore = this.getSafetyScore(site);
-    
-    // Logique réelle : on compare avec la moyenne des scores des 3 derniers mois (mockée ici par une base stable)
-    // Mais on injecte une influence des anomalies récentes
-    const recentAnomalies = this.getAnomalies()
-      .filter(a => site === 'TOUS' || a.site === site)
-      .filter(a => a.statut === 'A FAIRE').length;
-    
-    const baseHistory = 92; // Moyenne historique groupe
-    const diff = currentScore - (baseHistory - (recentAnomalies * 0.5));
-    
-    return {
-      trend: diff > 1 ? 'UP' : (diff < -1 ? 'DOWN' : 'STABLE'),
-      value: Math.abs(Number(diff.toFixed(1)))
-    };
-  }
-
-  getSemanticCompliance(site: Site | 'TOUS'): number {
-    const sensibilisations = this.getSensibilisations().filter(s => site === 'TOUS' || s.site === site);
-    if (sensibilisations.length === 0) return 100;
-    
-    // Vérification de conformité sémantique stricte Hydromine
-    // 1. Longueur du thème
-    // 2. Présence de l'animateur (via description/metadata)
-    // 3. Diversité des thèmes (pour éviter les doublons inutiles)
-    // 4. Respect du plan en 4 étapes
-    const compliant = sensibilisations.filter(s => {
-      const hasDetailedTheme = s.theme.length > 10;
-      const hasSpecificLocation = s.site !== undefined;
-      const followsPlan = s.details && 
-                          s.details.esprit.length > 10 && 
-                          s.details.risques.length > 10 && 
-                          s.details.prevention.length > 10 && 
-                          s.details.urgence.length > 10;
-      return hasDetailedTheme && hasSpecificLocation && followsPlan;
-    }).length;
-    
-    return Math.round((compliant / sensibilisations.length) * 100);
-  }
-
   // Sync Logic (Real Queue simulation)
   getUnsyncedCount(): number {
     const collections = [
@@ -3034,7 +2781,7 @@ class DB {
       'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 
       'revues_direction', 'registre_risques', 'hierarchy_categories', 'locked_months',
       'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage',
-      'dialogues', 'fournisseurs', 'permis_travail', 'audit_schedules', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'exigences_conformite', 'contexte_environnemental'
+      'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'fournisseurs', 'permis_travail', 'permis_edit_logs', 'audit_schedules', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'exigences_conformite', 'contexte_environnemental'
     ];
     let count = 0;
     collections.forEach(col => {
@@ -3058,7 +2805,7 @@ class DB {
       'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 
       'revues_direction', 'registre_risques', 'hierarchy_categories', 'locked_months',
       'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage',
-      'dialogues', 'fournisseurs', 'permis_travail', 'audit_schedules', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'exigences_conformite', 'contexte_environnemental'
+      'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'fournisseurs', 'permis_travail', 'permis_edit_logs', 'audit_schedules', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'exigences_conformite', 'contexte_environnemental'
     ];
     
     let totalSynced = 0;
@@ -3095,16 +2842,6 @@ class DB {
     }
     
     return true;
-  }
-
-  async getAccounts(): Promise<any[]> {
-    try {
-      const snap = await getDocs(collection(firestore, "accounts"));
-      return snap.docs.map(doc => doc.data());
-    } catch (e) {
-      handleFirestoreError(e, OperationType.LIST, "accounts");
-      return [];
-    }
   }
 
   async getAccount(uid: string): Promise<any | null> {
@@ -3212,32 +2949,6 @@ class DB {
       await deleteDoc(requestRef);
     } catch (e) {
       handleFirestoreError(e, OperationType.DELETE, `accounts/${uid}`);
-    }
-  }
-
-  async getPendingRequests(): Promise<PendingRequest[]> {
-    try {
-      const q = query(collection(firestore, 'pending_requests'), where('status', '==', 'PENDING'));
-      const querySnapshot = await getDocs(q);
-      const list: PendingRequest[] = [];
-      querySnapshot.forEach((doc) => {
-        list.push({ uid: doc.id, ...doc.data() } as PendingRequest);
-      });
-      return list;
-    } catch (e) {
-      handleFirestoreError(e, OperationType.LIST, 'pending_requests');
-      return [];
-    }
-  }
-
-  async rejectAccount(uid: string): Promise<boolean> {
-    try {
-      const docRef = doc(firestore, "accounts", uid);
-      await deleteDoc(docRef);
-      return true;
-    } catch (e) {
-      handleFirestoreError(e, OperationType.DELETE, `accounts/${uid}`);
-      return false;
     }
   }
 
@@ -3498,92 +3209,10 @@ class DB {
     await this.pushToFirebase('equipements_etalonnage', data);
   }
 
-  getSecurityStats(): {
-    totalThreats: number;
-    last24h: number;
-    criticalThreats: number;
-    topThreatType: string;
-    topTargetedField: string;
-  } {
-    const threats = this.getSecurityThreats();
-    const now = new Date();
-    const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-    
-    let last24hCount = 0;
-    let criticalCount = 0;
-    const typeCounts: { [key: string]: number } = {};
-    const fieldCounts: { [key: string]: number } = {};
-    
-    threats.forEach(t => {
-      if (t.timestamp) {
-        const tDate = new Date(t.timestamp);
-        if (tDate >= oneDayAgo) {
-          last24hCount++;
-        }
-      }
-      
-      if (t.severity === 'CRITICAL' || t.severity === 'HIGH') {
-        criticalCount++;
-      }
-      
-      if (t.threatType) {
-        typeCounts[t.threatType] = (typeCounts[t.threatType] || 0) + 1;
-      }
-      
-      if (t.field) {
-        fieldCounts[t.field] = (fieldCounts[t.field] || 0) + 1;
-      }
-    });
-    
-    let topThreatType = "Aucune";
-    let maxTypeCount = 0;
-    Object.entries(typeCounts).forEach(([type, count]) => {
-      if (count > maxTypeCount) {
-        maxTypeCount = count;
-        topThreatType = type;
-      }
-    });
-    
-    let topTargetedField = "Aucun";
-    let maxFieldCount = 0;
-    Object.entries(fieldCounts).forEach(([field, count]) => {
-      if (count > maxFieldCount) {
-        maxFieldCount = count;
-        topTargetedField = field;
-      }
-    });
-    
-    return {
-      totalThreats: threats.length,
-      last24h: last24hCount,
-      criticalThreats: criticalCount,
-      topThreatType,
-      topTargetedField
-    };
-  }
-
   // ─── ISO CERTIFICATION ENGINE ─────────────────────────
   getDialogues(): DialogueSecurite[] {
     const list = this.get<DialogueSecurite>('dialogues') || [];
     return list;
-  }
-
-  async addDialogue(d: DialogueSecurite): Promise<DialogueSecurite> {
-    const validated: DialogueSecurite = {
-      ...d,
-      participantsCount: Math.max(1, Number(d.participantsCount) || 1),
-      dureeMinutes: Math.max(5, Number(d.dureeMinutes) || 15),
-      createdAt: d.createdAt || new Date().toISOString(),
-      synced: false
-    };
-    const current = this.getDialogues();
-    this.save('dialogues', [validated, ...current]);
-    const success = await this.pushToFirebase('dialogues', validated);
-    if (success) {
-      const updated = this.getDialogues().map(item => item.id === validated.id ? { ...item, synced: true } : item);
-      this.save('dialogues', updated);
-    }
-    return validated;
   }
 
   async updateDialogue(id: string, updates: Partial<DialogueSecurite>): Promise<void> {
@@ -3835,10 +3464,9 @@ class DB {
     const allDocs = this.getDocumentsIso(siteFilter);
     const allCommunicationsExternes = this.getCommunicationsExternes();
     const endOfMonthDateStr = this.getEndOfMonthDateStr(mois);
-    const allDialogues = this.getDialogues();
+    const allDialogues = this.getDialoguesConsolides(['SECURITE']);
     const allSensibilisations = this.getSensibilisations();
     const allAnomalies = this.getAnomalies();
-    const allMessages = this.getMessagesOfficiels(site, undefined, undefined);
     const allPlanActions = this.getPlanActions();
     const allPermis = this.getPermisTravail(siteFilter);
     const allFournisseurs = this.getFournisseurs(siteFilter);
@@ -7305,7 +6933,7 @@ class DB {
     const allChangements = this.getChangementsSme(siteFilter);
     const allSensibilisations = this.getSensibilisations();
     const allAnomalies = this.getAnomalies();
-    const allDialogues = this.getDialogues();
+    const allDialogues = this.getDialoguesConsolides(['QUALITE']);
     const allMessages = this.getMessagesOfficiels(site, undefined, undefined);
     const allStatsHeures = this.getStatsHeures();
     const allPermis = this.getPermisTravail(siteFilter);
@@ -8233,18 +7861,6 @@ class DB {
     return all.filter(d => d.site === site || d.site === 'TOUS');
   }
 
-  // Récupère les documents par clauseId (pour l'intégration ISO scoring)
-  getDocumentsByClause(clauseId: string, site?: Site | 'TOUS'): DocumentIso[] {
-    return this.getDocumentsIso(site).filter(d => d.clauseId === clauseId);
-  }
-
-  // Récupère les documents manquants ou obsolètes (pour le score ISO)
-  getDocumentsNonConformes(site?: Site | 'TOUS'): DocumentIso[] {
-    return this.getDocumentsIso(site).filter(d =>
-      d.statut === 'MANQUANT' || d.statut === 'OBSOLETE'
-    );
-  }
-
   // Ajoute un nouveau document ISO
   async addDocumentIso(docData: Omit<DocumentIso, 'id' | 'synced'>): Promise<DocumentIso> {
     const id = crypto.randomUUID();
@@ -8380,9 +7996,50 @@ class DB {
     return all.filter(r => r.site === site);
   }
 
+  private risqueLibelle(r: Partial<RisqueRegistre>): string {
+    return [r.activiteConcernee, r.dangerIdentifie].filter(Boolean).join(' — ') || r.categorie || '';
+  }
+
+  private risqueValueToString(v: any): string {
+    if (v === undefined || v === null) return '';
+    if (Array.isArray(v)) return v.join(' ; ');
+    if (typeof v === 'object') return Object.values(v).filter(Boolean).join(' / ');
+    if (typeof v === 'boolean') return v ? 'Oui' : 'Non';
+    return String(v);
+  }
+
+  getRisqueEditLogs(risqueId?: string): RisqueEditLog[] {
+    const all = this.get<RisqueEditLog>('risque_edit_logs');
+    const list = risqueId ? all.filter(l => l.risqueId === risqueId) : all;
+    return [...list].sort((a, b) => (b.modifiedAt || '').localeCompare(a.modifiedAt || ''));
+  }
+
+  /** Journal en ajout seul : local immédiat, serveur en arrière-plan. */
+  async addRisqueEditLog(log: Omit<RisqueEditLog, 'id' | 'synced'>) {
+    const entry: RisqueEditLog = { ...log, id: crypto.randomUUID(), synced: false };
+    this.save('risque_edit_logs', [entry, ...this.get<RisqueEditLog>('risque_edit_logs')]);
+    const ok = await this.pushToFirebase('risque_edit_logs', entry);
+    if (ok) {
+      this.save('risque_edit_logs', this.get<RisqueEditLog>('risque_edit_logs').map(l => l.id === entry.id ? { ...l, synced: true } : l));
+    }
+  }
+
+  private async pushRisqueLatest(id: string) {
+    const latest = (this.get<RisqueRegistre>('registre_risques') || []).find(d => d.id === id);
+    if (!latest) return;
+    try {
+      const ok = await this.pushToFirebase('registre_risques', latest);
+      if (ok) {
+        this.save('registre_risques', (this.get<RisqueRegistre>('registre_risques') || []).map(d => d.id === id ? { ...d, synced: true } : d));
+      }
+    } catch (e) {
+      console.warn(`Échec de synchronisation registre_risques/${id}, conservé localement`, e);
+    }
+  }
+
   async createRisqueRegistre(data: Omit<RisqueRegistre, 'id' | 'createdAt' | 'criticiteInitiale' | 'criticiteResiduelle'> & { criticiteInitiale?: number; criticiteResiduelle?: number }) {
     const current = this.get<RisqueRegistre>('registre_risques') || [];
-    const id = Date.now().toString();
+    const id = crypto.randomUUID();
     const criticiteInitiale = Number(data.probabiliteInitiale) * Number(data.graviteInitiale);
     const criticiteResiduelle = Number(data.probabiliteResiduelle) * Number(data.graviteResiduelle);
     const newDoc: RisqueRegistre = {
@@ -8394,11 +8051,13 @@ class DB {
       synced: false
     };
     this.save('registre_risques', [newDoc, ...current]);
-    const success = await this.pushToFirebase('registre_risques', newDoc);
-    if (success) {
-      const updated = this.get<RisqueRegistre>('registre_risques').map(d => d.id === newDoc.id ? { ...d, synced: true } : d);
-      this.save('registre_risques', updated);
-    }
+    await this.pushRisqueLatest(id);
+    const u = this.getCurrentUser();
+    await this.addRisqueEditLog({
+      risqueId: id, site: newDoc.site, libelle: this.risqueLibelle(newDoc),
+      modifiedAt: new Date().toISOString(), modifiedBy: u?.name || '',
+      changes: [{ field: 'Création', oldVal: '', newVal: this.risqueLibelle(newDoc) }],
+    });
     return newDoc;
   }
 
@@ -8417,29 +8076,54 @@ class DB {
       criticiteResiduelle: Number(probabiliteResiduelle) * Number(graviteResiduelle)
     };
 
-    const updated = current.map(d => d.id === id ? { ...d, ...fullUpdates } : d);
-    this.save('registre_risques', updated);
-    if (typeof navigator !== 'undefined' && navigator.onLine) {
-      try {
-        const cleanUpdates = this.clean(fullUpdates);
-        await updateDoc(doc(firestore, 'registre_risques', id), cleanUpdates as any);
-        const syncedUpdated = this.get<RisqueRegistre>('registre_risques').map(d => d.id === id ? { ...d, synced: true } : d);
-        this.save('registre_risques', syncedUpdated);
-      } catch (e) {
-        console.warn(`=== DIAGNOSTIC === Échec de updateRisqueRegistre pour ${id}, fallback local`, e);
-      }
+    // Différences pour le journal (champs suivis uniquement)
+    const changes: RisqueEditLog['changes'] = [];
+    for (const key of Object.keys((this.constructor as any).RISQUE_FIELD_LABELS)) {
+      if (!(key in updates)) continue;
+      const oldS = this.risqueValueToString((existing as any)[key]);
+      const newS = this.risqueValueToString((updates as any)[key]);
+      if (oldS !== newS) changes.push({ field: (this.constructor as any).RISQUE_FIELD_LABELS[key], oldVal: oldS, newVal: newS });
+    }
+
+    const merged: RisqueRegistre = { ...existing, ...fullUpdates, synced: false } as RisqueRegistre;
+    this.save('registre_risques', current.map(d => d.id === id ? merged : d));
+    await this.pushRisqueLatest(id);
+    if (changes.length > 0) {
+      const u = this.getCurrentUser();
+      await this.addRisqueEditLog({
+        risqueId: id, site: merged.site, libelle: this.risqueLibelle(merged),
+        modifiedAt: new Date().toISOString(), modifiedBy: u?.name || '', changes,
+      });
     }
   }
 
+  /** Nombre d'événements qui citent ce risque comme « risque réévalué » (le moteur ISO s'appuie sur ce lien). */
+  countRisqueReferences(id: string): number {
+    return this.getEvenements().filter(e => e.risqueReevalueId === id).length;
+  }
+
   async deleteRisqueRegistre(id: string): Promise<boolean> {
+    if (this.countRisqueReferences(id) > 0) {
+      console.warn(`[db] registre_risques/${id} est cité par des événements : suppression refusée`);
+      return false;
+    }
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       console.warn(`[db] Appareil hors ligne : impossible de supprimer registre_risques/${id}`);
       return false;
     }
     try {
+      const existing = (this.get<RisqueRegistre>('registre_risques') || []).find(d => d.id === id);
       await deleteDoc(doc(firestore, 'registre_risques', id));
       const current = this.get<RisqueRegistre>('registre_risques') || [];
       this.save('registre_risques', current.filter(d => d.id !== id));
+      if (existing) {
+        const u = this.getCurrentUser();
+        await this.addRisqueEditLog({
+          risqueId: id, site: existing.site, libelle: this.risqueLibelle(existing),
+          modifiedAt: new Date().toISOString(), modifiedBy: u?.name || '',
+          changes: [{ field: 'Suppression', oldVal: this.risqueLibelle(existing), newVal: '' }],
+        });
+      }
       return true;
     } catch (e) {
       console.warn(`Échec de suppression Firestore pour registre_risques/${id}:`, e);
@@ -8454,23 +8138,53 @@ class DB {
     return all.filter(o => o.site === site || o.site === 'TOUS');
   }
 
+  getObjectifEditLogs(objectifId?: string): ObjectifEditLog[] {
+    const all = this.get<ObjectifEditLog>('objectif_edit_logs');
+    const list = objectifId ? all.filter(l => l.objectifId === objectifId) : all;
+    return [...list].sort((a, b) => (b.modifiedAt || '').localeCompare(a.modifiedAt || ''));
+  }
+
+  /** Journal en ajout seul : local immédiat, serveur en arrière-plan. */
+  async addObjectifEditLog(log: Omit<ObjectifEditLog, 'id' | 'synced'>) {
+    const entry: ObjectifEditLog = { ...log, id: crypto.randomUUID(), synced: false };
+    this.save('objectif_edit_logs', [entry, ...this.get<ObjectifEditLog>('objectif_edit_logs')]);
+    const ok = await this.pushToFirebase('objectif_edit_logs', entry);
+    if (ok) {
+      this.save('objectif_edit_logs', this.get<ObjectifEditLog>('objectif_edit_logs').map(l => l.id === entry.id ? { ...l, synced: true } : l));
+    }
+  }
+
+  private async pushObjectifLatest(id: string) {
+    const latest = (this.get<ObjectifCible>('objectifs_cibles') || []).find(d => d.id === id);
+    if (!latest) return;
+    try {
+      const ok = await this.pushToFirebase('objectifs_cibles', latest);
+      if (ok) {
+        this.save('objectifs_cibles', (this.get<ObjectifCible>('objectifs_cibles') || []).map(d => d.id === id ? { ...d, synced: true } : d));
+      }
+    } catch (e) {
+      console.warn(`Échec de synchronisation objectifs_cibles/${id}, conservé localement`, e);
+    }
+  }
+
   async createObjectifCible(data: Omit<ObjectifCible, 'id' | 'createdAt' | 'synced'> & { id?: string }) {
     const current = this.get<ObjectifCible>('objectifs_cibles') || [];
-    const id = data.id || Date.now().toString();
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const id = data.id || crypto.randomUUID();
     const newDoc: ObjectifCible = {
       ...data,
       id,
       createdAt: new Date().toISOString(),
-      dateDerniereMaj: data.dateDerniereMaj || todayStr,
+      dateDerniereMaj: data.dateDerniereMaj || getTodayLocalDateString(),
       synced: false
     };
     this.save('objectifs_cibles', [newDoc, ...current]);
-    const success = await this.pushToFirebase('objectifs_cibles', newDoc);
-    if (success) {
-      const updated = this.get<ObjectifCible>('objectifs_cibles').map(d => d.id === newDoc.id ? { ...d, synced: true } : d);
-      this.save('objectifs_cibles', updated);
-    }
+    await this.pushObjectifLatest(id);
+    const u = this.getCurrentUser();
+    await this.addObjectifEditLog({
+      objectifId: id, site: newDoc.site, libelle: newDoc.intitule,
+      modifiedAt: new Date().toISOString(), modifiedBy: u?.name || '',
+      changes: [{ field: 'Création', oldVal: '', newVal: newDoc.intitule }],
+    });
     return newDoc;
   }
 
@@ -8479,23 +8193,34 @@ class DB {
     const existing = current.find(d => d.id === id);
     if (!existing) return;
 
-    const fullUpdates = { ...updates };
-    // Si la valeur actuelle ou le statut change, mettre à jour automatiquement dateDerniereMaj
-    if (updates.valeurActuelle !== undefined || updates.statut !== undefined) {
-      fullUpdates.dateDerniereMaj = new Date().toISOString().slice(0, 10);
+    // Différences réelles pour le journal (champs suivis uniquement)
+    const labels = (this.constructor as any).OBJECTIF_FIELD_LABELS as Record<string, string>;
+    const toS = (v: any) => v === undefined || v === null ? '' : Array.isArray(v) ? v.join(' ; ') : String(v);
+    const changes: ObjectifEditLog['changes'] = [];
+    for (const key of Object.keys(labels)) {
+      if (!(key in updates)) continue;
+      const oldS = toS((existing as any)[key]);
+      const newS = toS((updates as any)[key]);
+      if (oldS !== newS) changes.push({ field: labels[key], oldVal: oldS, newVal: newS });
     }
 
-    const updated = current.map(d => d.id === id ? { ...d, ...fullUpdates } : d);
-    this.save('objectifs_cibles', updated);
-    if (typeof navigator !== 'undefined' && navigator.onLine) {
-      try {
-        const cleanUpdates = this.clean(fullUpdates);
-        await updateDoc(doc(firestore, 'objectifs_cibles', id), cleanUpdates as any);
-        const syncedUpdated = this.get<ObjectifCible>('objectifs_cibles').map(d => d.id === id ? { ...d, synced: true } : d);
-        this.save('objectifs_cibles', syncedUpdated);
-      } catch (e) {
-        console.warn(`=== DIAGNOSTIC === Échec de updateObjectifCible pour ${id}, fallback local`, e);
-      }
+    const fullUpdates: Partial<ObjectifCible> = { ...updates };
+    // La date de dernière mise à jour ne change que si la valeur ou le statut ont réellement changé
+    const valueChanged = updates.valeurActuelle !== undefined && updates.valeurActuelle !== existing.valeurActuelle;
+    const statusChanged = updates.statut !== undefined && updates.statut !== existing.statut;
+    if (valueChanged || statusChanged) {
+      fullUpdates.dateDerniereMaj = getTodayLocalDateString();
+    }
+
+    const merged: ObjectifCible = { ...existing, ...fullUpdates, synced: false } as ObjectifCible;
+    this.save('objectifs_cibles', current.map(d => d.id === id ? merged : d));
+    await this.pushObjectifLatest(id);
+    if (changes.length > 0) {
+      const u = this.getCurrentUser();
+      await this.addObjectifEditLog({
+        objectifId: id, site: merged.site, libelle: merged.intitule,
+        modifiedAt: new Date().toISOString(), modifiedBy: u?.name || '', changes,
+      });
     }
   }
 
@@ -8505,9 +8230,18 @@ class DB {
       return false;
     }
     try {
+      const existing = (this.get<ObjectifCible>('objectifs_cibles') || []).find(d => d.id === id);
       await deleteDoc(doc(firestore, 'objectifs_cibles', id));
       const current = this.get<ObjectifCible>('objectifs_cibles') || [];
       this.save('objectifs_cibles', current.filter(d => d.id !== id));
+      if (existing) {
+        const u = this.getCurrentUser();
+        await this.addObjectifEditLog({
+          objectifId: id, site: existing.site, libelle: existing.intitule,
+          modifiedAt: new Date().toISOString(), modifiedBy: u?.name || '',
+          changes: [{ field: 'Suppression', oldVal: existing.intitule, newVal: '' }],
+        });
+      }
       return true;
     } catch (e) {
       console.warn(`Échec de suppression Firestore pour objectifs_cibles/${id}:`, e);
@@ -8522,9 +8256,38 @@ class DB {
     return all.filter(c => c.site === site || c.site === 'TOUS');
   }
 
+  getChangementEditLogs(changementId?: string): ChangementEditLog[] {
+    const all = this.get<ChangementEditLog>('changement_edit_logs');
+    const list = changementId ? all.filter(l => l.changementId === changementId) : all;
+    return [...list].sort((a, b) => (b.modifiedAt || '').localeCompare(a.modifiedAt || ''));
+  }
+
+  /** Journal en ajout seul : local immédiat, serveur en arrière-plan. */
+  async addChangementEditLog(log: Omit<ChangementEditLog, 'id' | 'synced'>) {
+    const entry: ChangementEditLog = { ...log, id: crypto.randomUUID(), synced: false };
+    this.save('changement_edit_logs', [entry, ...this.get<ChangementEditLog>('changement_edit_logs')]);
+    const ok = await this.pushToFirebase('changement_edit_logs', entry);
+    if (ok) {
+      this.save('changement_edit_logs', this.get<ChangementEditLog>('changement_edit_logs').map(l => l.id === entry.id ? { ...l, synced: true } : l));
+    }
+  }
+
+  private async pushChangementLatest(id: string) {
+    const latest = (this.get<ChangementSME>('changements_sme') || []).find(d => d.id === id);
+    if (!latest) return;
+    try {
+      const ok = await this.pushToFirebase('changements_sme', latest);
+      if (ok) {
+        this.save('changements_sme', (this.get<ChangementSME>('changements_sme') || []).map(d => d.id === id ? { ...d, synced: true } : d));
+      }
+    } catch (e) {
+      console.warn(`Échec de synchronisation changements_sme/${id}, conservé localement`, e);
+    }
+  }
+
   async createChangementSme(data: Omit<ChangementSME, 'id' | 'createdAt' | 'synced'> & { id?: string }) {
     const current = this.get<ChangementSME>('changements_sme') || [];
-    const id = data.id || Date.now().toString();
+    const id = data.id || crypto.randomUUID();
     const newDoc: ChangementSME = {
       ...data,
       id,
@@ -8532,11 +8295,13 @@ class DB {
       synced: false
     };
     this.save('changements_sme', [newDoc, ...current]);
-    const success = await this.pushToFirebase('changements_sme', newDoc);
-    if (success) {
-      const updated = this.get<ChangementSME>('changements_sme').map(d => d.id === newDoc.id ? { ...d, synced: true } : d);
-      this.save('changements_sme', updated);
-    }
+    await this.pushChangementLatest(id);
+    const u = this.getCurrentUser();
+    await this.addChangementEditLog({
+      changementId: id, site: newDoc.site, libelle: newDoc.intitule,
+      modifiedAt: new Date().toISOString(), modifiedBy: u?.name || '',
+      changes: [{ field: 'Création', oldVal: '', newVal: newDoc.intitule }],
+    });
     return newDoc;
   }
 
@@ -8545,18 +8310,26 @@ class DB {
     const existing = current.find(d => d.id === id);
     if (!existing) return;
 
-    const fullUpdates = { ...updates };
-    const updated = current.map(d => d.id === id ? { ...d, ...fullUpdates } : d);
-    this.save('changements_sme', updated);
-    if (typeof navigator !== 'undefined' && navigator.onLine) {
-      try {
-        const cleanUpdates = this.clean(fullUpdates);
-        await updateDoc(doc(firestore, 'changements_sme', id), cleanUpdates as any);
-        const syncedUpdated = this.get<ChangementSME>('changements_sme').map(d => d.id === id ? { ...d, synced: true } : d);
-        this.save('changements_sme', syncedUpdated);
-      } catch (e) {
-        console.warn(`=== DIAGNOSTIC === Échec de updateChangementSme pour ${id}, fallback local`, e);
-      }
+    const labels = (this.constructor as any).CHANGEMENT_FIELD_LABELS as Record<string, string>;
+    const toS = (v: any) => v === undefined || v === null ? '' : typeof v === 'boolean' ? (v ? 'Oui' : 'Non') : String(v);
+    const changes: ChangementEditLog['changes'] = [];
+    for (const key of Object.keys(labels)) {
+      if (!(key in updates)) continue;
+      const oldS = toS((existing as any)[key]);
+      const newS = toS((updates as any)[key]);
+      if (oldS !== newS) changes.push({ field: labels[key], oldVal: oldS, newVal: newS });
+    }
+
+    // Fusion complète : une clé vide (undefined) est retirée du document, y compris côté serveur
+    const merged: ChangementSME = { ...existing, ...updates, synced: false } as ChangementSME;
+    this.save('changements_sme', current.map(d => d.id === id ? merged : d));
+    await this.pushChangementLatest(id);
+    if (changes.length > 0) {
+      const u = this.getCurrentUser();
+      await this.addChangementEditLog({
+        changementId: id, site: merged.site, libelle: merged.intitule,
+        modifiedAt: new Date().toISOString(), modifiedBy: u?.name || '', changes,
+      });
     }
   }
 
@@ -8566,9 +8339,18 @@ class DB {
       return false;
     }
     try {
+      const existing = (this.get<ChangementSME>('changements_sme') || []).find(d => d.id === id);
       await deleteDoc(doc(firestore, 'changements_sme', id));
       const current = this.get<ChangementSME>('changements_sme') || [];
       this.save('changements_sme', current.filter(d => d.id !== id));
+      if (existing) {
+        const u = this.getCurrentUser();
+        await this.addChangementEditLog({
+          changementId: id, site: existing.site, libelle: existing.intitule,
+          modifiedAt: new Date().toISOString(), modifiedBy: u?.name || '',
+          changes: [{ field: 'Suppression', oldVal: existing.intitule, newVal: '' }],
+        });
+      }
       return true;
     } catch (e) {
       console.warn(`Échec de suppression Firestore pour changements_sme/${id}:`, e);
@@ -8588,9 +8370,45 @@ class DB {
     return Math.round((sum / 20) * 100);
   }
 
+  getFournisseurEditLogs(fournisseurId?: string): FournisseurEditLog[] {
+    const all = this.get<FournisseurEditLog>('fournisseur_edit_logs');
+    const list = fournisseurId ? all.filter(l => l.fournisseurId === fournisseurId) : all;
+    return [...list].sort((a, b) => (b.modifiedAt || '').localeCompare(a.modifiedAt || ''));
+  }
+
+  /** Journal en ajout seul : local immédiat, serveur en arrière-plan. */
+  async addFournisseurEditLog(log: Omit<FournisseurEditLog, 'id' | 'synced'>) {
+    const entry: FournisseurEditLog = { ...log, id: crypto.randomUUID(), synced: false };
+    this.save('fournisseur_edit_logs', [entry, ...this.get<FournisseurEditLog>('fournisseur_edit_logs')]);
+    const ok = await this.pushToFirebase('fournisseur_edit_logs', entry);
+    if (ok) {
+      this.save('fournisseur_edit_logs', this.get<FournisseurEditLog>('fournisseur_edit_logs').map(l => l.id === entry.id ? { ...l, synced: true } : l));
+    }
+  }
+
+  private async pushFournisseurLatest(id: string) {
+    const latest = (this.get<Fournisseur>('fournisseurs') || []).find(d => d.id === id);
+    if (!latest) return;
+    try {
+      const ok = await this.pushToFirebase('fournisseurs', latest);
+      if (ok) {
+        this.save('fournisseurs', (this.get<Fournisseur>('fournisseurs') || []).map(d => d.id === id ? { ...d, synced: true } : d));
+      }
+    } catch (e) {
+      console.warn(`Échec de synchronisation fournisseurs/${id}, conservé localement`, e);
+    }
+  }
+
+  /** Plans d'action (CAPA) réellement liés à ce fournisseur : par origine ou par planActionId existant. */
+  getFournisseurCapas(id: string): PlanAction[] {
+    const f = (this.get<Fournisseur>('fournisseurs') || []).find(d => d.id === id);
+    const plans = this.getPlanActions() as PlanAction[];
+    return plans.filter(p => (p.originType === 'FOURNISSEUR' && p.originId === id) || (!!f?.planActionId && p.id === f.planActionId));
+  }
+
   async createFournisseur(data: Omit<Fournisseur, 'id' | 'createdAt' | 'scoreGlobal' | 'synced'> & { id?: string; scoreGlobal?: number }) {
     const current = this.get<Fournisseur>('fournisseurs') || [];
-    const id = data.id || Date.now().toString();
+    const id = data.id || crypto.randomUUID();
     const scoreGlobal = this.computeFournisseurScore(data.criteresEvaluation);
     const newDoc: Fournisseur = {
       ...data,
@@ -8600,11 +8418,13 @@ class DB {
       synced: false
     };
     this.save('fournisseurs', [newDoc, ...current]);
-    const success = await this.pushToFirebase('fournisseurs', newDoc);
-    if (success) {
-      const updated = this.get<Fournisseur>('fournisseurs').map(d => d.id === newDoc.id ? { ...d, synced: true } : d);
-      this.save('fournisseurs', updated);
-    }
+    await this.pushFournisseurLatest(id);
+    const u = this.getCurrentUser();
+    await this.addFournisseurEditLog({
+      fournisseurId: id, site: newDoc.site, libelle: newDoc.raisonSociale,
+      modifiedAt: new Date().toISOString(), modifiedBy: u?.name || '',
+      changes: [{ field: 'Création', oldVal: '', newVal: newDoc.raisonSociale }],
+    });
     return newDoc;
   }
 
@@ -8615,32 +8435,38 @@ class DB {
 
     const criteres = updates.criteresEvaluation || existing.criteresEvaluation;
     const scoreGlobal = this.computeFournisseurScore(criteres);
-    const fullUpdates = { ...updates, scoreGlobal };
 
-    const updated = current.map(d => {
-      if (d.id === id) {
-        const res = { ...d, ...fullUpdates };
-        if ('planActionId' in updates && updates.planActionId === undefined) {
-          delete res.planActionId;
-        }
-        return res;
+    const labels = (this.constructor as any).FOURNISSEUR_FIELD_LABELS as Record<string, string>;
+    const toS = (v: any) => v === undefined || v === null ? '' : typeof v === 'boolean' ? (v ? 'Oui' : 'Non') : String(v);
+    const changes: FournisseurEditLog['changes'] = [];
+    for (const key of Object.keys(labels)) {
+      if (!(key in updates)) continue;
+      const oldS = toS((existing as any)[key]);
+      const newS = toS((updates as any)[key]);
+      if (oldS !== newS) changes.push({ field: labels[key], oldVal: oldS, newVal: newS });
+    }
+    if (updates.criteresEvaluation) {
+      const critLabels: Record<string, string> = {
+        delaiLivraison: 'Critère : délais', qualitePrestation: 'Critère : qualité',
+        conformiteSecurite: 'Critère : sécurité / HSE', prixCompetitivite: 'Critère : prix',
+      };
+      for (const k of Object.keys(critLabels)) {
+        const oldS = toS((existing.criteresEvaluation as any)?.[k]);
+        const newS = toS((updates.criteresEvaluation as any)[k]);
+        if (oldS !== newS) changes.push({ field: critLabels[k], oldVal: oldS, newVal: newS });
       }
-      return d;
-    });
-    this.save('fournisseurs', updated);
+    }
 
-    if (typeof navigator !== 'undefined' && navigator.onLine) {
-      try {
-        const cleanUpdates = this.clean(fullUpdates);
-        if ('planActionId' in updates && updates.planActionId === undefined) {
-          cleanUpdates.planActionId = deleteField();
-        }
-        await updateDoc(doc(firestore, 'fournisseurs', id), cleanUpdates);
-        const syncedUpdated = this.get<Fournisseur>('fournisseurs').map(d => d.id === id ? { ...d, synced: true } : d);
-        this.save('fournisseurs', syncedUpdated);
-      } catch (e) {
-        console.warn(`=== DIAGNOSTIC === Échec de updateFournisseur pour ${id}, fallback local`, e);
-      }
+    // Fusion complète : une clé vide (undefined) est retirée du document, y compris côté serveur
+    const merged: Fournisseur = { ...existing, ...updates, scoreGlobal, synced: false } as Fournisseur;
+    this.save('fournisseurs', current.map(d => d.id === id ? merged : d));
+    await this.pushFournisseurLatest(id);
+    if (changes.length > 0) {
+      const u = this.getCurrentUser();
+      await this.addFournisseurEditLog({
+        fournisseurId: id, site: merged.site, libelle: merged.raisonSociale,
+        modifiedAt: new Date().toISOString(), modifiedBy: u?.name || '', changes,
+      });
     }
   }
 
@@ -8649,10 +8475,24 @@ class DB {
       console.warn(`[db] Appareil hors ligne : impossible de supprimer fournisseurs/${id}`);
       return false;
     }
+    // Un fournisseur lié à un plan d'action (CAPA) n'est jamais supprimé : on garde la traçabilité
+    if (this.getFournisseurCapas(id).length > 0) {
+      console.warn(`[db] fournisseurs/${id} lié à un CAPA : suppression refusée`);
+      return false;
+    }
     try {
+      const existing = (this.get<Fournisseur>('fournisseurs') || []).find(d => d.id === id);
       await deleteDoc(doc(firestore, 'fournisseurs', id));
       const current = this.get<Fournisseur>('fournisseurs') || [];
       this.save('fournisseurs', current.filter(d => d.id !== id));
+      if (existing) {
+        const u = this.getCurrentUser();
+        await this.addFournisseurEditLog({
+          fournisseurId: id, site: existing.site, libelle: existing.raisonSociale,
+          modifiedAt: new Date().toISOString(), modifiedBy: u?.name || '',
+          changes: [{ field: 'Suppression', oldVal: existing.raisonSociale, newVal: '' }],
+        });
+      }
       return true;
     } catch (e) {
       console.warn(`Échec de suppression Firestore pour fournisseurs/${id}:`, e);
@@ -8667,42 +8507,108 @@ class DB {
     return all.filter(p => p.site === site);
   }
 
+  static readonly PERMIS_FIELD_LABELS: Record<string, string> = {
+    site: 'Site', typePermis: 'Type de permis', chantier: 'Chantier', descriptionTravaux: 'Description des travaux',
+    demandeur: 'Demandeur', autorisePar: 'Autorisé par', dateEmission: "Date d'émission", dateExpiration: "Date d'expiration",
+    planSauvetageLie: 'Plan de sauvetage', statut: 'Statut', responsable: 'Responsable des travaux',
+    motifAnnulation: "Motif d'annulation", cloturePar: 'Clôturé par', clotureLe: 'Date de clôture',
+  };
+  static readonly PERMIS_CONDITION_LABELS: Record<string, string> = {
+    atmosphereTestee: 'Condition : test atmosphère', isolationEnergieVerifiee: 'Condition : consignation (LOTO)',
+    surveillanceIncendie: 'Condition : surveillance incendie', protectionChute: 'Condition : protection antichute',
+    perimetreBalise: 'Condition : périmètre balisé',
+  };
+
+  getPermisEditLogs(permisId?: string): PermisEditLog[] {
+    const all = this.get<PermisEditLog>('permis_edit_logs');
+    const list = permisId ? all.filter(l => l.permisId === permisId) : all;
+    return [...list].sort((a, b) => (b.modifiedAt || '').localeCompare(a.modifiedAt || ''));
+  }
+
+  /** Journal en ajout seul : local immédiat, serveur en arrière-plan. */
+  async addPermisEditLog(log: Omit<PermisEditLog, 'id' | 'synced'>) {
+    const entry: PermisEditLog = { ...log, id: crypto.randomUUID(), synced: false };
+    this.save('permis_edit_logs', [entry, ...this.get<PermisEditLog>('permis_edit_logs')]);
+    const ok = await this.pushToFirebase('permis_edit_logs', entry);
+    if (ok) {
+      this.save('permis_edit_logs', this.get<PermisEditLog>('permis_edit_logs').map(l => l.id === entry.id ? { ...l, synced: true } : l));
+    }
+  }
+
+  private async pushPermisLatest(id: string) {
+    const latest = (this.get<PermisTravail>('permis_travail') || []).find(d => d.id === id);
+    if (!latest) return;
+    try {
+      const ok = await this.pushToFirebase('permis_travail', latest);
+      if (ok) {
+        this.save('permis_travail', (this.get<PermisTravail>('permis_travail') || []).map(d => d.id === id ? { ...d, synced: true } : d));
+      }
+    } catch (e) {
+      console.warn(`Échec de synchronisation permis_travail/${id}, conservé localement`, e);
+    }
+  }
+
   async createPermisTravail(data: Omit<PermisTravail, 'id' | 'createdAt' | 'synced'> & { id?: string }) {
     const current = this.get<PermisTravail>('permis_travail') || [];
-    const id = data.id || Date.now().toString();
+    const id = data.id || crypto.randomUUID();
     const newDoc: PermisTravail = {
       ...data,
       id,
       createdAt: new Date().toISOString(),
       synced: false
     };
+    (Object.keys(newDoc) as (keyof PermisTravail)[]).forEach(k => { if (newDoc[k] === undefined) delete newDoc[k]; });
     this.save('permis_travail', [newDoc, ...current]);
-    const success = await this.pushToFirebase('permis_travail', newDoc);
-    if (success) {
-      const updated = this.get<PermisTravail>('permis_travail').map(d => d.id === newDoc.id ? { ...d, synced: true } : d);
-      this.save('permis_travail', updated);
-    }
+    // Journal d'abord (local immédiat), envoi serveur ensuite : l'interface n'attend jamais le réseau
+    const u = this.getCurrentUser();
+    const logP = this.addPermisEditLog({
+      permisId: id, site: newDoc.site, libelle: newDoc.chantier,
+      modifiedAt: new Date().toISOString(), modifiedBy: u?.name || '',
+      changes: [{ field: 'Création', oldVal: '', newVal: newDoc.chantier }],
+    });
+    await Promise.all([this.pushPermisLatest(id), logP]);
     return newDoc;
   }
 
-  async updatePermisTravail(id: string, updates: Partial<PermisTravail>) {
+  /** Modifie un permis. Un permis clôturé ou annulé est en lecture seule : retourne false. */
+  async updatePermisTravail(id: string, updates: Partial<PermisTravail>): Promise<boolean> {
     const current = this.get<PermisTravail>('permis_travail') || [];
     const existing = current.find(d => d.id === id);
-    if (!existing) return;
+    if (!existing) return false;
+    if (existing.statut === 'CLOTURE' || existing.statut === 'ANNULE') return false;
 
-    const fullUpdates = { ...updates };
-    const updated = current.map(d => d.id === id ? { ...d, ...fullUpdates } : d);
-    this.save('permis_travail', updated);
-    if (typeof navigator !== 'undefined' && navigator.onLine) {
-      try {
-        const cleanUpdates = this.clean(fullUpdates);
-        await updateDoc(doc(firestore, 'permis_travail', id), cleanUpdates as any);
-        const syncedUpdated = this.get<PermisTravail>('permis_travail').map(d => d.id === id ? { ...d, synced: true } : d);
-        this.save('permis_travail', syncedUpdated);
-      } catch (e) {
-        console.warn(`=== DIAGNOSTIC === Échec de updatePermisTravail pour ${id}, fallback local`, e);
+    const toS = (v: any) => v === undefined || v === null ? '' : v === true ? 'Oui' : v === false ? 'Non'
+      : v === 'OUI' ? 'Oui' : v === 'NON' ? 'Non' : v === 'SANS_OBJET' ? 'Sans objet' : String(v);
+    const changes: PermisEditLog['changes'] = [];
+    const labels = DB.PERMIS_FIELD_LABELS;
+    for (const key of Object.keys(labels)) {
+      if (!(key in updates)) continue;
+      const oldS = toS((existing as any)[key]);
+      const newS = toS((updates as any)[key]);
+      if (oldS !== newS) changes.push({ field: labels[key], oldVal: oldS, newVal: newS });
+    }
+    if (updates.conditionsVerifiees) {
+      for (const k of Object.keys(DB.PERMIS_CONDITION_LABELS)) {
+        const oldS = toS((existing.conditionsVerifiees as any)?.[k]);
+        const newS = toS((updates.conditionsVerifiees as any)[k]);
+        if (oldS !== newS) changes.push({ field: DB.PERMIS_CONDITION_LABELS[k], oldVal: oldS, newVal: newS });
       }
     }
+
+    // Fusion complète : une clé vide (undefined) est retirée du document, y compris côté serveur
+    const merged = { ...existing, ...updates, synced: false } as PermisTravail;
+    (Object.keys(merged) as (keyof PermisTravail)[]).forEach(k => { if (merged[k] === undefined) delete merged[k]; });
+    this.save('permis_travail', current.map(d => d.id === id ? merged : d));
+    let logP: Promise<void> = Promise.resolve();
+    if (changes.length > 0) {
+      const u = this.getCurrentUser();
+      logP = this.addPermisEditLog({
+        permisId: id, site: merged.site, libelle: merged.chantier,
+        modifiedAt: new Date().toISOString(), modifiedBy: u?.name || '', changes,
+      });
+    }
+    await Promise.all([this.pushPermisLatest(id), logP]);
+    return true;
   }
 
   async deletePermisTravail(id: string): Promise<boolean> {
@@ -8711,9 +8617,18 @@ class DB {
       return false;
     }
     try {
+      const existing = (this.get<PermisTravail>('permis_travail') || []).find(d => d.id === id);
       await deleteDoc(doc(firestore, 'permis_travail', id));
       const current = this.get<PermisTravail>('permis_travail') || [];
       this.save('permis_travail', current.filter(d => d.id !== id));
+      if (existing) {
+        const u = this.getCurrentUser();
+        await this.addPermisEditLog({
+          permisId: id, site: existing.site, libelle: existing.chantier,
+          modifiedAt: new Date().toISOString(), modifiedBy: u?.name || '',
+          changes: [{ field: 'Suppression', oldVal: existing.chantier, newVal: '' }],
+        });
+      }
       return true;
     } catch (e) {
       console.warn(`Échec de suppression Firestore pour permis_travail/${id}:`, e);
@@ -8728,35 +8643,111 @@ class DB {
     return all.filter(e => e.site === site);
   }
 
-  async saveLoiEvaluation(data: Omit<LoiEvaluation, 'id' | 'synced'> & { id?: string }): Promise<LoiEvaluation> {
-    const current = this.get<LoiEvaluation>('lois_evaluations') || [];
-    const id = data.id || `eval-${data.site}-${data.lawId}`;
-    const existingIndex = current.findIndex(e => e.id === id || (e.site === data.site && e.lawId === data.lawId));
+  private static readonly LOI_FIELD_LABELS: Record<string, string> = {
+    applicable: 'Applicabilité', dateDetermination: 'Date de détermination', statutConformite: 'Statut de conformité',
+    dateEvaluation: 'Date d\'évaluation', preuve: 'Preuve / justification', planActionId: 'Plan d\'action (CAPA)',
+    evaluePar: 'Évalué par', intitule: 'Intitulé', description: 'Description', source: 'Source',
+    documentSource: 'Document d\'origine', theme: 'Thème', responsable: 'Responsable', seuilEnvId: 'Seuil environnemental lié',
+    justification: 'Justification', dateDeclaration: 'Date de déclaration', declarePar: 'Déclarée par', site: 'Périmètre',
+  };
 
-    const evaluation: LoiEvaluation = {
-      ...data,
-      id,
-      synced: false
-    };
+  getLoiEditLogs(refId?: string): LoiEditLog[] {
+    const all = this.get<LoiEditLog>('loi_edit_logs') || [];
+    const list = refId ? all.filter(l => l.refId === refId) : all;
+    return [...list].sort((a, b) => (b.modifiedAt || '').localeCompare(a.modifiedAt || ''));
+  }
 
-    let updated: LoiEvaluation[];
-    if (existingIndex >= 0) {
-      updated = [...current];
-      updated[existingIndex] = { ...current[existingIndex], ...evaluation };
-    } else {
-      updated = [evaluation, ...current];
-    }
-
-    this.save('lois_evaluations', updated);
-
-    if (typeof navigator !== 'undefined' && navigator.onLine) {
-      try {
-        await setDoc(doc(firestore, 'lois_evaluations', id), this.clean(evaluation));
-        const syncedUpdated = this.get<LoiEvaluation>('lois_evaluations').map(e => e.id === id ? { ...e, synced: true } : e);
-        this.save('lois_evaluations', syncedUpdated);
-      } catch (err) {
-        console.error("Erreur sync loi evaluation:", err);
+  /** Journal en ajout seul : local immédiat, serveur en arrière-plan. */
+  async addLoiEditLog(log: Omit<LoiEditLog, 'id' | 'synced'>) {
+    const entry: LoiEditLog = { ...log, id: crypto.randomUUID(), synced: false };
+    this.save('loi_edit_logs', [entry, ...(this.get<LoiEditLog>('loi_edit_logs') || [])]);
+    try {
+      const ok = await this.pushToFirebase('loi_edit_logs', entry);
+      if (ok) {
+        this.save('loi_edit_logs', (this.get<LoiEditLog>('loi_edit_logs') || []).map(l => l.id === entry.id ? { ...l, synced: true } : l));
       }
+    } catch (e) {
+      console.warn('Échec de synchronisation du journal légal, conservé localement', e);
+    }
+  }
+
+  private diffLoi(oldObj: any, newObj: any): { field: string; oldVal: string | number; newVal: string | number }[] {
+    const out: { field: string; oldVal: string | number; newVal: string | number }[] = [];
+    for (const k of Object.keys(DB.LOI_FIELD_LABELS)) {
+      const o = oldObj?.[k] ?? '';
+      const n = newObj?.[k] ?? '';
+      if (String(o) !== String(n)) out.push({ field: DB.LOI_FIELD_LABELS[k], oldVal: o, newVal: n });
+    }
+    return out;
+  }
+
+  getParametreEditLogs(refTypes?: string[]): ParametreEditLog[] {
+    const all = this.get<ParametreEditLog>('parametres_edit_logs') || [];
+    const list = refTypes ? all.filter(l => refTypes.includes(l.refType)) : all;
+    return [...list].sort((a, b) => (b.modifiedAt || '').localeCompare(a.modifiedAt || ''));
+  }
+
+  /** Journal des paramètres en ajout seul : local immédiat, serveur en arrière-plan. */
+  async addParametreEditLog(log: Omit<ParametreEditLog, 'id' | 'synced' | 'modifiedAt' | 'modifiedBy'>) {
+    const u = this.getCurrentUser();
+    const entry: ParametreEditLog = { ...log, id: crypto.randomUUID(), modifiedAt: new Date().toISOString(), modifiedBy: u?.name || '', synced: false };
+    this.save('parametres_edit_logs', [entry, ...(this.get<ParametreEditLog>('parametres_edit_logs') || [])]);
+    try {
+      const ok = await this.pushToFirebase('parametres_edit_logs', entry);
+      if (ok) {
+        this.save('parametres_edit_logs', (this.get<ParametreEditLog>('parametres_edit_logs') || []).map(l => l.id === entry.id ? { ...l, synced: true } : l));
+      }
+    } catch (e) {
+      console.warn('Échec de synchronisation du journal des paramètres, conservé localement', e);
+    }
+  }
+
+  private async pushLoiEvaluationLatest(id: string) {
+    const latest = (this.get<LoiEvaluation>('lois_evaluations') || []).find(d => d.id === id);
+    if (!latest) return;
+    try {
+      const ok = await this.pushToFirebase('lois_evaluations', latest);
+      if (ok) this.save('lois_evaluations', (this.get<LoiEvaluation>('lois_evaluations') || []).map(d => d.id === id ? { ...d, synced: true } : d));
+    } catch (e) {
+      console.warn(`Échec de synchronisation lois_evaluations/${id}, conservé localement`, e);
+    }
+  }
+
+  private async pushExigenceLatest(id: string) {
+    const latest = (this.get<ExigenceConformite>('exigences_conformite') || []).find(d => d.id === id);
+    if (!latest) return;
+    try {
+      const ok = await this.pushToFirebase('exigences_conformite', latest);
+      if (ok) this.save('exigences_conformite', (this.get<ExigenceConformite>('exigences_conformite') || []).map(d => d.id === id ? { ...d, synced: true } : d));
+    } catch (e) {
+      console.warn(`Échec de synchronisation exigences_conformite/${id}, conservé localement`, e);
+    }
+  }
+
+  async saveLoiEvaluation(data: Omit<LoiEvaluation, 'id' | 'synced'> & { id?: string }, libelle?: string): Promise<LoiEvaluation> {
+    const current = this.get<LoiEvaluation>('lois_evaluations') || [];
+    const existingIndex = current.findIndex(e => (data.id && e.id === data.id) || (e.site === data.site && e.lawId === data.lawId));
+    const previous = existingIndex >= 0 ? current[existingIndex] : undefined;
+    const id = previous?.id || data.id || `eval-${data.site}-${data.lawId}`;
+
+    // Document complet fusionné ; les champs optionnels vidés disparaissent réellement (setDoc remplace le document)
+    const merged: any = { ...(previous || {}), ...data, id, synced: false };
+    Object.keys(merged).forEach(k => { if (merged[k] === undefined) delete merged[k]; });
+    const evaluation = merged as LoiEvaluation;
+
+    const updated = [...current];
+    if (existingIndex >= 0) updated[existingIndex] = evaluation; else updated.unshift(evaluation);
+    this.save('lois_evaluations', updated);
+    await this.pushLoiEvaluationLatest(id);
+
+    const changes = this.diffLoi(previous, evaluation);
+    if (changes.length > 0) {
+      const u = this.getCurrentUser();
+      await this.addLoiEditLog({
+        refType: 'LOI', refId: id, site: evaluation.site, libelle: libelle || evaluation.lawId,
+        modifiedAt: new Date().toISOString(), modifiedBy: u?.name || '',
+        changes: previous ? changes : [{ field: 'Première évaluation', oldVal: '', newVal: libelle || evaluation.lawId }, ...changes],
+      });
     }
     return evaluation;
   }
@@ -8843,26 +8834,6 @@ class DB {
         this.save('coordinations_site', syncedUpdated);
       } catch (err) {
         console.warn("Erreur sync coordination site:", err);
-      }
-    }
-  }
-
-  async updateCoordinationSite(id: string, updates: Partial<CoordinationSite>): Promise<void> {
-    const current = this.get<CoordinationSite>('coordinations_site') || [];
-    const updated = current.map(c => c.id === id ? { ...c, ...updates, synced: false } : c);
-    this.save('coordinations_site', updated);
-
-    if (typeof navigator !== 'undefined' && navigator.onLine) {
-      try {
-        const item = updated.find(c => c.id === id);
-        if (item) {
-          const cleanItem = this.clean(item);
-          await setDoc(doc(firestore, 'coordinations_site', id), cleanItem);
-          const syncedUpdated = this.get<CoordinationSite>('coordinations_site').map(c => c.id === id ? { ...c, synced: true } : c);
-          this.save('coordinations_site', syncedUpdated);
-        }
-      } catch (err) {
-        console.warn("Erreur update sync coordination site:", err);
       }
     }
   }
@@ -9087,51 +9058,45 @@ class DB {
 
   async saveExigenceConformite(data: Omit<ExigenceConformite, 'id' | 'synced'> & { id?: string }): Promise<ExigenceConformite> {
     const current = this.get<ExigenceConformite>('exigences_conformite') || [];
-    const id = data.id || (data.kind === 'DECLARATION_AUCUNE' ? `decl-${data.site}` : `exig-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`);
+    const id = data.id || (data.kind === 'DECLARATION_AUCUNE' ? `decl-${data.site}` : crypto.randomUUID());
+    const previous = current.find(e => e.id === id);
 
     let updated = [...current];
+    const deactivatedIds: string[] = [];
 
-    // Si kind === 'EXIGENCE' et actif !== false, toute DECLARATION_AUCUNE active pour ce même site (ou 'TOUS') passe automatiquement à actif: false
+    // Une nouvelle EXIGENCE active remplace toute DECLARATION_AUCUNE active du même périmètre
     if (data.kind === 'EXIGENCE' && data.actif !== false) {
       updated = updated.map(e => {
-        if (e.kind === 'DECLARATION_AUCUNE' && e.actif !== false) {
-          if (data.site === 'TOUS' || e.site === 'TOUS' || e.site === data.site) {
-            const deactivated: ExigenceConformite = { ...e, actif: false, synced: false };
-            if (typeof navigator !== 'undefined' && navigator.onLine) {
-              setDoc(doc(firestore, 'exigences_conformite', e.id), this.clean(deactivated)).catch(err => {
-                console.warn(`[db] Échec désactivation DECLARATION_AUCUNE ${e.id}:`, err);
-              });
-            }
-            return deactivated;
-          }
+        if (e.kind === 'DECLARATION_AUCUNE' && e.actif !== false && (data.site === 'TOUS' || e.site === 'TOUS' || e.site === data.site)) {
+          deactivatedIds.push(e.id);
+          return { ...e, actif: false, synced: false };
         }
         return e;
       });
     }
 
-    const item: ExigenceConformite = {
-      ...data,
-      id,
-      synced: false
-    };
+    const merged: any = { ...(previous || {}), ...data, id, synced: false };
+    Object.keys(merged).forEach(k => { if (merged[k] === undefined) delete merged[k]; });
+    if (!merged.createdAt && !previous) merged.createdAt = new Date().toISOString();
+    const item = merged as ExigenceConformite;
 
     const targetIdx = updated.findIndex(e => e.id === id);
-    if (targetIdx >= 0) {
-      updated[targetIdx] = { ...updated[targetIdx], ...item };
-    } else {
-      updated = [item, ...updated];
-    }
-
+    if (targetIdx >= 0) updated[targetIdx] = item; else updated = [item, ...updated];
     this.save('exigences_conformite', updated);
 
-    if (typeof navigator !== 'undefined' && navigator.onLine) {
-      try {
-        await setDoc(doc(firestore, 'exigences_conformite', id), this.clean(item));
-        const syncedUpdated = (this.get<ExigenceConformite>('exigences_conformite') || []).map(e => e.id === id ? { ...e, synced: true } : e);
-        this.save('exigences_conformite', syncedUpdated);
-      } catch (err) {
-        console.error("Erreur sync exigence conformite:", err);
-      }
+    await this.pushExigenceLatest(id);
+    for (const did of deactivatedIds) await this.pushExigenceLatest(did);
+
+    const changes = this.diffLoi(previous, item);
+    if (changes.length > 0) {
+      const u = this.getCurrentUser();
+      const isDecl = item.kind === 'DECLARATION_AUCUNE';
+      await this.addLoiEditLog({
+        refType: isDecl ? 'DECLARATION' : 'EXIGENCE', refId: id, site: item.site,
+        libelle: isDecl ? 'Déclaration « aucune exigence »' : (item.intitule || ''),
+        modifiedAt: new Date().toISOString(), modifiedBy: u?.name || '',
+        changes: previous ? changes : [{ field: 'Création', oldVal: '', newVal: isDecl ? 'Déclaration « aucune exigence »' : (item.intitule || '') }],
+      });
     }
     return item;
   }
@@ -9141,24 +9106,16 @@ class DB {
     const item = current.find(e => e.id === id);
     if (!item) return false;
 
-    const updatedItem: ExigenceConformite = {
-      ...item,
-      actif: false,
-      synced: false
-    };
+    this.save('exigences_conformite', current.map(e => e.id === id ? { ...e, actif: false, synced: false } : e));
+    await this.pushExigenceLatest(id);
 
-    const updated = current.map(e => e.id === id ? updatedItem : e);
-    this.save('exigences_conformite', updated);
-
-    if (typeof navigator !== 'undefined' && navigator.onLine) {
-      try {
-        await setDoc(doc(firestore, 'exigences_conformite', id), this.clean(updatedItem));
-        const syncedUpdated = (this.get<ExigenceConformite>('exigences_conformite') || []).map(e => e.id === id ? { ...e, synced: true } : e);
-        this.save('exigences_conformite', syncedUpdated);
-      } catch (err) {
-        console.warn(`Échec archivage exigence Firestore ${id}:`, err);
-      }
-    }
+    const u = this.getCurrentUser();
+    await this.addLoiEditLog({
+      refType: item.kind === 'DECLARATION_AUCUNE' ? 'DECLARATION' : 'EXIGENCE', refId: id, site: item.site,
+      libelle: item.kind === 'DECLARATION_AUCUNE' ? 'Déclaration « aucune exigence »' : (item.intitule || ''),
+      modifiedAt: new Date().toISOString(), modifiedBy: u?.name || '',
+      changes: [{ field: 'Retrait (archivage)', oldVal: 'Active', newVal: 'Retirée' }],
+    });
     return true;
   }
 

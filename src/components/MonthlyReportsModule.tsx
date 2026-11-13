@@ -1,55 +1,30 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { 
-  FileText, 
-  Presentation, 
-  Download, 
-  ChevronLeft, 
-  ChevronRight, 
-  Play, 
-  Pause, 
-  RotateCcw, 
-  Maximize2, 
-  Calendar, 
-  MapPin, 
-  ShieldCheck, 
-  Shield, 
-  TrendingUp, 
-  AlertTriangle, 
-  Users, 
-  CheckCircle, 
-  Clock, 
-  Activity, 
-  BookOpen, 
-  Sliders, 
-  Mic, 
-  Building,
-  Check,
-  Award,
-  ArrowRight,
-  Info,
-  Maximize,
-  Sparkles,
-  AlertOctagon,
-  FileSpreadsheet,
-  Camera
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import {
+  FileText, Presentation, Download, ChevronLeft, ChevronRight, Play, Pause, Maximize2,
+  Calendar, MapPin, ShieldCheck, Shield, AlertTriangle, Users, Activity,
+  Sliders, Mic, Check, Award, ArrowRight, Info, Sparkles, FileSpreadsheet
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { db } from '../lib/db';
-import { Evenement, Anomaly, Audit, Sensibilisation, Site, PlanAction } from '../types';
+import { Evenement, Anomaly, Audit, Sensibilisation, Site } from '../types';
 import { generateMonthlyHSEReport } from '../lib/pdf';
 import { generateMonthlyHSEPTTX } from '../lib/pptx';
 import bannerExcellence from '../assets/images/Banner excellence.jpg';
 import excellenceLogo from '../assets/images/excellence_logo.webp';
 
-// Available safety months for selector
-const SAFETY_MONTHS = [
-  { value: '2026-06', label: 'Juin 2026' },
-  { value: '2026-05', label: 'Mai 2026' },
-  { value: '2026-04', label: 'Avril 2026' },
-  { value: '2026-03', label: 'Mars 2026' },
-  { value: '2026-02', label: 'Février 2026' },
-  { value: '2026-01', label: 'Janvier 2026' },
-];
+// Mois disponibles : du mois courant (date locale) jusqu'à 24 mois en arrière
+const MONTH_NAMES_FR = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+const buildSafetyMonths = () => {
+  const now = new Date();
+  return Array.from({ length: 24 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    return {
+      value: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+      label: `${MONTH_NAMES_FR[d.getMonth()]} ${d.getFullYear()}`,
+    };
+  });
+};
+const SAFETY_MONTHS = buildSafetyMonths();
 
 const renderTextWithExcellence = (text: string) => {
   if (!text || typeof text !== 'string') return text || "";
@@ -136,7 +111,7 @@ export function AnimatedCounter({ value, duration = 1200, isActive, decimals = 0
 }
 
 export function MonthlyReportsModule() {
-  const [selectedMonth, setSelectedMonth] = useState('2026-06');
+  const [selectedMonth, setSelectedMonth] = useState(SAFETY_MONTHS[0].value);
   const [selectedSite, setSelectedSite] = useState<Site | 'TOUS'>('TOUS');
   const [activeSlide, setActiveSlide] = useState(0);
   const [themeMode, setThemeMode] = useState<'dark' | 'light'>('light');
@@ -146,19 +121,7 @@ export function MonthlyReportsModule() {
   const [presenterName, setPresenterName] = useState('YAHYA OUZRIROU');
   const [sensibMode, setSensibMode] = useState<'standard' | 'terrain'>('standard');
 
-  // States for Editing Dialogues/Causeries de sécurité
-  const [editingSession, setEditingSession] = useState<any>(null);
-  const [showJournal, setShowJournal] = useState(false);
-  const [causerieEditLogs, setCauserieEditLogs] = useState<any[]>(() => {
-    try {
-      const saved = localStorage.getItem('causerie_edit_logs');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [standardSessions, setStandardSessions] = useState<any>(() => {
+  const [standardSessions] = useState<any>(() => {
     try {
       const saved = localStorage.getItem('custom_standard_sessions');
       return saved ? JSON.parse(saved) : {
@@ -204,42 +167,11 @@ export function MonthlyReportsModule() {
     }
   });
 
-  const [editTheme, setEditTheme] = useState('');
-  const [editDate, setEditDate] = useState('');
-  const [editPresents, setEditPresents] = useState(15);
-  const [editDuree, setEditDuree] = useState(15);
-  const [editPhoto, setEditPhoto] = useState('');
-  const [editDefinition, setEditDefinition] = useState('');
-  const [editDanger, setEditDanger] = useState('');
-  const [editCauses, setEditCauses] = useState('');
-  const [editPrevention, setEditPrevention] = useState('');
-  const [editUrgence, setEditUrgence] = useState('');
-  const [editEsprit, setEditEsprit] = useState('');
-  const [editRisques, setEditRisques] = useState('');
-  const [editProtocolPrevention, setEditProtocolPrevention] = useState('');
-  const [editProtocolUrgence, setEditProtocolUrgence] = useState('');
-  const [validationError, setValidationError] = useState('');
-
-  const addJournalEntry = (itemId: string, theme: string, site: Site | 'TOUS', changes: string, presents: number) => {
-    const newEntry = {
-      id: `log-${Date.now()}`,
-      itemId,
-      date: new Date().toISOString(),
-      theme,
-      site,
-      changes,
-      presents
-    };
-    const updated = [newEntry, ...causerieEditLogs];
-    setCauserieEditLogs(updated);
-    localStorage.setItem('causerie_edit_logs', JSON.stringify(updated));
-  };
-  
   const monthObj = SAFETY_MONTHS.find(m => m.value === selectedMonth);
   const monthLabel = monthObj ? monthObj.label : selectedMonth;
 
   // Custom white-background vector replacement for missing photos
-  const renderGeneratedMissingPhotoComp = (site: string) => {
+  const renderGeneratedMissingPhotoComp = () => {
     return (
       <div className="w-full h-full min-h-[60px] bg-white border border-slate-200 rounded-xl p-2 flex flex-col items-center justify-center text-center relative overflow-hidden shrink-0 shadow-sm">
         {/* Tiny decorative grid lines */}
@@ -292,263 +224,29 @@ export function MonthlyReportsModule() {
     );
   };
 
-  const getCorrectedAnomaliesForSite = (siteName: string) => {
-    const validSite = siteName || "SMI";
-    // Find actual closed/resolved anomalies first from filtered list
-    const actuals = filteredAnomalies.filter(an => an && an.site === validSite && (an.statut === 'CLOTURE' || an.statut === 'RESOLU'));
-    
-    let fallbackPool = [
-      { typeRisque: "Soutènement des Toits", description: "Dalle de toit décollée repérée après tir de volée.", actionImm: "Purge active immédiate et pose de 3 boulons d'ancrage." },
-      { typeRisque: "Risque Gaz de Tir", description: "Taux de CO mesuré à 45 ppm après dynamitage.", actionImm: "Ventilation secondaire forcée pendant 20 minutes avant réentrée." },
-      { typeRisque: "Purge du Front", description: "Présence de blocs instables suspendus au front de taille.", actionImm: "Purge manuelle au moyen d'une canne de purge de sécurité." },
-      { typeRisque: "Éclairage de Galerie", description: "Projecteur basse tension hors service dans la descenderie.", actionImm: "Remplacement instantané de l'ampoule étanche par le chef de poste." },
-      { typeRisque: "Protection Électrique", description: "Coffret d'alimentation de pompe de fond présentant un jeu de câble.", actionImm: "Consignation électrique immédiate et réfection de la boîte à bornes." }
-    ];
+  // Uniquement des données réellement enregistrées (aucun complément fictif)
+  const getCorrectedAnomaliesForSite = (siteName: string) =>
+    filteredAnomalies
+      .filter(an => an && an.site === siteName && (an.statut === 'CLOTURE' || an.statut === 'RESOLU'))
+      .slice(0, 5);
 
-    if (validSite === "BOU-AZZER") {
-      fallbackPool = [
-        { typeRisque: "Exhaure & Pompage", description: "Pompe d'exhaure principale obstruée par présence de boues au niveau -250m.", actionImm: "Nettoyage de la crépine d'aspiration et relance de la pompe de secours." },
-        { typeRisque: "Sécurité Exhaure", description: "Infiltration d'eau excessive constatée au toit de la descenderie active.", actionImm: "Mise en place d'un réseau de drainage provisoire vers le puisard collecteur." },
-        { typeRisque: "Énergies & Soufflage", description: "Inondation partielle du puisard d'exhaure niveau -350m par baisse de pression d'air comprimé.", actionImm: "Raccordement d'un surpresseur d'appoint et sécurisation électrique immédiate." },
-        { typeRisque: "Tuyauterie Souterraine", description: "Fuite sur la conduite de refoulement d'eau d'exhaure principale (DN150).", actionImm: "Pose d'un collier de serrage rapide et renforcement de l'ancrage de la colonne de refoulement." },
-        { typeRisque: "Pompage de Fond", description: "Pompe de puisard secondaire désamorcée empêchant l'évacuation des eaux de forage.", actionImm: "Ré-amorçage manuel immédiat par l'équipe d'entretien de poste." }
-      ];
-    } else if (validSite === "KOUDIA") {
-      fallbackPool = [
-        { typeRisque: "Sécurité du Marinage", description: "Bloc de roche instable bloquant la galerie principale de marinage.", actionImm: "Soudage de blindage de protection et évacuation sécurisée du bloc." },
-        { typeRisque: "Treuil de Service", description: "Câble de treuil de service présentant des fils cassés.", actionImm: "Changement immédiat du câble et contrôle magnétoscopique réglementaire." },
-        { typeRisque: "Berlines de Marinage", description: "Dispositif d'accrochage de berline de déblais usé dans la descenderie.", actionImm: "Mise au rebut de la chaîne usée et pose d'un attelage homologué neuf." },
-        { typeRisque: "Front d'Avancement", description: "Présence de dalles fissurées au toit de la niche de chargement des déblais.", actionImm: "Soutènement d'urgence par boulonnage d'ancrage actif à la résine." },
-        { typeRisque: "Poussières de Marinage", description: "Envol excessif de poussières de silice au point de chargement des déblais.", actionImm: "Mise en service du système d'aspersion d'eau et brumisation permanente." }
-      ];
-    }
-    
-    const results = [...actuals];
-    while (results.length < 5) {
-      const fallbackItem = fallbackPool[results.length % fallbackPool.length];
-      results.push({
-        id: `f-${validSite}-${results.length}`,
-        site: validSite,
-        typeRisque: fallbackItem.typeRisque,
-        description: fallbackItem.description,
-        actionImm: fallbackItem.actionImm,
-        localisation: "Zone Fond",
-        statut: 'CLOTURE'
-      } as any);
-    }
-    return results.slice(0, 5);
-  };
+  const getAuditsForSite = (siteName: string) =>
+    filteredAudits.filter(au => au && au.site === siteName).slice(0, 5);
 
-  const getAuditsForSite = (siteName: string) => {
-    const validSite = siteName || "SMI";
-    const actuals = (db.getAudits() || []).filter(au => au && au.site === validSite);
-    
-    const fallbackPool = [
-      { score: 95, auditeur: "Directeur HSE", secteur: "Taille principal", objetVisite: "Contrôle réglementaire des outillages de purge manuelle." },
-      { score: 88, auditeur: "Chef d'exploitation", secteur: "Galerie avancement", objetVisite: "Contrôle de stabilité de la boulonnerie systématique." },
-      { score: 92, auditeur: "Expert HSE", secteur: "Exhaure -350m", objetVisite: "Vérification des lignes de vie et balisages de sécurité." },
-      { score: 85, auditeur: "Directeur de Mine", secteur: "Atelier mécanique", objetVisite: "Audit de consignation électrique des machines mobiles." },
-      { score: 90, auditeur: "Superviseur Sécurité", secteur: "Front de découpage", objetVisite: "Contrôle des masques auto-sauveteurs individuels." }
-    ];
-    
-    const results = [...actuals];
-    while (results.length < 5) {
-      const fallbackItem = fallbackPool[results.length % fallbackPool.length];
-      results.push({
-        id: `a-${validSite}-${results.length}`,
-        site: validSite as any,
-        score: fallbackItem.score,
-        auditeur: fallbackItem.auditeur,
-        secteur: fallbackItem.secteur,
-        objetVisite: fallbackItem.objetVisite,
-        date: selectedMonth
-      } as any);
-    }
-    return results.slice(0, 5);
-  };
-
-  // Dynamic analysis suggestion details for the page-by-page audit report
-  const getPageByPageConsolidatedAnalysis = (slideId: string) => {
-    switch (slideId) {
-      case 'cover':
-        return {
-          title: "Analyse d'Audit : Cohérence Stratégique Globale",
-          auditFrench: "La gouvernance HSE d'Excellence exige une standardisation stricte des protocoles de sécurité à travers l'ensemble des 5 mines. L'exercice de consolidation de ce mois montre qu'une culture 'Zéro Accident' partagée permet de réduire l'accidentologie globale. Une attention particulière doit être portée sur l'uniformisation des causeries de début de poste.",
-          auditDarijaArabic: "تحليل الحوكمة الشاملة يفرض توحيد بروتوكولات السلامة عبر المواقع الخمسة. الهدف هو صفر حادثة (EXCELLENCE).",
-          criticalPoints: [
-            "Harmonisation des registres de présence.",
-            "Standardisation des fiches de causeries.",
-            "Validation systématique par les Directeurs de Mine."
-          ],
-          actionRequired: "Mettre en place un audit biannuel de conformité documentaire croisé entre les chantiers."
-        };
-      case 'plan':
-        return {
-          title: "Analyse d'Audit : Ordre du Jour & Gouvernance",
-          auditFrench: "L'ordre du jour du comité de gouvernance HSE intègre désormais la couverture systématique des 5 conduits miniers. La revue dynamique montre que pour maintenir l'engagement client, l'ordre des présentations doit lier directement la prévention active de fond aux indicateurs de fréquence majeurs.",
-          auditDarijaArabic: "تنظيم جدول الأعمال يشمل تغطية متكاملة لجميع جبهات العمل تحت الأرض لضمان المتابعة الدقيقة.",
-          criticalPoints: [
-            "Priorisation des chantiers à forte co-activité.",
-            "Structuration des revues d'incidents mineurs.",
-            "Calibrage des alarmes de détection gazeuse."
-          ],
-          actionRequired: "Valider formellement chaque étape réglementaire auprès du chef de division HSE d'Excellence."
-        };
-      case 'stats': {
-        const totalLTA = stats.ltaCount;
-        return {
-          title: "Analyse d'Audit : Indicateurs & Accidentologie Consolidée",
-          auditFrench: `Avec un taux global TF1 de ${stats.tf1} et ${totalLTA} Accident(s) avec Arrêt déclarés ce mois, le groupe doit engager des mesures d'ingénierie préventives renforcées. Malgré une période sans accident encourageante sur certains chantiers, la cohabitation d'engins mobiles sous terre et le travail direct sous le toit non inspecté restent les points névralgiques.`,
-          auditDarijaArabic: `معدل التردد سجل ${stats.tf1} مع ${totalLTA} حادثة عمل مع غياب. يجب تعزيز تدابير السلامة في جبهات الحفر والتعجيل بإنهاء الأشغال المعلقة للوقاية من تساقط الأحجار.`,
-          criticalPoints: [
-            "Surveillance du TF1 cumulé et calcul du taux de gravité global.",
-            "Analyse systématique de l'arbre des causes pour tout soin ou incident.",
-            "Respect absolu de la directive d'évacuation en cas de détection de gaz CO/NO2."
-          ],
-          actionRequired: "Déclencher un arrêt technique préventif immédiat de 2 heures pour tout chantier dépassant un seuil TF1 critique."
-        };
-      }
-      case 'sensib_site_SMI': {
-        const sensibsCount = allSensibilisations.filter(se => se.site === 'SMI' && se.date && se.date.startsWith(selectedMonth)).length;
-        return {
-          title: "Analyse d'Audit : Causeries et Sensibilisations - Chantier SMI",
-          auditFrench: `Le chantier SMI affiche ${sensibsCount} causeries enregistrées pour ce mois. Pour cette taille souterraine d'Imiter, caractérisée par une fracturation rocheuse importante, l'accent absolu doit demeurer la purge minutieuse du toit et l'installation systématique du soutènement par boulons d'ancrage.`,
-          auditDarijaArabic: `موقع إيميتر (SMI) سجل ${sensibsCount} حصص توعوية. يجب التركيز الصارم على عملية تساقط الأحجار والتدقيق في جودة البراغي الإسمنتية لتفادي الانهيارات.`,
-          criticalPoints: [
-            "Contrôle rigoureux de la longueur des cannes de purge (min. 3 mètres).",
-            "Sondage systématique du toit avant d'entamer le chargement mécanique.",
-            "Sensibilisation obligatoire sur le port du casque à double jugulaire."
-          ],
-          actionRequired: "Réaliser une inspection inopinée hebdomadaire de la qualité du boulonnage actif."
-        };
-      }
-      case 'sensib_site_OUMEJRANE': {
-        const sensibsCount = allSensibilisations.filter(se => se.site === 'OUMEJRANE' && se.date && se.date.startsWith(selectedMonth)).length;
-        return {
-          title: "Analyse d'Audit : Causeries et Sensibilisations - Chantier Oumejrane",
-          auditFrench: `Oumejrane cumule ${sensibsCount} causeries de sécurité. Sur ce chantier où la génération de poussières de mine est intense, la maintenance opérationnelle des aspergeurs d'eau et de la ventilation secondaire est essentielle pour prévenir l'exposition des mineurs aux gaz résiduels de tir.`,
-          auditDarijaArabic: `منجم أومجران سجل ${sensibsCount} حصة توعوية. ركزوا على صيانة أجهزة التهوية ورشاشات المياه للحد من الغبار السام والغازات بعد التفجير.`,
-          criticalPoints: [
-            "Nettoyage obligatoire des buses d'arrosage de front.",
-            "Contrôle de la puissance d'aspiration du ventilateur secondaire.",
-            "Formation continue des opérateurs sur les risques pulmonaires des NOx."
-          ],
-          actionRequired: "Faire respecter un délai d'une heure de purge d'atmosphère post-boutefeu avant toute entrée."
-        };
-      }
-      case 'sensib_site_OUANSIMI': {
-        const sensibsCount = allSensibilisations.filter(se => se.site === 'OUANSIMI' && se.date && se.date.startsWith(selectedMonth)).length;
-        return {
-          title: "Analyse d'Audit : Causeries et Sensibilisations - Chantier Ouansimi",
-          auditFrench: `Le secteur Ouansimi présente ${sensibsCount} causeries. Avec des galeries et descanderies à forte déclivité, les risques liés au roulage, au freinage des engins de transport de stérile et à l'ancrage horizontal doivent faire l'objet de formations pratiques quotidiennes.`,
-          auditDarijaArabic: `موقع وانسيمي سجل ${sensibsCount} حصة توعوية. المراقبة الصارمة لفرامل آليات الشحن والنقل تحت الأرض وتأمين المنحدرات أمر إجباري.`,
-          criticalPoints: [
-            "Vérification quotidienne de l'état fonctionnel des freins de service.",
-            "Balisage des zones de recul et d'accès aux trémies.",
-            "Interdiction des déplacements de piétons lors du transit des chargeuses LHD."
-          ],
-          actionRequired: "Installer des panneaux réflecteurs de signalisation active le long de toutes les rampes majeures."
-        };
-      }
-      case 'sensib_site_KOUDIA': {
-        const sensibsCount = allSensibilisations.filter(se => se.site === 'KOUDIA' && se.date && se.date.startsWith(selectedMonth)).length;
-        return {
-          title: "Analyse d'Audit : Causeries et Sensibilisations - Chantier Koudia",
-          auditFrench: `Le chantier Koudia compte ${sensibsCount} fiches de causeries. L'évaluation technique met en évidence la nécessité d'une formation poussée sur la manipulation des détonateurs d'explosifs et l'ajustement géométrique des plans de tir pour limiter les effets vibratoires sur le parement récepteur.`,
-          auditDarijaArabic: `موقع الكودية سجل ${sensibsCount} حصة توعوية. يجب توعية البارودية (بومبادي) بالتعامل الآمن مع الصواعق المتفجرة ومعايرة شبكات الربط الكهربائي.`,
-          criticalPoints: [
-            "Respect de la distance réglementaire de sécurité de tir (min. 150m à l'abri).",
-            "Vérification minutieuse des ratés d'explosifs lors de la reprise du poste.",
-            "Stocker les cordons de raccordement dans des armoires étanches agréées."
-          ],
-          actionRequired: "Mettre en œuvre un test d'habilitation pratique trimestriel pour l'ensemble des boutefeux habilités."
-        };
-      }
-      case 'sensib_site_BOU-AZZER': {
-        const sensibsCount = allSensibilisations.filter(se => se.site === 'BOU-AZZER' && se.date && se.date.startsWith(selectedMonth)).length;
-        return {
-          title: "Analyse d'Audit : Causeries et Sensibilisations - Chantier Bou-Azzer",
-          auditFrench: `Bou-Azzer a enregistré ${sensibsCount} séances. Le gisement exceptionnel de cobalt présente des risques inhérents d'émanations de gaz et de poussières arséniées. L'application inconditionnelle de la protection respiratoire individuelle et la vérification des détecteurs de monoxyde de carbone sont cruciales.`,
-          auditDarijaArabic: `منجم بوأزير سجل ${sensibsCount} حصة سلامة. الحذر التام من تسرب الغازات السامة وغبار الزرنيخ مع التطبيق الصارم لارتداء الأقنعة الواقية.`,
-          criticalPoints: [
-            "Calibrage hebdomadaire de la flotte d'analyseurs multi-gaz.",
-            "Humidification intensive des tas de roche abattue avant chargement.",
-            "Contrôle strict des raccordements d'eau sous pression aux fronts de taille."
-          ],
-          actionRequired: "Exiger un relevé de concentrations gazeuses certifié avant chaque relève de poste."
-        };
-      }
-      case 'iceberg':
-        return {
-          title: "Analyse d'Audit : Maîtrise de l'Iceberg Consolidé",
-          auditFrench: "La perfection de notre pyramide de sécurité consolidée repose sur l'importance quantitative et qualitative de sa base immergée. Les chantiers les plus performants maintiennent un ratio minimal de 5 causeries de terrain et 10 anomalies signalées pour prévenir tout événement corporel majeur (LTA).",
-          auditDarijaArabic: "قاعدة جبل الجليد تمثل التدابير الوقائية. حصر وتصحيح العيوب وإشراك العمال يمنع ظهور حوادث خطيرة.",
-          criticalPoints: [
-            "Suivi de la contribution relative de chaque mine à l'effort de prévention.",
-            "Ciblage des chantiers présentant un déficit de causeries.",
-            "Systématisation des audits croisés de terrain par les ingénieurs HSE."
-          ],
-          actionRequired: "Valoriser trimestriellement l'équipe minière qui contribue le plus activement à la base immergée."
-        };
-      case 'anomalies':
-        return {
-          title: "Analyse d'Audit : Chasse aux Anomalies & Traitement CAPA",
-          auditFrench: "Le traitement réactif des anomalies critiques de terrain constitue le rempart ultime contre l'accident. Ce mois-ci, de nombreux chantiers affichent une excellente réactivité, mais le temps de clôture des fiches d'anomalies de type 'Purge & Toit instable' doit être réduit à moins de 2 heures.",
-          auditDarijaArabic: "التعامل الفوري مع ملاحظات العيوب يزيد الأمن. يجب إغلاق العيوب في جبهة الحفر وخاصة تساقط الأحجار خلال ساعتين فقط.",
-          criticalPoints: [
-            "Classification immédiate du niveau de gravité de chaque anomalie (Critique/Majeur/Mineur).",
-            "Balisage matériel et interdiction d'accès immédiats pour toute zone suspecte.",
-            "Contrôle des câbles de raccordement d'engins mobiles."
-          ],
-          actionRequired: "Auditer de manière inopinée le délai réel de traitement des anomalies à caractère critique."
-        };
-      case 'conformite':
-        return {
-          title: "Analyse d'Audit : Audits de Conformité des Chantiers",
-          auditFrench: "Le score de conformité global obtenu témoigne de la régularité et de la discipline opérationnelle d'Excellence. Cependant, des écarts subsistent sur certains fronts au niveau de la rigueur du dudgeonnage des fronts de taille et du stockage de proximité des explosifs.",
-          auditDarijaArabic: "معدل ملاءمة الورش يعكس التزام الأطقم. يجب الحفاظ على هذا المستوى العالي وتجاوز النواقص في تخزين المتفجرات.",
-          criticalPoints: [
-            "Contrôle systématique de l'implantation des cintres de soutènement par les maîtres-mineurs.",
-            "Suivi de la disponibilité des trousses de premiers secours sous terre.",
-            "Rapprochement physique systématique entre inventaire papier et stocks dynamiques d'explosifs."
-          ],
-          actionRequired: "Mettre en œuvre des audits mensuels thématiques d'échantillonnage de conformité."
-        };
-      case 'engagement':
-        return {
-          title: "Analyse d'Audit : Conclusion & Charte d'Engagement",
-          auditFrench: "Cette revue de gouvernance HSE réitère l'engagement inébranlable de la Direction Générale d'Excellence pour la culture 'Zéro Accident'. La protection des vies de nos experts du fond ne tolère aucun écart opérationnel ou technique.",
-          auditDarijaArabic: "نلتزم بشكل قاطع بحفظ أرواح جميع عمالنا بالأعماق. الحذر والجرأة الوقائية هما شعارنا.",
-          criticalPoints: [
-            "Affichage obligatoire de la charte de sécurité actualisée aux recettes du jour.",
-            "Remise officielle des distinctions de sécurité HSE de l'année.",
-            "Engagement budgétaire garanti pour les équipements de protection de nouvelle génération."
-          ],
-          actionRequired: "Signer et diffuser séance tenante le bilan mensuel consolidé à l'attention du Conseil d'Administration."
-        };
-      default:
-        return {
-          title: "Analyse d'Audit HSE Senior",
-          auditFrench: "Le pilotage rigoureux de chaque slide garantit la clarté de la démonstration face aux clients stratégiques d'Excellence.",
-          auditDarijaArabic: "المتابعة والمراقبة المستمرة هما الضامن الفعلي للأمن.",
-          criticalPoints: [
-            "Respecter le protocole.",
-            "Valider la conformité."
-          ],
-          actionRequired: "Récurrence de la surveillance."
-        };
-    }
+  const averageScoreOf = (audits: Audit[]): number | null => {
+    const scores = audits.map(au => au.score).filter(v => typeof v === 'number' && Number.isFinite(v));
+    return scores.length === 0 ? null : Math.round(scores.reduce((x, y) => x + y, 0) / scores.length);
   };
 
   // Custom DG Speaker comments (storable notes)
   const [presentationNotes, setPresentationNotes] = useState<{ [slideIdx: number]: string }>({
     0: "Directives DG : Saluer chaleureusement les clients et partenaires. Rappeler notre engagement contractuel Zéro-Accident : l'Esprit de Sécurité permanent.",
     1: "Directives DG : Structurer la réunion en montrant d'abord les chiffres clés, puis notre action de sensibilisation directe sur site (Sessions 1 & 2).",
-    2: "Directives DG : Insister sur la chute drastique du taux de fréquence TF1. Souligner les jours consécutifs sans accident avec arrêt.",
+    2: "Directives DG : Présenter l'évolution du taux de fréquence TF1. Souligner les jours consécutifs sans accident avec arrêt.",
     3: "Directives DG : Expliquer notre plan de sensibilisation ciblé - Partie I (Matériel & Évacuation sous terre).",
     4: "Directives DG : Poursuivre les sessions de formations de terrain - Partie II (Purge Manuelle & Maniement d'explosifs).",
     5: "Directives DG : Présenter l'Iceberg de la Sécurité pour faire comprendre aux clients la valeur de notre travail de prévention invisible sur le terrain.",
-    6: "Directives DG : Démontrer notre réactivité terrain administrative et technique ! Plus de 80% des anomalies ont été réglées.",
+    6: "Directives DG : Démontrer notre réactivité terrain administrative et technique ! Présenter le taux de clôture des anomalies du mois.",
     7: "Directives DG : Montrer notre niveau de conformité moyen de chantier souterrain. Valoriser l'implication des chefs de taille.",
     8: "Directives DG : Clôturer par la réitération de notre engagement inconditionnel pour la protection des vies humaines à Excellence."
   });
@@ -567,179 +265,11 @@ export function MonthlyReportsModule() {
     }));
   };
 
-  const handleStartEditStandard = (key: string) => {
-    const ses = standardSessions ? standardSessions[key] : null;
-    if (!ses) return;
-    setEditingSession({
-      isStandard: true,
-      key,
-      theme: ses.theme || '',
-    });
-    setEditTheme(ses.theme || '');
-    setEditDefinition(ses.definition || '');
-    setEditDanger(ses.danger || '');
-    setEditCauses(ses.causes || '');
-    setEditPrevention(ses.prevention || '');
-    setEditUrgence(ses.urgence || '');
-    
-    // Clear other states
-    setEditDate('');
-    setEditPhoto('');
-    setValidationError('');
-  };
-
-  const handleStartEditTerrain = (se: any) => {
-    if (!se) return;
-    setEditingSession(se);
-    setEditTheme(se.themeName || se.theme || '');
-    setEditDate(se.date || (selectedMonth ? selectedMonth + '-15' : ''));
-    setEditPresents(se.presents || se.participantsCount || 10);
-    setEditDuree(se.duree || 15);
-    setEditPhoto(se.photo || '');
-    
-    // Set 4 steps as per instructions (Darija/Arabe right-to-left):
-    setEditEsprit(se.details?.esprit || "الروح د السلامة (R-ROU7 D S-SEKURITÉ) : الالتزام التام بارتداء معدات الوقاية الشخصية والتحقق المستمر من خلو الجاليري من أي تصدعات قبل مباشرة مهام الحفر.");
-    setEditRisques(se.details?.risques || "الخطر (L-KHATAR) : تساقط الأحجار المفاجئ وانهيار الصخور المعلقة فوق الرؤوس، مما قد يؤدي لإصابات جسيمة في مقتل.");
-    setEditProtocolPrevention(se.details?.prevention || "الوقاية (L-WI7TAYA) : تصفية وتطهير السقف باستخدام قصبة التطهير بطول مناسب وتحت زاوية مائلة، وتركيب براغي التثبيت فوراً.");
-    setEditProtocolUrgence(se.details?.urgence || "حالة طارئة (ILA KAN L-KHATAR) : في حالة سماع أصوات التشقق أو اهتزاز الدعامات الحديدية، يتوجب إخلاء المكان فوراً باتجاه الآبار الأكثر أماناً.");
-    setValidationError('');
-  };
-
-  const handleSaveEdit = async () => {
-    // Validation is absolutely mandatory!
-    if (!editTheme.trim()) {
-      setValidationError("Le titre de la causerie de sécurité est obligatoire.");
-      return;
-    }
-    
-    if (editingSession?.isStandard) {
-      if (!editDefinition.trim() || !editDanger.trim() || !editCauses.trim() || !editPrevention.trim() || !editUrgence.trim()) {
-        setValidationError("Tous les détails thématiques de la session (Définition, Danger, Causes, Prévention et Urgence) doivent être correctement renseignés.");
-        return;
-      }
-      
-      const updatedStandard = {
-        ...standardSessions,
-        [editingSession.key]: {
-          key: editingSession.key,
-          theme: editTheme,
-          definition: editDefinition,
-          danger: editDanger,
-          causes: editCauses,
-          prevention: editPrevention,
-          urgence: editUrgence
-        }
-      };
-      setStandardSessions(updatedStandard);
-      localStorage.setItem('custom_standard_sessions', JSON.stringify(updatedStandard));
-      
-      addJournalEntry(
-        `standard-${editingSession.key}`,
-        editTheme,
-        'TOUS',
-        "Modification complète de la thématique standard consolidée",
-        0
-      );
-      
-      setEditingSession(null);
-      setValidationError('');
-    } else {
-      // It's a terrain / site session (either placeholder or real)
-      if (!editDate) {
-        setValidationError("La date de la causerie est obligatoire.");
-        return;
-      }
-      if (Number(editPresents) <= 0) {
-        setValidationError("Le nombre d'employés présents doit être supérieur à zéro.");
-        return;
-      }
-      if (Number(editDuree) <= 0) {
-        setValidationError("La durée de la séance doit être positive.");
-        return;
-      }
-      if (!editEsprit.trim() || !editRisques.trim() || !editProtocolPrevention.trim() || !editProtocolUrgence.trim()) {
-        setValidationError("Tous les champs de la structure en 4 étapes de sensibilisation sont obligatoires.");
-        return;
-      }
-      
-      const isPlaceholder = editingSession?.isPlaceholder;
-      
-      if (isPlaceholder) {
-        // Create new real item in database
-        const newSensib: Sensibilisation = {
-          id: `sensib-${Date.now()}`,
-          site: editingSession.site,
-          date: editDate,
-          theme: editTheme,
-          duree: Number(editDuree),
-          presents: Number(editPresents),
-          photo: editPhoto,
-          synced: false,
-          statut: 'FAIT',
-          details: {
-            esprit: editEsprit,
-            risques: editRisques,
-            prevention: editProtocolPrevention,
-            urgence: editProtocolUrgence
-          }
-        };
-        await db.addSensibilisation(newSensib);
-        
-        addJournalEntry(
-          newSensib.id,
-          editTheme,
-          newSensib.site,
-          "Remplacement d'un rapport absent par une causerie terrain réelle personnalisée (Texte + Validation)",
-          newSensib.presents
-        );
-      } else {
-        // Edit existing real item
-        const updates: Partial<Sensibilisation> = {
-          theme: editTheme,
-          date: editDate,
-          duree: Number(editDuree),
-          presents: Number(editPresents),
-          photo: editPhoto,
-          details: {
-            esprit: editEsprit,
-            risques: editRisques,
-            prevention: editProtocolPrevention,
-            urgence: editProtocolUrgence
-          }
-        };
-        await db.updateSensibilisation(editingSession.id, updates);
-        
-        let changeDesc: string[] = [];
-        if (editingSession.theme !== editTheme) changeDesc.push("Titre");
-        if (editingSession.photo !== editPhoto) changeDesc.push("Image");
-        if (editingSession.presents !== Number(editPresents)) changeDesc.push("Présents");
-        if (editingSession.duree !== Number(editDuree)) changeDesc.push("Durée");
-        if (editingSession.details?.esprit !== editEsprit || 
-            editingSession.details?.risques !== editRisques || 
-            editingSession.details?.prevention !== editProtocolPrevention || 
-            editingSession.details?.urgence !== editProtocolUrgence) {
-          changeDesc.push("Détails Darija/Protocole");
-        }
-        
-        addJournalEntry(
-          editingSession.id,
-          editTheme,
-          editingSession.site,
-          `Ajustements : ${changeDesc.join(', ') || "Informations générales"}`,
-          Number(editPresents)
-        );
-      }
-      
-      setEditingSession(null);
-      setValidationError('');
-    }
-  };
-
   // Fetching live data from our DB
   const [allAnomalies, setAllAnomalies] = useState<Anomaly[]>(() => db.getAnomalies());
   const [allEvents, setAllEvents] = useState<Evenement[]>(() => db.getEvenements());
   const [allAudits, setAllAudits] = useState<Audit[]>(() => db.getAudits());
-  const [allSensibilisations, setAllSensibilisations] = useState<Sensibilisation[]>(() => db.getSensibilisations());
+  const [allSensibilisations, setAllSensibilisations] = useState<Sensibilisation[]>(() => db.getSensibilisationsRealisees());
 
   // Listen for database changes to keep statistics fully synchronized
   useEffect(() => {
@@ -747,7 +277,7 @@ export function MonthlyReportsModule() {
       setAllAnomalies(db.getAnomalies());
       setAllEvents(db.getEvenements());
       setAllAudits(db.getAudits());
-      setAllSensibilisations(db.getSensibilisations());
+      setAllSensibilisations(db.getSensibilisationsRealisees());
     };
     db.onChange(handleUpdate);
   }, []);
@@ -793,20 +323,23 @@ export function MonthlyReportsModule() {
     totalSensibilisations: filteredSensibilisations.length,
     sensibilisesEmployees: filteredSensibilisations.reduce((acc, se) => acc + (se.presents || se.participantsCount || se.quiz?.length || 0), 0),
     auditsCount: filteredAudits.length,
-    avgConformity: filteredAudits.length > 0 
-      ? Math.round(filteredAudits.reduce((acc, au) => acc + (au.scoreConformite || 80), 0) / filteredAudits.length) 
-      : 84, // Elegant default conformité if no audits
+    avgConformity: averageScoreOf(filteredAudits),
     daysSinceLastAccident: db.getDaysSinceLastAccident(selectedSite, selectedMonth),
     tf1: Math.round(db.getTF1(selectedSite, selectedMonth) * 10) / 10,
     tf2: Math.round(db.getTF2(selectedSite, selectedMonth) * 10) / 10,
     tg: Math.round(db.getTG(selectedSite, selectedMonth) * 100) / 100,
   }), [filteredEvents, filteredAnomalies, filteredAudits, filteredSensibilisations, selectedSite, selectedMonth]);
 
+  const capaStats = useMemo(() => {
+    const plans = db.getPlanActions().filter(pa => selectedSite === 'TOUS' || pa.site === selectedSite);
+    const done = plans.filter(pa => pa.statut === 'TERMINE').length;
+    return { total: plans.length, doneTxt: plans.length > 0 ? `${Math.round((done / plans.length) * 100)}%` : 'n/d' };
+  }, [selectedSite, allAudits, allAnomalies]);
+
   // Filter only those registered sessions of the month that have photos to showcase as illustration of the month!
   const realPhotos = useMemo(() => filteredSensibilisations.map(s => s.photo).filter(Boolean) as string[], [filteredSensibilisations]);
 
   const isGroupConsolidated = selectedSite === 'TOUS';
-  const activeSensibSites = useMemo(() => Array.from(new Set(filteredSensibilisations.map(s => s.site).filter(Boolean))) as string[], [filteredSensibilisations]);
 
   const slideList = useMemo<{ id: string; title: string }[]>(() => {
     const list: { id: string; title: string }[] = [
@@ -969,7 +502,7 @@ export function MonthlyReportsModule() {
       };
 
       const titleSuffix = selectedSite === 'TOUS' ? "GROUPE CONSOLIDÉ" : `SITE ${selectedSite}`;
-      generateMonthlyHSEPTTX(`${monthLabel.toUpperCase()} - ${titleSuffix}`, data);
+      void generateMonthlyHSEPTTX(`${monthLabel.toUpperCase()} - ${titleSuffix}`, data).catch((e) => console.error("Erreur PPTX :", e));
     } catch (err) {
       console.error("Erreur lors de la génération du PPTX :", err);
     }
@@ -988,13 +521,11 @@ export function MonthlyReportsModule() {
     if (stats.anomaliesOpen > 5) {
       list.push(`Alerte de Direction : ${stats.anomaliesOpen} anomalies de sécurité restent en attente de traitement. Prioriser l'engagement des équipes d'assainissement et d'entretien.`);
     } else {
-      list.push("Excellent suivi de correction des anomalies détectées. Clôture réactive supérieure aux indicateurs contractuels.");
+      list.push(`${stats.anomaliesResolved} anomalie(s) clôturée(s) sur ${stats.anomaliesCount} signalée(s) ce mois.`);
     }
 
-    if (stats.avgConformity < 80) {
-      list.push("Revoir la formation des animateurs HSE terrain : le score de conformité moyen est inférieur aux standards requis chez Excellence (80%).");
-    } else {
-      list.push("Les taux de conformité audités témoignent de la rigueur intégrale de nos chefs de chantiers du fond.");
+    if (stats.avgConformity !== null) {
+      list.push(`Score de conformité moyen des audits du mois : ${stats.avgConformity}%.`);
     }
 
     // Always append mineral HSE rule
@@ -1518,7 +1049,7 @@ export function MonthlyReportsModule() {
                                         {se.photo ? (
                                           <img src={se.photo} className="w-full h-full object-cover" alt="Preuve terrain photographique de la session" referrerPolicy="no-referrer" />
                                         ) : (
-                                          renderGeneratedMissingPhotoComp(selectedSite)
+                                          renderGeneratedMissingPhotoComp()
                                         )}
                                       </div>
                                     </div>
@@ -1543,7 +1074,7 @@ export function MonthlyReportsModule() {
                                     {realPhotos[0] ? (
                                       <img src={realPhotos[0]} className="w-full h-full object-cover animate-fade-in" alt="Illustration terrain Section 1" referrerPolicy="no-referrer" />
                                     ) : (
-                                      renderGeneratedMissingPhotoComp(selectedSite)
+                                      renderGeneratedMissingPhotoComp()
                                     )}
                                   </div>
                                   <div className="text-[9px] space-y-1.5 text-slate-700 leading-relaxed font-semibold">
@@ -1571,7 +1102,7 @@ export function MonthlyReportsModule() {
                                     {realPhotos[1] ? (
                                       <img src={realPhotos[1]} className="w-full h-full object-cover animate-fade-in" alt="Illustration terrain Section 2" referrerPolicy="no-referrer" />
                                     ) : (
-                                      renderGeneratedMissingPhotoComp(selectedSite)
+                                      renderGeneratedMissingPhotoComp()
                                     )}
                                   </div>
                                   <div className="text-[9px] space-y-1.5 text-slate-700 leading-relaxed font-semibold">
@@ -1641,7 +1172,7 @@ export function MonthlyReportsModule() {
                                         {se.photo ? (
                                           <img src={se.photo} className="w-full h-full object-cover" alt="Preuve terrain photographique de la session" referrerPolicy="no-referrer" />
                                         ) : (
-                                          renderGeneratedMissingPhotoComp(selectedSite)
+                                          renderGeneratedMissingPhotoComp()
                                         )}
                                       </div>
                                     </div>
@@ -1666,7 +1197,7 @@ export function MonthlyReportsModule() {
                                     {realPhotos[2] ? (
                                       <img src={realPhotos[2]} className="w-full h-full object-cover animate-fade-in" alt="Illustration terrain Section 3" referrerPolicy="no-referrer" />
                                     ) : (
-                                      renderGeneratedMissingPhotoComp(selectedSite)
+                                      renderGeneratedMissingPhotoComp()
                                     )}
                                   </div>
                                   <div className="text-[9px] space-y-1.5 text-slate-750 leading-relaxed font-semibold">
@@ -1694,7 +1225,7 @@ export function MonthlyReportsModule() {
                                     {realPhotos[3] ? (
                                       <img src={realPhotos[3]} className="w-full h-full object-cover animate-fade-in" alt="Illustration terrain Section 4" referrerPolicy="no-referrer" />
                                     ) : (
-                                      renderGeneratedMissingPhotoComp(selectedSite)
+                                      renderGeneratedMissingPhotoComp()
                                     )}
                                   </div>
                                   <div className="text-[9px] space-y-1.5 text-slate-700 leading-relaxed font-semibold">
@@ -1737,20 +1268,14 @@ export function MonthlyReportsModule() {
                         const startIdx = isPart2 ? 2 : 0;
                         const sliceSensibs = siteSensibs.slice(startIdx, startIdx + 2);
 
-                        // Pad up to 2 items with fully custom placeholders to maintain double slide requirement
+                        // Complète à 2 cartes avec un emplacement « aucune causerie enregistrée »
                         const finalItems = [...sliceSensibs];
-                        const defaultTitles = [
-                          "Contrôle systématique des dalles de toit et purge active",
-                          "Sensibilisation aux risques de tir du boutefeu et évacuation",
-                          "Détection des gaz nocifs (CO, NO2) et consignes d'aération",
-                          "Port rigoureux des EPI obligatoires et maintien des lignes de vie"
-                        ];
                         while (finalItems.length < 2) {
                           finalItems.push({
                             id: `placeholder-${activeSite}-${startIdx + finalItems.length}`,
                             site: activeSite,
-                            themeName: defaultTitles[(startIdx + finalItems.length) % defaultTitles.length],
-                            theme: defaultTitles[(startIdx + finalItems.length) % defaultTitles.length],
+                            themeName: "Aucune causerie enregistrée",
+                            theme: "Aucune causerie enregistrée",
                             date: selectedMonth,
                             presents: 0,
                             duree: 0,
@@ -1783,30 +1308,30 @@ export function MonthlyReportsModule() {
                                       {se.photo ? (
                                         <img src={se.photo} className="w-full h-full object-cover" alt="Causerie terrain" referrerPolicy="no-referrer" />
                                       ) : (
-                                        renderGeneratedMissingPhotoComp(activeSite)
+                                        renderGeneratedMissingPhotoComp()
                                       )}
                                     </div>
                                     <div className="flex-1 flex flex-col justify-between py-1">
                                       <div>
                                         <div className="flex items-center justify-between text-[8px] font-black uppercase tracking-widest text-[#B8960C]">
-                                          <span>📅 {se.date || "Revue"}</span>
+                                          <span>📅 {se.date || "n/d"}</span>
                                           <span className="bg-amber-50 text-amber-800 px-2 rounded-full font-mono text-[8.5px] border border-amber-200">{se.site}</span>
                                         </div>
                                         <h4 className="font-extrabold text-slate-900 mt-1.5 text-[11px] uppercase leading-tight line-clamp-2">{se.themeName || se.theme || "Echange sécurité"}</h4>
                                         {se.isPlaceholder && (
                                           <p className="text-[8px] font-semibold text-rose-600 uppercase mt-1 leading-snug">
-                                            Rapport photo indisponible ou causerie non réalisée ce mois-ci.
+                                            Aucune causerie enregistrée pour cette période.
                                           </p>
                                         )}
                                       </div>
                                       <div className="grid grid-cols-2 gap-1 text-[9px] font-bold text-slate-500 mt-2 border-t border-slate-50 pt-2">
                                         <div>
                                           <span className="text-slate-400 block text-[7px] uppercase leading-none font-sans">Présents :</span>
-                                          <span className="text-slate-800 font-extrabold text-[10px] font-sans">{se.isPlaceholder ? "0" : (se.presents || se.participantsCount || se.quiz?.length || 15)} Agents</span>
+                                          <span className="text-slate-800 font-extrabold text-[10px] font-sans">{se.isPlaceholder ? "n/d" : (se.presents ?? se.participantsCount ?? "n/d")} Agents</span>
                                         </div>
                                         <div>
                                           <span className="text-slate-400 block text-[7px] uppercase leading-none font-sans">Durée :</span>
-                                          <span className="text-slate-800 font-extrabold text-[10px] font-sans">{se.isPlaceholder ? "0" : (se.duree || 15)} Min</span>
+                                          <span className="text-slate-800 font-extrabold text-[10px] font-sans">{se.isPlaceholder || !se.duree ? "n/d" : `${se.duree} Min`}</span>
                                         </div>
                                       </div>
                                     </div>
@@ -1985,10 +1510,10 @@ export function MonthlyReportsModule() {
                                   <div key={idx} className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-start justify-between text-xs gap-3 shadow-sm">
                                     <div className="space-y-0.5">
                                       <p className="font-bold text-slate-900 uppercase flex items-center gap-1.5">
-                                        <AlertTriangle className="w-3.5 h-3.5 text-[#B8960C] shrink-0" /> {an.typeRisque || "Anomalie Technique"}
+                                        <AlertTriangle className="w-3.5 h-3.5 text-[#B8960C] shrink-0" /> {an.typeRisque || "n/d"}
                                       </p>
                                       <p className="text-[9px] text-slate-600 italic font-medium leading-relaxed">"{an.description}"</p>
-                                      <p className="text-[8px] font-bold text-slate-500 uppercase">Site : {an.site} • Lieu : {an.localisation} • Action : {an.actionImm || "Sécurisation immédiate"}</p>
+                                      <p className="text-[8px] font-bold text-slate-500 uppercase">Site : {an.site} • Lieu : {an.localisation} • Action : {an.actionImm || "n/d"}</p>
                                     </div>
                                     <span className={`text-[8px] font-black px-2 py-0.5 rounded-full uppercase shrink-0 ${an.statut === 'CLOTURE' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-red-50 text-red-800 border border-red-200'}`}>
                                       {an.statut === 'CLOTURE' ? 'RÉSOLU' : 'A FAIRE'}
@@ -2027,7 +1552,7 @@ export function MonthlyReportsModule() {
                                     <div>
                                       <h4 className="font-black text-xs text-slate-800 uppercase tracking-tight border-b-2 border-[#B8960C]/20 pb-1 mb-1.5 flex justify-between items-center">
                                         <span>Chantier {site}</span>
-                                        <span className="text-[9px] font-extrabold text-emerald-600 uppercase">⚡ 5 Clôturées</span>
+                                        <span className="text-[9px] font-extrabold text-emerald-600 uppercase">⚡ {list.length} Clôturée{list.length > 1 ? "s" : ""}</span>
                                       </h4>
                                       <div className="space-y-2">
                                         {list.map((an, i) => (
@@ -2039,6 +1564,7 @@ export function MonthlyReportsModule() {
                                             <p className="text-[8.5px] text-slate-500 italic mt-0.5 font-medium leading-relaxed">"{an.description}"</p>
                                           </div>
                                         ))}
+                                        {list.length === 0 && <p className="text-[9px] text-slate-400 italic">Aucune anomalie clôturée enregistrée.</p>}
                                       </div>
                                     </div>
                                   </div>
@@ -2080,7 +1606,7 @@ export function MonthlyReportsModule() {
                                     <div>
                                       <h4 className="font-black text-xs text-slate-800 uppercase tracking-tight border-b-2 border-[#B8960C]/20 pb-1 mb-1.5 flex justify-between items-center">
                                         <span>Chantier {site}</span>
-                                        <span className="text-[9px] font-extrabold text-emerald-600 uppercase">⚡ 5 Clôturées</span>
+                                        <span className="text-[9px] font-extrabold text-emerald-600 uppercase">⚡ {list.length} Clôturée{list.length > 1 ? "s" : ""}</span>
                                       </h4>
                                       <div className="space-y-2">
                                         {list.map((an, i) => (
@@ -2092,6 +1618,7 @@ export function MonthlyReportsModule() {
                                             <p className="text-[8.5px] text-slate-500 italic mt-0.5 font-medium leading-relaxed">"{an.description}"</p>
                                           </div>
                                         ))}
+                                        {list.length === 0 && <p className="text-[9px] text-slate-400 italic">Aucune anomalie clôturée enregistrée.</p>}
                                       </div>
                                     </div>
                                   </div>
@@ -2119,7 +1646,7 @@ export function MonthlyReportsModule() {
                             <div className="p-4 bg-slate-50 border border-slate-200 rounded-3xl flex items-center gap-6 shadow-sm">
                               <div className="relative w-24 h-24 shrink-0 flex items-center justify-center rounded-full border-4 border-dashed border-[#B8960C]">
                                 <div className="text-center">
-                                  <p className="text-2xl font-black text-slate-900 font-mono tracking-tighter leading-none">{stats.avgConformity}%</p>
+                                  <p className="text-2xl font-black text-slate-900 font-mono tracking-tighter leading-none">{stats.avgConformity === null ? 'n/d' : `${stats.avgConformity}%`}</p>
                                   <p className="text-[7px] text-slate-500 font-bold uppercase tracking-wider mt-1">Conformité</p>
                                 </div>
                               </div>
@@ -2128,9 +1655,6 @@ export function MonthlyReportsModule() {
                                 <p className="text-[10px] text-slate-600 font-bold leading-relaxed">
                                   Moyenne de nos audits de conformité face au référentiel sécurité {renderTextWithExcellence("Excellence")}.
                                 </p>
-                                <div className="flex gap-4 text-[9px] font-black uppercase text-slate-500">
-                                  <span className="flex items-center gap-1"><CheckCircle className="w-3.5 h-3.5 text-emerald-600" /> Standard cible : 80%</span>
-                                </div>
                               </div>
                             </div>
 
@@ -2148,15 +1672,15 @@ export function MonthlyReportsModule() {
                                 </div>
                                 <div className="p-2 bg-emerald-50 border border-emerald-100 text-emerald-800 rounded-2xl flex flex-col justify-center items-center">
                                   <span className="text-[14px] font-black font-mono font-bold leading-none">
-                                    {Math.round(stats.avgConformity * 0.95)}%
+                                    {capaStats.doneTxt}
                                   </span>
                                   <span className="text-[7px] text-slate-500 uppercase font-black tracking-widest mt-0.5">CAPA Fait</span>
                                 </div>
                                 <div className="p-2 bg-rose-50 border border-rose-100 text-rose-800 rounded-2xl flex flex-col justify-center items-center">
                                   <span className="text-[14px] font-black font-mono font-bold leading-none">
-                                    {stats.ltaCount > 0 ? 0 : 100}%
+                                    {capaStats.total}
                                   </span>
-                                  <span className="text-[7px] text-slate-500 uppercase font-black tracking-widest mt-0.5">Accès Sûr</span>
+                                  <span className="text-[7px] text-slate-500 uppercase font-black tracking-widest mt-0.5">Actions CAPA</span>
                                 </div>
                               </div>
                             </div>
@@ -2212,24 +1736,25 @@ export function MonthlyReportsModule() {
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 h-[180px] overflow-y-auto custom-scrollbar pr-1 animate-fade-in font-sans">
                               {sites.map(site => {
                                 const list = getAuditsForSite(site);
-                                const siteScore = list[0]?.score || 88;
+                                const siteScore = averageScoreOf(list);
                                 return (
                                   <div key={site} className="p-3 bg-white border border-slate-200 rounded-2xl flex flex-col justify-between shadow-sm">
                                     <div>
                                       <h4 className="font-black text-xs text-slate-800 uppercase tracking-tight border-b-2 border-[#B8960C]/20 pb-1 mb-1.5 flex justify-between items-center">
                                         <span>Chantier {site}</span>
-                                        <span className="text-[9px] font-black bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-100 font-mono">{siteScore}% Conformité</span>
+                                        <span className="text-[9px] font-black bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-100 font-mono">{siteScore === null ? 'n/d' : `${siteScore}%`} Conformité</span>
                                       </h4>
                                       <div className="space-y-2">
                                         {list.map((au, i) => (
                                           <div key={au.id || i} className="text-[10px] leading-tight border-b border-slate-50 pb-1 last:border-0 last:pb-0">
                                             <div className="flex items-center justify-between text-[8.5px] font-bold text-slate-700 uppercase">
-                                              <span className="truncate max-w-[80px]">{au.secteur}</span>
-                                              <span className="text-emerald-600 font-mono font-black">{au.score}%</span>
+                                              <span className="truncate max-w-[80px]">{au.secteur || "n/d"}</span>
+                                              <span className="text-emerald-600 font-mono font-black">{typeof au.score === "number" ? `${au.score}%` : "n/d"}</span>
                                             </div>
-                                            <p className="text-[8px] text-slate-500 mt-0.5 leading-snug font-medium">"{au.objetVisite}"</p>
+                                            <p className="text-[8px] text-slate-500 mt-0.5 leading-snug font-medium">"{au.objetVisite || ""}"</p>
                                           </div>
                                         ))}
+                                        {list.length === 0 && <p className="text-[9px] text-slate-400 italic">Aucun audit enregistré.</p>}
                                       </div>
                                     </div>
                                   </div>
@@ -2266,24 +1791,25 @@ export function MonthlyReportsModule() {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 h-[180px] overflow-y-auto custom-scrollbar pr-1 animate-fade-in font-sans">
                               {sites.map(site => {
                                 const list = getAuditsForSite(site);
-                                const siteScore = list[0]?.score || 88;
+                                const siteScore = averageScoreOf(list);
                                 return (
                                   <div key={site} className="p-3 bg-white border border-slate-200 rounded-2xl flex flex-col justify-between shadow-sm">
                                     <div>
                                       <h4 className="font-black text-xs text-slate-800 uppercase tracking-tight border-b-2 border-[#B8960C]/20 pb-1 mb-1.5 flex justify-between items-center">
                                         <span>Chantier {site}</span>
-                                        <span className="text-[9px] font-black bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-100 font-mono">{siteScore}% Conformité</span>
+                                        <span className="text-[9px] font-black bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-100 font-mono">{siteScore === null ? 'n/d' : `${siteScore}%`} Conformité</span>
                                       </h4>
                                       <div className="space-y-2">
                                         {list.map((au, i) => (
                                           <div key={au.id || i} className="text-[10px] leading-tight border-b border-slate-50 pb-1 last:border-0 last:pb-0">
                                             <div className="flex items-center justify-between text-[8.5px] font-bold text-slate-700 uppercase">
                                               <span className="truncate max-w-[120px]">{au.secteur}</span>
-                                              <span className="text-emerald-600 font-mono font-black">{au.score}%</span>
+                                              <span className="text-emerald-600 font-mono font-black">{typeof au.score === "number" ? `${au.score}%` : "n/d"}</span>
                                             </div>
-                                            <p className="text-[8px] text-slate-500 mt-0.5 leading-snug font-medium">"{au.objetVisite}"</p>
+                                            <p className="text-[8px] text-slate-500 mt-0.5 leading-snug font-medium">"{au.objetVisite || ""}"</p>
                                           </div>
                                         ))}
+                                        {list.length === 0 && <p className="text-[9px] text-slate-400 italic">Aucun audit enregistré.</p>}
                                       </div>
                                     </div>
                                   </div>
@@ -2500,7 +2026,7 @@ export function MonthlyReportsModule() {
 
               <div className="p-4 border border-slate-200 bg-slate-50/50 rounded-2xl">
                 <p className="text-[9px] font-black text-slate-500 uppercase tracking-wider leading-none">Conformité Moyenne</p>
-                <p className="text-2xl font-black text-slate-800 font-mono tracking-tight my-1">{stats.avgConformity}%</p>
+                <p className="text-2xl font-black text-slate-800 font-mono tracking-tight my-1">{stats.avgConformity === null ? 'n/d' : `${stats.avgConformity}%`}</p>
                 <p className="text-[8px] font-bold text-emerald-600 uppercase">Respect conforme HSE</p>
               </div>
             </div>
@@ -2576,9 +2102,9 @@ export function MonthlyReportsModule() {
                       <tr key={i} className="border-b border-slate-100 font-bold hover:bg-slate-50/50">
                         <td className="p-3 font-mono">{an.date}</td>
                         <td className="p-3 uppercase">{an.site} ({an.localisation})</td>
-                        <td className="p-3 text-red-600 uppercase font-extrabold">{an.typeRisque || "Technique"}</td>
+                        <td className="p-3 text-red-600 uppercase font-extrabold">{an.typeRisque || "n/d"}</td>
                         <td className="p-3 font-medium text-slate-600 italic">"{an.description}"</td>
-                        <td className="p-3 text-slate-700">{an.actionImm || "Mise en sécurité immédiate"}</td>
+                        <td className="p-3 text-slate-700">{an.actionImm || "n/d"}</td>
                         <td className="p-3">
                           <span className={`px-2 py-0.5 rounded text-[8px] font-black uppercase ${an.statut === 'CLOTURE' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
                             {an.statut}
