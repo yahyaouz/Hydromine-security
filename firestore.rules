@@ -28,15 +28,24 @@ service cloud.firestore {
       return isBootstrappedAdmin() || 
              (isSignedIn() && accountExists(request.auth.uid) && getAccount(request.auth.uid).role == 'SUPER_ADMIN' && getAccount(request.auth.uid).active == true);
     }
+    // Direction (rôle ADMIN) : consultation + validation, aucune saisie. Le Superadmin d'amorçage n'est jamais « Direction ».
+    function isDirection() {
+      return !isBootstrappedAdmin() && isSignedIn() && accountExists(request.auth.uid) && getAccount(request.auth.uid).role == 'ADMIN' && getAccount(request.auth.uid).active == true;
+    }
     function isApprovedUser() {
       return isBootstrappedAdmin() || 
              (isSignedIn() && accountExists(request.auth.uid) && getAccount(request.auth.uid).active == true);
     }
     
+    // Saisie / modification de données : tout compte actif sauf la Direction (lecture seule)
+    function canWrite() {
+      return isApprovedUser() && !isDirection();
+    }
+
     // Safe site access checkers without unsafe direct field reads on non-existent configs
     function hasTousSiteAccess() {
       return isBootstrappedAdmin() || 
-             (isSignedIn() && accountExists(request.auth.uid) && (getAccount(request.auth.uid).site == 'TOUS' || getAccount(request.auth.uid).role == 'SUPER_ADMIN' || getAccount(request.auth.uid).role == 'ADMIN'));
+             (isSignedIn() && accountExists(request.auth.uid) && (getAccount(request.auth.uid).role == 'SUPER_ADMIN' || getAccount(request.auth.uid).role == 'ADMIN'));
     }
     function hasMatchingSiteAccess(site) {
       return isBootstrappedAdmin() || 
@@ -72,31 +81,31 @@ service cloud.firestore {
       // Allow user to self-onboard or allow admins to manage cards.
       // Normal users can only set their initial active status to false.
       allow create: if isSignedIn() && (
-        (request.auth.uid == userId && (incoming().active == false || isBootstrappedAdmin() || ('email' in request.auth.token && (request.auth.token.email == 'yahyaouzrirou@gmail.com' || request.auth.token.email.matches('(?i)^yahyaouzrirou@gmail\\.com$'))))) 
-        || isAdmin()
+        (request.auth.uid == userId && ((incoming().active == false && incoming().role in ['HSE_AGENT', 'CHEF_SITE']) || isBootstrappedAdmin() || ('email' in request.auth.token && (request.auth.token.email == 'yahyaouzrirou@gmail.com' || request.auth.token.email.matches('(?i)^yahyaouzrirou@gmail\\.com$'))))) 
+        || isSuperAdmin()
       );
       // Prevent self promotion, site escalation, or deactivation unless admin
       allow update: if isSignedIn() && (
-        isAdmin() || (
+        isSuperAdmin() || (
           request.auth.uid == userId 
           && incoming().role == existing().role 
           && incoming().active == existing().active
           && incoming().site == existing().site
         )
       );
-      allow delete: if isAdmin();
+      allow delete: if isSuperAdmin();
     }
 
     // Pending requests for user account approval
     match /pending_requests/{requestId} {
       allow create: if isSignedIn();
-      allow read, delete: if isAdmin();
+      allow read, delete: if isSuperAdmin();
       allow update: if false;
     }
 
     // Official trackable messages
     match /messages_officiels/{messageId} {
-      allow create, delete: if isAdmin();
+      allow create, delete: if isSuperAdmin();
       allow read: if isApprovedUser();
       allow update: if isSignedIn() 
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lu']);
@@ -106,15 +115,15 @@ service cloud.firestore {
     match /messages_reponses/{reponseId} {
       allow create: if isSignedIn() && isValidId(reponseId);
       allow read: if isApprovedUser();
-      allow update, delete: if isAdmin();
+      allow update, delete: if isSuperAdmin();
     }
 
     // External communications tracking (ISO 14001 / 45001 §7.4)
     match /communications_externes/{commId} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create: if isValidId(commId) && canAccessSite(incoming().site);
-      allow update: if canAccessSite(existing().site) && canAccessSite(incoming().site);
+      allow create: if canWrite() && isValidId(commId) && canAccessSite(incoming().site);
+      allow update: if canWrite() && canAccessSite(existing().site) && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
@@ -128,87 +137,95 @@ service cloud.firestore {
     // User Profiles (legacy, keep mapped safely)
     match /users/{userId} {
       allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
-      allow write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow write: if isSignedIn() && (request.auth.uid == userId || isSuperAdmin());
     }
 
     // HSE Data Collections - Protect by active auth AND site filtering
     match /anomalies/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create: if isValidId(id) && canAccessSite(incoming().site);
-      allow update: if canAccessSite(existing().site) && canAccessSite(incoming().site);
+      allow create: if canWrite() && isValidId(id) && canAccessSite(incoming().site);
+      allow update: if canWrite() && canAccessSite(existing().site) && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /sensibilisations/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create: if isValidId(id) && canAccessSite(incoming().site);
-      allow update: if canAccessSite(existing().site) && canAccessSite(incoming().site);
+      allow create: if canWrite() && isValidId(id) && canAccessSite(incoming().site);
+      allow update: if canWrite() && canAccessSite(existing().site) && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /evenements/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create: if isValidId(id) && canAccessSite(incoming().site);
-      allow update: if canAccessSite(existing().site) && canAccessSite(incoming().site);
+      allow create: if canWrite() && isValidId(id) && canAccessSite(incoming().site);
+      allow update: if canWrite() && canAccessSite(existing().site) && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /stats_heures/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create, update: if isAdmin() || (canAccessSite(incoming().site) && (accountExists(request.auth.uid) && getAccount(request.auth.uid).role == 'ADMIN'));
-      allow delete: if isAdmin();
+      allow create, update: if isSuperAdmin();
+      allow delete: if isSuperAdmin();
     }
 
     match /plan_actions/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create, update: if canAccessSite(incoming().site);
+      allow create, update: if canWrite() && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /revues_direction/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create, update: if canAccessSite(incoming().site);
+      // La Direction réalise la revue de direction (ISO 45001 §9.3) : création/modification autorisées ; suppression non.
+      allow create, update: if (canWrite() || isDirection()) && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /registre_risques/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create, update: if canAccessSite(incoming().site);
+      allow create, update: if canWrite() && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /objectifs_cibles/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create, update: if canAccessSite(incoming().site);
+      allow create, update: if canWrite() && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /changements_sme/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create, update: if canAccessSite(incoming().site);
+      allow create, update: if canWrite() && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /satisfaction_clients/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create, update: if canAccessSite(incoming().site);
+      allow create, update: if canWrite() && canAccessSite(incoming().site);
+      allow delete: if isAdmin() && canAccessSite(existing().site);
+    }
+
+    match /attachements_mensuels/{id} {
+      allow get: if canReadSite(existing().site);
+      allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create, update: if canWrite() && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /equipements_etalonnage/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create, update: if canAccessSite(incoming().site);
+      allow create, update: if canWrite() && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
@@ -216,31 +233,39 @@ service cloud.firestore {
     match /audits/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create: if canAccessSite(incoming().site);
-      allow update: if canAccessSite(incoming().site) && 
-        (!('deleted' in incoming()) || isAdmin() || incoming().deleted == existing().deleted) &&
-        (!('deleteRequested' in incoming()) || isAdmin() || incoming().deleteRequested == true || incoming().deleteRequested == existing().deleteRequested);
+      allow create: if canWrite() && canAccessSite(incoming().site);
+      // Direction : uniquement validation du rapport et décision sur une demande de suppression
+      allow update: if canAccessSite(incoming().site) && (
+        (canWrite() &&
+          (!('deleted' in incoming()) || isAdmin() || incoming().deleted == existing().deleted) &&
+          (!('deleteRequested' in incoming()) || isAdmin() || incoming().deleteRequested == true || incoming().deleteRequested == existing().deleteRequested))
+        || (isDirection() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['valideParUid', 'valideParNom', 'dateValidation', 'deleteRequested', 'deleted', 'deletedBy', 'deletedAt', 'synced']))
+      );
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /avertissements/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create, update: if canAccessSite(incoming().site);
+      allow create, update: if canWrite() && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /travailleurs/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create, update: if canAccessSite(incoming().site);
+      allow create: if canWrite() && canAccessSite(incoming().site);
+      allow update: if canAccessSite(incoming().site) && (
+        canWrite()
+        || (isDirection() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['points', 'pointsExplanations', 'synced']))
+      );
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /vehicle_checks/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create, update: if canAccessSite(incoming().site);
+      allow create, update: if canWrite() && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
@@ -251,14 +276,14 @@ service cloud.firestore {
 
     match /emergency_alerts/{id} {
       allow read: if isApprovedUser();
-      allow create, update: if canAccessSite(incoming().site);
+      allow create, update: if canWrite() && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /env_monitoring/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create, update: if canAccessSite(incoming().site);
+      allow create, update: if canWrite() && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
@@ -266,20 +291,21 @@ service cloud.firestore {
       allow read: if isApprovedUser() && (
         !('site' in resource.data) || canReadSite(resource.data.site)
       );
-      allow create, update: if isApprovedUser() && canAccessSite(incoming().site);
+      allow create, update: if canWrite() && isApprovedUser() && canAccessSite(incoming().site);
       allow delete: if isAdmin();
     }
 
     match /hierarchy_categories/{id} {
       allow read: if isApprovedUser();
-      allow create, update: if isAdmin();
-      allow delete: if isAdmin();
+      allow create, update: if isSuperAdmin();
+      allow delete: if isSuperAdmin();
     }
 
     match /site_configs/{id} {
       allow read: if isApprovedUser();
-      allow create, update: if isAdmin();
-      allow delete: if isAdmin();
+      // Configuration d'un chantier : Superadmin, ou Responsable HSE / de chantier de ce chantier
+      allow create, update: if canWrite() && canAccessSite(incoming().site);
+      allow delete: if isSuperAdmin();
     }
 
     match /security_threats/{id} {
@@ -290,12 +316,12 @@ service cloud.firestore {
 
     match /banned_users/{id} {
       allow read: if isApprovedUser(); // pour vérification à la connexion
-      allow write: if isAdmin();
+      allow write: if isSuperAdmin();
     }
 
     match /dialogues/{id} {
       allow read: if isApprovedUser();
-      allow create, update: if isApprovedUser();
+      allow create, update: if canWrite() && isApprovedUser();
       allow delete: if isAdmin();
     }
 
@@ -303,7 +329,7 @@ service cloud.firestore {
     match /dialogue_edit_logs/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create: if isValidId(id) && canAccessSite(incoming().site)
+      allow create: if canWrite() && isValidId(id) && canAccessSite(incoming().site)
         && incoming().modifiedBy is string
         && incoming().changes is list;
       // Ré-envoi identique autorisé (reprise de synchronisation) ; toute modification réelle est refusée
@@ -315,7 +341,7 @@ service cloud.firestore {
     match /audit_edit_logs/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create: if isValidId(id) && canAccessSite(incoming().site)
+      allow create: if canWrite() && isValidId(id) && canAccessSite(incoming().site)
         && incoming().modifiedBy is string
         && incoming().changes is list;
       // Ré-envoi identique autorisé (reprise de synchronisation) ; toute modification réelle est refusée
@@ -326,7 +352,7 @@ service cloud.firestore {
     match /risque_edit_logs/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create: if isValidId(id) && canAccessSite(incoming().site)
+      allow create: if canWrite() && isValidId(id) && canAccessSite(incoming().site)
         && incoming().modifiedBy is string
         && incoming().changes is list;
       // Ré-envoi identique autorisé (reprise de synchronisation) ; toute modification réelle est refusée
@@ -337,7 +363,7 @@ service cloud.firestore {
     match /objectif_edit_logs/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create: if isValidId(id) && canAccessSite(incoming().site)
+      allow create: if canWrite() && isValidId(id) && canAccessSite(incoming().site)
         && incoming().modifiedBy is string
         && incoming().changes is list;
       // Ré-envoi identique autorisé (reprise de synchronisation) ; toute modification réelle est refusée
@@ -348,7 +374,7 @@ service cloud.firestore {
     match /changement_edit_logs/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create: if isValidId(id) && canAccessSite(incoming().site)
+      allow create: if canWrite() && isValidId(id) && canAccessSite(incoming().site)
         && incoming().modifiedBy is string
         && incoming().changes is list;
       // Ré-envoi identique autorisé (reprise de synchronisation) ; toute modification réelle est refusée
@@ -359,7 +385,7 @@ service cloud.firestore {
     match /fournisseur_edit_logs/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create: if isValidId(id) && canAccessSite(incoming().site)
+      allow create: if canWrite() && isValidId(id) && canAccessSite(incoming().site)
         && incoming().modifiedBy is string
         && incoming().changes is list;
       // Ré-envoi identique autorisé (reprise de synchronisation) ; toute modification réelle est refusée
@@ -370,7 +396,7 @@ service cloud.firestore {
     match /permis_edit_logs/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create: if isValidId(id) && canAccessSite(incoming().site)
+      allow create: if canWrite() && isValidId(id) && canAccessSite(incoming().site)
         && incoming().modifiedBy is string
         && incoming().changes is list;
       // Ré-envoi identique autorisé (reprise de synchronisation) ; toute modification réelle est refusée
@@ -381,7 +407,7 @@ service cloud.firestore {
     match /loi_edit_logs/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create: if isValidId(id) && canAccessSite(incoming().site)
+      allow create: if canWrite() && isValidId(id) && canAccessSite(incoming().site)
         && incoming().modifiedBy is string
         && incoming().changes is list;
       // Ré-envoi identique autorisé (reprise de synchronisation) ; toute modification réelle est refusée
@@ -392,7 +418,7 @@ service cloud.firestore {
     match /parametres_edit_logs/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create: if isValidId(id) && canAccessSite(incoming().site)
+      allow create: if canWrite() && isValidId(id) && canAccessSite(incoming().site)
         && incoming().modifiedBy is string
         && incoming().changes is list;
       // Ré-envoi identique autorisé (reprise de synchronisation) ; toute modification réelle est refusée
@@ -416,15 +442,15 @@ service cloud.firestore {
     match /documents_iso/{docId} {
       // Tous les agents peuvent lire les documents (pour accès terrain)
       allow read: if isApprovedUser();
-      // Seul l'admin peut créer, modifier, supprimer
-      allow create, update: if isAdmin();
-      allow delete: if isAdmin();
+      // Création / modification : tout compte sauf la Direction (lecture seule) ; suppression : Superadmin
+      allow create, update: if canWrite();
+      allow delete: if isSuperAdmin();
     }
 
     match /fournisseurs/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create, update: if canAccessSite(incoming().site);
+      allow create, update: if canWrite() && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
@@ -433,65 +459,58 @@ service cloud.firestore {
         !('site' in resource.data) || resource.data.site == null || resource.data.site == '' || canAccessSite(resource.data.site)
       );
       allow list: if isApprovedUser() && (hasTousSiteAccess() || !('site' in resource.data) || resource.data.site == null || hasMatchingSiteAccess(resource.data.site));
-      allow create, update: if canAccessSite(incoming().site);
+      allow create, update: if canWrite() && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /lois_evaluations/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create, update: if canAccessSite(incoming().site);
+      allow create, update: if canWrite() && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /exigences_conformite/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create: if isValidId(id) && canAccessSite(incoming().site);
-      allow update: if canAccessSite(existing().site) && canAccessSite(incoming().site);
+      allow create: if canWrite() && isValidId(id) && canAccessSite(incoming().site);
+      allow update: if canWrite() && canAccessSite(existing().site) && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /contexte_environnemental/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create, update: if canAccessSite(incoming().site) && incoming().site != 'TOUS' && id == 'ctx-' + incoming().site;
+      allow create, update: if canWrite() && canAccessSite(incoming().site) && incoming().site != 'TOUS' && id == 'ctx-' + incoming().site;
       allow delete: if isAdmin();
     }
 
     match /exercices_urgence/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create, update: if canAccessSite(incoming().site);
+      allow create, update: if canWrite() && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /coordinations_site/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create, update: if canAccessSite(incoming().site);
-      allow delete: if isAdmin() && canAccessSite(existing().site);
-    }
-
-    match /communications_externes/{id} {
-      allow get: if canReadSite(existing().site);
-      allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create, update: if canAccessSite(incoming().site);
+      allow create, update: if canWrite() && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /seuils_env/{id} {
       allow get: if canReadSite(existing().site);
       allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
-      allow create, update: if canAccessSite(incoming().site);
+      allow create, update: if canWrite() && canAccessSite(incoming().site);
       allow delete: if isAdmin() && canAccessSite(existing().site);
     }
 
     match /demandes_suppression/{id} {
       allow read: if isApprovedUser();
-      allow create: if isApprovedUser() && incoming().statut == 'EN_ATTENTE';
-      allow update: if isSuperAdmin();
-      allow delete: if isSuperAdmin();
+      allow create: if canWrite() && incoming().statut == 'EN_ATTENTE';
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
     }
   }
 }

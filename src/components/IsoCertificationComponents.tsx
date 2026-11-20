@@ -132,7 +132,7 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
     const dayOfMonth = now.getDate();
     const lastDayOfMonthDate = new Date(currentYear, now.getMonth() + 1, 0);
     const totalDaysInMonth = lastDayOfMonthDate.getDate();
-    const lastDayOfMonthStr = lastDayOfMonthDate.toISOString().split('T')[0];
+    const lastDayOfMonthStr = `${lastDayOfMonthDate.getFullYear()}-${String(lastDayOfMonthDate.getMonth() + 1).padStart(2, '0')}-${String(lastDayOfMonthDate.getDate()).padStart(2, '0')}`;
     const endOfYearStr = `${currentYear}-12-31`;
 
     const daysRemainingInMonth = Math.ceil((lastDayOfMonthDate.getTime() - now.getTime()) / (1000 * 3600 * 24));
@@ -524,6 +524,8 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
 
   // Clause link navigation mapping
   const getClauseLinkTab = (clauseCode: string): { label: string; tab: string } | null => {
+    if (clauseCode.includes('9.3')) return { label: "→ Voir la revue de direction (Clause 9.3)", tab: "direction" };
+    if (clauseCode.includes('8.6')) return { label: "→ Voir les attachements signés (Paramètres, Chantiers)", tab: "settings" };
     if (clauseCode.includes('8.4')) return { label: "→ Voir la gestion des fournisseurs (Clause 8.4)", tab: "fournisseurs" };
     if (clauseCode.includes('8.1.3')) return { label: "→ Voir la gestion des changements (Clause 8.1.3)", tab: "changements" };
     if (clauseCode.includes('8.1.2')) return { label: "→ Voir la hiérarchie des mesures CAPA (Clause 8.1.2)", tab: "capa" };

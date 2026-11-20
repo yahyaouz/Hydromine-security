@@ -15,11 +15,12 @@ import { DemandeSuppressionModal } from "./DemandeSuppressionModal";
 import { generateEvenementPDF } from "../lib/pdf";
 import { Pagination } from "./CommonUI";
 import { getTodayLocalDateString, getCurrentLocalTimeString } from "../lib/dateUtils";
+import { seesAllSites, canWriteData } from "../lib/permissions";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 export function EvenementModule() {
   const user = db.getCurrentUser();
-  const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
+  const isUserAdmin = seesAllSites(user);
   const defaultSite = isUserAdmin ? "TOUS" : (user?.site || "SMI");
 
   const [showForm, setShowForm] = useState(false);
@@ -128,7 +129,7 @@ export function EvenementModule() {
         <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase font-tech leading-none">
           Flash Accidents
         </h2>
-        <button
+        {canWriteData(db.getCurrentUser()) && <button
           onClick={() => {
             setEditingItem(null);
             setShowForm(true);
@@ -136,7 +137,7 @@ export function EvenementModule() {
           className="w-14 h-14 bg-mines text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all"
         >
           <Plus className="w-8 h-8 font-black" />
-        </button>
+        </button>}
       </div>
 
       <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-4">
@@ -237,7 +238,7 @@ export function EvenementModule() {
                         );
                       }
                       return (
-                        <button
+                        (canWriteData(db.getCurrentUser()) && <button
                           onClick={() => {
                             setEditingItem(item);
                             setShowForm(true);
@@ -246,7 +247,7 @@ export function EvenementModule() {
                           title="Modifier"
                         >
                           <Edit className="w-3.5 h-3.5" />
-                        </button>
+                        </button>)
                       );
                     })()}
                     <PDFDownloadLink
@@ -257,13 +258,13 @@ export function EvenementModule() {
                       <FileDown className="w-3.5 h-3.5" />
                     </PDFDownloadLink>
                     {isUserAdmin && (
-                      <button
+                      (canWriteData(db.getCurrentUser()) && <button
                         onClick={() => setDeleteTarget(item)}
                         className="p-2 bg-red-50 text-red-500 rounded-lg hover:bg-red-600 hover:text-white transition-all shadow-sm cursor-pointer"
                         title="Supprimer le rapport d'accident"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      </button>)
                     )}
                   </div>
                   <span
@@ -467,7 +468,7 @@ export function EvenementForm({
   const [formError, setFormError] = useState<string | null>(null);
 
   const formUser = db.getCurrentUser();
-  const formIsAdmin = !!(formUser && (formUser.role === "ADMIN_HSE" || (formUser as any).actualRole === "SUPER_ADMIN" || (formUser as any).actualRole === "ADMIN"));
+  const formIsAdmin = seesAllSites(formUser);
   // Un utilisateur non administrateur déclare uniquement pour son propre chantier
   const lockedSite: Site | null = formIsAdmin ? null : ((formUser?.site as Site) || "SMI");
 
@@ -514,9 +515,9 @@ export function EvenementForm({
       };
     }
     return {
-      type: "ACCIDENT",
-      site: lockedSite || "SMI",
-      gravite: 1,
+      type: "" as any,
+      site: (lockedSite || "") as any,
+      gravite: 0,
       estLTA: false,
       date: getTodayLocalDateString(),
       heure: getCurrentLocalTimeString(),
@@ -656,6 +657,9 @@ export function EvenementForm({
 
   // Contrôle de la saisie : renvoie un message d'erreur, ou null si tout est valide
   const validate = (): string | null => {
+    if (!data.type) return "ERREUR : Choisissez la nature de l'événement.";
+    if (!data.site) return "ERREUR : Choisissez le site.";
+    if (!(Number(data.gravite) >= 1 && Number(data.gravite) <= 5)) return "ERREUR : Choisissez la gravité réelle (1 à 5).";
     if (!(data.nom || "").trim()) return "ERREUR : Le nom de la personne concernée est obligatoire.";
     if (!data.date) return "ERREUR : La date de l'événement est obligatoire.";
     if (data.date > todayStr) return "ERREUR : La date de l'événement ne peut pas être dans le futur.";
@@ -853,6 +857,7 @@ export function EvenementForm({
                 })
               }
             >
+              {formIsAdmin && <option value="" disabled>— Choisir le site —</option>}
               {(formIsAdmin ? SITES : [lockedSite as Site]).map((s) => (
                 <option key={s} value={s}>
                   {s}
@@ -963,7 +968,7 @@ export function EvenementForm({
               ))}
             </div>
             <p className="text-[10px] font-black text-gray-500 uppercase tracking-wider ml-1 pt-1">
-              Niveau {data.gravite} / 5 — {GRAVITE_LABELS[data.gravite as number] || ""}
+              {Number(data.gravite) >= 1 ? `Niveau ${data.gravite} / 5 — ${GRAVITE_LABELS[data.gravite as number] || ""}` : "Gravité non renseignée"}
             </p>
           </div>
         </div>

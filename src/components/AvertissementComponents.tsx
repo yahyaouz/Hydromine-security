@@ -10,6 +10,7 @@ import { getTodayLocalDateString } from "../lib/dateUtils";
 import { generateAvertissementPDF } from "../lib/pdf";
 import { Pagination } from "./CommonUI";
 import { MANQUEMENTS, STATUT_LABELS, MODE_LABELS, LOG_LABELS, FENETRE_RECIDIVE_MOIS } from "../constants/avertissement";
+import { seesAllSites, isSuperUser, canWriteData } from "../lib/permissions";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 
@@ -28,7 +29,7 @@ const formatDateTimeFr = (iso?: string): string => {
 };
 
 const isAdminUser = (u: any): boolean =>
-  !!(u && (u.role === "ADMIN_HSE" || u.actualRole === "SUPER_ADMIN" || u.actualRole === "ADMIN"));
+  seesAllSites(u);
 
 const statutPlan = (s?: string): string => (s === "FAIT" ? "TERMINE" : s || "A FAIRE");
 
@@ -47,10 +48,12 @@ const STATUT_STYLES: Record<AvertissementStatut, string> = {
 export function AvertissementModule({ onViewWorkforce }: { onViewWorkforce: (name: string) => void }) {
   const user = db.getCurrentUser();
   const isAdmin = isAdminUser(user);
-  const allowed = isAdmin || user?.role === "CHEF_SITE";
+  // Superadmin : annulation ; Direction : consultation seule ; Responsable HSE / de chantier : émission sur leur chantier
+  const isSuper = isSuperUser(user);
+  const canWrite = canWriteData(user);
   const userSite = user?.site && user.site !== "TOUS" ? (user.site as string) : "";
 
-  const [view, setView] = useState<"form" | "history" | "journal">("form");
+  const [view, setView] = useState<"form" | "history" | "journal">(canWrite ? "form" : "history");
   const [, setVersion] = useState(0);
   const [search, setSearch] = useState("");
   const [filterSiteAdmin, setFilterSiteAdmin] = useState<Site | "TOUS">("TOUS");
@@ -67,20 +70,6 @@ export function AvertissementModule({ onViewWorkforce }: { onViewWorkforce: (nam
     const t = setTimeout(() => setNotice(null), 8000);
     return () => clearTimeout(t);
   }, [notice]);
-
-  if (!allowed) {
-    return (
-      <div className="p-8">
-        <div className="bg-amber-50 border border-amber-200 rounded-[2rem] p-8 text-center space-y-2">
-          <Shield className="w-8 h-8 text-amber-600 mx-auto" />
-          <p className="text-sm font-black text-amber-900 uppercase tracking-wide">Accès restreint</p>
-          <p className="text-xs font-semibold text-amber-900/80">
-            Les rappels à l'ordre sont réservés au Chef de site et à l'Admin HSE (données personnelles sensibles).
-          </p>
-        </div>
-      </div>
-    );
-  }
 
   // Un chef de site reste enfermé dans son chantier
   const siteScope = isAdmin ? filterSiteAdmin : userSite;
@@ -123,9 +112,11 @@ export function AvertissementModule({ onViewWorkforce }: { onViewWorkforce: (nam
   return (
     <div className="space-y-4">
       <div className="flex p-4 pb-0 gap-2">
-        <button onClick={() => setView("form")} className={tabClass("form")}>
-          ÉMETTRE
-        </button>
+        {canWrite && (
+          <button onClick={() => setView("form")} className={tabClass("form")}>
+            ÉMETTRE
+          </button>
+        )}
         <button onClick={() => setView("history")} className={tabClass("history")}>
           HISTORIQUE ({scoped.length})
         </button>
@@ -150,7 +141,7 @@ export function AvertissementModule({ onViewWorkforce }: { onViewWorkforce: (nam
       )}
 
       <AnimatePresence mode="wait">
-        {view === "form" ? (
+        {view === "form" && canWrite ? (
           <AvertissementForm
             defaultSite={isAdmin && filterSiteAdmin !== "TOUS" ? filterSiteAdmin : undefined}
             onSuccess={(created) => {
@@ -216,7 +207,8 @@ export function AvertissementModule({ onViewWorkforce }: { onViewWorkforce: (nam
                     <React.Fragment key={item.id}>
                       <AvertissementCard
                         item={item}
-                        isAdmin={isAdmin}
+                        isAdmin={isSuper}
+                        canWrite={canWrite}
                         onViewWorkforce={onViewWorkforce}
                         onNotice={setNotice}
                       />
@@ -265,11 +257,13 @@ export function AvertissementModule({ onViewWorkforce }: { onViewWorkforce: (nam
 function AvertissementCard({
   item,
   isAdmin,
+  canWrite,
   onViewWorkforce,
   onNotice,
 }: {
   item: Avertissement;
   isAdmin: boolean;
+  canWrite: boolean;
   onViewWorkforce: (name: string) => void;
   onNotice: (n: { text: string; type: "success" | "error" }) => void;
 }) {
@@ -478,7 +472,7 @@ function AvertissementCard({
         >
           <ExternalLink className="w-3.5 h-3.5 text-orange-400" /> Fiche Effectif
         </button>
-        {statut === "EMIS" && (
+        {canWrite && statut === "EMIS" && (
           <button
             onClick={() => { setError(null); setPanel(panel === "notif" ? null : "notif"); }}
             className="px-4 py-2 bg-sky-600 text-white font-black text-[9px] uppercase tracking-widest rounded-xl"
@@ -486,7 +480,7 @@ function AvertissementCard({
             Notifier au salarié
           </button>
         )}
-        {statut === "NOTIFIE" && (
+        {canWrite && statut === "NOTIFIE" && (
           <button
             onClick={() => { setError(null); setPanel(panel === "sign" ? null : "sign"); }}
             className="px-4 py-2 bg-emerald-600 text-white font-black text-[9px] uppercase tracking-widest rounded-xl"

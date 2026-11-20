@@ -15,6 +15,7 @@ import { generateSensibilisationPDF } from "../lib/pdf";
 import { Pagination } from "./CommonUI";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
 import { getCurrentLocalDateTimeString, getTodayLocalDateString } from "../lib/dateUtils";
+import { seesAllSites, canWriteData } from "../lib/permissions";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 const THEMES = [
@@ -55,7 +56,7 @@ const THEMES_ENVIRONNEMENT = [
 ];
 
 const isHseAdminUser = (u: any): boolean =>
-  !!(u && (u.role === "ADMIN_HSE" || u.actualRole === "SUPER_ADMIN" || u.actualRole === "ADMIN"));
+  seesAllSites(u);
 
 // Comparaison de texte insensible à la casse et aux accents
 const foldText = (t?: string | null): string =>
@@ -419,7 +420,7 @@ export function SensibilisationModule() {
             <History className="w-4 h-4 text-[#B8960C]" />
             <span>Journal des Modifs ({visibleLogs.length})</span>
           </button>
-          <button
+          {canWriteData(db.getCurrentUser()) && <button
             onClick={() => {
               if (activeTab === "SENSIBILISATIONS") {
                 setEditingItem(null);
@@ -432,7 +433,7 @@ export function SensibilisationModule() {
             title={activeTab === "SENSIBILISATIONS" ? "Nouvelle sensibilisation" : "Nouvel exercice d'urgence"}
           >
             <Plus className="w-6 h-6 font-black" />
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -618,7 +619,7 @@ export function SensibilisationModule() {
                     <span className="relative z-10 font-bold text-slate-700">Télécharger PDF</span>
                   </PDFDownloadLink>
 
-                  <button
+                  {canWriteData(db.getCurrentUser()) && <button
                     onClick={() => {
                       setEditingItem(item);
                       setShowForm(true);
@@ -627,16 +628,16 @@ export function SensibilisationModule() {
                   >
                     <Edit className="w-4 h-4 text-indigo-600 shrink-0" />
                     <span className="font-bold">Modifier</span>
-                  </button>
+                  </button>}
 
                   {isHseAdmin && (
-                    <button
+                    (canWriteData(db.getCurrentUser()) && <button
                       onClick={() => handleDeleteSensibilisation(item)}
                       className="p-3 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border border-red-200 rounded-2xl transition-all shadow-sm cursor-pointer active:scale-95 shrink-0"
                       title="Supprimer définitivement"
                     >
                       <Trash2 className="w-4 h-4" />
-                    </button>
+                    </button>)
                   )}
                 </div>
               </div>
@@ -762,12 +763,12 @@ export function SensibilisationModule() {
               <p className="text-xs text-slate-500 max-w-md mx-auto font-medium">
                 Conformément aux clauses ISO 45001 §8.2 et ISO 14001 §8.2, réalisez des exercices sur table, simulations ou évacuations périodiques pour tester la réactivité opérationnelle.
               </p>
-              <button
+              {canWriteData(db.getCurrentUser()) && <button
                 onClick={openExerciceModal}
                 className="mt-4 px-6 py-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-md inline-flex items-center gap-2"
               >
                 <Plus className="w-4 h-4" /> Consigner un exercice d'urgence
-              </button>
+              </button>}
             </div>
           ) : (
             <React.Fragment key={`ex|${filterSite}|${search}`}>
@@ -822,13 +823,13 @@ export function SensibilisationModule() {
 
                     <div className="flex items-center gap-2 self-end sm:self-auto">
                       {isHseAdmin && (
-                        <button
+                        (canWriteData(db.getCurrentUser()) && <button
                           onClick={() => handleDeleteExercice(ex)}
                           className="p-3 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border border-red-200 rounded-2xl transition-all shadow-sm cursor-pointer active:scale-95 shrink-0"
                           title="Supprimer l'exercice"
                         >
                           <Trash2 className="w-4 h-4" />
-                        </button>
+                        </button>)
                       )}
                     </div>
                   </div>
@@ -875,12 +876,12 @@ export function SensibilisationModule() {
                             CAPA #{ex.planActionId.slice(-6)} rattachée
                           </span>
                         ) : (
-                          <button
+                          (canWriteData(db.getCurrentUser()) && <button
                             onClick={() => openCapaModal(ex)}
                             className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-[10px] font-black uppercase tracking-wider transition-all shadow-sm flex items-center gap-1.5 cursor-pointer active:scale-95"
                           >
                             <Plus className="w-3.5 h-3.5" /> Créer une CAPA
-                          </button>
+                          </button>)
                         )}
                       </div>
                     )}
@@ -1301,7 +1302,7 @@ export function SensibilisationModule() {
                             </td>
                             <td className="p-4">
                               <div className="space-y-1.5 max-w-md">
-                                {log.changes.map((ch, idx) => (
+                                {(log.changes || []).map((ch, idx) => (
                                   <div key={idx} className="bg-amber-50/30 border border-amber-100 rounded-lg p-2 flex flex-col gap-1 text-[9.5px]">
                                     <span className="font-black text-[8px] uppercase tracking-wider text-amber-700">{ch.field}</span>
                                     <div className="flex items-center gap-1.5 font-semibold text-slate-600 flex-wrap">

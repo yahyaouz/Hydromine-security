@@ -24,7 +24,7 @@ import { Site, UserProfile, MessageOfficiel, MessageReponse, DemandeSuppression 
 
 import { FieldRecordsHub } from "./components/FieldRecordsHub";
 import { PilotageDashboard } from "./components/PilotageDashboard";
-import { MonthlyReportsModule } from "./components/MonthlyReportsModule";
+const MonthlyReportsModule = lazy(() => import("./components/MonthlyReportsModule").then(m => ({ default: m.MonthlyReportsModule })));
 import { OnboardingPage } from "./components/OnboardingPage";
 import { PendingApprovalPage } from "./components/PendingApprovalPage";
 import { RefusDemandeModal } from "./components/DemandeSuppressionModal";
@@ -32,33 +32,45 @@ import arrierePlan from "./assets/images/arriere_plan.webp";
 import bannerExcellence from "./assets/images/Banner excellence.jpg";
 
 // Modularized Components
-import { CAPAModule } from "./components/CAPAModule";
-import { AuditModule } from "./components/AuditComponents";
-import { SettingsModule } from "./components/SettingsModule";
-import { SensibilisationModule } from "./components/SensibilisationComponents";
-import { LawModule } from "./components/LawModule";
-import { SafetyCultureModule } from "./components/SafetyCultureComponents";
-import { EvenementModule } from "./components/EvenementComponents";
-import { AnomalyModule } from "./components/AnomalyComponents";
-import { AvertissementModule } from "./components/AvertissementComponents";
-import { ScoreSecuriteModule } from "./components/ScoreSecuriteModule";
-import { WorkforceModule } from "./components/WorkforceModule";
-import { VGPModule } from "./components/VGPComponents";
+const CAPAModule = lazy(() => import("./components/CAPAModule").then(m => ({ default: m.CAPAModule })));
+const AuditModule = lazy(() => import("./components/AuditComponents").then(m => ({ default: m.AuditModule })));
+const SettingsModule = lazy(() => import("./components/SettingsModule").then(m => ({ default: m.SettingsModule })));
+const SensibilisationModule = lazy(() => import("./components/SensibilisationComponents").then(m => ({ default: m.SensibilisationModule })));
+const LawModule = lazy(() => import("./components/LawModule").then(m => ({ default: m.LawModule })));
+const SafetyCultureModule = lazy(() => import("./components/SafetyCultureComponents").then(m => ({ default: m.SafetyCultureModule })));
+const EvenementModule = lazy(() => import("./components/EvenementComponents").then(m => ({ default: m.EvenementModule })));
+const AnomalyModule = lazy(() => import("./components/AnomalyComponents").then(m => ({ default: m.AnomalyModule })));
+const AvertissementModule = lazy(() => import("./components/AvertissementComponents").then(m => ({ default: m.AvertissementModule })));
+const ScoreSecuriteModule = lazy(() => import("./components/ScoreSecuriteModule").then(m => ({ default: m.ScoreSecuriteModule })));
+const WorkforceModule = lazy(() => import("./components/WorkforceModule").then(m => ({ default: m.WorkforceModule })));
+const VGPModule = lazy(() => import("./components/VGPComponents").then(m => ({ default: m.VGPModule })));
 const CertificationIsoModule = lazy(() => import("./components/IsoCertificationComponents").then(m => ({ default: m.CertificationIsoModule })));
 const DocumentsModule = lazy(() => import("./components/DocumentsModule").then(m => ({ default: m.DocumentsModule })));
 const DirectionDashboard = lazy(() => import("./components/DirectionDashboard").then(m => ({ default: m.DirectionDashboard })));
-import { RegistreRisquesModule, ObjectifsCiblesModule, ChangementsSmeModule, FournisseursModule } from "./components/RisquesObjectifsComponents";
-import { CartographieProcessusModule } from "./components/CartographieProcessusComponents";
-import { PermisTravailModule } from "./components/PermisTravailComponents";
+const RegistreRisquesModule = lazy(() => import("./components/RisquesObjectifsComponents").then(m => ({ default: m.RegistreRisquesModule })));
+const ObjectifsCiblesModule = lazy(() => import("./components/RisquesObjectifsComponents").then(m => ({ default: m.ObjectifsCiblesModule })));
+const ChangementsSmeModule = lazy(() => import("./components/RisquesObjectifsComponents").then(m => ({ default: m.ChangementsSmeModule })));
+const FournisseursModule = lazy(() => import("./components/RisquesObjectifsComponents").then(m => ({ default: m.FournisseursModule })));
+const CartographieProcessusModule = lazy(() => import("./components/CartographieProcessusComponents").then(m => ({ default: m.CartographieProcessusModule })));
+const PermisTravailModule = lazy(() => import("./components/PermisTravailComponents").then(m => ({ default: m.PermisTravailModule })));
 import { EmergencyAlertBanner } from "./components/EmergencyAlertBanner";
+import { isSuperUser, seesAllSites, canValidate, canWriteData, sessionRoleOf, roleLabel, roleLabelFromStored, hasValidSiteAssignment } from "./lib/permissions";
 
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
+// Accès au stockage local protégé : en navigation privée ou stockage bloqué, l'application ne doit pas planter
+const lsGet = (key: string): string | null => {
+  try { return localStorage.getItem(key); } catch { return null; }
+};
+const lsSet = (key: string, value: string): void => {
+  try { localStorage.setItem(key, value); } catch { /* stockage indisponible */ }
+};
+
 export default function App() {
   const [activeTab, setActiveTab] = useState("home");
   const [workforceSearch, setWorkforceSearch] = useState("");
   const [teslaMode, setTeslaMode] = useState(
-    () => localStorage.getItem("teslaMode") === "true",
+    () => lsGet("teslaMode") === "true",
   );
   const [unsynced, setUnsynced] = useState(0);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -94,7 +106,7 @@ export default function App() {
 
   // States for Mobile / Desktop simulation mode
   const [forceDesktop, setForceDesktop] = useState(
-    () => localStorage.getItem("forceDesktop") === "true"
+    () => lsGet("forceDesktop") === "true"
   );
   const [isMobileDevice, setIsMobileDevice] = useState(false);
   const [showMobileBanner, setShowMobileBanner] = useState(false);
@@ -208,13 +220,13 @@ export default function App() {
     
     try {
       const historyKey = "excellence_trace_" + user.id;
-      const currentTraces = JSON.parse(localStorage.getItem(historyKey) || "[]");
+      const currentTraces = JSON.parse(lsGet(historyKey) || "[]");
       currentTraces.unshift({
         action,
         detail,
         timestamp: new Date().toISOString()
       });
-      localStorage.setItem(historyKey, JSON.stringify(currentTraces.slice(0, 100)));
+      lsSet(historyKey, JSON.stringify(currentTraces.slice(0, 100)));
       window.dispatchEvent(new CustomEvent("trace-updated"));
     } catch (e) {
       console.error("Local trace storage error", e);
@@ -252,15 +264,15 @@ export default function App() {
     if (!user || !user.id) return;
     
     const timingKey = "excellence_active_sec_" + user.id;
-    if (!localStorage.getItem(timingKey)) {
-      localStorage.setItem(timingKey, "0");
+    if (!lsGet(timingKey)) {
+      lsSet(timingKey, "0");
     }
 
     const interval = setInterval(() => {
       if (document.hidden) return; // Ne compte que si l'onglet est au premier plan
       
-      const currentSeconds = Number(localStorage.getItem(timingKey) || "0") + 10;
-      localStorage.setItem(timingKey, currentSeconds.toString());
+      const currentSeconds = Number(lsGet(timingKey) || "0") + 10;
+      lsSet(timingKey, currentSeconds.toString());
       
       // Synchronisation avec Firestore toutes les 20 secondes
       if (currentSeconds % 20 === 0) {
@@ -322,8 +334,8 @@ export default function App() {
       const isNarrowMobile = window.innerWidth < 1024;
       setIsMobileDevice(isMobileUA || isNarrowMobile);
       
-      const bannerDismissed = localStorage.getItem("dismissMobileBanner") === "true";
-      if ((isMobileUA || isNarrowMobile) && !bannerDismissed && !localStorage.getItem("forceDesktop")) {
+      const bannerDismissed = lsGet("dismissMobileBanner") === "true";
+      if ((isMobileUA || isNarrowMobile) && !bannerDismissed && !lsGet("forceDesktop")) {
         setShowMobileBanner(true);
       }
     };
@@ -380,7 +392,7 @@ export default function App() {
             const accountRef = doc(firestore, 'accounts', firebaseUser.uid);
             unsubscribeAccountSnap = onSnapshot(accountRef, (docSnap) => {
               if (!docSnap.exists()) {
-                const isAlreadyOnboarded = localStorage.getItem('onboarded_' + firebaseUser.uid) === 'true';
+                const isAlreadyOnboarded = lsGet('onboarded_' + firebaseUser.uid) === 'true';
                 if (isAlreadyOnboarded) {
                   // User has completed onboarding, but their Firestore doc is missing => Rejected/Refused!
                   setPendingApproval(true);
@@ -404,7 +416,7 @@ export default function App() {
                   const userProfile: UserProfile = {
                     id: firebaseUser.uid,
                     name: account.name,
-                    role: (account.role === 'SUPER_ADMIN' || account.role === 'ADMIN') ? 'ADMIN_HSE' : 'INSPECTEUR',
+                    role: sessionRoleOf(account.role),
                     site: account.site,
                     avatar: '',
                   };
@@ -480,7 +492,7 @@ export default function App() {
       // Update pending accounts for admin if logged in
       const profile = db.getCurrentUser();
       const userRole = (profile as any)?.actualRole;
-      if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') {
+      if (userRole === 'SUPER_ADMIN') {
         const localAccounts = db.getAccountsLocal();
         const pending = localAccounts.filter((acc: any) => acc.active === false);
 
@@ -546,10 +558,15 @@ export default function App() {
     triggerSuccess("Synchronisation des données HSE terminée avec succès !");
   };
 
-  const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
-  const isSuperAdmin = !!(user && ((user as any).actualRole === "SUPER_ADMIN" || (user.role as string) === "SUPER_ADMIN" || (user as any).email === "yahyaouzrirou@gmail.com"));
-  const isDirectionAllowed = isSuperAdmin || !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "ADMIN_HSE"));
-  const isHseAgent = !!(user && (user.role === "ADMIN_HSE" || user.role === "CHEF_SITE" || user.role === "INSPECTEUR" || isUserAdmin || isSuperAdmin));
+  // Périmètre : Superadmin et Direction voient tous les chantiers, les autres uniquement le leur
+  const isUserAdmin = seesAllSites(user);
+  const isSuperAdmin = isSuperUser(user);
+  // Validation (demandes de suppression, validation d'audit) : Superadmin + Direction
+  const canValidateUser = canValidate(user);
+  // Direction : consultation et validation uniquement
+  const isReadOnlyUser = !!user && !canWriteData(user);
+  const isDirectionAllowed = canValidateUser;
+  const isHseAgent = !!user;
 
   useEffect(() => {
     if (activeTab === "direction" && !isDirectionAllowed) {
@@ -567,7 +584,7 @@ export default function App() {
 
   // Real-time listener for pending_requests
   useEffect(() => {
-    if (!isUserAdmin) {
+    if (!isSuperAdmin) {
       setPendingRequests([]);
       return;
     }
@@ -604,7 +621,7 @@ export default function App() {
     );
 
     return () => unsubscribe();
-  }, [isUserAdmin]);
+  }, [isSuperAdmin]);
 
   // Real-time listener for messages_officiels
   useEffect(() => {
@@ -615,8 +632,7 @@ export default function App() {
 
     const unsubscribe = db.onMessagesChange(() => {
       const currentSite = user.site || 'SMI';
-      const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
-      const userSiteArg = isUserAdmin ? 'TOUS' : currentSite;
+      const userSiteArg = seesAllSites(user) ? 'TOUS' : currentSite;
       const msgs = db.getMessagesOfficiels(userSiteArg, user.id, (user as any).email);
       setMessagesOfficiels(msgs);
 
@@ -672,11 +688,24 @@ export default function App() {
     setTimeout(() => setShowError(false), 4500);
   };
 
+  // Verrou « Direction = lecture seule » : message unique si une écriture est refusée
+  useEffect(() => {
+    let last = 0;
+    const onReadOnly = (e: Event) => {
+      const now = Date.now();
+      if (now - last < 3000) return;
+      last = now;
+      triggerError(String((e as CustomEvent).detail || "Lecture seule : modification non autorisée pour ce rôle."));
+    };
+    window.addEventListener("excellence:readonly", onReadOnly);
+    return () => window.removeEventListener("excellence:readonly", onReadOnly);
+  }, []);
+
   const pendingDeletions = auditsParent.filter((a) => a.deleteRequested);
   const pendingDeletionsCount = pendingDeletions.length;
   const pendingDemandesSuppression = demandesSuppression.filter((d) => d.statut === 'EN_ATTENTE');
   const unreadMessagesCount = messagesOfficiels.filter(m => !m.lu.includes(user?.id || '')).length;
-  const totalPendingNotifications = pendingDeletionsCount + (isUserAdmin ? pendingRequests.length : 0) + unreadMessagesCount + (isSuperAdmin ? pendingDemandesSuppression.length : 0);
+  const totalPendingNotifications = pendingDeletionsCount + (isSuperAdmin ? pendingRequests.length : 0) + unreadMessagesCount + (canValidateUser ? pendingDemandesSuppression.length : 0);
 
   if (authLoading) {
     return (
@@ -698,7 +727,7 @@ export default function App() {
         onComplete={async (submittedDetails) => {
           setAuthLoading(true);
           try {
-            localStorage.setItem('onboarded_' + fbUser.uid, 'true');
+            lsSet('onboarded_' + fbUser.uid, 'true');
             const acc = await db.registerNewAccount(
               fbUser.uid,
               fbUser.email || '',
@@ -749,6 +778,32 @@ export default function App() {
         authError={authError} 
         setAuthError={setAuthError} 
       />
+    );
+  }
+
+  if (!hasValidSiteAssignment(user)) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 font-sans">
+        <div className="bg-white rounded-[2.5rem] border border-slate-200/60 p-10 shadow-xl max-w-md w-full text-center space-y-4">
+          <ShieldAlert className="w-14 h-14 text-amber-500 mx-auto" />
+          <h2 className="text-base font-black uppercase tracking-tight text-slate-900">Aucun chantier affecté</h2>
+          <p className="text-xs text-slate-500 font-medium leading-relaxed">
+            Votre compte ({roleLabel(user)}) n'est rattaché à aucun chantier valide.
+            Demandez au Superadmin de vous affecter à votre chantier (SMI, Oumejrane, Koudia, Ouansimi ou Bou-Azzer).
+          </p>
+          <button
+            type="button"
+            onClick={async () => {
+              setAuthLoading(true);
+              await db.logout();
+              setAuthLoading(false);
+            }}
+            className="px-5 py-3 rounded-2xl bg-slate-900 text-white text-[10px] font-black uppercase tracking-widest"
+          >
+            Se déconnecter
+          </button>
+        </div>
+      </div>
     );
   }
 
@@ -1086,7 +1141,7 @@ export default function App() {
             sidebarOpen={sidebarOpen}
           />
 
-          {isSuperAdmin && (
+          {!!user && (
             <SidebarNavItem
               active={activeTab === "settings"}
               icon={<Settings />}
@@ -1118,7 +1173,7 @@ export default function App() {
                   {user.name}
                 </p>
                 <p className="text-[9px] text-[#991b1b] font-bold uppercase truncate">
-                  {user.role}
+                  {roleLabel(user)}
                 </p>
               </div>
             )}
@@ -1226,6 +1281,15 @@ export default function App() {
               </div>
             )}
 
+            {isReadOnlyUser && (
+              <span
+                data-testid="readonly-chip"
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl border border-amber-200 bg-amber-50 text-amber-800 text-[9px] font-black uppercase tracking-widest"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" /> Lecture seule · Validation
+              </span>
+            )}
+
 
           </div>
 
@@ -1236,7 +1300,7 @@ export default function App() {
               onClick={() => {
                 const newVal = !teslaMode;
                 setTeslaMode(newVal);
-                localStorage.setItem("teslaMode", String(newVal));
+                lsSet("teslaMode", String(newVal));
               }}
               className={`relative overflow-hidden flex items-center justify-center transition-all duration-500 border cursor-pointer ${
                 teslaMode
@@ -1261,7 +1325,7 @@ export default function App() {
                 onClick={() => {
                   const newVal = !forceDesktop;
                   setForceDesktop(newVal);
-                  localStorage.setItem("forceDesktop", String(newVal));
+                  lsSet("forceDesktop", String(newVal));
                 }}
                 className={`relative overflow-hidden flex items-center gap-2.5 px-5 py-3 rounded-2xl text-[10px] font-black uppercase tracking-[0.14em] transition-all duration-500 border cursor-pointer ${
                   forceDesktop
@@ -1328,7 +1392,7 @@ export default function App() {
             </button>
 
             <div
-              onClick={() => isSuperAdmin && setActiveTab("settings")}
+              onClick={() => setActiveTab("settings")}
               className="w-12 h-12 rounded-2xl bg-gradient-to-br from-slate-800 to-slate-900 flex items-center justify-center text-white font-black text-sm shadow-xl cursor-pointer hover:scale-105 active:scale-95 transition-all italic border border-white/10"
             >
               {user.name.charAt(0)}
@@ -1369,7 +1433,7 @@ export default function App() {
                   <button
                     onClick={() => {
                       setForceDesktop(true);
-                      localStorage.setItem("forceDesktop", "true");
+                      lsSet("forceDesktop", "true");
                     }}
                     className={`px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer ${
                       teslaMode
@@ -1382,7 +1446,7 @@ export default function App() {
                   <button
                     onClick={() => {
                       setShowMobileBanner(false);
-                      localStorage.setItem("dismissMobileBanner", "true");
+                      lsSet("dismissMobileBanner", "true");
                     }}
                     className={`px-3 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer ${
                       teslaMode
@@ -1397,7 +1461,8 @@ export default function App() {
             )}
           </AnimatePresence>
 
-          {/* Quick Action FAB */}
+          {/* Quick Action FAB (saisie : masqué pour la Direction en lecture seule) */}
+          {!isReadOnlyUser && (
           <div className="fixed bottom-10 right-10 z-[100] flex flex-col items-end gap-3 translate-x-4 md:translate-x-0">
             <AnimatePresence>
               {isActionMenuOpen && (
@@ -1457,6 +1522,7 @@ export default function App() {
               <Plus className="w-10 h-10" />
             </button>
           </div>
+          )}
           {showSuccess && (
             <motion.div
               initial={{ opacity: 0, y: -20 }}
@@ -1485,6 +1551,12 @@ export default function App() {
             </motion.div>
           )}
 
+          <Suspense fallback={
+            <div className="flex flex-col items-center justify-center py-24 space-y-3">
+              <div className="w-10 h-10 border-3 border-[#D4AF37] border-t-transparent rounded-full animate-spin" />
+              <span className="text-xs font-black uppercase tracking-widest text-[#D4AF37]">Chargement…</span>
+            </div>
+          }>
           <AnimatePresence mode="wait">
             {activeTab === "home" && (
               <PilotageDashboard teslaMode={teslaMode} />
@@ -1548,7 +1620,7 @@ export default function App() {
               />
             )}
             {activeTab === "score-securite" && <ScoreSecuriteModule />}
-            {activeTab === "settings" && isSuperAdmin && (
+            {activeTab === "settings" && (
               <SettingsModule
                 user={user}
                 setUser={(u) => {
@@ -1601,6 +1673,7 @@ export default function App() {
 
 
           </AnimatePresence>
+          </Suspense>
         </section>
       </main>
 
@@ -1642,9 +1715,7 @@ export default function App() {
                     <p
                       className={`text-[10px] font-bold uppercase tracking-wider ${teslaMode ? "text-zinc-400" : "text-slate-400"}`}
                     >
-                      {user.role === "ADMIN_HSE"
-                        ? "Yahya Ouzrirou - Directeur HSE (Admin)"
-                        : `${user.name} - ${user.role}`}
+                      {`${user.name} - ${roleLabel(user)}`}
                     </p>
                   </div>
                 </div>
@@ -1712,7 +1783,7 @@ export default function App() {
                   );
                 })()}
 
-                {user.role !== "ADMIN_HSE" ? (
+                {!canValidateUser ? (
                   <div className="text-center py-10 space-y-4 border border-dashed rounded-[2rem] p-6 border-slate-200">
                     <ShieldCheck className="w-16 h-16 text-emerald-500 mx-auto" />
                     <div>
@@ -1720,9 +1791,8 @@ export default function App() {
                         Validation Requise
                       </h4>
                       <p className="text-[12px] text-slate-500 mt-2 max-w-md mx-auto">
-                        Seul le Directeur HSE (**Yahya Ouzrirou**) a les accès
-                        requis pour exécuter la suppression définitive des
-                        fiches de visite de terrain.
+                        Seuls le Superadmin et la Direction peuvent valider la
+                        suppression des fiches de visite de terrain.
                       </p>
                       {pendingDeletions.length > 0 ? (
                         <div className="mt-4 p-3 bg-amber-50 text-amber-800 rounded-2xl text-[10px] inline-block font-semibold">
@@ -1739,7 +1809,8 @@ export default function App() {
                   </div>
                 ) : (
                   <>
-                    {/* Block 1: Demandes de création de compte en attente */}
+                    {/* Block 1: Demandes de création de compte en attente (Superadmin) */}
+                    {isSuperAdmin && (
                     <div className="space-y-3 pb-6 border-b border-dashed border-slate-200">
                       <div className="flex items-center justify-between">
                         <h4 className="text-[10px] font-black uppercase tracking-widest text-[#E82127]">
@@ -1777,7 +1848,7 @@ export default function App() {
                                     {account.site}
                                   </span>
                                   <span className="text-[8px] font-black bg-purple-100 text-purple-700 px-2 py-0.5 rounded-md uppercase">
-                                    {account.role || 'HSE_AGENT'}
+                                    {roleLabelFromStored(account.role || 'HSE_AGENT', account.site)}
                                   </span>
                                 </div>
                                 <h5 className="text-[12px] font-black text-slate-950">
@@ -1801,8 +1872,12 @@ export default function App() {
                               <div className="flex gap-2 shrink-0 self-end md:self-center">
                                 <button
                                   onClick={async () => {
-                                    await db.rejectUser(account.uid);
-                                    triggerSuccess(`Demande de ${account.name} rejetée.`);
+                                    try {
+                                      await db.rejectUser(account.uid);
+                                      triggerSuccess(`Demande de ${account.name} rejetée.`);
+                                    } catch (e) {
+                                      triggerSuccess("Action impossible : droits insuffisants ou erreur réseau.");
+                                    }
                                   }}
                                   className={`px-3 py-2 text-[9px] font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer border ${
                                     teslaMode
@@ -1814,9 +1889,13 @@ export default function App() {
                                 </button>
                                 <button
                                   onClick={async () => {
-                                    await db.approveUser(account.uid);
-                                    triggerSuccess(`Compte approuvé — ${account.name} a été activé sur ${account.site}`);
-                                    db.logAuditEvent("APPROBATION_COMPTE", `${account.name} (${account.uid}) activé pour site ${account.site}`);
+                                    try {
+                                      await db.approveUser(account.uid);
+                                      triggerSuccess(`Compte approuvé — ${account.name} a été activé sur ${account.site}`);
+                                      db.logAuditEvent("APPROBATION_COMPTE", `${account.name} (${account.uid}) activé pour site ${account.site}`);
+                                    } catch (e) {
+                                      triggerSuccess("Action impossible : droits insuffisants ou erreur réseau.");
+                                    }
                                   }}
                                   className="px-3 py-2 text-[9px] font-black uppercase tracking-wider rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition-all cursor-pointer shadow-sm"
                                 >
@@ -1828,6 +1907,8 @@ export default function App() {
                         </div>
                       )}
                     </div>
+
+                    )}
 
                     {/* Block 2: Demandes de suppression de Visites de Terrain */}
                     <div className="space-y-3 pt-4">
@@ -1888,9 +1969,9 @@ export default function App() {
                               <div className="flex gap-2 shrink-0 self-end md:self-center">
                                 <button
                                   onClick={async () => {
-                                    await db.updateAudit(audit.id, {
+                                    await db.runValidation(() => db.updateAudit(audit.id, {
                                       deleteRequested: false,
-                                    });
+                                    }));
                                     triggerSuccess(
                                       "Demande de suppression rejetée — visite conservée.",
                                     );
@@ -1905,7 +1986,7 @@ export default function App() {
                                 </button>
                                 <button
                                   onClick={async () => {
-                                    await db.deleteAudit(audit.id, user.name);
+                                    await db.runValidation(() => db.deleteAudit(audit.id, user.name));
                                     triggerSuccess(
                                       "Visite déplacée vers la Corbeille HSE.",
                                     );
@@ -1922,7 +2003,7 @@ export default function App() {
                     </div>
 
                     {/* Block 3: Demandes de suppression des modules (ISO, Risques, Fournisseurs, etc.) */}
-                    {isSuperAdmin ? (
+                    {canValidateUser ? (
                       <div className="space-y-3 pt-6 border-t border-slate-200/60">
                         <div className="flex items-center justify-between">
                           <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-400">

@@ -18,6 +18,7 @@ import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
 import excellenceLogo from "../assets/images/excellence_logo.webp";
 import { DemandeSuppressionModal } from "./DemandeSuppressionModal";
+import { canWriteData, canWriteRevueDirection } from "../lib/permissions";
 
 // ---------- Aides de date (heure LOCALE, jamais UTC) ----------
 const localMonth = (d: Date = new Date()): string =>
@@ -82,6 +83,12 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
   const [formRisquesOpportunites, setFormRisquesOpportunites] = useState('');
   const [formEvolutionObligations, setFormEvolutionObligations] = useState('');
   const [formEvolutionAspects, setFormEvolutionAspects] = useState('');
+  const [formQ1, setFormQ1] = useState('');
+  const [formQ2, setFormQ2] = useState('');
+  const [formQ3, setFormQ3] = useState('');
+  const [formQ4, setFormQ4] = useState('');
+  const [formQ5, setFormQ5] = useState('');
+  const [formQ6, setFormQ6] = useState('');
   const [formCommunicationsPartiesInteressees, setFormCommunicationsPartiesInteressees] = useState('');
   const [formConclusionAdequationEfficacite, setFormConclusionAdequationEfficacite] = useState('');
   const [formBesoinsRessources, setFormBesoinsRessources] = useState('');
@@ -128,6 +135,12 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
     setFormRisquesOpportunites('');
     setFormEvolutionObligations('');
     setFormEvolutionAspects('');
+    setFormQ1('');
+    setFormQ2('');
+    setFormQ3('');
+    setFormQ4('');
+    setFormQ5('');
+    setFormQ6('');
     setFormCommunicationsPartiesInteressees('');
     setFormConclusionAdequationEfficacite('');
     setFormBesoinsRessources('');
@@ -172,6 +185,12 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
     setFormRisquesOpportunites(r.risquesOpportunites || '');
     setFormEvolutionObligations(r.evolutionObligationsPartiesInteressees || '');
     setFormEvolutionAspects(r.evolutionAspectsSignificatifs || '');
+    setFormQ1(r.evolutionBesoinsAttentesQualite || '');
+    setFormQ2(r.realisationObjectifsQualite || '');
+    setFormQ3(r.performanceProcessusConformiteService || '');
+    setFormQ4(r.performancePrestatairesExternes || '');
+    setFormQ5(r.efficaciteActionsRisques || '');
+    setFormQ6(r.efficaciteActionsOpportunites || '');
     setFormCommunicationsPartiesInteressees(r.communicationsPartiesInteressees || '');
     setFormConclusionAdequationEfficacite(r.conclusionAdequationEfficacite || '');
     setFormBesoinsRessources(r.besoinsRessources || '');
@@ -308,6 +327,12 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
       risquesOpportunites: formRisquesOpportunites,
       evolutionObligationsPartiesInteressees: formEvolutionObligations,
       evolutionAspectsSignificatifs: formEvolutionAspects,
+      evolutionBesoinsAttentesQualite: formQ1,
+      realisationObjectifsQualite: formQ2,
+      performanceProcessusConformiteService: formQ3,
+      performancePrestatairesExternes: formQ4,
+      efficaciteActionsRisques: formQ5,
+      efficaciteActionsOpportunites: formQ6,
       communicationsPartiesInteressees: formCommunicationsPartiesInteressees,
       conclusionAdequationEfficacite: formConclusionAdequationEfficacite,
       besoinsRessources: formBesoinsRessources,
@@ -406,13 +431,13 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
             <option value="BOU-AZZER">Bou-Azzer</option>
           </select>
 
-          <button
+          {canWriteRevueDirection(db.getCurrentUser()) && <button
             onClick={handleOpenNew}
             className="flex items-center gap-2 bg-[#D4AF37] hover:bg-[#B8960C] text-slate-950 font-black px-4 py-2 rounded-xl text-xs uppercase tracking-wider transition-all shadow-md shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             Nouvelle Revue
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -481,20 +506,20 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
                         Compte-Rendu PDF
                       </a>
                     )}
-                    <button
+                    {canWriteRevueDirection(db.getCurrentUser()) && <button
                       onClick={() => handleOpenEdit(r)}
                       className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer"
                       title="Éditer"
                     >
                       <Edit className="w-4 h-4" />
-                    </button>
-                    <button
+                    </button>}
+                    {canWriteData(db.getCurrentUser()) && <button
                       onClick={() => handleDelete(r)}
                       className="p-2 rounded-xl bg-red-950/40 hover:bg-red-900/60 text-red-400 border border-red-800/50 cursor-pointer"
                       title="Supprimer"
                     >
                       <Trash2 className="w-4 h-4" />
-                    </button>
+                    </button>}
                     <button
                       onClick={() => setExpandedRevueId(isExpanded ? null : r.id)}
                       className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer"
@@ -605,6 +630,42 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
                           <p className="text-slate-300 whitespace-pre-wrap">{r.communicationsPartiesInteressees}</p>
                         </div>
                       )}
+                      {r.evolutionBesoinsAttentesQualite && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Changements dans les besoins et attentes des parties intéressées pertinentes pour le SMQ (ISO 9001:2026 §9.3.2 c) :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.evolutionBesoinsAttentesQualite}</p>
+                        </div>
+                      )}
+                      {r.realisationObjectifsQualite && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Degré de réalisation des objectifs qualité (ISO 9001:2026 §9.3.2 d 5) :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.realisationObjectifsQualite}</p>
+                        </div>
+                      )}
+                      {r.performanceProcessusConformiteService && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Performance des processus et conformité du service rendu (ISO 9001:2026 §9.3.2 d 6) :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.performanceProcessusConformiteService}</p>
+                        </div>
+                      )}
+                      {r.performancePrestatairesExternes && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Performance des prestataires externes (ISO 9001:2026 §9.3.2 d 7) :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.performancePrestatairesExternes}</p>
+                        </div>
+                      )}
+                      {r.efficaciteActionsRisques && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Efficacité des actions mises en œuvre pour répondre aux risques (ISO 9001:2026 §9.3.2 g, voir 6.1.2) :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.efficaciteActionsRisques}</p>
+                        </div>
+                      )}
+                      {r.efficaciteActionsOpportunites && (
+                        <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
+                          <strong className="text-[#D4AF37] block font-semibold mb-1">Efficacité des actions mises en œuvre pour répondre aux opportunités (ISO 9001:2026 §9.3.2 h, voir 6.1.3) :</strong>
+                          <p className="text-slate-300 whitespace-pre-wrap">{r.efficaciteActionsOpportunites}</p>
+                        </div>
+                      )}
                       {r.adequationRessources && (
                         <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800/80">
                           <strong className="text-[#D4AF37] block font-semibold mb-1">Adéquation des ressources (9.3 e) :</strong>
@@ -691,7 +752,7 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
                                   Responsable: <strong className="text-slate-300">{dec.responsable || 'Non assigné'}</strong> · Délai: <strong className="text-slate-300">{dec.delai || 'Non fixé'}</strong>
                                 </p>
                               </div>
-                              <button
+                              {canWriteRevueDirection(db.getCurrentUser()) && <button
                                 onClick={() => handleToggleDecisionStatus(r, idx)}
                                 className={`px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border shrink-0 cursor-pointer transition-all ${
                                   dec.statut === 'TERMINE'
@@ -700,7 +761,7 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
                                 }`}
                               >
                                 {dec.statut === 'TERMINE' ? '✓ TERMINÉ' : 'EN COURS'}
-                              </button>
+                              </button>}
                             </div>
                           ))}
                         </div>
@@ -743,7 +804,7 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
             <div className="flex border-b border-slate-800 bg-slate-950/30 px-6 gap-2 overflow-x-auto text-xs font-bold uppercase tracking-wider">
               {[
                 { id: 'GENERAL', label: '1. Général' },
-                { id: 'ENTREES', label: '2. Entrées (§9.3 a-g)' },
+                { id: 'ENTREES', label: '2. Entrées (§9.3.2)' },
                 { id: 'DECISIONS', label: '3. Sorties & Décisions' },
                 { id: 'PIECES', label: '4. Pièce Jointe PDF' },
               ].map(tab => (
@@ -1008,6 +1069,77 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
                       value={formEntreeOpportunites}
                       onChange={(e) => setFormEntreeOpportunites(e.target.value)}
                       placeholder="Pistes de progrès et initiatives d'amélioration continue SST identifiées en entrée..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-800">
+                    <p className="text-[#D4AF37] font-black uppercase tracking-wider mb-1">Éléments d'entrée propres à ISO 9001:2026 §9.3.2</p>
+                    <p className="text-slate-500 mb-3">Correspondance avec les champs ci-dessus : a = champ 1 ; b = champ 2 ; d 1 = champ 4 ; d 2 = champ 5 ; d 3 = champ 7 ; d 4 = champ 11 (satisfaction et retours) ; e = opportunités d'amélioration ; f = champ 10 (ressources).</p>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">Changements dans les besoins et attentes des parties intéressées pertinentes pour le SMQ (ISO 9001:2026 §9.3.2 c)</label>
+                    <textarea
+                      rows={2}
+                      value={formQ1}
+                      onChange={(e) => setFormQ1(e.target.value)}
+                      placeholder="Nouvelles exigences du client, des autorités ou d'autres parties intéressées depuis la dernière revue..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">Degré de réalisation des objectifs qualité (ISO 9001:2026 §9.3.2 d 5)</label>
+                    <textarea
+                      rows={2}
+                      value={formQ2}
+                      onChange={(e) => setFormQ2(e.target.value)}
+                      placeholder="Objectifs qualité atteints, en cours ou non atteints, avec les chiffres du chantier..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">Performance des processus et conformité du service rendu (ISO 9001:2026 §9.3.2 d 6)</label>
+                    <textarea
+                      rows={2}
+                      value={formQ3}
+                      onChange={(e) => setFormQ3(e.target.value)}
+                      placeholder="Respect des exigences du client (avancement, délais), attachements signés, réserves ou écarts constatés..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">Performance des prestataires externes (ISO 9001:2026 §9.3.2 d 7)</label>
+                    <textarea
+                      rows={2}
+                      value={formQ4}
+                      onChange={(e) => setFormQ4(e.target.value)}
+                      placeholder="Évaluation des fournisseurs et sous-traitants : livraison, conformité, incidents..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">Efficacité des actions mises en œuvre pour répondre aux risques (ISO 9001:2026 §9.3.2 g, voir 6.1.2)</label>
+                    <textarea
+                      rows={2}
+                      value={formQ5}
+                      onChange={(e) => setFormQ5(e.target.value)}
+                      placeholder="Les actions décidées face aux risques ont-elles produit l'effet attendu ?"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-400 font-semibold mb-1">Efficacité des actions mises en œuvre pour répondre aux opportunités (ISO 9001:2026 §9.3.2 h, voir 6.1.3)</label>
+                    <textarea
+                      rows={2}
+                      value={formQ6}
+                      onChange={(e) => setFormQ6(e.target.value)}
+                      placeholder="Les actions décidées face aux opportunités ont-elles produit l'effet attendu ?"
                       className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
                     />
                   </div>

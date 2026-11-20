@@ -9,6 +9,7 @@ import { Pagination } from "./CommonUI";
 import { sanitizeInput } from "../lib/security";
 import { getTodayLocalDateString, getCurrentLocalDateTimeString } from "../lib/dateUtils";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
+import { seesAllSites, canWriteData } from "../lib/permissions";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 const HAB_TYPES: Habilitation["type"][] = [
@@ -27,7 +28,7 @@ const APTITUDES: { value: SuiviMedicalTravailleur["statutAptitude"]; label: stri
 ];
 
 const isAdminUser = (u: any) =>
-  u?.role === "ADMIN_HSE" || u?.actualRole === "SUPER_ADMIN" || u?.actualRole === "ADMIN";
+  seesAllSites(u);
 
 // Recherche insensible aux accents et à la casse
 const normText = (s: string) =>
@@ -171,6 +172,9 @@ export function WorkforceModule({
         showToast("Collaborateur enregistré.");
       }
       setForm(null);
+    } catch (err) {
+      console.warn("[Effectifs] enregistrement impossible", err);
+      setFormError("L'enregistrement a échoué (erreur réseau ou droits insuffisants). Vos saisies sont conservées : réessayez.");
     } finally {
       setSaving(false);
     }
@@ -178,7 +182,13 @@ export function WorkforceModule({
 
   // ───────── Actif / suppression ─────────
   const toggleActif = async (w: Travailleur) => {
-    await db.updateTravailleur(w.id, { actif: w.actif === false });
+    try {
+      await db.updateTravailleur(w.id, { actif: w.actif === false });
+    } catch (err) {
+      console.warn("[Effectifs] changement de statut impossible", err);
+      showToast("Échec : le statut n'a pas été modifié.");
+      return;
+    }
     showToast(w.actif === false ? "Collaborateur réactivé." : "Collaborateur passé en inactif.");
   };
 
@@ -235,13 +245,13 @@ export function WorkforceModule({
             </p>
           </div>
         </div>
-        <button
+        {canWriteData(db.getCurrentUser()) && <button
           onClick={openAdd}
           className="flex items-center gap-2 px-5 py-3 bg-white/90 hover:bg-white text-slate-900 border border-[#D4AF37]/40 rounded-xl font-black text-[10px] uppercase tracking-wider shadow-sm transition-all"
         >
           <UserPlus className="w-4 h-4 text-[#B8960C]" />
           <span>Nouveau collaborateur</span>
-        </button>
+        </button>}
       </div>
 
       <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-4">
@@ -318,20 +328,20 @@ export function WorkforceModule({
                   <button onClick={() => { setDossierId(w.id); setTab("points"); }} className="px-4 py-2 rounded-xl bg-slate-900 text-white text-[9px] font-black uppercase tracking-wider">
                     Dossier
                   </button>
-                  <button onClick={() => openEdit(w)} title="Modifier" className="p-2.5 rounded-xl bg-amber-50 text-amber-700 hover:bg-amber-100">
+                  {canWriteData(db.getCurrentUser()) && <button onClick={() => openEdit(w)} title="Modifier" className="p-2.5 rounded-xl bg-amber-50 text-amber-700 hover:bg-amber-100">
                     <Edit className="w-4 h-4" />
-                  </button>
+                  </button>}
                   <button onClick={() => toggleActif(w)} className="px-3 py-2 rounded-xl bg-slate-100 text-slate-600 text-[9px] font-black uppercase tracking-wider hover:bg-slate-200">
                     {w.actif === false ? "Réactiver" : "Inactif"}
                   </button>
                   {isAdmin && (
-                    <button
+                    (canWriteData(db.getCurrentUser()) && <button
                       onClick={() => setDeleteTarget({ worker: w, links: findLinks(w) })}
                       title="Supprimer"
                       className="p-2.5 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100"
                     >
                       <Trash2 className="w-4 h-4" />
-                    </button>
+                    </button>)
                   )}
                 </div>
               </div>
@@ -482,13 +492,18 @@ function PointsTab({ worker, showToast }: { worker: Travailleur; showToast: (t: 
     const auteur = (user?.name || "").trim();
     if (!auteur) { setErr("Utilisateur non identifié : reconnectez-vous."); return; }
     setErr(null);
-    await db.addWorkerPointage(worker.id, {
-      date: getCurrentLocalDateTimeString(),
-      point: delta,
-      rating: "Ajustement manuel",
-      explanation: text,
-      auditeur: auteur,
-    });
+    try {
+      await db.addWorkerPointage(worker.id, {
+        date: getCurrentLocalDateTimeString(),
+        point: delta,
+        rating: "Ajustement manuel",
+        explanation: text,
+        auditeur: auteur,
+      });
+    } catch (e) {
+      setErr("Enregistrement impossible : droits insuffisants ou erreur réseau.");
+      return;
+    }
     setMotif("");
     showToast("Points mis à jour.");
   };
@@ -595,12 +610,14 @@ function HabilitationsTab({ worker, showToast }: { worker: Travailleur; showToas
     if (hExp && hExp < hObt) { setHErr("La date d'expiration ne peut pas précéder la date d'obtention."); return; }
     setHErr(null);
     const entry: Habilitation = { type: hType, dateObtention: hObt, dateExpiration: hExp };
-    await db.updateTravailleur(worker.id, { habilitations: [...habs, entry] });
+    try { await db.updateTravailleur(worker.id, { habilitations: [...habs, entry] }); }
+    catch (e) { setHErr("Enregistrement impossible : droits insuffisants ou erreur réseau."); return; }
     setHObt(""); setHExp("");
     showToast("Habilitation ajoutée.");
   };
   const removeHab = async (idx: number) => {
-    await db.updateTravailleur(worker.id, { habilitations: habs.filter((_, i) => i !== idx) });
+    try { await db.updateTravailleur(worker.id, { habilitations: habs.filter((_, i) => i !== idx) }); }
+    catch (e) { setRemoveIdx(null); showToast("Suppression impossible : droits insuffisants ou erreur réseau."); return; }
     setRemoveIdx(null);
     showToast("Habilitation retirée.");
   };
@@ -616,11 +633,13 @@ function HabilitationsTab({ worker, showToast }: { worker: Travailleur; showToas
       ...(medecin.trim() ? { medecinTravail: sanitizeInput(medecin).trim() } : {}),
       ...(risque ? { posteRisqueRenforce: true } : {}),
     };
-    await db.updateTravailleur(worker.id, { suiviMedical: suivi });
+    try { await db.updateTravailleur(worker.id, { suiviMedical: suivi }); }
+    catch (e) { setMErr("Enregistrement impossible : droits insuffisants ou erreur réseau."); return; }
     showToast("Aptitude médicale enregistrée.");
   };
   const clearMedical = async () => {
-    await db.updateTravailleur(worker.id, { suiviMedical: undefined });
+    try { await db.updateTravailleur(worker.id, { suiviMedical: undefined }); }
+    catch (e) { setClearAsk(false); showToast("Action impossible : droits insuffisants ou erreur réseau."); return; }
     setLastVisit(""); setNextVisit(""); setMedecin(""); setRisque(false); setStatut("APTE"); setClearAsk(false);
     showToast("Aptitude médicale effacée.");
   };

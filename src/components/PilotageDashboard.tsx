@@ -20,6 +20,7 @@ import {
 } from '../lib/hseStats';
 import { SafetyLeaderboard } from './SafetyLeaderboard';
 import bannerExcellence from '../assets/images/Banner excellence.jpg';
+import { seesAllSites, lockedSiteOf } from "../lib/permissions";
 
 interface PilotageDashboardProps {
   teslaMode?: boolean;
@@ -27,8 +28,9 @@ interface PilotageDashboardProps {
 
 export function PilotageDashboard({ teslaMode = false }: PilotageDashboardProps) {
   const user = db.getCurrentUser();
-  const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
-  const siteFilter = isUserAdmin ? (user?.site || 'TOUS') : (user?.site && user.site !== 'TOUS' ? user.site : 'SMI');
+  const isUserAdmin = seesAllSites(user);
+  // Multi-chantiers (Superadmin/Direction) : vue consolidée ; sinon chantier imposé par le profil
+  const siteFilter = isUserAdmin ? 'TOUS' : (lockedSiteOf(user) || 'TOUS');
 
   // Period Filtering States
   const currentYear = new Date().getFullYear();

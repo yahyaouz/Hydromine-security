@@ -17,6 +17,8 @@ import { db as firestore } from "../lib/firebase";
 import { onSnapshot, collection } from "firebase/firestore";
 import { DemandeSuppressionModal } from "./DemandeSuppressionModal";
 import { EnvSatisfactionPanel } from "./EnvSatisfactionPanel";
+import { AttachementsPanel } from "./AttachementsPanel";
+import { isSuperUser, seesAllSites, canWriteData, lockedSiteOf, roleLabel, SITE_LIST } from "../lib/permissions";
 import { generateMonthlyHSEReport } from "../lib/pdf";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
 
@@ -94,8 +96,16 @@ export function SettingsModule({
   const [selectedLeaderboardUser, setSelectedLeaderboardUser] = useState<string | null>(null);
   const [leaderboardMonthFilter, setLeaderboardMonthFilter] = useState<string>("TOUS");
 
-  const isSuperAdmin = (user as any).actualRole === "SUPER_ADMIN" || (user.role as string) === "SUPER_ADMIN" || (user as any).email === "yahyaouzrirou@gmail.com";
-  const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
+  const isSuperAdmin = isSuperUser(user);
+  // Périmètre (tous chantiers) : Superadmin + Direction ; écriture : tous sauf Direction (lecture seule)
+  const isUserAdmin = seesAllSites(user);
+  const canWrite = canWriteData(user);
+  const lockedSite = lockedSiteOf(user);
+  // Compte limité à un chantier mais sans chantier valide affecté : aucune donnée ni écriture
+  const noScope = !isUserAdmin && !lockedSite;
+  const visibleSites: Site[] = lockedSite ? [lockedSite] : (isUserAdmin ? SITES : []);
+  // Un enregistrement « TOUS » (groupe) n'est modifiable que par le Superadmin ; les autres rôles restent sur leur chantier
+  const canEditSettingFor = (site: string) => canWrite && !noScope && (site === "TOUS" ? isSuperAdmin : !lockedSite || site === lockedSite);
   const [deleteTargetItem, setDeleteTargetItem] = useState<{ id: string; libelle: string; site: Site; collection: string; directDelete: () => Promise<boolean | void> } | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<{ title: string; message: string; confirmLabel: string; onConfirm: () => void | Promise<void> } | null>(null);
@@ -106,7 +116,7 @@ export function SettingsModule({
     changes: { field: string; oldVal: string | number; newVal: string | number }[]
   ) => {
     if (changes.length === 0) return;
-    void db.addParametreEditLog({ refType, refId, site, libelle, changes });
+    Promise.resolve(db.addParametreEditLog({ refType, refId, site, libelle, changes })).catch((e) => console.warn("[Paramètres] journal non écrit", e));
     setTimeout(() => setParamLogs(db.getParametreEditLogs()), 0);
   };
   const showToast = (msg: string) => {
@@ -168,7 +178,8 @@ export function SettingsModule({
       setBanReason("");
       showToast(`L'utilisateur ${banEmail} a été banni avec succès.`);
     } catch (e: any) {
-      showToast(`Erreur lors du bannissement: ${e.message}`);
+      console.warn("[Paramètres] bannissement refusé", e);
+      showToast("Échec du bannissement : action refusée ou erreur réseau.");
     }
   };
 
@@ -198,7 +209,7 @@ export function SettingsModule({
 
   // Communications Externes (ISO 14001 §7.4)
   const [commSubTab, setCommSubTab] = useState<'INTERNE' | 'EXTERNE'>('INTERNE');
-  const [commSite, setCommSite] = useState<Site>('SMI');
+  const [commSite, setCommSite] = useState<Site | ''>(lockedSite || '');
   const [commDate, setCommDate] = useState(() => localDateStr());
   const [commNorme, setCommNorme] = useState<'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE'>('ENVIRONNEMENT');
   const [commDestinataire, setCommDestinataire] = useState<'DONNEUR_ORDRE' | 'AUTORITE' | 'AUTRE'>('DONNEUR_ORDRE');
@@ -215,7 +226,7 @@ export function SettingsModule({
   const [seuilFormError, setSeuilFormError] = useState<string | null>(null);
   const [seuilFormData, setSeuilFormData] = useState<{
     site: Site | 'TOUS';
-    parametre: SeuilParametre;
+    parametre: SeuilParametre | '';
     nomParametre: string;
     seuilMax: string;
     seuilMin: string;
@@ -227,11 +238,11 @@ export function SettingsModule({
     dateValidation?: string;
   }>({
     site: 'TOUS',
-    parametre: 'poussieres',
+    parametre: '',
     nomParametre: '',
     seuilMax: '',
     seuilMin: '',
-    unite: 'mg/m³',
+    unite: '',
     nature: 'INTERNE',
     referenceLegale: '',
     actif: true,
@@ -246,6 +257,14 @@ export function SettingsModule({
   const handleSaveSeuilEnv = async (e: React.FormEvent) => {
     e.preventDefault();
     setSeuilFormError(null);
+    if (!canEditSettingFor(seuilFormData.site)) {
+      setSeuilFormError("Ce seuil n'est pas modifiable avec votre rôle (chantier non autorisé ou seuil de groupe).");
+      return;
+    }
+    if (!seuilFormData.parametre) {
+      setSeuilFormError("Le paramètre est obligatoire : choisissez-le dans la liste.");
+      return;
+    }
     if (!seuilFormData.nomParametre.trim()) {
       setSeuilFormError("Le nom du paramètre est obligatoire.");
       return;
@@ -355,6 +374,10 @@ export function SettingsModule({
   const handleSaveEquipement = async (e: React.FormEvent) => {
     e.preventDefault();
     setEquipementFormError(null);
+    if (!canEditSettingFor(equipementFormData.site)) {
+      setEquipementFormError("Cet équipement n'est pas modifiable avec votre rôle (chantier non autorisé ou équipement de groupe).");
+      return;
+    }
     if (!equipementFormData.nom.trim()) {
       setEquipementFormError("Le nom de l'équipement est obligatoire.");
       return;
@@ -402,6 +425,7 @@ export function SettingsModule({
 
   const handleDeleteSeuilEnv = (id: string) => {
     const s = seuilsEnvList.find(x => x.id === id);
+    if (s && !canEditSettingFor(s.site)) return;
     setDeleteTargetItem({
       id,
       libelle: `Seuil environnemental ${s?.parametre || ''} (${s?.site || 'TOUS'})`,
@@ -419,6 +443,7 @@ export function SettingsModule({
   };
 
   const handleToggleSeuilActif = async (s: SeuilEnv) => {
+    if (!canEditSettingFor(s.site)) return;
     try {
       await db.updateSeuilEnv({ ...s, actif: !s.actif });
       logParam("SEUIL", s.id, s.site, `Seuil ${s.nomParametre}`, [{ field: "Actif", oldVal: s.actif ? "Oui" : "Non", newVal: s.actif ? "Non" : "Oui" }]);
@@ -430,7 +455,17 @@ export function SettingsModule({
 
   const handleSaveCommExterne = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!commObjet.trim() || !commResume.trim()) {
+    const objetClean = sanitizeInput(commObjet).trim();
+    const resumeClean = sanitizeInput(commResume).trim();
+    if (!commSite || !canEditSettingFor(commSite)) {
+      showToast("Choisissez un chantier autorisé pour cette communication.");
+      return;
+    }
+    if (!commDate || commDate > localDateStr()) {
+      showToast("La date de la communication est obligatoire et ne peut pas être dans le futur.");
+      return;
+    }
+    if (!objetClean || !resumeClean) {
       showToast("L'objet et le résumé sont obligatoires.");
       return;
     }
@@ -446,8 +481,8 @@ export function SettingsModule({
         date: commDate,
         norme: commNorme,
         destinataire: commDestinataire,
-        objet: commObjet.trim(),
-        resume: commResume.trim(),
+        objet: objetClean,
+        resume: resumeClean,
         decisionConsignee: commDecisionConsignee,
         auteur: user.name.trim(),
         synced: false,
@@ -461,7 +496,8 @@ export function SettingsModule({
       setCommDecisionConsignee(false);
       showToast("Communication externe consignée avec succès (ISO 14001 §7.4) !");
     } catch (err: any) {
-      showToast("Erreur lors de l'enregistrement: " + err.message);
+      console.warn("[Paramètres] communication non enregistrée", err);
+      showToast("Échec de l'enregistrement de la communication : réessayez.");
     } finally {
       setIsSavingComm(false);
     }
@@ -513,7 +549,7 @@ export function SettingsModule({
                   <span>{l.site} · {l.libelle}</span>
                   <span className="text-slate-400 font-mono">{new Date(l.modifiedAt).toLocaleString("fr-FR")} · {l.modifiedBy || "auteur non renseigné"}</span>
                 </div>
-                {l.changes.map((c, i) => (
+                {(l.changes || []).map((c, i) => (
                   <p key={i} className="text-slate-600">{c.field} : {String(c.oldVal) || "—"} → {String(c.newVal) || "—"}</p>
                 ))}
               </div>
@@ -606,15 +642,41 @@ export function SettingsModule({
   };
 
   const handleUpdateAccount = async (uid: string, field: string, value: any) => {
-    let success = false;
-    if (field === "active") {
-      success = await db.updateAccount(uid, "active", value);
-      if (success) {
-        // Enregistrer la désactivation ou l'activation manuelle pour distinguer de l'attente initiale
-        await db.updateAccount(uid, "deactivatedManually", !value);
+    const target = accounts.find((a: any) => a.uid === uid);
+    if (target && (field === "role" || field === "site")) {
+      const nextRole = field === "role" ? value : target.role;
+      const nextSite = field === "site" ? value : target.site;
+      if ((nextRole === "HSE_AGENT" || nextRole === "CHEF_SITE") && !(SITE_LIST as string[]).includes(nextSite)) {
+        showToast("Un Responsable HSE / de chantier doit être affecté à un chantier précis (pas « TOUS »). Choisissez d'abord le chantier.");
+        return;
       }
-    } else {
-      success = await db.updateAccount(uid, field, value);
+    }
+    if (!isSuperAdmin) {
+      showToast("Action réservée au Superadmin.");
+      return;
+    }
+    // Garde-fous : un Superadmin ne se rétrograde / désactive pas lui-même, et le dernier Superadmin actif reste en place
+    if (target && target.role === "SUPER_ADMIN" && ((field === "role" && value !== "SUPER_ADMIN") || (field === "active" && value === false))) {
+      const autresSuperActifs = accounts.filter((a: any) => a.uid !== uid && a.role === "SUPER_ADMIN" && a.active !== false).length;
+      if (target.uid === user?.id || autresSuperActifs === 0) {
+        showToast("Impossible : ce compte est le dernier Superadmin actif ou votre propre compte.");
+        return;
+      }
+    }
+    let success = false;
+    try {
+      if (field === "active") {
+        success = await db.updateAccount(uid, "active", value);
+        if (success) {
+          // Enregistrer la désactivation ou l'activation manuelle pour distinguer de l'attente initiale
+          await db.updateAccount(uid, "deactivatedManually", !value);
+        }
+      } else {
+        success = await db.updateAccount(uid, field, value);
+      }
+    } catch (e) {
+      console.warn("[Paramètres] mise à jour du compte refusée", e);
+      success = false;
     }
 
     if (success) {
@@ -626,6 +688,15 @@ export function SettingsModule({
   };
 
   const handleApproveUser = async (uid: string, name: string, site: string) => {
+    if (!isSuperAdmin) {
+      showToast("Action réservée au Superadmin.");
+      return;
+    }
+    const target = accounts.find((a: any) => a.uid === uid);
+    if (target && (target.role === "HSE_AGENT" || target.role === "CHEF_SITE" || !target.role) && !(SITE_LIST as string[]).includes(target.site)) {
+      showToast("Affectez d'abord un chantier précis à ce compte (SMI, Oumejrane, Koudia, Ouansimi ou Bou-Azzer) avant de l'approuver.");
+      return;
+    }
     try {
       await db.approveUser(uid);
       if (onSuccess) onSuccess(`Compte approuvé — ${name} a été activé sur ${site}`);
@@ -692,7 +763,7 @@ export function SettingsModule({
   });
 
   // Site Config variables
-  const [configSite, setConfigSite] = useState<Site>("SMI");
+  const [configSite, setConfigSite] = useState<Site>(lockedSiteOf(user) || "SMI");
   const [currentConfig, setCurrentConfig] = useState<SiteConfig>(
     db.getSiteConfig("SMI"),
   );
@@ -715,9 +786,27 @@ export function SettingsModule({
   const getChecklistKey = (norme: 'SECURITE' | 'QUALITE' | 'ENVIRONNEMENT'): 'checklist' | 'checklistQualite' | 'checklistEnvironnement' =>
     norme === 'QUALITE' ? 'checklistQualite' : norme === 'ENVIRONNEMENT' ? 'checklistEnvironnement' : 'checklist';
 
+  // Enregistre la configuration du chantier ; en cas d'échec (droits, réseau) on revient à l'état stocké et on le dit
+  const persistSiteConfig = async (updated: SiteConfig): Promise<boolean> => {
+    if (!canEditSettingFor(configSite)) {
+      showToast("Modification non autorisée sur ce chantier.");
+      return false;
+    }
+    try {
+      await db.saveSiteConfig(updated);
+      return true;
+    } catch (e) {
+      console.warn("[Paramètres] configuration non enregistrée", e);
+      setCurrentConfig(db.getSiteConfig(configSite));
+      showToast("Échec : la modification n'a pas été enregistrée.");
+      return false;
+    }
+  };
+
   // Handlers
-  const handleAddSector = () => {
-    const trimmed = newSector.trim();
+  const handleAddSector = async () => {
+    if (!canEditSettingFor(configSite)) return;
+    const trimmed = sanitizeInput(newSector).trim();
     if (!trimmed) return;
     if (
       currentConfig.secteurs
@@ -731,8 +820,8 @@ export function SettingsModule({
       ...currentConfig,
       secteurs: [...currentConfig.secteurs, trimmed],
     };
+    if (!(await persistSiteConfig(updated))) return;
     setCurrentConfig(updated);
-    db.saveSiteConfig(updated);
     logParam("CONFIG_SITE", `${configSite}-secteurs`, configSite, `Secteurs ${configSite}`, [{ field: "Ajout secteur", oldVal: "", newVal: trimmed }]);
     setNewSector("");
     if (onSuccess)
@@ -740,8 +829,9 @@ export function SettingsModule({
   };
 
   const handleDeleteSector = (secToDelete: string) => {
+    if (!canEditSettingFor(configSite)) return;
     const used = (db.getTravailleurs() || []).filter(
-      (w) => w.site === configSite && w.secteur === secToDelete && w.actif !== false
+      (w) => w.site === configSite && (w.secteur || "").toUpperCase() === secToDelete.toUpperCase() && w.actif !== false
     ).length;
     if (used > 0) {
       showToast(`Secteur « ${secToDelete} » utilisé par ${used} travailleur(s) actif(s) : suppression impossible.`);
@@ -751,37 +841,38 @@ export function SettingsModule({
       title: "Supprimer le secteur",
       message: `Voulez-vous supprimer le secteur "${secToDelete}" de ${configSite} ?`,
       confirmLabel: "Supprimer",
-      onConfirm: () => {
+      onConfirm: async () => {
         const updated: SiteConfig = {
           ...currentConfig,
           secteurs: currentConfig.secteurs.filter((s) => s !== secToDelete),
         };
+        if (!(await persistSiteConfig(updated))) return;
         setCurrentConfig(updated);
-        db.saveSiteConfig(updated);
         logParam("CONFIG_SITE", `${configSite}-secteurs`, configSite, `Secteurs ${configSite}`, [{ field: "Suppression secteur", oldVal: secToDelete, newVal: "" }]);
         if (onSuccess) onSuccess("Secteur supprimé et sauvegardé");
       },
     });
   };
 
-  const handleAddChecklistItem = () => {
-    const trimmedLabel = newItemLabel.trim();
+  const handleAddChecklistItem = async () => {
+    if (!canEditSettingFor(configSite)) return;
+    const trimmedLabel = sanitizeInput(newItemLabel).trim();
     if (!trimmedLabel) return;
     const key = getChecklistKey(activeChecklistNorme);
     const newItem: ChecklistItemConfig = {
       id: crypto.randomUUID(),
       category: newItemCategory,
       label: trimmedLabel,
-      conformeDefault: newItemConforme.trim() || "Conforme",
-      ecartDefault: newItemEcart.trim() || "Non conforme",
+      conformeDefault: sanitizeInput(newItemConforme).trim() || "Conforme",
+      ecartDefault: sanitizeInput(newItemEcart).trim() || "Non conforme",
     };
     const currentList = currentConfig[key] || [];
     const updated: SiteConfig = {
       ...currentConfig,
       [key]: [...currentList, newItem],
     };
+    if (!(await persistSiteConfig(updated))) return;
     setCurrentConfig(updated);
-    db.saveSiteConfig(updated);
     logParam("CONFIG_SITE", newItem.id, configSite, `Grille ${activeChecklistNorme} ${configSite}`, [{ field: "Ajout point de contrôle", oldVal: "", newVal: trimmedLabel }]);
     setNewItemLabel("");
     setNewItemConforme("");
@@ -803,7 +894,8 @@ export function SettingsModule({
     });
   };
 
-  const commitChecklistEdits = () => {
+  const commitChecklistEdits = async () => {
+    if (!canEditSettingFor(configSite)) return;
     const key = getChecklistKey(activeChecklistNorme);
     const stored = db.getSiteConfig(configSite);
     const before = stored[key] || [];
@@ -825,11 +917,17 @@ export function SettingsModule({
       });
     });
     if (changes.length === 0) return;
-    db.saveSiteConfig(currentConfig);
+    const cleaned: SiteConfig = {
+      ...currentConfig,
+      [key]: after.map((i) => ({ ...i, label: sanitizeInput(i.label).trim(), conformeDefault: sanitizeInput(i.conformeDefault || "").trim(), ecartDefault: sanitizeInput(i.ecartDefault || "").trim() })),
+    };
+    if (!(await persistSiteConfig(cleaned))) return;
+    setCurrentConfig(cleaned);
     logParam("CONFIG_SITE", `${configSite}-${key}`, configSite, `Grille ${activeChecklistNorme} ${configSite}`, changes);
   };
 
   const handleDeleteChecklistItem = (idToDelete: string) => {
+    if (!canEditSettingFor(configSite)) return;
     const key = getChecklistKey(activeChecklistNorme);
     const currentList = currentConfig[key] || [];
     const target = currentList.find((i) => i.id === idToDelete);
@@ -837,13 +935,13 @@ export function SettingsModule({
       title: "Supprimer le point de contrôle",
       message: `Voulez-vous supprimer le point de contrôle « ${target?.label || ""} » ?`,
       confirmLabel: "Supprimer",
-      onConfirm: () => {
+      onConfirm: async () => {
         const updated: SiteConfig = {
           ...currentConfig,
           [key]: currentList.filter((item) => item.id !== idToDelete),
         };
+        if (!(await persistSiteConfig(updated))) return;
         setCurrentConfig(updated);
-        db.saveSiteConfig(updated);
         logParam("CONFIG_SITE", idToDelete, configSite, `Grille ${activeChecklistNorme} ${configSite}`, [{ field: "Suppression point de contrôle", oldVal: target?.label || "", newVal: "" }]);
         if (onSuccess) onSuccess("Point de contrôle supprimé");
       },
@@ -873,17 +971,22 @@ export function SettingsModule({
       newSiteHours[h.site] = String(h.heures);
     });
     setSiteHours(newSiteHours);
-  }, [monthToLock, stats]);
+  }, [monthToLock]);
 
   const monthIsLocked = db.isMonthLocked(monthToLock + "-01");
 
   const saveHours = async () => {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(monthToLock)) {
+      showToast("Choisissez d'abord un mois valide.");
+      return;
+    }
     if (monthIsLocked) {
       showToast("Mois clôturé : les heures ne sont plus modifiables.");
       return;
     }
     const existing = db.getStatsHeures();
     let savedCount = 0;
+    try {
     for (const s of SITES) {
       const raw = (siteHours[s] ?? "").trim();
       if (raw === "") continue;
@@ -907,6 +1010,12 @@ export function SettingsModule({
           : [{ field: "Heures travaillées (saisie)", oldVal: "", newVal: n }]);
       savedCount++;
     }
+    } catch (e) {
+      console.warn("[Paramètres] heures non enregistrées", e);
+      refresh();
+      showToast("Échec de l'enregistrement des heures : réessayez.");
+      return;
+    }
     refresh();
     showToast(savedCount > 0 ? `Heures enregistrées pour la période ${monthToLock}` : "Aucune modification à enregistrer.");
   };
@@ -916,8 +1025,14 @@ export function SettingsModule({
       title: "Clôturer le mois",
       message: `Voulez-vous clore le mois ${monthToLock} ? Cette action protégera les données contre toute modification.`,
       confirmLabel: "Clôturer le mois",
-      onConfirm: () => {
-        db.lockMonth(monthToLock, user.name);
+      onConfirm: async () => {
+        try {
+          await db.lockMonth(monthToLock, user.name);
+        } catch (e) {
+          console.warn("[Paramètres] clôture du mois refusée", e);
+          showToast("Échec : le mois n'a pas été clôturé.");
+          return;
+        }
         refresh();
         if (onSuccess) onSuccess("Mois " + monthToLock + " clôturé avec succès");
       },
@@ -925,8 +1040,11 @@ export function SettingsModule({
   };
 
   const handleGenerateMonthly = async () => {
+    if (noScope) { showToast("Aucun chantier affecté : rapport indisponible."); return; }
+    // Le rapport ne contient que les chantiers visibles par l'utilisateur
+    const inScope = (x: { site?: string }) => isUserAdmin || visibleSites.includes(x.site as Site);
     const data = {
-      sites: SITES,
+      sites: visibleSites,
       getSiteStats: (s: Site | "TOUS") => ({
         score: db.getSafetyScore(s, monthToLock),
         tf1: db.getTF1(s, monthToLock),
@@ -935,20 +1053,20 @@ export function SettingsModule({
       }),
       sensibs: db
         .getSensibilisations()
-        .filter((s) => s.date && s.date.startsWith(monthToLock)),
+        .filter((s) => inScope(s as any) && s.date && s.date.startsWith(monthToLock)),
       anomalies: db
         .getAnomalies()
-        .filter((a) => a.date && a.date.startsWith(monthToLock)),
+        .filter((a) => inScope(a as any) && a.date && a.date.startsWith(monthToLock)),
       events: db
         .getEvenements()
-        .filter((e) => e.date && e.date.startsWith(monthToLock)),
+        .filter((e) => inScope(e as any) && e.date && e.date.startsWith(monthToLock)),
       averts: db
         .getAvertissements()
-        .filter((a) => a.date && a.date.startsWith(monthToLock)),
-      plans: db.getPlanActions(),
+        .filter((a) => inScope(a as any) && a.date && a.date.startsWith(monthToLock)),
+      plans: db.getPlanActions().filter((p) => inScope(p as any)),
       audits: db
         .getAudits()
-        .filter((au) => au.date && au.date.startsWith(monthToLock)),
+        .filter((au) => inScope(au as any) && au.date && au.date.startsWith(monthToLock)),
     };
     await generateMonthlyHSEReport(monthToLock, data);
   };
@@ -1008,6 +1126,25 @@ export function SettingsModule({
     return matchSeverity && matchType;
   });
 
+  const siteSelectorEl = (
+              <div className="flex flex-wrap gap-1 bg-slate-50 p-1.5 rounded-2xl border border-slate-100">
+                {visibleSites.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setConfigSite(s)}
+                    className={`px-4 py-2 text-[9px] font-black uppercase tracking-wider rounded-xl transition cursor-pointer ${
+                      configSite === s
+                        ? "bg-slate-900 text-white shadow-sm"
+                        : "text-slate-500 hover:text-slate-900 hover:bg-slate-200/50"
+                    }`}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+  );
+
   return (
     <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
       <div 
@@ -1050,6 +1187,7 @@ export function SettingsModule({
           MON PROFIL
         </button>
 
+        {isSuperAdmin && (
         <button
           onClick={() => setActiveTab("ACCES")}
           className={`flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-3 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
@@ -1061,7 +1199,9 @@ export function SettingsModule({
           <Users className="w-3.5 h-3.5" />
           ACCÈS {pendingCount > 0 ? `(${pendingCount})` : ""}
         </button>
+        )}
 
+        {isSuperAdmin && (
         <button
           onClick={() => setActiveTab("HEURES")}
           className={`flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-3 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
@@ -1073,6 +1213,7 @@ export function SettingsModule({
           <Clock className="w-3.5 h-3.5" />
           HEURES & CLÔTURES
         </button>
+        )}
 
         <button
           onClick={() => setActiveTab("CHANTIERS")}
@@ -1086,6 +1227,7 @@ export function SettingsModule({
           CONFIGURATION
         </button>
 
+        {isSuperAdmin && (
         <button
           onClick={() => setActiveTab("MESSAGERIE")}
           className={`flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-3 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
@@ -1097,6 +1239,7 @@ export function SettingsModule({
           <MessageSquare className="w-3.5 h-3.5" />
           MESSAGERIE
         </button>
+        )}
 
         {isSuperAdmin && (
           <button
@@ -1161,7 +1304,7 @@ export function SettingsModule({
               </div>
               <div className="space-y-1">
                 <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Rôle HSE</label>
-                <div className="w-full bg-slate-50 rounded-xl px-4 py-3 text-[10px] font-black uppercase text-slate-800">{user.role === "ADMIN_HSE" ? "ADMINISTRATEUR HSE" : user.role === "CHEF_SITE" ? "CHEF DE SITE" : user.role === "INSPECTEUR" ? "ANIMATEUR HSE / INSPECTEUR" : String(user.role || "")}</div>
+                <div className="w-full bg-slate-50 rounded-xl px-4 py-3 text-[10px] font-black uppercase text-slate-800">{roleLabel(user)}</div>
               </div>
               <div className="space-y-1">
                 <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Affectation Site</label>
@@ -1174,7 +1317,7 @@ export function SettingsModule({
       )}
 
       {/* Tab 2: Gestion des Accès with automatic snapshot update */}
-      {activeTab === "ACCES" && (
+      {activeTab === "ACCES" && isSuperAdmin && (
         <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
           <div className="flex items-center justify-between border-b pb-4">
             <div className="flex items-center gap-2">
@@ -1225,11 +1368,12 @@ export function SettingsModule({
                           <div className="space-y-1">
                             <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Site Minier</span>
                             <select
-                              value={acc.site || "SMI"}
+                              value={acc.site || ""}
                               onChange={(e) => handleUpdateAccount(acc.uid, "site", e.target.value)}
                               className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
                             >
-                              <option value="TOUS">TOUS LES SITES</option>
+                              <option value="" disabled>— Choisir un chantier —</option>
+<option value="TOUS">TOUS LES SITES</option>
                               <option value="SMI">SMI</option>
                               <option value="BOU-AZZER">BOU-AZZER</option>
                               <option value="KOUDIA">KOUDIA</option>
@@ -1242,13 +1386,15 @@ export function SettingsModule({
                           <div className="space-y-1">
                             <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Privilèges</span>
                             <select
-                              value={acc.role || "HSE_AGENT"}
+                              value={acc.role || ""}
                               onChange={(e) => handleUpdateAccount(acc.uid, "role", e.target.value)}
                               className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
                             >
-                              <option value="SUPER_ADMIN">SUPER_ADMIN</option>
-                              <option value="ADMIN">ADMIN</option>
-                              <option value="HSE_AGENT">HSE_AGENT</option>
+                              <option value="" disabled>— Choisir un rôle —</option>
+<option value="SUPER_ADMIN">Superadmin</option>
+                              <option value="ADMIN">Direction</option>
+                              <option value="HSE_AGENT">Responsable HSE</option>
+                              <option value="CHEF_SITE">Responsable de chantier</option>
                             </select>
                           </div>
 
@@ -1258,7 +1404,7 @@ export function SettingsModule({
                             <div className="flex items-center gap-2">
                               <button
                                 type="button"
-                                onClick={() => handleApproveUser(acc.uid, acc.name, acc.site || "SMI")}
+                                onClick={() => handleApproveUser(acc.uid, acc.name, acc.site || "")}
                                 className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[9px] font-black uppercase cursor-pointer whitespace-nowrap shadow-sm transition-all"
                               >
                                 Approuver
@@ -1312,12 +1458,13 @@ export function SettingsModule({
                         <div className="space-y-1">
                           <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Site Minier</span>
                           <select
-                            value={acc.site || "SMI"}
+                            value={acc.site || ""}
                             disabled={acc.email === 'yahyaouzrirou@gmail.com'}
                             onChange={(e) => handleUpdateAccount(acc.uid, "site", e.target.value)}
                             className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
                           >
-                            <option value="TOUS">TOUS LES SITES</option>
+                            <option value="" disabled>— Choisir un chantier —</option>
+<option value="TOUS">TOUS LES SITES</option>
                             <option value="SMI">SMI</option>
                             <option value="BOU-AZZER">BOU-AZZER</option>
                             <option value="KOUDIA">KOUDIA</option>
@@ -1330,14 +1477,16 @@ export function SettingsModule({
                         <div className="space-y-1">
                           <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Privilèges</span>
                           <select
-                            value={acc.role || "HSE_AGENT"}
+                            value={acc.role || ""}
                             disabled={acc.email === 'yahyaouzrirou@gmail.com'}
                             onChange={(e) => handleUpdateAccount(acc.uid, "role", e.target.value)}
                             className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
                           >
-                            <option value="SUPER_ADMIN">SUPER_ADMIN</option>
-                            <option value="ADMIN">ADMIN</option>
-                            <option value="HSE_AGENT">HSE_AGENT</option>
+                            <option value="" disabled>— Choisir un rôle —</option>
+<option value="SUPER_ADMIN">Superadmin</option>
+                            <option value="ADMIN">Direction</option>
+                            <option value="HSE_AGENT">Responsable HSE</option>
+                            <option value="CHEF_SITE">Responsable de chantier</option>
                           </select>
                         </div>
 
@@ -1389,11 +1538,12 @@ export function SettingsModule({
                           <div className="space-y-1">
                             <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Site Minier</span>
                             <select
-                              value={acc.site || "SMI"}
+                              value={acc.site || ""}
                               onChange={(e) => handleUpdateAccount(acc.uid, "site", e.target.value)}
                               className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
                             >
-                              <option value="TOUS">TOUS LES SITES</option>
+                              <option value="" disabled>— Choisir un chantier —</option>
+<option value="TOUS">TOUS LES SITES</option>
                               <option value="SMI">SMI</option>
                               <option value="BOU-AZZER">BOU-AZZER</option>
                               <option value="KOUDIA">KOUDIA</option>
@@ -1406,13 +1556,15 @@ export function SettingsModule({
                           <div className="space-y-1">
                             <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Privilèges</span>
                             <select
-                              value={acc.role || "HSE_AGENT"}
+                              value={acc.role || ""}
                               onChange={(e) => handleUpdateAccount(acc.uid, "role", e.target.value)}
                               className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
                             >
-                              <option value="SUPER_ADMIN">SUPER_ADMIN</option>
-                              <option value="ADMIN">ADMIN</option>
-                              <option value="HSE_AGENT">HSE_AGENT</option>
+                              <option value="" disabled>— Choisir un rôle —</option>
+<option value="SUPER_ADMIN">Superadmin</option>
+                              <option value="ADMIN">Direction</option>
+                              <option value="HSE_AGENT">Responsable HSE</option>
+                              <option value="CHEF_SITE">Responsable de chantier</option>
                             </select>
                           </div>
 
@@ -1439,7 +1591,7 @@ export function SettingsModule({
       )}
 
       {/* Tab 3: Heures de Travail & Clôture */}
-      {activeTab === "HEURES" && (
+      {activeTab === "HEURES" && isSuperAdmin && (
         <div className="space-y-8 animate-fade-in">
           {/* Saisie heures block */}
           <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
@@ -1631,11 +1783,17 @@ export function SettingsModule({
         </div>
       )}
 
-      {activeTab === "HEURES" && renderParamJournal(["HEURES"], "param-journal-heures")}
+      {activeTab === "HEURES" && isSuperAdmin && renderParamJournal(["HEURES"], "param-journal-heures")}
 
       {/* Tab 4: Configuration Chantiers */}
+      {activeTab === "CHANTIERS" && !canWrite && (
+        <div className="bg-white p-4 rounded-[2rem] shadow-sm border border-slate-100 flex flex-wrap items-center gap-3">
+          <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">Chantier consulté</span>
+          {siteSelectorEl}
+        </div>
+      )}
       {activeTab === "CHANTIERS" && (
-        <div className="space-y-8 animate-fade-in">
+        <fieldset disabled={!canWrite} className="space-y-8 animate-fade-in border-0 p-0 m-0 min-w-0 block">
           {/* Visites of terrain parameters block */}
           <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-8">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-50 pb-5">
@@ -1648,23 +1806,7 @@ export function SettingsModule({
                 </p>
               </div>
 
-              {/* Site tabs selector */}
-              <div className="flex flex-wrap gap-1 bg-slate-50 p-1.5 rounded-2xl border border-slate-100">
-                {SITES.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => setConfigSite(s)}
-                    className={`px-4 py-2 text-[9px] font-black uppercase tracking-wider rounded-xl transition cursor-pointer ${
-                      configSite === s
-                        ? "bg-slate-900 text-white shadow-sm"
-                        : "text-slate-500 hover:text-slate-900 hover:bg-slate-200/50"
-                    }`}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
+              {canWrite && siteSelectorEl}
             </div>
 
             {/* Secteurs area */}
@@ -2017,7 +2159,7 @@ export function SettingsModule({
                   </tr>
                 </thead>
                 <tbody>
-                  {SITES.map((s) => (
+                  {visibleSites.map((s) => (
                     <tr key={s} className="border-b border-slate-50 last:border-0 font-extrabold text-slate-800">
                       <td className="py-3 font-black text-slate-800">{s}</td>
                       <td className="py-3 text-center font-black text-emerald-600">
@@ -2055,11 +2197,11 @@ export function SettingsModule({
                   setSeuilFormError(null);
                   setSeuilFormData({
                     site: configSite,
-                    parametre: 'poussieres',
+                    parametre: '',
                     nomParametre: '',
                     seuilMax: '',
                     seuilMin: '',
-                    unite: 'mg/m³',
+                    unite: '',
                     nature: 'INTERNE',
                     referenceLegale: '',
                     actif: true,
@@ -2120,7 +2262,9 @@ export function SettingsModule({
                             {s.nomParametre}
                           </td>
                           <td className="py-3 text-center font-black text-slate-900">
-                            {s.seuilMin !== undefined ? (
+                            {s.seuilMin !== undefined && s.seuilMax !== undefined ? (
+                              <span className="text-slate-800">{s.seuilMin} ≤ valeur ≤ {s.seuilMax} {s.unite}</span>
+                            ) : s.seuilMin !== undefined ? (
                               <span className="text-emerald-700">≥ {s.seuilMin} {s.unite}</span>
                             ) : (
                               <span className="text-rose-700">≤ {s.seuilMax} {s.unite}</span>
@@ -2148,6 +2292,7 @@ export function SettingsModule({
                           <td className="py-3 text-center">
                             <button
                               type="button"
+                              disabled={!canEditSettingFor(s.site)}
                               onClick={() => handleToggleSeuilActif(s)}
                               className={`px-2 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-wider cursor-pointer transition ${
                                 s.actif ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-400'
@@ -2160,6 +2305,7 @@ export function SettingsModule({
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
+                                disabled={!canEditSettingFor(s.site)}
                                 onClick={() => {
                                   setEditingSeuilId(s.id);
                                   setSeuilFormError(null);
@@ -2185,6 +2331,7 @@ export function SettingsModule({
                               </button>
                               <button
                                 type="button"
+                                disabled={!canEditSettingFor(s.site)}
                                 onClick={() => handleDeleteSeuilEnv(s.id)}
                                 className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
                                 title="Supprimer"
@@ -2238,7 +2385,7 @@ export function SettingsModule({
                       <input
                         type="checkbox"
                         checked={seuilFormData.valide}
-                        onChange={(e) => setSeuilFormData({ ...seuilFormData, valide: e.target.checked })}
+                        onChange={(e) => setSeuilFormData({ ...seuilFormData, valide: e.target.checked, dateValidation: undefined })}
                         className="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500 cursor-pointer"
                       />
                       <span className="text-xs font-black text-emerald-950 uppercase tracking-tight">
@@ -2260,8 +2407,8 @@ export function SettingsModule({
                         onChange={(e) => setSeuilFormData({ ...seuilFormData, site: e.target.value as any })}
                         className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold"
                       >
-                        <option value="TOUS">TOUS LES SITES</option>
-                        {SITES.map((s) => (
+                        {isSuperAdmin && <option value="TOUS">TOUS LES SITES</option>}
+                        {visibleSites.map((s) => (
                           <option key={s} value={s}>{s}</option>
                         ))}
                       </select>
@@ -2289,13 +2436,14 @@ export function SettingsModule({
                           numericSeuilChange({
                             parametre: param,
                             unite: defaultUnite,
-                            nomParametre: defaultNom,
+                            nomParametre: seuilFormData.nomParametre.trim() ? seuilFormData.nomParametre : defaultNom,
                             seuilMax: '',
                             seuilMin: ''
                           });
                         }}
                         className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold"
                       >
+                        <option value="" disabled>— Choisir un paramètre —</option>
                         <option value="poussieres">Poussières TSP (mg/m³)</option>
                         <option value="consommationEau">Consommation Eau (m³)</option>
                         <option value="consommationGasoil">Consommation Gasoil (L)</option>
@@ -2517,6 +2665,7 @@ export function SettingsModule({
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
+                                disabled={!canEditSettingFor(e.site)}
                                 onClick={() => {
                                   setEditingEquipementId(e.id);
                                   setEquipementFormError(null);
@@ -2613,8 +2762,8 @@ export function SettingsModule({
                         onChange={(e) => setEquipementFormData({ ...equipementFormData, site: e.target.value as any })}
                         className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold"
                       >
-                        <option value="TOUS">TOUS LES SITES (Groupe)</option>
-                        {SITES.map((s) => (
+                        {isSuperAdmin && <option value="TOUS">TOUS LES SITES (Groupe)</option>}
+                        {visibleSites.map((s) => (
                           <option key={s} value={s}>{s}</option>
                         ))}
                       </select>
@@ -2699,16 +2848,19 @@ export function SettingsModule({
               </div>
             </div>
           )}
-        </div>
+        </fieldset>
       )}
 
       {activeTab === "CHANTIERS" && (
-        <EnvSatisfactionPanel user={user} isAdmin={isUserAdmin} onLog={logParam} onSuccess={showToast} />
+        <EnvSatisfactionPanel user={user} onLog={logParam} onSuccess={showToast} />
       )}
-      {activeTab === "CHANTIERS" && renderParamJournal(["SEUIL", "EQUIPEMENT", "CONFIG_SITE", "ENVIRONNEMENT", "SATISFACTION"], "param-journal-chantiers")}
+      {activeTab === "CHANTIERS" && (
+        <AttachementsPanel user={user} onLog={logParam} onSuccess={showToast} />
+      )}
+      {activeTab === "CHANTIERS" && isSuperAdmin && renderParamJournal(["SEUIL", "EQUIPEMENT", "CONFIG_SITE", "ENVIRONNEMENT", "SATISFACTION", "ATTACHEMENT"], "param-journal-chantiers")}
 
       {/* Tab 5: Messagerie Officielle (Fully functional Composer or Inbox based on roles) */}
-      {activeTab === "MESSAGERIE" && (
+      {activeTab === "MESSAGERIE" && isSuperAdmin && (
         <div className="space-y-6">
           {/* Sous-navigation: Messages internes vs Communications externes (§7.4) */}
           <div className="flex gap-2 p-1.5 bg-slate-100/80 rounded-2xl w-fit">
@@ -2756,10 +2908,12 @@ export function SettingsModule({
                     <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400">Site Exploitation</span>
                     <select
                       value={commSite}
+                      disabled={!!lockedSite}
                       onChange={(e) => setCommSite(e.target.value as any)}
                       className="w-full text-xs font-bold px-3 py-2.5 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:border-hydro"
                     >
-                      {['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'].map(s => (
+                      <option value="" disabled>— Choisir le chantier —</option>
+                      {visibleSites.map(s => (
                         <option key={s} value={s}>{s}</option>
                       ))}
                     </select>
@@ -3371,7 +3525,7 @@ export function SettingsModule({
         </div>
       )}
 
-      {activeTab === "MESSAGERIE" && commSubTab === "EXTERNE" && renderParamJournal(["COMMUNICATION"], "param-journal-comm")}
+      {activeTab === "MESSAGERIE" && isSuperAdmin && commSubTab === "EXTERNE" && renderParamJournal(["COMMUNICATION"], "param-journal-comm")}
 
       {activeTab === "CYBER" && isSuperAdmin && (
         <div className="space-y-6 text-left font-sans">
@@ -3908,7 +4062,7 @@ export function SettingsModule({
 
                 {/* Sub-grid of sites */}
                 <div className="space-y-4">
-                  {IA_SITES.map((siteName) => {
+                  {IA_SITES.filter((sn) => visibleSites.includes(sn)).map((siteName) => {
                     const siteAnomalies = db.getAnomalies().filter(a => a.site === siteName && a.statut !== "RESOLU");
                     const today = localDateStr();
                     const lateActions = db.getPlanActions().filter(a => a.site === siteName && a.statut !== "TERMINE" && /^\d{4}-\d{2}-\d{2}/.test(a.delai || "") && (a.delai || "").slice(0, 10) < today).length;

@@ -7,6 +7,7 @@ import { sanitizeInput } from "../lib/security";
 import { getTodayLocalDateString } from "../lib/dateUtils";
 import { getIsoScoreColor } from "../constants/isoMapping";
 import { Pagination } from "./CommonUI";
+import { seesAllSites, canWriteData } from "../lib/permissions";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 
@@ -31,7 +32,7 @@ const formatDateFr = (d?: string | null): string => {
 };
 
 const isAdminUser = (u: any): boolean =>
-  !!(u && (u.role === "ADMIN_HSE" || u.actualRole === "SUPER_ADMIN" || u.actualRole === "ADMIN"));
+  seesAllSites(u);
 
 export function VGPModule() {
   const user = db.getCurrentUser();
@@ -137,13 +138,13 @@ export function VGPModule() {
         <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase leading-none">
           Contrôles VGP (Matériel)
         </h2>
-        <button
+        {canWriteData(db.getCurrentUser()) && <button
           onClick={() => setShowForm(true)}
           aria-label="Nouveau contrôle VGP"
           className="w-14 h-14 bg-orange-600 text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all"
         >
           <Plus className="w-8 h-8" />
-        </button>
+        </button>}
       </div>
 
       {notice && (
@@ -285,13 +286,13 @@ export function VGPModule() {
                         </p>
                       </div>
                       {isAdmin && (
-                        <button
+                        (canWriteData(db.getCurrentUser()) && <button
                           onClick={() => setDeleteTarget(isDeleting ? null : item.id)}
                           aria-label={`Supprimer le contrôle ${(item.vehiculeId || "").toUpperCase()} du ${formatDateFr(item.date)}`}
                           className="p-2 text-slate-300 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all"
                         >
                           <Trash2 className="w-4 h-4" />
-                        </button>
+                        </button>)
                       )}
                     </div>
                   </div>

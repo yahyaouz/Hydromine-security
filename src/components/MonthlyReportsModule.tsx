@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { db } from '../lib/db';
+import { lockedSiteOf } from '../lib/permissions';
 import { Evenement, Anomaly, Audit, Sensibilisation, Site } from '../types';
 import { generateMonthlyHSEReport } from '../lib/pdf';
 import { generateMonthlyHSEPTTX } from '../lib/pptx';
@@ -112,13 +113,15 @@ export function AnimatedCounter({ value, duration = 1200, isActive, decimals = 0
 
 export function MonthlyReportsModule() {
   const [selectedMonth, setSelectedMonth] = useState(SAFETY_MONTHS[0].value);
-  const [selectedSite, setSelectedSite] = useState<Site | 'TOUS'>('TOUS');
+  // Responsable HSE / de chantier : rapports de leur chantier uniquement ; Superadmin et Direction : tous les chantiers
+  const lockedSite = lockedSiteOf(db.getCurrentUser());
+  const [selectedSite, setSelectedSite] = useState<Site | 'TOUS'>(lockedSite || 'TOUS');
   const [activeSlide, setActiveSlide] = useState(0);
   const [themeMode, setThemeMode] = useState<'dark' | 'light'>('light');
   const [isPlaying, setIsPlaying] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [tabView, setTabView] = useState<'ppt' | 'written'>('ppt');
-  const [presenterName, setPresenterName] = useState('YAHYA OUZRIROU');
+  const [presenterName, setPresenterName] = useState(() => (db.getCurrentUser()?.name || '').toUpperCase());
   const [sensibMode, setSensibMode] = useState<'standard' | 'terrain'>('standard');
 
   const [standardSessions] = useState<any>(() => {
@@ -218,7 +221,7 @@ export function MonthlyReportsModule() {
           Chantier {site} • La causerie mensuelle de postes n'a pas été enregistrée par épreuve photographique. La direction HSE confirme le maintien strict du référentiel "Zéro Accident" sur le front de taille.
         </p>
         <p className="text-[9px] text-[#B8960C] font-bold uppercase mt-1">
-          SUIVI OPERATIONNEL ASSURÉ pour le Chantier {site} • Excellence S.A.
+          SUIVI OPERATIONNEL ASSURÉ pour le Chantier {site} • Hydromines
         </p>
       </div>
     );
@@ -587,18 +590,25 @@ export function MonthlyReportsModule() {
             <MapPin className="w-4 h-4 text-[#B8960C]" />
             <select
               value={selectedSite}
+              disabled={!!lockedSite}
               onChange={(e) => {
                 setSelectedSite(e.target.value as any);
                 setActiveSlide(0); // reset slide on site change
               }}
               className="bg-transparent text-xs font-black text-slate-900 uppercase tracking-wide outline-none border-none cursor-pointer"
             >
-              <option value="TOUS">Tous les sites</option>
-              <option value="SMI">Site SMI</option>
-              <option value="OUMEJRANE">Oumejrane</option>
-              <option value="KOUDIA">Koudia</option>
-              <option value="OUANSIMI">Ouansimi</option>
-              <option value="BOU-AZZER">Bou-Azzer</option>
+              {lockedSite ? (
+                <option value={lockedSite}>Site {lockedSite}</option>
+              ) : (
+                <>
+                  <option value="TOUS">Tous les sites</option>
+                  <option value="SMI">Site SMI</option>
+                  <option value="OUMEJRANE">Oumejrane</option>
+                  <option value="KOUDIA">Koudia</option>
+                  <option value="OUANSIMI">Ouansimi</option>
+                  <option value="BOU-AZZER">Bou-Azzer</option>
+                </>
+              )}
             </select>
           </div>
 
@@ -648,7 +658,7 @@ export function MonthlyReportsModule() {
           >
             <MapPin className="w-3.5 h-3.5" /> RAPPORT PAR CHANTIER
           </button>
-          <button
+          {!lockedSite && <button
             type="button"
             id="tab-btn-consolidated"
             onClick={() => {
@@ -658,7 +668,7 @@ export function MonthlyReportsModule() {
             className={`flex-1 md:flex-initial px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 ${selectedSite === 'TOUS' ? 'bg-slate-900 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
           >
             <Sparkles className="w-3.5 h-3.5" /> RAPPORT CONSOLIDÉ (TOUS CHANTIERS)
-          </button>
+          </button>}
         </div>
 
         {/* Group validation or brief */}
@@ -666,7 +676,7 @@ export function MonthlyReportsModule() {
           <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none">Statut de Gouvernance</span>
           <span className="text-[10px] font-extrabold text-[#B8960C] uppercase mt-0.5">
             {selectedSite === 'TOUS' 
-              ? "Revue Intégrale de Performance - Groupe HYDROMINES S.A." 
+              ? "Revue Intégrale de Performance - Groupe HYDROMINES" 
               : `Focus Opérationnel sur le Chantier : Site ${selectedSite}`}
           </span>
         </div>
@@ -843,7 +853,7 @@ export function MonthlyReportsModule() {
                           <div className="pt-6 border-t border-dashed border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-bold uppercase w-full max-w-3xl mx-auto relative z-10">
                             <div className="p-3.5 rounded-2xl bg-white border border-slate-200 text-center shadow-sm transition-all hover:bg-slate-50/50">
                               <p className="text-[8px] text-slate-400 tracking-widest font-black">ENTREPRISE OPERATRICE</p>
-                              <p className="text-slate-800 mt-1 font-black text-[11px]">SOCIÉTÉ <span className="text-[#B8960C]">EXCELLENCE</span></p>
+                              <p className="text-slate-800 mt-1 font-black text-[11px]">SOCIÉTÉ <span className="text-[#B8960C]">HYDROMINES</span></p>
                             </div>
                             <div className="p-3.5 rounded-2xl bg-white border border-slate-200 text-center shadow-sm transition-all hover:bg-slate-50/50">
                               <p className="text-[8px] text-slate-400 tracking-widest font-black">PRÉSENTATEUR HSE</p>
@@ -1978,7 +1988,7 @@ export function MonthlyReportsModule() {
             <div className="flex flex-col md:flex-row justify-between items-start border-b border-slate-200 pb-6 gap-6">
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
-                  <span className="font-extrabold text-[12px] uppercase text-[#B8960C] tracking-widest">SOCIÉTÉ <span className="text-[#B8960C]">EXCELLENCE</span> HSE S.A.</span>
+                  <span className="font-extrabold text-[12px] uppercase text-[#B8960C] tracking-widest">SOCIÉTÉ <span className="text-[#B8960C]">HYDROMINES</span></span>
                   <span className="text-[12px] text-slate-300 font-bold">|</span>
                   <span className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">DIRECTION DES OPÉRATIONS</span>
                 </div>

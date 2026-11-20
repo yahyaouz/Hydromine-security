@@ -5,6 +5,7 @@ import { Site, Travailleur, Audit } from "../types";
 import { db } from "../lib/db";
 import { AUDIT_POINTAGE_POINTS } from "../lib/auditUtils";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
+import { seesAllSites, lockedSiteOf } from "../lib/permissions";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 
@@ -23,13 +24,19 @@ const ptsClasses = (n: number): string =>
 export function ScoreSecuriteModule() {
   const currentUser = db.getCurrentUser();
   const cu: any = currentUser || {};
-  const isUserAdmin = cu.role === "ADMIN_HSE" || cu.role === "SUPER_ADMIN" || cu.actualRole === "SUPER_ADMIN" || cu.actualRole === "ADMIN";
-  const canPickSite = isUserAdmin || cu.site === "TOUS";
-  const defaultSite: Site | "TOUS" = canPickSite ? "TOUS" : ((cu.site as Site) || "SMI");
+  const isUserAdmin = seesAllSites(cu);
+  const canPickSite = isUserAdmin;
+  const lockedSite = lockedSiteOf(cu);
+  // Compte limité à un chantier mais sans chantier valide : aucune donnée (pas de chantier inventé)
+  const noScope = !isUserAdmin && !lockedSite;
+  const defaultSite: Site | "TOUS" = canPickSite ? "TOUS" : (lockedSite || "TOUS");
   const [filterSite, setFilterSite] = useState<Site | "TOUS">(defaultSite);
   const [activeSubTab, setActiveSubTab] = useState<"leaderboard" | "chefs" | "feed">("leaderboard");
   const [workers, setWorkers] = useState<Travailleur[]>(() => db.getTravailleurs() || []);
   const [audits, setAudits] = useState<Audit[]>(() => db.getAudits() || []);
+  // Affichage progressif : évite de dessiner des centaines de lignes d'un coup
+  const [lbLimit, setLbLimit] = useState(50);
+  const [feedLimit, setFeedLimit] = useState(50);
   const [exportState, setExportState] = useState<"idle" | "ok" | "error">("idle");
 
   useEffect(() => {
@@ -44,7 +51,7 @@ export function ScoreSecuriteModule() {
   const monthKey = localDateStr().slice(0, 7);
 
   // Seuls les travailleurs actifs du site filtré entrent dans les classements
-  const siteWorkers = workers.filter(w => w.actif !== false && (filterSite === "TOUS" || w.site === filterSite));
+  const siteWorkers = noScope ? [] : workers.filter(w => w.actif !== false && (filterSite === "TOUS" || w.site === filterSite));
 
   const byPointsThenName = (a: Travailleur, b: Travailleur) =>
     (b.points || 0) - (a.points || 0) ||
@@ -144,6 +151,15 @@ export function ScoreSecuriteModule() {
     }
     setTimeout(() => setExportState("idle"), 2500);
   };
+
+  if (noScope) {
+    return (
+      <div className="max-w-xl mx-auto bg-amber-50 border border-amber-200 rounded-2xl p-6 text-center space-y-2" data-testid="score-no-scope">
+        <p className="text-sm font-black text-amber-900 uppercase tracking-wider">Aucun chantier affecté</p>
+        <p className="text-xs text-amber-800 font-semibold">Votre compte n'est rattaché à aucun chantier valide. Le Superadmin doit vous affecter un chantier dans Paramètres.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto pb-16 px-4">
@@ -369,7 +385,7 @@ export function ScoreSecuriteModule() {
             <div className="bg-white rounded-[2rem] border border-slate-100 overflow-hidden shadow-sm">
               <div className="divide-y divide-slate-100">
                 {leaderboard.length > 0 ? (
-                  leaderboard.map((w, idx) => {
+                  leaderboard.slice(0, lbLimit).map((w, idx) => {
                     const sortedHistory = [...(w.pointsExplanations || [])].sort(
                       (a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime()
                     );
@@ -379,11 +395,11 @@ export function ScoreSecuriteModule() {
                           <div className="flex items-center gap-3.5 min-w-0">
                             {/* Rank Badge */}
                             <div className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-xs ${
-                              idx === 0
+                              rankOf(idx, leaderboard) === 1
                                 ? "bg-yellow-100 text-yellow-700 shadow-sm"
-                                : idx === 1
+                                : rankOf(idx, leaderboard) === 2
                                 ? "bg-slate-200 text-slate-800"
-                                : idx === 2
+                                : rankOf(idx, leaderboard) === 3
                                 ? "bg-amber-100 text-amber-900"
                                 : "bg-slate-100 text-slate-500"
                             }`}>
@@ -450,6 +466,15 @@ export function ScoreSecuriteModule() {
                   </div>
                 )}
               </div>
+              {leaderboard.length > lbLimit && (
+                <button
+                  type="button"
+                  onClick={() => setLbLimit(l => l + 50)}
+                  className="w-full py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-slate-900 border-t border-slate-100 cursor-pointer"
+                >
+                  Afficher plus ({leaderboard.length - lbLimit} restants)
+                </button>
+              )}
             </div>
           </motion.div>
         )}
@@ -599,7 +624,7 @@ export function ScoreSecuriteModule() {
             {/* Historical list & detailed observations archive */}
             <div className="space-y-3">
               {filteredFeed.length > 0 ? (
-                filteredFeed.map((feedItem, fIdx) => (
+                filteredFeed.slice(0, feedLimit).map((feedItem, fIdx) => (
                   <div key={fIdx} className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm flex items-start gap-4 hover:shadow-md transition-all">
                     <div className={`p-3 rounded-2xl ${
                       feedItem.point > 0
@@ -653,6 +678,15 @@ export function ScoreSecuriteModule() {
                 <div className="bg-white text-center p-12 rounded-3xl border border-slate-100 text-slate-400 font-bold italic">
                   Aucun pointage enregistré pour ce site. Les pointages viennent des audits terrain et des ajustements manuels.
                 </div>
+              )}
+              {filteredFeed.length > feedLimit && (
+                <button
+                  type="button"
+                  onClick={() => setFeedLimit(l => l + 50)}
+                  className="w-full py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-slate-900 cursor-pointer"
+                >
+                  Afficher plus ({filteredFeed.length - feedLimit} restants)
+                </button>
               )}
             </div>
           </motion.div>

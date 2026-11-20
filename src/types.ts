@@ -206,6 +206,21 @@ export interface SatisfactionClientDonneurOrdre {
   commentaires?: string;
 }
 
+// Attachement mensuel signé par le client : preuve d'acceptation des mètres avancés (ISO 9001:2026 §8.6)
+export interface AttachementMensuel {
+  id: string;
+  site: Site;
+  client: string;          // client qui signe (saisi, aucune valeur par défaut)
+  periode: string;         // YYYY-MM : mois couvert par l'attachement
+  dateSignature: string;   // YYYY-MM-DD
+  signataire: string;      // nom de la personne du client qui a signé
+  reserves?: string;       // réserves éventuelles formulées par le client
+  scanUrl?: string;        // scan ou photo de l'attachement signé (facultatif)
+  scanNom?: string;
+  createdBy?: string;
+  createdAt?: string;
+}
+
 export interface PlanAction {
   id: string;
   description: string;
@@ -218,6 +233,8 @@ export interface PlanAction {
   typeMesure?: TypeMesurePrevention;
   justificationHierarchie?: string;
   commentaireCloture?: string;
+  causeRacine?: string;            // ISO 9001:2026 §10.2.1 b) : cause de la non-conformité, saisie à la clôture
+  verificationEfficacite?: string; // ISO 9001:2026 §10.2.1 d) : revue de l'efficacité de l'action, saisie à la clôture
   cloturePar?: string;
   clotureDate?: string;
   createdAt?: string;
@@ -325,6 +342,8 @@ export interface Anomaly {
   dateResolution?: string;
   resoluPar?: string;
   vgpCheckId?: string; // contrôle VGP à l'origine de l'anomalie
+  traitementNonConformite?: 'CORRECTION' | 'ISOLEMENT' | 'INFORMATION_CLIENT' | 'DEROGATION'; // ISO 9001 §8.7.2
+  decisionNonConformite?: string; // auteur de la décision (§8.7.2 d)
 }
 
 export interface EvenementLog {
@@ -888,6 +907,12 @@ export interface RevueDirection {
   evolutionObligationsPartiesInteressees?: string; // Entrée ISO 14001 §9.3 b 2
   evolutionAspectsSignificatifs?: string;          // Entrée ISO 14001 §9.3 b 3
   communicationsPartiesInteressees?: string;       // Entrée ISO 14001 §9.3 b 4 (plaintes comprises)
+  evolutionBesoinsAttentesQualite?: string;  // Entrée ISO 9001:2026 §9.3.2
+  realisationObjectifsQualite?: string;  // Entrée ISO 9001:2026 §9.3.2
+  performanceProcessusConformiteService?: string;  // Entrée ISO 9001:2026 §9.3.2
+  performancePrestatairesExternes?: string;  // Entrée ISO 9001:2026 §9.3.2
+  efficaciteActionsRisques?: string;  // Entrée ISO 9001:2026 §9.3.2
+  efficaciteActionsOpportunites?: string;  // Entrée ISO 9001:2026 §9.3.2
   decisions: DecisionRevueDirection[];
   entreeOpportunitesAmelioration?: string;
   opportunitesAmelioration: string;
@@ -1029,7 +1054,7 @@ export interface LoiEditLog {
 
 export interface ParametreEditLog {
   id: string;
-  refType: 'HEURES' | 'SEUIL' | 'EQUIPEMENT' | 'CONFIG_SITE' | 'COMMUNICATION' | 'ENVIRONNEMENT' | 'SATISFACTION';
+  refType: 'HEURES' | 'SEUIL' | 'EQUIPEMENT' | 'CONFIG_SITE' | 'COMMUNICATION' | 'ENVIRONNEMENT' | 'SATISFACTION' | 'ATTACHEMENT';
   refId: string;
   site: string;
   libelle: string;

@@ -14,6 +14,7 @@ import { ETAPES_CYCLE_DE_VIE, ETAPES_CYCLE_DE_VIE_LABELS } from "../constants/is
 import { getTodayLocalDateString } from "../lib/dateUtils";
 import { DemandeSuppressionModal } from "./DemandeSuppressionModal";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
+import { seesAllSites, canWriteData, isSuperUser } from "../lib/permissions";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 const normalizeSearch = (s: string) =>
@@ -22,7 +23,7 @@ const normalizeSearch = (s: string) =>
 export function RegistreRisquesModule() {
   const [filterSite, setFilterSite] = useState<Site | 'TOUS'>(() => {
     const u: any = db.getCurrentUser();
-    const adm = !!(u && (u.role === 'ADMIN_HSE' || u.actualRole === 'SUPER_ADMIN' || u.actualRole === 'ADMIN' || u.role === 'SUPER_ADMIN'));
+    const adm = seesAllSites(u);
     return !adm && u?.site && u.site !== 'TOUS' ? (u.site as Site) : 'TOUS';
   });
   const [filterType, setFilterType] = useState<'TOUS' | 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE'>('TOUS');
@@ -38,7 +39,7 @@ export function RegistreRisquesModule() {
   // Form states
   const [formSite, setFormSite] = useState<Site>(() => (filterSite === 'TOUS' ? 'SMI' : filterSite));
   const [formTypeRisque, setFormTypeRisque] = useState<'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE'>('SECURITE');
-  const [formCategorie, setFormCategorie] = useState<string>('Soutènement / Purge');
+  const [formCategorie, setFormCategorie] = useState<string>('');
   const [formActivite, setFormActivite] = useState<string>('');
   const [formDanger, setFormDanger] = useState<string>('');
   const [formConsequence, setFormConsequence] = useState<string>('');
@@ -73,7 +74,7 @@ export function RegistreRisquesModule() {
   const [formSignificativiteError, setFormSignificativiteError] = useState<string | null>(null);
 
   const currentUser = db.getCurrentUser();
-  const isAdmin = !!(currentUser && (currentUser.role === 'ADMIN_HSE' || (currentUser as any).actualRole === 'SUPER_ADMIN' || (currentUser as any).actualRole === 'ADMIN' || (currentUser as any).role === 'SUPER_ADMIN'));
+  const isAdmin = seesAllSites(currentUser);
   const lockedSite: Site | '' = !isAdmin && currentUser?.site && currentUser.site !== 'TOUS' ? (currentUser.site as Site) : '';
 
   const loadData = useCallback(() => {
@@ -113,7 +114,7 @@ export function RegistreRisquesModule() {
     setEditingRisque(null);
     setFormSite(lockedSite || (filterSite === 'TOUS' ? 'SMI' : filterSite));
     setFormTypeRisque(filterType !== 'TOUS' ? filterType : 'SECURITE');
-    setFormCategorie('Soutènement / Purge');
+    setFormCategorie('');
     setFormActivite('');
     setFormDanger('');
     setFormConsequence('');
@@ -154,7 +155,7 @@ export function RegistreRisquesModule() {
     setEditingRisque(r);
     setFormSite(r.site);
     setFormTypeRisque(r.typeRisque || 'SECURITE');
-    setFormCategorie(r.categorie || 'Soutènement / Purge');
+    setFormCategorie(r.categorie || '');
     setFormActivite(r.activiteConcernee || '');
     setFormDanger(r.dangerIdentifie || '');
     setFormConsequence(r.consequencePotentielle || '');
@@ -209,7 +210,13 @@ export function RegistreRisquesModule() {
   };
 
   const handleMarkObsolete = async (r: RisqueRegistre) => {
-    await db.updateRisqueRegistre(r.id, { statut: 'OBSOLETE' });
+    try {
+      await db.updateRisqueRegistre(r.id, { statut: 'OBSOLETE' });
+    } catch (err) {
+      console.warn('Passage en obsolète impossible', err);
+      showToast("Échec : le risque n'a pas pu être passé en « Obsolète ».");
+      return;
+    }
     setBlockedDelete(null);
     showToast('Risque passé en « Obsolète ».');
     loadData();
@@ -224,6 +231,11 @@ export function RegistreRisquesModule() {
       .filter(Boolean);
 
     const isEnv = formTypeRisque === 'ENVIRONNEMENT';
+
+    if (!formCategorie.trim() || !formActivite.trim() || !formDanger.trim() || !formConsequence.trim()) {
+      setFormError("Catégorie, activité, danger/aspect et conséquence doivent être renseignés (les espaces seuls ne comptent pas).");
+      return;
+    }
 
     // Évaluations : saisie explicite obligatoire (aucune valeur préremplie)
     if (formProbaInit === '' || formGravInit === '' || formProbaRes === '' || formGravRes === '') {
@@ -300,10 +312,16 @@ export function RegistreRisquesModule() {
       } : undefined
     };
 
-    if (editingRisque) {
-      await db.updateRisqueRegistre(editingRisque.id, payload);
-    } else {
-      await db.createRisqueRegistre(payload);
+    try {
+      if (editingRisque) {
+        await db.updateRisqueRegistre(editingRisque.id, payload);
+      } else {
+        await db.createRisqueRegistre(payload);
+      }
+    } catch (err) {
+      console.warn('Enregistrement du risque impossible', err);
+      setFormError("L'enregistrement a échoué. Vos saisies sont conservées : réessayez.");
+      return;
     }
     setIsModalOpen(false);
     showToast(editingRisque ? 'Risque mis à jour.' : 'Risque enregistré dans le registre.');
@@ -437,13 +455,13 @@ export function RegistreRisquesModule() {
           </div>
         </div>
 
-        <button
+        {canWriteData(db.getCurrentUser()) && <button
           onClick={handleOpenNew}
           className="relative z-10 flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-[#D4AF37] hover:bg-[#c49f2e] text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg hover:shadow-xl transition-all cursor-pointer self-start md:self-auto shrink-0 active:scale-95"
         >
           <Plus className="w-4 h-4" />
           Nouveau Risque Identifié
-        </button>
+        </button>}
       </div>
 
       {/* FILTRES ET STATISTIQUES RAPIDES */}
@@ -518,9 +536,9 @@ export function RegistreRisquesModule() {
             <strong className="text-slate-900 font-mono">{risques.length}</strong>
           </div>
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200">
-            <span className="text-rose-600">Critiques (≥ 9) :</span>
+            <span className="text-rose-600">Critiques actifs (≥ 9) :</span>
             <strong className="text-rose-700 font-mono">
-              {risques.filter(r => (r.criticiteResiduelle ?? (r.probabiliteResiduelle * r.graviteResiduelle)) >= 9).length}
+              {risques.filter(r => (r.statut || 'ACTIF') !== 'OBSOLETE' && (r.criticiteResiduelle ?? (r.probabiliteResiduelle * r.graviteResiduelle)) >= 9).length}
             </strong>
           </div>
         </div>
@@ -528,7 +546,7 @@ export function RegistreRisquesModule() {
 
       <details className="bg-white rounded-2xl border border-slate-200 shadow-sm px-4 py-3 text-xs text-slate-600">
         <summary className="cursor-pointer font-black uppercase tracking-wider text-[10px] text-slate-500">
-          Critères d'évaluation utilisés par la plateforme (matrice interne Hydromines)
+          Critères d'évaluation utilisés par la plateforme (matrice de la plateforme)
         </summary>
         <div className="mt-2 space-y-1 leading-relaxed">
           <p>Criticité = probabilité (1 à 4) × gravité (1 à 4). Niveaux : <strong>Faible</strong> de 1 à 4, <strong>Moyen</strong> de 5 à 8, <strong>Critique</strong> à partir de 9.</p>
@@ -545,13 +563,13 @@ export function RegistreRisquesModule() {
         <div className="p-12 text-center bg-white rounded-3xl border border-slate-200 shadow-sm space-y-3">
           <ShieldAlert className="w-12 h-12 text-slate-400 mx-auto" />
           <p className="text-slate-600 text-sm font-semibold">Aucun risque enregistré pour ce filtre.</p>
-          <button
+          {canWriteData(db.getCurrentUser()) && <button
             onClick={handleOpenNew}
             className="px-5 py-2.5 rounded-xl bg-[#D4AF37] text-slate-950 text-xs font-black uppercase tracking-wider hover:bg-[#c49f2e] transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-sm"
           >
             <Plus className="w-3.5 h-3.5" />
             Ajouter un premier risque
-          </button>
+          </button>}
         </div>
       ) : (
         <div className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-sm">
@@ -572,7 +590,7 @@ export function RegistreRisquesModule() {
                 {pageRisques.map((r) => {
                   const critInit = r.criticiteInitiale ?? (r.probabiliteInitiale * r.graviteInitiale);
                   const critRes = r.criticiteResiduelle ?? (r.probabiliteResiduelle * r.graviteResiduelle);
-                  const isRetard = r.dateProchaineRevision && r.dateProchaineRevision < todayStr;
+                  const isRetard = r.statut !== 'OBSOLETE' && !!r.dateProchaineRevision && r.dateProchaineRevision < todayStr;
                   const capa = r.planActionId ? allCapas.find(p => p.id === r.planActionId) : null;
 
                   return (
@@ -703,21 +721,21 @@ export function RegistreRisquesModule() {
 
                       <td className="p-4 text-center align-top whitespace-nowrap">
                         <div className="flex items-center justify-center gap-1.5">
-                          <button
+                          {canWriteData(db.getCurrentUser()) && <button
                             onClick={() => handleOpenEdit(r)}
                             className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 cursor-pointer"
                             title="Éditer"
                           >
                             <Edit className="w-3.5 h-3.5" />
-                          </button>
+                          </button>}
                           {isAdmin && (
-                            <button
+                            (canWriteData(db.getCurrentUser()) && <button
                               onClick={() => handleDelete(r)}
                               className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 cursor-pointer"
                               title="Supprimer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            </button>)
                           )}
                         </div>
                       </td>
@@ -769,7 +787,7 @@ export function RegistreRisquesModule() {
                   <select
                     value={lockedSite || formSite}
                     disabled={!!lockedSite}
-                    onChange={(e) => setFormSite(e.target.value as Site)}
+                    onChange={(e) => { setFormSite(e.target.value as Site); setFormSourceReference(''); setFormPlanActionId(''); }}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-rose-500"
                   >
                     <option value="SMI">SMI</option>
@@ -1108,7 +1126,7 @@ export function RegistreRisquesModule() {
                         Exigence ISO 9001:2026 — Clauses 6.1.2 (Risques) & 6.1.3 (Opportunités)
                       </span>
                       <p className="text-[11px] text-slate-400">
-                        Distinction formelle entre risques (menaces sur la conformité/satisfaction) et opportunités (Opportunity-Based Thinking)
+                        Distinction formelle entre risques (menaces sur la conformité/satisfaction) et opportunités
                       </p>
                     </div>
                   </div>
@@ -1456,7 +1474,7 @@ export function RegistreRisquesModule() {
                           {new Date(l.modifiedAt).toLocaleDateString('fr-FR')} {new Date(l.modifiedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} — {l.modifiedBy || 'Auteur inconnu'}
                         </p>
                         <ul className="mt-1 space-y-0.5">
-                          {l.changes.map((c, i) => (
+                          {(l.changes || []).map((c, i) => (
                             <li key={i}><strong className="text-slate-300">{c.field}</strong> : {String(c.oldVal) || '—'} → {String(c.newVal) || '—'}</li>
                           ))}
                         </ul>
@@ -1610,7 +1628,7 @@ const objectifStatutError = (statut: string, motif: string, actuelle: number, ci
 export function ObjectifsCiblesModule() {
   const [filterSite, setFilterSite] = useState<string>(() => {
     const u: any = db.getCurrentUser();
-    const adm = !!(u && (u.role === 'ADMIN_HSE' || u.actualRole === 'SUPER_ADMIN' || u.actualRole === 'ADMIN' || u.role === 'SUPER_ADMIN'));
+    const adm = seesAllSites(u);
     return !adm && u?.site && u.site !== 'TOUS' ? u.site : 'TOUS';
   });
   const [filterType, setFilterType] = useState<'TOUS' | 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE'>('TOUS');
@@ -1649,7 +1667,7 @@ export function ObjectifsCiblesModule() {
   const [formDateCommunication, setFormDateCommunication] = useState('');
 
   const currentUser = db.getCurrentUser();
-  const isAdmin = !!(currentUser && (currentUser.role === 'ADMIN_HSE' || (currentUser as any).actualRole === 'SUPER_ADMIN' || (currentUser as any).actualRole === 'ADMIN' || (currentUser as any).role === 'SUPER_ADMIN'));
+  const isAdmin = seesAllSites(currentUser);
   const lockedSite: Site | '' = !isAdmin && currentUser?.site && currentUser.site !== 'TOUS' ? (currentUser.site as Site) : '';
 
   const loadData = useCallback(() => {
@@ -1742,11 +1760,17 @@ export function ObjectifsCiblesModule() {
     if (err) { setQuickError(err); return; }
     setQuickError(null);
     const closed = quickStatut === 'NON_ATTEINT' || quickStatut === 'ABANDONNE';
-    await db.updateObjectifCible(quickTarget.id, {
-      valeurActuelle: Number(quickValeur),
-      statut: quickStatut,
-      motifCloture: closed ? sanitizeInput(quickMotif).trim() : undefined
-    });
+    try {
+      await db.updateObjectifCible(quickTarget.id, {
+        valeurActuelle: Number(quickValeur),
+        statut: quickStatut,
+        motifCloture: closed ? sanitizeInput(quickMotif).trim() : undefined
+      });
+    } catch (err) {
+      console.warn('Mise à jour de la progression impossible', err);
+      setQuickError("L'enregistrement a échoué. Vos saisies sont conservées : réessayez.");
+      return;
+    }
     setQuickTarget(null);
     showToast('Progression mise à jour.');
     loadData();
@@ -1787,10 +1811,16 @@ export function ObjectifsCiblesModule() {
       dateCommunication: formDateCommunication.trim()
     };
 
-    if (editingObjectif) {
-      await db.updateObjectifCible(editingObjectif.id, payload);
-    } else {
-      await db.createObjectifCible(payload);
+    try {
+      if (editingObjectif) {
+        await db.updateObjectifCible(editingObjectif.id, payload);
+      } else {
+        await db.createObjectifCible(payload);
+      }
+    } catch (err) {
+      console.warn("Enregistrement de l'objectif impossible", err);
+      setFormError("L'enregistrement a échoué. Vos saisies sont conservées : réessayez.");
+      return;
     }
     setIsModalOpen(false);
     showToast(editingObjectif ? 'Objectif mis à jour.' : 'Objectif enregistré.');
@@ -1941,13 +1971,13 @@ export function ObjectifsCiblesModule() {
             data-testid="ob-search"
           />
 
-          <button
+          {canWriteData(db.getCurrentUser()) && <button
             onClick={handleOpenCreate}
             className="flex items-center space-x-2 bg-[#D4AF37] hover:bg-[#c49f2e] text-slate-950 px-5 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider shadow-lg hover:shadow-xl transition cursor-pointer active:scale-95 shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>Nouvel Objectif QHSE</span>
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -1990,7 +2020,10 @@ export function ObjectifsCiblesModule() {
               const sens = objectifSens(obj);
               const progress = calculateProgress(obj.valeurActuelle, obj.valeurCible, sens);
               const isOverdue = obj.statut === 'EN_COURS' && obj.dateEcheance < todayStr;
-              const isLaggingMaj = obj.statut === 'EN_COURS' && (!obj.dateDerniereMaj || obj.dateDerniereMaj < threeMonthsAgoStr);
+              const dateRefMaj = (obj.dateDerniereMaj || obj.createdAt || '').slice(0, 10);
+              const isLaggingMaj = obj.statut === 'EN_COURS' && (!dateRefMaj || dateRefMaj < threeMonthsAgoStr);
+              // Objectif « Tous les chantiers » : modifiable uniquement par le Superadmin (un utilisateur de chantier le consulte)
+              const canEditObj = canWriteData(currentUser) && (isSuperUser(currentUser) || obj.site !== 'TOUS');
 
               return (
                 <div key={obj.id} className="p-5 hover:bg-slate-50/60 transition">
@@ -2096,27 +2129,27 @@ export function ObjectifsCiblesModule() {
                       </div>
 
                       <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
-                        <button
+                        {canEditObj && <button
                           onClick={() => handleOpenQuickUpdate(obj)}
                           className="px-2.5 py-1 text-xs font-bold rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 transition cursor-pointer"
                           title="Mise à jour rapide de la valeur et statut"
                         >
                           Progression
-                        </button>
-                        <button
+                        </button>}
+                        {canEditObj && <button
                           onClick={() => handleOpenEdit(obj)}
                           className="p-1 text-slate-500 hover:text-slate-800 transition cursor-pointer"
                           title="Modifier"
                         >
                           <Edit className="w-4 h-4" />
-                        </button>
-                        <button
+                        </button>}
+                        {canEditObj && <button
                           onClick={() => handleDelete(obj)}
                           className="p-1 text-slate-400 hover:text-rose-600 transition cursor-pointer"
                           title="Supprimer"
                         >
                           <Trash2 className="w-4 h-4" />
-                        </button>
+                        </button>}
                       </div>
                     </div>
                   </div>
@@ -2524,7 +2557,7 @@ export function ObjectifsCiblesModule() {
                           {new Date(l.modifiedAt).toLocaleDateString('fr-FR')} {new Date(l.modifiedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} — {l.modifiedBy || 'Auteur inconnu'}
                         </p>
                         <ul className="mt-1 space-y-0.5">
-                          {l.changes.map((c, i) => (
+                          {(l.changes || []).map((c, i) => (
                             <li key={i}><strong className="text-slate-800">{c.field}</strong> : {String(c.oldVal) || '—'} → {String(c.newVal) || '—'}</li>
                           ))}
                         </ul>
@@ -2591,7 +2624,7 @@ export function ObjectifsCiblesModule() {
 
 export function ChangementsSmeModule() {
   const currentUser = db.getCurrentUser();
-  const isAdmin = !!(currentUser && (currentUser.role === 'ADMIN_HSE' || (currentUser as any).actualRole === 'SUPER_ADMIN' || (currentUser as any).actualRole === 'ADMIN' || (currentUser as any).role === 'SUPER_ADMIN'));
+  const isAdmin = seesAllSites(currentUser);
   const lockedSite: Site | '' = !isAdmin && currentUser?.site && currentUser.site !== 'TOUS' ? (currentUser.site as Site) : '';
   const PAGE_SIZE = 10;
   const NATURE_LABELS: Record<string, string> = {
@@ -2708,7 +2741,7 @@ export function ChangementsSmeModule() {
 
   const handleDelete = (ch: ChangementSME) => {
     // Un changement mis en œuvre (ou rattaché à un plan d'actions) fait partie des preuves : pas de suppression
-    if (ch.statut === 'MIS_EN_OEUVRE' || ch.planActionId) {
+    if (ch.statut !== 'ANNULE' && (ch.statut === 'MIS_EN_OEUVRE' || ch.planActionId)) {
       setBlockedDelete(ch);
       return;
     }
@@ -2774,9 +2807,13 @@ export function ChangementsSmeModule() {
       } else {
         await db.createChangementSme(payload);
       }
-    } finally {
+    } catch (error) {
+      console.warn('Enregistrement du changement impossible', error);
       setSaving(false);
+      setFormError("L'enregistrement a échoué. Vos saisies sont conservées : réessayez.");
+      return;
     }
+    setSaving(false);
 
     setIsModalOpen(false);
     loadData();
@@ -2879,14 +2916,14 @@ export function ChangementsSmeModule() {
             </p>
           </div>
 
-          <button
+          {canWriteData(db.getCurrentUser()) && <button
             onClick={handleOpenCreate}
             data-testid="chg-new"
             className="px-6 py-3.5 rounded-2xl bg-[#D4AF37] hover:bg-[#c49f2e] text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg hover:shadow-xl flex items-center gap-2 transition-all cursor-pointer active:scale-95 shrink-0"
           >
             <Plus className="w-4 h-4" />
             Nouveau Changement
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -3139,7 +3176,7 @@ export function ChangementsSmeModule() {
                 {/* BOTTOM ACTIONS BAR */}
                 <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
                   {ch.statut === 'MIS_EN_OEUVRE' && canEdit(ch) ? (
-                    <button
+                    (canWriteData(db.getCurrentUser()) && <button
                       type="button"
                       onClick={() => handleOpenEdit(ch)}
                       data-testid="chg-eff-btn"
@@ -3152,7 +3189,7 @@ export function ChangementsSmeModule() {
                     >
                       <Check className={`w-3.5 h-3.5 ${ch.efficaciteVerifiee ? 'text-teal-600' : 'text-slate-400'}`} />
                       {ch.efficaciteVerifiee ? 'Efficacité validée' : 'Vérifier l\'efficacité'}
-                    </button>
+                    </button>)
                   ) : (
                     <span className="text-[10px] font-bold text-slate-400" data-testid="chg-eff-na">
                       {ch.statut === 'MIS_EN_OEUVRE'
@@ -3164,7 +3201,7 @@ export function ChangementsSmeModule() {
                   <div className="flex items-center gap-2">
                     {!canEdit(ch) && <span className="text-[10px] font-bold text-slate-400">Lecture seule (fiche Groupe)</span>}
                     {canEdit(ch) && (<>
-                    <button
+                    {canWriteData(db.getCurrentUser()) && <button
                       type="button"
                       onClick={() => handleOpenEdit(ch)}
                       className="p-2 rounded-xl bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200 transition-all cursor-pointer border border-slate-200"
@@ -3172,8 +3209,8 @@ export function ChangementsSmeModule() {
                       data-testid="chg-edit"
                     >
                       <Edit2 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
+                    </button>}
+                    {canWriteData(db.getCurrentUser()) && <button
                       type="button"
                       onClick={() => handleDelete(ch)}
                       className="p-2 rounded-xl bg-rose-50 text-rose-600 hover:text-rose-700 hover:bg-rose-100 transition-all cursor-pointer border border-rose-200"
@@ -3181,7 +3218,7 @@ export function ChangementsSmeModule() {
                       data-testid="chg-delete"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    </button>}
                     </>)}
                   </div>
                 </div>
@@ -3491,7 +3528,7 @@ export function ChangementsSmeModule() {
                           {new Date(l.modifiedAt).toLocaleDateString('fr-FR')} {new Date(l.modifiedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} — {l.modifiedBy || 'Auteur inconnu'}
                         </p>
                         <ul className="mt-1 space-y-0.5">
-                          {l.changes.map((c, i) => (
+                          {(l.changes || []).map((c, i) => (
                             <li key={i}><strong className="text-slate-800">{c.field}</strong> : {String(c.oldVal) || '—'} → {String(c.newVal) || '—'}</li>
                           ))}
                         </ul>
@@ -3581,7 +3618,7 @@ export function ChangementsSmeModule() {
 // ==========================================
 export function FournisseursModule() {
   const currentUser = db.getCurrentUser();
-  const isAdmin = !!(currentUser && (currentUser.role === 'ADMIN_HSE' || (currentUser as any).actualRole === 'SUPER_ADMIN' || (currentUser as any).actualRole === 'ADMIN' || (currentUser as any).role === 'SUPER_ADMIN'));
+  const isAdmin = seesAllSites(currentUser);
   const lockedSite: Site | '' = !isAdmin && currentUser?.site && currentUser.site !== 'TOUS' ? (currentUser.site as Site) : '';
   const PAGE_SIZE = 15;
   const TYPE_PRESTATION_LABELS: Record<string, string> = {
@@ -3822,9 +3859,13 @@ export function FournisseursModule() {
       } else {
         await db.createFournisseur({ ...(payload as any), id: fournisseurId });
       }
-    } finally {
+    } catch (error) {
+      console.warn('Enregistrement du prestataire impossible', error);
       setSaving(false);
+      setFormError("L'enregistrement a échoué. Vos saisies sont conservées : réessayez.");
+      return;
     }
+    setSaving(false);
 
     loadData();
     setIsModalOpen(false);
@@ -3967,14 +4008,14 @@ export function FournisseursModule() {
             </p>
           </div>
 
-          <button
+          {canWriteData(db.getCurrentUser()) && <button
             onClick={handleOpenCreate}
             data-testid="fou-new"
             className="px-6 py-3.5 rounded-2xl bg-[#D4AF37] hover:bg-[#c49f2e] text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg hover:shadow-xl flex items-center gap-2 transition-all cursor-pointer active:scale-95 shrink-0"
           >
             <Plus className="w-4 h-4" />
             Évaluer un Fournisseur
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -4213,22 +4254,22 @@ export function FournisseursModule() {
                       <div className="flex items-center justify-end gap-1.5">
                         {!canEdit(f) && <span className="text-[10px] font-bold text-slate-400">Lecture seule (fiche Groupe)</span>}
                         {canEdit(f) && (<>
-                        <button
+                        {canWriteData(db.getCurrentUser()) && <button
                           onClick={() => handleOpenEdit(f)}
                           data-testid="fou-edit"
                           className="p-2 rounded-xl bg-slate-100 hover:bg-[#D4AF37]/20 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
                           title="Modifier"
                         >
                           <Edit className="w-3.5 h-3.5" />
-                        </button>
-                        <button
+                        </button>}
+                        {canWriteData(db.getCurrentUser()) && <button
                           onClick={() => handleDelete(f)}
                           className="p-2 rounded-xl bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 transition-colors cursor-pointer"
                           title="Supprimer"
                           data-testid="fou-delete"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        </button>}
                         </>)}
                       </div>
                     </td>
@@ -4626,7 +4667,7 @@ export function FournisseursModule() {
                           {new Date(l.modifiedAt).toLocaleDateString('fr-FR')} {new Date(l.modifiedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} — {l.modifiedBy || 'Auteur inconnu'}
                         </p>
                         <ul className="mt-1 space-y-0.5">
-                          {l.changes.map((c, i) => (
+                          {(l.changes || []).map((c, i) => (
                             <li key={i}><strong className="text-slate-800">{c.field}</strong> : {String(c.oldVal) || '—'} → {String(c.newVal) || '—'}</li>
                           ))}
                         </ul>

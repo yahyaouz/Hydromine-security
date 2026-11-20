@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Leaf, Smile } from "lucide-react";
 import { db } from "../lib/db";
 import { EnvMonitoring, SatisfactionClientDonneurOrdre, Site, UserProfile } from "../types";
+import { canWriteData, isSuperUser, lockedSiteOf } from "../lib/permissions";
 
 type Change = { field: string; oldVal: string | number; newVal: string | number };
 type LogFn = (
@@ -26,17 +27,17 @@ const labelCls = "text-[10px] font-black text-slate-500 uppercase tracking-wides
 // Aucune valeur par défaut : toutes les mesures sont saisies par l'utilisateur.
 export function EnvSatisfactionPanel({
   user,
-  isAdmin,
   onLog,
   onSuccess,
 }: {
   user: UserProfile;
-  isAdmin: boolean;
   onLog: LogFn;
   onSuccess: (msg: string) => void;
 }) {
-  const ownSite = !isAdmin && user.site && user.site !== "TOUS" ? (user.site as Site) : null;
-  const canWrite = isAdmin || (user.role === "CHEF_SITE" && !!ownSite);
+  // Superadmin : tous les chantiers ; Responsable HSE / de chantier : leur chantier ; Direction : lecture seule
+  const ownSite: Site | null = lockedSiteOf(user) || null;
+  const isSuper = isSuperUser(user);
+  const canWrite = canWriteData(user) && (isSuper || !!ownSite);
   const sitesAllowed: Site[] = ownSite ? [ownSite] : ALL_SITES;
 
   const [envSite, setEnvSite] = useState<string>(ownSite || "");
@@ -103,7 +104,7 @@ export function EnvSatisfactionPanel({
     e.preventDefault();
     setSatError(null);
     if (!satSite) return setSatError("Le site est obligatoire.");
-    if (satSite === "TOUS" ? !isAdmin : !sitesAllowed.includes(satSite as Site)) {
+    if (satSite === "TOUS" ? !isSuper : !sitesAllowed.includes(satSite as Site)) {
       return setSatError("Vous ne pouvez saisir que pour votre site.");
     }
     if (!client.trim()) return setSatError("Le client / donneur d'ordre est obligatoire.");
@@ -150,8 +151,31 @@ export function EnvSatisfactionPanel({
 
   if (!canWrite) {
     return (
-      <div data-testid="envsat-readonly" className="bg-white p-6 rounded-[2rem] border border-slate-200 text-xs font-bold text-slate-500">
-        La saisie des données environnementales et de la satisfaction client est réservée aux administrateurs HSE et aux chefs de site.
+      <div data-testid="envsat-readonly" className="grid grid-cols-1 xl:grid-cols-2 gap-8">
+        <div className="bg-white p-6 rounded-[2rem] border border-slate-200 space-y-2">
+          <h3 className="text-[10px] font-black text-emerald-600 uppercase tracking-widest flex items-center gap-2">
+            <Leaf className="w-4 h-4" /> Suivi environnemental (consultation)
+          </h3>
+          {visibleEnv.length === 0 ? (
+            <p className="text-xs font-bold text-slate-400">Aucune mesure enregistrée.</p>
+          ) : visibleEnv.map((m) => (
+            <p key={m.id} className="text-[11px] font-bold text-slate-600">
+              {m.date} • {m.site} — eau {m.consommationEau} m³ • gasoil {m.consommationGasoil} L • poussières {m.poussieres} mg/m³ • déchets {m.dechetsProduits} kg
+            </p>
+          ))}
+        </div>
+        <div className="bg-white p-6 rounded-[2rem] border border-slate-200 space-y-2">
+          <h3 className="text-[10px] font-black text-amber-600 uppercase tracking-widest flex items-center gap-2">
+            <Smile className="w-4 h-4" /> Satisfaction client (consultation)
+          </h3>
+          {visibleSat.length === 0 ? (
+            <p className="text-xs font-bold text-slate-400">Aucune donnée de satisfaction enregistrée.</p>
+          ) : visibleSat.map((x) => (
+            <p key={x.id} className="text-[11px] font-bold text-slate-600">
+              {x.periode} • {x.site} • {x.client} — satisfaction {x.tauxSatisfaction} % • réclamations {x.nbReclamations} • lots conformes {x.tauxConformiteLots} %
+            </p>
+          ))}
+        </div>
       </div>
     );
   }
@@ -201,7 +225,7 @@ export function EnvSatisfactionPanel({
             <select data-testid="sat-site" className={inputCls} value={satSite} onChange={(e) => setSatSite(e.target.value)}>
               {!ownSite && <option value="">— Choisir —</option>}
               {sitesAllowed.map((s) => <option key={s} value={s}>{s}</option>)}
-              {isAdmin && <option value="TOUS">TOUS</option>}
+              {isSuper && <option value="TOUS">TOUS</option>}
             </select></label>
           <label className="space-y-1"><span className={labelCls}>Client / donneur d'ordre</span>
             <input data-testid="sat-client" type="text" className={inputCls} value={client} onChange={(e) => setClient(e.target.value)} /></label>

@@ -7,7 +7,7 @@ import {
   PlannedDay, HierarchyCategory, MessageOfficiel, MessageReponse,
   CommunicationExterne, IsoNorme, IsoClauseScore, IsoScoreResult, DocumentIso,
   RevueDirection, RisqueRegistre, ObjectifCible, ChangementSME, Fournisseur,
-  PermisTravail, SatisfactionClientDonneurOrdre, EquipementCritiqueEtalonnage,
+  PermisTravail, SatisfactionClientDonneurOrdre, AttachementMensuel, EquipementCritiqueEtalonnage,
   LoiEvaluation, ExerciceUrgence, CoordinationSite, SeuilEnv, DemandeSuppression,
   ExigenceConformite, ContexteEnvironnemental, ConditionEnv, EtapeCycleVieEnv,
   EngagementPolitique
@@ -28,6 +28,7 @@ import { DEFAULT_SEUILS_ENV, PERIODE_REFERENCE_SURVEILLANCE_ENV_MOIS, PERIODE_RE
 import { ETAPES_CYCLE_DE_VIE } from '../constants/isoData';
 import { isPermisConforme } from '../constants/permisConditions';
 import { db as firestore, auth } from './firebase';
+import { canWriteData, canValidate, isSuperUser, sessionRoleOf, storedRoleFromFonction, READ_ONLY_MESSAGE } from './permissions';
 import { collection, doc, setDoc, onSnapshot, updateDoc, deleteDoc, getDoc, query, where } from 'firebase/firestore';
 import { 
   signInWithPopup, 
@@ -69,6 +70,22 @@ function handleFirestoreError(error: unknown, operationType: OperationType, path
 class DB {
   private prefix = 'excellence_v1_';
   private listeners: (() => void)[] = [];
+  // >0 : une validation autorisée (Superadmin/Direction) est en cours, les écritures ne sont pas bloquées
+  writeBypass = 0;
+
+  /**
+   * Exécute une action de validation (validation d'un audit, suppression approuvée…).
+   * Réservé au Superadmin et à la Direction ; les autres rôles exécutent l'action avec leurs droits normaux.
+   */
+  async runValidation<T>(fn: () => Promise<T> | T): Promise<T> {
+    const allowed = canValidate(this.getCurrentUser());
+    if (allowed) this.writeBypass++;
+    try {
+      return await fn();
+    } finally {
+      if (allowed) this.writeBypass--;
+    }
+  }
   private memoryCache = new Map<string, any[]>();
   private isoScoreCalcCache = new Map<string, { iso45001: IsoScoreResult; iso14001: IsoScoreResult; iso9001: IsoScoreResult }>();
 
@@ -158,7 +175,7 @@ class DB {
       const userProfile: UserProfile = {
         id: uid,
         name: accountData.name,
-        role: (accountData.role === 'SUPER_ADMIN' || accountData.role === 'ADMIN') ? 'ADMIN_HSE' : 'INSPECTEUR',
+        role: sessionRoleOf(accountData.role),
         site: accountData.site,
         avatar: '',
       };
@@ -292,7 +309,7 @@ class DB {
     const profile = this.getCurrentUser();
     const userSite = profile?.site || 'SMI';
     const userRole = (profile as any)?.actualRole || 'HSE_AGENT';
-    const isTous = userSite === 'TOUS' || userRole === 'SUPER_ADMIN' || userRole === 'ADMIN';
+    const isTous = userRole === 'SUPER_ADMIN' || userRole === 'ADMIN';
 
     console.log(`=== DIAGNOSTIC === setupRealtimeSync - Site utilisateur local: "${userSite}", Rôle: "${userRole}", Accès global (TOUS): ${isTous}`);
 
@@ -300,7 +317,7 @@ class DB {
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
       'vehicle_checks', 'locked_months', 'emergency_alerts', 'env_monitoring',
-      'audit_schedules', 'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'iso_scores', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage', 'fournisseurs', 'permis_travail', 'permis_edit_logs', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'demandes_suppression', 'exigences_conformite', 'contexte_environnemental'
+      'audit_schedules', 'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'iso_scores', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'attachements_mensuels', 'equipements_etalonnage', 'fournisseurs', 'permis_travail', 'permis_edit_logs', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'demandes_suppression', 'exigences_conformite', 'contexte_environnemental'
     ];
 
     if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') {
@@ -310,7 +327,7 @@ class DB {
     const siteFilteredCollections = [
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
-      'vehicle_checks', 'env_monitoring', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage', 'fournisseurs', 'permis_travail', 'permis_edit_logs',
+      'vehicle_checks', 'env_monitoring', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'attachements_mensuels', 'equipements_etalonnage', 'fournisseurs', 'permis_travail', 'permis_edit_logs',
       'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'demandes_suppression', 'exigences_conformite', 'contexte_environnemental'
     ];
 
@@ -389,8 +406,14 @@ class DB {
     };
   }
 
+  private notifyPending = false;
+  // Regroupe les notifications rapprochées (ex. ~60 collections Firestore reçues au démarrage) :
+  // les écrans ne se redessinent qu'une fois par lot et relisent alors les données à jour.
   private notify() {
+    if (this.notifyPending) return;
+    this.notifyPending = true;
     setTimeout(() => {
+      this.notifyPending = false;
       this.listeners.forEach(cb => {
         try {
           cb();
@@ -398,7 +421,7 @@ class DB {
           console.error("Error in mock DB change listener callback:", e);
         }
       });
-    }, 0);
+    }, 40);
   }
 
   private initMocks() {
@@ -707,6 +730,10 @@ class DB {
       localStorage.setItem(this.prefix + 'fournisseurs_seed_purged', '1');
     }
 
+    if (!localStorage.getItem(this.prefix + 'attachements_mensuels')) {
+      this.save('attachements_mensuels', []);
+    }
+
     if (!localStorage.getItem(this.prefix + 'satisfaction_clients')) {
       this.save('satisfaction_clients', []);
       localStorage.setItem(this.prefix + 'satisfaction_seed_purged', '1');
@@ -738,161 +765,14 @@ class DB {
     }
 
     if (!localStorage.getItem(this.prefix + 'documents_iso')) {
-      const initialDocsIso: DocumentIso[] = [
-        {
-          id: 'doc-iso-politique',
-          titre: 'Politique Globale QHSE HydroMines (ISO 45001, 14001, 9001)',
-          categorie: 'POLITIQUE',
-          normeLabel: 'ISO 45001 / 14001 / 9001 — Clause 5.2',
-          clauseId: '45001-5.2',
-          site: 'TOUS',
-          version: 'v3.2',
-          statut: 'EN_VIGUEUR',
-          dateCreation: '2026-01-10',
-          dateDerniereRevision: '2026-06-01',
-          dateProchRevision: '2027-06-01',
-          responsable: 'Direction Générale & HSE',
-          fichierUrl: null,
-          fichierNom: 'POLITIQUE_QHSE_HYDROMINES_2026.pdf',
-          description: 'Engagement solennel de la direction générale pour le Zéro Accident et la protection de l\'environnement minier.',
-          obligatoire: true,
-          synced: true
-        },
-        {
-          id: 'doc-iso-pui',
-          titre: 'Plan d\'Urgence Minier & Procédures d\'Évacuation Fond (PUI)',
-          categorie: 'PLAN_URGENCE',
-          normeLabel: 'ISO 45001:2018 — Clause 8.2',
-          clauseId: '45001-8.2',
-          site: 'TOUS',
-          version: 'v4.0',
-          statut: 'EN_VIGUEUR',
-          dateCreation: '2026-02-15',
-          dateDerniereRevision: '2026-05-20',
-          dateProchRevision: '2027-05-20',
-          responsable: 'Commandement Secours & HSE',
-          fichierUrl: null,
-          fichierNom: 'PUI_SECOURS_FOND_HYDROMINES.pdf',
-          description: 'Organisation des secours miniers, localisation des chambres de refuge étanches et protocole d\'évacuation d\'urgence.',
-          obligatoire: true,
-          synced: true
-        },
-        {
-          id: 'doc-iso-purge',
-          titre: 'Procédure Opérationnelle de Purge et Soutènement des Terrains (POP-FOND-01)',
-          categorie: 'PROCEDURE',
-          normeLabel: 'ISO 45001:2018 — Clause 8.1.2',
-          clauseId: '45001-8.1',
-          site: 'TOUS',
-          version: 'v2.5',
-          statut: 'EN_VIGUEUR',
-          dateCreation: '2026-01-20',
-          dateDerniereRevision: '2026-05-15',
-          dateProchRevision: '2027-05-15',
-          responsable: 'Ingénieur Géotechnique & Fond',
-          fichierUrl: null,
-          fichierNom: 'PROCEDURE_PURGE_SOUTENEMENT_FOND.pdf',
-          description: 'Règles impératives de purge mécanique/manuelle à la pince, auscultation du toit et boulonnage Split Set systématique.',
-          obligatoire: true,
-          synced: true
-        },
-        {
-          id: 'doc-iso-boutefeu',
-          titre: 'Protocole de Sécurité Boutefeu & Tirs de Mines (POP-TIR-02)',
-          categorie: 'PROCEDURE',
-          normeLabel: 'ISO 45001:2018 — Clause 8.1',
-          clauseId: '45001-8.1',
-          site: 'TOUS',
-          version: 'v2.1',
-          statut: 'EN_VIGUEUR',
-          dateCreation: '2026-02-01',
-          dateDerniereRevision: '2026-04-10',
-          dateProchRevision: '2027-04-10',
-          responsable: 'Chef Boutefeu & Superviseur Tir',
-          fichierUrl: null,
-          fichierNom: 'PROTOCOLE_BOUTEFEU_EXPLOSIFS.pdf',
-          description: 'Transport des détonateurs et explosifs, schéma de tir, vérification de la zone d\'exclusion et gestion des ratés de tir.',
-          obligatoire: true,
-          synced: true
-        },
-        {
-          id: 'doc-iso-aerage',
-          titre: 'Procédure d\'Aérage Secondaire et Détection 4-Gaz Fond (POP-AER-03)',
-          categorie: 'PROCEDURE',
-          normeLabel: 'ISO 45001:2018 — Clause 8.1',
-          clauseId: '45001-8.1',
-          site: 'TOUS',
-          version: 'v3.0',
-          statut: 'EN_VIGUEUR',
-          dateCreation: '2026-01-15',
-          dateDerniereRevision: '2026-05-12',
-          dateProchRevision: '2027-05-12',
-          responsable: 'Responsable Aérage & Atmosphère Fond',
-          fichierUrl: null,
-          fichierNom: 'AERAGE_DETECTION_GAZ_CO_NO2.pdf',
-          description: 'Contrôle des débits de vent-tubes, étalonnage des détecteurs portatifs et seuils d\'alarme CO (50 ppm) et NO2 (3 ppm).',
-          obligatoire: true,
-          synced: true
-        },
-        {
-          id: 'doc-iso-registre-legal',
-          titre: 'Registre d\'Évaluation de la Conformité Réglementaire SST & Arrêté Minier',
-          categorie: 'REGISTRE',
-          normeLabel: 'ISO 45001:2018 — Clause 9.1.2',
-          clauseId: '45001-9.1.2',
-          site: 'TOUS',
-          version: 'v2026.1',
-          statut: 'EN_VIGUEUR',
-          dateCreation: '2026-01-05',
-          dateDerniereRevision: '2026-06-01',
-          dateProchRevision: '2026-12-01',
-          responsable: 'Auditeur Légal HSE',
-          fichierUrl: null,
-          fichierNom: 'REGISTRE_LEGAL_ARRETE_MINIER_MAROC.pdf',
-          description: 'Veille réglementaire exhaustive du Règlement Général Minier Marocain, Loi 65-99 et normes environnementales.',
-          obligatoire: true,
-          synced: true
-        },
-        {
-          id: 'doc-iso-environnement',
-          titre: 'Procédure opérationnelle : gestion des eaux en galerie et prévention des pollutions',
-          categorie: 'PROCEDURE',
-          normeLabel: 'ISO 14001:2026 — Clause 8.1',
-          clauseId: '14001-8.1',
-          site: 'TOUS',
-          version: 'v2.0',
-          statut: 'EN_VIGUEUR',
-          dateCreation: '2026-02-20',
-          dateDerniereRevision: '2026-05-30',
-          dateProchRevision: '2027-05-30',
-          responsable: 'Ingénieur Environnement',
-          fichierUrl: null,
-          fichierNom: 'POP-ENV-01-Eaux-et-Pollutions.pdf',
-          description: 'Pompage local des venues d\'eau vers le point de collecte du donneur d\'ordre, kits antipollution, gestion des fuites d\'huile sur engins.',
-          obligatoire: true,
-          synced: true
-        },
-        {
-          id: 'doc-iso-methode-risques',
-          titre: 'Méthode et critères d\'évaluation des risques S&ST',
-          categorie: 'PROCEDURE',
-          normeLabel: 'ISO 45001:2018 — Clause 6.1.2',
-          clauseId: '45001-6.1.2',
-          site: 'TOUS',
-          version: 'v1.0',
-          statut: 'EN_VIGUEUR',
-          dateCreation: '2026-01-10',
-          dateDerniereRevision: '2026-05-15',
-          dateProchRevision: '2027-05-15',
-          responsable: 'Responsable HSE',
-          fichierUrl: null,
-          fichierNom: 'POP-SST-01-Evaluation-Risques-Methode.pdf',
-          description: 'Méthode de cotation (probabilité, gravité, criticité), seuils d\'acceptation, périodes de revue des risques et règles de priorisation. ISO 45001 §6.1.2.2 exige de conserver cette information documentée.',
-          obligatoire: true,
-          synced: true
-        }
-      ];
-      this.save('documents_iso', initialDocsIso);
+      this.save('documents_iso', []);
+      localStorage.setItem(this.prefix + 'documents_iso_seed_purged', '1');
+    } else if (!localStorage.getItem(this.prefix + 'documents_iso_seed_purged')) {
+      // Retire les enregistrements de démonstration des anciennes versions, uniquement si leur identifiant et leur libellé d'origine sont inchangés
+      const demo: Record<string, string> = {"doc-iso-politique": "Politique Globale QHSE HydroMines (ISO 45001, 14001, 9001)", "doc-iso-pui": "Plan d'Urgence Minier & Procédures d'Évacuation Fond (PUI)", "doc-iso-purge": "Procédure Opérationnelle de Purge et Soutènement des Terrains (POP-FOND-01)", "doc-iso-boutefeu": "Protocole de Sécurité Boutefeu & Tirs de Mines (POP-TIR-02)", "doc-iso-aerage": "Procédure d'Aérage Secondaire et Détection 4-Gaz Fond (POP-AER-03)", "doc-iso-registre-legal": "Registre d'Évaluation de la Conformité Réglementaire SST & Arrêté Minier", "doc-iso-environnement": "Procédure opérationnelle : gestion des eaux en galerie et prévention des pollutions", "doc-iso-methode-risques": "Méthode et critères d'évaluation des risques S&ST"};
+      const kept = this.get<any>('documents_iso').filter((x: any) => !(demo[x.id] !== undefined && x.titre === demo[x.id] && !(x.fichierUrl)));
+      this.save('documents_iso', kept);
+      localStorage.setItem(this.prefix + 'documents_iso_seed_purged', '1');
     }
 
     if (!localStorage.getItem(this.prefix + 'registre_risques')) {
@@ -911,285 +791,58 @@ class DB {
     }
 
     if (!localStorage.getItem(this.prefix + 'revues_direction')) {
-      const initialRevues: RevueDirection[] = [
-        {
-          id: 'revue-direction-2026-s1',
-          site: 'TOUS',
-          periode: '2026-06',
-          dateRevue: '2026-06-25',
-          participants: [
-            'Directeur Général HydroMines (هيدرومين)',
-            'Directeur des Opérations Minières Groupe',
-            'Responsable HSE Groupe (Yahya Ouzrirou)',
-            'Chefs de Siège SMI, Oumejrane, Bou-Azzer, Koudia, Ouansimi',
-            'Responsable Assurance Qualité & Laboratoire'
-          ],
-          suiviActionsRevuePrecedente: '100% des actions issues de la revue 2025 ont été clôturées, notamment la rénovation du réseau d\'aérage secondaire.',
-          changementsContexteInterneExterne: 'Intégration réussie du projet d\'extension galerie Niveau -350 SMI. Évolution favorable des exigences de conformité minière.',
-          performanceIndicateurs: 'TF1 = 0.00 et TG = 0.00 sur le semestre (Zéro Accident LTA). Baisse de 6% des consommations spécifiques d\'eau.',
-          resultatsAudits: 'Moyenne des scores audits internes terrain : 89.5%. Aucun écart bloquant relevé.',
-          satisfactionPartiesInteressees: 'Taux de satisfaction donneurs d\'ordre supérieur à 94%. Absence totale de plainte riveraine.',
-          evolutionObligationsPartiesInteressees: 'Veille réglementaire environnementale à jour : conformité Loi sur l\'Eau 36-15 et prescriptions de rejet d\'exhaure minière validées.',
-          evolutionAspectsSignificatifs: 'Aspects environnementaux significatifs réévalués : consommations d\'eau en baisse de 6%, maîtrise des huiles hydrauliques en galerie.',
-          communicationsPartiesInteressees: 'Communications régulières tenues avec les concessions minières partenaires (ONA / Managem). Zéro plainte environnementale ou riveraine enregistrée sur le semestre.',
-          adequationRessources: 'Budget EPI et métrologie gaz sanctuarisé. Dotation intégrale de nouvelles pinces de purge en aluminium léger.',
-          decisions: [
-            {
-              texte: 'Généralisation des pinces de purge ultralégères sur l\'ensemble des fronts de taille SMI et Oumejrane',
-              responsable: 'Direction Technique Fond',
-              delai: '2026-09-30',
-              statut: 'EN_COURS'
-            },
-            {
-              texte: 'Reconduction des étalonnages certifiés des détecteurs 4-gaz selon périodicité semestrielle stricte',
-              responsable: 'Responsable HSE Groupe',
-              delai: '2026-08-15',
-              statut: 'TERMINE'
-            },
-            {
-              texte: 'Programmation des audits croisés d\'impartialité ISO 19011 entre sites au 3ème trimestre 2026',
-              responsable: 'Auditeur Senior HSE',
-              delai: '2026-10-15',
-              statut: 'EN_COURS'
-            }
-          ],
-          opportunitesAmelioration: 'Poursuite de la digitalisation des fiches de contrôle VGP et renforcement des rituels TBT bilingues en Darija.',
-          besoinsChangementSMQSE: 'Actualisation du chapitre de gestion des prestataires de forage sous-traité selon la clause 8.1.4.',
-          responsable: 'Directeur Général HydroMines',
-          statut: 'REALISEE',
-          fichierCompteRenduUrl: null,
-          fichierCompteRenduNom: 'PV_REVUE_DIRECTION_HYDROMINES_2026_S1.pdf',
-          clauseIds: ['45001-9.3', '14001-9.3', '9001-9.3'],
-          createdAt: '2026-06-25T16:00:00.000Z',
-          synced: true
-        }
-      ];
-      this.save('revues_direction', initialRevues);
+      this.save('revues_direction', []);
+      localStorage.setItem(this.prefix + 'revues_direction_seed_purged', '1');
+    } else if (!localStorage.getItem(this.prefix + 'revues_direction_seed_purged')) {
+      // Retire les enregistrements de démonstration des anciennes versions, uniquement si leur identifiant et leur libellé d'origine sont inchangés
+      const demo: Record<string, string> = {"revue-direction-2026-s1": "Directeur Général HydroMines"};
+      const kept = this.get<any>('revues_direction').filter((x: any) => !(demo[x.id] !== undefined && x.responsable === demo[x.id] && !(x.fichierCompteRenduUrl)));
+      this.save('revues_direction', kept);
+      localStorage.setItem(this.prefix + 'revues_direction_seed_purged', '1');
     }
 
     if (!localStorage.getItem(this.prefix + 'sensibilisations')) {
-      const initialSensibilisations: Sensibilisation[] = [
-        {
-          id: 'sensi-1',
-          site: 'SMI',
-          date: '2026-06-08T07:30',
-          theme: 'Gestion des parois et purge (Puits/Galeries)',
-          duree: 20,
-          presents: 14,
-          statut: 'FAIT',
-          details: {
-            esprit: 'Dans le cadre de la culture Zéro Accident chez HydroMines (هيدرومين), animation du rituel matinal sur la purge méthodique et le sondage des terrains. (الروح د السيكوريتي: السلامة أولاً في منجم هيدرومين، الهدف ديالنا زيرو حادثة)',
-            risques: 'Chute de blocs rocheux (تساقط الأحجار), décollement brutal de dalles du toit ou des parements lors de la reprise de cycle.',
-            prevention: 'Arrosage abondant préalable, auscultation sonore de la roche à la pince à purger, travail systématique sous zone grillagée et boulonnée.',
-            urgence: 'En cas de craquement ou vibration suspecte du terrain : arrêt immédiat des travaux, repli ordonné en zone sécurisée et alerte porion.'
-          },
-          synced: true
-        },
-        {
-          id: 'sensi-2',
-          site: 'OUMEJRANE',
-          date: '2026-06-12T08:00',
-          theme: 'Risques Gaz : CO, NO2 et ventilation au fond',
-          duree: 20,
-          presents: 12,
-          statut: 'FAIT',
-          details: {
-            esprit: 'Engagement collectif pour la maîtrise de l\'atmosphère minière respirable chez HydroMines (هيدرومين). La vie de chaque mineur dépend d\'une bonne aération.',
-            risques: 'Intoxication insidieuse au monoxyde de carbone (CO inodore) et aux vapeurs nitreuses (NO2) issues des tirs à l\'explosif.',
-            prevention: 'Respect impératif du temps de ventilation forcée (45 min min.), contrôle au détecteur 4-gaz avant pénétration, vérification du vent-tube.',
-            urgence: 'Si le détecteur déclenche l\'alarme sonore et visuelle (>50 ppm CO) : enfilage immédiat de l\'autosauveteur et évacuation vers la cage.'
-          },
-          synced: true
-        },
-        {
-          id: 'sensi-3',
-          site: 'BOU-AZZER',
-          date: '2026-06-16T07:45',
-          theme: 'Manipulation des explosifs et tirs de mine',
-          duree: 25,
-          presents: 10,
-          statut: 'FAIT',
-          details: {
-            esprit: 'Rigueur absolue et discipline minérale dans la manipulation des artifices et détonateurs au chantier (الروح د السيكوريتي في استعمال البارود).',
-            risques: 'Détonation prématurée, projection de débris à grande distance, ratés de tir non décelés lors du marinage.',
-            prevention: 'Séparation physique détonateurs/explosifs, balisage de toutes les galeries d\'accès, tir déclenché exclusivement par le boutefeu habilité.',
-            urgence: 'En cas de doute sur un coup de mine raté : interdiction formelle d\'approcher pendant au moins 30 minutes, balisage rouge et rapport.'
-          },
-          synced: true
-        },
-        {
-          id: 'sensi-4',
-          site: 'KOUDIA',
-          date: '2026-06-18T08:30',
-          theme: 'Circulation des engins et priorité piéton fond',
-          duree: 15,
-          presents: 11,
-          statut: 'FAIT',
-          details: {
-            esprit: 'Partage sécurisé de l\'espace souterrain entre machinistes et équipes de pied chez HydroMines.',
-            risques: 'Angles morts importants sur les engins de déblayage (LHD), glissades dans les rampes humides et coincement.',
-            prevention: 'Vitesse bridée à 15 km/h, gilets rétro-réfléchissants haute visibilité propres, utilisation systématique des niches de refuge.',
-            urgence: 'En cas de panne d\'éclairage d\'un engin ou contact inhabituel : arrêt immédiat moteur, calage des roues et balisage lumineux.'
-          },
-          synced: true
-        },
-        {
-          id: 'sensi-5',
-          site: 'OUANSIMI',
-          date: '2026-06-20T07:30',
-          theme: 'Soutènement des galeries et pose de grillage',
-          duree: 20,
-          presents: 9,
-          statut: 'FAIT',
-          details: {
-            esprit: 'Garantir la stabilité à long terme de nos ouvrages miniers pour notre propre sécurité et celle des équipes de relève.',
-            risques: 'Décompression des épontes, chutes de pierres résiduelles entre les boulons (تساقط الأحجار).',
-            prevention: 'Pose conforme des plaques de répartition d\'effort, vérification du couple de serrage des écrous, grillage galvanisé jointif.',
-            urgence: 'Constat d\'une plaque tordue ou d\'un boulon cisaillé : pose immédiate d\'un panneau d\'arrêt provisoire et signalement au géotechnicien.'
-          },
-          synced: true
-        }
-      ];
-      this.save('sensibilisations', initialSensibilisations);
+      this.save('sensibilisations', []);
+      localStorage.setItem(this.prefix + 'sensibilisations_seed_purged', '1');
+    } else if (!localStorage.getItem(this.prefix + 'sensibilisations_seed_purged')) {
+      // Retire les enregistrements de démonstration des anciennes versions, uniquement si leur identifiant et leur libellé d'origine sont inchangés
+      const demo: Record<string, string> = {"sensi-1": "Gestion des parois et purge (Puits/Galeries)", "sensi-2": "Risques Gaz : CO, NO2 et ventilation au fond", "sensi-3": "Manipulation des explosifs et tirs de mine", "sensi-4": "Circulation des engins et priorité piéton fond", "sensi-5": "Soutènement des galeries et pose de grillage"};
+      const kept = this.get<any>('sensibilisations').filter((x: any) => !(demo[x.id] !== undefined && x.theme === demo[x.id]));
+      this.save('sensibilisations', kept);
+      localStorage.setItem(this.prefix + 'sensibilisations_seed_purged', '1');
     }
 
     if (!localStorage.getItem(this.prefix + 'dialogues')) {
-      const initialDialogues: DialogueSecurite[] = [
-        {
-          id: 'dial-1',
-          site: 'SMI',
-          date: '2026-06-10T09:30',
-          animateur: 'Ouzrirou Yahya (Expert HSE)',
-          chantier: 'Chantier 1328 AC',
-          secteur: 'IMITER 1 - Fond',
-          theme: 'Purge manuelle et ergonomie des pinces à purger',
-          pointsAbordes: 'Poids des cannes, angle d\'attaque face au front, position des pieds en retrait.',
-          commentairesSalaries: 'Les mineurs indiquent que les anciennes pinces en acier plein de 3m provoquent une fatigue musculaire rapide sur les parements bas.',
-          actionsRetenues: 'Dotation validée d\'un jeu de pinces en aluminium aéronautique léger de 2m20 pour les fronts de taille restreints.',
-          participantsCount: 3,
-          dureeMinutes: 25,
-          statut: 'FAIT',
-          synced: true,
-          createdAt: '2026-06-10T09:30:00.000Z'
-        },
-        {
-          id: 'dial-2',
-          site: 'OUMEJRANE',
-          date: '2026-06-14T10:00',
-          animateur: 'Superviseur HSE Oumejrane',
-          chantier: 'Niveau -320 Galerie Sud',
-          secteur: 'Production Cuivre',
-          theme: 'Qualité de l\'aérage et visibilité au croisement de roulage',
-          pointsAbordes: 'Poussière résiduelle au passage des tombereaux, suspension des vent-tubes.',
-          commentairesSalaries: 'Le jet d\'eau d\'abattage de poussière au croisement 320 mériterait une buse plus large pour brumiser l\'air sans inonder le sol.',
-          actionsRetenues: 'Remplacement de la buse haute pression par une rampe brumisatrice à micro-gouttelettes sous 48h.',
-          participantsCount: 4,
-          dureeMinutes: 30,
-          statut: 'FAIT',
-          synced: true,
-          createdAt: '2026-06-14T10:00:00.000Z'
-        },
-        {
-          id: 'dial-3',
-          site: 'BOU-AZZER',
-          date: '2026-06-17T08:15',
-          animateur: 'Chef Section Sécurité Fond',
-          chantier: 'Puits Central Recette -250',
-          secteur: 'Extraction Cobalt',
-          theme: 'Contrôle des câbles de suspension et signalisation cage',
-          pointsAbordes: 'Code des sonneries, fermeture des barrières basculantes de recette.',
-          commentairesSalaries: 'Demande d\'un voyant vert supplémentaire bien visible depuis l\'intérieur de la cage pour confirmer le verrouillage de la barrière.',
-          actionsRetenues: 'Électricien mandaté pour coupler l\'alimentation du voyant LED vert à la fin de course mécanique de la barrière.',
-          participantsCount: 3,
-          dureeMinutes: 20,
-          statut: 'FAIT',
-          synced: true,
-          createdAt: '2026-06-17T08:15:00.000Z'
-        }
-      ];
-      this.save('dialogues', initialDialogues);
+      this.save('dialogues', []);
+      localStorage.setItem(this.prefix + 'dialogues_seed_purged', '1');
+    } else if (!localStorage.getItem(this.prefix + 'dialogues_seed_purged')) {
+      // Retire les enregistrements de démonstration des anciennes versions, uniquement si leur identifiant et leur libellé d'origine sont inchangés
+      const demo: Record<string, string> = {"dial-1": "Purge manuelle et ergonomie des pinces à purger", "dial-2": "Qualité de l'aérage et visibilité au croisement de roulage", "dial-3": "Contrôle des câbles de suspension et signalisation cage"};
+      const kept = this.get<any>('dialogues').filter((x: any) => !(demo[x.id] !== undefined && x.theme === demo[x.id]));
+      this.save('dialogues', kept);
+      localStorage.setItem(this.prefix + 'dialogues_seed_purged', '1');
     }
 
     if (!localStorage.getItem(this.prefix + 'anomalies')) {
-      const initialAnomalies: Anomaly[] = [
-        {
-          id: 'anom-1',
-          ref: 'ANO-SMI-2026-042',
-          site: 'SMI',
-          date: '2026-06-06',
-          heure: '09:15',
-          description: 'Légère fuite d\'air comprimé au niveau d\'un manchon flexible 2 pouces Galerie Nord 1320.',
-          zone: 'Galerie Nord 1320 - Fond',
-          categorie: 'Génie Minier / Équipement',
-          criticite: 'Moyenne',
-          responsable: 'Équipe Maintenance SMI',
-          actionCorrective: 'Remplacement du manchon défectueux et mise en place d\'un collier de sécurité anti-fouettement.',
-          delai: '2026-06-08',
-          statut: 'RESOLU',
-          synced: true
-        },
-        {
-          id: 'anom-2',
-          ref: 'ANO-OUM-2026-018',
-          site: 'OUMEJRANE',
-          date: '2026-06-11',
-          heure: '14:20',
-          description: 'Bloc suspect détecté sur parement gauche avant démarrage du marinage. Exercice du droit de retrait par le mineur (Clause 7.3.f).',
-          zone: 'Chantier Front 320-B',
-          categorie: 'Chute de blocs',
-          criticite: 'CRITIQUE',
-          responsable: 'Chef de Porion & Géotechnicien',
-          actionCorrective: 'Zone balisée, purge mécanique guidée sous abri et pose immédiate de deux boulons d\'ancrage supplémentaires avant reprise.',
-          delai: '2026-06-11',
-          statut: 'RESOLU',
-          synced: true
-        },
-        {
-          id: 'anom-3',
-          ref: 'ANO-KOU-2026-009',
-          site: 'KOUDIA',
-          date: '2026-06-15',
-          heure: '11:00',
-          description: 'Balisage lumineux d\'issue de secours partiellement masqué par un rack de tuyauterie.',
-          zone: 'Atelier Surface & Magasin',
-          categorie: 'Incendie / Urgence',
-          criticite: 'Faible',
-          responsable: 'Responsable Sécurité Surface',
-          actionCorrective: 'Dégagement immédiat du couloir de circulation et repositionnement en hauteur du panneau photoluminescent.',
-          delai: '2026-06-16',
-          statut: 'RESOLU',
-          synced: true
-        }
-      ];
-      this.save('anomalies', initialAnomalies);
+      this.save('anomalies', []);
+      localStorage.setItem(this.prefix + 'anomalies_seed_purged', '1');
+    } else if (!localStorage.getItem(this.prefix + 'anomalies_seed_purged')) {
+      // Retire les enregistrements de démonstration des anciennes versions, uniquement si leur identifiant et leur libellé d'origine sont inchangés
+      const demo: Record<string, string> = {"anom-1": "Équipe Maintenance SMI", "anom-2": "Chef de Porion & Géotechnicien", "anom-3": "Responsable Sécurité Surface"};
+      const kept = this.get<any>('anomalies').filter((x: any) => !(demo[x.id] !== undefined && x.responsable === demo[x.id]));
+      this.save('anomalies', kept);
+      localStorage.setItem(this.prefix + 'anomalies_seed_purged', '1');
     }
 
     if (!localStorage.getItem(this.prefix + 'evenements')) {
-      const initialEvenements: Evenement[] = [
-        {
-          id: 'ev-1',
-          type: 'SOIN',
-          site: 'SMI',
-          nom: 'EL HADDAD',
-          prenom: 'Mohamed',
-          localisation: 'Atelier Mécanique Fond SMI',
-          date: '2026-06-18',
-          heure: '11:30',
-          gravite: 1,
-          equipement: 'Clé à crémaillère',
-          causeDirecte: 'Glissement de la clé lors du resserrage d\'une bride de tuyauterie',
-          causeRacine: 'Port de gants usés avec adhérence dégradée',
-          description: 'Éraflure superficielle sur le dos de la main gauche, soignée immédiatement à l\'infirmerie du site. Aucun arrêt de travail.',
-          statut: 'CLOTURE',
-          estLTA: false,
-          joursPerdus: 0,
-          typeLesion: 'Éraflure cutanée superficielle',
-          partieCorps: 'Main gauche',
-          synced: true,
-          createdAt: '2026-06-18T11:30:00.000Z'
-        }
-      ];
-      this.save('evenements', initialEvenements);
+      this.save('evenements', []);
+      localStorage.setItem(this.prefix + 'evenements_seed_purged', '1');
+    } else if (!localStorage.getItem(this.prefix + 'evenements_seed_purged')) {
+      // Retire les enregistrements de démonstration des anciennes versions, uniquement si leur identifiant et leur libellé d'origine sont inchangés
+      const demo: Record<string, string> = {"ev-1": "EL HADDAD"};
+      const kept = this.get<any>('evenements').filter((x: any) => !(demo[x.id] !== undefined && x.nom === demo[x.id]));
+      this.save('evenements', kept);
+      localStorage.setItem(this.prefix + 'evenements_seed_purged', '1');
     }
 
     // Mise à jour ou complétion des audits internes pour inclure des audits récents 2026
@@ -2099,7 +1752,7 @@ class DB {
   // Annulation (admin) avec motif obligatoire ; l'enregistrement reste consultable.
   annulerAvertissement(id: string, motif: string): boolean {
     const user = this.getCurrentUser();
-    const isAdmin = !!(user && (user.role === 'ADMIN_HSE' || (user as any).actualRole === 'SUPER_ADMIN' || (user as any).actualRole === 'ADMIN'));
+    const isAdmin = isSuperUser(user);
     const clean = (motif || '').trim();
     const cur = this.getAllAvertissements().find(a => a.id === id);
     if (!isAdmin || clean.length < 15 || !cur || cur.statut === 'ANNULE') return false;
@@ -2780,7 +2433,7 @@ class DB {
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
       'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 
       'revues_direction', 'registre_risques', 'hierarchy_categories', 'locked_months',
-      'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage',
+      'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'attachements_mensuels', 'equipements_etalonnage',
       'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'fournisseurs', 'permis_travail', 'permis_edit_logs', 'audit_schedules', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'exigences_conformite', 'contexte_environnemental'
     ];
     let count = 0;
@@ -2804,7 +2457,7 @@ class DB {
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
       'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 
       'revues_direction', 'registre_risques', 'hierarchy_categories', 'locked_months',
-      'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'equipements_etalonnage',
+      'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'attachements_mensuels', 'equipements_etalonnage',
       'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'fournisseurs', 'permis_travail', 'permis_edit_logs', 'audit_schedules', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'exigences_conformite', 'contexte_environnemental'
     ];
     
@@ -2870,7 +2523,7 @@ class DB {
         email,
         name,
         fonction,
-        role: isDefaultSuper ? 'SUPER_ADMIN' : 'HSE_AGENT',
+        role: isDefaultSuper ? 'SUPER_ADMIN' : storedRoleFromFonction(fonction),
         active: isDefaultSuper ? true : false,
         site: isDefaultSuper ? 'TOUS' : site,
         createdAt: new Date().toISOString()
@@ -2883,7 +2536,7 @@ class DB {
           uid,
           name,
           email,
-          role: 'HSE_AGENT',
+          role: storedRoleFromFonction(fonction),
           fonction: fonction,
           site: site,
           requestedAt: new Date().toISOString(),
@@ -2904,6 +2557,7 @@ class DB {
   }
 
   async updateAccount(uid: string, field: string, value: any): Promise<boolean> {
+    if (!isSuperUser(this.getCurrentUser())) throw new Error("Action réservée au Superadmin.");
     try {
       const docRef = doc(firestore, "accounts", uid);
       await updateDoc(docRef, { [field]: value });
@@ -2929,6 +2583,7 @@ class DB {
   }
 
   async approveUser(uid: string): Promise<void> {
+    if (!isSuperUser(this.getCurrentUser())) throw new Error("Action réservée au Superadmin.");
     try {
       const accountRef = doc(firestore, 'accounts', uid);
       await updateDoc(accountRef, { active: true });
@@ -2941,6 +2596,7 @@ class DB {
   }
 
   async rejectUser(uid: string): Promise<void> {
+    if (!isSuperUser(this.getCurrentUser())) throw new Error("Action réservée au Superadmin.");
     try {
       const accountRef = doc(firestore, 'accounts', uid);
       await deleteDoc(accountRef);
@@ -3198,6 +2854,22 @@ class DB {
     });
     if (!site || site === 'TOUS') return all;
     return all.filter(e => e.site === site || e.site === 'TOUS');
+  }
+
+  // --- ATTACHEMENTS MENSUELS SIGNÉS PAR LE CLIENT (ISO 9001:2026 §8.6) ---
+  getAttachementsMensuels(site?: Site | 'TOUS'): AttachementMensuel[] {
+    const all = this.get<AttachementMensuel>('attachements_mensuels') || [];
+    if (!site || site === 'TOUS') return all;
+    return all.filter(a => a.site === site);
+  }
+
+  async saveAttachementMensuel(data: AttachementMensuel) {
+    const list = this.getAttachementsMensuels();
+    const idx = list.findIndex(a => a.id === data.id);
+    if (idx > -1) list[idx] = data;
+    else list.push(data);
+    this.save('attachements_mensuels', list);
+    await this.pushToFirebase('attachements_mensuels', data);
   }
 
   async saveEquipementEtalonnage(data: EquipementCritiqueEtalonnage) {
@@ -6932,6 +6604,7 @@ class DB {
     const allObjectifs = this.getObjectifsCibles(siteFilter);
     const allChangements = this.getChangementsSme(siteFilter);
     const allSensibilisations = this.getSensibilisations();
+    const allTravailleurs = this.getTravailleurs();
     const allAnomalies = this.getAnomalies();
     const allDialogues = this.getDialoguesConsolides(['QUALITE']);
     const allMessages = this.getMessagesOfficiels(site, undefined, undefined);
@@ -7163,9 +6836,9 @@ class DB {
         const allChanges = allChangements.filter(c => c.typeRisque === 'QUALITE' || c.typeRisque === 'MULTIPLE');
 
         if (allChanges.length === 0) {
-          scoreObtenu = 0;
-          detail = "Aucune modification du SMQ enregistrée — exigence non démontrée (clause 6.3 exige une planification des modifications)";
-          preuves = ["Aucune modification qualité planifiée ou évaluée enregistrée pour ce périmètre", "Exigence non démontrée : exigence de planification des modifications ISO 9001"];
+          scoreObtenu = clause.points;
+          detail = "Sans objet : aucun changement du SMQ nécessaire (ISO 9001:2026 §6.3 s'applique lorsqu'un changement est nécessaire)";
+          preuves = ["Aucun changement du SMQ enregistré pour ce périmètre : exigence 6.3 sans objet, comptée conforme", "Dès qu'un changement est enregistré, les critères a à g de §6.3 sont évalués"];
         } else {
           // Composante A (40%) : Évaluation préalable (conséquences, ressources, responsabilités — critères a/c/d)
           const evalues = allChanges.filter(c => c.consequencesPotentielles && c.consequencesPotentielles.trim().length > 0 && c.ressourcesNecessaires && c.ressourcesNecessaires.trim().length > 0).length;
@@ -7205,23 +6878,46 @@ class DB {
           ];
         }
       } else if (clause.id === '9001-7.2') {
-        // Sensibilisations et formations qualité (FAIT / EFFECTUE) - filtré sur norme QUALITE ou MULTIPLE
-        const target = (clause.objectifMensuel?.parSite || 4) * numSites;
-        const items = allSensibilisations.filter(s => {
-          const matchSite = isAllSites || s.site === site;
-          const matchDate = Boolean(s.date && s.date.startsWith(mois));
-          const isDone = s.statut === 'FAIT' || (s as any).statut === 'EFFECTUE';
-          const matchNorme = s.norme === 'QUALITE' || s.norme === 'MULTIPLE';
-          return matchSite && matchDate && isDone && matchNorme;
+        // Compétence (§7.2) : A 40 % travailleurs avec poste défini et habilitations non expirées ; B 30 % sessions compétence du mois ; C 30 % efficacité évaluée (12 mois)
+        const targetEndStr72 = this.getEndOfMonthDate(mois).toISOString().slice(0, 10);
+        const start72 = this.getEndOfMonthDate(mois);
+        start72.setMonth(start72.getMonth() - PERIODE_COMPETENCE_EFFICACITE_MOIS);
+        const start72Str = start72.toISOString().slice(0, 10);
+
+        const travailleurs72 = allTravailleurs.filter(t => (isAllSites || t.site === site) && t.actif !== false);
+        const conformes72 = travailleurs72.filter(t =>
+          Boolean(t.poste && t.poste.trim().length > 0) &&
+          (t.habilitations || []).every(h => !h.dateExpiration || h.dateExpiration.slice(0, 10) >= targetEndStr72)
+        ).length;
+        const ratioA72 = travailleurs72.length > 0 ? conformes72 / travailleurs72.length : 0;
+
+        const target72 = (clause.objectifMensuel?.parSite || 4) * numSites;
+        const isCompetenceQualite = (s: any) =>
+          (isAllSites || s.site === site) &&
+          (s.statut === 'FAIT' || s.statut === 'EFFECTUE') &&
+          s.objet === 'COMPETENCE' &&
+          (s.norme === 'QUALITE' || s.norme === 'MULTIPLE');
+        const sessionsMois72 = allSensibilisations.filter(s => isCompetenceQualite(s) && Boolean(s.date && s.date.startsWith(mois)));
+        const ratioB72 = Math.min(sessionsMois72.length / Math.max(target72, 1), 1);
+
+        const sessions12 = allSensibilisations.filter(s => {
+          if (!isCompetenceQualite(s)) return false;
+          const d = s.date ? s.date.slice(0, 10) : '';
+          return d >= start72Str && d <= targetEndStr72;
         });
-        const nbRealise = items.length;
-        const ratio = Math.min(nbRealise / Math.max(target, 1), 1);
-        scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
-        detail = `${nbRealise} sensibilisations qualité réalisées sur ${target} attendues`;
-        const themes = Array.from(new Set(items.map(i => i.theme).filter(Boolean))).slice(0, 3);
+        const avecEff72 = sessions12.filter(s => s.efficaciteEvaluee === true).length;
+        const ratioC72 = sessions12.length > 0 ? avecEff72 / sessions12.length : 0;
+
+        const ratioFinal72 = 0.40 * ratioA72 + 0.30 * ratioB72 + 0.30 * ratioC72;
+        scoreObtenu = Math.round(ratioFinal72 * clause.points * 10) / 10;
+        detail = `Personnel avec poste défini et habilitations valides (40%) : ${conformes72}/${travailleurs72.length} ; sessions compétence qualité du mois (30%) : ${sessionsMois72.length}/${target72} ; efficacité évaluée (30%) : ${avecEff72}/${sessions12.length} sur 12 mois`;
         preuves = [
-          `${nbRealise} sensibilisation(s) qualité réalisée(s) sur ${target} attendue(s)`,
-          themes.length > 0 ? `Thèmes : ${themes.join(', ')}` : "Aucun thème enregistré"
+          `${conformes72}/${travailleurs72.length} travailleur(s) actif(s) avec un poste défini et aucune habilitation expirée au ${targetEndStr72}`,
+          `${sessionsMois72.length}/${target72} session(s) de compétence qualité réalisée(s) ce mois`,
+          sessions12.length > 0
+            ? `${avecEff72}/${sessions12.length} session(s) de compétence avec efficacité évaluée sur les 12 derniers mois (§7.2 c)`
+            : "Aucune session de compétence qualité sur les 12 derniers mois (efficacité : 0 %)",
+          "Limite : les compétences métier propres (forage, tir) ne sont pas mesurées par l'application ; elles relèvent de la matrice de compétences documentée (clause 7.2 matrice)"
         ];
       } else if (clause.id === '9001-7.3') {
         // Sensibilisation & Traitement des NC qualité (Clause 7.3 enrichie ISO 9001:2026)
@@ -7328,22 +7024,40 @@ class DB {
           ];
         }
       } else if (clause.id === '9001-8.6') {
-        const auditsMois = allAudits.filter(a => {
-          const matchSite = !a.deleted && (isAllSites || a.site === site);
-          const matchDate = Boolean(a.date && a.date.startsWith(mois));
-          return matchSite && matchDate;
-        });
-        if (auditsMois.length === 0) {
-          scoreObtenu = 0;
-          detail = "Aucun audit réalisé ce mois — pas de base pour évaluer la validation avant clôture";
-          preuves = ["0 audit ce mois — clause 8.6 non applicable ce mois-ci"];
-        } else {
-          const valides = auditsMois.filter(a => Boolean(a.valideParUid && a.valideParUid !== a.createurUid)).length;
-          const ratio = valides / auditsMois.length;
-          scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
-          detail = `${valides}/${auditsMois.length} audit(s) validé(s) formellement par une personne distincte de l'auditeur (clause 8.6)`;
-          preuves = [`${valides}/${auditsMois.length} audits avec libération/validation tracée par un responsable distinct`];
+        // Libération au client : attachement mensuel signé par le client (ISO 9001:2026 §8.6)
+        const SITES_ATT: Site[] = ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'];
+        const sitesEval: Site[] = isAllSites ? SITES_ATT : [site as Site];
+        const attAll = this.getAttachementsMensuels();
+        const nowD = new Date();
+        const moisCourant = `${nowD.getFullYear()}-${String(nowD.getMonth() + 1).padStart(2, '0')}`;
+        const [ay, am] = mois.split('-').map(Number);
+        const pd = new Date(ay, (am || 1) - 2, 1);
+        const moisPrec = `${pd.getFullYear()}-${String(pd.getMonth() + 1).padStart(2, '0')}`;
+        let signes = 0;
+        let avecReserves = 0;
+        let sansScan = 0;
+        const lignes: string[] = [];
+        for (const sv of sitesEval) {
+          let a = attAll.find(x => x.site === sv && x.periode === mois && x.dateSignature && x.signataire);
+          let note = '';
+          // Le mois en cours n'est pas terminé : l'attachement du mois précédent (signé en début de mois) fait foi
+          if (!a && mois === moisCourant) {
+            a = attAll.find(x => x.site === sv && x.periode === moisPrec && x.dateSignature && x.signataire);
+            if (a) note = ` (mois précédent ${moisPrec})`;
+          }
+          if (a) {
+            signes++;
+            if (a.reserves && a.reserves.trim()) avecReserves++;
+            if (!a.scanUrl) sansScan++;
+            lignes.push(`${sv} : attachement ${a.periode} signé le ${a.dateSignature} par ${a.signataire}${note}${a.scanUrl ? ' — scan joint' : ' — scan non joint'}`);
+          } else {
+            lignes.push(`${sv} : aucun attachement signé enregistré pour ${mois}`);
+          }
         }
+        const ratio86 = signes / sitesEval.length;
+        scoreObtenu = Math.round(ratio86 * clause.points * 10) / 10;
+        detail = `${signes}/${sitesEval.length} chantier(s) avec attachement mensuel signé par le client (preuve d'acceptation, clause 8.6)${avecReserves > 0 ? `, dont ${avecReserves} avec réserves` : ''}${signes > 0 ? `, scan du document joint : ${signes - sansScan}/${signes}` : ''}`;
+        preuves = lignes;
       } else if (clause.id === '9001-7.1.2') {
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-7.1.2', allDocs, endOfMonthDateStr);
         scoreObtenu = docResult.score;
@@ -7410,6 +7124,51 @@ class DB {
           detail = `${enCoursSuivis}/${objectifsDonneurOrdre.length} objectif(s) qualité lié(s) au donneur d'ordre suivi(s) ou atteint(s)`;
           preuves = [`${objectifsDonneurOrdre.length} objectif(s) qualité enregistré(s) pour le suivi des exigences contractuelles`];
         }
+      } else if (clause.id === '9001-7.1.1') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-7.1.1', allDocs, endOfMonthDateStr);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '9001-8.2.2') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-8.2.2', allDocs, endOfMonthDateStr);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '9001-8.2.3') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-8.2.3', allDocs, endOfMonthDateStr);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '9001-8.2.4') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-8.2.4', allDocs, endOfMonthDateStr);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '9001-8.5.2') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-8.5.2', allDocs, endOfMonthDateStr);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '9001-8.5.3') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-8.5.3', allDocs, endOfMonthDateStr);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '9001-8.5.4') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-8.5.4', allDocs, endOfMonthDateStr);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '9001-8.5.6') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-8.5.6', allDocs, endOfMonthDateStr);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '9001-9.1.1') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-9.1.1', allDocs, endOfMonthDateStr);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
       } else if (clause.id === '9001-8.4') {
         const fournisseurs = allFournisseurs.filter(f => f.typeRisque === 'QUALITE' || f.typeRisque === 'MULTIPLE');
         if (fournisseurs.length === 0) {
@@ -7483,6 +7242,27 @@ class DB {
             ];
           }
         }
+      } else if (clause.id === '9001-8.7.2') {
+        // §8.7.2 : traitement (a-d) + décision documentée sur la non-conformité (d) pour les anomalies qualité du mois
+        const q872 = allAnomalies.filter(a => {
+          const matchSite = isAllSites || a.site === site;
+          const matchDate = Boolean(a.date && a.date.startsWith(mois));
+          const matchQualite = a.categorie === 'Qualité' || a.categorie === 'Production' || a.categorie === 'Matériel' || a.categorie === 'Équipement';
+          return matchSite && matchDate && matchQualite;
+        });
+        if (q872.length === 0) {
+          scoreObtenu = clause.points;
+          detail = "Sans objet : aucune non-conformité qualité enregistrée ce mois (ISO 9001:2026 §8.7.2 s'applique lorsqu'une non-conformité est détectée)";
+          preuves = ["0 non-conformité qualité ce mois : exigence 8.7.2 sans objet, comptée conforme"];
+        } else {
+          const completes = q872.filter(a => Boolean(a.traitementNonConformite) && Boolean(a.decisionNonConformite && a.decisionNonConformite.trim().length >= 3)).length;
+          scoreObtenu = Math.round((completes / q872.length) * clause.points * 10) / 10;
+          detail = `${completes}/${q872.length} non-conformité(s) qualité avec traitement choisi et décision documentée`;
+          preuves = [
+            `${completes}/${q872.length} non-conformité(s) avec traitement (correction, isolement, information du client ou dérogation) et auteur de la décision (§8.7.2 a, d)`,
+            "Limite : les anomalies saisies avant cette fonction n'ont pas ces champs (modifiables dans la fiche)"
+          ];
+        }
       } else if (clause.id === '9001-8.7') {
         // Éléments et produits non conformes (qualité & opérations)
         const items = allAnomalies.filter(a => {
@@ -7495,9 +7275,9 @@ class DB {
         });
         const total = items.length;
         if (total === 0) {
-          scoreObtenu = 0;
-          detail = "0 anomalie qualité ce mois — aucune donnée pour démontrer la maîtrise des sorties non conformes (sans donnée, 0 point)";
-          preuves = ["0 anomalie qualité ce mois — aucune donnée pour démontrer la maîtrise des sorties non conformes (sans donnée, 0 point)"];
+          scoreObtenu = clause.points;
+          detail = "Sans objet : aucune sortie non conforme enregistrée ce mois (ISO 9001:2026 §8.7 s'applique lorsqu'une sortie non conforme est détectée)";
+          preuves = ["0 anomalie qualité ce mois : exigence 8.7 sans objet, comptée conforme", "La procédure documentée est suivie par la clause 8.7.1 (procédure)"];
         } else {
           const todayDateStr = new Date().toISOString().slice(0, 10);
           const evalDateStr = this.getEndOfMonthDateStr(mois);
@@ -7581,6 +7361,91 @@ class DB {
             "La tendance s'appuie sur le score de l'outil lui-même."
           ];
         }
+      } else if (clause.id === '9001-7.4-matrice') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-7.4-matrice', allDocs, endOfMonthDateStr);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '9001-9.1.2-methodes') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-9.1.2-methodes', allDocs, endOfMonthDateStr);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '9001-10.2.1') {
+        // Cause de la non-conformité et revue de l'efficacité des actions correctives (ISO 9001:2026 §10.2.1 b et d)
+        const clos = allPlans.filter(p => {
+          const matchSite = isAllSites || p.site === site;
+          return matchSite && p.statut === 'TERMINE' && Boolean(p.clotureDate && p.clotureDate.startsWith(mois));
+        });
+        if (clos.length === 0) {
+          scoreObtenu = 0;
+          detail = "Aucun plan d'action clôturé ce mois : analyse des causes et revue d'efficacité non démontrées (sans donnée, 0 point)";
+          preuves = ["0 plan d'action clôturé ce mois"];
+        } else {
+          const ok = (t?: string) => Boolean(t && t.trim().length >= 15);
+          const avecCause = clos.filter(p => ok(p.causeRacine)).length;
+          const avecEfficacite = clos.filter(p => ok(p.verificationEfficacite)).length;
+          const complets = clos.filter(p => ok(p.causeRacine) && ok(p.verificationEfficacite)).length;
+          scoreObtenu = Math.round((complets / clos.length) * clause.points * 10) / 10;
+          detail = `${complets}/${clos.length} plan(s) clôturé(s) avec cause et vérification d'efficacité renseignées (clause 10.2.1 b et d)`;
+          preuves = [
+            `Cause de la non-conformité renseignée : ${avecCause}/${clos.length}`,
+            `Vérification de l'efficacité renseignée : ${avecEfficacite}/${clos.length}`
+          ];
+        }
+      } else if (clause.id === '9001-6.2.2') {
+        // Planification de l'atteinte des objectifs qualité (ISO 9001:2026 §6.2.1 e et §6.2.2 a à e)
+        const objQ = allObjectifs.filter(o => o.typeRisque === 'QUALITE' && o.statut !== 'ABANDONNE');
+        if (objQ.length === 0) {
+          scoreObtenu = 0;
+          detail = "Aucun objectif qualité actif pour ce périmètre : planification non démontrée (clause 6.2.2)";
+          preuves = ["0 objectif qualité enregistré"];
+        } else {
+          const t = (v?: string) => Boolean(v && v.trim().length >= 3);
+          const crit: [string, (o: any) => boolean][] = [
+            ['ce qui sera fait (plan d\'action lié)', o => (o.planActionIds || []).length > 0],
+            ['ressources nécessaires', o => t(o.ressourcesNecessaires)],
+            ['responsable', o => t(o.responsable)],
+            ['échéance et indicateur d\'évaluation', o => Boolean(o.dateEcheance) && t(o.indicateur)],
+            ['communication de l\'objectif', o => Boolean(o.dateCommunication)]
+          ];
+          let ok = 0;
+          const total = objQ.length * crit.length;
+          const manques: string[] = [];
+          for (const [lib, fn] of crit) {
+            const n = objQ.filter(fn).length;
+            ok += n;
+            manques.push(`${lib} : ${n}/${objQ.length}`);
+          }
+          scoreObtenu = Math.round((ok / total) * clause.points * 10) / 10;
+          detail = `${ok}/${total} éléments de planification renseignés sur ${objQ.length} objectif(s) qualité (clause 6.2.2 a à e)`;
+          preuves = manques;
+        }
+      } else if (clause.id === '9001-7.2-matrice') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-7.2-matrice', allDocs, endOfMonthDateStr);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '9001-8.4.2') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-8.4.2', allDocs, endOfMonthDateStr);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '9001-8.4.3') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-8.4.3', allDocs, endOfMonthDateStr);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '9001-8.7-doc') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-8.7-doc', allDocs, endOfMonthDateStr);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '9001-9.2.2') {
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-9.2.2', allDocs, endOfMonthDateStr);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
       } else if (clause.id === '9001-4.3-exclusion') {
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-4.3-exclusion', allDocs, endOfMonthDateStr);
         scoreObtenu = docResult.score;
@@ -7670,9 +7535,9 @@ class DB {
 
           const scoreRatio = Math.min(((termines * 1.0) + (enCoursNonEchues * 0.90)) / total, 1);
           scoreObtenu = Math.round(scoreRatio * clause.points * 10) / 10;
-          detail = `${termines} plan(s) d'action clôturé(s) avec traçabilité réelle (cause et correction documentées, clause 10.2.2), ${enCoursNonEchues} en cours dans les délais, ${enRetard} en retard ou sans preuve substantielle sur ${total}`;
+          detail = `${termines} plan(s) d'action clôturé(s) avec commentaire de clôture substantiel (≥ 15 caractères ; la cause racine et l\'efficacité ne sont pas encore des champs dédiés, clause 10.2.1 b et d), ${enCoursNonEchues} en cours dans les délais, ${enRetard} en retard ou sans preuve substantielle sur ${total}`;
           preuves = [
-            `Taux de maîtrise et d'amélioration continue (traçabilité réelle clause 10.2.2) : ${Math.round(scoreRatio * 100)}%`,
+            `Taux de maîtrise et d'amélioration continue (commentaire de clôture, clause 10.2.2) : ${Math.round(scoreRatio * 100)}%`,
             `Détail : ${termines} clôturé(s) avec justification causale (≥ 15 car.), ${enCoursNonEchues} conforme(s) au calendrier, ${enRetard} hors délai(s) ou sans traçabilité substantielle`
           ];
         }
@@ -7733,6 +7598,55 @@ class DB {
             `Document officiel : "${doc.titre}" (statut EN_VIGUEUR)`,
             `Compte rendu archivé en GED mais décisions non tracées dans l'application (50 % des points)`
           ];
+        }
+      } else if (clause.id === '9001-9.3.2' || clause.id === '9001-9.3.3') {
+        // Éléments d'entrée (9.3.2) et résultats (9.3.3) de la dernière revue de direction réalisée dans les 12 derniers mois
+        const finFen = this.getEndOfMonthDate(mois);
+        const debFen = new Date(finFen);
+        debFen.setMonth(debFen.getMonth() - 12);
+        const debStr = debFen.toISOString().slice(0, 10);
+        const finStr = finFen.toISOString().slice(0, 10);
+        const revuesFen = allRevues
+          .filter(r => (r.statut === 'REALISEE' || r.statut === 'CLOTUREE') && r.dateRevue && r.dateRevue >= debStr && r.dateRevue <= finStr)
+          .sort((a, b) => new Date(b.dateRevue).getTime() - new Date(a.dateRevue).getTime());
+        const rv = revuesFen[0];
+        const okT = (v?: string) => Boolean(v && v.trim().length >= MIN_TEXTE_REVUE);
+        if (!rv) {
+          scoreObtenu = 0;
+          detail = "Aucune revue de direction réalisée au cours des 12 derniers mois : " + (clause.id === '9001-9.3.2' ? "éléments d'entrée non démontrés" : "résultats non démontrés") + " (clause " + clause.clause + ")";
+          preuves = ["Aucune revue de direction réalisée dans la fenêtre de 12 mois glissants"];
+        } else if (clause.id === '9001-9.3.2') {
+          const entrees: [string, boolean][] = [
+            ['a) état des actions des revues précédentes', okT(rv.suiviActionsRevuePrecedente)],
+            ['b) changements des enjeux internes et externes', okT(rv.changementsContexteInterneExterne)],
+            ['c) changements des besoins et attentes des parties intéressées', okT(rv.evolutionBesoinsAttentesQualite)],
+            ['d1) non-conformités et actions correctives', okT(rv.tendancesEvenementsNC)],
+            ['d2) résultats de surveillance et de mesure', okT(rv.performanceIndicateurs)],
+            ['d3) résultats des audits', okT(rv.resultatsAudits)],
+            ['d4) satisfaction du client et retours', okT(rv.satisfactionPartiesInteressees)],
+            ['d5) réalisation des objectifs qualité', okT(rv.realisationObjectifsQualite)],
+            ['d6) performance des processus et conformité du service', okT(rv.performanceProcessusConformiteService)],
+            ['d7) performance des prestataires externes', okT(rv.performancePrestatairesExternes)],
+            ['e) opportunités d\'amélioration', okT(rv.entreeOpportunitesAmelioration)],
+            ['f) adéquation des ressources', okT(rv.adequationRessources)],
+            ['g) efficacité des actions face aux risques', okT(rv.efficaciteActionsRisques)],
+            ['h) efficacité des actions face aux opportunités', okT(rv.efficaciteActionsOpportunites)]
+          ];
+          const nbOk = entrees.filter(e => e[1]).length;
+          scoreObtenu = Math.round((nbOk / entrees.length) * clause.points * 10) / 10;
+          detail = `Revue du ${rv.dateRevue} : ${nbOk}/${entrees.length} éléments d'entrée de la clause 9.3.2 renseignés`;
+          preuves = entrees.map(e => `${e[1] ? 'Renseigné' : 'Manquant'} : ${e[0]}`);
+        } else {
+          const sorties: [string, boolean][] = [
+            ['décisions relatives aux opportunités d\'amélioration continue', okT(rv.opportunitesAmelioration)],
+            ['changements à apporter au SMQ', okT(rv.besoinsChangementSMQSE)],
+            ['besoins en ressources', okT(rv.besoinsRessources)],
+            ['information documentée : compte rendu joint ou décisions tracées', Boolean(rv.fichierCompteRenduUrl) || (rv.decisions || []).length > 0]
+          ];
+          const nbOk = sorties.filter(e => e[1]).length;
+          scoreObtenu = Math.round((nbOk / sorties.length) * clause.points * 10) / 10;
+          detail = `Revue du ${rv.dateRevue} : ${nbOk}/${sorties.length} résultats de la clause 9.3.3 renseignés`;
+          preuves = sorties.map(e => `${e[1] ? 'Renseigné' : 'Manquant'} : ${e[0]}`);
         }
       } else if (clause.id === '9001-7.5') {
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, undefined, allDocs, endOfMonthDateStr);
@@ -8519,6 +8433,44 @@ class DB {
     perimetreBalise: 'Condition : périmètre balisé',
   };
 
+  static readonly RISQUE_FIELD_LABELS: Record<string, string> = {
+    site: 'Site', typeRisque: 'Type de risque', categorie: 'Catégorie', activiteConcernee: 'Activité concernée',
+    dangerIdentifie: 'Danger / aspect identifié', consequencePotentielle: 'Conséquence potentielle',
+    probabiliteInitiale: 'Probabilité initiale', graviteInitiale: 'Gravité initiale',
+    mesuresMaitrise: 'Mesures de maîtrise', planActionId: 'CAPA lié',
+    probabiliteResiduelle: 'Probabilité résiduelle', graviteResiduelle: 'Gravité résiduelle',
+    responsable: 'Responsable', dateEvaluation: "Date d'évaluation", dateProchaineRevision: 'Prochaine révision',
+    statut: 'Statut', documentDirLie: 'Document DIR lié', natureRisqueOpportunite: "Nature (risque / opportunité)",
+    travailleursConsultes: 'Travailleurs ayant participé', situationTravail: 'Situation de travail',
+    personnesExposees: 'Personnes exposées', origineContexte: 'Origine / contexte', impactAttendu: 'Impact attendu',
+    etapeCycleDeVie: 'Étape du cycle de vie', conditionFonctionnement: 'Condition de fonctionnement',
+    maitriseOuInfluence: 'Maîtrisé ou influencé', aspectSignificatif: 'Aspect significatif',
+    critereSignificativite: 'Critère de significativité', sourceTracable: 'Source traçable',
+  };
+  static readonly OBJECTIF_FIELD_LABELS: Record<string, string> = {
+    site: 'Site', typeRisque: 'Type', intitule: 'Intitulé', clauseLiee: 'Clause liée', indicateur: 'Indicateur',
+    valeurCible: 'Valeur cible', uniteCible: 'Unité', valeurActuelle: 'Valeur actuelle', sens: 'Sens',
+    dateDebut: 'Date de début', dateEcheance: "Date d'échéance", planActionIds: 'CAPA liés',
+    responsable: 'Responsable', statut: 'Statut', motifCloture: 'Motif de clôture',
+    ressourcesNecessaires: 'Ressources nécessaires', dateCommunication: 'Date de communication',
+  };
+  static readonly CHANGEMENT_FIELD_LABELS: Record<string, string> = {
+    site: 'Site', typeRisque: 'Type', typeChangement: 'Type de changement', intitule: 'Intitulé', motif: 'Motif',
+    natureChangement: 'Nature du changement', consequencesPotentielles: 'Conséquences potentielles',
+    ressourcesNecessaires: 'Ressources nécessaires', responsabilitesRealloques: 'Responsabilités réallouées',
+    risquesOpportunitesLies: 'Risques et opportunités liés', communicationChangement: 'Communication du changement',
+    dateEvaluation: "Date d'évaluation", dateMiseEnOeuvre: 'Date de mise en œuvre', statut: 'Statut',
+    efficaciteVerifiee: 'Efficacité vérifiée', revueResultats: 'Revue des résultats', planActionId: 'CAPA lié',
+    responsable: 'Responsable',
+  };
+  static readonly FOURNISSEUR_FIELD_LABELS: Record<string, string> = {
+    raisonSociale: 'Raison sociale', typeRisque: 'Type', typePrestation: 'Type de prestation', site: 'Site',
+    criticite: 'Criticité', dateEvaluation: "Date d'évaluation", statut: 'Statut',
+    dateProchaineReevaluation: 'Prochaine réévaluation', planActionId: 'CAPA lié', responsable: 'Responsable',
+    exigencesEnvCommuniquees: 'Exigences environnementales communiquées',
+    dateCommunicationExigencesEnv: 'Date de communication des exigences environnementales',
+  };
+
   getPermisEditLogs(permisId?: string): PermisEditLog[] {
     const all = this.get<PermisEditLog>('permis_edit_logs');
     const list = permisId ? all.filter(l => l.permisId === permisId) : all;
@@ -8924,6 +8876,16 @@ class DB {
   }
 
   async validerDemandeSuppression(id: string, decideParNom: string): Promise<void> {
+    if (!canValidate(this.getCurrentUser())) throw new Error("Validation réservée au Superadmin et à la Direction.");
+    this.writeBypass++;
+    try {
+      await this.validerDemandeSuppressionInterne(id, decideParNom);
+    } finally {
+      this.writeBypass--;
+    }
+  }
+
+  private async validerDemandeSuppressionInterne(id: string, decideParNom: string): Promise<void> {
     const current = this.get<DemandeSuppression>('demandes_suppression') || [];
     const demande = current.find(d => d.id === id);
     if (!demande) return;
@@ -9020,6 +8982,7 @@ class DB {
   }
 
   async refuserDemandeSuppression(id: string, decideParNom: string, motifRefus?: string): Promise<void> {
+    if (!canValidate(this.getCurrentUser())) throw new Error("Validation réservée au Superadmin et à la Direction.");
     const trimmed = (motifRefus || '').trim();
     if (trimmed.length < 10) {
       throw new Error("Le motif du refus doit comporter au moins 10 caractères.");
@@ -9203,5 +9166,52 @@ export interface BannedUser {
   bannedBy: string;
   permanent: boolean;
 }
+
+/**
+ * Verrou central « Direction = lecture seule » : toute écriture de données est refusée
+ * pour la Direction, sauf pendant une validation autorisée (writeBypass > 0).
+ */
+const WRITE_METHODS = [
+  'addAnomaly','updateAnomaly','deleteAnomaly','updateHierarchyCategory',
+  'addTravailleur','updateTravailleur','addWorkerPointage','removeTravailleur',
+  'addVehicleCheck','removeVehicleCheck','addEmergencyAlert','upsertEmergencyAlert',
+  'addEnvMonitoring','addSeuilEnv','updateSeuilEnv','deleteSeuilEnv',
+  'addSensibilisation','updateSensibilisation','deleteSensibilisation','addDialogueEditLog',
+  'addEvenement','updateEvenement','deleteEvenement',
+  'addAvertissement','notifierAvertissement','enregistrerSignatureAvertissement','annulerAvertissement',
+  'addAudit','updateAudit','deleteAudit','restoreAudit','applyAuditPointages','ensureAuditCapa','addAuditEditLog',
+  'savePlannedDays','saveSiteConfig','addPlanAction','updatePlanAction','saveStatsHeure','deleteStatsHeure',
+  'saveSatisfactionClient','saveAttachementMensuel','saveEquipementEtalonnage','updateDialogue','deleteDialogue',
+  'addDocumentIso','updateDocumentIso','deleteDocumentIso',
+  'deleteRevueDirection', // create/update : autorisés à la Direction (revue de direction, ISO 45001 §9.3)
+  'addRisqueEditLog','createRisqueRegistre','updateRisqueRegistre','deleteRisqueRegistre',
+  'addObjectifEditLog','createObjectifCible','updateObjectifCible','deleteObjectifCible',
+  'addChangementEditLog','createChangementSme','updateChangementSme','deleteChangementSme',
+  'addFournisseurEditLog','createFournisseur','updateFournisseur','deleteFournisseur',
+  'addPermisEditLog','createPermisTravail','updatePermisTravail','deletePermisTravail',
+  'addLoiEditLog','addParametreEditLog','saveLoiEvaluation',
+  'addExerciceUrgence','updateExerciceUrgence','deleteExerciceUrgence',
+  'addCoordinationSite','deleteCoordinationSite','addCommunicationExterne','deleteCommunicationExterne',
+  'createDemandeSuppression','saveExigenceConformite','retirerExigenceConformite',
+  'saveContexteEnvironnemental','deleteContexteEnvironnemental',
+];
+WRITE_METHODS.forEach((name) => {
+  const original = (DB.prototype as any)[name];
+  if (typeof original !== 'function') {
+    throw new Error(`Verrou lecture seule : méthode introuvable « ${name} »`);
+  }
+  const isAsync = original.constructor && original.constructor.name === 'AsyncFunction';
+  (DB.prototype as any)[name] = function (this: DB, ...args: any[]) {
+    if (this.writeBypass === 0 && !canWriteData(this.getCurrentUser())) {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('excellence:readonly', { detail: READ_ONLY_MESSAGE }));
+      }
+      const err = new Error(READ_ONLY_MESSAGE);
+      if (isAsync) return Promise.reject(err);
+      throw err;
+    }
+    return original.apply(this, args);
+  };
+});
 
 export const db = new DB();

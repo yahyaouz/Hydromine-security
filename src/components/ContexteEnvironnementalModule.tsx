@@ -10,6 +10,8 @@ import {
   NiveauMaitriseCycleVie
 } from "../types";
 import { db } from "../lib/db";
+import { getTodayLocalDateString } from "../lib/dateUtils";
+import { seesAllSites, canWriteData, lockedSiteOf } from "../lib/permissions";
 import {
   PERIODE_REVUE_CONTEXTE_MOIS,
   CONDITIONS_ENVIRONNEMENTALES,
@@ -34,19 +36,19 @@ function isDatePerimeeContexte(dateStr?: string): boolean {
 }
 
 function getTodayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return getTodayLocalDateString();
 }
 
 export const ContexteEnvironnementalModule: React.FC<ContexteEnvironnementalModuleProps> = ({
   defaultSite
 }) => {
   const currentUser = useMemo(() => db.getCurrentUser(), []);
-  const canSwitchSite = currentUser.site === "TOUS" || currentUser.role === "ADMIN";
+  const canSwitchSite = seesAllSites(currentUser);
+  const canWrite = canWriteData(currentUser);
 
   const [selectedSite, setSelectedSite] = useState<Site>(() => {
     if (defaultSite && defaultSite !== "TOUS") return defaultSite;
-    if (currentUser.site !== "TOUS") return currentUser.site;
-    return "SMI";
+    return lockedSiteOf(currentUser) || "SMI";
   });
 
   const [conditions, setConditions] = useState<ConditionEnv[]>([]);
@@ -314,14 +316,14 @@ export const ContexteEnvironnementalModule: React.FC<ContexteEnvironnementalModu
             )}
           </div>
 
-          <button
+          {canWrite && <button
             onClick={handleSave}
             disabled={saveStatus === "saving"}
             className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs flex items-center gap-2 transition-all shadow-md active:scale-98 cursor-pointer"
           >
             <Save className="w-4 h-4" />
             {saveStatus === "saving" ? "Enregistrement..." : "Enregistrer le contexte"}
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -360,8 +362,8 @@ export const ContexteEnvironnementalModule: React.FC<ContexteEnvironnementalModu
         </div>
       )}
 
-      {/* 3 Cartes principales */}
-      <div className="space-y-8">
+      {/* 3 Cartes principales (lecture seule pour la Direction) */}
+      <fieldset disabled={!canWrite} className="space-y-8 border-0 p-0 m-0 min-w-0 block">
         {/* CARTE 1 : CONDITIONS ENVIRONNEMENTALES (4.1) */}
         <div className="p-6 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-sm space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-zinc-800 pb-4">
@@ -683,7 +685,7 @@ export const ContexteEnvironnementalModule: React.FC<ContexteEnvironnementalModu
             })}
           </div>
         </div>
-      </div>
+      </fieldset>
     </div>
   );
 };

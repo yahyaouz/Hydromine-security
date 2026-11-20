@@ -100,7 +100,7 @@ export const LAWS_DATA: LegalReference[] = [
     officialName: 'Dahir n° 1-03-194 du 11 septembre 2003 (Livre IV sur la Santé et Sécurité de l\'ouvrier)',
     date: '2003-09-11',
     keyPoints: [
-      'Comité de Sécurité et d\'Hygiène (CSH) paritaire obligatoire dès le seuil d\'effectifs légal',
+      'Comité de Sécurité et d\'Hygiène (CSH) paritaire obligatoire dès 50 salariés (art. 336)',
       'Droit de retrait garanti au travailleur face à une situation de danger grave et imminent',
       'Aptitude physique et visites de médecine du travail pour travaux souterrains',
       'Priorité absolue de la protection collective de fond sur la protection individuelle'

@@ -696,7 +696,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     version: 'v1.0',
     dateProchRevision: '',
     responsable: 'Direction Générale',
-    description: 'Identification des enjeux internes et externes influant sur la conformité des prestations minières et la satisfaction client.',
+    description: 'Identification des enjeux internes et externes influant sur la conformité des prestations et la satisfaction du client, avec la détermination explicite de ceux qui découlent des changements climatiques (ou la mention qu\'aucun n\'est pertinent), et leur revue périodique (ISO 9001:2026 §4.1).',
     obligatoire: true,
     delaiRevisionMois: 24
   },
@@ -709,7 +709,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     version: 'v1.0',
     dateProchRevision: '',
     responsable: 'Direction Générale',
-    description: 'Identification des clients, donneurs d\'ordre, prestataires et régulateurs ainsi que leurs exigences qualité et contractuelles.',
+    description: 'Identification des parties intéressées pertinentes (client, prestataires, autorités), de leurs exigences pertinentes, y compris celles relatives aux changements climatiques le cas échéant, de celles traitées par le SMQ, et leur revue périodique (ISO 9001:2026 §4.2).',
     obligatoire: true,
     delaiRevisionMois: 24
   },
@@ -871,6 +871,214 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     delaiRevisionMois: 24
   },
   {
+    titre: 'Détermination des Ressources Nécessaires',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 9001:2026 — Clause 7.1.1',
+    clauseId: '9001-7.1.1',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Direction Générale',
+    description: 'Document déterminant les ressources nécessaires, en considérant les capacités et contraintes internes et ce qui doit être obtenu auprès de prestataires externes (ISO 9001:2026 §7.1.1).',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
+    titre: 'Exigences Applicables au Service de Forage',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 9001:2026 — Clause 8.2.2',
+    clauseId: '9001-8.2.2',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable de chantier',
+    description: 'Document définissant les exigences du service (exigences légales et réglementaires applicables, exigences nécessaires jugées par Hydromines) et la capacité à y répondre (ISO 9001:2026 §8.2.2).',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
+    titre: 'Revue de Commande ou de Contrat avant Engagement',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 9001:2026 — Clause 8.2.3',
+    clauseId: '9001-8.2.3',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable de chantier',
+    description: 'Procédure et enregistrements de la revue avant engagement : exigences du client, écarts avec les exigences antérieures, résultats de la revue (ISO 9001:2026 §8.2.3).',
+    obligatoire: true,
+    delaiRevisionMois: 12
+  },
+  {
+    titre: 'Gestion des Modifications de Commande',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 9001:2026 — Clause 8.2.4',
+    clauseId: '9001-8.2.4',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable de chantier',
+    description: 'Procédure de mise à jour et de communication des informations documentées lorsque les exigences du client changent (ISO 9001:2026 §8.2.4).',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
+    titre: 'Procédure d\'Identification et de Traçabilité',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 9001:2026 — Clause 8.5.2',
+    clauseId: '9001-8.5.2',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable de chantier',
+    description: 'Moyens d\'identification des éléments de sortie de la prestation et informations de traçabilité nécessaires comme preuve (ISO 9001:2026 §8.5.2).',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
+    titre: 'Registre des Biens Fournis par le Client',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 9001:2026 — Clause 8.5.3',
+    clauseId: '9001-8.5.3',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable de chantier',
+    description: 'Registre des biens fournis par le client et utilisés sur le chantier : identification, vérification, protection, et notification en cas de perte ou de dégradation (ISO 9001:2026 §8.5.3).',
+    obligatoire: true,
+    delaiRevisionMois: 12
+  },
+  {
+    titre: 'Procédure de Préservation des Éléments de Sortie',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 9001:2026 — Clause 8.5.4',
+    clauseId: '9001-8.5.4',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable de chantier',
+    description: 'Mesures de préservation des éléments de sortie pendant la prestation : identification, manutention, stockage, protection (ISO 9001:2026 §8.5.4).',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
+    titre: 'Procédure de Maîtrise des Modifications de la Prestation',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 9001:2026 — Clause 8.5.6',
+    clauseId: '9001-8.5.6',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable de chantier',
+    description: 'Revue et maîtrise des modifications de la prestation, avec preuves des résultats de la revue, des personnes autorisant et des actions (ISO 9001:2026 §8.5.6).',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
+    titre: 'Plan de Surveillance et de Mesure du SMQ',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 9001:2026 — Clause 9.1.1',
+    clauseId: '9001-9.1.1',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable Qualité',
+    description: 'Détermination de ce qui est surveillé et mesuré, des méthodes, du moment, de l\'analyse et de l\'évaluation de la performance du SMQ (ISO 9001:2026 §9.1.1).',
+    obligatoire: true,
+    delaiRevisionMois: 12
+  },
+  {
+    titre: 'Matrice de Communication du SMQ',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 9001:2026 — Clause 7.4',
+    clauseId: '9001-7.4-matrice',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable de chantier',
+    description: 'Matrice déterminant les communications internes et externes pertinentes pour le SMQ : sur quoi, quand, avec qui, comment et qui communique (ISO 9001:2026 §7.4 a–e).',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
+    titre: 'Méthodes de Suivi de la Satisfaction du Client',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 9001:2026 — Clause 9.1.2',
+    clauseId: '9001-9.1.2-methodes',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable Qualité',
+    description: 'Méthodes déterminées pour obtenir, surveiller et revoir les informations sur la satisfaction du client, et leurs sources, par exemple les réunions avec le client et les retours lors de ses visites de chantier (géologues, géomètres, responsables, ingénieurs), les attachements signés, les réclamations et les compliments (ISO 9001:2026 §9.1.2, NOTE).',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
+    titre: 'Matrice des Compétences par Fonction',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 9001:2026 — Clause 7.2',
+    clauseId: '9001-7.2-matrice',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable de chantier',
+    description: 'Matrice des compétences nécessaires par fonction (chef de poste, mineur, aide mineur, boutefeu, conducteur d\'engin, mécanicien, électricien, etc.) pour les travaux ayant une incidence sur la performance du SMQ (ISO 9001:2026 §7.2 a).',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
+    titre: 'Procédure de Maîtrise des Prestataires Externes',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 9001:2026 — Clause 8.4.2',
+    clauseId: '9001-8.4.2',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable Achats',
+    description: 'Maîtrise définie pour chaque prestataire externe et son élément de sortie, impact sur la conformité du service, efficacité de sa propre maîtrise et vérifications nécessaires (ISO 9001:2026 §8.4.2).',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
+    titre: 'Exigences Communiquées aux Prestataires Externes',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 9001:2026 — Clause 8.4.3',
+    clauseId: '9001-8.4.3',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable Achats',
+    description: 'Exigences communiquées aux prestataires externes : prestation à fournir, approbations, compétences, interactions, maîtrise et surveillance, vérifications chez le prestataire (ISO 9001:2026 §8.4.3).',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
+    titre: 'Procédure de Maîtrise des Éléments de Sortie Non Conformes',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 9001:2026 — Clause 8.7.2',
+    clauseId: '9001-8.7-doc',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable Qualité',
+    description: 'Procédure d\'identification et de traitement des éléments de sortie non conformes : correction, isolement, information du client, dérogation ; informations documentées sur la nature, les actions, les dérogations et l\'autorité décisionnaire (ISO 9001:2026 §8.7.1 et §8.7.2).',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
+    titre: 'Programme d\'Audit Interne',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 9001:2026 — Clause 9.2.2',
+    clauseId: '9001-9.2.2',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable Qualité',
+    description: 'Programme d\'audit : fréquence, méthodes, responsabilités, exigences de planification et compte rendu ; objectifs, critères et champ de chaque audit ; objectivité et impartialité des auditeurs (ISO 9001:2026 §9.2.2).',
+    obligatoire: true,
+    delaiRevisionMois: 12
+  },
+  {
     titre: 'Déclaration d\'Exclusion de Périmètre ISO 9001 (Clause 8.3)',
     categorie: 'AUTRE',
     normeLabel: 'ISO 9001:2026 — Clause 4.3',
@@ -879,7 +1087,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     version: 'v1.0',
     dateProchRevision: '',
     responsable: 'Direction Générale',
-    description: 'Déclaration formelle d\'exclusion de la clause 8.3 (conception et développement) du périmètre du système de management qualité, Hydromines étant un prestataire de services de sous-traitance minière sans activité de conception ni de fabrication de produits physiques, conformément à la clause 4.3 qui autorise ce type d\'exclusion justifiée. La clause 8.2 (exigences pour les produits ET SERVICES) est applicable et couverte par la clause 9001-8.2 du présent référentiel, la relation avec le donneur d\'ordre (Groupe Managem) constituant une prestation de service à part entière.',
+    description: 'Déclaration formelle d\'exclusion de la clause 8.3 (conception et développement) du périmètre du système de management qualité, Hydromines étant un prestataire de services de sous-traitance minière sans activité de conception ni de fabrication de produits physiques, conformément à la clause 4.3 qui autorise ce type d\'exclusion justifiée. La clause 8.2 (exigences pour les produits ET SERVICES) est applicable et couverte par les clauses 9001-8.2, 9001-8.2.2, 9001-8.2.3 et 9001-8.2.4, la relation avec le client (actuellement Groupe Managem) constituant une prestation de service à part entière. Sur le chantier SMI, les mètres avancés sont mesurés et relevés par le service géométrie du client avec ses propres appareils : Hydromines ne les possède ni ne les étalonne, la preuve de conformité des mètres est l\'attachement mensuel signé (ISO 9001:2026 §7.1.5.1 : ressources de mesure utilisées par l\'organisme pour vérifier la conformité). À confirmer chantier par chantier. Activités après livraison (ISO 9001:2026 §8.5.5) : aucune n\'est requise à SMI, car les services du client (géologues, géomètres, responsables et ingénieurs) suivent les travaux en continu et visitent les chantiers, et l\'attachement mensuel signé vaut acceptation ; aucune reprise ni garantie après signature. À confirmer chantier par chantier.',
     obligatoire: true,
     delaiRevisionMois: 36
   }
@@ -887,9 +1095,15 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
 
 // Fonction utilitaire : calculer la date de prochaine révision
 export function calculerDateRevision(dateBase: string, delaiMois: number): string {
-  const date = new Date(dateBase);
-  date.setMonth(date.getMonth() + delaiMois);
-  return date.toISOString().split('T')[0];
+  // Calcul en date locale ; le jour est ramené au dernier jour du mois cible (31 janv. + 1 mois = 28/29 févr.)
+  const [y, m, d] = dateBase.slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return '';
+  const total = (m - 1) + delaiMois;
+  const ty = y + Math.floor(total / 12);
+  const tm = ((total % 12) + 12) % 12;
+  const lastDay = new Date(ty, tm + 1, 0).getDate();
+  const td = Math.min(d, lastDay);
+  return `${ty}-${String(tm + 1).padStart(2, '0')}-${String(td).padStart(2, '0')}`;
 }
 
 // Fonction utilitaire : retourner les documents manquants pour un site donné

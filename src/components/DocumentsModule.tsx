@@ -14,6 +14,8 @@ import {
 } from "../constants/documentsObligatoires";
 import { DemandeSuppressionModal } from "./DemandeSuppressionModal";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
+import { getTodayLocalDateString } from "../lib/dateUtils";
+import { seesAllSites, canWriteData } from "../lib/permissions";
 
 interface DocumentFormModalProps {
   editingDoc: DocumentIso | null;
@@ -24,7 +26,7 @@ interface DocumentFormModalProps {
 
 export function DocumentFormModal({ editingDoc, template, onClose, onSaved }: DocumentFormModalProps) {
   const isEditing = editingDoc !== null;
-  const today = new Date().toISOString().split('T')[0];
+  const today = getTodayLocalDateString();
 
   const defaultCategory: DocCategorie = editingDoc?.categorie ?? template?.categorie ?? 'PROCEDURE';
   const defaultNormeLabel = editingDoc?.normeLabel ?? template?.normeLabel ?? '';
@@ -32,7 +34,7 @@ export function DocumentFormModal({ editingDoc, template, onClose, onSaved }: Do
   const defaultSite: Site | 'TOUS' = editingDoc?.site ?? template?.site ?? 'TOUS';
   const defaultVersion = editingDoc?.version ?? template?.version ?? 'v1.0';
   const defaultStatut: DocStatut = editingDoc?.statut ?? 'EN_VIGUEUR';
-  const defaultDateRev = editingDoc?.dateProchRevision ?? calculerDateRevision(today, template?.delaiRevisionMois ?? 12);
+  const defaultDateRev = editingDoc?.dateProchRevision ?? (template?.delaiRevisionMois ? calculerDateRevision(today, template.delaiRevisionMois) : '');
   const defaultResp = editingDoc?.responsable ?? template?.responsable ?? '';
   const defaultDesc = editingDoc?.description ?? template?.description ?? '';
   const defaultOblig = editingDoc?.obligatoire ?? template?.obligatoire ?? false;
@@ -363,6 +365,13 @@ export function DocumentFormModal({ editingDoc, template, onClose, onSaved }: Do
                 onChange={(e) => setFormData({ ...formData, dateProchRevision: e.target.value })}
                 className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-[#D4AF37] focus:bg-white transition-all"
               />
+              <button
+                type="button"
+                onClick={() => setFormData({ ...formData, dateProchRevision: calculerDateRevision(today, 12) })}
+                className="text-[10px] font-bold text-slate-500 hover:text-slate-800 underline cursor-pointer"
+              >
+                Suggérer : revue annuelle (+12 mois, choix de l'organisme, ISO 45001 §7.5.3)
+              </button>
             </div>
           </div>
 
@@ -505,7 +514,7 @@ export function DocumentsModule() {
   const [selectedTemplate, setSelectedTemplate] = useState<DocumentTemplate | null>(null);
 
   const currentUser = db.getCurrentUser();
-  const isUserAdmin = !!(currentUser && (currentUser.role === 'ADMIN_HSE' || (currentUser as any).actualRole === 'SUPER_ADMIN' || (currentUser as any).actualRole === 'ADMIN' || (currentUser as any).role === 'SUPER_ADMIN'));
+  const isUserAdmin = seesAllSites(currentUser);
 
   const loadData = useCallback(() => {
     setLoading(true);
@@ -543,7 +552,7 @@ export function DocumentsModule() {
   const manquantsTemplates = getDocumentsManquants(docsExistantsMap, filterSite === 'TOUS' ? 'TOUS' : filterSite);
 
   // Today ISO date string
-  const today = new Date().toISOString().split('T')[0];
+  const today = getTodayLocalDateString();
 
   const getJoursRestants = (dateStr: string) => {
     if (!dateStr) return null;
@@ -663,7 +672,7 @@ export function DocumentsModule() {
             </p>
           </div>
 
-          <button
+          {canWriteData(db.getCurrentUser()) && <button
             onClick={() => {
               setEditingDoc(null);
               setSelectedTemplate(null);
@@ -673,7 +682,7 @@ export function DocumentsModule() {
           >
             <Plus className="w-4 h-4" />
             ＋ Nouveau document
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -962,7 +971,7 @@ export function DocumentsModule() {
                               Voir le fichier
                             </button>
                           )}
-                          <button
+                          {canWriteData(db.getCurrentUser()) && <button
                             onClick={() => {
                               setEditingDoc(doc);
                               setSelectedTemplate(null);
@@ -972,15 +981,15 @@ export function DocumentsModule() {
                           >
                             <Edit className="w-3.5 h-3.5" />
                             Modifier
-                          </button>
+                          </button>}
                           {isUserAdmin && (
-                            <button
+                            (canWriteData(db.getCurrentUser()) && <button
                               onClick={() => handleDeleteDoc(doc)}
                               className="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                               Supprimer
-                            </button>
+                            </button>)
                           )}
                         </div>
                       </div>
@@ -1084,7 +1093,7 @@ export function DocumentsModule() {
                           </div>
 
                           <div className="pt-3 border-t border-slate-100 flex justify-end">
-                            <button
+                            {canWriteData(db.getCurrentUser()) && <button
                               onClick={() => {
                                 setEditingDoc(null);
                                 setSelectedTemplate(tmpl);
@@ -1094,7 +1103,7 @@ export function DocumentsModule() {
                             >
                               <Plus className="w-4 h-4" />
                               ＋ Créer ce document
-                            </button>
+                            </button>}
                           </div>
                         </div>
                       ))}

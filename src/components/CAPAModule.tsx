@@ -11,6 +11,7 @@ import { sanitizeInput } from "../lib/security";
 import { DemandeSuppressionModal } from "./DemandeSuppressionModal";
 import { Pagination } from "./CommonUI";
 import { getTodayLocalDateString } from "../lib/dateUtils";
+import { seesAllSites, isSuperUser, canWriteData } from "../lib/permissions";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 
@@ -27,7 +28,10 @@ export function CAPAModule() {
   const [filter, setFilter] = useState<"TOUS" | "A FAIRE" | "EN COURS" | "TERMINE">("TOUS");
   
   const user = db.getCurrentUser();
-  const isUserAdmin = !!(user && (user.role === "ADMIN_HSE" || (user as any).actualRole === "SUPER_ADMIN" || (user as any).actualRole === "ADMIN"));
+  const isUserAdmin = seesAllSites(user);
+  // Réouverture / suppression : Superadmin ; la Direction consulte seulement
+  const isSuper = isSuperUser(user);
+  const canWrite = canWriteData(user);
   const defaultSite = isUserAdmin ? "TOUS" : (user?.site || "SMI");
   const userName = user?.name || "";
 
@@ -51,7 +55,7 @@ export function CAPAModule() {
   const [newDesc, setNewDesc] = useState("");
   const [newResp, setNewResp] = useState("");
   const [newDelai, setNewDelai] = useState("");
-  const [newSite, setNewSite] = useState<Site>((user?.site && user.site !== "TOUS" ? user.site : "SMI") as Site);
+  const [newSite, setNewSite] = useState<Site | "">((user?.site && (SITES as string[]).includes(user.site) ? user.site : "") as Site | "");
   const [newTypeMesure, setNewTypeMesure] = useState<TypeMesurePrevention | "">("");
   const [newJustificationHierarchie, setNewJustificationHierarchie] = useState("");
 
@@ -66,6 +70,8 @@ export function CAPAModule() {
   const [showClosureModal, setShowClosureModal] = useState(false);
   const [closingActionId, setClosingActionId] = useState<string | null>(null);
   const [closureComment, setClosureComment] = useState("");
+  const [closureCause, setClosureCause] = useState("");
+  const [closureEfficacite, setClosureEfficacite] = useState("");
   const [closureError, setClosureError] = useState("");
 
   // Coordination states (ISO 45001 §8.1.1)
@@ -75,7 +81,7 @@ export function CAPAModule() {
   // Form states for Coordination
   const todayStr = getTodayLocalDateString();
   const [coordDate, setCoordDate] = useState(todayStr);
-  const [coordSite, setCoordSite] = useState<Site>((siteFilter !== "TOUS" ? siteFilter : (user?.site !== "TOUS" ? user.site : "SMI")) as Site);
+  const [coordSite, setCoordSite] = useState<Site | "">((siteFilter !== "TOUS" ? siteFilter : ((SITES as string[]).includes(user?.site) ? user.site : "")) as Site | "");
   const [coordPartie, setCoordPartie] = useState<'DONNEUR_ORDRE' | 'AUTRE_ENTREPRISE'>('DONNEUR_ORDRE');
   const [coordObjet, setCoordObjet] = useState<'PLAN_PREVENTION' | 'REUNION_COORDINATION' | 'PLAN_URGENCE_SITE' | 'PERMIS_INTERVENTION' | 'AUTRE'>('PLAN_PREVENTION');
   const [coordInterlocuteur, setCoordInterlocuteur] = useState("");
@@ -148,10 +154,10 @@ export function CAPAModule() {
   const handleStatusChangeClick = (a: PlanAction) => {
     if (a.statut === "TERMINE") {
       // Retour arrière depuis « clôturé » : réservé à l'administrateur, avec confirmation
-      if (!isUserAdmin) {
+      if (!isSuper) {
         setNotification({
           show: true,
-          message: "🔒 Action Clôturée : Seul un Administrateur HSE (ADMIN) possède les permissions requises pour annuler la clôture d'une action.",
+          message: "🔒 Action Clôturée : Seul le Superadmin possède les permissions requises pour annuler la clôture d'une action.",
           type: "error"
         });
         return;
@@ -164,6 +170,8 @@ export function CAPAModule() {
       // Must prompt for closure proof written comment
       setClosingActionId(a.id);
       setClosureComment("");
+      setClosureCause("");
+      setClosureEfficacite("");
       setClosureError("");
       setShowClosureModal(true);
     }
@@ -172,6 +180,10 @@ export function CAPAModule() {
   // 1. Manual Creation Handler
   const handleCreateCAPA = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isUserAdmin && !newSite) {
+      setNotification({ show: true, message: "Choisissez le site concerné.", type: "error" });
+      return;
+    }
     if (!newDesc.trim()) {
       setNotification({ show: true, message: "La description de l'action est obligatoire.", type: "error" });
       return;
@@ -205,7 +217,7 @@ export function CAPAModule() {
       statut: "A FAIRE",
       originId: crypto.randomUUID(),
       originType: "MANUEL",
-      site: (isUserAdmin ? newSite : ((user?.site as Site) || "SMI")),
+      site: ((isUserAdmin ? newSite : (user?.site as Site)) as Site),
       typeMesure: newTypeMesure ? newTypeMesure : undefined,
       justificationHierarchie: (newTypeMesure === "ORGANISATIONNELLE" || newTypeMesure === "EPI") ? sanitizeInput(newJustificationHierarchie).trim() : undefined,
       commentaireCloture: "",
@@ -275,9 +287,20 @@ export function CAPAModule() {
       return;
     }
 
+    if (closureCause.trim().length < 15) {
+      setClosureError("La cause de la non-conformité est obligatoire (au moins 15 caractères ; ISO 9001:2026 §10.2.1 b).");
+      return;
+    }
+    if (closureEfficacite.trim().length < 15) {
+      setClosureError("La vérification de l'efficacité de l'action est obligatoire (au moins 15 caractères ; ISO 9001:2026 §10.2.1 d).");
+      return;
+    }
+
     if (closingActionId) {
       db.updatePlanAction(closingActionId, {
         statut: "TERMINE",
+        causeRacine: sanitizeInput(closureCause).trim(),
+        verificationEfficacite: sanitizeInput(closureEfficacite).trim(),
         commentaireCloture: sanitizeInput(closureComment).trim(),
         cloturePar: userName,
         clotureDate: todayStr
@@ -292,6 +315,8 @@ export function CAPAModule() {
       setShowClosureModal(false);
       setClosingActionId(null);
       setClosureComment("");
+      setClosureCause("");
+      setClosureEfficacite("");
       refresh();
     }
   };
@@ -355,6 +380,10 @@ export function CAPAModule() {
       setCoordError("La date de la coordination est obligatoire.");
       return;
     }
+    if (isUserAdmin && !coordSite) {
+      setCoordError("Choisissez le site minier concerné.");
+      return;
+    }
     if (coordDate > todayStr) {
       setCoordError("La date d'une coordination déjà réalisée ne peut pas être dans le futur.");
       return;
@@ -370,7 +399,7 @@ export function CAPAModule() {
 
     const newCoord: CoordinationSite = {
       id: crypto.randomUUID(),
-      site: (isUserAdmin ? coordSite : ((user?.site as Site) || "SMI")),
+      site: ((isUserAdmin ? coordSite : (user?.site as Site)) as Site),
       date: coordDate,
       partie: coordPartie,
       objet: coordObjet,
@@ -512,7 +541,7 @@ export function CAPAModule() {
         <div className="flex items-center gap-2.5 flex-wrap">
           {activeMainTab === "ACTIONS" ? (
             <>
-              <button
+              {canWrite && <button
                 onClick={() => {
                   setNewDesc("");
                   setNewResp("");
@@ -522,7 +551,7 @@ export function CAPAModule() {
                 className="bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[10px] uppercase tracking-widest px-4 py-3 rounded-2xl shadow-md transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
               >
                 <Plus className="w-4 h-4" /> Consigner action CAPA
-              </button>
+              </button>}
 
               <button
                 onClick={handleExportCSV}
@@ -532,19 +561,19 @@ export function CAPAModule() {
               </button>
             </>
           ) : (
-            <button
+            (canWrite && <button
               onClick={() => {
                 setCoordInterlocuteur("");
                 setCoordObservations("");
                 setCoordPlanActionId("");
                 setCoordError("");
-                setCoordSite((siteFilter !== "TOUS" ? siteFilter : (user?.site !== "TOUS" ? user.site : "SMI")) as Site);
+                setCoordSite((siteFilter !== "TOUS" ? siteFilter : ((SITES as string[]).includes(user?.site) ? user.site : "")) as Site | "");
                 setShowCoordinationModal(true);
               }}
               className="bg-sky-600 hover:bg-sky-500 text-white font-black text-[10px] uppercase tracking-widest px-4 py-3 rounded-2xl shadow-md transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
             >
               <Plus className="w-4 h-4" /> Consigner coordination site
-            </button>
+            </button>)
           )}
         </div>
       </div>
@@ -851,7 +880,7 @@ export function CAPAModule() {
                   </div>
 
                   {/* 3. Bouton de Changement Rapide d'État with protection */}
-                  <button
+                  {canWrite && <button
                     onClick={() => handleStatusChangeClick(a)}
                     className={`p-3 rounded-xl transition-all shadow-sm flex items-center justify-center ${
                       a.statut === "TERMINE"
@@ -862,13 +891,13 @@ export function CAPAModule() {
                     }`}
                     title={
                       a.statut === "TERMINE"
-                        ? "Action Clôturée (Verrouillée : seul un administrateur peut la rouvrir, après confirmation)"
+                        ? "Action Clôturée (Verrouillée : seul le Superadmin peut la rouvrir, après confirmation)"
                         : "Cliquer pour incrémenter l'état"
                     }
                   >
                     {a.statut === "TERMINE" ? (
                       <div className="flex items-center gap-1">
-                        {!isUserAdmin && <Lock className="w-3 h-3 text-emerald-100 shrink-0" />}
+                        {!isSuper && <Lock className="w-3 h-3 text-emerald-100 shrink-0" />}
                         <CheckCircle className="w-5 h-5 shrink-0" />
                       </div>
                     ) : a.statut === "EN COURS" ? (
@@ -876,7 +905,7 @@ export function CAPAModule() {
                     ) : (
                       <Clock className="w-5 h-5 shrink-0" />
                     )}
-                  </button>
+                  </button>}
                 </div>
 
                 {/* Show Proof of closure details if terminee */}
@@ -888,6 +917,8 @@ export function CAPAModule() {
                     <p className="text-xs italic font-medium">
                       "{a.commentaireCloture}"
                     </p>
+                    {a.causeRacine && <p className="text-[10px] font-semibold text-emerald-900">Cause : {a.causeRacine}</p>}
+                    {a.verificationEfficacite && <p className="text-[10px] font-semibold text-emerald-900">Efficacité vérifiée : {a.verificationEfficacite}</p>}
                     <div className="text-[8px] font-black uppercase text-emerald-600/80 pt-1 leading-none">
                       Validateur : {a.cloturePar || "HSE Expert"} • Date de clôture : {a.clotureDate || "non renseignée"}
                     </div>
@@ -985,20 +1016,20 @@ export function CAPAModule() {
                   Hydromines assure la traçabilité continue de ses interfaces avec l'exploitant minier et les entreprises extérieures : plans de prévention partagés, réunions de sécurité, protocoles d'urgence et permis conjoints.
                 </p>
               </div>
-              <button
+              {canWrite && <button
                 onClick={() => {
                   setCoordInterlocuteur("");
                   setCoordObservations("");
                   setCoordPlanActionId("");
                   setCoordError("");
-                  setCoordSite((siteFilter !== "TOUS" ? siteFilter : (user?.site !== "TOUS" ? user.site : "SMI")) as Site);
+                  setCoordSite((siteFilter !== "TOUS" ? siteFilter : ((SITES as string[]).includes(user?.site) ? user.site : "")) as Site | "");
                   setShowCoordinationModal(true);
                 }}
                 className="px-5 py-3 bg-white text-slate-900 rounded-2xl font-black text-xs uppercase tracking-wider hover:bg-sky-50 transition-all shadow-md shrink-0 cursor-pointer active:scale-95 flex items-center gap-2"
               >
                 <Plus className="w-4 h-4 text-sky-600" />
                 <span>Nouvelle coordination</span>
-              </button>
+              </button>}
             </div>
           </div>
 
@@ -1028,7 +1059,7 @@ export function CAPAModule() {
             </div>
             ) : (
               <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
-                Chantier : {user?.site || "SMI"}
+                Chantier : {user?.site || ""}
               </p>
             )}
           </div>
@@ -1045,19 +1076,19 @@ export function CAPAModule() {
               <p className="text-xs text-slate-500 max-w-md mx-auto font-medium">
                 Pour satisfaire la clause ISO 45001 §8.1.1 (multi-employeurs, 20% du score de maîtrise opérationnelle), consignez au moins un enregistrement de coordination (plan de prévention, réunion ou permis conjoint) par site sur les 12 derniers mois.
               </p>
-              <button
+              {canWrite && <button
                 onClick={() => {
                   setCoordInterlocuteur("");
                   setCoordObservations("");
                   setCoordPlanActionId("");
                   setCoordError("");
-                  setCoordSite((siteFilter !== "TOUS" ? siteFilter : (user?.site !== "TOUS" ? user.site : "SMI")) as Site);
+                  setCoordSite((siteFilter !== "TOUS" ? siteFilter : ((SITES as string[]).includes(user?.site) ? user.site : "")) as Site | "");
                   setShowCoordinationModal(true);
                 }}
                 className="mt-4 px-6 py-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-md inline-flex items-center gap-2"
               >
                 <Plus className="w-4 h-4" /> Consigner une coordination
-              </button>
+              </button>}
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4">
@@ -1104,7 +1135,7 @@ export function CAPAModule() {
                     </div>
 
                     <div className="flex items-center gap-2 self-end sm:self-auto">
-                      {isUserAdmin && (
+                      {isSuper && (
                         <button
                           onClick={() => handleDeleteCoordination(c)}
                           className="p-3 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border border-red-200 rounded-2xl transition-all shadow-sm cursor-pointer active:scale-95 shrink-0"
@@ -1220,6 +1251,30 @@ export function CAPAModule() {
                     if (closureError) setClosureError("");
                   }}
                 />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
+                  Cause de la non-conformité (ISO 9001:2026 §10.2.1 b) — {closureCause.trim().length}/15 caractères min.
+                </label>
+                <textarea
+                  data-testid="closure-cause"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs font-semibold h-20 text-slate-800 focus:ring-1 focus:ring-emerald-500"
+                  value={closureCause}
+                  onChange={(e) => { setClosureCause(e.target.value); if (closureError) setClosureError(""); }}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
+                  Vérification de l'efficacité de l'action (ISO 9001:2026 §10.2.1 d) — {closureEfficacite.trim().length}/15 caractères min.
+                </label>
+                <textarea
+                  data-testid="closure-efficacite"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs font-semibold h-20 text-slate-800 focus:ring-1 focus:ring-emerald-500"
+                  value={closureEfficacite}
+                  onChange={(e) => { setClosureEfficacite(e.target.value); if (closureError) setClosureError(""); }}
+                />
                 {closureError && (
                   <p className="text-[9px] font-extrabold text-rose-650 ml-1 uppercase">
                     ❌ {closureError}
@@ -1289,17 +1344,20 @@ export function CAPAModule() {
                   Site Excellence concerné
                 </label>
                 <select
-                  value={isUserAdmin ? newSite : ((user?.site as Site) || "SMI")}
+                  value={isUserAdmin ? newSite : (user?.site || "")}
                   onChange={(e) => setNewSite(e.target.value as Site)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-700 disabled:opacity-75 disabled:bg-slate-100"
                   disabled={!isUserAdmin}
                 >
                   {!isUserAdmin ? (
-                    <option value={user?.site || "SMI"}>{user?.site || "SMI"}</option>
+                    <option value={user?.site || ""}>{user?.site || ""}</option>
                   ) : (
-                    SITES.map((s) => (
-                      <option key={s} value={s}>{s}</option>
-                    ))
+                    <>
+                      <option value="" disabled>— Choisir le site —</option>
+                      {SITES.map((s) => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </>
                   )}
                 </select>
               </div>
@@ -1562,12 +1620,13 @@ export function CAPAModule() {
                     Site minier concerné *
                   </label>
                   <select
-                    value={isUserAdmin ? coordSite : ((user?.site as Site) || "SMI")}
+                    value={isUserAdmin ? coordSite : (user?.site || "")}
                     onChange={(e) => setCoordSite(e.target.value as Site)}
                     disabled={!isUserAdmin}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800 disabled:opacity-75 disabled:bg-slate-100"
                   >
-                    {(isUserAdmin ? SITES : [((user?.site as Site) || "SMI")]).map((s) => (
+                    {isUserAdmin && <option value="" disabled>— Choisir le site —</option>}
+                    {(isUserAdmin ? SITES : [(user?.site as Site)]).map((s) => (
                       <option key={s} value={s}>{s}</option>
                     ))}
                   </select>

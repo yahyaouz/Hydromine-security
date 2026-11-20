@@ -12,6 +12,7 @@ import { PDFDownloadLink } from "./PDFDownloadLink";
 import { generateAnomalyPDF, generateDailyAnomalyPDF } from "../lib/pdf";
 import { Pagination } from "./CommonUI";
 import { getTodayLocalDateString, getCurrentLocalTimeString } from "../lib/dateUtils";
+import { seesAllSites, canWriteData } from "../lib/permissions";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 // ---------- Aides (heure LOCALE, jamais UTC) ----------
@@ -58,7 +59,9 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
   >("TOUS");
 
   const currentUser = db.getCurrentUser();
-  const isHseAdmin = !!(currentUser && (currentUser.role === "ADMIN_HSE" || (currentUser as any).actualRole === "SUPER_ADMIN" || (currentUser as any).actualRole === "ADMIN"));
+  const isHseAdmin = seesAllSites(currentUser);
+  // Direction : consultation seule
+  const canWrite = canWriteData(currentUser);
   const userSite = isHseAdmin ? "SMI" : (currentUser?.site || "SMI");
   const availableSites = isHseAdmin ? SITES : [userSite as Site];
 
@@ -333,12 +336,12 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
             Suivi continu de la maîtrise des écarts et risques critiques
           </p>
         </div>
-        <button
+        {canWrite && <button
           onClick={() => setShowForm(true)}
           className="w-14 h-14 bg-hydro text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all"
         >
           <Plus className="w-8 h-8 font-black" />
-        </button>
+        </button>}
       </div>
 
       {/* Mode selectors */}
@@ -565,13 +568,13 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                         </h4>
                       </div>
                       <div className="flex items-center gap-2">
-                        <button
+                        {canWrite && <button
                           onClick={() => openEdit(a)}
                           className="p-3 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-xl transition-all shadow-sm"
                           title="Modifier les détails de cette anomalie"
                         >
                           <Edit className="w-3.5 h-3.5" />
-                        </button>
+                        </button>}
                         <div
                           className={`px-3 py-1.5 rounded-xl font-black text-[9px] uppercase ${
                             a.criticite === "CRITIQUE"
@@ -618,6 +621,7 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                         </p>
                         <select
                           value={a.statut}
+                          disabled={!canWrite}
                           onChange={(e) => {
                             const newStatut = e.target.value as any;
                             if (newStatut === a.statut) return;
@@ -630,7 +634,10 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                             const updates: Partial<Anomaly> = a.statut === "RESOLU"
                               ? { statut: newStatut, dateResolution: "", resoluPar: "", commentaireResolution: "" }
                               : { statut: newStatut };
-                            db.updateAnomaly(a.id, updates);
+                            db.updateAnomaly(a.id, updates).catch((err) => {
+                              console.error("Erreur changement de statut:", err);
+                              showToast("Échec de l'envoi au serveur. La modification reste enregistrée sur cet appareil.", "error");
+                            });
                             setItems(db.getAnomalies());
                           }}
                           className={`w-full py-4 text-[10px] font-black uppercase rounded-2xl border-transparent ${
@@ -1027,21 +1034,22 @@ export function AnomalyForm({ onSuccess, getZonesForSite, onDirtyChange }: { onS
   const [formError, setFormError] = useState<string | null>(null);
 
   const currentUser = db.getCurrentUser();
-  const isHseAdmin = !!(currentUser && (currentUser.role === "ADMIN_HSE" || (currentUser as any).actualRole === "SUPER_ADMIN" || (currentUser as any).actualRole === "ADMIN"));
+  const isHseAdmin = seesAllSites(currentUser);
   const userSite = isHseAdmin ? "SMI" : (currentUser?.site || "SMI");
   const availableSites = isHseAdmin ? SITES : [userSite as Site];
 
-  const initialSite = isHseAdmin ? "SMI" : (userSite as Site);
-  const initialZones = getZonesForSite(initialSite);
+  // Chantier à choisir explicitement pour les profils multi-chantiers ; imposé pour les autres
+  const initialSite = isHseAdmin ? "" : (userSite as Site);
+  const initialZones = initialSite ? getZonesForSite(initialSite) : [];
 
   const [data, setData] = useState<Partial<Anomaly>>({
     site: initialSite as any,
     date: getTodayLocalDateString(),
     heure: getCurrentLocalTimeString(),
     description: "",
-    zone: initialZones[0] || "",
-    categorie: "Chute de blocs",
-    criticite: "Faible",
+    zone: initialZones.length === 1 ? initialZones[0] : "",
+    categorie: "" as any,
+    criticite: "" as any,
     responsable: "",
     actionCorrective: "",
     delai: addDaysLocal(7),
@@ -1104,17 +1112,28 @@ export function AnomalyForm({ onSuccess, getZonesForSite, onDirtyChange }: { onS
 
   // Contrôle de la saisie en cours : renvoie un message d'erreur, ou null si tout est valide
   const validateCurrent = (): string | null => {
+    if (!data.site) return "ERREUR : Choisissez le site d'intervention.";
+    if (!data.categorie) return "ERREUR : Choisissez la catégorie HSE.";
+    if (!data.criticite) return "ERREUR : Choisissez la criticité.";
     if (!(data.description || "").trim()) return "ERREUR : La description de l'anomalie est obligatoire.";
     if (!data.zone) return "ERREUR : Aucun secteur choisi. Les secteurs se configurent dans Paramètres › Chantiers.";
     if (!(data.responsable || "").trim()) return "ERREUR : Le responsable de l'action est obligatoire.";
+    if (["Qualité", "Production", "Matériel", "Équipement"].includes(data.categorie as string)) {
+      if (!data.traitementNonConformite) return "ERREUR : Choisissez le traitement de la non-conformité (ISO 9001 §8.7.2).";
+      if ((data.decisionNonConformite || "").trim().length < 3) return "ERREUR : Indiquez qui a décidé du traitement de la non-conformité (ISO 9001 §8.7.2 d).";
+    }
     if (data.delai && data.date && data.delai < data.date) {
       return "ERREUR : Le délai de résolution ne peut pas précéder la date de constat.";
     }
     return null;
   };
 
+  const estQualite = ["Qualité", "Production", "Matériel", "Équipement"].includes(data.categorie as string);
+
   const buildAnomaly = (refsEnAttente: string[]): Partial<Anomaly> => ({
     ...(data as any),
+    traitementNonConformite: estQualite ? data.traitementNonConformite : undefined,
+    decisionNonConformite: estQualite ? sanitizeInput(data.decisionNonConformite || "").trim() : undefined,
     id: crypto.randomUUID(),
     ref: nextAnomalyRef(data.site as string, refsEnAttente),
     description: sanitizeInput(data.description || "").trim(),
@@ -1134,12 +1153,16 @@ export function AnomalyForm({ onSuccess, getZonesForSite, onDirtyChange }: { onS
     const newAnomaly = buildAnomaly(sessionAnomalies.map((a) => a.ref as string));
     setSessionAnomalies((prev) => [...prev, newAnomaly]);
 
-    // On garde site, zone, date, responsable, délai ; on réinitialise description, action corrective et photo
+    // On garde site, zone, date, responsable, délai ; on réinitialise catégorie, criticité, description, action corrective et photo
     setData((prev) => ({
       ...prev,
+      categorie: "" as any,
+      criticite: "" as any,
       description: "",
       actionCorrective: "",
       photo: "",
+      traitementNonConformite: undefined,
+      decisionNonConformite: "",
     }));
   };
 
@@ -1168,16 +1191,21 @@ export function AnomalyForm({ onSuccess, getZonesForSite, onDirtyChange }: { onS
     // Les références sont recalculées au moment de l'enregistrement : garantit l'unicité même si
     // une anomalie a été ajoutée entre-temps (synchronisation d'un autre appareil)
     const refsAttribuees: string[] = [];
-    finalSession.forEach((ano) => {
-      const ref = nextAnomalyRef(ano.site as string, refsAttribuees);
-      refsAttribuees.push(ref);
-      db.addAnomaly({ ...(ano as Anomaly), ref });
-    });
+    try {
+      finalSession.forEach((ano) => {
+        const ref = nextAnomalyRef(ano.site as string, refsAttribuees);
+        refsAttribuees.push(ref);
+        db.addAnomaly({ ...(ano as Anomaly), ref });
+      });
+    } catch (e) {
+      setFormError("ERREUR : Enregistrement impossible (droits insuffisants ou erreur de stockage).");
+      return;
+    }
 
     onSuccess();
   };
 
-  const activeZones = getZonesForSite(data.site || "SMI");
+  const activeZones = data.site ? getZonesForSite(data.site) : [];
 
   return (
     <div className="p-6 bg-white rounded-t-[2.5rem] shadow-2xl space-y-6 pb-12">
@@ -1205,10 +1233,11 @@ export function AnomalyForm({ onSuccess, getZonesForSite, onDirtyChange }: { onS
                 const s = e.target.value;
                 const nextZones = getZonesForSite(s);
                 // Le responsable appartient au chantier précédent : on le réinitialise pour éviter une valeur cachée
-                setData({ ...data, site: s as any, zone: nextZones[0] || "", responsable: manualResponsable ? data.responsable : "" });
+                setData({ ...data, site: s as any, zone: nextZones.length === 1 ? nextZones[0] : "", responsable: manualResponsable ? data.responsable : "" });
               }}
               disabled={!isHseAdmin}
             >
+              {isHseAdmin && <option value="" disabled className="bg-slate-900 text-white font-bold">— Choisir le site —</option>}
               {availableSites.map((s) => (
                 <option key={s} value={s} className="bg-slate-900 text-white font-bold">
                   {s}
@@ -1220,7 +1249,11 @@ export function AnomalyForm({ onSuccess, getZonesForSite, onDirtyChange }: { onS
             <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
               Zone / Quartier
             </label>
-            {activeZones.length === 0 ? (
+            {!data.site ? (
+              <p className="p-3 bg-slate-50 border border-slate-200 rounded-2xl text-[10px] font-bold text-slate-500">
+                Choisissez d'abord le site d'intervention.
+              </p>
+            ) : activeZones.length === 0 ? (
               <p className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-[10px] font-bold text-amber-800">
                 Aucun secteur configuré pour ce chantier. Ajoutez-les dans Paramètres › Chantiers.
               </p>
@@ -1230,6 +1263,7 @@ export function AnomalyForm({ onSuccess, getZonesForSite, onDirtyChange }: { onS
                 value={data.zone}
                 onChange={(e) => setData({ ...data, zone: e.target.value })}
               >
+                <option value="" disabled>— Choisir le secteur —</option>
                 {activeZones.map((z) => (
                   <option key={z} value={z}>
                     {z}
@@ -1251,6 +1285,7 @@ export function AnomalyForm({ onSuccess, getZonesForSite, onDirtyChange }: { onS
               value={data.categorie}
               onChange={(e) => setData({ ...data, categorie: e.target.value as any })}
             >
+              <option value="" disabled>— Choisir la catégorie —</option>
               <optgroup label="Sécurité (ISO 45001)">
                 <option value="Chute de blocs">Chute de blocs</option>
                 <option value="Soutènement">Soutènement</option>
@@ -1282,6 +1317,7 @@ export function AnomalyForm({ onSuccess, getZonesForSite, onDirtyChange }: { onS
                 setData({ ...data, criticite: e.target.value as any })
               }
             >
+              <option value="" disabled>— Choisir la criticité —</option>
               <option value="Faible">Faible</option>
               <option value="Moyenne">Moyenne</option>
               <option value="Haute">Haute</option>
@@ -1302,6 +1338,40 @@ export function AnomalyForm({ onSuccess, getZonesForSite, onDirtyChange }: { onS
             onChange={(e) => setData({ ...data, description: e.target.value })}
           />
         </div>
+
+        {estQualite && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3" data-testid="nc-traitement-bloc">
+            <div className="space-y-1">
+              <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+                Traitement de la non-conformité (ISO 9001 §8.7.2)
+              </label>
+              <select
+                data-testid="nc-traitement"
+                className="w-full bg-white border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
+                value={data.traitementNonConformite || ""}
+                onChange={(e) => setData({ ...data, traitementNonConformite: (e.target.value || undefined) as any })}
+              >
+                <option value="" disabled>— Choisir le traitement —</option>
+                <option value="CORRECTION">Correction</option>
+                <option value="ISOLEMENT">Isolement / arrêt de l'activité</option>
+                <option value="INFORMATION_CLIENT">Information du client</option>
+                <option value="DEROGATION">Dérogation (acceptation sous dérogation)</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+                Décision prise par (nom et fonction)
+              </label>
+              <input
+                data-testid="nc-decision"
+                type="text"
+                className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-4 font-medium text-slate-800 text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
+                value={data.decisionNonConformite || ""}
+                onChange={(e) => setData({ ...data, decisionNonConformite: e.target.value })}
+              />
+            </div>
+          </div>
+        )}
 
         {/* Responsable & Photo Option */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

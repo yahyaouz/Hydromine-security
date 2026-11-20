@@ -17,12 +17,12 @@ import { sanitizeInput } from "../lib/security";
 import { PDFDownloadLink } from "./PDFDownloadLink";
 import { generateAuditPDF } from "../lib/pdf";
 import { Pagination } from "./CommonUI";
+import { isSuperUser, canWriteData, canValidate as canValidateRole, lockedSiteOf } from "../lib/permissions";
 import { getCurrentLocalDateTimeString, getTodayLocalDateString } from "../lib/dateUtils";
 import { splitChantiers, getCellStatus, computeAuditStats, isCriticalItem, AUDIT_POINTAGE_POINTS } from "../lib/auditUtils";
 
 // Recherche insensible à la casse et aux accents
 const normText = (v: string) => (v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const isAdminUser = (u: any) => u?.role === "ADMIN_HSE" || u?.actualRole === "SUPER_ADMIN" || u?.actualRole === "ADMIN";
 const fileDate = (d?: string) => (d || "").slice(0, 10);
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
@@ -39,8 +39,10 @@ export function AuditModule({
   const [audits, setAudits] = useState(db.getAudits());
 
   // Verrou de site : un utilisateur rattaché à un site ne voit et ne crée que les visites de son site (l'admin voit tout)
-  const isAdmin = isAdminUser(user);
-  const lockedSite: string = !isAdmin && user?.site && user.site !== "TOUS" ? user.site : "";
+  const lockedSite: string = lockedSiteOf(user);
+  // Suppression directe, restauration et planning : Superadmin ; la Direction consulte et valide ; les autres demandent la suppression
+  const isSuper = isSuperUser(user);
+  const canWrite = canWriteData(user);
 
   const [filterSiteState, setFilterSite] = useState<string>("TOUS");
   const filterSite = lockedSite || filterSiteState;
@@ -115,9 +117,9 @@ export function AuditModule({
 
   // Le créateur du rapport peut le valider ; la validation est aussi ouverte aux rôles de responsabilité
   const canValidate = (a: Audit) =>
-    isAdmin ||
+    canValidateRole(user) ||
     (!!a.createurUid && a.createurUid === user?.id) ||
-    ['ADMIN_HSE', 'DIRECTEUR', 'CHEF_SITE', 'SUPERVISEUR'].includes(user?.role as string);
+    (canWrite && !!lockedSite && a.site === lockedSite);
 
   const handleValiderAudit = async (a: Audit) => {
     const currentUser = db.getCurrentUser() || user;
@@ -128,11 +130,11 @@ export function AuditModule({
       return;
     }
     try {
-      await db.updateAudit(a.id, {
+      await db.runValidation(() => db.updateAudit(a.id, {
         valideParUid: uid,
         valideParNom: nom,
         dateValidation: getTodayLocalDateString(),
-      });
+      }));
       setAudits(db.getAudits());
       setNotification({
         show: true,
@@ -154,7 +156,7 @@ export function AuditModule({
   const executeDeleteAudit = async (a: Audit) => {
     const userName = user.name;
 
-    if (isAdmin) {
+    if (isSuper) {
       try {
         await db.deleteAudit(a.id, userName);
         setNotification({
@@ -266,12 +268,12 @@ export function AuditModule({
             </p>
           </div>
         </div>
-        <button
+        {canWrite && <button
           onClick={() => setShowForm(true)}
           className="w-14 h-14 bg-hydro text-white rounded-3xl flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition-all cursor-pointer"
         >
           <Plus className="w-8 h-8 font-black" />
-        </button>
+        </button>}
       </div>
 
       <AnimatePresence>
@@ -396,9 +398,9 @@ export function AuditModule({
               ou archivés sont historisés dans cet espace sécurisé.
             </p>
             <p className="text-[11px] text-slate-600 font-medium leading-relaxed">
-              {isAdmin ? (
+              {isSuper ? (
                 <span>
-                  En tant qu'Administrateur HSE, vous disposez de
+                  En tant que Superadmin, vous disposez de
                   l'accès exclusif pour{" "}
                   <strong>Restaurer le rapport d'audit</strong> en un clic pour
                   le remettre en service actif.
@@ -406,7 +408,7 @@ export function AuditModule({
               ) : (
                 <span>
                   Cet historique contient les rapports archivés. Seul
-                  l'Administrateur HSE est habilité à restaurer un rapport
+                  le Superadmin est habilité à restaurer un rapport
                   supprimé.
                 </span>
               )}
@@ -427,7 +429,7 @@ export function AuditModule({
             Planning de la semaine
             <ChevronDown className={`w-4 h-4 transition-transform ${showCalendar ? "rotate-180" : ""}`} />
           </button>
-          {showCalendar && isAdmin && (
+          {showCalendar && isSuper && (
             <button
               type="button"
               onClick={() => {
@@ -735,7 +737,7 @@ export function AuditModule({
                       >
                         <FileText className="w-4 h-4" /> Visualiser les détails
                       </button>
-                      {isAdmin ? (
+                      {isSuper ? (
                         <button
                           onClick={() => setConfirmRestoreAudit(a)}
                           className="w-full py-3.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-100 text-emerald-700 rounded-2xl text-[9.5px] font-black uppercase tracking-widest flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-sm"
@@ -770,7 +772,7 @@ export function AuditModule({
                       </div>
 
                       {/* Modification / Deletion buttons row */}
-                      <div className="grid grid-cols-2 gap-2 pt-1 font-sans">
+                      {canWrite && <div className="grid grid-cols-2 gap-2 pt-1 font-sans">
                         <button
                           onClick={() => {
                             setAuditToEdit(a);
@@ -792,7 +794,7 @@ export function AuditModule({
                           <Trash2 className="w-3.5 h-3.5" />
                           {a.deleteRequested ? "En attente" : "Supprimer"}
                         </button>
-                      </div>
+                      </div>}
 
                       {/* Validation et clôture du rapport */}
                       {!a.valideParUid && canValidate(a) ? (
@@ -887,12 +889,12 @@ export function AuditModule({
 
                 <div className="space-y-2">
                   <h3 className="text-base font-black text-slate-900 uppercase tracking-tight">
-                    {isAdmin
+                    {isSuper
                       ? "Confirmer la mise à la corbeille"
                       : "Demande de suppression HSE"}
                   </h3>
                   <p className="text-xs text-slate-500 font-medium leading-relaxed">
-                    {isAdmin
+                    {isSuper
                       ? `Voulez-vous déplacer le rapport d'audit pour le chantier "${
                           confirmDeleteAudit.chantier || ""
                         }" vers le Journal des suppressions ?`
@@ -909,7 +911,7 @@ export function AuditModule({
                     Traduction de sécurité (Darija Minière)
                   </span>
                   <p className="text-[12px] font-bold text-slate-800 leading-normal">
-                    {isAdmin
+                    {isSuper
                       ? "هل تريد إرسال تقرير EXCELLENCE إلى سلة المهملات بأمان؟ الترجمة واسترجاع البيانات ممكنة دائما من طرف المشرف."
                       : "سيتم إرسال طلب حذف هذا التقرير لمدير EXCELLENCE للموافقة."}
                   </p>
@@ -926,7 +928,7 @@ export function AuditModule({
                     onClick={() => executeDeleteAudit(confirmDeleteAudit)}
                     className="flex-1 py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl text-[10px] font-extrabold uppercase tracking-widest cursor-pointer transition-all shadow-md shadow-red-200"
                   >
-                    {isAdmin ? "Archiver" : "Envoyer"}
+                    {isSuper ? "Archiver" : "Envoyer"}
                   </button>
                 </div>
               </div>
@@ -1649,7 +1651,7 @@ export function AuditDetailModal({
                         {new Date(l.modifiedAt).toLocaleDateString("fr-FR")} {new Date(l.modifiedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} — {l.modifiedBy}
                       </p>
                       <ul className="mt-1 space-y-0.5">
-                        {l.changes.map((c, i) => (
+                        {(l.changes || []).map((c, i) => (
                           <li key={i} className="font-medium">
                             <strong className="font-black">{c.field}</strong> : {String(c.oldVal) || "—"} → {String(c.newVal) || "—"}
                           </li>
@@ -1846,8 +1848,7 @@ export function AuditForm({
   user: UserProfile;
 }) {
   const isEdit = !!auditToEdit;
-  const isAdmin = isAdminUser(user);
-  const lockedSite: string = !isAdmin && user?.site && user.site !== "TOUS" ? user.site : "";
+  const lockedSite: string = lockedSiteOf(user);
 
   const auditIdRef = useRef<string>(auditToEdit?.id || crypto.randomUUID());
   const auditId = auditIdRef.current;

@@ -89,6 +89,11 @@ export const DemandeSuppressionModal: React.FC<DemandeSuppressionModalProps> = (
       return;
     }
 
+    if (!site) {
+      setError("Le chantier de ce dossier est introuvable : la demande ne peut pas être envoyée.");
+      return;
+    }
+
     try {
       setLoading(true);
       setError(null);
@@ -96,7 +101,7 @@ export const DemandeSuppressionModal: React.FC<DemandeSuppressionModalProps> = (
         collection,
         recordId,
         libelle,
-        site: (site || 'SMI') as Site | 'TOUS',
+        site: site as Site | 'TOUS',
         motif: trimmedMotif,
         demandeParNom: currentUser?.name || 'Collaborateur HSE',
         demandeParUid: currentUser?.id || 'uid',
