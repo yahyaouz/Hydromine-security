@@ -6,6 +6,7 @@ export interface MessageOfficiel {
   contenu: string;
   importance: 'INFO' | 'URGENT' | 'CRITIQUE';
   norme?: 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE';
+  resultatsPerformance?: boolean; // ISO 14001:2026 §9.1.1 : communique les résultats de performance environnementale
   auteur: string; // name
   auteurUid: string;
   destinataires: 'TOUS' | Site | string; // Can be a site name or a specific user's email/UID
@@ -22,6 +23,11 @@ export interface CommunicationExterne {
   objet: string;
   resume: string;
   decisionConsignee: boolean; // « décision de communiquer ou non, consignée »
+  sens?: 'ENVOYEE' | 'RECUE'; // absent = communication envoyée (anciens enregistrements)
+  reponseDate?: string;       // ISO 14001:2026 §7.4.1 : réponse aux communications pertinentes reçues
+  reponseResume?: string;
+  categorieClient?: 'INFORMATION' | 'COMMANDE' | 'RETOUR_RECLAMATION' | 'BIENS_CLIENT' | 'URGENCE'; // ISO 9001:2026 §8.2.1 a à e
+  obligationLieeId?: string;  // ISO 14001:2026 §7.4.3 : texte légal qui impose la communication (Référentiel Légal)
   auteur?: string;
   synced?: boolean;
   createdAt?: string;
@@ -128,11 +134,24 @@ export type TypeMesurePrevention =
   | 'ORGANISATIONNELLE'
   | 'EPI';
 
-export type EtapeCycleDeVie = 
+// Cycle de vie d'un mètre de galerie Hydromines (ISO 14001:2026 §4.3 e, §6.1.2 note 1, annexe A.6.1.2)
+export type EtapeCycleDeVie =
+  | 'APPROVISIONNER'
+  | 'PREPARER'
+  | 'TRANSPORTER'
+  | 'CREUSER'
+  | 'DEBLAYER'
+  | 'REMETTRE'
+  | 'ELIMINER'
+  | 'ENTRETENIR';
+
+// Anciennes étapes (avant le 23 novembre 2026) : lues seulement pour reprendre les saisies, jamais proposées
+export type EtapeCycleDeVieAncienne =
   | 'ACHATS_APPROVISIONNEMENT'
   | 'ACTIVITE_GALERIE'
   | 'LOGISTIQUE_MATERIEL'
-  | 'FIN_DE_VIE_DECHETS';
+  | 'FIN_DE_VIE_DECHETS'
+  | 'INSTALLATIONS_SURFACE';
 
 export type PertinenceCondition = 'OUI' | 'NON' | 'A_DETERMINER';
 export type NiveauMaitriseCycleVie = 'MAITRISE' | 'INFLUENCE' | 'HORS_PERIMETRE' | 'A_DETERMINER';
@@ -148,8 +167,10 @@ export interface ConditionEnv {
 }
 
 export interface EtapeCycleVieEnv {
-  etape: EtapeCycleDeVie;
+  etape: EtapeCycleDeVie | EtapeCycleDeVieAncienne;
   libelle?: string;
+  repriseDe?: string; // libellé de l'ancienne étape dont le texte a été repris (à relire et confirmer)
+  auteur?: string;
   niveau: NiveauMaitriseCycleVie;
   justification: string;
   dateDetermination?: string;
@@ -169,6 +190,7 @@ export interface ContexteEnvironnemental {
   conditions: ConditionEnv[];
   cycleVie: EtapeCycleVieEnv[];
   engagements: EngagementPolitique[];
+  postesFormationEnv?: string[]; // ISO 14001 §7.2 a : postes dont le travail a un impact environnemental (formation exigée)
   updatedAt: string;
   synced?: boolean;
 }
@@ -204,6 +226,7 @@ export interface SatisfactionClientDonneurOrdre {
   nbReclamations: number;
   tauxConformiteLots: number; // 0-100%
   commentaires?: string;
+  source?: string; // d'où vient le taux : email du donneur d'ordre, PV de réunion, évaluation écrite (§9.1.2)
 }
 
 // Attachement mensuel signé par le client : preuve d'acceptation des mètres avancés (ISO 9001:2026 §8.6)
@@ -221,6 +244,71 @@ export interface AttachementMensuel {
   createdAt?: string;
 }
 
+// Audit prévu au programme d'audit interne (ISO 14001:2026 §9.2.1 « à intervalles planifiés », §9.2.2)
+export interface AuditProgramme {
+  id: string;
+  site: Site;
+  datePrevue: string;   // AAAA-MM-JJ
+  portee: 'ENVIRONNEMENT' | 'SECURITE' | 'QUALITE' | 'MULTIPLE';
+  processus: string;    // processus ou zone à auditer (ex. galerie, parking, magasin)
+  createdBy: string;
+  createdAt: string;
+  synced?: boolean;
+}
+
+// Enlèvement de déchets dangereux avec son bordereau (ISO 14001:2026 §8.1, maîtrise opérationnelle et preuve)
+export interface EnlevementDechet {
+  id: string;
+  site: Site;
+  date: string;             // date d'enlèvement AAAA-MM-JJ
+  typeDechet: string;       // ex. huiles usagées, chiffons souillés, filtres, emballages d'explosifs
+  quantiteKg: number;
+  collecteur: string;       // prestataire qui enlève
+  numeroBordereau: string;
+  scanUrl?: string;         // scan ou photo du bordereau signé
+  scanNom?: string;
+  createdBy: string;
+  createdAt: string;
+  synced?: boolean;
+}
+
+// Bien fourni par le client et utilisé par Hydromines (ISO 9001:2026 §8.5.3)
+// Contrat ou avenant du donneur d'ordre, revu avant l'engagement (ISO 9001:2026 §8.2.3 et §8.2.4)
+export interface ContratClient {
+  id: string;
+  site: Site;
+  type: 'CONTRAT' | 'AVENANT';
+  client: string;
+  reference: string;
+  objet: string;
+  dateRevue: string;          // YYYY-MM-DD, avant l'engagement
+  revuePar: string;
+  pointsRevus: ('A' | 'B' | 'C' | 'D' | 'E')[]; // §8.2.3.1 a à e
+  ecartsResolus: string;
+  dateEngagement: string;     // signature ou engagement
+  documentsMisAJour?: string; // avenant : §8.2.4
+  dateCommunication?: string; // avenant : §8.2.4
+  communiqueA?: string;       // avenant : §8.2.4
+  createdBy?: string;
+  createdAt?: string;
+  synced?: boolean;
+}
+
+export interface BienClient {
+  id: string;
+  site: Site;
+  client: string;            // propriétaire (saisi, aucune valeur par défaut)
+  designation: string;       // ex. ventilateur, pompe à eau, colliers métalliques
+  quantite: number;
+  dateVerification: string;  // YYYY-MM-DD : dernière vérification (identification, état, protection)
+  etat: 'BON' | 'ENDOMMAGE' | 'PERDU' | 'IMPROPRE';
+  dateNotificationClient?: string; // obligatoire si l'état n'est pas BON
+  notificationResume?: string;
+  createdBy?: string;
+  createdAt?: string;
+  synced?: boolean;
+}
+
 export interface PlanAction {
   id: string;
   description: string;
@@ -235,6 +323,12 @@ export interface PlanAction {
   commentaireCloture?: string;
   causeRacine?: string;            // ISO 9001:2026 §10.2.1 b) : cause de la non-conformité, saisie à la clôture
   verificationEfficacite?: string; // ISO 9001:2026 §10.2.1 d) : revue de l'efficacité de l'action, saisie à la clôture
+  nonConformitesSimilaires?: string; // ISO 14001:2026 §10.2 b 3) : recherche de non-conformités similaires existantes ou potentielles, saisie à la clôture
+  miseAJourRisques?: 'MIS_A_JOUR' | 'NON_NECESSAIRE';     // ISO 9001:2026 §10.2.1 e
+  miseAJourRisquesDetail?: string;
+  modificationSysteme?: 'MODIFIE' | 'NON_NECESSAIRE';     // ISO 9001:2026 §10.2.1 f / ISO 14001:2026 §10.2 e
+  modificationSystemeDetail?: string;
+  optionsConsiderees?: string;  // ISO 14001:2026 §6.1.5 : options technologiques et exigences financières, opérationnelles et métier considérées
   cloturePar?: string;
   clotureDate?: string;
   createdAt?: string;
@@ -344,6 +438,8 @@ export interface Anomaly {
   vgpCheckId?: string; // contrôle VGP à l'origine de l'anomalie
   traitementNonConformite?: 'CORRECTION' | 'ISOLEMENT' | 'INFORMATION_CLIENT' | 'DEROGATION'; // ISO 9001 §8.7.2
   decisionNonConformite?: string; // auteur de la décision (§8.7.2 d)
+  causeRacine?: string; // cause de la non-conformité (ISO 14001/9001 §10.2 b), saisie au passage à RÉSOLU
+  verificationApresCorrection?: string; // ISO 9001:2026 §8.7.1 : vérification de la conformité après correction
 }
 
 export interface EvenementLog {
@@ -410,13 +506,15 @@ export interface Sensibilisation {
     prevention: string; // 3. Prévention
     urgence: string; // 4. Cas d'exposition/Urgence
   };
-  objet?: 'COMPETENCE' | 'SENSIBILISATION_SST' | 'URGENCE' | 'SENSIBILISATION_ENV';
+  objet?: 'COMPETENCE' | 'SENSIBILISATION_SST' | 'URGENCE' | 'SENSIBILISATION_ENV' | 'SENSIBILISATION_QUALITE';
   sujets73?: ('POLITIQUE_OBJECTIFS' | 'CONTRIBUTION' | 'CONSEQUENCES_NC' | 'INCIDENTS_ENQUETES' | 'DANGERS_RISQUES' | 'DROIT_RETRAIT')[];
   sujetsEnv?: ('POLITIQUE_ENV' | 'ASPECTS_IMPACTS' | 'CONTRIBUTION_SME' | 'CONSEQUENCES_NC')[];
+  sujetsQualite?: ('POLITIQUE_QUALITE' | 'CONTRIBUTION_SMQ' | 'CONSEQUENCES_NC' | 'OBJECTIFS_QUALITE' | 'CULTURE_ETHIQUE' | 'ERREUR_HUMAINE')[]; // ISO 9001:2026 §7.3 a à e ; ERREUR_HUMAINE = §8.5.1 g
   efficaciteEvaluee?: boolean;
   sujetConsultation?: SujetConsultationSST;
   animateur?: string;              // Animateur de la séance (obligatoire à la saisie)
   secteur?: string;                // Secteur / zone (issu de Paramètres > secteurs du site)
+  participantsIds?: string[];      // Travailleurs présents (liste nominative) — ISO 14001 §7.2 et §7.3
   commentairesSalaries?: string;   // Avis / remarques des travailleurs (ISO 45001 §5.4, boucle fermée)
   actionsRetenues?: string;        // Suite donnée aux remarques (ISO 45001 §5.4, boucle fermée)
   createdBy?: string;              // Auteur de la saisie
@@ -568,6 +666,8 @@ export interface ExerciceUrgence {
   partiesExternesInformees: boolean;
   planActionId?: string;
   typeUrgence?: UrgenceType;
+  reponseApportee?: string;    // urgence réelle : réponse apportée (ISO 14001 §8.2 b)
+  attenuationImpacts?: string; // urgence réelle : atténuation des conséquences, proportionnée (ISO 14001 §8.2 c)
   createdAt: string;
   synced?: boolean;
 }
@@ -876,6 +976,13 @@ export interface DocumentIso {
   description: string;
   obligatoire: boolean;      // true = exigé par la norme ISO
   exigeParNorme?: boolean;   // true = exigé formellement par un article de la norme, false = preuve recommandée
+  approuvePar?: string;      // ISO 14001:2026 §7.5.2 c : revue et approbation
+  dateApprobation?: string;  // YYYY-MM-DD
+  contenuCoche?: string[];   // points de la liste de contrôle du contenu vérifiés dans le document
+  diffusion?: string;        // §7.5.3 : où et à qui le document est disponible
+  conservation?: string;     // §7.5.3 : durée de conservation et mode d'élimination
+  origineExterne?: boolean;  // §7.5.3 : document d'origine externe (donneur d'ordre, administration…)
+  sourceExterne?: string;
   synced: boolean;
 }
 
@@ -956,11 +1063,13 @@ export interface RisqueRegistre {
   dateEvaluation: string;
   dateProchaineRevision: string;
   statut: 'ACTIF' | 'MAITRISE' | 'OBSOLETE';
-  etapeCycleDeVie?: EtapeCycleDeVie;
+  etapeCycleDeVie?: EtapeCycleDeVie | EtapeCycleDeVieAncienne;
   aspectSignificatif?: boolean;
   critereSignificativite?: string;
   conditionFonctionnement?: 'NORMALE' | 'ANORMALE' | 'URGENCE';
   maitriseOuInfluence?: 'MAITRISE' | 'INFLUENCE';
+  dateCommunicationAspect?: string; // ISO 14001 §6.1.2 : date de communication de l'aspect significatif
+  destinatairesCommunicationAspect?: string; // niveaux et fonctions destinataires
   documentDirLie?: string;
   sourceTracable?: {
     clauseOrigine: '4.1' | '4.2' | '6.1.2' | '6.1.3';
@@ -1054,7 +1163,7 @@ export interface LoiEditLog {
 
 export interface ParametreEditLog {
   id: string;
-  refType: 'HEURES' | 'SEUIL' | 'EQUIPEMENT' | 'CONFIG_SITE' | 'COMMUNICATION' | 'ENVIRONNEMENT' | 'SATISFACTION' | 'ATTACHEMENT';
+  refType: 'HEURES' | 'SEUIL' | 'EQUIPEMENT' | 'CONFIG_SITE' | 'COMMUNICATION' | 'ENVIRONNEMENT' | 'SATISFACTION' | 'ATTACHEMENT' | 'BIEN_CLIENT' | 'CONTRAT_CLIENT' | 'PROGRAMME_AUDIT' | 'ENLEVEMENT_DECHET';
   refId: string;
   site: string;
   libelle: string;
@@ -1087,6 +1196,12 @@ export interface ObjectifCible {
   motifCloture?: string; // obligatoire pour NON_ATTEINT / ABANDONNE
   ressourcesNecessaires?: string;
   dateCommunication?: string;
+  // ISO 14001 §6.2.1 : cohérence avec la politique et prise en compte des aspects significatifs et des obligations
+  engagementPolitique?: 'PROTECTION_PREVENTION_POLLUTION' | 'CONFORMITE_OBLIGATIONS' | 'AMELIORATION_CONTINUE';
+  aspectLieId?: string;      // aspect environnemental significatif du registre
+  obligationLieeId?: string; // texte légal environnemental (Référentiel Légal)
+  integrationProcessus?: string; // ISO 14001 §6.2.2 / ISO 9001 §6.2.2 : intégration des actions aux processus métier
+  lienQualite?: 'CONFORMITE_SERVICE' | 'SATISFACTION_CLIENT'; // ISO 9001:2026 §6.2.1 h : ce que l'objectif qualité améliore
   createdAt: string;
   dateDerniereMaj?: string;
   synced?: boolean;
@@ -1137,6 +1252,8 @@ export interface Fournisseur {
   responsable: string;
   exigencesEnvCommuniquees?: boolean;
   dateCommunicationExigencesEnv?: string;
+  exigencesQualiteCommuniquees?: boolean;        // ISO 9001:2026 §8.4.3 : exigences qualité communiquées au prestataire
+  dateCommunicationExigencesQualite?: string;
   createdAt: string;
   synced?: boolean;
 }

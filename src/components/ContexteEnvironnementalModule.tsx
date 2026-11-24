@@ -10,6 +10,7 @@ import {
   NiveauMaitriseCycleVie
 } from "../types";
 import { db } from "../lib/db";
+import { ETAPES_ANCIENNES_LABELS, estEtapeAncienne, normaliserEtapeCycleDeVie } from "../constants/isoData";
 import { getTodayLocalDateString } from "../lib/dateUtils";
 import { seesAllSites, canWriteData, lockedSiteOf } from "../lib/permissions";
 import {
@@ -53,7 +54,10 @@ export const ContexteEnvironnementalModule: React.FC<ContexteEnvironnementalModu
 
   const [conditions, setConditions] = useState<ConditionEnv[]>([]);
   const [etapes, setEtapes] = useState<EtapeCycleVieEnv[]>([]);
+  // Anciennes étapes (avant le 23 novembre 2026) qui couvrent plusieurs nouvelles : gardées jusqu'au report de leur texte
+  const [anciennesEtapes, setAnciennesEtapes] = useState<EtapeCycleVieEnv[]>([]);
   const [engagements, setEngagements] = useState<EngagementPolitique[]>([]);
+  const [postesFormationEnv, setPostesFormationEnv] = useState<string[]>([]);
 
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "success" | "error">("idle");
   const [statusMessage, setStatusMessage] = useState<string>("");
@@ -75,19 +79,48 @@ export const ContexteEnvironnementalModule: React.FC<ContexteEnvironnementalModu
       };
     });
 
-    // Initialiser les 4 étapes de cycle de vie
+    // Initialiser les étapes de cycle de vie (métier Hydromines)
     const savedEtapes = existing?.cycleVie || [];
     const initialEtapes: EtapeCycleVieEnv[] = ETAPES_CYCLE_VIE_CONFIG.map((cfg) => {
       const found = savedEtapes.find((e) => e.etape === cfg.etape);
+      if (found) {
+        return {
+          etape: cfg.etape,
+          libelle: cfg.libelle,
+          niveau: found.niveau || "A_DETERMINER",
+          justification: found.justification || "",
+          dateDetermination: found.dateDetermination || "",
+          responsable: found.responsable || "",
+          ...(found.repriseDe ? { repriseDe: found.repriseDe } : {})
+        };
+      }
+      // Reprise d'une ancienne étape équivalente : le texte est gardé, le niveau et la date sont à reconfirmer
+      const ancienne = savedEtapes.find(
+        (e) => estEtapeAncienne(e.etape) && normaliserEtapeCycleDeVie(e.etape) === cfg.etape && (e.justification || "").trim()
+      );
+      if (ancienne && estEtapeAncienne(ancienne.etape)) {
+        return {
+          etape: cfg.etape,
+          libelle: cfg.libelle,
+          niveau: "A_DETERMINER",
+          justification: ancienne.justification || "",
+          dateDetermination: "",
+          responsable: ancienne.responsable || "",
+          repriseDe: ETAPES_ANCIENNES_LABELS[ancienne.etape]
+        };
+      }
       return {
         etape: cfg.etape,
         libelle: cfg.libelle,
-        niveau: found?.niveau || "A_DETERMINER",
-        justification: found?.justification || "",
-        dateDetermination: found?.dateDetermination || "",
-        responsable: found?.responsable || ""
+        niveau: "A_DETERMINER",
+        justification: "",
+        dateDetermination: "",
+        responsable: ""
       };
     });
+    const nonReprises = savedEtapes.filter(
+      (e) => estEtapeAncienne(e.etape) && normaliserEtapeCycleDeVie(e.etape) === null && (e.justification || "").trim()
+    );
 
     // Initialiser les 3 engagements de la politique
     const savedEngagements = existing?.engagements || [];
@@ -103,7 +136,9 @@ export const ContexteEnvironnementalModule: React.FC<ContexteEnvironnementalModu
 
     setConditions(initialConditions);
     setEtapes(initialEtapes);
+    setAnciennesEtapes(nonReprises);
     setEngagements(initialEngagements);
+    setPostesFormationEnv(existing?.postesFormationEnv || []);
     setSaveStatus("idle");
     setStatusMessage("");
   };
@@ -155,7 +190,8 @@ export const ContexteEnvironnementalModule: React.FC<ContexteEnvironnementalModu
     setEtapes((prev) =>
       prev.map((e) => {
         if (e.etape !== etape) return e;
-        const updated = { ...e, [field]: value };
+        const updated: EtapeCycleVieEnv = { ...e, [field]: value };
+        if (field === "niveau" && value !== "A_DETERMINER") delete updated.repriseDe;
         if ((field === "niveau" || field === "justification") && !updated.dateDetermination) {
           updated.dateDetermination = getTodayIso();
           updated.auteur = currentUser.nom || currentUser.email;
@@ -261,8 +297,9 @@ export const ContexteEnvironnementalModule: React.FC<ContexteEnvironnementalModu
         id: `ctx-${selectedSite}`,
         site: selectedSite,
         conditions,
-        cycleVie: etapes,
+        cycleVie: [...etapes, ...anciennesEtapes],
         engagements,
+        postesFormationEnv,
         updatedAt: nowIso
       };
 
@@ -498,14 +535,37 @@ export const ContexteEnvironnementalModule: React.FC<ContexteEnvironnementalModu
                   ISO 14001:2026 §4.3
                 </span>
                 <h4 className="font-black text-base text-slate-800 dark:text-zinc-100">
-                  Perspective de cycle de vie dans le périmètre du SMI
+                  Perspective de cycle de vie dans le périmètre du SME
                 </h4>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                L'organisme doit considérer la maîtrise et l'influence qu'il peut exercer sur chaque étape du cycle de vie de ses activités minières et de ses produits.
+                L'organisme doit considérer la maîtrise et l'influence qu'il peut exercer sur chaque étape du cycle de vie de ses activités, produits et services (ISO 14001:2026 §4.3 e).
               </p>
             </div>
           </div>
+
+          {anciennesEtapes.length > 0 && (
+            <div data-testid="cycle-anciennes" className="p-4 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 space-y-2">
+              <p className="text-xs font-bold text-amber-800 dark:text-amber-300">
+                Le cycle de vie a changé : ces anciennes étapes couvrent plusieurs nouvelles étapes. Reportez leur texte dans les bonnes cartes ci-dessous, puis retirez-les.
+              </p>
+              {anciennesEtapes.map((a) => (
+                <div key={a.etape} className="flex items-start justify-between gap-3 text-xs text-amber-900 dark:text-amber-200">
+                  <p>
+                    <strong>{estEtapeAncienne(a.etape) ? ETAPES_ANCIENNES_LABELS[a.etape] : a.etape}</strong> : {a.justification}
+                  </p>
+                  <button
+                    type="button"
+                    data-testid="cycle-ancienne-retirer"
+                    onClick={() => setAnciennesEtapes((prev) => prev.filter((x) => x.etape !== a.etape))}
+                    className="shrink-0 px-2 py-0.5 rounded bg-amber-200 hover:bg-amber-300 text-[10px] font-bold text-amber-900 cursor-pointer disabled:opacity-50"
+                  >
+                    Texte reporté, retirer
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {ETAPES_CYCLE_VIE_CONFIG.map((cfg) => {
@@ -531,6 +591,11 @@ export const ContexteEnvironnementalModule: React.FC<ContexteEnvironnementalModu
                         {cfg.libelle}
                       </h5>
                     </div>
+                    {etp.repriseDe && (
+                      <p data-testid="cycle-reprise" className="text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                        Texte repris de l'ancienne étape « {etp.repriseDe} » : relisez-le, choisissez le niveau puis enregistrez.
+                      </p>
+                    )}
 
                     <div className="space-y-1">
                       <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
@@ -684,6 +749,50 @@ export const ContexteEnvironnementalModule: React.FC<ContexteEnvironnementalModu
               );
             })}
           </div>
+        </div>
+
+        {/* §7.2 a : postes dont le travail a un impact environnemental */}
+        <div className="p-6 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-sm space-y-4" data-testid="ctx-postes-bloc">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-400 border border-sky-300 dark:border-sky-800">
+                ISO 14001:2026 §7.2 a
+              </span>
+              <h4 className="font-black text-base text-slate-800 dark:text-zinc-100">
+                Postes dont le travail a un impact environnemental
+              </h4>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Cochez les postes qui doivent suivre une formation environnementale (par exemple foreur, boutefeu, conducteur d'engin, mécanicien, magasinier du parking).
+              La clause 7.2 vérifie ensuite que chaque travailleur actif de ces postes a été coché présent à une formation environnementale sur 12 mois.
+            </p>
+          </div>
+          {(() => {
+            const postesSite = Array.from(new Set([
+              ...db.getTravailleurs().filter(t => t.site === selectedSite && t.actif !== false).map(t => (t.poste || "").trim()).filter(Boolean),
+              ...postesFormationEnv,
+            ])).sort((a, b) => a.localeCompare(b));
+            if (postesSite.length === 0) {
+              return <p className="text-xs font-bold text-slate-400">Aucun poste : enregistrez d'abord les travailleurs du site avec leur poste.</p>;
+            }
+            return (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {postesSite.map((poste) => {
+                  const coche = postesFormationEnv.includes(poste);
+                  const nb = db.getTravailleurs().filter(t => t.site === selectedSite && t.actif !== false && (t.poste || "").trim() === poste).length;
+                  return (
+                    <label key={poste} className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-zinc-300 cursor-pointer">
+                      <input type="checkbox" data-testid="ctx-poste" checked={coche}
+                        onChange={() => setPostesFormationEnv(coche ? postesFormationEnv.filter(x => x !== poste) : [...postesFormationEnv, poste])} />
+                      <span>{poste}</span>
+                      <span className="text-slate-400 font-medium">· {nb} travailleur(s) actif(s)</span>
+                    </label>
+                  );
+                })}
+              </div>
+            );
+          })()}
+          <p className="text-[11px] text-slate-400">Pensez à enregistrer le contexte après avoir coché les postes.</p>
         </div>
       </fieldset>
     </div>

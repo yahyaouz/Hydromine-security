@@ -11,6 +11,7 @@ import { sanitizeInput, validateImageFile } from "../lib/security";
 import { PDFDownloadLink } from "./PDFDownloadLink";
 import { DemandeSuppressionModal } from "./DemandeSuppressionModal";
 import { SUJETS_73_CONFIG, SUJETS_ENV_CONFIG } from "../constants/sensibilisation";
+import { SUJETS_QUALITE_CONFIG, PERIODE_ERREUR_HUMAINE_MOIS } from "../constants/qualite9001";
 import { generateSensibilisationPDF } from "../lib/pdf";
 import { Pagination } from "./CommonUI";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
@@ -47,6 +48,7 @@ const THEMES_QUALITE = [
   "Traitement des non-conformités et actions correctives",
   "Maîtrise documentaire et informations documentées",
   "Rôle et responsabilités qualité de chacun",
+  "Forage et prévention de l'erreur humaine avant le tir (ISO 9001 §8.5.1 g)",
 ];
 
 const THEMES_ENVIRONNEMENT = [
@@ -115,6 +117,8 @@ export function SensibilisationModule() {
   const [exObservations, setExObservations] = useState('');
   const [exPlanRevise, setExPlanRevise] = useState(false);
   const [exPartiesExternes, setExPartiesExternes] = useState(false);
+  const [exReponse, setExReponse] = useState('');
+  const [exAttenuation, setExAttenuation] = useState('');
   const [exError, setExError] = useState('');
   const [exSaving, setExSaving] = useState(false);
 
@@ -204,6 +208,8 @@ export function SensibilisationModule() {
     setExParticipants('');
     setExPlanRevise(false);
     setExPartiesExternes(false);
+    setExReponse('');
+    setExAttenuation('');
     setExError('');
     setShowExerciceModal(true);
   };
@@ -214,7 +220,7 @@ export function SensibilisationModule() {
     setExError('');
     const siteValue = canPickSite ? exSite : userSite;
     if (!siteValue || !SITES.includes(siteValue as Site)) {
-      setExError("Le chantier de l'exercice est obligatoire.");
+      setExError("Le site de l'exercice est obligatoire.");
       return;
     }
     if (!exDate) {
@@ -240,6 +246,12 @@ export function SensibilisationModule() {
       setExError("Les observations et retours d'expérience doivent comporter au moins 15 caractères.");
       return;
     }
+    const reponse = sanitizeInput(exReponse).trim();
+    const attenuation = sanitizeInput(exAttenuation).trim();
+    if (exType === 'URGENCE_REELLE' && (reponse.length < 15 || attenuation.length < 15)) {
+      setExError("Pour une urgence réelle, décrivez la réponse apportée et l'atténuation des conséquences (15 caractères minimum chacune, ISO 14001 §8.2 b et c).");
+      return;
+    }
 
     setExSaving(true);
     const newEx: ExerciceUrgence = {
@@ -253,6 +265,7 @@ export function SensibilisationModule() {
       observations,
       planRevise: exPlanRevise,
       partiesExternesInformees: exPartiesExternes,
+      ...(exType === 'URGENCE_REELLE' ? { reponseApportee: reponse, attenuationImpacts: attenuation } : {}),
       createdAt: getTodayLocalDateString(),
     };
 
@@ -437,6 +450,37 @@ export function SensibilisationModule() {
         </div>
       </div>
 
+      {/* Rappel §8.5.1 g : une causerie « règles contre l'erreur humaine avant le tir » par site et par trimestre (décision Hydromines) */}
+      {activeTab === "SENSIBILISATIONS" && (() => {
+        const SITES_EH = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
+        const sitesVus = canPickSite ? (filterSite && filterSite !== "TOUS" ? [filterSite] : SITES_EH) : [userSite];
+        const d = new Date();
+        const debut = new Date(d.getFullYear(), d.getMonth() - (PERIODE_ERREUR_HUMAINE_MOIS - 1), 1);
+        const debutStr = `${debut.getFullYear()}-${String(debut.getMonth() + 1).padStart(2, "0")}`;
+        const lignes = sitesVus.map((sv) => {
+          const faites = items
+            .filter((s) => s.site === sv && (s.statut === "FAIT" || (s as any).statut === "EFFECTUE") && Boolean(s.date) && (s.sujetsQualite || []).includes("ERREUR_HUMAINE"))
+            .map((s) => s.date)
+            .sort();
+          const derniere = faites.length > 0 ? faites[faites.length - 1] : null;
+          return { sv, derniere, aJour: Boolean(derniere && derniere.slice(0, 7) >= debutStr) };
+        });
+        const enRetard = lignes.filter((l) => !l.aJour);
+        return (
+          <div data-testid="rappel-erreur-humaine" className={`p-4 rounded-2xl border text-xs ${enRetard.length > 0 ? "bg-amber-50 border-amber-300 text-amber-900" : "bg-emerald-50 border-emerald-200 text-emerald-900"}`}>
+            <p className="font-black">Causerie trimestrielle « règles contre l'erreur humaine avant le tir » (ISO 9001 §8.5.1 g)</p>
+            <p className="mt-1">À faire une fois par trimestre sur chaque site : vérification du front et de la foration par le mineur avant le chargement, arrêt et annonce au chef de poste en cas de risque. Choisir l'objet « Sensibilisation qualité » et cocher ce thème.</p>
+            <ul className="mt-2 space-y-0.5">
+              {lignes.map((l) => (
+                <li key={l.sv} data-testid="rappel-erreur-humaine-site">
+                  <span className="font-bold">{l.sv}</span> : {l.derniere ? `dernière le ${l.derniere}` : "aucune enregistrée"} {l.aJour ? "(à jour)" : "(à faire)"}
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })()}
+
       {/* Sélecteur d'onglets principaux */}
       <div className="flex items-center gap-3 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm max-w-xl">
         <button
@@ -478,7 +522,7 @@ export function SensibilisationModule() {
           {!canPickSite && (
             <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 text-white text-[9px] font-black uppercase tracking-widest">
               <MapPin className="w-3.5 h-3.5 text-[#D4AF37]" />
-              Chantier : {userSite}
+              Site : {userSite}
             </div>
           )}
           <div className={`flex gap-2 overflow-x-auto pb-1 scrollbar-hide ${canPickSite ? "" : "hidden"}`}>
@@ -550,6 +594,8 @@ export function SensibilisationModule() {
                           ? 'bg-amber-100/80 text-amber-800 border border-amber-200'
                           : item.objet === 'SENSIBILISATION_ENV'
                           ? 'bg-emerald-100/80 text-emerald-800 border border-emerald-200'
+                          : item.objet === 'SENSIBILISATION_QUALITE'
+                          ? 'bg-indigo-100/80 text-indigo-800 border border-indigo-200'
                           : 'bg-red-100/80 text-red-800 border border-red-200'
                       }`}>
                         {item.objet === 'COMPETENCE'
@@ -558,6 +604,8 @@ export function SensibilisationModule() {
                           ? `SST §7.3 (${item.sujets73?.length || 0}/6)`
                           : item.objet === 'SENSIBILISATION_ENV'
                           ? `ENV §7.3 (${item.sujetsEnv?.length || 0}/4)`
+                          : item.objet === 'SENSIBILISATION_QUALITE'
+                          ? `Qualité §7.3 (${item.sujetsQualite?.length || 0}/5)`
                           : 'Urgence'}
                       </span>
                     )}
@@ -960,7 +1008,7 @@ export function SensibilisationModule() {
                       onChange={(e) => setExSite(e.target.value)}
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800 disabled:opacity-70"
                     >
-                      {canPickSite && <option value="">-- Choisir le chantier --</option>}
+                      {canPickSite && <option value="">-- Choisir le site --</option>}
                       {(canPickSite ? SITES : [userSite as Site]).map(s => (
                         <option key={s} value={s}>{s}</option>
                       ))}
@@ -1036,6 +1084,23 @@ export function SensibilisationModule() {
                   />
                   <span className="text-[10px] text-slate-400 font-bold">{exObservations.trim().length}/15 car. min</span>
                 </div>
+
+                {exType === 'URGENCE_REELLE' && (
+                  <div className="space-y-3 p-4 bg-rose-50 rounded-2xl border border-rose-200" data-testid="ex-urgence-reelle-bloc">
+                    <div>
+                      <label className="block text-[10px] font-black uppercase text-rose-800 mb-1.5">Réponse apportée (ISO 14001 §8.2 b, ≥ 15 caractères) *</label>
+                      <textarea data-testid="ex-reponse" rows={2} value={exReponse} onChange={(e) => setExReponse(e.target.value)}
+                        placeholder="Ex. : arrêt de l'engin, fuite colmatée, zone balisée, donneur d'ordre prévenu"
+                        className="w-full bg-white border border-rose-200 rounded-xl p-3 text-xs font-medium text-slate-800" />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-black uppercase text-rose-800 mb-1.5">Atténuation des conséquences, proportionnée à l'ampleur (ISO 14001 §8.2 c, ≥ 15 caractères) *</label>
+                      <textarea data-testid="ex-attenuation" rows={2} value={exAttenuation} onChange={(e) => setExAttenuation(e.target.value)}
+                        placeholder="Ex. : absorbants épandus, sol souillé évacué en bac étanche vers le collecteur"
+                        className="w-full bg-white border border-rose-200 rounded-xl p-3 text-xs font-medium text-slate-800" />
+                    </div>
+                  </div>
+                )}
 
                 {/* Questions booléennes normatives */}
                 <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
@@ -1432,6 +1497,22 @@ export const THEME_PRESETS_QUALITE: Record<string, { risques: string[]; preventi
       "Clarifier les responsabilités en cas de doute avec l'encadrement direct.",
     ],
     urgence: "Toute ambiguïté sur une responsabilité qualité doit être clarifiée avant de poursuivre l'activité concernée."
+  },
+  "Forage et prévention de l'erreur humaine avant le tir (ISO 9001 §8.5.1 g)": {
+    risques: [
+      "Foration qui ne respecte pas le plan de tir (trous mal placés, maille non respectée, longueur ou direction fausse) : hors-profil, galerie non conforme, mètres perdus.",
+      "Chargement d'un front qui n'a pas été vérifié : raté de tir, fonds de trous, reprise du travail.",
+      "Travail au front alors qu'un risque n'a pas été signalé ni éliminé (chute de blocs, front non purgé).",
+      "Routine, fatigue et pression du temps en fin de poste, qui font sauter les vérifications.",
+    ],
+    prevention: [
+      "Avant le chargement, le mineur vérifie le front et la foration : nombre de trous, maille, longueur et direction conformes au plan de tir.",
+      "Le chef de poste fait la même vérification s'il est dans la galerie au moment du chargement.",
+      "Quand un risque est vu, on s'arrête, on l'annonce au chef de poste et on l'élimine (purge, soutènement) avant de reprendre.",
+      "Toute personne qui visite le chantier peut demander l'arrêt et le signaler.",
+      "Toute erreur ou tout écart est déclaré en anomalie qualité, sans crainte de sanction.",
+    ],
+    urgence: "Un écart constaté avant le tir (foration non conforme, risque non éliminé) arrête le chargement jusqu'à sa correction, et il est déclaré en anomalie qualité."
   }
 };
 
@@ -1710,6 +1791,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
   // Chantier verrouillé pour un non-administrateur rattaché à un chantier
   const siteLocked = !formIsAdmin && !!formUserSite;
 
+  const [rechercheTravailleur, setRechercheTravailleur] = useState("");
   const [data, setData] = useState<Partial<Sensibilisation>>(() => {
     if (editingItem) {
       return {
@@ -1718,6 +1800,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
         objet: editingItem.objet || undefined,
         sujets73: editingItem.sujets73 || [],
         sujetsEnv: editingItem.sujetsEnv || [],
+        sujetsQualite: editingItem.sujetsQualite || [],
         efficaciteEvaluee: editingItem.efficaciteEvaluee ?? false,
         sujetConsultation: editingItem.sujetConsultation || undefined,
         animateur: editingItem.animateur || "",
@@ -1740,6 +1823,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
       objet: undefined,
       sujets73: [],
       sujetsEnv: [],
+      sujetsQualite: [],
       efficaciteEvaluee: false,
       sujetConsultation: undefined,
       theme: "",
@@ -1771,6 +1855,16 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
   // Secteurs du chantier, tels que configurés dans Paramètres
   const secteursSite: string[] = data.site ? db.getSiteConfig(data.site as Site).secteurs || [] : [];
   const secteurOptions = data.secteur && !secteursSite.includes(data.secteur) ? [data.secteur, ...secteursSite] : secteursSite;
+  // Travailleurs actifs du chantier de la séance (liste des présents, ISO 14001 §7.2 et §7.3)
+  const siteSeance = (siteLocked ? formUserSite : (data.site as string)) || "";
+  const travailleursSite = siteSeance
+    ? db.getTravailleurs().filter(t => t.site === siteSeance && t.actif !== false)
+        .sort((a, b) => (a.nom || "").localeCompare(b.nom || ""))
+    : [];
+  const rechercheNorm = rechercheTravailleur.trim().toLowerCase();
+  const travailleursFiltres = rechercheNorm
+    ? travailleursSite.filter(t => `${t.nom} ${t.prenom} ${t.matricule} ${t.poste}`.toLowerCase().includes(rechercheNorm))
+    : travailleursSite;
 
   // Contenu prédéfini du thème (aucun texte narratif inventé : si le thème n'a pas de modèle, le champ reste vide)
   const effectiveTheme = normalizeTheme(data.theme);
@@ -1878,19 +1972,22 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
 
     const siteValue = siteLocked ? formUserSite : (data.site as string);
     if (!siteValue || !SITES.includes(siteValue as Site)) {
-      return fail("ERREUR : Le chantier est obligatoire.");
+      return fail("ERREUR : Le site est obligatoire.");
     }
     if (!data.theme) {
       return fail("ERREUR : Le thème est obligatoire.");
     }
     if (!data.objet) {
-      return fail("ERREUR : L'objet de la session est obligatoire (Compétence / formation, Sensibilisation SST — §7.3, Sensibilisation ENV — §7.3 ou Urgence / évacuation).");
+      return fail("ERREUR : L'objet de la session est obligatoire (Compétence / formation, Sensibilisation SST — §7.3, Sensibilisation ENV — §7.3, Sensibilisation Qualité — §7.3 ou Urgence / évacuation).");
     }
     if (data.objet === 'SENSIBILISATION_SST' && (!data.sujets73 || data.sujets73.length === 0)) {
       return fail("ERREUR : Pour une Sensibilisation SST (§7.3), vous devez sélectionner au moins un sujet normatif parmi les 6 proposés.");
     }
     if (data.objet === 'SENSIBILISATION_ENV' && (!data.sujetsEnv || data.sujetsEnv.length === 0)) {
       return fail("ERREUR : Pour une Sensibilisation environnementale (§7.3), vous devez sélectionner au moins un sujet normatif parmi les 4 proposés.");
+    }
+    if (data.objet === 'SENSIBILISATION_QUALITE' && (!data.sujetsQualite || data.sujetsQualite.length === 0)) {
+      return fail("ERREUR : Pour une Sensibilisation qualité (ISO 9001 §7.3), vous devez sélectionner au moins un thème parmi les 5 proposés.");
     }
 
     if (!data.date || isNaN(new Date(data.date).getTime())) {
@@ -1913,6 +2010,10 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
     }
     if (realisee && (!data.presents || data.presents < 1)) {
       return fail("ERREUR : Le nombre de participants est obligatoire pour une séance réalisée (au moins 1 personne).");
+    }
+    const presentsCoches = (data.participantsIds || []).filter(id => travailleursSite.some(t => t.id === id));
+    if (presentsCoches.length > Number(data.presents || 0)) {
+      return fail("ERREUR : Vous avez coché plus de présents que le nombre de travailleurs indiqué.");
     }
     if (realisee && !data.photo) {
       return fail("ERREUR : Une photo preuve terrain est obligatoire pour une séance réalisée (FAIT).");
@@ -1942,6 +2043,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
         objet: data.objet,
         sujets73: data.objet === 'SENSIBILISATION_SST' ? (data.sujets73 || []) : undefined,
         sujetsEnv: data.objet === 'SENSIBILISATION_ENV' ? (data.sujetsEnv || []) : undefined,
+        sujetsQualite: data.objet === 'SENSIBILISATION_QUALITE' ? (data.sujetsQualite || []) : undefined,
         efficaciteEvaluee: data.objet === 'COMPETENCE' ? Boolean(data.efficaciteEvaluee) : undefined,
         sujetConsultation: data.sujetConsultation || undefined,
         animateur,
@@ -1950,6 +2052,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
         actionsRetenues: actions || undefined,
         duree: data.duree,
         presents: Number(data.presents) || 0,
+        participantsIds: presentsCoches.length > 0 ? presentsCoches : undefined,
         statut,
         details: cleanDetails as any,
         photo: data.photo || undefined,
@@ -1972,6 +2075,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
         diff("Animateur", editingItem.animateur, common.animateur);
         diff("Secteur", editingItem.secteur, common.secteur);
         diff("Participants", editingItem.presents, common.presents);
+        diff("Présents cochés", (editingItem.participantsIds || []).length || "", (common.participantsIds || []).length || "");
         diff("Durée (min)", editingItem.duree, common.duree);
         diff("Statut", editingItem.statut || "FAIT", common.statut);
         diff("Norme", editingItem.norme || "SECURITE", common.norme);
@@ -1980,6 +2084,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
         diff("Actions retenues", editingItem.actionsRetenues, common.actionsRetenues);
         diff("Sujets §7.3 SST", (editingItem.sujets73 || []).join(", "), (common.sujets73 || []).join(", "));
         diff("Sujets §7.3 ENV", (editingItem.sujetsEnv || []).join(", "), (common.sujetsEnv || []).join(", "));
+        diff("Thèmes §7.3 Qualité", (editingItem.sujetsQualite || []).join(", "), (common.sujetsQualite || []).join(", "));
         diff("Efficacité évaluée §7.2c", editingItem.efficaciteEvaluee ? "Oui" : "Non", common.efficaciteEvaluee ? "Oui" : "Non");
         if ((editingItem.photo || "") !== (common.photo || "")) {
           changes.push({ field: "Photo", oldVal: editingItem.photo ? "Ancienne photo" : "Aucune", newVal: common.photo ? "Nouvelle photo" : "Aucune" });
@@ -2022,7 +2127,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
               Site EXCELLENCE *
             </label>
             <select
-              aria-label="Chantier"
+              aria-label="Site"
               disabled={siteLocked}
               className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-4 font-semibold text-slate-800 disabled:opacity-70"
               value={siteLocked ? formUserSite : (data.site || "")}
@@ -2030,7 +2135,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
                 setData({ ...data, site: e.target.value as Site, secteur: "" })
               }
             >
-              {!siteLocked && <option value="">-- Choisir le chantier --</option>}
+              {!siteLocked && <option value="">-- Choisir le site --</option>}
               {(siteLocked ? [formUserSite as Site] : SITES).map((s) => (
                 <option key={s} value={s}>
                   {s}
@@ -2107,6 +2212,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
                 objet: val || undefined,
                 sujets73: val === 'SENSIBILISATION_SST' ? (data.sujets73 || []) : [],
                 sujetsEnv: val === 'SENSIBILISATION_ENV' ? (data.sujetsEnv || []) : [],
+                sujetsQualite: val === 'SENSIBILISATION_QUALITE' ? (data.sujetsQualite || []) : [],
                 efficaciteEvaluee: val === 'COMPETENCE' ? Boolean(data.efficaciteEvaluee) : false,
               });
             }}
@@ -2115,6 +2221,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
             <option value="COMPETENCE">Compétence / formation</option>
             <option value="SENSIBILISATION_SST">Sensibilisation SST — §7.3</option>
             <option value="SENSIBILISATION_ENV">Sensibilisation Environnementale — §7.3</option>
+            <option value="SENSIBILISATION_QUALITE">Sensibilisation Qualité — ISO 9001 §7.3</option>
             <option value="URGENCE">Urgence / évacuation</option>
           </select>
 
@@ -2206,6 +2313,51 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
             </div>
           )}
 
+          {/* Si SENSIBILISATION_QUALITE : multi-sélection obligatoire (≥ 1) des thèmes ISO 9001 §7.3 a à e */}
+          {data.objet === 'SENSIBILISATION_QUALITE' && (
+            <div className="p-4 bg-indigo-50/70 rounded-2xl border border-indigo-200 space-y-3 mt-2" data-testid="sujets-qualite-bloc">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-black text-indigo-900 uppercase tracking-wider">
+                  Thèmes qualité (ISO 9001 §7.3 et §8.5.1 g) * (au moins 1 obligatoire)
+                </label>
+                <span className="text-[10px] font-bold text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded-full">
+                  {data.sujetsQualite?.length || 0} / {SUJETS_QUALITE_CONFIG.length} sélectionné(s)
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+                {SUJETS_QUALITE_CONFIG.map((sj) => {
+                  const isSelected = data.sujetsQualite?.includes(sj.id as any);
+                  return (
+                    <div
+                      key={sj.id}
+                      data-testid={`sujet-qualite-${sj.id}`}
+                      onClick={() => {
+                        const current = data.sujetsQualite || [];
+                        const next = isSelected
+                          ? current.filter(x => x !== sj.id)
+                          : [...current, sj.id as any];
+                        setData({ ...data, sujetsQualite: next });
+                      }}
+                      className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer select-none transition-all ${
+                        isSelected
+                          ? 'bg-indigo-100/90 border-indigo-400 text-indigo-950 font-semibold shadow-xs'
+                          : 'bg-white border-indigo-200/60 text-slate-700 hover:bg-indigo-50/60'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        readOnly
+                        checked={isSelected}
+                        className="mt-0.5 rounded border-indigo-400 text-indigo-600 focus:ring-0 cursor-pointer"
+                      />
+                      <span className="leading-snug text-[11px]">{sj.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Si COMPETENCE : case « Efficacité de la formation évaluée (§7.2 c) » */}
           {data.objet === 'COMPETENCE' && (
             <div className="p-4 bg-blue-50/70 rounded-2xl border border-blue-200 space-y-2 mt-2">
@@ -2234,7 +2386,13 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
           <select
             className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-4 font-semibold text-slate-800"
             value={data.theme}
-            onChange={(e) => setData({ ...data, theme: e.target.value })}
+            onChange={(e) => {
+              const theme = e.target.value;
+              // Thème prêt « forage et erreur humaine » : coche automatiquement le thème qualité §8.5.1 g
+              const sujets = data.sujetsQualite || [];
+              const sujetsQualite = theme === "Forage et prévention de l\'erreur humaine avant le tir (ISO 9001 §8.5.1 g)" && !sujets.includes('ERREUR_HUMAINE') ? [...sujets, 'ERREUR_HUMAINE' as const] : sujets;
+              setData({ ...data, theme, sujetsQualite });
+            }}
           >
             <option value="" disabled>Sélectionner un thème...</option>
             {data.theme && !(
@@ -2290,7 +2448,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
             </select>
             {data.site && secteursSite.length === 0 && (
               <p className="text-[10px] font-bold text-amber-600 pl-1">
-                Aucun secteur configuré pour {data.site} (Paramètres › Chantiers).
+                Aucun secteur configuré pour {data.site} (Paramètres › Configuration).
               </p>
             )}
           </div>
@@ -2393,6 +2551,53 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
             }
           />
         </div>
+
+        {(data.objet === 'SENSIBILISATION_ENV' || data.objet === 'COMPETENCE') && (
+          <div className="space-y-2 p-4 bg-emerald-50/60 border border-emerald-200 rounded-2xl" data-testid="sensib-presents-bloc">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-[10px] font-black text-emerald-900 uppercase tracking-widest">
+                Présents (liste nominative) — {(data.participantsIds || []).length} coché(s)
+              </label>
+              {travailleursSite.length > 0 && (
+                <button type="button" data-testid="sensib-presents-tous" className="text-[10px] font-black text-emerald-700 uppercase"
+                  onClick={() => {
+                    const ids = travailleursFiltres.map(t => t.id);
+                    const next = Array.from(new Set([...(data.participantsIds || []), ...ids]));
+                    setData({ ...data, participantsIds: next, presents: Math.max(Number(data.presents || 0), next.length) });
+                  }}>Cocher la liste affichée</button>
+              )}
+            </div>
+            <p className="text-[11px] text-emerald-900/80">
+              ISO 14001 §7.2 et §7.3 : cocher les présents permet de prouver qui a été formé ou sensibilisé, personne par personne.
+            </p>
+            {travailleursSite.length === 0 ? (
+              <p className="text-[11px] font-bold text-slate-500">Aucun travailleur actif enregistré pour ce site.</p>
+            ) : (
+              <>
+                <input type="text" data-testid="sensib-presents-recherche" placeholder="Rechercher un nom, un matricule ou un poste"
+                  className="w-full bg-white border border-gray-100 rounded-xl px-3 py-2 text-xs"
+                  value={rechercheTravailleur} onChange={(e) => setRechercheTravailleur(e.target.value)} />
+                <div className="max-h-48 overflow-y-auto space-y-1 pr-1">
+                  {travailleursFiltres.map(t => {
+                    const coche = (data.participantsIds || []).includes(t.id);
+                    return (
+                      <label key={t.id} className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                        <input type="checkbox" data-testid="sensib-present" checked={coche}
+                          onChange={() => {
+                            const cur = data.participantsIds || [];
+                            const next = coche ? cur.filter(id => id !== t.id) : [...cur, t.id];
+                            setData({ ...data, participantsIds: next, presents: Math.max(Number(data.presents || 0), next.length) });
+                          }} />
+                        <span>{t.nom} {t.prenom}</span>
+                        <span className="text-slate-400 font-medium">· {t.poste || "poste non renseigné"} · {t.matricule}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+        )}
 
         {/* Plan en 4 étapes Excellence */}
         <div className="space-y-4 pt-4 border-t border-gray-50">

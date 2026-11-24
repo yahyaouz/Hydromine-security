@@ -12,7 +12,7 @@ export function PendingApprovalPage({ accountDetails, onCancel }: PendingApprova
   const isRejected = accountDetails?.rejected === true;
   const accountName = accountDetails?.name || "Collaborateur HydroMines";
   const accountFonction = accountDetails?.fonction || "Poste indéterminé";
-  const accountSite = accountDetails?.site || "Chantier d'affectation";
+  const accountSite = accountDetails?.site || "Site d'affectation";
   const accountEmail = accountDetails?.email || "";
 
   return (

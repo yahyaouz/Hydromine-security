@@ -113,7 +113,7 @@ export function AnimatedCounter({ value, duration = 1200, isActive, decimals = 0
 
 export function MonthlyReportsModule() {
   const [selectedMonth, setSelectedMonth] = useState(SAFETY_MONTHS[0].value);
-  // Responsable HSE / de chantier : rapports de leur chantier uniquement ; Superadmin et Direction : tous les chantiers
+  // Responsable HSE / de site : rapports de leur chantier uniquement ; Superadmin et Direction : tous les chantiers
   const lockedSite = lockedSiteOf(db.getCurrentUser());
   const [selectedSite, setSelectedSite] = useState<Site | 'TOUS'>(lockedSite || 'TOUS');
   const [activeSlide, setActiveSlide] = useState(0);
@@ -218,10 +218,10 @@ export function MonthlyReportsModule() {
         </div>
 
         <p className="text-[9.5px] text-slate-500 font-bold uppercase max-w-sm leading-relaxed">
-          Chantier {site} • La causerie mensuelle de postes n'a pas été enregistrée par épreuve photographique. La direction HSE confirme le maintien strict du référentiel "Zéro Accident" sur le front de taille.
+          Site {site} • La causerie mensuelle de postes n'a pas été enregistrée par épreuve photographique. La direction HSE confirme le maintien strict du référentiel "Zéro Accident" sur le front de taille.
         </p>
         <p className="text-[9px] text-[#B8960C] font-bold uppercase mt-1">
-          SUIVI OPERATIONNEL ASSURÉ pour le Chantier {site} • Hydromines
+          SUIVI OPERATIONNEL ASSURÉ pour le Site {site} • Hydromines
         </p>
       </div>
     );
@@ -515,10 +515,10 @@ export function MonthlyReportsModule() {
   const expertSeniorSuggestions = useMemo(() => {
     const list: string[] = [];
     if (stats.ltaCount > 0) {
-      list.push("URGENT : Stopper les chantiers concernés pour un audit approfondi de Purge de Sécurité suite à l'accident avec arrêt (LTA) déclaré ce mois-ci.");
-      list.push("Renforcer les dispositifs de soutènement (par boulonnage ou cadres métalliques) sur les chantiers à forte fracturation rocheuse.");
+      list.push("URGENT : Stopper les sites concernés pour un audit approfondi de Purge de Sécurité suite à l'accident avec arrêt (LTA) déclaré ce mois-ci.");
+      list.push("Renforcer les dispositifs de soutènement (par boulonnage ou cadres métalliques) sur les sites à forte fracturation rocheuse.");
     } else {
-      list.push("Maintenir la dynamique d'excellence 'Zéro Accident' en récompensant l'équipe du chantier le plus sûr ce mois-ci.");
+      list.push("Maintenir la dynamique d'excellence 'Zéro Accident' en récompensant l'équipe du site le plus sûr ce mois-ci.");
     }
 
     if (stats.anomaliesOpen > 5) {
@@ -656,7 +656,7 @@ export function MonthlyReportsModule() {
             }}
             className={`flex-1 md:flex-initial px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 ${selectedSite !== 'TOUS' ? 'bg-slate-900 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
           >
-            <MapPin className="w-3.5 h-3.5" /> RAPPORT PAR CHANTIER
+            <MapPin className="w-3.5 h-3.5" /> RAPPORT PAR SITE
           </button>
           {!lockedSite && <button
             type="button"
@@ -667,7 +667,7 @@ export function MonthlyReportsModule() {
             }}
             className={`flex-1 md:flex-initial px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 ${selectedSite === 'TOUS' ? 'bg-slate-900 text-white shadow-md' : 'text-slate-500 hover:text-slate-700'}`}
           >
-            <Sparkles className="w-3.5 h-3.5" /> RAPPORT CONSOLIDÉ (TOUS CHANTIERS)
+            <Sparkles className="w-3.5 h-3.5" /> RAPPORT CONSOLIDÉ (TOUS SITES)
           </button>}
         </div>
 
@@ -677,7 +677,7 @@ export function MonthlyReportsModule() {
           <span className="text-[10px] font-extrabold text-[#B8960C] uppercase mt-0.5">
             {selectedSite === 'TOUS' 
               ? "Revue Intégrale de Performance - Groupe HYDROMINES" 
-              : `Focus Opérationnel sur le Chantier : Site ${selectedSite}`}
+              : `Focus Opérationnel sur le Site : Site ${selectedSite}`}
           </span>
         </div>
       </div>
@@ -887,7 +887,7 @@ export function MonthlyReportsModule() {
                                   : "Suivi mensuel de l'accidentologie : Taux de fréquence TF1, Taux de Gravité TG, Jours sans accident.";
                               } else if (slide.id && slide.id.startsWith('sensib_site_')) {
                                 const siteName = slide.id.replace('sensib_site_', '').split('_')[0];
-                                desc = `Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Chantier ${siteName}.`;
+                                desc = `Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Site ${siteName}.`;
                               } else if (slide.id === 'sensib_p1') {
                                 desc = "Thématiques : Consolidation active du toit et risques associés aux gaz toxiques (CO, NO2).";
                               } else if (slide.id === 'sensib_p2') {
@@ -1299,7 +1299,7 @@ export function MonthlyReportsModule() {
                             <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-slate-100 pb-2">
                               <div>
                                 <h3 className="text-xl md:text-2xl font-black uppercase tracking-tight text-[#B8960C]">
-                                  Causeries & Sensibilisations Terrain : Chantier {activeSite} ({isPart2 ? "Partie II" : "Partie I"})
+                                  Causeries & Sensibilisations Terrain : Site {activeSite} ({isPart2 ? "Partie II" : "Partie I"})
                                 </h3>
                                 <p className="text-[10px] text-slate-500 font-bold uppercase mt-1">
                                   Galerie HSE active du mois • Preuves de vigilance opérationnelle
@@ -1424,7 +1424,7 @@ export function MonthlyReportsModule() {
                                 {/* Dynamic site breakdown as requested by the user */}
                                 <div className="bg-slate-100/75 rounded-2xl p-3 border border-slate-200 space-y-2">
                                   <div className="flex items-center justify-between border-b border-slate-200/60 pb-1">
-                                    <span className="text-[8px] font-black text-slate-700 uppercase tracking-wider">📍 Répartition par Chantier</span>
+                                    <span className="text-[8px] font-black text-slate-700 uppercase tracking-wider">📍 Répartition par Site</span>
                                     <span className="bg-[#B8960C]/10 text-[#B8960C] px-2 py-0.5 rounded text-[7px] font-black font-mono">STATUT CONSOLIDÉ</span>
                                   </div>
                                   <div className="grid grid-cols-1 divide-y divide-slate-200/50 text-[10px] font-bold text-slate-600">
@@ -1561,7 +1561,7 @@ export function MonthlyReportsModule() {
                                   <div key={site} className="p-3 bg-white border border-slate-200 rounded-2xl flex flex-col justify-between shadow-sm">
                                     <div>
                                       <h4 className="font-black text-xs text-slate-800 uppercase tracking-tight border-b-2 border-[#B8960C]/20 pb-1 mb-1.5 flex justify-between items-center">
-                                        <span>Chantier {site}</span>
+                                        <span>Site {site}</span>
                                         <span className="text-[9px] font-extrabold text-emerald-600 uppercase">⚡ {list.length} Clôturée{list.length > 1 ? "s" : ""}</span>
                                       </h4>
                                       <div className="space-y-2">
@@ -1615,7 +1615,7 @@ export function MonthlyReportsModule() {
                                   <div key={site} className="p-3 bg-white border border-slate-200 rounded-2xl flex flex-col justify-between shadow-sm">
                                     <div>
                                       <h4 className="font-black text-xs text-slate-800 uppercase tracking-tight border-b-2 border-[#B8960C]/20 pb-1 mb-1.5 flex justify-between items-center">
-                                        <span>Chantier {site}</span>
+                                        <span>Site {site}</span>
                                         <span className="text-[9px] font-extrabold text-emerald-600 uppercase">⚡ {list.length} Clôturée{list.length > 1 ? "s" : ""}</span>
                                       </h4>
                                       <div className="space-y-2">
@@ -1751,7 +1751,7 @@ export function MonthlyReportsModule() {
                                   <div key={site} className="p-3 bg-white border border-slate-200 rounded-2xl flex flex-col justify-between shadow-sm">
                                     <div>
                                       <h4 className="font-black text-xs text-slate-800 uppercase tracking-tight border-b-2 border-[#B8960C]/20 pb-1 mb-1.5 flex justify-between items-center">
-                                        <span>Chantier {site}</span>
+                                        <span>Site {site}</span>
                                         <span className="text-[9px] font-black bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-100 font-mono">{siteScore === null ? 'n/d' : `${siteScore}%`} Conformité</span>
                                       </h4>
                                       <div className="space-y-2">
@@ -1806,7 +1806,7 @@ export function MonthlyReportsModule() {
                                   <div key={site} className="p-3 bg-white border border-slate-200 rounded-2xl flex flex-col justify-between shadow-sm">
                                     <div>
                                       <h4 className="font-black text-xs text-slate-800 uppercase tracking-tight border-b-2 border-[#B8960C]/20 pb-1 mb-1.5 flex justify-between items-center">
-                                        <span>Chantier {site}</span>
+                                        <span>Site {site}</span>
                                         <span className="text-[9px] font-black bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-100 font-mono">{siteScore === null ? 'n/d' : `${siteScore}%`} Conformité</span>
                                       </h4>
                                       <div className="space-y-2">
@@ -2167,7 +2167,7 @@ export function MonthlyReportsModule() {
                           <span>Auditeur : {au.auditeur}</span>
                           <span className="text-slate-700 bg-slate-200 px-1.5 py-0.5 rounded">{au.scoreConformite}% Conformité</span>
                         </div>
-                        <p className="text-slate-800 mt-1 uppercase">Chantier : MINE DE {au.site} ({au.zone})</p>
+                        <p className="text-slate-800 mt-1 uppercase">Site : MINE DE {au.site} ({au.zone})</p>
                         <p className="text-[10px] text-slate-500 font-bold mt-0.5">Observations : {au.ecartsConstates || "Zéro écart constaté."}</p>
                       </div>
                     ))}

@@ -90,7 +90,7 @@ export const DemandeSuppressionModal: React.FC<DemandeSuppressionModalProps> = (
     }
 
     if (!site) {
-      setError("Le chantier de ce dossier est introuvable : la demande ne peut pas être envoyée.");
+      setError("Le site de ce dossier est introuvable : la demande ne peut pas être envoyée.");
       return;
     }
 

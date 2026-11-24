@@ -1095,7 +1095,7 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
                       rows={2}
                       value={formQ2}
                       onChange={(e) => setFormQ2(e.target.value)}
-                      placeholder="Objectifs qualité atteints, en cours ou non atteints, avec les chiffres du chantier..."
+                      placeholder="Objectifs qualité atteints, en cours ou non atteints, avec les chiffres du site..."
                       className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white focus:outline-none focus:border-[#D4AF37]"
                     />
                   </div>
@@ -1719,8 +1719,8 @@ export function DirectionDashboard({ user }: { user: any }) {
           <h2 className="text-sm font-black uppercase tracking-wider text-[#B8960C] flex items-center gap-2">
             <Activity className="w-4 h-4" />
             {periodeMode === 'MOIS'
-              ? `ÉTAT DES CHANTIERS · MOIS EN COURS (${new Date().toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })})`
-              : 'ÉTAT DES CHANTIERS · CUMUL DEPUIS LE DÉBUT'}
+              ? `ÉTAT DES SITES · MOIS EN COURS (${new Date().toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })})`
+              : 'ÉTAT DES SITES · CUMUL DEPUIS LE DÉBUT'}
           </h2>
           <div className="inline-flex rounded-full border border-[#D4AF37]/40 bg-white/85 p-0.5 text-[10px] font-black uppercase tracking-wider self-start sm:self-auto">
             {([
@@ -1767,7 +1767,7 @@ export function DirectionDashboard({ user }: { user: any }) {
                     </p>
                   </div>
                   <div className="pt-2 border-t border-slate-100 text-[10px] text-slate-400 text-center">
-                    Chantier inactif
+                    Site inactif
                   </div>
                 </div>
               );

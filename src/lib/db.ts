@@ -7,17 +7,20 @@ import {
   PlannedDay, HierarchyCategory, MessageOfficiel, MessageReponse,
   CommunicationExterne, IsoNorme, IsoClauseScore, IsoScoreResult, DocumentIso,
   RevueDirection, RisqueRegistre, ObjectifCible, ChangementSME, Fournisseur,
-  PermisTravail, SatisfactionClientDonneurOrdre, AttachementMensuel, EquipementCritiqueEtalonnage,
+  PermisTravail, SatisfactionClientDonneurOrdre, AttachementMensuel, BienClient, ContratClient, AuditProgramme, EnlevementDechet, EquipementCritiqueEtalonnage,
   LoiEvaluation, ExerciceUrgence, CoordinationSite, SeuilEnv, DemandeSuppression,
   ExigenceConformite, ContexteEnvironnemental, ConditionEnv, EtapeCycleVieEnv,
   EngagementPolitique
 } from '../types';
-import { getTodayLocalDateString, getCurrentLocalTimeString, getCurrentLocalDateTimeString } from './dateUtils';
+import { libelleFonction } from '../constants/fonctions';
+import { getTodayLocalDateString, getCurrentLocalTimeString, getCurrentLocalDateTimeString, toLocalDateString } from './dateUtils';
+import { SEUIL_NIVEAU_TENDANCE_9001, PERIODE_SATISFACTION_9001_MOIS, PERIODE_SUIVI_OBJECTIF_9001_MOIS, PERIODE_COMM_CLIENT_MOIS, PERIODE_VERIF_BIENS_CLIENT_MOIS, PERIODE_COUVERTURE_SUJETS_QUALITE_MOIS, SUJETS_QUALITE_CONFIG, SUJETS_73_IDS, PERIODE_ERREUR_HUMAINE_MOIS } from '../constants/qualite9001';
 import { ISO_CLAUSES_MAP, getIsoScoreStatus } from '../constants/isoMapping';
 import { DOCUMENTS_OBLIGATOIRES, DocumentTemplate } from '../constants/documentsObligatoires';
+import { CONTENU_DOCUMENTS, getContenuRequis, titreModeleAmbigu } from '../constants/contenuDocuments';
 import { LAWS_DATA, PERIODE_REVUE_LEGALE_MOIS, CATEGORIES_LOIS_SST, CATEGORIES_LOIS_ENV } from '../constants/laws';
 import { PERIODE_REVUE_EXIGENCES_MOIS, MIN_TEXTE_EXIGENCE } from '../constants/exigences';
-import { PERIODE_REVUE_CONTEXTE_MOIS, MIN_TEXTE_CONTEXTE } from '../constants/contexteEnvironnemental';
+import { PERIODE_REVUE_CONTEXTE_MOIS, MIN_TEXTE_CONTEXTE, uniteSeuilCompatible } from '../constants/contexteEnvironnemental';
 import { PERIODE_REVUE_DIRECTION_MOIS, MIN_TEXTE_REVUE, PART_CR_ARCHIVE_SANS_REVUE } from '../constants/revueDirection';
 import { DELAI_SUIVI_OBJECTIF_JOURS, MIN_TEXTE_RESSOURCES_OBJECTIF } from '../constants/objectifs';
 import { PERIODE_COMPETENCE_EFFICACITE_MOIS, PERIODE_COUVERTURE_SUJETS_73_MOIS, PERIODE_COUVERTURE_SUJETS_ENV_MOIS } from '../constants/sensibilisation';
@@ -25,7 +28,7 @@ import { PERIODE_COMMUNICATION_ENV_MOIS, PERIODE_COMMUNICATION_SST_MOIS } from '
 import { PERIODE_REFERENCE_URGENCE_MOIS, PERIODE_REFERENCE_COORDINATION_MOIS } from '../constants/urgence';
 import { PERIODE_EVALUATION_CRITIQUE_MOIS } from '../constants/fournisseurs';
 import { DEFAULT_SEUILS_ENV, PERIODE_REFERENCE_SURVEILLANCE_ENV_MOIS, PERIODE_REFERENCE_NC_ENV_MOIS } from '../constants/seuilsEnv';
-import { ETAPES_CYCLE_DE_VIE } from '../constants/isoData';
+import { ETAPES_CYCLE_DE_VIE, normaliserEtapeCycleDeVie } from '../constants/isoData';
 import { isPermisConforme } from '../constants/permisConditions';
 import { db as firestore, auth } from './firebase';
 import { canWriteData, canValidate, isSuperUser, sessionRoleOf, storedRoleFromFonction, READ_ONLY_MESSAGE } from './permissions';
@@ -317,7 +320,7 @@ class DB {
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
       'vehicle_checks', 'locked_months', 'emergency_alerts', 'env_monitoring',
-      'audit_schedules', 'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'iso_scores', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'attachements_mensuels', 'equipements_etalonnage', 'fournisseurs', 'permis_travail', 'permis_edit_logs', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'demandes_suppression', 'exigences_conformite', 'contexte_environnemental'
+      'audit_schedules', 'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'iso_scores', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'attachements_mensuels', 'biens_client', 'contrats_client', 'programme_audits', 'enlevements_dechets', 'equipements_etalonnage', 'fournisseurs', 'permis_travail', 'permis_edit_logs', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'demandes_suppression', 'exigences_conformite', 'contexte_environnemental'
     ];
 
     if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') {
@@ -327,7 +330,7 @@ class DB {
     const siteFilteredCollections = [
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
-      'vehicle_checks', 'env_monitoring', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'attachements_mensuels', 'equipements_etalonnage', 'fournisseurs', 'permis_travail', 'permis_edit_logs',
+      'vehicle_checks', 'env_monitoring', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'attachements_mensuels', 'biens_client', 'contrats_client', 'programme_audits', 'enlevements_dechets', 'equipements_etalonnage', 'fournisseurs', 'permis_travail', 'permis_edit_logs',
       'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'demandes_suppression', 'exigences_conformite', 'contexte_environnemental'
     ];
 
@@ -540,7 +543,7 @@ class DB {
             { id: 'oumj-q2', category: 'Maîtrise des Processus', label: 'Respect du plan d\'avancement et du linéaire foré', conformeDefault: 'Avancement conforme au planning contractuel', ecartDefault: 'Retard d\'avancement non justifié ou non signalé' },
             { id: 'oumj-q3', category: 'Maîtrise Documentaire', label: 'Fiches de suivi des engins et rapports de quart', conformeDefault: 'Rapports complétés et archivés', ecartDefault: 'Rapport de quart incomplet ou manquant' },
             { id: 'oumj-q4', category: 'Non-conformités', label: 'Gestion des réclamations du donneur d\'ordre (Managem)', conformeDefault: 'Actions correctives déployées sous 48h', ecartDefault: 'Non-conformité récurrente sans traitement' },
-            { id: 'oumj-q5', category: 'Équipements de Mesure', label: 'Vérification métrologique des instruments de mesure du chantier', conformeDefault: 'Instruments de mesure étalonnés, vignette à jour', ecartDefault: 'Instrument de mesure sans étalonnage valide' }
+            { id: 'oumj-q5', category: 'Équipements de Mesure', label: 'Vérification métrologique des instruments de mesure du site', conformeDefault: 'Instruments de mesure étalonnés, vignette à jour', ecartDefault: 'Instrument de mesure sans étalonnage valide' }
           ],
           checklistEnvironnement: [
             { id: 'oumj-e1', category: 'Gestion des Déchets', label: 'Collecte sélective des filtres et huiles usées', conformeDefault: 'Bacs étanches identifiés et protégés', ecartDefault: 'Filtres usagés abandonnés au sol' },
@@ -626,9 +629,9 @@ class DB {
 
       // SMI Default Hierarchy
       const smiCats: { id: string; name: string; parentId: string | null }[] = [
-        { id: 'smi_resp_chantier', name: 'Responsable de chantier', parentId: null },
-        { id: 'smi_sec_chantier', name: 'Secrétaire de chantier', parentId: 'smi_resp_chantier' },
-        { id: 'smi_mag_chantier', name: 'Magasinier de chantier', parentId: 'smi_resp_chantier' },
+        { id: 'smi_resp_chantier', name: 'Responsable de site', parentId: null },
+        { id: 'smi_sec_chantier', name: 'Secrétaire de site', parentId: 'smi_resp_chantier' },
+        { id: 'smi_mag_chantier', name: 'Magasinier de site', parentId: 'smi_resp_chantier' },
         
         { id: 'smi_sect_imiter_1', name: 'Responsable secteur imiter 1', parentId: 'smi_resp_chantier' },
         { id: 'smi_sect_imiter_2', name: 'Responsable secteur imiter 2', parentId: 'smi_resp_chantier' },
@@ -651,8 +654,8 @@ class DB {
       sites.filter(s => s !== 'SMI').forEach(site => {
         const idPrefix = site.toLowerCase() + '_';
         const siteCats: { id: string; name: string; parentId: string | null }[] = [
-          { id: idPrefix + 'resp_chantier', name: 'Responsable de chantier', parentId: null },
-          { id: idPrefix + 'sec_chantier', name: 'Secrétaire de chantier', parentId: idPrefix + 'resp_chantier' },
+          { id: idPrefix + 'resp_chantier', name: 'Responsable de site', parentId: null },
+          { id: idPrefix + 'sec_chantier', name: 'Secrétaire de site', parentId: idPrefix + 'resp_chantier' },
           { id: idPrefix + 'mag_chantier', name: 'Magasiniers', parentId: idPrefix + 'resp_chantier' },
           { id: idPrefix + 'chefs', name: 'Chefs de poste', parentId: idPrefix + 'resp_chantier' },
           { id: idPrefix + 'mineurs', name: 'Mineurs', parentId: idPrefix + 'chefs' },
@@ -732,6 +735,18 @@ class DB {
 
     if (!localStorage.getItem(this.prefix + 'attachements_mensuels')) {
       this.save('attachements_mensuels', []);
+    }
+    if (!localStorage.getItem(this.prefix + 'contrats_client')) {
+      this.save('contrats_client', []);
+    }
+    if (!localStorage.getItem(this.prefix + 'biens_client')) {
+      this.save('biens_client', []);
+    }
+    if (!localStorage.getItem(this.prefix + 'programme_audits')) {
+      this.save('programme_audits', []);
+    }
+    if (!localStorage.getItem(this.prefix + 'enlevements_dechets')) {
+      this.save('enlevements_dechets', []);
     }
 
     if (!localStorage.getItem(this.prefix + 'satisfaction_clients')) {
@@ -845,84 +860,14 @@ class DB {
       localStorage.setItem(this.prefix + 'evenements_seed_purged', '1');
     }
 
-    // Mise à jour ou complétion des audits internes pour inclure des audits récents 2026
-    const currentAudits = this.get<Audit>('audits');
-    const has2026Audits = currentAudits.some(a => a.date && a.date.startsWith('2026'));
-    if (!has2026Audits) {
-      const audits2026: Audit[] = [
-        {
-          id: 'audit-smi-juin2026',
-          site: 'SMI',
-          date: '2026-06-22T08:30',
-          auditeur: 'Ouzrirou Yahya (Expert HSE Senior)',
-          secteur: 'IMITER 1 - Fond',
-          chantier: 'Chantier Fond 1350',
-          personnesRencontrees: 'Équipe de foration et boutefeu (Mr. Bentaher et Mr. Ait Ali)',
-          objetVisite: 'Audit de conformité intégrée ISO 45001 / ISO 14001 : soutènement, aérage et purge',
-          typeTravaux: 'Foration & Préparation de tir',
-          portee: 'MULTIPLE',
-          score: 91,
-          synced: true,
-          sections: [
-            {
-              title: 'Aérage & Atmosphère Fond',
-              items: [
-                { label: 'Ventilateur secondaire opérationnel', conforme: true, commentaire: 'Débit mesuré à 12 m3/s conforme au barème' },
-                { label: 'Vent-tube continu jusqu\'au front (< 15m)', conforme: true, commentaire: 'Distance front-manche = 11m, conforme' },
-                { label: 'Détecteurs 4-gaz personnels en dotation active', conforme: true, commentaire: 'Détecteurs étalonnés, alarmes vérifiées' },
-                { label: 'Arrosage continu du chantier', conforme: true, commentaire: 'Poussière abattue efficacement à la lance' }
-              ]
-            },
-            {
-              title: 'Génie Minier & Soutènement des Terrains',
-              items: [
-                { label: 'Purge soignée préalable du toit et parements', conforme: true, commentaire: 'Purge validée à la pince, sonorité pleine' },
-                { label: 'Boulonnage Split Set conforme au plan géotechnique', conforme: true, commentaire: 'Maillage 1m x 1m avec grillage serré' },
-                { label: 'Contrôle des parements et absence de surplombs', conforme: true, commentaire: 'Profil de galerie régulier' }
-              ]
-            },
-            {
-              title: 'Gestion Environnementale & Produits Dangereux',
-              items: [
-                { label: 'Rétention étanche des huiles de perforation', conforme: true, commentaire: 'Bac de rétention en place sous les fûts' },
-                { label: 'Tri des emballages et déchets miniers', conforme: true, commentaire: 'Conteneurs identifiés et tri respecté' }
-              ]
-            }
-          ]
-        },
-        {
-          id: 'audit-oumejrane-juin2026',
-          site: 'OUMEJRANE',
-          date: '2026-06-24T09:00',
-          auditeur: 'Ouzrirou Yahya (Expert HSE Senior)',
-          secteur: 'Extraction Fond Cuivre',
-          chantier: 'Niveau -320 Galerie Sud',
-          personnesRencontrees: 'Mineurs d\'abattage et porion de quart',
-          objetVisite: 'Contrôle des rituels sécurité, gestion de la coactivité piétons/engins et permis de travail',
-          typeTravaux: 'Marinage & Soutènement',
-          portee: 'SECURITE',
-          score: 88,
-          synced: true,
-          sections: [
-            {
-              title: 'Circulation & Maîtrise des Énergies',
-              items: [
-                { label: 'Éclairage et signalisation rétro-réfléchissante', conforme: true, commentaire: 'Carrefours balisés' },
-                { label: 'Niches de refuge propres et dégagées', conforme: true, commentaire: 'Refuges opérationnels' },
-                { label: 'Extincteurs révisés et plombés sur engins', conforme: true, commentaire: 'Extincteurs 9kg poudre ABC conformes' }
-              ]
-            },
-            {
-              title: 'Dispositifs de Sécurité Individuelle & Rituels',
-              items: [
-                { label: 'Port intégral des EPI de fond homologués', conforme: true, commentaire: 'Casques, lampes LED cap, gants, bottes S5' },
-                { label: 'Pratique effective des rituels TBT en Darija', conforme: true, commentaire: 'Sensibilisation matinale tracée et comprise' }
-              ]
-            }
-          ]
-        }
-      ];
-      this.save('audits', [...audits2026, ...currentAudits]);
+    // Retire les audits de démonstration 2026 des anciennes versions (jamais injectés à nouveau), uniquement s'ils n'ont jamais été modifiés
+    if (!localStorage.getItem(this.prefix + 'audit_2026_seed_purged')) {
+      const demoAudits: Record<string, number> = { 'audit-smi-juin2026': 91, 'audit-oumejrane-juin2026': 88 };
+      const logs = this.get<any>('audit_edit_logs') || [];
+      const kept = this.get<Audit>('audits').filter(a =>
+        !(demoAudits[a.id] === a.score && a.auditeur === 'Ouzrirou Yahya (Expert HSE Senior)' && !logs.some((l: any) => l.auditId === a.id)));
+      this.save('audits', kept);
+      localStorage.setItem(this.prefix + 'audit_2026_seed_purged', '1');
     }
   }
 
@@ -1095,7 +1040,7 @@ class DB {
   }
 
   // Hierarchy Categories
-  getHierarchyCategories() { return this.get<HierarchyCategory>('hierarchy_categories'); }
+  getHierarchyCategories() { return this.get<HierarchyCategory>('hierarchy_categories').map(c => ({ ...c, name: libelleFonction(c.name) })); }
   async updateHierarchyCategory(id: string, updates: Partial<HierarchyCategory>) {
     const data = this.getHierarchyCategories();
     const idx = data.findIndex(i => i.id === id);
@@ -1112,7 +1057,7 @@ class DB {
   }
 
   // Travailleurs
-  getTravailleurs() { return this.get<Travailleur>('travailleurs'); }
+  getTravailleurs() { return this.get<Travailleur>('travailleurs').map(t => (t.poste ? { ...t, poste: libelleFonction(t.poste) } : t)); }
   async addTravailleur(t: Travailleur) {
     const data = this.getTravailleurs();
     const withSync = { ...t, synced: false };
@@ -1376,7 +1321,8 @@ class DB {
   }
 
   getEnvMonitoringEvaluation(record: EnvMonitoring): { conforme?: boolean; depassements: string[]; evaluable: boolean } {
-    const seuils = this.getSeuilsEnv().filter(s => s.actif && s.valide === true && (s.site === 'TOUS' || s.site === record.site));
+    // Un seuil exprimé dans une autre unité que celle du relevé n'est pas comparable : il est ignoré
+    const seuils = this.getSeuilsEnv().filter(s => s.actif && s.valide === true && (s.site === 'TOUS' || s.site === record.site) && uniteSeuilCompatible(s.parametre, s.unite));
     const depassements: string[] = [];
     let hasApplicableThreshold = false;
 
@@ -1405,10 +1351,9 @@ class DB {
       } else if (s.parametre === 'dechetsProduits') {
         if (record.dechetsProduits !== undefined) {
           hasApplicableThreshold = true;
-          if (s.seuilMin !== undefined && record.dechetsProduits < s.seuilMin) {
-            depassements.push(`Déchets triés (${record.dechetsProduits}%) < seuil min (${s.seuilMin}%)`);
-          } else if (s.seuilMax !== undefined && s.unite !== '%' && record.dechetsProduits > s.seuilMax) {
-            depassements.push(`Déchets (${record.dechetsProduits} ${s.unite}) > seuil max (${s.seuilMax} ${s.unite})`);
+          // Le relevé est une quantité produite (kg) : comparée au seuil max en kg
+          if (record.dechetsProduits > s.seuilMax) {
+            depassements.push(`Déchets produits (${record.dechetsProduits} ${s.unite}) > seuil max (${s.seuilMax} ${s.unite})`);
           }
         }
       }
@@ -2433,7 +2378,7 @@ class DB {
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
       'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 
       'revues_direction', 'registre_risques', 'hierarchy_categories', 'locked_months',
-      'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'attachements_mensuels', 'equipements_etalonnage',
+      'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'attachements_mensuels', 'biens_client', 'contrats_client', 'programme_audits', 'enlevements_dechets', 'equipements_etalonnage',
       'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'fournisseurs', 'permis_travail', 'permis_edit_logs', 'audit_schedules', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'exigences_conformite', 'contexte_environnemental'
     ];
     let count = 0;
@@ -2457,7 +2402,7 @@ class DB {
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
       'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 
       'revues_direction', 'registre_risques', 'hierarchy_categories', 'locked_months',
-      'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'attachements_mensuels', 'equipements_etalonnage',
+      'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'attachements_mensuels', 'biens_client', 'contrats_client', 'programme_audits', 'enlevements_dechets', 'equipements_etalonnage',
       'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'fournisseurs', 'permis_travail', 'permis_edit_logs', 'audit_schedules', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'exigences_conformite', 'contexte_environnemental'
     ];
     
@@ -2842,7 +2787,7 @@ class DB {
     await this.pushToFirebase('satisfaction_clients', data);
   }
 
-  // --- ÉQUIPEMENTS CRITIQUES ET ÉTALONNAGE (ISO 9001 Clause 7.1.5 & ISO 45001 Clause 9.1.1) ---
+  // --- ÉQUIPEMENTS CRITIQUES ET ÉTALONNAGE (ISO 45001 Clause 9.1.1 ; ISO 9001 §7.1.5 non applicable, décision Hydromines du 23 novembre 2026) ---
   getEquipementsEtalonnage(site?: Site | 'TOUS'): EquipementCritiqueEtalonnage[] {
     const raw = this.get<any>('equipements_etalonnage') || [];
     const all: EquipementCritiqueEtalonnage[] = raw.map(e => {
@@ -2870,6 +2815,78 @@ class DB {
     else list.push(data);
     this.save('attachements_mensuels', list);
     await this.pushToFirebase('attachements_mensuels', data);
+  }
+
+  // --- PROGRAMME D'AUDIT : AUDITS PRÉVUS (ISO 14001:2026 §9.2) ---
+  getProgrammeAudits(site?: Site | 'TOUS'): AuditProgramme[] {
+    const all = this.get<AuditProgramme>('programme_audits') || [];
+    if (!site || site === 'TOUS') return all;
+    return all.filter(p => p.site === site);
+  }
+
+  async saveProgrammeAudit(data: AuditProgramme) {
+    const list = this.getProgrammeAudits();
+    const idx = list.findIndex(p => p.id === data.id);
+    const item = { ...data, synced: false };
+    if (idx > -1) list[idx] = item;
+    else list.push(item);
+    this.save('programme_audits', list);
+    const ok = await this.pushToFirebase('programme_audits', item);
+    if (ok) this.save('programme_audits', this.getProgrammeAudits().map(p => p.id === item.id ? { ...p, synced: true } : p));
+  }
+
+  // --- ENLÈVEMENTS DE DÉCHETS DANGEREUX AVEC BORDEREAU (ISO 14001:2026 §8.1) ---
+  getEnlevementsDechets(site?: Site | 'TOUS'): EnlevementDechet[] {
+    const all = this.get<EnlevementDechet>('enlevements_dechets') || [];
+    if (!site || site === 'TOUS') return all;
+    return all.filter(e => e.site === site);
+  }
+
+  async saveEnlevementDechet(data: EnlevementDechet) {
+    const list = this.getEnlevementsDechets();
+    const idx = list.findIndex(e => e.id === data.id);
+    const item = { ...data, synced: false };
+    if (idx > -1) list[idx] = item;
+    else list.push(item);
+    this.save('enlevements_dechets', list);
+    const ok = await this.pushToFirebase('enlevements_dechets', item);
+    if (ok) this.save('enlevements_dechets', this.getEnlevementsDechets().map(e => e.id === item.id ? { ...e, synced: true } : e));
+  }
+
+  // --- CONTRATS ET AVENANTS DU DONNEUR D'ORDRE (ISO 9001:2026 §8.2.3 et §8.2.4) ---
+  getContratsClient(site?: Site | 'TOUS'): ContratClient[] {
+    const all = this.get<ContratClient>('contrats_client') || [];
+    if (!site || site === 'TOUS') return all;
+    return all.filter(c => c.site === site);
+  }
+
+  async saveContratClient(data: ContratClient) {
+    const list = this.getContratsClient();
+    const idx = list.findIndex(c => c.id === data.id);
+    const item = { ...data, synced: false };
+    if (idx > -1) list[idx] = item;
+    else list.push(item);
+    this.save('contrats_client', list);
+    const ok = await this.pushToFirebase('contrats_client', item);
+    if (ok) this.save('contrats_client', this.getContratsClient().map(c => c.id === item.id ? { ...c, synced: true } : c));
+  }
+
+  // --- BIENS FOURNIS PAR LE CLIENT (ISO 9001:2026 §8.5.3) ---
+  getBiensClient(site?: Site | 'TOUS'): BienClient[] {
+    const all = this.get<BienClient>('biens_client') || [];
+    if (!site || site === 'TOUS') return all;
+    return all.filter(b => b.site === site);
+  }
+
+  async saveBienClient(data: BienClient) {
+    const list = this.getBiensClient();
+    const idx = list.findIndex(b => b.id === data.id);
+    const item = { ...data, synced: false };
+    if (idx > -1) list[idx] = item;
+    else list.push(item);
+    this.save('biens_client', list);
+    const ok = await this.pushToFirebase('biens_client', item);
+    if (ok) this.save('biens_client', this.getBiensClient().map(b => b.id === item.id ? { ...b, synced: true } : b));
   }
 
   async saveEquipementEtalonnage(data: EquipementCritiqueEtalonnage) {
@@ -2962,11 +2979,11 @@ class DB {
 
     const targetEndLegal = new Date(endOfMonth);
     targetEndLegal.setMonth(targetEndLegal.getMonth() - PERIODE_REVUE_LEGALE_MOIS);
-    const twelveMonthsAgoLegalStr = targetEndLegal.toISOString().slice(0, 10);
+    const twelveMonthsAgoLegalStr = toLocalDateString(targetEndLegal);
 
     const targetEndExig = new Date(endOfMonth);
     targetEndExig.setMonth(targetEndExig.getMonth() - PERIODE_REVUE_EXIGENCES_MOIS);
-    const twelveMonthsAgoExigStr = targetEndExig.toISOString().slice(0, 10);
+    const twelveMonthsAgoExigStr = toLocalDateString(targetEndExig);
 
     const envLawIds = new Set(LAWS_DATA.filter(l => CATEGORIES_LOIS_ENV.includes(l.category)).map(l => l.id));
 
@@ -2991,6 +3008,16 @@ class DB {
     return { loisApplicables, exigencesApplicables };
   }
 
+  // Part des points de la liste de contrôle du contenu cochés sur un document (1 si le modèle n'a pas de liste)
+  private couvertureContenu(d: DocumentIso): number {
+    // Titre qui ne désigne aucun modèle précis d'une clause à plusieurs modèles : contenu non vérifiable, compté 0
+    if (titreModeleAmbigu(d.clauseId, d.titre)) return 0;
+    const items = getContenuRequis(d.clauseId, d.titre);
+    if (items.length === 0) return 1;
+    const coches = new Set(d.contenuCoche || []);
+    return items.filter(i => coches.has(i.id)).length / items.length;
+  }
+
   private calculateDocumentScore(
     site: Site | 'TOUS',
     normePrefix: '45001' | '14001' | '9001',
@@ -2999,15 +3026,17 @@ class DB {
     cachedDocs?: DocumentIso[],
     refDateStr?: string
   ): { score: number; detail: string; preuves: string[] } {
-    // 1. Récupérer la liste des templates obligatoires applicables pour cette norme et ce site
-    const templatesObligatoires = DOCUMENTS_OBLIGATOIRES.filter(t =>
+    // 1. Modèles obligatoires de la norme (et de la clause) ; un modèle propre à un chantier ne vaut que pour ce chantier
+    const SITES_DOC: Site[] = ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'];
+    const sitesEvalues: Site[] = site === 'TOUS' ? SITES_DOC : [site];
+    const templatesDeBase = DOCUMENTS_OBLIGATOIRES.filter(t =>
       t.obligatoire !== false &&
       t.clauseId.startsWith(normePrefix) &&
-      (!clauseId || t.clauseId === clauseId) &&
-      (site === 'TOUS' || t.site === 'TOUS' || t.site === site)
+      (!clauseId || t.clauseId === clauseId)
     );
+    const templatesPourSite = (s: Site) => templatesDeBase.filter(t => t.site === 'TOUS' || t.site === s);
 
-    const total = templatesObligatoires.length;
+    const total = sitesEvalues.reduce((n, s) => n + templatesPourSite(s).length, 0);
 
     if (total === 0) {
       return {
@@ -3020,43 +3049,75 @@ class DB {
     // 2. Récupérer les documents enregistrés en base pour ce site (ou utiliser le cache s'il est fourni)
     const docs = cachedDocs || this.getDocumentsIso(site === 'TOUS' ? undefined : site);
 
-    // 3. Vérifier pour chaque template obligatoire s'il existe un document conforme (statut EN_VIGUEUR)
+    // 3. Pour chaque chantier évalué, chaque modèle obligatoire doit avoir son propre document EN_VIGUEUR non échu
+    //    (document du chantier ou document commun « TOUS »). Vue TOUS : chaque chantier compte, pas un seul pour tous.
+    //    Un même document ne remplit qu'un seul modèle : correspondance exacte du titre d'abord, puis partielle.
     const templatesConformes: DocumentTemplate[] = [];
-    const templatesManquants: DocumentTemplate[] = [];
+    const templatesManquants: { template: DocumentTemplate; site: Site }[] = [];
 
-    const cutoffDateStr = refDateStr || new Date().toISOString().slice(0, 10);
-    for (const template of templatesObligatoires) {
-      const clauseTemplates = DOCUMENTS_OBLIGATOIRES.filter(t => t.clauseId === template.clauseId);
-      const isSingleClauseTemplate = clauseTemplates.length === 1;
+    const cutoffDateStr = refDateStr || toLocalDateString(new Date());
+    let sommeCouverture = 0;
+    const contenuIncomplet: string[] = [];
+    const suffixe = (s: Site) => (site === 'TOUS' ? ` (${s})` : '');
+    const couvertureModele = (template: DocumentTemplate, d: DocumentIso): number => {
+      const items = CONTENU_DOCUMENTS[template.titre] || [];
+      if (items.length === 0) return 1;
+      const coches = new Set(d.contenuCoche || []);
+      return items.filter(i => coches.has(i.id)).length / items.length;
+    };
 
-      const matchDoc = docs.find(d => {
+    for (const s of sitesEvalues) {
+      const templatesSite = templatesPourSite(s);
+      const docsValides = docs.filter(d => {
         if (d.statut !== 'EN_VIGUEUR') return false;
-        if (d.clauseId !== template.clauseId) return false;
+        if (!(d.site === s || d.site === 'TOUS')) return false;
         // Vérification de maîtrise documentaire (Clause 7.5.3) : un document périmé ne compte plus comme conforme
         const dateRevision = (d as any).dateProchaineRevision || d.dateProchRevision;
-        if (dateRevision && dateRevision < cutoffDateStr) return false;
-
-        const siteMatch = d.site === template.site || d.site === 'TOUS' || template.site === 'TOUS' || (site !== 'TOUS' && d.site === site);
-        if (!siteMatch) return false;
-
-        if (isSingleClauseTemplate) return true;
-
-        const dTitre = (d.titre || '').trim().toLowerCase();
-        const tTitre = (template.titre || '').trim().toLowerCase();
-        return dTitre === tTitre || dTitre.includes(tTitre) || tTitre.includes(dTitre);
+        return !(dateRevision && dateRevision < cutoffDateStr);
       });
+      const utilises = new Set<string>();
+      const attribution = new Map<DocumentTemplate, DocumentIso>();
+      const titreDe = (x: { titre?: string }) => (x.titre || '').trim().toLowerCase();
+      const choisir = (template: DocumentTemplate, accepte: (d: DocumentIso) => boolean) => {
+        const candidats = docsValides
+          .filter(d => d.clauseId === template.clauseId && !utilises.has(d.id) && accepte(d))
+          .sort((x, y) => couvertureModele(template, y) - couvertureModele(template, x));
+        if (candidats.length > 0) {
+          attribution.set(template, candidats[0]);
+          utilises.add(candidats[0].id);
+        }
+      };
+      const isSingle = (template: DocumentTemplate) => templatesDeBase.filter(t => t.clauseId === template.clauseId && (t.site === 'TOUS' || t.site === s)).length === 1;
+      // Passe 1 : titres identiques ; passe 2 : titres qui se contiennent ; passe 3 : modèle unique de sa clause
+      for (const t of templatesSite) choisir(t, d => titreDe(d) === titreDe(t));
+      for (const t of templatesSite) if (!attribution.has(t)) choisir(t, d => {
+        const dt = titreDe(d), tt = titreDe(t);
+        return dt.length > 0 && (dt.includes(tt) || tt.includes(dt));
+      });
+      for (const t of templatesSite) if (!attribution.has(t) && isSingle(t)) choisir(t, () => true);
 
-      if (matchDoc) {
-        templatesConformes.push(template);
-      } else {
-        templatesManquants.push(template);
+      for (const template of templatesSite) {
+        const matchDoc = attribution.get(template);
+        if (matchDoc) {
+          templatesConformes.push(template);
+          // Liste de contrôle du contenu (si le modèle en a une) : le document compte au prorata des points cochés
+          const items = CONTENU_DOCUMENTS[template.titre] || [];
+          const c = couvertureModele(template, matchDoc);
+          sommeCouverture += c;
+          if (items.length > 0 && c < 1) {
+            const n = Math.round(c * items.length);
+            contenuIncomplet.push(`${template.titre}${suffixe(s)} : ${n}/${items.length} point(s) de contenu vérifié(s)`);
+          }
+        } else {
+          templatesManquants.push({ template, site: s });
+        }
       }
     }
 
     const conformesCount = templatesConformes.length;
 
-    // 4. Calcul du score sur la base des documents réellement obligatoires
-    const ratio = conformesCount / total;
+    // 4. Calcul du score sur la base des documents réellement obligatoires (au prorata du contenu vérifié)
+    const ratio = sommeCouverture / total;
     const score = Math.round(ratio * pointsMax * 10) / 10;
 
     // 5. Informations de preuves et détails
@@ -3066,12 +3127,13 @@ class DB {
     ];
 
     if (templatesManquants.length > 0) {
-      // Identifier les templates pour lesquels un document EN_VIGUEUR existe mais dont la révision est échue
-      const perimes = templatesManquants.filter(template => {
+      // Identifier les modèles pour lesquels un document EN_VIGUEUR existe mais dont la révision est échue
+      const perimes = templatesManquants.filter(({ template, site: s }) => {
         return docs.some(d => {
           const dateRevision = (d as any).dateProchaineRevision || d.dateProchRevision;
-          return d.clauseId === template.clauseId && 
-            d.statut === 'EN_VIGUEUR' && 
+          return d.clauseId === template.clauseId &&
+            (d.site === s || d.site === 'TOUS') &&
+            d.statut === 'EN_VIGUEUR' &&
             Boolean(dateRevision && dateRevision < cutoffDateStr);
         });
       });
@@ -3079,16 +3141,20 @@ class DB {
       const nonCrees = templatesManquants.filter(t => !perimes.includes(t));
 
       if (nonCrees.length > 0) {
-        preuves.push(`${nonCrees.length} document(s) manquant(s) (non créés) : ${nonCrees.map(t => t.titre).join(', ')}`);
+        preuves.push(`${nonCrees.length} document(s) manquant(s) (non créés ou non en vigueur) : ${nonCrees.map(t => t.template.titre + suffixe(t.site)).join(', ')}`);
       }
       if (perimes.length > 0) {
-        preuves.push(`${perimes.length} document(s) périmé(s) (date de révision dépassée, clause 7.5.3) : ${perimes.map(t => t.titre).join(', ')}`);
+        preuves.push(`${perimes.length} document(s) périmé(s) (date de révision dépassée, clause 7.5.3) : ${perimes.map(t => t.template.titre + suffixe(t.site)).join(', ')}`);
       }
+    }
+
+    if (contenuIncomplet.length > 0) {
+      preuves.push(`Contenu exigé par la norme pas entièrement vérifié (liste de contrôle, Gestion Documentaire) : ${contenuIncomplet.join(' ; ')}`);
     }
 
     const obsoletes = docs.filter(d => (d.clauseId || '').startsWith(normePrefix) && (!clauseId || d.clauseId === clauseId) && d.statut === 'OBSOLETE');
     if (obsoletes.length > 0) {
-      preuves.push(`${obsoletes.length} document(s) OBSOLÈTE(S) en base — révision requise`);
+      preuves.push(`Information : ${obsoletes.length} version(s) OBSOLÈTE(S) conservée(s) (§7.5.3), non comptée(s)`);
     }
 
     return {
@@ -3255,10 +3321,10 @@ class DB {
         ];
       } else if (clause.id === '45001-7.2') {
         const targetEnd = this.getEndOfMonthDate(mois);
-        const targetEndStr = targetEnd.toISOString().slice(0, 10);
+        const targetEndStr = toLocalDateString(targetEnd);
         const targetStart = new Date(targetEnd);
         targetStart.setMonth(targetStart.getMonth() - PERIODE_COMPETENCE_EFFICACITE_MOIS);
-        const targetStartStr = targetStart.toISOString().slice(0, 10);
+        const targetStartStr = toLocalDateString(targetStart);
 
         const limiteControle = "La capacité à identifier les dangers et les compétences métier (forage, tir) ne sont pas enregistrées dans l'application.";
 
@@ -3316,10 +3382,10 @@ class DB {
         ];
       } else if (clause.id === '45001-7.3') {
         const targetEnd = this.getEndOfMonthDate(mois);
-        const targetEndStr = targetEnd.toISOString().slice(0, 10);
+        const targetEndStr = toLocalDateString(targetEnd);
         const targetStart73 = new Date(targetEnd);
         targetStart73.setMonth(targetStart73.getMonth() - PERIODE_COUVERTURE_SUJETS_73_MOIS);
-        const targetStart73Str = targetStart73.toISOString().slice(0, 10);
+        const targetStart73Str = toLocalDateString(targetStart73);
 
         // A (50%) : Sessions SENSIBILISATION_SST (ou objet absent = historique) FAIT du mois vs la cible
         const targetSensib = (clause.objectifMensuel?.parSite || 4) * numSites;
@@ -3391,10 +3457,10 @@ class DB {
 
         // Fenêtre temporelle de 12 mois glissants pour la communication externe (ISO 45001 §7.4.3)
         const targetEnd74 = this.getEndOfMonthDate(mois);
-        const targetEnd74Str = targetEnd74.toISOString().slice(0, 10);
+        const targetEnd74Str = toLocalDateString(targetEnd74);
         const targetStart74 = new Date(targetEnd74);
         targetStart74.setMonth(targetStart74.getMonth() - PERIODE_COMMUNICATION_SST_MOIS);
-        const targetStart74Str = targetStart74.toISOString().slice(0, 10);
+        const targetStart74Str = toLocalDateString(targetStart74);
 
         const targetSites: Site[] = isAllSites
           ? ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER']
@@ -3435,7 +3501,7 @@ class DB {
         let preuvesCapa: string[] = ["Maîtrise opérationnelle CAPA : Aucune CAPA créée ce mois (composante non applicable, poids reporté)"];
 
         if (total > 0) {
-          const todayDateStr = new Date().toISOString().slice(0, 10);
+          const todayDateStr = toLocalDateString(new Date());
           const evalDateStr = this.getEndOfMonthDateStr(mois);
           const refDateStr = todayDateStr < evalDateStr ? todayDateStr : evalDateStr;
 
@@ -3491,10 +3557,10 @@ class DB {
 
         // Composante Coordination (Clause 8.1.1 in fine - multi-employeurs) : part des sites ayant ≥ 1 enregistrement dans les 12 derniers mois
         const targetEnd = this.getEndOfMonthDate(mois);
-        const targetEndStr = targetEnd.toISOString().slice(0, 10);
+        const targetEndStr = toLocalDateString(targetEnd);
         const targetStartCoord = new Date(targetEnd);
         targetStartCoord.setMonth(targetStartCoord.getMonth() - PERIODE_REFERENCE_COORDINATION_MOIS);
-        const targetStartCoordStr = targetStartCoord.toISOString().slice(0, 10);
+        const targetStartCoordStr = toLocalDateString(targetStartCoord);
 
         const sitesCibles = isAllSites ? (['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'] as Site[]) : [site as Site];
         const sitesAvecCoordination = sitesCibles.filter(s => {
@@ -3648,7 +3714,7 @@ class DB {
           const targetEnd = this.getEndOfMonthDate(mois);
           const target12MonthsAgo = new Date(targetEnd);
           target12MonthsAgo.setMonth(target12MonthsAgo.getMonth() - PERIODE_EVALUATION_CRITIQUE_MOIS);
-          const target12MonthsAgoStr = target12MonthsAgo.toISOString().slice(0, 10);
+          const target12MonthsAgoStr = toLocalDateString(target12MonthsAgo);
 
           // 1. « à jour » (§8.1.4.1 Achats) : fournisseurs approuvés à jour de réévaluation
           // Règle prompt : fournisseurs enregistrés mais aucun approuvé → composante « à jour » = 0 (jamais 1), reste applicable.
@@ -3743,10 +3809,10 @@ class DB {
         }
       } else if (clause.id === '45001-8.2') {
         const targetEnd = this.getEndOfMonthDate(mois);
-        const targetEndStr = targetEnd.toISOString().slice(0, 10);
+        const targetEndStr = toLocalDateString(targetEnd);
         const targetStartUrg = new Date(targetEnd);
         targetStartUrg.setMonth(targetStartUrg.getMonth() - PERIODE_REFERENCE_URGENCE_MOIS);
-        const targetStartUrgStr = targetStartUrg.toISOString().slice(0, 10);
+        const targetStartUrgStr = toLocalDateString(targetStartUrg);
 
         const sitesCibles = isAllSites ? (['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'] as Site[]) : [site as Site];
 
@@ -3846,7 +3912,7 @@ class DB {
         const ratioStats = sitesWithStatsCount / numSites;
 
         // Étalonnage des équipements critiques de mesure (Clause 9.1.1) — donnée 
-        // partagée avec 9001-7.1.5, chevauchement légitime pour un système intégré
+        // (ISO 9001 §7.1.5 non applicable : ces équipements ne sont plus comptés en 9001)
         const equipements = allEquipements;
         const ratioEtalonnage = equipements.length > 0 
           ? equipements.filter(e => e.conforme).length / equipements.length 
@@ -3867,7 +3933,7 @@ class DB {
         const endOfMonthStr = this.getEndOfMonthDateStr(mois);
         const twelveMonthsAgo = new Date(endOfMonth);
         twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - PERIODE_REVUE_LEGALE_MOIS);
-        const twelveMonthsAgoStr = twelveMonthsAgo.toISOString().slice(0, 10);
+        const twelveMonthsAgoStr = toLocalDateString(twelveMonthsAgo);
 
         // A (40%) : Conformité légale parmi les lois SST applicables (applicable === 'OUI')
         const sstLawIds = new Set(LAWS_DATA.filter(l => CATEGORIES_LOIS_SST.includes(l.category)).map(l => l.id));
@@ -4006,7 +4072,7 @@ class DB {
           return matchSite && matchOrigin && matchStatut && matchDate && matchSST;
         });
 
-        const todayDateStr = new Date().toISOString().slice(0, 10);
+        const todayDateStr = toLocalDateString(new Date());
         const evalDateStr = this.getEndOfMonthDateStr(mois);
         const refDateStr = todayDateStr < evalDateStr ? todayDateStr : evalDateStr;
 
@@ -4237,7 +4303,7 @@ class DB {
         const endOfMonthStr = this.getEndOfMonthDateStr(mois);
         const twelveMonthsAgo = new Date(endOfMonth);
         twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - PERIODE_REVUE_LEGALE_MOIS);
-        const twelveMonthsAgoStr = twelveMonthsAgo.toISOString().slice(0, 10);
+        const twelveMonthsAgoStr = toLocalDateString(twelveMonthsAgo);
 
         const sitesToCheck: Site[] = isAllSites ? ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'] : [site as Site];
         const totalCouples = loisSecu.length * sitesToCheck.length;
@@ -4289,7 +4355,7 @@ class DB {
         const targetEnd = this.getEndOfMonthDate(mois);
         const target90DaysAgo = new Date(targetEnd);
         target90DaysAgo.setDate(target90DaysAgo.getDate() - DELAI_SUIVI_OBJECTIF_JOURS);
-        const target90DaysAgoStr = target90DaysAgo.toISOString().slice(0, 10);
+        const target90DaysAgoStr = toLocalDateString(target90DaysAgo);
 
         const objectifsSecu = allObjectifs.filter(o => o.typeRisque === 'SECURITE' || !o.typeRisque || (o.typeRisque as any) === 'MULTIPLE');
         const limiteControle = "La cohérence avec la politique et la prise en compte des risques ne sont pas contrôlées.";
@@ -4470,8 +4536,8 @@ class DB {
         const targetEnd = this.getEndOfMonthDate(mois);
         const targetStart = new Date(targetEnd);
         targetStart.setMonth(targetStart.getMonth() - PERIODE_REVUE_DIRECTION_MOIS);
-        const targetStartStr = targetStart.toISOString().slice(0, 10);
-        const targetEndStr = targetEnd.toISOString().slice(0, 10);
+        const targetStartStr = toLocalDateString(targetStart);
+        const targetEndStr = toLocalDateString(targetEnd);
 
         const revues = allRevues.filter(r => {
           if (r.statut !== 'REALISEE' && r.statut !== 'CLOTUREE') return false;
@@ -4611,7 +4677,7 @@ class DB {
           detail = "Aucun document ISO 45001 non archivé enregistré pour ce périmètre — score 0";
           preuves = ["0 document ISO 45001 non archivé enregistré pour ce périmètre"];
         } else {
-          const targetEndStr = this.getEndOfMonthDate(mois).toISOString().slice(0, 10);
+          const targetEndStr = toLocalDateString(this.getEndOfMonthDate(mois));
 
           // Composante 1 (60 %) : documents « en vigueur » à révision non échue
           const enVigueurNonEchus = docs45001.filter(d =>
@@ -4704,15 +4770,15 @@ class DB {
     const allSeuils = this.getSeuilsEnv();
     const allExigences = this.getExigencesConformite();
     const allContexte = this.get<ContexteEnvironnemental>('contexte_environnemental') || [];
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = toLocalDateString(new Date());
     const endOfMonth = this.getEndOfMonthDate(mois);
     const endOfMonthDateStr = this.getEndOfMonthDateStr(mois);
     const isCurrentOrFutureMonth = mois >= todayStr.slice(0, 7);
     const refDateStr = isCurrentOrFutureMonth ? todayStr : endOfMonthDateStr;
 
-    const targetStartContexte = new Date(isCurrentOrFutureMonth ? todayStr : endOfMonth);
+    const targetStartContexte = isCurrentOrFutureMonth ? new Date() : new Date(endOfMonth);
     targetStartContexte.setMonth(targetStartContexte.getMonth() - PERIODE_REVUE_CONTEXTE_MOIS);
-    const twelveMonthsAgoContexteStr = targetStartContexte.toISOString().slice(0, 10);
+    const twelveMonthsAgoContexteStr = toLocalDateString(targetStartContexte);
 
     const isConditionDeterminee = (c: ConditionEnv): boolean => {
       return (c.pertinence === 'OUI' || c.pertinence === 'NON') &&
@@ -4720,8 +4786,10 @@ class DB {
         Boolean(c.dateDetermination && c.dateDetermination <= refDateStr && c.dateDetermination >= twelveMonthsAgoContexteStr);
     };
 
+    // Seules les étapes du cycle actuel comptent ; une ancienne étape reprise doit être relue et reconfirmée
     const isEtapeDeterminee = (e: EtapeCycleVieEnv): boolean => {
-      return e.niveau !== 'A_DETERMINER' &&
+      return (ETAPES_CYCLE_DE_VIE as readonly string[]).includes(e.etape) &&
+        e.niveau !== 'A_DETERMINER' &&
         Boolean(e.justification && e.justification.trim().length >= MIN_TEXTE_CONTEXTE) &&
         Boolean(e.dateDetermination && e.dateDetermination <= refDateStr && e.dateDetermination >= twelveMonthsAgoContexteStr);
     };
@@ -4773,9 +4841,9 @@ class DB {
         const ratioDoc = docResult.score / clause.points;
 
         let numEtapes = 0;
-        let denomEtapes = 4;
+        let denomEtapes = ETAPES_CYCLE_DE_VIE.length;
         if (isAllSites) {
-          denomEtapes = 20;
+          denomEtapes = ETAPES_CYCLE_DE_VIE.length * targetSitesList.length;
           numEtapes = targetSitesList.reduce((sum, s) => {
             const ctx = allContexte.find(c => c.site === s);
             const list = ctx ? (ctx.cycleVie || []) : [];
@@ -4794,7 +4862,7 @@ class DB {
         preuves = [
           `Document de périmètre (§4.3, 50%) : ${docResult.score}/${clause.points} pts (${Math.round(ratioDoc * 100)}%)`,
           `Perspective de cycle de vie (§4.3 ISO 14001:2026, 50%) : ${numEtapes}/${denomEtapes} étape(s) déterminée(s) sous ${PERIODE_REVUE_CONTEXTE_MOIS} mois (maîtrise / influence / hors périmètre, ≥${MIN_TEXTE_CONTEXTE} car.) (${Math.round(ratioEtapes * 100)}%)`,
-          "4 étapes requises : Achats/Approvisionnement, Activité galerie, Logistique/Matériel, Fin de vie/Déchets"
+          `${ETAPES_CYCLE_DE_VIE.length} étapes requises (cycle d'un mètre de galerie Hydromines) : Approvisionner, Préparer, Transporter, Creuser, Déblayer, Remettre, Éliminer, Entretenir`
         ];
       } else if (clause.id === '14001-4.4') {
         const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-4.4', allDocs, endOfMonthDateStr);
@@ -4810,19 +4878,21 @@ class DB {
         const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-5.2', allDocs, endOfMonthDateStr);
         const ratioDoc = docResult.score / clause.points;
 
+        // Les engagements valent tant que la politique en vigueur les contient : sans politique en vigueur pour le chantier,
+        // ses engagements ne comptent pas (texte de l'écran Contexte environnemental, §5.2)
         let numEngagements = 0;
         let denomEngagements = 3;
+        const engagementsDuSite = (s: Site): number => {
+          if (this.calculateDocumentScore(s, '14001', clause.points, '14001-5.2', allDocs, endOfMonthDateStr).score <= 0) return 0;
+          const ctx = allContexte.find(c => c.site === s);
+          const list = ctx ? (ctx.engagements || []) : [];
+          return list.filter(eg => isEngagementDocumente(eg) && (!eg.dateRevue || eg.dateRevue <= refDateStr)).length;
+        };
         if (isAllSites) {
           denomEngagements = 15;
-          numEngagements = targetSitesList.reduce((sum, s) => {
-            const ctx = allContexte.find(c => c.site === s);
-            const list = ctx ? (ctx.engagements || []) : [];
-            return sum + list.filter(isEngagementDocumente).length;
-          }, 0);
+          numEngagements = targetSitesList.reduce((sum, s) => sum + engagementsDuSite(s), 0);
         } else {
-          const ctx = allContexte.find(c => c.site === site);
-          const list = ctx ? (ctx.engagements || []) : [];
-          numEngagements = list.filter(isEngagementDocumente).length;
+          numEngagements = engagementsDuSite(site as Site);
         }
 
         const ratioEngagements = numEngagements / denomEngagements;
@@ -4832,7 +4902,7 @@ class DB {
         preuves = [
           `Politique environnementale officielle (§5.2, 70%) : ${docResult.score}/${clause.points} pts (en vigueur et signée par la direction)`,
           `Engagements formels de la politique (§5.2 ISO 14001:2026, 30%) : ${numEngagements}/${denomEngagements} engagement(s) documenté(s) (≥${MIN_TEXTE_CONTEXTE} car.) (${Math.round(ratioEngagements * 100)}%)`,
-          "3 engagements obligatoires : Prévention de la pollution, Respect des obligations de conformité, Amélioration continue du SME"
+          "3 engagements obligatoires : Prévention de la pollution, Respect des obligations de conformité, Amélioration continue du SME (comptés seulement si la politique du site est en vigueur)"
         ];
       } else if (clause.id === '14001-5.3') {
         const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-5.3', allDocs, endOfMonthDateStr);
@@ -4845,7 +4915,8 @@ class DB {
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '14001-6.1.2') {
-        const todayStr = this.getEndOfMonthDateStr(mois);
+        // Date de référence des révisions : aujourd'hui pour le mois en cours, fin de mois pour un mois passé
+        const dateRefRevision = refDateStr;
         const allRisks = allRisques.filter(r => 
           (r.typeRisque === 'ENVIRONNEMENT' || r.typeRisque === 'MULTIPLE') &&
           (r.natureRisqueOpportunite ?? 'RISQUE') === 'RISQUE'
@@ -4859,7 +4930,7 @@ class DB {
           preuves = ["0 aspect/risque environnemental enregistré — obligation non satisfaite"];
         } else {
           // Composante A (30%) : Aspects à jour
-          const aJour = activeRisks.filter(r => r.dateProchaineRevision && r.dateProchaineRevision >= todayStr);
+          const aJour = activeRisks.filter(r => r.dateProchaineRevision && r.dateProchaineRevision >= dateRefRevision);
           const ratioA = aJour.length / activeRisks.length;
 
           // Composante B (25%) : Risques critiques couverts par CAPA (reporté si aucun critique)
@@ -4868,13 +4939,14 @@ class DB {
           let ratioB = 0;
           let couvertsCount = 0;
           if (isCriticalApplicable) {
-            couvertsCount = criticalRisks.filter(r => Boolean(r.planActionId && r.planActionId.trim())).length;
+            couvertsCount = criticalRisks.filter(r => Boolean(r.planActionId && allPlanActions.some(p => p.id === r.planActionId))).length;
             ratioB = couvertsCount / criticalRisks.length;
           }
 
           // Composante C (20%) : Détermination de la significativité (aspectSignificatif renseigné et critère >= 10 car.)
           const evaluesSignificatifs = activeRisks.filter(r => 
             r.aspectSignificatif !== undefined && 
+            Boolean(r.maitriseOuInfluence) &&
             Boolean(r.critereSignificativite && r.critereSignificativite.trim().length >= 10)
           );
           const ratioC = evaluesSignificatifs.length / activeRisks.length;
@@ -4885,13 +4957,13 @@ class DB {
           );
           const ratioD = Math.min(conditionsIdentifiees.size / 3, 1);
 
-          // Composante E (10%) : Perspective de cycle de vie (4 étapes distinctes)
+          // Composante E (10%) : Perspective de cycle de vie (étapes distinctes du métier Hydromines)
           const etapesIdentifiees = new Set(
             activeRisks
-              .map(r => r.etapeCycleDeVie)
+              .map(r => normaliserEtapeCycleDeVie(r.etapeCycleDeVie))
               .filter((e): e is typeof ETAPES_CYCLE_DE_VIE[number] => Boolean(e))
           );
-          const totalEtapesNorme = ETAPES_CYCLE_DE_VIE.length; // 4
+          const totalEtapesNorme = ETAPES_CYCLE_DE_VIE.length; // 8 (cycle d'un mètre de galerie)
           const ratioE = Math.min(etapesIdentifiees.size / totalEtapesNorme, 1);
 
           // Poids : A (30%), B (25%), C (20%), D (15%), E (10%)
@@ -4919,12 +4991,12 @@ class DB {
 
           detail = `Aspects à jour (${pctA}%) : ${Math.round(ratioA * 100)}%, Critiques couverts (${pctB}) : ${isCriticalApplicable ? `${Math.round(ratioB * 100)}%` : 'reporté'}, Significativité (${pctC}%) : ${evaluesSignificatifs.length}/${activeRisks.length} (${Math.round(ratioC * 100)}%), Conditions (${pctD}%) : ${conditionsIdentifiees.size}/3, Cycle de vie (${pctE}%) : ${etapesIdentifiees.size}/${totalEtapesNorme}`;
 
-          const nbRetard = activeRisks.filter(r => !r.dateProchaineRevision || r.dateProchaineRevision < todayStr).length;
+          const nbRetard = activeRisks.filter(r => !r.dateProchaineRevision || r.dateProchaineRevision < dateRefRevision).length;
           const nbCritiqueNonCouverts = isCriticalApplicable ? (criticalRisks.length - couvertsCount) : 0;
 
           preuves = [
             `${activeRisks.length} aspect(s)/risque(s) environnemental(aux) de type RISQUE enregistré(s)`,
-            `Détermination de significativité (§6.1.2, ${pctC}%) : ${evaluesSignificatifs.length}/${activeRisks.length} aspect(s) évalué(s) avec critère documenté (≥10 car.)`,
+            `Détermination de significativité (§6.1.2, ${pctC}%) : ${evaluesSignificatifs.length}/${activeRisks.length} aspect(s) évalué(s) avec critère documenté (≥10 car.) et nature maîtrise/influence déterminée`,
             `Conditions de fonctionnement (${pctD}%) : ${conditionsIdentifiees.size}/3 condition(s) distincte(s) (${Array.from(conditionsIdentifiees).join(', ') || 'aucune'})`,
             `Perspective de cycle de vie (${pctE}%) : ${etapesIdentifiees.size}/${totalEtapesNorme} étape(s) renseignée(s) (${Array.from(etapesIdentifiees).join(', ') || 'aucune'})`,
             `${nbRetard} risque(s) en retard de révision`,
@@ -4937,10 +5009,10 @@ class DB {
         const targetEnd = this.getEndOfMonthDate(mois);
         const target90DaysAgo = new Date(targetEnd);
         target90DaysAgo.setDate(target90DaysAgo.getDate() - DELAI_SUIVI_OBJECTIF_JOURS);
-        const target90DaysAgoStr = target90DaysAgo.toISOString().slice(0, 10);
+        const target90DaysAgoStr = toLocalDateString(target90DaysAgo);
 
         const objectifsEnv = allObjectifs.filter(o => o.typeRisque === 'ENVIRONNEMENT' || o.typeRisque === 'MULTIPLE');
-        const limiteControle = "La cohérence avec la politique et la prise en compte des aspects environnementaux ne sont pas contrôlées.";
+        const limiteControle = "La pertinence de la valeur cible reste à juger par l'auditeur.";
 
         if (objectifsEnv.length === 0) {
           scoreObtenu = 0;
@@ -4951,7 +5023,7 @@ class DB {
           ];
         } else {
           // A (50 %) : objectifs mesurables ou évaluables et planifiés
-          // Pour chaque objectif, part des 6 critères satisfaits :
+          // Pour chaque objectif, part des 7 critères satisfaits (dont intégration aux processus, §6.2.2) :
           // intitule non vide, indicateur non vide, responsable non vide, dateEcheance valide,
           // ressourcesNecessaires ≥ 5 caractères, planActionIds.length ≥ 1
           // Ne pas exiger uniteCible ni valeurCible > 0 (objectifs qualitatifs admis)
@@ -4964,11 +5036,27 @@ class DB {
             if (o.dateEcheance && !isNaN(new Date(o.dateEcheance).getTime())) critCount++;
             if (o.ressourcesNecessaires && o.ressourcesNecessaires.trim().length >= MIN_TEXTE_RESSOURCES_OBJECTIF) critCount++;
             if (o.planActionIds && o.planActionIds.length >= 1) critCount++;
-            sumPartsA += critCount / 6;
+            // §6.2.2 : comment les actions sont intégrées aux processus métier
+            if ((o.integrationProcessus || '').trim().length >= 10) critCount++;
+            sumPartsA += critCount / 7;
           });
           const ratioA = sumPartsA / objectifsEnv.length;
 
-          // B (20 %) : objectifs communiqués aux parties prenantes (dateCommunication renseignée)
+          // E (20 %) : cohérence (§6.2.1) — moitié : engagement de la politique choisi ; moitié : aspect significatif
+          // du registre ou texte légal environnemental lié, qui existe réellement (méthode Hydromines)
+          const envLawIds62 = new Set(LAWS_DATA.filter(l => CATEGORIES_LOIS_ENV.includes(l.category)).map(l => l.id));
+          let avecEngagement = 0;
+          let avecLien = 0;
+          objectifsEnv.forEach(o => {
+            if (o.engagementPolitique) avecEngagement++;
+            const aspectOk = Boolean(o.aspectLieId && allRisques.some(r => r.id === o.aspectLieId && r.aspectSignificatif === true &&
+              (r.typeRisque === 'ENVIRONNEMENT' || r.typeRisque === 'MULTIPLE')));
+            const loiOk = Boolean(o.obligationLieeId && envLawIds62.has(o.obligationLieeId));
+            if (aspectOk || loiOk) avecLien++;
+          });
+          const ratioE = (avecEngagement + avecLien) / (2 * objectifsEnv.length);
+
+          // B (15 %) : objectifs communiqués aux parties prenantes (dateCommunication renseignée)
           const communiques = objectifsEnv.filter(o => Boolean(o.dateCommunication && o.dateCommunication.trim().length > 0)).length;
           const ratioB = communiques / objectifsEnv.length;
 
@@ -4992,41 +5080,49 @@ class DB {
           let atteintsCount = 0;
           let poidsD = 0;
           if (closList.length > 0) {
-            poidsD = 0.15;
+            poidsD = 0.10;
             atteintsCount = closList.filter(o => o.statut === 'ATTEINT').length;
             ratioD = atteintsCount / closList.length;
           }
 
           // Report des poids pour C et D seulement
-          const sumPoids = 0.50 + 0.20 + poidsC + poidsD;
-          const sumValeursPonderees = (0.50 * ratioA) + (0.20 * ratioB) + (poidsC * ratioC) + (poidsD * ratioD);
+          const sumPoids = 0.40 + 0.15 + 0.20 + poidsC + poidsD;
+          const sumValeursPonderees = (0.40 * ratioA) + (0.15 * ratioB) + (0.20 * ratioE) + (poidsC * ratioC) + (poidsD * ratioD);
           const ratioFinal = sumValeursPonderees / sumPoids;
           scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
 
-          detail = `Objectifs planifiés (50%) : ${Math.round(ratioA * 100)}%, Communiqués (20%) : ${communiques}/${objectifsEnv.length} (${Math.round(ratioB * 100)}%), Suivi révision <90j (15%) : ${enCoursList.length > 0 ? `${aJourCount}/${enCoursList.length} (${Math.round(ratioC * 100)}%)` : 'non applicable (0 en cours)'}, Résultats (15%) : ${closList.length > 0 ? `${atteintsCount}/${closList.length} atteints (${Math.round(ratioD * 100)}%)` : 'non applicable (0 clos)'}`;
+          detail = `Objectifs planifiés (40%) : ${Math.round(ratioA * 100)}%, Cohérence politique et aspects (20%) : ${Math.round(ratioE * 100)}%, Communiqués (15%) : ${communiques}/${objectifsEnv.length} (${Math.round(ratioB * 100)}%), Suivi révision <90j (15%) : ${enCoursList.length > 0 ? `${aJourCount}/${enCoursList.length} (${Math.round(ratioC * 100)}%)` : 'non applicable (0 en cours)'}, Résultats (10%) : ${closList.length > 0 ? `${atteintsCount}/${closList.length} atteints (${Math.round(ratioD * 100)}%)` : 'non applicable (0 clos)'}`;
           preuves = [
-            `Mesurabilité & planification (50%) : score moyen ${Math.round(ratioA * 100)}% sur ${objectifsEnv.length} objectif(s) environnemental(aux) (6 critères : intitulé, indicateur, responsable, échéance, ressources ≥${MIN_TEXTE_RESSOURCES_OBJECTIF} car., plan d'action)`,
-            `Communication aux parties prenantes (20%) : ${communiques}/${objectifsEnv.length} objectif(s) avec date de communication tracée (${Math.round(ratioB * 100)}%)`,
+            `Cohérence (§6.2.1, 20%) : ${avecEngagement}/${objectifsEnv.length} objectif(s) relié(s) à un engagement de la politique, ${avecLien}/${objectifsEnv.length} relié(s) à un aspect significatif ou à un texte légal environnemental (${Math.round(ratioE * 100)}%)`,
+            `Mesurabilité & planification (40%) : score moyen ${Math.round(ratioA * 100)}% sur ${objectifsEnv.length} objectif(s) environnemental(aux) (7 critères : intitulé, indicateur, responsable, échéance, ressources ≥${MIN_TEXTE_RESSOURCES_OBJECTIF} car., plan d'action, intégration aux processus métier §6.2.2)`,
+            `Communication aux parties prenantes (15%) : ${communiques}/${objectifsEnv.length} objectif(s) avec date de communication tracée (${Math.round(ratioB * 100)}%)`,
             enCoursList.length > 0
               ? `Suivi récent <90j (15%) : ${aJourCount}/${enCoursList.length} objectif(s) en cours révisé(s) récemment`
               : "Suivi récent <90j (15%) : Aucun objectif en cours — composante non applicable (poids reporté)",
             closList.length > 0
-              ? `Résultats d'atteinte (15%) : ${atteintsCount}/${closList.length} objectif(s) clos atteint(s)`
-              : "Résultats d'atteinte (15%) : Aucun objectif clos — composante non applicable (poids reporté)",
+              ? `Résultats d'atteinte (10%) : ${atteintsCount}/${closList.length} objectif(s) clos atteint(s)`
+              : "Résultats d'atteinte (10%) : Aucun objectif clos — composante non applicable (poids reporté)",
             limiteControle
           ];
         }
       } else if (clause.id === '14001-6.3') {
-        const allChanges = allChangements.filter(c => c.typeRisque === 'ENVIRONNEMENT' || c.typeRisque === 'MULTIPLE');
+        // Un changement annulé n'est plus un changement planifié du SME : il sort de la population (comme en 8.1)
+        const allChanges = allChangements.filter(c => (c.typeRisque === 'ENVIRONNEMENT' || c.typeRisque === 'MULTIPLE') && c.statut !== 'ANNULE');
 
         if (allChanges.length === 0) {
-          scoreObtenu = 0;
-          detail = "Aucun changement environnemental enregistré — exigence non démontrée (clause 6.3 ISO 14001:2026 exige une gestion structurée des modifications)";
-          preuves = ["Aucun changement environnemental planifié ou évalué enregistré pour ce périmètre", "Exigence non démontrée : exigence de gestion proactive des changements ISO 14001:2026"];
+          scoreObtenu = clause.points;
+          detail = "Sans objet : aucun changement du système de management environnemental nécessaire (ISO 14001:2026 §6.3 s'applique lorsque le besoin de changements est déterminé)";
+          preuves = ["Aucun changement environnemental enregistré pour ce périmètre : exigence 6.3 sans objet, comptée conforme", "Dès qu'un changement est enregistré, son évaluation préalable et la vérification de son efficacité sont contrôlées"];
         } else {
-          // Composante A (50%) : Évaluation préalable (conséquences & ressources obligatoires)
-          const evalues = allChanges.filter(c => c.consequencesPotentielles && c.consequencesPotentielles.trim().length > 0 && c.ressourcesNecessaires && c.ressourcesNecessaires.trim().length > 0).length;
-          const ratioA = evalues / allChanges.length;
+          // Composante A (50%) : évaluation préalable — conséquences, ressources, et aspects/risques revus pour ce changement
+          // (§6.1.2 b : les aspects tiennent compte des changements). Chaque changement compte au prorata des 3 critères.
+          const criteres63 = (c: typeof allChanges[number]) =>
+            (Boolean(c.consequencesPotentielles && c.consequencesPotentielles.trim().length > 0) ? 1 : 0) +
+            (Boolean(c.ressourcesNecessaires && c.ressourcesNecessaires.trim().length > 0) ? 1 : 0) +
+            ((c.risquesOpportunitesLies || '').trim().length >= 10 ? 1 : 0);
+          const evalues = allChanges.filter(c => criteres63(c) === 3).length;
+          const avecAspects = allChanges.filter(c => (c.risquesOpportunitesLies || '').trim().length >= 10).length;
+          const ratioA = allChanges.reduce((acc, c) => acc + criteres63(c) / 3, 0) / allChanges.length;
 
           // Composante B (50%) : Clôture & Efficacité pour les changements mis en œuvre
           const misEnOeuvre = allChanges.filter(c => c.statut === 'MIS_EN_OEUVRE');
@@ -5046,7 +5142,7 @@ class DB {
             : `${allChanges.length} changement(s) ENV géré(s) : évaluation préalable ${Math.round(ratioA * 100)}% (${evalues}/${allChanges.length}), efficacité vérifiée : sans objet (aucun changement mis en œuvre)`;
           preuves = [
             `${allChanges.length} changement(s) environnemental(aux) recensé(s)`,
-            `Évaluation préalable (conséquences & ressources) : ${evalues}/${allChanges.length} (${Math.round(ratioA * 100)}%)`,
+            `Évaluation préalable (conséquences, ressources, aspects et risques revus) : ${evalues}/${allChanges.length} complète(s), dont ${avecAspects}/${allChanges.length} avec aspects et risques revus (§6.1.2 b) (${Math.round(ratioA * 100)}%)`,
             hasMisEnOeuvre
               ? `Vérification d'efficacité post-implémentation : ${misEnOeuvre.filter(c => c.efficaciteVerifiee).length}/${misEnOeuvre.length} (${Math.round(ratioB * 100)}%)`
               : "Aucun changement mis en œuvre nécessitant une revue d'efficacité à ce stade"
@@ -5059,10 +5155,10 @@ class DB {
         const endOfMonthStr = this.getEndOfMonthDateStr(mois);
         const twelveMonthsAgo = new Date(endOfMonth);
         twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - PERIODE_REVUE_LEGALE_MOIS);
-        const twelveMonthsAgoStr = twelveMonthsAgo.toISOString().slice(0, 10);
+        const twelveMonthsAgoStr = toLocalDateString(twelveMonthsAgo);
         const twelveMonthsAgoExig = new Date(endOfMonth);
         twelveMonthsAgoExig.setMonth(twelveMonthsAgoExig.getMonth() - PERIODE_REVUE_EXIGENCES_MOIS);
-        const twelveMonthsAgoExigStr = twelveMonthsAgoExig.toISOString().slice(0, 10);
+        const twelveMonthsAgoExigStr = toLocalDateString(twelveMonthsAgoExig);
 
         const sitesToCheck: Site[] = isAllSites ? ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'] : [site as Site];
         const totalCouples = loisEnv.length * sitesToCheck.length;
@@ -5158,7 +5254,13 @@ class DB {
           // B (30% ou 40%) : Détermination des risques et opportunités (0.5 pour >= 1 RISQUE + 0.5 pour >= 1 OPPORTUNITE)
           const nbRisques = risquesEnv.filter(r => (r.natureRisqueOpportunite ?? 'RISQUE') === 'RISQUE').length;
           const nbOpportunites = risquesEnv.filter(r => r.natureRisqueOpportunite === 'OPPORTUNITE').length;
-          const ratioB = (nbRisques > 0 ? 0.5 : 0) + (nbOpportunites > 0 ? 0.5 : 0);
+          // Vue TOUS : chaque chantier doit avoir déterminé ses risques ET ses opportunités (moyenne des 5 chantiers)
+          const ratioBDe = (liste: typeof risquesEnv) =>
+            (liste.some(r => (r.natureRisqueOpportunite ?? 'RISQUE') === 'RISQUE') ? 0.5 : 0) +
+            (liste.some(r => r.natureRisqueOpportunite === 'OPPORTUNITE') ? 0.5 : 0);
+          const ratioB = isAllSites
+            ? targetSitesList.reduce((acc, s) => acc + ratioBDe(risquesEnv.filter(r => r.site === s || (r.site as string) === 'TOUS')), 0) / targetSitesList.length
+            : ratioBDe(risquesEnv);
 
           // C (25%) : Conditions environnementales 4.1 déterminées « OUI » reliées aux risques / opportunités
           let totalConditionsOui = 0;
@@ -5236,8 +5338,8 @@ class DB {
           const matchSite = isAllSites || r.site === site;
           const matchType = r.typeRisque === 'ENVIRONNEMENT' || r.typeRisque === 'MULTIPLE';
           const matchStatut = r.statut === 'ACTIF';
-          const isRisque = (r.natureRisqueOpportunite ?? 'RISQUE') === 'RISQUE';
-          return matchSite && matchType && matchStatut && isRisque;
+          // §6.1.5 a 3 : risques ET opportunités déterminés en 6.1.4
+          return matchSite && matchType && matchStatut;
         });
 
         const nbRisques = risquesActifsEnv.length;
@@ -5246,9 +5348,9 @@ class DB {
 
         if (totalPopulation === 0) {
           scoreObtenu = 0;
-          detail = "Aucun risque environnemental actif ni obligation non conforme enregistrée (clause 6.1.5)";
+          detail = "Aucun risque ni opportunité environnemental actif, ni obligation non conforme enregistrée (clause 6.1.5)";
           preuves = [
-            "0 risque environnemental actif et 0 obligation de conformité non conforme enregistrée pour ce périmètre",
+            "0 risque ou opportunité environnemental actif et 0 obligation de conformité non conforme enregistrée pour ce périmètre",
             "Score 0 : absence de risques actifs ou d'obligations non conformes pour évaluer la planification d'actions"
           ];
         } else {
@@ -5267,7 +5369,7 @@ class DB {
           exigencesAvecPlanValide.forEach(e => plansLiesIds.add(e.planActionId!));
           const plansLies = Array.from(plansLiesIds).map(id => plansMap.get(id)!).filter(Boolean);
 
-          // B (30 %) : part des plans liés qui ont un responsable et une échéance (champs responsable et delai de PlanAction)
+          // B (25 %) : part des plans liés qui ont un responsable et une échéance (champs responsable et delai de PlanAction)
           let ratioB = 0;
           let plansAvecRespEtDelai = 0;
           if (plansLies.length > 0) {
@@ -5275,32 +5377,39 @@ class DB {
             ratioB = plansAvecRespEtDelai / plansLies.length;
           }
 
-          // C (30 %) : part des plans liés TERMINE avec commentaireCloture >= 15 caractères (aucun plan clos -> non applicable)
+          // C (25 %) : part des plans liés TERMINE avec verificationEfficacite >= 15 caractères (aucun plan clos -> non applicable)
           const plansClos = plansLies.filter(p => p.statut === 'TERMINE');
           let ratioC = 0;
           let plansClosEfficaces = 0;
           const hasPlansClos = plansClos.length > 0;
 
+          // D (15 %) : options technologiques et exigences financières, opérationnelles et métier considérées (§6.1.5, dernier alinéa)
+          const plansAvecOptions = plansLies.filter(p => (p.optionsConsiderees || '').trim().length >= 15).length;
+          const ratioD615 = plansLies.length > 0 ? plansAvecOptions / plansLies.length : 0;
+          const ligneOptions = `Options considérées (§6.1.5, 15%) : ${plansAvecOptions}/${plansLies.length} plan(s) lié(s) avec options technologiques, financières, opérationnelles et métier documentées (≥15 car., Plans d'Actions)`;
+
           if (hasPlansClos) {
-            plansClosEfficaces = plansClos.filter(p => (p.commentaireCloture || '').trim().length >= 15).length;
+            plansClosEfficaces = plansClos.filter(p => (p.verificationEfficacite || '').trim().length >= 15).length;
             ratioC = plansClosEfficaces / plansClos.length;
-            const ratioFinal = (0.40 * ratioA) + (0.30 * ratioB) + (0.30 * ratioC);
+            const ratioFinal = (0.35 * ratioA) + (0.25 * ratioB) + (0.25 * ratioC) + (0.15 * ratioD615);
             scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
-            detail = `Planification d'actions (§6.1.5) : couverture plans (40%) ${totalCouverts}/${totalPopulation} (${Math.round(ratioA * 100)}% [${risquesAvecPlanValide.length}/${nbRisques} risque(s), ${loisAvecPlanValide.length + exigencesAvecPlanValide.length}/${nbObligationsNC} obligation(s) NC]), attributs responsable/échéance (30%) ${plansAvecRespEtDelai}/${plansLies.length} (${Math.round(ratioB * 100)}%), efficacité plans clos (30%) ${plansClosEfficaces}/${plansClos.length} (${Math.round(ratioC * 100)}%)`;
+            detail = `Planification d'actions (§6.1.5) : couverture plans (35%) ${totalCouverts}/${totalPopulation} (${Math.round(ratioA * 100)}% [${risquesAvecPlanValide.length}/${nbRisques} risque(s), ${loisAvecPlanValide.length + exigencesAvecPlanValide.length}/${nbObligationsNC} obligation(s) NC]), attributs responsable/échéance (25%) ${plansAvecRespEtDelai}/${plansLies.length} (${Math.round(ratioB * 100)}%), efficacité plans clos (25%) ${plansClosEfficaces}/${plansClos.length} (${Math.round(ratioC * 100)}%), options considérées (15%) ${plansAvecOptions}/${plansLies.length} (${Math.round(ratioD615 * 100)}%)`;
             preuves = [
-              `Couverture des risques actifs et obligations non conformes par un plan d'action validé (40%) : ${totalCouverts}/${totalPopulation} élément(s) (${nbRisques} risque(s) actif(s), ${nbObligationsNC} obligation(s) non conforme(s))`,
-              `Définition des responsabilités et échéances (30%) : ${plansAvecRespEtDelai}/${plansLies.length} plan(s) lié(s) avec responsable et délai documentés`,
-              `Évaluation de l'efficacité (§6.1.5, 30%) : ${plansClosEfficaces}/${plansClos.length} plan(s) clos avec commentaire d'efficacité (≥15 car.)`
+              `Couverture des risques et opportunités actifs et des obligations non conformes par un plan d'action validé (35%) : ${totalCouverts}/${totalPopulation} élément(s) (${nbRisques} risque(s) ou opportunité(s) actif(s), ${nbObligationsNC} obligation(s) non conforme(s))`,
+              `Définition des responsabilités et échéances (25%) : ${plansAvecRespEtDelai}/${plansLies.length} plan(s) lié(s) avec responsable et délai documentés`,
+              `Évaluation de l'efficacité (§6.1.5, 25%) : ${plansClosEfficaces}/${plansClos.length} plan(s) clos avec vérification de l'efficacité documentée (≥15 car., §6.1.5 b 2)`,
+              ligneOptions
             ];
           } else {
-            // Report du poids de C sur A et B selon règle 3 (ratio = Σ(poids × valeur) / Σ(poids applicables))
-            const ratioFinal = (0.40 * ratioA + 0.30 * ratioB) / 0.70;
+            // Report du poids de C sur A, B et D selon règle 3 (ratio = Σ(poids × valeur) / Σ(poids applicables))
+            const ratioFinal = (0.35 * ratioA + 0.25 * ratioB + 0.15 * ratioD615) / 0.75;
             scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
-            detail = `Planification d'actions (§6.1.5) : couverture plans ${totalCouverts}/${totalPopulation} (${Math.round(ratioA * 100)}% [${risquesAvecPlanValide.length}/${nbRisques} risque(s), ${loisAvecPlanValide.length + exigencesAvecPlanValide.length}/${nbObligationsNC} obligation(s) NC]), responsable/échéance ${plansAvecRespEtDelai}/${plansLies.length || 1} (${Math.round(ratioB * 100)}%) · 0 plan clos (composante efficacité non applicable, poids reporté)`;
+            detail = `Planification d'actions (§6.1.5) : couverture plans ${totalCouverts}/${totalPopulation} (${Math.round(ratioA * 100)}% [${risquesAvecPlanValide.length}/${nbRisques} risque(s), ${loisAvecPlanValide.length + exigencesAvecPlanValide.length}/${nbObligationsNC} obligation(s) NC]), responsable/échéance ${plansAvecRespEtDelai}/${plansLies.length || 1} (${Math.round(ratioB * 100)}%), options considérées ${plansAvecOptions}/${plansLies.length || 1} (${Math.round(ratioD615 * 100)}%) · 0 plan clos (composante efficacité non applicable, poids reporté)`;
             preuves = [
-              `Couverture des risques actifs et obligations non conformes (poids reporté à 57,1%) : ${totalCouverts}/${totalPopulation} élément(s) couvert(s) (${nbRisques} risque(s) actif(s), ${nbObligationsNC} obligation(s) non conforme(s))`,
-              `Définition des responsabilités et échéances (poids reporté à 42,9%) : ${plansAvecRespEtDelai}/${plansLies.length} plan(s) lié(s) avec responsable et délai documentés`,
-              "Efficacité des plans (§6.1.5, 30%) : Aucun plan lié clôturé — composante non applicable (poids reporté sur A et B)"
+              `Couverture des risques et opportunités actifs et des obligations non conformes (poids reporté à 46,7%) : ${totalCouverts}/${totalPopulation} élément(s) couvert(s) (${nbRisques} risque(s) ou opportunité(s) actif(s), ${nbObligationsNC} obligation(s) non conforme(s))`,
+              `Définition des responsabilités et échéances (poids reporté à 33,3%) : ${plansAvecRespEtDelai}/${plansLies.length} plan(s) lié(s) avec responsable et délai documentés`,
+              "Efficacité des plans (§6.1.5, 25%) : Aucun plan lié clôturé — composante non applicable (poids reporté sur A, B et D)",
+              ligneOptions.replace('(§6.1.5, 15%)', '(§6.1.5, poids reporté à 20%)')
             ];
           }
         }
@@ -5313,12 +5422,12 @@ class DB {
       } else if (clause.id === '14001-7.2') {
         // Compétences (Clause 7.2 ISO 14001:2026)
         const targetEnd72 = this.getEndOfMonthDate(mois);
-        const targetEnd72Str = targetEnd72.toISOString().slice(0, 10);
+        const targetEnd72Str = toLocalDateString(targetEnd72);
         const targetStart72 = new Date(targetEnd72);
         targetStart72.setMonth(targetStart72.getMonth() - PERIODE_COMPETENCE_EFFICACITE_MOIS);
-        const targetStart72Str = targetStart72.toISOString().slice(0, 10);
+        const targetStart72Str = toLocalDateString(targetStart72);
 
-        const limiteControle72 = "La compétence réelle des personnes n'est pas mesurée, seulement les formations et l'évaluation de leur efficacité.";
+        const limiteControle72 = "La plateforme vérifie qui a été formé ; la compétence réelle sur le poste reste à juger par l'auditeur.";
 
         // A (50%) : sessions objet === 'COMPETENCE', norme in {ENVIRONNEMENT, MULTIPLE}, FAIT du mois vs cible
         const targetCompetence = (clause.objectifMensuel?.parSite || 1) * numSites;
@@ -5347,23 +5456,37 @@ class DB {
         const avecEfficacite = sessionsCompetence12Mois.filter(s => s.efficaciteEvaluee === true).length;
         const ratioB = totalCompetence12Mois > 0 ? (avecEfficacite / totalCompetence12Mois) : 0;
 
-        const ratioFinal = (0.50 * ratioA) + (0.50 * ratioB);
+        // C (30%) : §7.2 a et b — travailleurs actifs des postes à impact environnemental (déterminés par chantier dans
+        // Contexte environnemental) présents à au moins une formation environnementale des 12 mois (méthode Hydromines).
+        // Aucun poste déterminé ou aucun travailleur concerné = 0.
+        const sites72: Site[] = isAllSites ? ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'] : [site as Site];
+        const formesIds72 = new Set<string>();
+        sessionsCompetence12Mois.forEach(sb => (sb.participantsIds || []).forEach(id => formesIds72.add(id)));
+        const travailleursConcernes72 = this.getTravailleurs().filter(t => t.actif !== false && sites72.includes(t.site) &&
+          (allContexte.find(c => c.site === t.site)?.postesFormationEnv || []).includes((t.poste || '').trim()));
+        const formes72 = travailleursConcernes72.filter(t => formesIds72.has(t.id)).length;
+        const ratioC = travailleursConcernes72.length > 0 ? formes72 / travailleursConcernes72.length : 0;
+
+        const ratioFinal = (0.35 * ratioA) + (0.35 * ratioB) + (0.30 * ratioC);
         scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
-        detail = `Formations compétences environnementales du mois (50%) : ${nbCompetenceMois}/${targetCompetence} (${Math.round(ratioA * 100)}%), Efficacité évaluée sur 12 mois (50%) : ${avecEfficacite}/${totalCompetence12Mois} (${Math.round(ratioB * 100)}%)`;
+        detail = `Formations compétences environnementales du mois (35%) : ${nbCompetenceMois}/${targetCompetence} (${Math.round(ratioA * 100)}%), Efficacité évaluée sur 12 mois (35%) : ${avecEfficacite}/${totalCompetence12Mois} (${Math.round(ratioB * 100)}%), Travailleurs des postes concernés formés (30%) : ${formes72}/${travailleursConcernes72.length} (${Math.round(ratioC * 100)}%)`;
         preuves = [
-          `Sessions compétences environnementales réalisées (§7.2, 50%) : ${nbCompetenceMois}/${targetCompetence} session(s) ce mois`,
+          `Sessions compétences environnementales réalisées (§7.2, 35%) : ${nbCompetenceMois}/${targetCompetence} session(s) ce mois`,
+          travailleursConcernes72.length > 0
+            ? `Compétence par personne (§7.2 a et b, 30%) : ${formes72}/${travailleursConcernes72.length} travailleur(s) actif(s) des postes à impact environnemental présent(s) à une formation environnementale sur 12 mois (${Math.round(ratioC * 100)}%)`
+            : "Compétence par personne (§7.2 a et b, 30%) : aucun poste à impact environnemental déterminé (Cartographie Processus › Contexte environnemental) ou aucun travailleur actif sur ces postes — 0",
           totalCompetence12Mois > 0
-            ? `Évaluation de l'efficacité des compétences (50%) : ${avecEfficacite}/${totalCompetence12Mois} session(s) avec efficacité évaluée sur les 12 derniers mois (${Math.round(ratioB * 100)}%)`
-            : "Évaluation de l'efficacité (50%) : Aucune session de formation aux compétences environnementales sur 12 mois (0 point)",
+            ? `Évaluation de l'efficacité des compétences (35%) : ${avecEfficacite}/${totalCompetence12Mois} session(s) avec efficacité évaluée sur les 12 derniers mois (${Math.round(ratioB * 100)}%)`
+            : "Évaluation de l'efficacité (35%) : Aucune session de formation aux compétences environnementales sur 12 mois (0 point)",
           limiteControle72
         ];
       } else if (clause.id === '14001-7.3') {
         // Sensibilisation (Clause 7.3 ISO 14001:2026)
         const targetEnd73 = this.getEndOfMonthDate(mois);
-        const targetEnd73Str = targetEnd73.toISOString().slice(0, 10);
+        const targetEnd73Str = toLocalDateString(targetEnd73);
         const targetStart73 = new Date(targetEnd73);
         targetStart73.setMonth(targetStart73.getMonth() - PERIODE_COUVERTURE_SUJETS_ENV_MOIS);
-        const targetStart73Str = targetStart73.toISOString().slice(0, 10);
+        const targetStart73Str = toLocalDateString(targetStart73);
 
         // A (50%) : sessions objet === 'SENSIBILISATION_ENV' FAIT du mois vs cible mensuelle
         const targetSensibEnv = (clause.objectifMensuel?.parSite || 4) * numSites;
@@ -5396,21 +5519,33 @@ class DB {
         const nbSujetsCouverts = sujetsCouverts.size;
         const ratioB = Math.min(nbSujetsCouverts / 4, 1);
 
-        const ratioFinal = (0.50 * ratioA) + (0.50 * ratioB);
+        // C (30%) : §7.3 « persons doing work under the organization's control are aware » — part des travailleurs actifs
+        // présents (liste nominative) à au moins une séance environnementale des 12 mois. Aucun travailleur enregistré = 0.
+        const sites73: Site[] = isAllSites ? ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'] : [site as Site];
+        const presentsIds73 = new Set<string>();
+        sensibEnv12Mois.forEach(sb => (sb.participantsIds || []).forEach(id => presentsIds73.add(id)));
+        const actifs73 = this.getTravailleurs().filter(t => t.actif !== false && sites73.includes(t.site));
+        const sensibilises73 = actifs73.filter(t => presentsIds73.has(t.id)).length;
+        const ratioC = actifs73.length > 0 ? sensibilises73 / actifs73.length : 0;
+
+        const ratioFinal = (0.35 * ratioA) + (0.35 * ratioB) + (0.30 * ratioC);
         scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
-        detail = `Séances de sensibilisation ENV du mois (50%) : ${nbSensibEnvMois}/${targetSensibEnv} (${Math.round(ratioA * 100)}%), Sujets normatifs couverts sur 12 mois (50%) : ${nbSujetsCouverts}/4 (${Math.round(ratioB * 100)}%)`;
+        detail = `Séances de sensibilisation ENV du mois (35%) : ${nbSensibEnvMois}/${targetSensibEnv} (${Math.round(ratioA * 100)}%), Sujets normatifs couverts sur 12 mois (35%) : ${nbSujetsCouverts}/4 (${Math.round(ratioB * 100)}%), Effectif sensibilisé sur 12 mois (30%) : ${sensibilises73}/${actifs73.length} (${Math.round(ratioC * 100)}%)`;
         preuves = [
-          `Volume de sensibilisation environnementale (§7.3, 50%) : ${nbSensibEnvMois}/${targetSensibEnv} séance(s) réalisée(s) ce mois`,
-          `Couverture thématique ISO 14001 §7.3 (50%) : ${nbSujetsCouverts}/4 sujets distincts abordés sous 12 mois (${Array.from(sujetsCouverts).join(', ') || 'aucun'})`,
+          `Volume de sensibilisation environnementale (§7.3, 35%) : ${nbSensibEnvMois}/${targetSensibEnv} séance(s) réalisée(s) ce mois`,
+          actifs73.length > 0
+            ? `Effectif sensibilisé (§7.3, 30%) : ${sensibilises73}/${actifs73.length} travailleur(s) actif(s) présent(s) à au moins une séance environnementale sur 12 mois (liste des présents) (${Math.round(ratioC * 100)}%)`
+            : "Effectif sensibilisé (§7.3, 30%) : aucun travailleur actif enregistré pour ce périmètre — 0",
+          `Couverture thématique ISO 14001 §7.3 (35%) : ${nbSujetsCouverts}/4 sujets distincts abordés sous 12 mois (${Array.from(sujetsCouverts).join(', ') || 'aucun'})`,
           `Période d'évaluation de la couverture thématique : ${PERIODE_COUVERTURE_SUJETS_ENV_MOIS} mois`
         ];
       } else if (clause.id === '14001-7.4') {
         // Communication (Clause 7.4 ISO 14001:2026)
         const targetEnd74 = this.getEndOfMonthDate(mois);
-        const targetEnd74Str = targetEnd74.toISOString().slice(0, 10);
+        const targetEnd74Str = toLocalDateString(targetEnd74);
         const targetStart74 = new Date(targetEnd74);
         targetStart74.setMonth(targetStart74.getMonth() - PERIODE_COMMUNICATION_ENV_MOIS);
-        const targetStart74Str = targetStart74.toISOString().slice(0, 10);
+        const targetStart74Str = toLocalDateString(targetStart74);
 
         const targetSites: Site[] = isAllSites
           ? ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER']
@@ -5420,7 +5555,8 @@ class DB {
         const messagesEnv12Mois = allMessages.filter(m => {
           const isEnvNorme = m.norme === 'ENVIRONNEMENT' || m.norme === 'MULTIPLE';
           if (!isEnvNorme) return false;
-          const mDate = m.dateEnvoi ? m.dateEnvoi.slice(0, 10) : '';
+          // dateEnvoi est un horodatage UTC : converti en date locale avant comparaison
+          const mDate = m.dateEnvoi ? toLocalDateString(new Date(m.dateEnvoi)) : '';
           return mDate >= targetStart74Str && mDate <= targetEnd74Str;
         });
 
@@ -5433,38 +5569,69 @@ class DB {
         // Communications externes ENV sur 12 mois avec decisionConsignee === true
         const commsEnv12Mois = allCommunicationsExternes.filter(c => {
           const isEnvNorme = c.norme === 'ENVIRONNEMENT' || c.norme === 'MULTIPLE';
-          const isConsignee = c.decisionConsignee === true;
-          if (!isEnvNorme || !isConsignee) return false;
+          if (!isEnvNorme) return false;
           const cDate = c.date ? c.date.slice(0, 10) : '';
           return cDate >= targetStart74Str && cDate <= targetEnd74Str;
         });
 
         // B : part des sites avec >= 1 communication externe ENV consignée
+        // Seules les communications ENVOYÉES relèvent de §7.4.3 ; les communications reçues relèvent de §7.4.1 (réponse)
+        // §7.4.3 « as required by its compliance obligations » : une communication envoyée à l'autorité ne compte
+        // que si le texte légal environnemental qui l'impose est indiqué (méthode Hydromines)
+        const envLawIds74 = new Set(LAWS_DATA.filter(l => CATEGORIES_LOIS_ENV.includes(l.category)).map(l => l.id));
+        const commEnvoyeeValide = (c: CommunicationExterne) => c.sens !== 'RECUE' &&
+          (c.destinataire !== 'AUTORITE' || Boolean(c.obligationLieeId && envLawIds74.has(c.obligationLieeId)));
         const sitesAvecCommExterne = targetSites.filter(s => {
-          return commsEnv12Mois.some(c => c.site === s || (c.site as any) === 'TOUS');
+          return commsEnv12Mois.some(c => commEnvoyeeValide(c) && (c.site === s || (c.site as any) === 'TOUS'));
         });
         const ratioB = targetSites.length > 0 ? (sitesAvecCommExterne.length / targetSites.length) : 0;
 
-        if (sitesAvecMessage.length === 0 && sitesAvecCommExterne.length === 0) {
+        // C : réponse aux communications reçues (§7.4.1) — non applicable s'il n'y a aucune communication reçue (poids reporté)
+        const recuesEnv = commsEnv12Mois.filter(c => c.sens === 'RECUE' && (isAllSites || c.site === site || (c.site as any) === 'TOUS'));
+        const recuesRepondues = recuesEnv.filter(c => Boolean(c.reponseDate) && (c.reponseResume || '').trim().length >= 15);
+        const hasC = recuesEnv.length > 0;
+        const ratioC = hasC ? recuesRepondues.length / recuesEnv.length : 0;
+
+        // D (20 %) : §7.4.2 b — séances environnementales des 12 mois où l'avis du personnel ET la suite donnée sont consignés
+        const sitesAvecContribution = targetSites.filter(sv => allSensibilisations.some(sb => {
+          if (sb.site !== sv) return false;
+          const isEnv = sb.norme === 'ENVIRONNEMENT' || sb.norme === 'MULTIPLE';
+          const isDone = sb.statut === 'FAIT' || (sb as any).statut === 'EFFECTUE';
+          const d = sb.date ? sb.date.slice(0, 10) : '';
+          return isEnv && isDone && d >= targetStart74Str && d <= targetEnd74Str &&
+            (sb.commentairesSalaries || '').trim().length >= 5 && (sb.actionsRetenues || '').trim().length >= 5;
+        }));
+        const ratioD74 = targetSites.length > 0 ? sitesAvecContribution.length / targetSites.length : 0;
+        if (sitesAvecMessage.length === 0 && sitesAvecCommExterne.length === 0 && recuesRepondues.length === 0 && sitesAvecContribution.length === 0) {
           scoreObtenu = 0;
           detail = "Aucune communication environnementale interne ni externe consignée sous 12 mois (clause 7.4)";
           preuves = [
             `0 site avec message officiel environnemental sous ${PERIODE_COMMUNICATION_ENV_MOIS} mois`,
-            `0 site avec communication externe environnementale consignée sous ${PERIODE_COMMUNICATION_ENV_MOIS} mois`,
-            "Non-conformité clause 7.4 : absence de processus de communication et décisions consignées"
+            `0 site avec communication externe environnementale consignée sous ${PERIODE_COMMUNICATION_ENV_MOIS} mois (une communication envoyée à l'autorité ne compte que si le texte légal qui l'impose est indiqué)`,
+            "Non-conformité clause 7.4 : aucune preuve de communication environnementale (§7.4.1)"
           ];
         } else {
-          const ratioFinal = (0.50 * ratioA) + (0.50 * ratioB);
+          const wA = hasC ? 0.30 : 0.40;
+          const wB = hasC ? 0.25 : 0.40;
+          const wC = hasC ? 0.25 : 0;
+          const wD = 0.20;
+          const ratioFinal = (wA * ratioA) + (wB * ratioB) + (wC * ratioC) + (wD * ratioD74);
           scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
-          detail = `Communication interne (50%) : ${sitesAvecMessage.length}/${targetSites.length} site(s) avec message officiel ENV (${Math.round(ratioA * 100)}%), Communication externe (50%) : ${sitesAvecCommExterne.length}/${targetSites.length} site(s) avec décision consignée (${Math.round(ratioB * 100)}%)`;
+          detail = `Communication interne (${Math.round(wA * 100)}%) : ${sitesAvecMessage.length}/${targetSites.length} site(s) avec message officiel ENV (${Math.round(ratioA * 100)}%), Communication externe (${Math.round(wB * 100)}%) : ${sitesAvecCommExterne.length}/${targetSites.length} site(s) avec communication externe consignée (${Math.round(ratioB * 100)}%)` +
+            (hasC ? `, Réponse aux communications reçues (${Math.round(wC * 100)}%) : ${recuesRepondues.length}/${recuesEnv.length} (${Math.round(ratioC * 100)}%)` : '') +
+            `, Contribution du personnel (20%) : ${sitesAvecContribution.length}/${targetSites.length} site(s) (${Math.round(ratioD74 * 100)}%)`;
           preuves = [
-            `Communication interne (§7.4.2, 50%) : ${sitesAvecMessage.length}/${targetSites.length} site(s) destinataire(s) d'au moins 1 message officiel environnemental sous 12 mois (${sitesAvecMessage.join(', ') || 'aucun'})`,
-            `Communication externe (§7.4.3, 50%) : ${sitesAvecCommExterne.length}/${targetSites.length} site(s) avec décision de communiquer consignée sous 12 mois (${sitesAvecCommExterne.join(', ') || 'aucun'})`,
+            `Communication interne (§7.4.2, ${Math.round(wA * 100)}%) : ${sitesAvecMessage.length}/${targetSites.length} site(s) destinataire(s) d'au moins 1 message officiel environnemental sous 12 mois (${sitesAvecMessage.join(', ') || 'aucun'})`,
+            `Communication externe (§7.4.3, ${Math.round(wB * 100)}%) : ${sitesAvecCommExterne.length}/${targetSites.length} site(s) avec au moins une communication externe environnementale envoyée et consignée sous 12 mois (${sitesAvecCommExterne.join(', ') || 'aucun'})`,
+            hasC
+              ? `Réponse aux communications reçues (§7.4.1, ${Math.round(wC * 100)}%) : ${recuesRepondues.length}/${recuesEnv.length} communication(s) reçue(s) avec date et résumé de réponse (≥15 car.)`
+              : "Réponse aux communications reçues (§7.4.1) : aucune communication reçue consignée sous 12 mois — composante non applicable (poids reporté)",
+            `Contribution du personnel à l'amélioration (§7.4.2 b, 20%) : ${sitesAvecContribution.length}/${targetSites.length} site(s) avec au moins une séance environnementale où l'avis des travailleurs et la suite donnée sont consignés (Dialogues de sécurité)`,
             `Fenêtre temporelle d'évaluation : ${PERIODE_COMMUNICATION_ENV_MOIS} mois glissants`
           ];
         }
       } else if (clause.id === '14001-8.1') {
-        const limiteControle = "La maîtrise opérationnelle fine des processus fournis de l'extérieur n'est pas évaluée.";
+        const limiteControle = "Le travail des prestataires sur le site se vérifie sur place par l'auditeur.";
 
         // A (40%) : Maîtrise des aspects — part des risques actifs ENVIRONNEMENT / MULTIPLE ayant mesuresMaitrise.length >= 1
         // Aucun risque environnemental actif -> clause = 0
@@ -5513,7 +5680,7 @@ class DB {
           let resolues = 0;
           let enCoursNonEchues = 0;
           if (isCApplicable) {
-            const todayDateStr = new Date().toISOString().slice(0, 10);
+            const todayDateStr = toLocalDateString(new Date());
             const evalDateStr = this.getEndOfMonthDateStr(mois);
             const refDateStr = todayDateStr < evalDateStr ? todayDateStr : evalDateStr;
 
@@ -5536,56 +5703,92 @@ class DB {
           let sumPoids = pA;
           let sumProduits = pA * ratioA;
 
-          if (isBApplicable) {
-            sumPoids += pB;
-            sumProduits += pB * ratioB;
-          }
+          // Toujours comptée : Hydromines a toujours des fournisseurs et prestataires à impact (gasoil, explosifs, huiles,
+          // collecte des déchets). Aucun enregistré = 0 (décision Hydromines du 23 novembre 2026)
+          sumPoids += pB;
+          sumProduits += pB * ratioB;
           if (isCApplicable) {
             sumPoids += pC;
             sumProduits += pC * ratioC;
           }
+          // D (20 %) : changements environnementaux non prévus des 12 derniers mois revus (conséquences) et traités (action ou revue des résultats)
+          const debut81 = toLocalDateString(new Date(Number(mois.slice(0, 4)), Number(mois.slice(5, 7)) - 12, 1));
+          const changementsNonPrevus = allChangements.filter(c =>
+            (isAllSites || c.site === site || c.site === 'TOUS') &&
+            (c.typeRisque === 'ENVIRONNEMENT' || c.typeRisque === 'MULTIPLE') &&
+            c.typeChangement === 'NON_PLANIFIE' && c.statut !== 'ANNULE' &&
+            Boolean(c.dateEvaluation) && c.dateEvaluation >= debut81 && c.dateEvaluation <= endOfMonthDateStr);
+          const isDApplicable = changementsNonPrevus.length > 0;
+          const nonPrevusRevus = changementsNonPrevus.filter(c => (c.consequencesPotentielles || '').trim().length >= 15 &&
+            (Boolean(c.planActionId) || (c.revueResultats || '').trim().length >= 15)).length;
+          const pD = 0.20;
+          if (isDApplicable) {
+            sumPoids += pD;
+            sumProduits += pD * (nonPrevusRevus / changementsNonPrevus.length);
+          }
+
+          // E (20 %) : enlèvements de déchets dangereux des 12 derniers mois avec n° de bordereau et scan joint
+          // (Paramètres › Configuration). Aucun enlèvement enregistré = 0 (méthode Hydromines : Hydromines produit
+          // toujours des huiles usagées, filtres et chiffons souillés)
+          const debutDechets = toLocalDateString(new Date(Number(mois.slice(0, 4)), Number(mois.slice(5, 7)) - 12, 1));
+          const enlevements = this.getEnlevementsDechets().filter(x => (isAllSites || x.site === site) &&
+            x.date >= debutDechets && x.date <= endOfMonthDateStr);
+          const enlevementsProuves = enlevements.filter(x => (x.numeroBordereau || '').trim().length > 0 && Boolean(x.scanUrl)).length;
+          const ratioE = enlevements.length > 0 ? enlevementsProuves / enlevements.length : 0;
+          const pE = 0.20;
+          sumPoids += pE;
+          sumProduits += pE * ratioE;
 
           const ratioFinal = sumProduits / sumPoids;
           scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
 
           const pctA = Math.round((pA / sumPoids) * 100);
-          const pctB = isBApplicable ? `${Math.round((pB / sumPoids) * 100)}%` : 'non applicable';
+          const pctB = `${Math.round((pB / sumPoids) * 100)}%`;
           const pctC = isCApplicable ? `${Math.round((pC / sumPoids) * 100)}%` : 'non applicable';
 
-          detail = `Aspects maîtrisés (${pctA}%) : ${avecMesures}/${activeRisksEnv.length} (${Math.round(ratioA * 100)}%), Fournisseurs (${pctB}) : ${isBApplicable ? `${approuvesCount}/${fournisseursEnv.length} approuvés, dont ${informesCount} informés (${Math.round(ratioB * 100)}%)` : 'reporté'}, Anomalies (${pctC}) : ${isCApplicable ? `${resolues + enCoursNonEchues}/${itemsAnomaliesEnv.length} (${Math.round(ratioC * 100)}%)` : 'reporté'}`;
+          const pctD = isDApplicable ? `${Math.round((pD / sumPoids) * 100)}%` : 'non applicable';
+          detail = `Aspects maîtrisés (${pctA}%) : ${avecMesures}/${activeRisksEnv.length} (${Math.round(ratioA * 100)}%), Fournisseurs (${pctB}) : ${isBApplicable ? `${approuvesCount}/${fournisseursEnv.length} approuvés, dont ${informesCount} informés (${Math.round(ratioB * 100)}%)` : 'aucun enregistré (0)'}, Anomalies (${pctC}) : ${isCApplicable ? `${resolues + enCoursNonEchues}/${itemsAnomaliesEnv.length} (${Math.round(ratioC * 100)}%)` : 'reporté'}, Changements non prévus (${pctD}) : ${isDApplicable ? `${nonPrevusRevus}/${changementsNonPrevus.length} revus` : 'aucun sur 12 mois'}, Déchets dangereux enlevés avec bordereau (${Math.round((pE / sumPoids) * 100)}%) : ${enlevements.length > 0 ? `${enlevementsProuves}/${enlevements.length}` : 'aucun enlèvement enregistré (0)'}`;
 
           preuves = [
             `Maîtrise des aspects environnementaux (${pctA}%) : ${avecMesures}/${activeRisksEnv.length} aspect(s) actif(s) avec mesures de maîtrise définies (${Math.round(ratioA * 100)}%)`,
             isBApplicable
               ? `Fournisseurs/procurement environnemental (${pctB}) : ${approuvesCount} approuvé(s) sur ${fournisseursEnv.length}, dont ${informesCount} informé(s) des exigences environnementales (${conformesBCount} conforme(s))`
-              : "Fournisseurs/procurement environnemental : Aucun fournisseur concerné (composante non applicable, poids reporté)",
+              : `Fournisseurs/procurement environnemental (${pctB}) : aucun fournisseur ni prestataire environnemental enregistré — 0 (gasoil, explosifs, huiles, collecte des déchets à enregistrer dans Fournisseurs & Prestataires)`,
             isCApplicable
               ? `Traitement des anomalies environnementales (${pctC}) : ${resolues} résolue(s), ${enCoursNonEchues} en cours non échue(s) sur ${itemsAnomaliesEnv.length} anomalie(s)`
               : "Traitement des anomalies environnementales : Aucune anomalie environnementale ce mois (composante non applicable, poids reporté)",
+            isDApplicable
+              ? `Changements non prévus (${Math.round((pD / sumPoids) * 100)}%) : ${nonPrevusRevus}/${changementsNonPrevus.length} changement(s) environnemental(aux) non prévu(s) avec conséquences revues et action ou revue des résultats documentée`
+              : "Changements non prévus : aucun changement environnemental non prévu sur 12 mois (composante non applicable, poids reporté)",
+            enlevements.length > 0
+              ? `Déchets dangereux (${Math.round((pE / sumPoids) * 100)}%) : ${enlevementsProuves}/${enlevements.length} enlèvement(s) des 12 derniers mois avec n° de bordereau et scan joint (${Math.round(ratioE * 100)}%)`
+              : `Déchets dangereux (${Math.round((pE / sumPoids) * 100)}%) : aucun enlèvement enregistré sur 12 mois — 0 (Paramètres › Configuration › Enlèvements de déchets dangereux)`,
             limiteControle
           ];
         }
       } else if (clause.id === '14001-8.2') {
         const targetEnd = this.getEndOfMonthDate(mois);
-        const targetEndStr = targetEnd.toISOString().slice(0, 10);
+        const targetEndStr = toLocalDateString(targetEnd);
         const targetStartUrg = new Date(targetEnd);
         targetStartUrg.setMonth(targetStartUrg.getMonth() - PERIODE_REFERENCE_URGENCE_MOIS);
-        const targetStartUrgStr = targetStartUrg.toISOString().slice(0, 10);
+        const targetStartUrgStr = toLocalDateString(targetStartUrg);
 
         const sitesCibles = isAllSites ? (['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'] as Site[]) : [site as Site];
 
         // A (30 %) : sites avec ≥ 1 document clauseId '14001-8.2' en vigueur et révision non échue
-        const sitesAvecPlan = sitesCibles.filter(s => {
-          return allDocs.some(d => {
+        // Chaque site compte au prorata du contenu vérifié de son meilleur plan (liste de contrôle §8.2)
+        const couverturePlanParSite = sitesCibles.map(s => {
+          const valides = allDocs.filter(d => {
             if (d.clauseId !== '14001-8.2') return false;
             if (d.statut !== 'EN_VIGUEUR') return false;
             const matchSite = !d.site || d.site === 'TOUS' || d.site === s;
             if (!matchSite) return false;
-            const isNonEchue = !d.dateProchRevision || d.dateProchRevision >= targetEndStr;
-            return isNonEchue;
+            return !d.dateProchRevision || d.dateProchRevision >= targetEndStr;
           });
-        }).length;
-        const ratioA = sitesCibles.length > 0 ? (sitesAvecPlan / sitesCibles.length) : 0;
+          return valides.length > 0 ? Math.max(...valides.map(d => this.couvertureContenu(d))) : -1;
+        });
+        const sitesAvecPlan = couverturePlanParSite.filter(c => c >= 0).length;
+        const ratioA = sitesCibles.length > 0 ? (couverturePlanParSite.reduce((a, c) => a + Math.max(c, 0), 0) / sitesCibles.length) : 0;
 
         // B (20 %) : sites avec ≥ 1 sensibilisation objet === 'URGENCE' FAIT et norme in {ENVIRONNEMENT, MULTIPLE} (sur 12 mois)
         const sitesAvecSensibUrg = sitesCibles.filter(s => {
@@ -5599,7 +5802,12 @@ class DB {
             return sbDate >= targetStartUrgStr && sbDate <= targetEndStr;
           });
         }).length;
-        const ratioB = sitesCibles.length > 0 ? (sitesAvecSensibUrg / sitesCibles.length) : 0;
+        // §8.2 f : information aux parties intéressées concernées — moitié de B : un exercice ou une urgence environnementale
+        // des 12 mois avec parties externes informées, par chantier
+        const sitesAvecPartiesInformees = sitesCibles.filter(s => allExercicesUrgence.some(ex => ex.site === s &&
+          (ex.typeUrgence === 'ENVIRONNEMENT' || ex.typeUrgence === 'MIXTE') && ex.partiesExternesInformees === true &&
+          (ex.date || '').slice(0, 10) >= targetStartUrgStr && (ex.date || '').slice(0, 10) <= targetEndStr)).length;
+        const ratioB = sitesCibles.length > 0 ? (0.5 * sitesAvecSensibUrg + 0.5 * sitesAvecPartiesInformees) / sitesCibles.length : 0;
 
         // C (30 %) : sites avec ≥ 1 ExerciceUrgence de type SUR_TABLE/SIMULATION/EVACUATION et typeUrgence in {ENVIRONNEMENT, MIXTE} (sur 12 mois)
         const sitesAvecExercice = sitesCibles.filter(s => {
@@ -5631,8 +5839,17 @@ class DB {
           ratioD = avecRevisionOuAction / exercicesEnvPeriode.length;
         }
 
-        // Pondération : 30% plan + 20% formation + 30% exercices + 20% révision
-        const ratioFinal = (0.30 * ratioA) + (0.20 * ratioB) + (0.30 * ratioC) + (0.20 * ratioD);
+        // E : urgences environnementales réelles (§8.2 b et c) — réponse apportée et atténuation des impacts documentées
+        const urgencesReelles = exercicesEnvPeriode.filter(ex => ex.type === 'URGENCE_REELLE');
+        const urgencesDocumentees = urgencesReelles.filter(ex =>
+          (ex.reponseApportee || '').trim().length >= 15 && (ex.attenuationImpacts || '').trim().length >= 15).length;
+        const hasE = urgencesReelles.length > 0;
+        const ratioE = hasE ? urgencesDocumentees / urgencesReelles.length : 0;
+
+        // Pondération : 30% plan + 20% formation + 30% exercices + 20% révision ; avec urgence réelle : 25/15/25/15 + 20 % réponse
+        const ratioFinal = hasE
+          ? (0.25 * ratioA) + (0.15 * ratioB) + (0.25 * ratioC) + (0.15 * ratioD) + (0.20 * ratioE)
+          : (0.30 * ratioA) + (0.20 * ratioB) + (0.30 * ratioC) + (0.20 * ratioD);
         scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
 
         // Alertes d'urgence environnementales (restent en preuves sans attribution de points)
@@ -5641,15 +5858,20 @@ class DB {
           return matchSite && (a.typeUrgence === 'ENVIRONNEMENT' || a.typeUrgence === 'MIXTE');
         });
 
-        detail = `Plans d'urgence (30%) : ${sitesAvecPlan}/${sitesCibles.length} site(s) (${Math.round(ratioA * 100)}%), Formation urgence env. (20%) : ${sitesAvecSensibUrg}/${sitesCibles.length} site(s) (${Math.round(ratioB * 100)}%), Exercices périodiques (30%) : ${sitesAvecExercice}/${sitesCibles.length} site(s) (${Math.round(ratioC * 100)}%), Retours d'expérience/CAPA (20%) : ${avecRevisionOuAction}/${exercicesEnvPeriode.length} (${Math.round(ratioD * 100)}%)`;
+        const [wA82, wB82, wC82, wD82] = hasE ? [25, 15, 25, 15] : [30, 20, 30, 20];
+        detail = `Plans d'urgence (${wA82}%) : ${sitesAvecPlan}/${sitesCibles.length} site(s) (${Math.round(ratioA * 100)}%), Formation et information urgence env. (${wB82}%) : formés ${sitesAvecSensibUrg}/${sitesCibles.length}, parties informées ${sitesAvecPartiesInformees}/${sitesCibles.length} site(s) (${Math.round(ratioB * 100)}%), Exercices périodiques (${wC82}%) : ${sitesAvecExercice}/${sitesCibles.length} site(s) (${Math.round(ratioC * 100)}%), Retours d'expérience/CAPA (${wD82}%) : ${avecRevisionOuAction}/${exercicesEnvPeriode.length} (${Math.round(ratioD * 100)}%)` +
+          (hasE ? `, Urgences réelles traitées (20%) : ${urgencesDocumentees}/${urgencesReelles.length} (${Math.round(ratioE * 100)}%)` : '');
 
         preuves = [
-          `Plans d'urgence environnementale en vigueur non échus (30%) : ${sitesAvecPlan}/${sitesCibles.length} site(s) couvert(s) par un document 14001-8.2 conforme`,
-          `Sensibilisations et formations urgence environnementale (20%) : ${sitesAvecSensibUrg}/${sitesCibles.length} site(s) avec séance d'urgence env. réalisée sur 12 mois`,
-          `Exercices d'urgence environnementale (30%) : ${sitesAvecExercice}/${sitesCibles.length} site(s) avec exercice simulé/table/évacuation réalisé sur 12 mois`,
+          `Plans d'urgence environnementale en vigueur non échus (${hasE ? 25 : 30}%) : ${sitesAvecPlan}/${sitesCibles.length} site(s) couvert(s) par un document 14001-8.2, comptés au prorata du contenu vérifié (${Math.round(ratioA * 100)}%)`,
+          hasE
+            ? `Urgences réelles (§8.2 b et c, 20%) : ${urgencesDocumentees}/${urgencesReelles.length} avec réponse apportée et atténuation des impacts documentées`
+            : "Urgences réelles (§8.2 b et c) : aucune urgence environnementale réelle sur la période (composante non applicable)",
+          `Formation et information (§8.2 f, ${wB82}%) : ${sitesAvecSensibUrg}/${sitesCibles.length} site(s) avec séance d'urgence env. sur 12 mois (moitié) ; ${sitesAvecPartiesInformees}/${sitesCibles.length} site(s) avec parties externes informées lors d'un exercice ou d'une urgence (moitié)`,
+          `Exercices d'urgence environnementale (${wC82}%) : ${sitesAvecExercice}/${sitesCibles.length} site(s) avec exercice simulé/table/évacuation réalisé sur 12 mois`,
           exercicesEnvPeriode.length > 0
-            ? `Révision du plan / CAPA post-exercice (20%) : ${avecRevisionOuAction}/${exercicesEnvPeriode.length} exercice(s) env. avec plan révisé ou CAPA engagée`
-            : "Révision du plan / CAPA post-exercice (20%) : Aucun exercice d'urgence environnementale réalisé sur la période (0%)",
+            ? `Révision du plan / CAPA post-exercice (${wD82}%) : ${avecRevisionOuAction}/${exercicesEnvPeriode.length} exercice(s) env. avec plan révisé ou CAPA engagée`
+            : `Révision du plan / CAPA post-exercice (${wD82}%) : Aucun exercice d'urgence environnementale réalisé sur la période (0%)`,
           alertsEnv.length > 0
             ? `Information : ${alertsEnv.length} alerte(s) d'urgence environnementale tracée(s) dans le registre (sans attribution de points)`
             : "Information : Aucune alerte d'urgence environnementale déclenchée sur la période"
@@ -5670,7 +5892,9 @@ class DB {
         const evaluables = items.filter(m => this.getEnvMonitoringEvaluation(m).evaluable);
         const nonEvaluablesCount = total - evaluables.length;
         const conformes = evaluables.filter(m => this.isEnvMonitoringConforme(m)).length;
-        const avecAspectLie = items.filter(m => Boolean(m.aspectEnvironnementalLie && m.aspectEnvironnementalLie.trim() !== '')).length;
+        // Rattachement compté seulement s'il pointe vers un aspect environnemental existant du registre du même site
+        const avecAspectLie = items.filter(m => Boolean(m.aspectEnvironnementalLie) && allRisques.some(r =>
+          r.id === m.aspectEnvironnementalLie && r.site === m.site && (r.typeRisque === 'ENVIRONNEMENT' || r.typeRisque === 'MULTIPLE'))).length;
 
         // Équipements à usage environnemental
         const equipementsEnv = allEquipements.filter(e => {
@@ -5690,29 +5914,41 @@ class DB {
         }
 
         // Décompte des seuils non validés
-        const siteSeuilsAll = allSeuils.filter(s => s.actif && (s.site === 'TOUS' || s.site === site));
+        const siteSeuilsAll = allSeuils.filter(s => s.actif && (isAllSites || s.site === 'TOUS' || s.site === site));
         const nonValidesSeuilsCount = siteSeuilsAll.filter(s => !s.valide).length;
 
         const hasEvaluables = evaluables.length > 0;
         const ratioQuantite = Math.min(total / Math.max(targetReleves, 1), 1);
         const ratioTracabilite = total > 0 ? (avecAspectLie / total) : 0;
-        let ratioConformite = 0;
-        if (hasEvaluables) {
-          ratioConformite = conformes / evaluables.length;
-        }
+        // Sans critère validé, un relevé ne prouve pas la conformité : il compte 0 (décision Hydromines du 23 novembre 2026 : un relevé sans seuil validé est compté non conforme, §9.1.1 c)
+        const ratioConformite = total > 0 ? conformes / total : 0;
 
-        // Calcul dynamique des poids (40 / 20 / 20 / 20 avec report)
+        // §9.1.1 : résultats de performance communiqués — un message officiel environnemental marqué
+        // « résultats de performance » visant le chantier, envoyé dans le mois évalué ou le mois précédent (méthode Hydromines)
+        const [anRes, moisRes] = mois.split('-').map(Number);
+        const debutResultats = toLocalDateString(new Date(anRes, moisRes - 2, 1));
+        const finResultats = endOfMonthDateStr;
+        const sitesResultats: Site[] = isAllSites ? ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'] : [site as Site];
+        const sitesAvecResultats = sitesResultats.filter(sv => allMessages.some(m => {
+          if (!m.resultatsPerformance || !(m.norme === 'ENVIRONNEMENT' || m.norme === 'MULTIPLE')) return false;
+          if (!(m.destinataires === 'TOUS' || m.destinataires === sv)) return false;
+          const d = m.dateEnvoi ? toLocalDateString(new Date(m.dateEnvoi)) : '';
+          return d >= debutResultats && d <= finResultats;
+        })).length;
+        const ratioResultats = sitesAvecResultats / sitesResultats.length;
+
+        // Poids : 35 conformité / 20 volume / 15 traçabilité / 10 résultats communiqués / 20 équipements (reportés s'il n'y en a aucun)
         let sumPoids = 0;
         let sumValeursPonderees = 0;
 
-        if (hasEvaluables) {
-          sumPoids += 0.40;
-          sumValeursPonderees += 0.40 * ratioConformite;
-        }
+        sumPoids += 0.35;
+        sumValeursPonderees += 0.35 * ratioConformite;
         sumPoids += 0.20;
         sumValeursPonderees += 0.20 * ratioQuantite;
-        sumPoids += 0.20;
-        sumValeursPonderees += 0.20 * ratioTracabilite;
+        sumPoids += 0.15;
+        sumValeursPonderees += 0.15 * ratioTracabilite;
+        sumPoids += 0.10;
+        sumValeursPonderees += 0.10 * ratioResultats;
         if (hasEquipementsEnv) {
           sumPoids += 0.20;
           sumValeursPonderees += 0.20 * ratioEtalonnage;
@@ -5721,29 +5957,30 @@ class DB {
         const ratioFinal = sumPoids > 0 ? (sumValeursPonderees / sumPoids) : 0;
         scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
 
-        const partConformite = hasEvaluables
-          ? `${conformes}/${evaluables.length} conforme(s) aux seuils (${Math.round(ratioConformite * 100)}%)`
-          : "conformité aux seuils : non applicable (aucun relevé évaluable)";
-        const partNonEval = nonEvaluablesCount > 0 ? `, ${nonEvaluablesCount} relevé(s) sans seuil applicable, non évalué(s)` : "";
+        const partConformite = total > 0
+          ? `Conformité aux seuils (35%) : ${conformes}/${total} relevé(s) conforme(s) (${Math.round(ratioConformite * 100)}%)`
+          : "Conformité aux seuils (35%) : aucun relevé — 0";
+        const partNonEval = nonEvaluablesCount > 0 ? `, dont ${nonEvaluablesCount} relevé(s) sans seuil validé, compté(s) non conforme(s)` : "";
         const partNonValides = nonValidesSeuilsCount > 0 ? `, ${nonValidesSeuilsCount} seuil(s) non validé(s) ignoré(s)` : "";
         const partEtal = hasEquipementsEnv
           ? `Équipements étalonnés : ${etalonnesValides}/${equipementsEnv.length} (${Math.round(ratioEtalonnage * 100)}%)`
           : "Équipements étalonnés : non applicable (aucun équipement ENV)";
 
-        detail = `${partConformite}${partNonEval}${partNonValides}, Volume : ${total}/${targetReleves} (${Math.round(ratioQuantite * 100)}%), Traçabilité AES : ${avecAspectLie}/${total || 1} (${Math.round(ratioTracabilite * 100)}%), ${partEtal}`;
+        detail = `${partConformite}${partNonEval}${partNonValides}, Volume : ${total}/${targetReleves} (${Math.round(ratioQuantite * 100)}%), Traçabilité AES : ${avecAspectLie}/${total || 1} (${Math.round(ratioTracabilite * 100)}%), Résultats communiqués : ${sitesAvecResultats}/${sitesResultats.length} site(s), ${partEtal}`;
 
         preuves = [
-          hasEvaluables
-            ? `Surveillance environnementale : ${conformes}/${evaluables.length} relevé(s) évaluable(s) conforme(s) aux seuils environnementaux applicables (${Math.round(ratioConformite * 100)}%)`
-            : "Surveillance environnementale : conformité aux seuils non applicable (aucun relevé évaluable, poids reporté)",
-          ...(nonEvaluablesCount > 0 ? [`Information : ${nonEvaluablesCount} relevé(s) sans seuil applicable, non évalué(s)`] : []),
+          total > 0
+            ? `Conformité aux seuils validés (35%) : ${conformes}/${total} relevé(s) conforme(s) (${Math.round(ratioConformite * 100)}%)`
+            : "Conformité aux seuils validés (35%) : aucun relevé sur la période — 0",
+          ...(nonEvaluablesCount > 0 ? [`${nonEvaluablesCount} relevé(s) sans seuil validé applicable : compté(s) non conforme(s) — définir et valider les seuils (Paramètres › Configuration, §9.1.1 c)`] : []),
           ...(nonValidesSeuilsCount > 0 ? [`Information : ${nonValidesSeuilsCount} seuil(s) non validé(s) ignoré(s)`] : []),
           `Volume de surveillance terrain : ${total}/${targetReleves} relevé(s) attendu(s) pour la période (${Math.round(ratioQuantite * 100)}%)`,
-          `Traçabilité aux aspects environnementaux : ${avecAspectLie}/${total || 1} relevé(s) explicitement rattaché(s) au registre des risques environnementaux (Clause 6.1.2) (${Math.round(ratioTracabilite * 100)}%)`,
+          `Résultats de performance communiqués (§9.1.1, 10%) : ${sitesAvecResultats}/${sitesResultats.length} site(s) avec un message officiel « résultats de performance » ce mois ou le mois précédent (Paramètres › Messagerie)`,
+          `Traçabilité aux aspects environnementaux (15%) : ${avecAspectLie}/${total || 1} relevé(s) explicitement rattaché(s) au registre des risques environnementaux (Clause 6.1.2) (${Math.round(ratioTracabilite * 100)}%)`,
           hasEquipementsEnv
             ? `Équipements à usage environnemental étalonnés et valides (§9.1) : ${etalonnesValides}/${equipementsEnv.length} équipement(s) (${Math.round(ratioEtalonnage * 100)}%)`
             : "Équipements à usage environnemental : aucun équipement ENV enregistré (composante non applicable, poids reporté)",
-          "Les critères d'évaluation (seuils) viennent du donneur d'ordre ou du chantier ; ils ne sont pas fixés par la plateforme."
+          "Les critères d'évaluation (seuils) viennent du donneur d'ordre ou du site ; ils ne sont pas fixés par la plateforme."
         ];
       } else if (clause.id === '14001-9.1.2') {
         // Évaluation de la conformité (Clause 9.1.2) : 40% obligations de conformité (lois + exigences site/client) + 30% registre documentaire + 30% surveillance terrain
@@ -5751,10 +5988,10 @@ class DB {
         const endOfMonthStr = this.getEndOfMonthDateStr(mois);
         const twelveMonthsAgo = new Date(endOfMonth);
         twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - PERIODE_REFERENCE_SURVEILLANCE_ENV_MOIS);
-        const twelveMonthsAgoStr = twelveMonthsAgo.toISOString().slice(0, 10);
+        const twelveMonthsAgoStr = toLocalDateString(twelveMonthsAgo);
 
         // Décompte des seuils non validés
-        const siteSeuilsAll = allSeuils.filter(s => s.actif && (s.site === 'TOUS' || s.site === site));
+        const siteSeuilsAll = allSeuils.filter(s => s.actif && (isAllSites || s.site === 'TOUS' || s.site === site));
         const nonValidesSeuilsCount = siteSeuilsAll.filter(s => !s.valide).length;
 
         // A (40%) : Obligations de conformité applicables (textes légaux ENV + exigences client/site/volontaires avec applicable === 'OUI' déterminées sous 12 mois)
@@ -5768,7 +6005,7 @@ class DB {
             conformesLois += 1;
           } else if (ev.statutConformite === 'NON_CONFORME' && ev.planActionId) {
             const plan = allPlanActions.find(p => p.id === ev.planActionId);
-            if (plan && (plan.statut as string) !== 'ANNULE') {
+            if (plan) {
               sousCapaLois += 1;
             }
           }
@@ -5781,7 +6018,7 @@ class DB {
             conformesExigences += 1;
           } else if (ex.statutConformite === 'NON_CONFORME' && ex.planActionId) {
             const plan = allPlanActions.find(p => p.id === ex.planActionId);
-            if (plan && (plan.statut as string) !== 'ANNULE') {
+            if (plan) {
               sousCapaExigences += 1;
             }
           }
@@ -5790,11 +6027,11 @@ class DB {
         // 1. Délais de validité de détermination
         const targetEndLegal = new Date(endOfMonth);
         targetEndLegal.setMonth(targetEndLegal.getMonth() - PERIODE_REVUE_LEGALE_MOIS);
-        const twelveMonthsAgoLegalStr = targetEndLegal.toISOString().slice(0, 10);
+        const twelveMonthsAgoLegalStr = toLocalDateString(targetEndLegal);
 
         const targetEndExig = new Date(endOfMonth);
         targetEndExig.setMonth(targetEndExig.getMonth() - PERIODE_REVUE_EXIGENCES_MOIS);
-        const twelveMonthsAgoExigStr = targetEndExig.toISOString().slice(0, 10);
+        const twelveMonthsAgoExigStr = toLocalDateString(targetEndExig);
 
         // 2. Périmètre des chantiers
         const targetSites: Site[] = isAllSites ? ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'] : [site as Site];
@@ -5804,10 +6041,8 @@ class DB {
         for (const s of targetSites) {
           for (const lawId of envLawIds) {
             const ev = allLoiEvaluations.find(e => e.site === s && e.lawId === lawId);
-            if (ev && ev.applicable === 'OUI') {
-              continue;
-            }
-            if (ev && ev.applicable === 'NON' && ev.dateDetermination && ev.dateDetermination >= twelveMonthsAgoLegalStr && ev.dateDetermination <= endOfMonthStr) {
+            // Déterminée = décision OUI ou NON datée sous 12 mois ; une décision plus ancienne doit être revue (comptée 0)
+            if (ev && (ev.applicable === 'OUI' || ev.applicable === 'NON') && ev.dateDetermination && ev.dateDetermination >= twelveMonthsAgoLegalStr && ev.dateDetermination <= endOfMonthStr) {
               continue;
             }
             loisNonDeterminees++;
@@ -5819,8 +6054,7 @@ class DB {
           if (e.kind !== 'EXIGENCE' || e.actif === false) return false;
           const matchSite = isAllSites || e.site === site || e.site === 'TOUS';
           if (!matchSite) return false;
-          if (e.applicable === 'OUI') return false;
-          if (e.applicable === 'NON' && e.dateDetermination && e.dateDetermination >= twelveMonthsAgoExigStr && e.dateDetermination <= endOfMonthStr) {
+          if ((e.applicable === 'OUI' || e.applicable === 'NON') && e.dateDetermination && e.dateDetermination >= twelveMonthsAgoExigStr && e.dateDetermination <= endOfMonthStr) {
             return false;
           }
           return true;
@@ -5835,18 +6069,22 @@ class DB {
         const ratioA = hasObligations ? (conformesTotal * 1 + sousCapaTotal * 0.5) / totalApplicables : 0;
 
         // B (30%) : Registre documentaire d'évaluation de conformité
-        const docs = allDocs.filter(d => {
-          const matchSite = isAllSites || d.site === site || d.site === 'TOUS';
-          const titre = (d.titre || '').toLowerCase();
-          const desc = (d.description || '').toLowerCase();
-          const isEnvLegal = d.clauseId === '14001-9.1.2' || 
-            (d.categorie === 'REGISTRE' && (titre.includes('réglementaire') || titre.includes('légal') || titre.includes('aspects')) && (titre.includes('env') || desc.includes('env')));
-          return matchSite && isEnvLegal;
+        // Seuls les documents rattachés à la clause 14001-9.1.2, EN_VIGUEUR et non échus comptent ; chaque chantier évalué
+        // est couvert par son registre (ou un registre commun « TOUS »), au prorata du contenu vérifié (liste de contrôle §9.1.2)
+        const sitesRegistre: Site[] = isAllSites ? targetSitesList : [site as Site];
+        const registresValides = allDocs.filter(d => {
+          if (d.clauseId !== '14001-9.1.2' || d.statut !== 'EN_VIGUEUR') return false;
+          const dateRevision = (d as any).dateProchaineRevision || d.dateProchRevision;
+          return !dateRevision || dateRevision >= endOfMonthStr;
         });
-        const totalDocs = docs.length;
-        const docsEnVigueur = docs.filter(d => d.statut === 'EN_VIGUEUR').length;
-        const hasDocs = totalDocs > 0;
-        const ratioDocs = hasDocs ? (docsEnVigueur / totalDocs) : 0;
+        const couverturesRegistre = sitesRegistre.map(s => {
+          const docsSite = registresValides.filter(d => d.site === 'TOUS' || d.site === s);
+          return docsSite.length > 0 ? Math.max(...docsSite.map(d => this.couvertureContenu(d))) : 0;
+        });
+        const totalDocs = sitesRegistre.length;
+        const docsEnVigueur = sitesRegistre.filter(s => registresValides.some(d => d.site === 'TOUS' || d.site === s)).length;
+        const hasDocs = docsEnVigueur > 0;
+        const ratioDocs = hasDocs ? couverturesRegistre.reduce((x, y) => x + y, 0) / totalDocs : 0;
 
         // C (30%) : Surveillance des contrôles terrain conformes aux seuils sur 12 mois
         const monitoringItems = allEnvMonitoring.filter(m => {
@@ -5858,8 +6096,9 @@ class DB {
         const evaluablesMonitoring = monitoringItems.filter(m => this.getEnvMonitoringEvaluation(m).evaluable);
         const nonEvaluablesMonitoringCount = totalMonitoring - evaluablesMonitoring.length;
         const conformesMonitoring = evaluablesMonitoring.filter(m => this.isEnvMonitoringConforme(m)).length;
-        const hasMonitoring = evaluablesMonitoring.length > 0;
-        const ratioMesures = hasMonitoring ? (conformesMonitoring / evaluablesMonitoring.length) : 0;
+        // Un relevé sans seuil validé compte non conforme (décision Hydromines du 23 novembre 2026 : un relevé sans seuil validé est compté non conforme, §9.1.1 c)
+        const hasMonitoring = totalMonitoring > 0;
+        const ratioMesures = hasMonitoring ? (conformesMonitoring / totalMonitoring) : 0;
 
         // Redistribution des poids selon règle 3 (ratio = Σ(poids × valeur) / Σ(poids des composantes applicables))
         let sumPoids = 0;
@@ -5869,16 +6108,16 @@ class DB {
           sumPoids += 0.40;
           sumValeursPonderees += 0.40 * ratioA;
         }
-        if (hasDocs) {
-          sumPoids += 0.30;
-          sumValeursPonderees += 0.30 * ratioDocs;
-        }
+        // Le registre d'évaluation de la conformité est obligatoire (document 14001-9.1.2) : absent = 0, jamais reporté
+        // (décision Hydromines du 23 novembre 2026 : pas de donnée = 0)
+        sumPoids += 0.30;
+        sumValeursPonderees += 0.30 * ratioDocs;
         if (hasMonitoring) {
           sumPoids += 0.30;
           sumValeursPonderees += 0.30 * ratioMesures;
         }
 
-        if (sumPoids === 0) {
+        if (!hasObligations && !hasDocs && !hasMonitoring) {
           scoreObtenu = 0;
           detail = "Aucune évaluation d'obligations de conformité, registre documentaire ni relevé de surveillance terrain — score 0 (sans donnée = 0, clause 9.1.2)";
           preuves = [
@@ -5898,15 +6137,13 @@ class DB {
           } else {
             detailsParts.push("Conformité obligations : non applicable (toutes les lois environnementales déterminées « non applicable » depuis moins de 12 mois, aucune exigence à traiter). Applicabilité déclarée non applicable pour toutes les lois environnementales : la justification doit pouvoir être présentée à l'auditeur.");
           }
-          if (hasDocs) detailsParts.push(`Registre ENV : ${docsEnVigueur}/${totalDocs} doc(s) en vigueur (${Math.round(ratioDocs * 100)}%)`);
-          else detailsParts.push("Registre ENV : non applicable (0 doc)");
+          if (hasDocs) detailsParts.push(`Registre ENV : ${docsEnVigueur}/${totalDocs} site(s) couvert(s) par un registre en vigueur, contenu vérifié ${Math.round(ratioDocs * 100)}%`);
+          else detailsParts.push("Registre ENV (30%) : aucun registre de conformité en vigueur — 0");
           if (hasMonitoring) {
-            const nonEvalTxt = nonEvaluablesMonitoringCount > 0 ? ` (${nonEvaluablesMonitoringCount} relevé(s) sans seuil applicable, non évalué(s))` : "";
-            detailsParts.push(`Surveillance terrain : ${conformesMonitoring}/${evaluablesMonitoring.length} relevé(s) conforme(s) aux seuils (${Math.round(ratioMesures * 100)}%)${nonEvalTxt}`);
+            const nonEvalTxt = nonEvaluablesMonitoringCount > 0 ? ` (dont ${nonEvaluablesMonitoringCount} sans seuil validé, compté(s) non conforme(s))` : "";
+            detailsParts.push(`Surveillance terrain : ${conformesMonitoring}/${totalMonitoring} relevé(s) conforme(s) aux seuils (${Math.round(ratioMesures * 100)}%)${nonEvalTxt}`);
           } else {
-            detailsParts.push(totalMonitoring > 0
-              ? `Surveillance terrain : non applicable (${totalMonitoring} relevé(s) sans seuil applicable, non évalué(s))`
-              : "Surveillance terrain : non applicable (0 relevé <12m)");
+            detailsParts.push("Surveillance terrain : non applicable (0 relevé <12m)");
           }
 
           if (nonValidesSeuilsCount > 0) {
@@ -5919,20 +6156,19 @@ class DB {
               ? `Conformité obligations environnementales (lois + exigences donneur d'ordre/site) : ${conformesTotal} conforme(s) <12m (${conformesLois} lois, ${conformesExigences} exigences), ${sousCapaTotal} sous CAPA active (${sousCapaLois} lois, ${sousCapaExigences} exigences) sur ${totalApplicables} obligation(s) applicable(s) (dont ${totalNonDeterminees} non déterminée(s), comptée(s) 0) (${Math.round(ratioA * 100)}%)`
               : "Conformité obligations environnementales : toutes les lois environnementales sont déterminées « non applicable » depuis moins de 12 mois et aucune exigence n'est à traiter (composante non applicable, poids reporté). Applicabilité déclarée non applicable pour toutes les lois environnementales : la justification doit pouvoir être présentée à l'auditeur.",
             hasDocs
-              ? `Registre documentaire légal environnemental : ${docsEnVigueur}/${totalDocs} document(s) EN_VIGUEUR (${Math.round(ratioDocs * 100)}%)`
-              : "Registre documentaire légal environnemental : 0 document en vigueur (composante non applicable, poids reporté)",
+              ? `Registre d'évaluation de la conformité (document 14001-9.1.2) : ${docsEnVigueur}/${totalDocs} site(s) couvert(s) par un registre EN_VIGUEUR non échu, contenu vérifié ${Math.round(ratioDocs * 100)}%`
+              : "Registre d'évaluation de la conformité (document 14001-9.1.2, 30%) : aucun registre en vigueur — composante comptée 0 (document obligatoire)",
             hasMonitoring
-              ? `Surveillance des paramètres environnementaux terrain sur 12 mois : ${conformesMonitoring}/${evaluablesMonitoring.length} relevé(s) conforme(s) aux seuils (${Math.round(ratioMesures * 100)}%)`
-              : (totalMonitoring > 0
-                  ? `Surveillance environnementale terrain : ${totalMonitoring} relevé(s) sans seuil applicable, non évalué(s) (composante non applicable, poids reporté)`
-                  : "Surveillance environnementale terrain : 0 relevé sur 12 mois (composante non applicable, poids reporté)"),
-            ...(nonEvaluablesMonitoringCount > 0 && hasMonitoring ? [`Information : ${nonEvaluablesMonitoringCount} relevé(s) sans seuil applicable, non évalué(s)`] : []),
+              ? `Surveillance des paramètres environnementaux terrain sur 12 mois : ${conformesMonitoring}/${totalMonitoring} relevé(s) conforme(s) aux seuils validés (${Math.round(ratioMesures * 100)}%)`
+              : "Surveillance environnementale terrain : 0 relevé sur 12 mois (composante non applicable, poids reporté)",
+            ...(nonEvaluablesMonitoringCount > 0 ? [`${nonEvaluablesMonitoringCount} relevé(s) sans seuil validé applicable : compté(s) non conforme(s) (§9.1.1 c)`] : []),
             ...(nonValidesSeuilsCount > 0 ? [`Information : ${nonValidesSeuilsCount} seuil(s) non validé(s) ignoré(s)`] : [])
           ];
         }
       } else if (clause.id === '14001-9.2') {
         // Audits internes environnementaux & Programme documenté (Clause 9.2 / ISO 19011 / ISO 14001:2026 § 9.2.2)
-        // 35 % volume d'audits réalisés vs objectif
+        // 15 % volume d'audits réalisés vs objectif mensuel (méthode Hydromines)
+        // 20 % programme respecté : audits prévus des 12 derniers mois réalisés dans le mois prévu (§9.2.1 « planned intervals »)
         // 20 % score moyen terrain
         // 20 % impartialité (rotation croisée)
         // 15 % objectifs d'audit distincts documentés
@@ -5947,15 +6183,25 @@ class DB {
         const nbAudits = items.length;
 
         // Contrôle du programme d'audit documenté (§ 9.2.2)
-        const hasDocProgramme = allDocs.some(d => {
+        // Chaque chantier évalué doit être couvert par un programme (le sien ou un programme commun « TOUS ») ;
+        // vue TOUS : moyenne des 5 chantiers. Le programme compte au prorata de son contenu vérifié (liste de contrôle §9.2.2)
+        const sitesProgramme: Site[] = isAllSites ? targetSitesList : [site as Site];
+        const docsProgrammeValides = allDocs.filter(d => {
           if (d.clauseId !== '14001-9.2') return false;
           if (d.statut !== 'EN_VIGUEUR') return false;
-          const matchSite = !d.site || d.site === 'TOUS' || d.site === site;
-          if (!matchSite) return false;
-          const isNonEchue = !d.dateProchRevision || d.dateProchRevision >= endOfMonthDateStr;
-          return isNonEchue;
+          const dateRevision = (d as any).dateProchaineRevision || d.dateProchRevision;
+          return !dateRevision || dateRevision >= endOfMonthDateStr;
         });
-        const ratioDocProgramme = hasDocProgramme ? 1 : 0;
+        const couverturesProgramme = sitesProgramme.map(s => {
+          const docsSite = docsProgrammeValides.filter(d => d.site === 'TOUS' || d.site === s);
+          return docsSite.length > 0 ? Math.max(...docsSite.map(d => this.couvertureContenu(d))) : 0;
+        });
+        const sitesAvecProgramme = sitesProgramme.filter((s, i) => docsProgrammeValides.some(d => d.site === 'TOUS' || d.site === s)).length;
+        const hasDocProgramme = sitesAvecProgramme > 0;
+        const ratioDocProgramme = couverturesProgramme.reduce((x, y) => x + y, 0) / sitesProgramme.length;
+        const texteProgramme = hasDocProgramme
+          ? `programme 14001-9.2 en vigueur et non échu pour ${sitesAvecProgramme}/${sitesProgramme.length} site(s), contenu vérifié ${Math.round(ratioDocProgramme * 100)}%`
+          : 'aucun programme annuel documenté en vigueur (0%)';
 
         const ratioQuantite = Math.min(nbAudits / Math.max(target, 1), 1);
         const avgScore = nbAudits > 0 ? Math.round(items.reduce((acc, curr) => acc + (curr.score || 0), 0) / nbAudits) : 0;
@@ -5966,49 +6212,87 @@ class DB {
           return a.createurSite !== a.site;
         }).length;
         const ratioImpartialite = itemsAvecCreateur.length > 0 ? (auditeurImpartial / itemsAvecCreateur.length) : 0;
-        const avecObjectif = items.filter(a => a.objectifAudit && a.objectifAudit.trim().length > 0).length;
+        const avecObjectif = items.filter(a => Boolean(a.objectifAudit && a.objectifAudit.trim().length > 0) && Boolean((a.secteur && a.secteur.trim()) || (a.chantier && a.chantier.trim())) && (a.sections || []).some(sec => (sec.items || []).length > 0)).length;
         const ratioObjectif = nbAudits > 0 ? (avecObjectif / nbAudits) : 0;
 
-        const ratioFinal = (ratioQuantite * 0.35) + (ratioQualite * 0.20) + (ratioImpartialite * 0.20) + (ratioObjectif * 0.15) + (ratioDocProgramme * 0.10);
+        // Programme respecté (20 %) : chaque audit environnemental prévu (Paramètres › Configuration › Programme d'audit),
+        // dont la date est passée sur les 12 derniers mois, est réalisé si un audit ENV ou intégré du même chantier a lieu
+        // dans le même mois. Aucun audit prévu = 0.
+        const debutProg = toLocalDateString(new Date(Number(mois.slice(0, 4)), Number(mois.slice(5, 7)) - 12, 1));
+        const prevus = this.getProgrammeAudits().filter(p => (isAllSites || p.site === site) &&
+          (p.portee === 'ENVIRONNEMENT' || p.portee === 'MULTIPLE') && p.datePrevue >= debutProg && p.datePrevue <= refDateStr);
+        const prevusRealises = prevus.filter(p => allAudits.some(a => !a.deleted && a.site === p.site &&
+          (a.portee === 'ENVIRONNEMENT' || a.portee === 'MULTIPLE') && (a.date || '').slice(0, 7) === p.datePrevue.slice(0, 7))).length;
+        const ratioProgramme = prevus.length > 0 ? prevusRealises / prevus.length : 0;
+        const texteRespect = prevus.length > 0
+          ? `${prevusRealises}/${prevus.length} audit(s) prévu(s) sur 12 mois réalisé(s) dans le mois prévu (${Math.round(ratioProgramme * 100)}%)`
+          : "aucun audit environnemental prévu au programme sur 12 mois (0%)";
+
+        const ratioFinal = (ratioQuantite * 0.15) + (ratioProgramme * 0.20) + (ratioQualite * 0.20) + (ratioImpartialite * 0.20) + (ratioObjectif * 0.15) + (ratioDocProgramme * 0.10);
         scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
 
         if (nbAudits === 0) {
-          detail = `0 audit environnemental réalisé ce mois (${target} planifié), programme documenté : ${hasDocProgramme ? 'oui (conforme)' : 'non'}`;
+          detail = `0 audit environnemental réalisé ce mois (${target} attendu), programme respecté : ${prevus.length > 0 ? `${prevusRealises}/${prevus.length}` : 'aucun prévu'}, programme documenté : ${hasDocProgramme ? `${Math.round(ratioDocProgramme * 100)}%` : 'non'}`;
           preuves = [
-            `Volume d'audits vs objectif (35%) : 0 audit environnemental réalisé sur ${target} planifié(s) (0%)`,
+            `Volume d'audits vs objectif mensuel (15%, méthode Hydromines) : 0 audit environnemental réalisé sur ${target} (0%)`,
+            `Programme respecté (§9.2.1, 20%) : ${texteRespect}`,
             `Score moyen terrain environnement (20%) : aucun audit (0%)`,
-            `Objectivité et indépendance de l'auditeur (ISO 19011 / Clause 9.2, 20%) : 0 mission (0%)`,
-            `Objectifs d'audit distincts documentés (clause 9.2.2, 15%) : 0 audit (0%)`,
-            `Programme d'audit documenté (§9.2.2, 10%) : ${hasDocProgramme ? 'Document 14001-9.2 conforme en vigueur et révision non échue (100%)' : 'Aucun programme annuel documenté en vigueur (0%)'}`
+            `Objectivité et impartialité de l'auditeur (§9.2.2 b ; méthode Hydromines : auditeur d'un autre site, 20%) : 0 mission (0%)`,
+            `Audits définis : objectif, périmètre et critères (§9.2.2 a, 15%) : 0 audit (0%)`,
+            `Programme d'audit documenté (§9.2.2, 10%) : ${texteProgramme}`
           ];
         } else {
-          detail = `${nbAudits} audit(s) ENV sur ${target} (${Math.round(ratioQuantite * 100)}%), score moy. ${avgScore}%, impartialité : ${auditeurImpartial}/${itemsAvecCreateur.length}, objectifs : ${avecObjectif}/${nbAudits}, prog. documenté : ${hasDocProgramme ? 'oui' : 'non'}`;
+          detail = `${nbAudits} audit(s) ENV sur ${target} (${Math.round(ratioQuantite * 100)}%), programme respecté : ${prevus.length > 0 ? `${prevusRealises}/${prevus.length}` : 'aucun prévu'}, score moy. ${avgScore}%, impartialité : ${auditeurImpartial}/${itemsAvecCreateur.length}, objectifs : ${avecObjectif}/${nbAudits}, prog. documenté : ${hasDocProgramme ? `${Math.round(ratioDocProgramme * 100)}%` : 'non'}`;
           preuves = [
-            `Volume d'audits vs objectif (35%) : ${nbAudits}/${target} audit(s) réalisé(s) (${Math.round(ratioQuantite * 100)}%)`,
+            `Volume d'audits vs objectif mensuel (15%, méthode Hydromines) : ${nbAudits}/${target} audit(s) réalisé(s) (${Math.round(ratioQuantite * 100)}%)`,
+            `Programme respecté (§9.2.1, 20%) : ${texteRespect}`,
             `Score moyen terrain environnement (20%) : ${avgScore}%`,
-            `Objectivité et indépendance de l'auditeur (ISO 19011 / Clause 9.2, 20%) : ${auditeurImpartial}/${itemsAvecCreateur.length} missions validées en rotation croisée`,
-            `Objectifs d'audit distincts documentés (clause 9.2.2, 15%) : ${avecObjectif}/${nbAudits} audit(s) avec objectif d'audit distinct`,
-            `Programme d'audit documenté (§9.2.2, 10%) : ${hasDocProgramme ? 'Document conforme en vigueur et révision non échue (100%)' : 'Aucun programme annuel documenté en vigueur (0%)'}`
+            `Objectivité et impartialité de l'auditeur (§9.2.2 b ; méthode Hydromines : auditeur d'un autre site, 20%) : ${auditeurImpartial}/${itemsAvecCreateur.length} missions validées en rotation croisée`,
+            `Audits définis (§9.2.2 a, 15%) : ${avecObjectif}/${nbAudits} audit(s) avec objectif, périmètre (secteur ou site) et critères (points de contrôle)`,
+            `Programme d'audit documenté (§9.2.2, 10%) : ${texteProgramme}`
+          ];
+        }
+      } else if (clause.id === '14001-9.2.2-rapport') {
+        // §9.2.2 c : les résultats des audits sont rapportés à la direction concernée (validation tracée)
+        const auditsEnv = allAudits.filter(a => {
+          const matchSite = !a.deleted && (isAllSites || a.site === site);
+          const matchDate = Boolean(a.date && a.date.startsWith(mois));
+          return matchSite && matchDate && (a.portee === 'ENVIRONNEMENT' || a.portee === 'MULTIPLE');
+        });
+        if (auditsEnv.length === 0) {
+          scoreObtenu = 0;
+          detail = "Aucun audit environnemental ce mois : rapport des résultats à la direction non démontré (§9.2.2 c)";
+          preuves = ["0 audit environnemental réalisé ce mois"];
+        } else {
+          const rapportes = auditsEnv.filter(a => Boolean(a.valideParNom) && Boolean(a.dateValidation)).length;
+          scoreObtenu = Math.round((rapportes / auditsEnv.length) * clause.points * 10) / 10;
+          detail = `${rapportes}/${auditsEnv.length} audit(s) environnemental(aux) validé(s) par la direction concernée`;
+          preuves = [
+            `${rapportes}/${auditsEnv.length} audit(s) avec validation tracée (nom et date de validation)`,
+            "Limite : la validation prouve la prise de connaissance, pas la décision prise sur les écarts"
           ];
         }
       } else if (clause.id === '14001-10.1') {
         // Amélioration continue (Clause 10.1)
         // Évaluation basée sur les données opérationnelles environnementales réelles :
-        // 1. Clôture des anomalies et incidents ENV (CAPA) (poids 35%)
-        // 2. Performance et score des audits environnementaux (poids 35%)
-        // 3. Conformité des relevés de surveillance terrain selon les seuils (poids 30%)
+        // 1. Clôture des anomalies et incidents ENV (CAPA) (poids 30%, reporté s'il n'y en a aucun)
+        // 2. Performance et score des audits environnementaux (poids 25%)
+        // 3. Conformité des relevés de surveillance terrain selon les seuils (poids 25%, reporté s'il n'y a aucun relevé)
+        // 4. Opportunités d'amélioration déterminées et mises en œuvre (poids 20%, §10.1 « determining opportunities
+        //    for improvement … and implementing necessary actions ») : aucune opportunité = 0 (méthode Hydromines)
         // Règle 3 : Aucune valeur par défaut (0% si aucune donnée), poids reporté si composante non applicable
         const endOfMonth = this.getEndOfMonthDate(mois);
         const endOfMonthStr = this.getEndOfMonthDateStr(mois);
         const twelveMonthsAgo = new Date(endOfMonth);
         twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - PERIODE_REFERENCE_SURVEILLANCE_ENV_MOIS);
-        const twelveMonthsAgoStr = twelveMonthsAgo.toISOString().slice(0, 10);
+        const twelveMonthsAgoStr = toLocalDateString(twelveMonthsAgo);
 
         // Décompte des seuils non validés
-        const siteSeuilsAll = allSeuils.filter(s => s.actif && (s.site === 'TOUS' || s.site === site));
+        const siteSeuilsAll = allSeuils.filter(s => s.actif && (isAllSites || s.site === 'TOUS' || s.site === site));
         const nonValidesSeuilsCount = siteSeuilsAll.filter(s => !s.valide).length;
 
-        const allScores = allIsoScores.filter(s => (site === 'TOUS' || s.site === site) && s.norme === 'ISO_14001' && s.moisAnnee !== mois);
+        // Tendance du même périmètre uniquement (pas de mélange des 5 chantiers) et des mois antérieurs seulement
+        const allScores = allIsoScores.filter(s => s.site === site && s.norme === 'ISO_14001' && s.moisAnnee < mois);
         const sortedScores = [...allScores].sort((a, b) => a.moisAnnee.localeCompare(b.moisAnnee));
         let preuveEvolution: string | null = null;
         if (sortedScores.length >= 2) {
@@ -6058,16 +6342,25 @@ class DB {
         const nonEvaluablesMonitoringCount = envMonitoring.length - evaluablesMonitoring.length;
         const conformesMonitoring = evaluablesMonitoring.filter(m => this.isEnvMonitoringConforme(m)).length;
 
+        // Opportunités d'amélioration environnementales du registre (non obsolètes) et part mise en œuvre (plan TERMINE)
+        const opportunitesEnv = allRisques.filter(r => (isAllSites || r.site === site) && r.natureRisqueOpportunite === 'OPPORTUNITE' &&
+          r.statut !== 'OBSOLETE' && (r.typeRisque === 'ENVIRONNEMENT' || r.typeRisque === 'MULTIPLE'));
+        const opportunitesMisesEnOeuvre = opportunitesEnv.filter(r => Boolean(r.planActionId) &&
+          allPlanActions.some(p => p.id === r.planActionId && p.statut === 'TERMINE')).length;
+        const valOpp = opportunitesEnv.length > 0 ? 0.5 + 0.5 * (opportunitesMisesEnOeuvre / opportunitesEnv.length) : 0;
+
         const hasCapa = totalCapaEnv > 0;
         const hasAudits = auditsEnv.length > 0;
-        const hasMonitoring = evaluablesMonitoring.length > 0;
+        // Un relevé sans seuil validé compte non conforme (décision Hydromines du 23 novembre 2026 : un relevé sans seuil validé est compté non conforme, §9.1.1 c)
+        const hasMonitoring = envMonitoring.length > 0;
 
-        if (!hasCapa && !hasAudits && !hasMonitoring) {
+        if (!hasCapa && !hasAudits && !hasMonitoring && opportunitesEnv.length === 0) {
           scoreObtenu = 0;
           detail = `Aucune donnée environnementale enregistrée (0 CAPA, 0 audit, 0 relevé évaluable sur 12 mois) — amélioration continue non démontrable (clause 10.1)${nonValidesSeuilsCount > 0 ? `, ${nonValidesSeuilsCount} seuil(s) non validé(s) ignoré(s)` : ''}`;
           preuves = [
             "0 anomalie/incident environnemental enregistré sur 12 mois",
-            "Performance des audits environnementaux (poids 35 %) : aucun audit réalisé sur les 12 derniers mois — 0 %",
+            "Performance des audits environnementaux (poids 25 %) : aucun audit réalisé sur les 12 derniers mois — 0 %",
+            "Opportunités d'amélioration (poids 20 %) : aucune opportunité environnementale dans le registre — 0 %",
             envMonitoring.length > 0
               ? `${envMonitoring.length} relevé(s) sans seuil applicable, non évalué(s)`
               : "0 relevé de surveillance environnementale disponible sur 12 mois",
@@ -6082,25 +6375,29 @@ class DB {
           let valCapa = 0;
           if (hasCapa) {
             valCapa = resolusCapaEnv / totalCapaEnv;
-            sumPoids += 0.35;
-            sumValeursPonderees += 0.35 * valCapa;
+            sumPoids += 0.30;
+            sumValeursPonderees += 0.30 * valCapa;
           }
 
-          // Audits : composante toujours applicable (poids 35%)
-          sumPoids += 0.35;
+          // Audits : composante toujours applicable (poids 25%)
+          sumPoids += 0.25;
           let valAudits = 0;
           if (hasAudits) {
             const avgAuditScore = auditsEnv.reduce((acc, a) => acc + (a.score || 0), 0) / auditsEnv.length;
             valAudits = Math.min(avgAuditScore / 100, 1);
-            sumValeursPonderees += 0.35 * valAudits;
+            sumValeursPonderees += 0.25 * valAudits;
           }
 
           let valMonitoring = 0;
           if (hasMonitoring) {
-            valMonitoring = conformesMonitoring / evaluablesMonitoring.length;
-            sumPoids += 0.30;
-            sumValeursPonderees += 0.30 * valMonitoring;
+            valMonitoring = conformesMonitoring / envMonitoring.length;
+            sumPoids += 0.25;
+            sumValeursPonderees += 0.25 * valMonitoring;
           }
+
+          // Opportunités d'amélioration : composante toujours applicable (poids 20%)
+          sumPoids += 0.20;
+          sumValeursPonderees += 0.20 * valOpp;
 
           const ratioFinal = sumPoids > 0 ? (sumValeursPonderees / sumPoids) : 0;
           scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
@@ -6113,13 +6410,15 @@ class DB {
           else detailsList.push("Audits ENV : aucun audit sur 12 mois (0 %)");
 
           if (hasMonitoring) {
-            const nonEvalTxt = nonEvaluablesMonitoringCount > 0 ? ` (${nonEvaluablesMonitoringCount} relevé(s) sans seuil applicable, non évalué(s))` : "";
-            detailsList.push(`Surveillance : ${conformesMonitoring}/${evaluablesMonitoring.length} conforme(s) aux seuils (${Math.round(valMonitoring * 100)}%)${nonEvalTxt}`);
+            const nonEvalTxt = nonEvaluablesMonitoringCount > 0 ? ` (dont ${nonEvaluablesMonitoringCount} sans seuil validé, compté(s) non conforme(s))` : "";
+            detailsList.push(`Surveillance : ${conformesMonitoring}/${envMonitoring.length} conforme(s) aux seuils (${Math.round(valMonitoring * 100)}%)${nonEvalTxt}`);
           } else {
-            detailsList.push(envMonitoring.length > 0
-              ? `Surveillance : non applicable (${envMonitoring.length} relevé(s) sans seuil applicable, non évalué(s))`
-              : "Surveillance : non applicable (0 relevé <12m)");
+            detailsList.push("Surveillance : non applicable (0 relevé <12m)");
           }
+
+          detailsList.push(opportunitesEnv.length > 0
+            ? `Opportunités : ${opportunitesEnv.length} déterminée(s), ${opportunitesMisesEnOeuvre} mise(s) en œuvre (${Math.round(valOpp * 100)}%)`
+            : "Opportunités : aucune déterminée (0 %)");
 
           if (nonValidesSeuilsCount > 0) {
             detailsList.push(`${nonValidesSeuilsCount} seuil(s) non validé(s) ignoré(s)`);
@@ -6128,17 +6427,18 @@ class DB {
           detail = `Amélioration continue ENV (clause 10.1) : ${detailsList.join(' · ')}`;
           preuves = [
             hasCapa
-              ? `Traitement et clôture des CAPA environnementales sur 12 mois (poids 35%) : ${resolusCapaEnv}/${totalCapaEnv} action(s) résolue(s) (${Math.round(valCapa * 100)}%)`
+              ? `Traitement et clôture des CAPA environnementales sur 12 mois (poids 30%) : ${resolusCapaEnv}/${totalCapaEnv} action(s) résolue(s) (${Math.round(valCapa * 100)}%)`
               : "Résolution des non-conformités ENV : aucune anomalie/incident enregistré sur 12 mois (composante non applicable, poids reporté)",
             hasAudits
-              ? `Performance des audits environnementaux sur 12 mois (poids 35%) : ${auditsEnv.length} audit(s), score moyen ${Math.round(valAudits * 100)}%`
-              : "Performance des audits environnementaux (poids 35 %) : aucun audit réalisé sur les 12 derniers mois — 0 %",
+              ? `Performance des audits environnementaux sur 12 mois (poids 25%) : ${auditsEnv.length} audit(s), score moyen ${Math.round(valAudits * 100)}%`
+              : "Performance des audits environnementaux (poids 25 %) : aucun audit réalisé sur les 12 derniers mois — 0 %",
+            opportunitesEnv.length > 0
+              ? `Opportunités d'amélioration (poids 20 %, §10.1) : ${opportunitesEnv.length} opportunité(s) environnementale(s) déterminée(s) dans le registre (50 %), ${opportunitesMisesEnOeuvre} mise(s) en œuvre avec un plan clôturé (50 %)`
+              : "Opportunités d'amélioration (poids 20 %, §10.1) : aucune opportunité environnementale dans le registre — 0 %",
             hasMonitoring
-              ? `Surveillance des paramètres environnementaux terrain sur 12 mois (poids 30%) : ${conformesMonitoring}/${evaluablesMonitoring.length} relevé(s) conforme(s) aux seuils (${Math.round(valMonitoring * 100)}%)`
-              : (envMonitoring.length > 0
-                  ? `Surveillance environnementale : ${envMonitoring.length} relevé(s) sans seuil applicable, non évalué(s) (composante non applicable, poids reporté)`
-                  : "Surveillance environnementale : aucun relevé sur 12 mois (composante non applicable, poids reporté)"),
-            ...(nonEvaluablesMonitoringCount > 0 && hasMonitoring ? [`Information : ${nonEvaluablesMonitoringCount} relevé(s) sans seuil applicable, non évalué(s)`] : []),
+              ? `Surveillance des paramètres environnementaux terrain sur 12 mois (poids 25%) : ${conformesMonitoring}/${envMonitoring.length} relevé(s) conforme(s) aux seuils validés (${Math.round(valMonitoring * 100)}%)`
+              : "Surveillance environnementale : aucun relevé sur 12 mois (composante non applicable, poids reporté)",
+            ...(nonEvaluablesMonitoringCount > 0 ? [`${nonEvaluablesMonitoringCount} relevé(s) sans seuil validé applicable : compté(s) non conforme(s) (§9.1.1 c)`] : []),
             ...(nonValidesSeuilsCount > 0 ? [`Information : ${nonValidesSeuilsCount} seuil(s) non validé(s) ignoré(s)`] : []),
             ...(preuveEvolution ? [preuveEvolution] : [])
           ];
@@ -6148,7 +6448,7 @@ class DB {
         const targetEnd = this.getEndOfMonthDate(mois);
         const twelveMonthsAgo = new Date(targetEnd);
         twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - PERIODE_REFERENCE_NC_ENV_MOIS);
-        const twelveMonthsAgoStr = twelveMonthsAgo.toISOString().slice(0, 10);
+        const twelveMonthsAgoStr = toLocalDateString(twelveMonthsAgo);
         const endOfMonthStr = this.getEndOfMonthDateStr(mois);
 
         // (a) Anomalies environnementales du mois
@@ -6173,7 +6473,7 @@ class DB {
         const envEventIds = new Set(allEvenements.filter(e => e.type === 'INCIDENT_ENV').map(e => e.id));
         const envAnomalyIds = new Set(allAnomalies.filter(a => a.categorie === 'Environnement' || a.categorie === 'ENV').map(a => a.id));
 
-        // (c) Plans d'actions environnementaux TERMINE dans le mois avec commentaireCloture >= 15 car.
+        // (c) Plans d'actions environnementaux TERMINE dans le mois ; efficacité = verificationEfficacite >= 15 car.
         const capasCloturees = allPlanActions.filter(p => {
           const matchSite = isAllSites || p.site === site;
           const matchStatut = p.statut === 'TERMINE';
@@ -6195,20 +6495,33 @@ class DB {
           }
         }
 
-        const todayDateStr = new Date().toISOString().slice(0, 10);
+        const todayDateStr = toLocalDateString(new Date());
         const evalDateStr = this.getEndOfMonthDateStr(mois);
         const refDateStr = todayDateStr < evalDateStr ? todayDateStr : evalDateStr;
 
         // 1. Valeurs des anomalies environnementales (logique actuelle)
         let resoluesAnomalies = 0;
+        let resoluesSansCause = 0;
+        let avecAttenuation = 0;
         let enCoursAnomalies = 0;
         let nonTraiteesAnomalies = 0;
         let sumValuesAnomalies = 0;
 
         for (const a of itemsAnomalies) {
           if (a.statut === 'RESOLU') {
-            resoluesAnomalies++;
-            sumValuesAnomalies += 1.0;
+            // §10.2 b : la cause est déterminée (sur l'anomalie ou sur le plan d'action lié) ; sans cause documentée, comptée à 90 %
+            const planLie = allPlanActions.find(p => p.id === (a as any).planActionId);
+            const causeDocumentee = (a.causeRacine || '').trim().length >= 15 || (planLie?.causeRacine || '').trim().length >= 15;
+            // §10.2 a 2 : traitement des conséquences, y compris l'atténuation des impacts environnementaux négatifs
+            const attenuationDocumentee = (a.actionImmediate || '').trim().length >= 15;
+            if (attenuationDocumentee) avecAttenuation++;
+            if (causeDocumentee && attenuationDocumentee) {
+              resoluesAnomalies++;
+              sumValuesAnomalies += 1.0;
+            } else {
+              resoluesSansCause++;
+              sumValuesAnomalies += 0.90;
+            }
           } else {
             const hasAction = Boolean((a as any).planActionId || a.actionCorrective || a.statut === 'EN COURS');
             const isNonEchue = !a.delai || a.delai >= refDateStr;
@@ -6285,13 +6598,13 @@ class DB {
             // Un mois sans événement donne la composante traitement non applicable (poids reporté sur efficacité si présente)
             const capasApplicable = capasCloturees.length > 0;
             if (capasApplicable) {
-              const capasEfficaces = capasCloturees.filter(p => (p.commentaireCloture || '').trim().length >= 15).length;
+              const capasEfficaces = capasCloturees.filter(p => ((p.verificationEfficacite || '').trim().length >= 15 && (p.nonConformitesSimilaires || '').trim().length >= 15 && Boolean(p.modificationSysteme) && (p.modificationSystemeDetail || '').trim().length >= 15)).length;
               const ratioEfficacite = capasEfficaces / capasCloturees.length;
               scoreObtenu = Math.round(ratioEfficacite * clause.points * 10) / 10;
               detail = `0 élément ce mois (traitement non applicable) · Efficacité CAPA ENV (100%) : ${capasEfficaces}/${capasCloturees.length} (${Math.round(ratioEfficacite * 100)}%)`;
               preuves = [
                 "0 anomalie ni incident environnemental ce mois — composante traitement non applicable (poids reporté sur efficacité)",
-                `Efficacité des actions correctives environnementales (§10.2 d, 100%) : ${capasEfficaces}/${capasCloturees.length} CAPA clôturée(s) avec analyse d'efficacité (≥15 car.)`,
+                `Efficacité des actions correctives environnementales (§10.2 d, 100%) : ${capasEfficaces}/${capasCloturees.length} CAPA clôturée(s) avec revue d'efficacité, recherche de non-conformités similaires et décision sur la modification du SME documentées (≥15 car. chacune, §10.2 b 3 et d)`,
                 "Historique de non-conformités présent sur 12 mois glissants"
               ];
             } else {
@@ -6305,13 +6618,13 @@ class DB {
               });
 
               if (capas12m.length > 0) {
-                const efficaces12m = capas12m.filter(p => (p.commentaireCloture || '').trim().length >= 15).length;
+                const efficaces12m = capas12m.filter(p => ((p.verificationEfficacite || '').trim().length >= 15 && (p.nonConformitesSimilaires || '').trim().length >= 15 && Boolean(p.modificationSysteme) && (p.modificationSystemeDetail || '').trim().length >= 15)).length;
                 const ratio12m = efficaces12m / capas12m.length;
                 scoreObtenu = Math.round(ratio12m * clause.points * 10) / 10;
                 detail = `0 élément ce mois (traitement N/A) · Efficacité CAPA ENV des 12 derniers mois (100%) : ${efficaces12m}/${capas12m.length} (${Math.round(ratio12m * 100)}%)`;
                 preuves = [
                   "0 incident ni anomalie environnementale ce mois — composante traitement non applicable",
-                  `Efficacité CAPA environnementales (fenêtre 12 mois) : ${efficaces12m}/${capas12m.length} plan(s) clôturé(s) avec justification d'efficacité (≥15 car.) (${Math.round(ratio12m * 100)}%)`,
+                  `Efficacité CAPA environnementales (fenêtre 12 mois) : ${efficaces12m}/${capas12m.length} plan(s) clôturé(s) avec revue d'efficacité, recherche de non-conformités similaires et décision sur la modification du SME documentées (≥15 car. chacune) (${Math.round(ratio12m * 100)}%)`,
                   "Maîtrise démontrée par le solde d'efficacité des actions correctives antérieures"
                 ];
               } else {
@@ -6331,14 +6644,14 @@ class DB {
           const capasApplicable = capasCloturees.length > 0;
 
           if (capasApplicable) {
-            const capasEfficaces = capasCloturees.filter(p => (p.commentaireCloture || '').trim().length >= 15).length;
+            const capasEfficaces = capasCloturees.filter(p => ((p.verificationEfficacite || '').trim().length >= 15 && (p.nonConformitesSimilaires || '').trim().length >= 15 && Boolean(p.modificationSysteme) && (p.modificationSystemeDetail || '').trim().length >= 15)).length;
             const ratioEfficacite = capasEfficaces / capasCloturees.length;
             const ratioFinal = (0.70 * ratioTraitement) + (0.30 * ratioEfficacite);
             scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
             detail = `Traitement (70%) : ${Math.round(ratioTraitement * 100)}% (${itemsAnomalies.length} anomalie(s), ${itemsEvenements.length} événement(s)) · Efficacité (30%) : ${capasEfficaces}/${capasCloturees.length} CAPA (${Math.round(ratioEfficacite * 100)}%)`;
             preuves = [
-              `Composante 1 Traitement (70%) : ${Math.round(ratioTraitement * 100)}% (${resoluesAnomalies} anomalie(s) résolue(s), ${enCoursAnomalies} en cours sous délai, ${cloturesEvenements} incident(s) clos avec cause racine, ${ouvertsTraitesEvenements} ouvert(s) avec cause & plan)`,
-              `Composante 2 Efficacité CAPA (§10.2 d, 30%) : ${capasEfficaces}/${capasCloturees.length} plan(s) d'action environnemental(aux) terminé(s) avec commentaire d'efficacité documenté (≥15 car.) (${Math.round(ratioEfficacite * 100)}%)`
+              `Composante 1 Traitement (70%) : ${Math.round(ratioTraitement * 100)}% (${resoluesAnomalies} anomalie(s) résolue(s) avec cause et atténuation des impacts documentées, ${resoluesSansCause} résolue(s) sans cause ou sans atténuation des impacts documentée (§10.2 a 2 et b) comptée(s) à 90 %, ${enCoursAnomalies} en cours sous délai, ${cloturesEvenements} incident(s) clos avec cause racine, ${ouvertsTraitesEvenements} ouvert(s) avec cause & plan)`,
+              `Composante 2 Efficacité CAPA (§10.2 d, 30%) : ${capasEfficaces}/${capasCloturees.length} plan(s) d'action environnemental(aux) terminé(s) avec revue d'efficacité, recherche de non-conformités similaires et décision sur la modification du SME documentées (≥15 car. chacune, §10.2 b 3 et d) (${Math.round(ratioEfficacite * 100)}%)`
             ];
           } else {
             // Aucun plan d'action clôturé ce mois : l'autre composante pèse 100%
@@ -6347,7 +6660,7 @@ class DB {
             detail = `Traitement des NC & événements ENV (100%, aucune CAPA clôturée ce mois) : ${Math.round(ratioTraitement * 100)}% (${totalElements} élément(s))`;
             preuves = [
               `Composante 1 Traitement (100%, poids reporté car 0 CAPA clôturée) : ${Math.round(ratioTraitement * 100)}% (${itemsAnomalies.length} anomalie(s) ENV, ${itemsEvenements.length} incident(s) ENV)`,
-              `Détail : ${resoluesAnomalies} anomalie(s) résolue(s), ${enCoursAnomalies} en cours sous délai, ${cloturesEvenements} incident(s) clos, ${ouvertsTraitesEvenements} ouvert(s) avec cause & plan, ${nonTraitesEvenements + nonTraiteesAnomalies} non traité(s)`,
+              `Détail : ${resoluesAnomalies} anomalie(s) résolue(s) avec cause, ${resoluesSansCause} sans cause ou sans atténuation documentée, ${avecAttenuation} avec atténuation des impacts documentée, ${enCoursAnomalies} en cours sous délai, ${cloturesEvenements} incident(s) clos, ${ouvertsTraitesEvenements} ouvert(s) avec cause & plan, ${nonTraitesEvenements + nonTraiteesAnomalies} non traité(s)`,
               "Composante 2 Efficacité CAPA (30%) : Aucune CAPA environnementale clôturée ce mois — poids reporté à 100% sur le traitement"
             ];
           }
@@ -6357,8 +6670,8 @@ class DB {
         const targetEnd = this.getEndOfMonthDate(mois);
         const targetStart = new Date(targetEnd);
         targetStart.setMonth(targetStart.getMonth() - PERIODE_REVUE_DIRECTION_MOIS);
-        const targetStartStr = targetStart.toISOString().slice(0, 10);
-        const targetEndStr = targetEnd.toISOString().slice(0, 10);
+        const targetStartStr = toLocalDateString(targetStart);
+        const targetEndStr = toLocalDateString(targetEnd);
 
         // Sélection des revues de la même façon que le bloc actuel (filtre de norme existant)
         const revues = allRevues.filter(r => {
@@ -6371,7 +6684,9 @@ class DB {
 
         // Recherche dans la GED documents_iso
         const docsRevue = allDocs.filter(d => {
-          const is93 = d.clauseId === '14001-9.3' || d.categorie === 'REVUE_DIRECTION' || (d.titre && d.titre.toLowerCase().includes('revue de direction'));
+          // Compte rendu de revue du SME uniquement : une revue 45001 ou 9001 ne prouve pas la revue environnementale
+          const is93 = d.clauseId === '14001-9.3' || ((d.clauseId || '').startsWith('14001') &&
+            (d.categorie === 'REVUE_DIRECTION' || Boolean(d.titre && d.titre.toLowerCase().includes('revue de direction'))));
           if (!is93 || d.statut !== 'EN_VIGUEUR') return false;
           const matchSite = isAllSites || !d.site || d.site === 'TOUS' || d.site === site;
           if (!matchSite) return false;
@@ -6420,7 +6735,7 @@ class DB {
             checkTextI(recent.resultatsConformiteLegale),
             checkTextI(recent.resultatsAudits),
             checkTextI(recent.adequationRessources),
-            checkTextI(recent.opportunitesAmelioration)
+            checkTextI(recent.entreeOpportunitesAmelioration)
           ];
           const countI = entreesList.filter(Boolean).length;
           const ratioI = countI / 13;
@@ -6510,34 +6825,85 @@ class DB {
             limiteControle
           ];
         }
+      } else if (clause.id === '14001-6.1.2-doc') {
+        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-6.1.2', allDocs, endOfMonthDateStr);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '14001-6.1.3-doc') {
+        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-6.1.3', allDocs, endOfMonthDateStr);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '14001-8.1-doc') {
+        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-8.1', allDocs, endOfMonthDateStr);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '14001-7.4-doc') {
+        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-7.4', allDocs, endOfMonthDateStr);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '14001-9.1-doc') {
+        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-9.1', allDocs, endOfMonthDateStr);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '14001-7.2-matrice') {
+        const docResult = this.calculateDocumentScore(site, '14001', clause.points, '14001-7.2-matrice', allDocs, endOfMonthDateStr);
+        scoreObtenu = docResult.score;
+        detail = docResult.detail;
+        preuves = docResult.preuves;
+      } else if (clause.id === '14001-6.1.2-comm') {
+        // §6.1.2 : les aspects significatifs sont communiqués entre les différents niveaux et fonctions
+        const significatifs = allRisques.filter(r =>
+          (r.typeRisque === 'ENVIRONNEMENT' || r.typeRisque === 'MULTIPLE') &&
+          (r.natureRisqueOpportunite ?? 'RISQUE') === 'RISQUE' &&
+          (r.statut === 'ACTIF' || r.statut === 'MAITRISE') &&
+          r.aspectSignificatif === true
+        );
+        if (significatifs.length === 0) {
+          scoreObtenu = 0;
+          detail = "Aucun aspect environnemental significatif déterminé : communication des aspects significatifs non démontrée (§6.1.2)";
+          preuves = ["0 aspect significatif actif dans le registre (évaluation de la significativité à renseigner en 6.1.2)"];
+        } else {
+          const communiques = significatifs.filter(r => Boolean(r.dateCommunicationAspect) && (r.destinatairesCommunicationAspect || '').trim().length >= 3).length;
+          scoreObtenu = Math.round((communiques / significatifs.length) * clause.points * 10) / 10;
+          detail = `${communiques}/${significatifs.length} aspect(s) significatif(s) communiqué(s) avec date et destinataires`;
+          preuves = [
+            `${communiques}/${significatifs.length} aspect(s) significatif(s) avec date de communication et niveaux/fonctions destinataires (§6.1.2)`,
+            "Limite : la compréhension de la communication par les destinataires n'est pas mesurée par l'application"
+          ];
+        }
       } else if (clause.id === '14001-7.5') {
         // §7.5.2 identification, approbation ; §7.5.3 disponibilité, maîtrise des modifications, conservation
-        // Mesurer la maîtrise sur les documents ISO 14001 non archivés :
-        // 60 % documents « en vigueur » à révision non échue
-        // 40 % documents avec version, responsable et fichierUrl renseignés
+        // Population : documents ISO 14001 actuels (en vigueur ou en révision). Les versions OBSOLETE conservées (§7.5.3)
+        // et les fiches MANQUANT (document pas encore créé, déjà pénalisé dans les clauses documentaires) ne comptent pas.
+        // 40 % en vigueur à révision non échue ; 20 % identification ; 20 % approbation (§7.5.2 c) ; 20 % diffusion et conservation
         // Aucun document → 0
         const docs14001 = allDocs.filter(d =>
           d.clauseId?.startsWith('14001') &&
           (isAllSites || !d.site || d.site === 'TOUS' || d.site === site) &&
-          d.statut !== ('ARCHIVE' as any) &&
-          !(d as any).archive
+          d.statut !== 'OBSOLETE' &&
+          d.statut !== 'MANQUANT'
         );
 
         if (docs14001.length === 0) {
           scoreObtenu = 0;
-          detail = "Aucun document ISO 14001 non archivé enregistré pour ce périmètre — score 0";
-          preuves = ["0 document ISO 14001 non archivé enregistré pour ce périmètre"];
+          detail = "Aucun document ISO 14001 actuel (en vigueur ou en révision) pour ce périmètre — score 0";
+          preuves = ["0 document ISO 14001 actuel enregistré pour ce périmètre (les versions obsolètes conservées ne comptent pas)"];
         } else {
-          const targetEndStr = this.getEndOfMonthDate(mois).toISOString().slice(0, 10);
+          const targetEndStr = toLocalDateString(this.getEndOfMonthDate(mois));
 
-          // Composante 1 (60 %) : documents « en vigueur » à révision non échue
+          // Composante 1 (40 %) : documents « en vigueur » à révision non échue
           const enVigueurNonEchus = docs14001.filter(d =>
             d.statut === 'EN_VIGUEUR' &&
-            (!d.dateProchRevision || d.dateProchRevision >= targetEndStr)
+            (!((d as any).dateProchaineRevision || d.dateProchRevision) || ((d as any).dateProchaineRevision || d.dateProchRevision) >= targetEndStr)
           );
           const ratioA = enVigueurNonEchus.length / docs14001.length;
 
-          // Composante 2 (40 %) : documents avec version, responsable et fichierUrl renseignés
+          // Composante 2 (20 %) : documents avec version, responsable et fichierUrl renseignés
           const complets = docs14001.filter(d =>
             Boolean(d.version && d.version.trim()) &&
             Boolean(d.responsable && d.responsable.trim()) &&
@@ -6545,14 +6911,26 @@ class DB {
           );
           const ratioB = complets.length / docs14001.length;
 
-          const ratioFinal = (0.60 * ratioA) + (0.40 * ratioB);
+          // Composante 3 (20 %) : documents approuvés (approbateur nommé et date d'approbation)
+          const approuves = docs14001.filter(d =>
+            Boolean((d.approuvePar || '').trim()) && Boolean(d.dateApprobation)
+          );
+          const ratioC = approuves.length / docs14001.length;
+
+          // Composante 4 (20 %) : §7.5.3 — diffusion et conservation renseignées, source indiquée pour un document d'origine externe
+          const maitrises = docs14001.filter(d => (d.diffusion || '').trim().length >= 5 && (d.conservation || '').trim().length >= 5 &&
+            (!d.origineExterne || (d.sourceExterne || '').trim().length >= 3));
+          const ratioD = maitrises.length / docs14001.length;
+          const ratioFinal = (0.40 * ratioA) + (0.20 * ratioB) + (0.20 * ratioC) + (0.20 * ratioD);
           scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
 
-          detail = `Maîtrise documentaire : en vigueur non échus ${enVigueurNonEchus.length}/${docs14001.length} (${Math.round(ratioA * 100)}%), attributs complets (version, responsable, fichier) ${complets.length}/${docs14001.length} (${Math.round(ratioB * 100)}%)`;
+          detail = `Maîtrise documentaire : en vigueur non échus ${enVigueurNonEchus.length}/${docs14001.length} (${Math.round(ratioA * 100)}%), attributs complets (version, responsable, fichier) ${complets.length}/${docs14001.length} (${Math.round(ratioB * 100)}%), approuvés ${approuves.length}/${docs14001.length} (${Math.round(ratioC * 100)}%), diffusion et conservation ${maitrises.length}/${docs14001.length} (${Math.round(ratioD * 100)}%)`;
 
           preuves = [
-            `Disponibilité et validité (§7.5.3, 60%) : ${enVigueurNonEchus.length}/${docs14001.length} document(s) ISO 14001 EN VIGUEUR avec révision non échue au ${targetEndStr}`,
-            `Identification et conservation (§7.5.2, 40%) : ${complets.length}/${docs14001.length} document(s) avec version, responsable et fichierUrl renseignés`
+            `Disponibilité et validité (§7.5.3, 40%) : ${enVigueurNonEchus.length}/${docs14001.length} document(s) ISO 14001 EN VIGUEUR avec révision non échue au ${targetEndStr}`,
+            `Identification (§7.5.2 a, 20%) : ${complets.length}/${docs14001.length} document(s) avec version, responsable et fichierUrl renseignés`,
+            `Revue et approbation (§7.5.2 c, 20%) : ${approuves.length}/${docs14001.length} document(s) avec approbateur et date d'approbation`,
+            `Diffusion, conservation et origine externe (§7.5.3, 20%) : ${maitrises.length}/${docs14001.length} document(s) avec lieux de diffusion et durée de conservation renseignés (source indiquée si origine externe)`
           ];
         }
       }
@@ -6616,7 +6994,43 @@ class DB {
     const allSatisfactions = this.getSatisfactionClients(site);
     const allPlans = this.getPlanActions();
     const allRevues = this.getRevuesDirection(siteFilter);
+    const allCommunicationsExternes = this.getCommunicationsExternes();
+    const allAttachements = this.getAttachementsMensuels();
+    const allBiensClient = this.getBiensClient();
     const endOfMonthDateStr = this.getEndOfMonthDateStr(mois);
+    const SITES_9001: Site[] = ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'];
+    const sitesEval9001: Site[] = isAllSites ? SITES_9001 : [site as Site];
+    // Méthode Hydromines (24 novembre 2026) : « aucune non-conformité » ne vaut que si quelqu'un a regardé.
+    // Part des sites évalués avec au moins une visite de terrain dans le mois ; sans visite, « sans objet » vaut 0.
+    const sitesVisites9001 = sitesEval9001.filter(sv => allAudits.some(a => !a.deleted && a.site === sv && Boolean(a.date && a.date.startsWith(mois))));
+    const ratioSurveillance9001 = sitesVisites9001.length / sitesEval9001.length;
+    const texteSurveillance9001 = `site(s) avec au moins une visite de terrain ce mois : ${sitesVisites9001.length}/${sitesEval9001.length}${sitesVisites9001.length < sitesEval9001.length ? ` (sans visite : ${sitesEval9001.filter(sv => !sitesVisites9001.includes(sv)).join(', ')})` : ''}`;
+    const moisMoins = (n: number): string => {
+      const [yy, mm] = mois.split('-').map(Number);
+      const d = new Date(yy, (mm || 1) - 1 - n, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    };
+    // Catégories d'anomalies traitées comme non-conformités qualité (mêmes que le formulaire, §8.7.2)
+    const CATS_QUALITE = ['Qualité', 'QUALITE', 'Production', 'Matériel', 'Équipement'];
+    const isAnoQualite = (a?: Anomaly) => Boolean(a) && (CATS_QUALITE.includes(a!.categorie as string) || (a as any).type === 'QUALITE');
+    const anomaliesById = new Map(allAnomalies.map(a => [a.id, a] as [string, Anomaly]));
+    const auditsById = new Map(allAudits.map(a => [a.id, a] as [string, Audit]));
+    const fournisseursById = new Map(this.getFournisseurs().map(f => [f.id, f] as [string, Fournisseur]));
+    // Plan d'action qualité : issu d'une anomalie qualité, d'un audit qualité ou d'un fournisseur qualité
+    const isPlanQualite = (p: PlanAction): boolean => {
+      if (p.originType === 'ANOMALIE') {
+        return isAnoQualite(anomaliesById.get(p.originId)) || allAnomalies.some(a => a.planActionId === p.id && isAnoQualite(a));
+      }
+      if (p.originType === 'AUDIT') {
+        const au = auditsById.get(p.originId);
+        return Boolean(au) && (au!.portee === 'QUALITE' || au!.portee === 'MULTIPLE');
+      }
+      if (p.originType === 'FOURNISSEUR') {
+        const f = fournisseursById.get(p.originId);
+        return Boolean(f) && (f!.typeRisque === 'QUALITE' || f!.typeRisque === 'MULTIPLE');
+      }
+      return false;
+    };
 
     for (const clause of clauses) {
       let scoreObtenu = 0;
@@ -6624,15 +7038,25 @@ class DB {
       let preuves: string[] = [];
 
       if (clause.id === '9001-4.1') {
+        // Méthode Hydromines (24 novembre 2026) : document au prorata de son contenu vérifié (70 %) + preuve d'action (30 %)
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-4.1', allDocs, endOfMonthDateStr);
-        scoreObtenu = docResult.score;
-        detail = docResult.detail;
-        preuves = docResult.preuves;
+        const debutRevue = moisMoins(11);
+        const revueAction = allRevues.filter(r => (r.statut === 'REALISEE' || r.statut === 'CLOTUREE') && Boolean(r.dateRevue) && r.dateRevue.slice(0, 7) >= debutRevue && r.dateRevue.slice(0, 7) <= mois && (r.changementsContexteInterneExterne || '').trim().length > 0)
+          .sort((a, b) => b.dateRevue.localeCompare(a.dateRevue))[0];
+        const ratioAction = revueAction ? 1 : 0;
+        scoreObtenu = Math.round((0.7 * (docResult.score / clause.points) + 0.3 * ratioAction) * clause.points * 10) / 10;
+        detail = `Document au prorata du contenu vérifié (70 %) : ${docResult.detail} ; ` + (ratioAction > 0 ? `revue de direction du ${revueAction!.dateRevue} avec l'entrée « changements des enjeux externes et internes » remplie (30 %)` : `aucune revue de direction des 12 derniers mois avec l'entrée « changements des enjeux externes et internes » remplie : surveillance et revue non démontrées (30 % à 0, §4.1)`);
+        preuves = [...docResult.preuves, revueAction ? `Surveillance et revue (§4.1) : revue de direction du ${revueAction.dateRevue}, entrée « changements des enjeux externes et internes » remplie` : `Surveillance et revue (§4.1) : aucune revue de direction des 12 derniers mois ne traite « changements des enjeux externes et internes »`];
       } else if (clause.id === '9001-4.2') {
+        // Méthode Hydromines (24 novembre 2026) : document au prorata de son contenu vérifié (70 %) + preuve d'action (30 %)
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-4.2', allDocs, endOfMonthDateStr);
-        scoreObtenu = docResult.score;
-        detail = docResult.detail;
-        preuves = docResult.preuves;
+        const debutRevue = moisMoins(11);
+        const revueAction = allRevues.filter(r => (r.statut === 'REALISEE' || r.statut === 'CLOTUREE') && Boolean(r.dateRevue) && r.dateRevue.slice(0, 7) >= debutRevue && r.dateRevue.slice(0, 7) <= mois && (r.evolutionBesoinsAttentesQualite || '').trim().length > 0)
+          .sort((a, b) => b.dateRevue.localeCompare(a.dateRevue))[0];
+        const ratioAction = revueAction ? 1 : 0;
+        scoreObtenu = Math.round((0.7 * (docResult.score / clause.points) + 0.3 * ratioAction) * clause.points * 10) / 10;
+        detail = `Document au prorata du contenu vérifié (70 %) : ${docResult.detail} ; ` + (ratioAction > 0 ? `revue de direction du ${revueAction!.dateRevue} avec l'entrée « évolution des besoins et attentes des parties intéressées » remplie (30 %)` : `aucune revue de direction des 12 derniers mois avec l'entrée « évolution des besoins et attentes des parties intéressées » remplie : surveillance et revue non démontrées (30 % à 0, §4.2)`);
+        preuves = [...docResult.preuves, revueAction ? `Surveillance et revue (§4.2) : revue de direction du ${revueAction.dateRevue}, entrée « évolution des besoins et attentes des parties intéressées » remplie` : `Surveillance et revue (§4.2) : aucune revue de direction des 12 derniers mois ne traite « évolution des besoins et attentes des parties intéressées »`];
       } else if (clause.id === '9001-4.3') {
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-4.3', allDocs, endOfMonthDateStr);
         scoreObtenu = docResult.score;
@@ -6644,25 +7068,71 @@ class DB {
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '9001-5.1') {
+        // Méthode Hydromines (24 novembre 2026) : 50 % document a à l + 50 % actes vérifiables de la direction (a, d, e et l)
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-5.1', allDocs, endOfMonthDateStr);
-        scoreObtenu = docResult.score;
-        detail = docResult.detail;
-        preuves = docResult.preuves;
+        const debut12 = moisMoins(11);
+        const dans12 = (d?: string) => Boolean(d) && d!.slice(0, 7) >= debut12 && d!.slice(0, 7) <= mois;
+        const isFaite = (sp: Sensibilisation) => sp.statut === 'FAIT' || (sp as any).statut === 'EFFECTUE';
+        const isSensQ = (sp: Sensibilisation) => sp.objet === 'SENSIBILISATION_QUALITE' || (!sp.objet && (sp.norme === 'QUALITE' || sp.norme === 'MULTIPLE'));
+        const politiqueOk = allDocs.some(d => d.clauseId === '9001-5.2' && d.statut === 'EN_VIGUEUR' && (isAllSites || d.site === site || d.site === 'TOUS'));
+        const objectifsOk = allObjectifs.some(o => o.typeRisque === 'QUALITE' && o.statut !== 'ABANDONNE');
+        const msgDirection = allMessages.filter(m => (m.norme === 'QUALITE' || m.norme === 'MULTIPLE') && dans12((m.dateEnvoi || '').slice(0, 10)));
+        const revue511 = allRevues.some(r => (r.statut === 'REALISEE' || r.statut === 'CLOTUREE') && dans12(r.dateRevue));
+        const actes511: [string, boolean][] = [
+          ['a) politique qualité en vigueur et au moins un objectif qualité établi', politiqueOk && objectifsOk],
+          ['d) message officiel qualité de la direction sous 12 mois (importance du système)', msgDirection.length > 0],
+          ['e et l) revue de direction réalisée sous 12 mois (résultats et efficacité assumés)', revue511]
+        ];
+        const ratioActes511 = actes511.filter(x => x[1]).length / actes511.length;
+        scoreObtenu = Math.round((0.5 * (docResult.score / clause.points) + 0.5 * (ratioActes511)) * clause.points * 10) / 10;
+        detail = `Document au prorata du contenu vérifié (50 %) : ${docResult.detail} ; actes de la direction (50 %) : ${actes511.filter(x => x[1]).length}/3`;
+        preuves = [...docResult.preuves, ...actes511.map(x => `${x[1] ? 'Démontré' : 'Non démontré'} : ${x[0]} (§5.1.1)`)];
       } else if (clause.id === '9001-5.1.1') {
+        // Méthode Hydromines (24 novembre 2026) : 60 % document + 40 % promotion réelle de la culture qualité et de l'éthique auprès des équipes
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-5.1.1', allDocs, endOfMonthDateStr);
-        scoreObtenu = docResult.score;
-        detail = docResult.detail;
-        preuves = docResult.preuves;
+        const debut12 = moisMoins(11);
+        const dans12 = (d?: string) => Boolean(d) && d!.slice(0, 7) >= debut12 && d!.slice(0, 7) <= mois;
+        const isFaite = (sp: Sensibilisation) => sp.statut === 'FAIT' || (sp as any).statut === 'EFFECTUE';
+        const isSensQ = (sp: Sensibilisation) => sp.objet === 'SENSIBILISATION_QUALITE' || (!sp.objet && (sp.norme === 'QUALITE' || sp.norme === 'MULTIPLE'));
+        const sitesCulture = sitesEval9001.filter(sv => allSensibilisations.some(sp => sp.site === sv && isFaite(sp) && isSensQ(sp) && dans12(sp.date) && (sp.sujetsQualite || []).includes('CULTURE_ETHIQUE')));
+        const ratioCulture = sitesCulture.length / sitesEval9001.length;
+        scoreObtenu = Math.round((0.6 * (docResult.score / clause.points) + 0.4 * (ratioCulture)) * clause.points * 10) / 10;
+        detail = `Document au prorata du contenu vérifié (60 %) : ${docResult.detail} ; culture et éthique traitées en sensibilisation sous 12 mois (40 %) : ${sitesCulture.length}/${sitesEval9001.length} site(s)`;
+        preuves = [...docResult.preuves, `Promotion de la culture qualité et de l'éthique (§5.1.1 i, §7.3 e) : thème traité en sensibilisation qualité sous 12 mois sur ${sitesCulture.length}/${sitesEval9001.length} site(s)`];
       } else if (clause.id === '9001-5.1.2') {
+        // Méthode Hydromines (24 novembre 2026) : 50 % document a, b, c + 50 % preuves que l'orientation client est réelle
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-5.1.2', allDocs, endOfMonthDateStr);
-        scoreObtenu = docResult.score;
-        detail = docResult.detail;
-        preuves = docResult.preuves;
+        const debut12 = moisMoins(11);
+        const dans12 = (d?: string) => Boolean(d) && d!.slice(0, 7) >= debut12 && d!.slice(0, 7) <= mois;
+        const isFaite = (sp: Sensibilisation) => sp.statut === 'FAIT' || (sp as any).statut === 'EFFECTUE';
+        const isSensQ = (sp: Sensibilisation) => sp.objet === 'SENSIBILISATION_QUALITE' || (!sp.objet && (sp.norme === 'QUALITE' || sp.norme === 'MULTIPLE'));
+        const debut3 = moisMoins(2);
+        const sitesAtt = sitesEval9001.filter(sv => allAttachements.some(a => a.site === sv && Boolean(a.dateSignature && a.signataire) && a.periode >= debut3 && a.periode <= mois));
+        const risque42 = allRisques.some(r => (r.typeRisque === 'QUALITE' || r.typeRisque === 'MULTIPLE') && r.statut !== 'OBSOLETE' && r.sourceTracable?.clauseOrigine === '4.2' && Boolean((r.sourceTracable.reference || '').trim()));
+        const satisf512 = allSatisfactions.some(sa => Boolean(sa.periode) && sa.periode >= debut12 && sa.periode <= mois);
+        const actes512: [string, boolean][] = [
+          [`a) exigences du client satisfaites : attachement signé sous 3 mois sur ${sitesAtt.length}/${sitesEval9001.length} site(s)`, sitesAtt.length === sitesEval9001.length],
+          ['b) au moins un risque qualité venant d\'une exigence du client ou d\'une partie intéressée (origine 4.2)', risque42],
+          ['c) satisfaction du client mesurée sous 12 mois', satisf512]
+        ];
+        const ratioActes512 = actes512.filter(x => x[1]).length / actes512.length;
+        scoreObtenu = Math.round((0.5 * (docResult.score / clause.points) + 0.5 * (ratioActes512)) * clause.points * 10) / 10;
+        detail = `Document au prorata du contenu vérifié (50 %) : ${docResult.detail} ; orientation client démontrée (50 %) : ${actes512.filter(x => x[1]).length}/3`;
+        preuves = [...docResult.preuves, ...actes512.map(x => `${x[1] ? 'Démontré' : 'Non démontré'} : ${x[0]} (§5.1.2)`)];
       } else if (clause.id === '9001-5.2') {
+        // Méthode Hydromines (24 novembre 2026) : document au prorata de son contenu vérifié (60 %) + preuve d'action (40 %)
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-5.2', allDocs, endOfMonthDateStr);
-        scoreObtenu = docResult.score;
-        detail = docResult.detail;
-        preuves = docResult.preuves;
+        // 5.2.2 b et d : la politique est communiquée et comprise. Preuve : thème « Politique qualité » traité en sensibilisation qualité sur 12 mois
+        const debut52 = moisMoins(PERIODE_COUVERTURE_SUJETS_QUALITE_MOIS - 1);
+        const sensPolitique = allSensibilisations.filter(sp =>
+          (isAllSites || sp.site === site) && (sp.statut === 'FAIT' || (sp as any).statut === 'EFFECTUE') && Boolean(sp.date) &&
+          (sp.objet === 'SENSIBILISATION_QUALITE' || (!sp.objet && (sp.norme === 'QUALITE' || sp.norme === 'MULTIPLE'))) &&
+          sp.date.slice(0, 7) >= debut52 && sp.date.slice(0, 7) <= mois && (sp.sujetsQualite || []).includes('POLITIQUE_QUALITE'))
+          .sort((a, b) => b.date.localeCompare(a.date));
+        const ratioAction = sensPolitique.length > 0 ? 1 : 0;
+        scoreObtenu = Math.round((0.6 * (docResult.score / clause.points) + 0.4 * ratioAction) * clause.points * 10) / 10;
+        detail = `Document au prorata du contenu vérifié (60 %) : ${docResult.detail} ; ` + (ratioAction > 0 ? `politique qualité traitée en sensibilisation le ${sensPolitique[0].date} (40 %)` : `politique qualité traitée en sensibilisation qualité dans aucune séance des 12 derniers mois : communication et compréhension non démontrées (40 % à 0, §5.2.2 b et d)`);
+        preuves = [...docResult.preuves, sensPolitique.length > 0 ? `Communication de la politique (§5.2.2 b et d) : ${sensPolitique.length} séance(s) de sensibilisation qualité sous 12 mois, dernière le ${sensPolitique[0].date}` : `Communication de la politique (§5.2.2 b et d) : aucune séance de sensibilisation qualité sous 12 mois ne traite le thème « Politique qualité »`];
       } else if (clause.id === '9001-5.3') {
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-5.3', allDocs, endOfMonthDateStr);
         scoreObtenu = docResult.score;
@@ -6681,12 +7151,17 @@ class DB {
           detail = "Aucun risque ni opportunité qualité déterminé — obligation de planification non satisfaite (clause 6.1.1)";
           preuves = ["0 risque/opportunité qualité enregistré — le processus de détermination systématique n'est pas démontré"];
         } else {
+          // Méthode Hydromines (24 novembre 2026) : 50 % risques ET opportunités déterminés + 50 % origine tracée vers un enjeu (4.1) ou une exigence de partie intéressée (4.2)
+          // ISO 9001:2026 §6.1.1 : prendre en considération les enjeux de 4.1 et les exigences de 4.2
           const ratioCouverture = (hasRisques ? 0.5 : 0) + (hasOpportunites ? 0.5 : 0);
-          scoreObtenu = Math.round(ratioCouverture * clause.points * 10) / 10;
-          detail = `Détermination des risques : ${hasRisques ? 'oui' : 'non'} | Détermination des opportunités : ${hasOpportunites ? 'oui' : 'non'} (${allQualiteItems.length} élément(s) au registre)`;
+          const traces = allQualiteItems.filter(r => Boolean(r.sourceTracable && (r.sourceTracable.clauseOrigine === '4.1' || r.sourceTracable.clauseOrigine === '4.2') && (r.sourceTracable.reference || '').trim()));
+          const ratioOrigine = traces.length / allQualiteItems.length;
+          scoreObtenu = Math.round((0.5 * ratioCouverture + 0.5 * ratioOrigine) * clause.points * 10) / 10;
+          detail = `Risques déterminés : ${hasRisques ? 'oui' : 'non'} | Opportunités déterminées : ${hasOpportunites ? 'oui' : 'non'} (50 %) ; origine tracée vers un enjeu 4.1 ou une exigence 4.2 : ${traces.length}/${allQualiteItems.length} (50 %)`;
           preuves = [
-            hasRisques ? "Au moins un risque qualité déterminé et enregistré" : "Aucun risque qualité déterminé ce mois",
-            hasOpportunites ? "Au moins une opportunité qualité déterminée et enregistrée" : "Aucune opportunité qualité déterminée ce mois"
+            hasRisques ? "Au moins un risque qualité déterminé et enregistré" : "Aucun risque qualité déterminé",
+            hasOpportunites ? "Au moins une opportunité qualité déterminée et enregistrée" : "Aucune opportunité qualité déterminée",
+            `Origine tracée (champ « Origine » du registre, §6.1.1 : enjeux 4.1 et exigences 4.2) : ${traces.length}/${allQualiteItems.length} élément(s)`
           ];
         }
       } else if (clause.id === '9001-6.1.2' || clause.id === '9001-6.1') {
@@ -6705,18 +7180,23 @@ class DB {
           const criticalRisks = activeRisks.filter(r => (r.criticiteResiduelle ?? (r.probabiliteResiduelle * r.graviteResiduelle)) >= 9);
           const hasCritiques = criticalRisks.length > 0;
           let ratioB = 0;
-          let combinedRatio = ratioA;
-
           if (hasCritiques) {
             const couverts = criticalRisks.filter(r => Boolean(r.planActionId && r.planActionId.trim()));
             ratioB = couverts.length / criticalRisks.length;
-            combinedRatio = (ratioA + ratioB) / 2;
           }
-
+          // Méthode Hydromines (24 novembre 2026) : 40 % registre à jour + 40 % éléments critiques (criticité ≥ 9, choix Hydromines) couverts par un plan d'action
+          // + 20 % efficacité des actions évaluée en revue de direction sous 12 mois (§6.1.2 b 2 ; entrée §9.3.2)
+          const debutEff = moisMoins(11);
+          const revueEff = allRevues.filter(rv => (rv.statut === 'REALISEE' || rv.statut === 'CLOTUREE') && Boolean(rv.dateRevue) && rv.dateRevue.slice(0, 7) >= debutEff && rv.dateRevue.slice(0, 7) <= mois && (rv.efficaciteActionsRisques || '').trim().length > 0)
+            .sort((a, b) => b.dateRevue.localeCompare(a.dateRevue))[0];
+          const ratioEff = revueEff ? 1 : 0;
+          // b 1 : actions intégrées aux processus = mesures de maîtrise écrites sur l'élément (méthode Hydromines, 24 novembre 2026)
+          const ratioM = activeRisks.filter(r => (r.mesuresMaitrise || []).some(x => (x || '').trim().length >= 3)).length / activeRisks.length;
+          const combinedRatio = hasCritiques ? (0.2 * ratioA + 0.2 * ratioM + 0.4 * ratioB + 0.2 * ratioEff) : (0.4 * ratioA + 0.4 * ratioM + 0.2 * ratioEff);
           scoreObtenu = Math.round(combinedRatio * clause.points * 10) / 10;
           detail = hasCritiques
-            ? `${Math.round(ratioA * 100)}% des risques qualité à jour, ${Math.round(ratioB * 100)}% des risques résiduels critiques couverts par un plan d'action`
-            : "Aucun risque résiduel critique : composante non applicable, score = fraîcheur du registre";
+            ? `${Math.round(ratioA * 100)}% des risques qualité à jour (20 %), ${Math.round(ratioB * 100)}% des risques critiques couverts par un plan d'action (40 %), efficacité évaluée en revue : ${revueEff ? 'oui' : 'non'} (20 %), mesures intégrées aux processus : ${Math.round(ratioM * 100)}%`
+            : `Aucun risque résiduel critique : ${Math.round(ratioA * 100)}% des risques qualité à jour (40 %), mesures intégrées ${Math.round(ratioM * 100)}% (40 %), efficacité évaluée en revue : ${revueEff ? 'oui' : 'non'} (20 %)`;
 
           const nbRetard = activeRisks.filter(r => !r.dateProchaineRevision || r.dateProchaineRevision < todayStr).length;
           const nbCritiqueNonCouverts = hasCritiques ? criticalRisks.filter(r => !r.planActionId || !r.planActionId.trim()).length : 0;
@@ -6726,7 +7206,9 @@ class DB {
             `${nbRetard} risque(s) en retard de révision`,
             hasCritiques
               ? `${nbCritiqueNonCouverts} risque(s) résiduel(s) critique(s) non couvert(s)`
-              : "Aucun risque résiduel critique : composante non applicable, score = fraîcheur du registre"
+              : "Aucun risque résiduel critique : composante non applicable, poids reporté sur la fraîcheur du registre",
+            revueEff ? `Efficacité des actions face aux risques évaluée en revue de direction le ${revueEff.dateRevue} (§6.1.2 b 2)` : "Efficacité des actions face aux risques : aucune revue de direction des 12 derniers mois ne l'évalue (§6.1.2 b 2, 20 % à 0)",
+            "Seuil « critique = criticité résiduelle ≥ 9 » : choix Hydromines ; la norme exige des actions proportionnelles à l'impact potentiel (§6.1.2)"
           ];
         }
       } else if (clause.id === '9001-6.1.3') {
@@ -6745,92 +7227,78 @@ class DB {
           const prioritaires = activeOpps.filter(r => (r.criticiteResiduelle ?? (r.probabiliteResiduelle * r.graviteResiduelle)) >= 9);
           const hasPrioritaires = prioritaires.length > 0;
           let ratioB = 0;
-          let combinedRatio = ratioA;
-
           if (hasPrioritaires) {
             const couverts = prioritaires.filter(r => Boolean(r.planActionId && r.planActionId.trim()));
             ratioB = couverts.length / prioritaires.length;
-            combinedRatio = (ratioA + ratioB) / 2;
           }
-
+          // Méthode Hydromines (24 novembre 2026) : 40 % registre à jour + 40 % éléments critiques (criticité ≥ 9, choix Hydromines) couverts par un plan d'action
+          // + 20 % efficacité des actions évaluée en revue de direction sous 12 mois (§6.1.3 b 2 ; entrée §9.3.2)
+          const debutEff = moisMoins(11);
+          const revueEff = allRevues.filter(rv => (rv.statut === 'REALISEE' || rv.statut === 'CLOTUREE') && Boolean(rv.dateRevue) && rv.dateRevue.slice(0, 7) >= debutEff && rv.dateRevue.slice(0, 7) <= mois && (rv.efficaciteActionsOpportunites || '').trim().length > 0)
+            .sort((a, b) => b.dateRevue.localeCompare(a.dateRevue))[0];
+          const ratioEff = revueEff ? 1 : 0;
+          // b 1 : actions intégrées aux processus = mesures de maîtrise écrites sur l'élément (méthode Hydromines, 24 novembre 2026)
+          const ratioM = activeOpps.filter(r => (r.mesuresMaitrise || []).some(x => (x || '').trim().length >= 3)).length / activeOpps.length;
+          const combinedRatio = hasPrioritaires ? (0.2 * ratioA + 0.2 * ratioM + 0.4 * ratioB + 0.2 * ratioEff) : (0.4 * ratioA + 0.4 * ratioM + 0.2 * ratioEff);
           scoreObtenu = Math.round(combinedRatio * clause.points * 10) / 10;
           detail = hasPrioritaires
-            ? `${Math.round(ratioA * 100)}% des opportunités qualité à jour, ${Math.round(ratioB * 100)}% des opportunités prioritaires couvertes par un plan d'action`
-            : "Aucune opportunité prioritaire : composante non applicable, score = fraîcheur du registre";
+            ? `${Math.round(ratioA * 100)}% des opportunités qualité à jour (20 %), ${Math.round(ratioB * 100)}% des opportunités prioritaires couvertes par un plan d'action (40 %), efficacité évaluée en revue : ${revueEff ? 'oui' : 'non'} (20 %), actions intégrées aux processus : ${Math.round(ratioM * 100)}%`
+            : `Aucune opportunité prioritaire : ${Math.round(ratioA * 100)}% des opportunités qualité à jour (40 %), actions intégrées ${Math.round(ratioM * 100)}% (40 %), efficacité évaluée en revue : ${revueEff ? 'oui' : 'non'} (20 %)`;
 
           preuves = [
             `${activeOpps.length} opportunité(s) qualité enregistrée(s)`,
             hasPrioritaires
               ? `${prioritaires.length} opportunité(s) prioritaire(s) identifiée(s)`
-              : "Aucune opportunité prioritaire : composante non applicable, score = fraîcheur du registre"
+              : "Aucune opportunité prioritaire : composante non applicable, poids reporté sur la fraîcheur du registre",
+            revueEff ? `Efficacité des actions face aux opportunités évaluée en revue de direction le ${revueEff.dateRevue} (§6.1.3 b 2)` : "Efficacité des actions face aux opportunités : aucune revue de direction des 12 derniers mois ne l'évalue (§6.1.3 b 2, 20 % à 0)"
           ];
         }
       } else if (clause.id === '9001-6.2') {
+        // Méthode Hydromines (24 novembre 2026), ISO 9001:2026 §6.2.1 :
+        // 30 % mesurables (b : indicateur, valeur cible, unité, échéance) + 30 % surveillés (d : mis à jour sous 3 mois)
+        // + 20 % communiqués (e : date de communication) + 20 % atteints parmi les objectifs clos (choix Hydromines, non exigé par §6.2)
+        // Cohérence avec la politique (a) et pertinence (h) : liste de contrôle de la politique qualité (§5.2.1 b) ; documentés (g) : enregistrés dans l'application
         const today = this.getEndOfMonthDate(mois);
         const threeMonthsAgo = new Date(today);
         threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
-        const threeMonthsAgoStr = threeMonthsAgo.toISOString().slice(0, 10);
-
-        const allObjectifsQualite = allObjectifs.filter(o => o.typeRisque === 'QUALITE');
-
-        if (allObjectifsQualite.length === 0) {
+        const threeMonthsAgoStr = toLocalDateString(threeMonthsAgo);
+        const objQ62 = allObjectifs.filter(o => o.typeRisque === 'QUALITE' && o.statut !== 'ABANDONNE');
+        if (objQ62.length === 0) {
           scoreObtenu = 0;
-          detail = "Aucun objectif qualité défini pour ce site — exigence non démontrée (clause 6.2)";
-          preuves = ["0 objectif qualité enregistré pour ce site"];
+          detail = "Aucun objectif qualité établi pour ce périmètre : exigence non démontrée (clause 6.2.1)";
+          preuves = ["0 objectif qualité enregistré"];
         } else {
-          // Composante A : Vivacité (mises à jour récentes dans les 3 derniers mois)
-          const enCoursList = allObjectifsQualite.filter(o => o.statut === 'EN_COURS');
-          const hasEnCours = enCoursList.length > 0;
-          let ratioA = 0;
-          let nbEnRetardMaj = 0;
-          if (hasEnCours) {
-            const aJourList = enCoursList.filter(o => {
-              const dateRef = (o.dateDerniereMaj || o.createdAt || '').slice(0, 10);
-              return Boolean(dateRef && dateRef >= threeMonthsAgoStr);
-            });
-            ratioA = aJourList.length / enCoursList.length;
-            nbEnRetardMaj = enCoursList.length - aJourList.length;
-          }
-
-          // Composante B : Atteinte des objectifs
-          const atteintsList = allObjectifsQualite.filter(o => o.statut === 'ATTEINT');
-          const nonAtteintsList = allObjectifsQualite.filter(o => o.statut === 'NON_ATTEINT');
-          const abandonnesList = allObjectifsQualite.filter(o => o.statut === 'ABANDONNE');
-          const statusFinalTotal = atteintsList.length + nonAtteintsList.length + abandonnesList.length;
-          const hasClos = statusFinalTotal > 0;
-
-          let ratioB = 0;
-          if (hasClos) {
-            ratioB = atteintsList.length / statusFinalTotal;
-          }
-
-          if (!hasEnCours && !hasClos) {
-            scoreObtenu = 0;
-            detail = `${allObjectifsQualite.length} objectif(s) qualité enregistré(s) mais aucun en cours ni clos — exigence 6.2 non démontrée`;
-            preuves = [
-              `${allObjectifsQualite.length} objectif(s) qualité enregistré(s)`,
-              "0 objectif en cours, 0 objectif clos — composantes non applicables (score 0)"
-            ];
-          } else {
-            let combinedRatio = 0;
-            if (hasEnCours && hasClos) {
-              combinedRatio = (ratioA + ratioB) / 2;
-              detail = `${Math.round(ratioA * 100)}% des objectifs qualité en cours suivis récemment (<3 mois), ${Math.round(ratioB * 100)}% des objectifs clôturés atteints (${atteintsList.length}/${statusFinalTotal})`;
-            } else if (hasEnCours) {
-              combinedRatio = ratioA;
-              detail = `${Math.round(ratioA * 100)}% des objectifs qualité en cours suivis récemment (<3 mois) ; aucun objectif clos (composante non applicable, poids reporté)`;
-            } else {
-              combinedRatio = ratioB;
-              detail = `${Math.round(ratioB * 100)}% des objectifs clôturés atteints (${atteintsList.length}/${statusFinalTotal}) ; aucun objectif en cours (composante non applicable, poids reporté)`;
-            }
-
-            scoreObtenu = Math.round(combinedRatio * clause.points * 10) / 10;
-            preuves = [
-              `${allObjectifsQualite.length} objectif(s) qualité au total`,
-              hasEnCours ? `${enCoursList.length} en cours (${nbEnRetardMaj} en retard de mise à jour > 3 mois)` : "Aucun objectif en cours (poids reporté)",
-              hasClos ? `${atteintsList.length} atteint(s) sur ${statusFinalTotal} clos (${nonAtteintsList.length} non atteint(s), ${abandonnesList.length} abandonné(s))` : "Aucun objectif clos (poids reporté)"
-            ];
-          }
+          const t62 = (v?: string) => Boolean(v && v.trim().length > 0);
+          const mesurables = objQ62.filter(o => t62(o.indicateur) && Number.isFinite(o.valeurCible) && t62(o.uniteCible) && Boolean(o.dateEcheance));
+          const enCours = objQ62.filter(o => o.statut === 'EN_COURS');
+          const surveilles = enCours.filter(o => {
+            const dateRef = (o.dateDerniereMaj || o.createdAt || '').slice(0, 10);
+            return Boolean(dateRef && dateRef >= threeMonthsAgoStr);
+          });
+          const communiques = objQ62.filter(o => Boolean(o.dateCommunication));
+          const clos = objQ62.filter(o => o.statut === 'ATTEINT' || o.statut === 'NON_ATTEINT');
+          const atteints = clos.filter(o => o.statut === 'ATTEINT');
+          const rB = mesurables.length / objQ62.length;
+          const rD = enCours.length > 0 ? surveilles.length / enCours.length : 1;
+          const rE = communiques.length / objQ62.length;
+          const rAtt = clos.length > 0 ? atteints.length / clos.length : null;
+          // §6.2.1 a, c, h : l'objectif dit ce qu'il améliore (conformité du service ou satisfaction du client), dans le cadre de la politique
+          const pertinents = objQ62.filter(o => o.lienQualite === 'CONFORMITE_SERVICE' || o.lienQualite === 'SATISFACTION_CLIENT');
+          const rH = pertinents.length / objQ62.length;
+          // Sans objectif clos, la part « atteints » est reportée sur les autres composantes
+          const ratio62 = rAtt === null
+            ? (0.3 * rB + 0.25 * rD + 0.15 * rE + 0.15 * rH) / 0.85
+            : 0.3 * rB + 0.25 * rD + 0.15 * rE + 0.15 * rH + 0.15 * rAtt;
+          scoreObtenu = Math.round(ratio62 * clause.points * 10) / 10;
+          detail = `Mesurables (30 %) : ${mesurables.length}/${objQ62.length} ; pertinents (15 %) : ${pertinents.length}/${objQ62.length} ; surveillés sous 3 mois (25 %) : ${enCours.length > 0 ? `${surveilles.length}/${enCours.length} en cours` : 'aucun objectif en cours'} ; communiqués (15 %) : ${communiques.length}/${objQ62.length} ; atteints (15 %, choix Hydromines) : ${rAtt === null ? 'aucun objectif clos, poids reporté' : `${atteints.length}/${clos.length}`}`;
+          preuves = [
+            `${objQ62.length} objectif(s) qualité établi(s) (§6.2.1)`,
+            `Mesurables : indicateur, valeur cible, unité et échéance renseignés : ${mesurables.length}/${objQ62.length} (§6.2.1 b)`,
+            enCours.length > 0 ? `Surveillés : mis à jour depuis moins de 3 mois : ${surveilles.length}/${enCours.length} (§6.2.1 d)` : "Surveillés : aucun objectif en cours (§6.2.1 d)",
+            `Communiqués : date de communication renseignée : ${communiques.length}/${objQ62.length} (§6.2.1 e)`,
+            `Pertinents : objectif relié à la conformité du service ou à la satisfaction du client : ${pertinents.length}/${objQ62.length} (§6.2.1 a, c, h)`,
+            rAtt === null ? "Atteinte : aucun objectif clos (poids reporté)" : `Atteinte : ${atteints.length}/${clos.length} objectif(s) clos atteint(s) (choix Hydromines, la norme n'exige pas l'atteinte en §6.2)`
+          ];
         }
       } else if (clause.id === '9001-6.3') {
         const allChanges = allChangements.filter(c => c.typeRisque === 'QUALITE' || c.typeRisque === 'MULTIPLE');
@@ -6879,10 +7347,10 @@ class DB {
         }
       } else if (clause.id === '9001-7.2') {
         // Compétence (§7.2) : A 40 % travailleurs avec poste défini et habilitations non expirées ; B 30 % sessions compétence du mois ; C 30 % efficacité évaluée (12 mois)
-        const targetEndStr72 = this.getEndOfMonthDate(mois).toISOString().slice(0, 10);
+        const targetEndStr72 = toLocalDateString(this.getEndOfMonthDate(mois));
         const start72 = this.getEndOfMonthDate(mois);
         start72.setMonth(start72.getMonth() - PERIODE_COMPETENCE_EFFICACITE_MOIS);
-        const start72Str = start72.toISOString().slice(0, 10);
+        const start72Str = toLocalDateString(start72);
 
         const travailleurs72 = allTravailleurs.filter(t => (isAllSites || t.site === site) && t.actif !== false);
         const conformes72 = travailleurs72.filter(t =>
@@ -6920,50 +7388,44 @@ class DB {
           "Limite : les compétences métier propres (forage, tir) ne sont pas mesurées par l'application ; elles relèvent de la matrice de compétences documentée (clause 7.2 matrice)"
         ];
       } else if (clause.id === '9001-7.3') {
-        // Sensibilisation & Traitement des NC qualité (Clause 7.3 enrichie ISO 9001:2026)
-        // Composante A : Traitement des non-conformités qualité signalées
-        const nonConformites = allAnomalies.filter(a => {
-          const matchSite = isAllSites || a.site === site;
-          return matchSite && (a.criticite === 'CRITIQUE' || (a.description && a.description.toLowerCase().includes('retrait')));
-        });
-        const nonConformitesTraitees = nonConformites.filter(a => a.statut === 'RESOLU' || a.actionCorrective || (a as any).planActionId).length;
-
-        // Composante B : Sensibilisations portant sur la culture qualité / éthique
-        const sensibilisationsQualite = allSensibilisations.filter(s => {
-          const matchSite = isAllSites || s.site === site;
-          const matchDate = Boolean(s.date && s.date.startsWith(mois));
-          const matchNorme = s.norme === 'QUALITE' || s.norme === 'MULTIPLE';
-          return matchSite && matchDate && matchNorme;
-        });
-        const sensRealisees = sensibilisationsQualite.filter(s => s.statut === 'FAIT' || (s as any).statut === 'EFFECTUE').length;
+        // Sensibilisation (ISO 9001:2026 §7.3 a à e) : séances de sensibilisation qualité du mois + couverture des 5 thèmes sur 12 mois
+        const isSensQualite = (s: Sensibilisation) =>
+          s.objet === 'SENSIBILISATION_QUALITE' || (!s.objet && (s.norme === 'QUALITE' || s.norme === 'MULTIPLE'));
+        const isFaite = (s: Sensibilisation) => s.statut === 'FAIT' || (s as any).statut === 'EFFECTUE';
+        const sensMois = allSensibilisations.filter(s =>
+          (isAllSites || s.site === site) && Boolean(s.date && s.date.startsWith(mois)) && isFaite(s) && isSensQualite(s));
         const targetSens = Math.max(1 * numSites, 1);
-        const ratioSens = Math.min(sensRealisees / targetSens, 1);
-
-        if (nonConformites.length === 0 && sensRealisees === 0) {
-          scoreObtenu = 0;
-          detail = `0 sensibilisation qualité réalisée sur ${targetSens} attendue(s) ; traitement des NC non applicable : aucune NC critique signalée`;
-          preuves = [
-            `Culture qualité & éthique : 0/${targetSens} séance(s) de sensibilisation réalisée(s)`,
-            "traitement des NC non applicable : aucune NC critique signalée"
-          ];
-        } else if (nonConformites.length === 0) {
-          const combinedRatio = ratioSens;
-          scoreObtenu = Math.round(combinedRatio * clause.points * 10) / 10;
-          detail = `Sensibilisation culture qualité/éthique (100%) : ${sensRealisees}/${targetSens} séance(s) réalisée(s) ; traitement des NC non applicable : aucune NC critique signalée`;
-          preuves = [
-            `Culture qualité & éthique : ${sensRealisees}/${targetSens} séance(s) de sensibilisation réalisée(s) (${Math.round(ratioSens * 100)}%)`,
-            "traitement des NC non applicable : aucune NC critique signalée"
-          ];
-        } else {
-          const ratioTraitement = nonConformitesTraitees / nonConformites.length;
-          const combinedRatio = (ratioTraitement + ratioSens) / 2;
-          scoreObtenu = Math.round(combinedRatio * clause.points * 10) / 10;
-          detail = `Sensibilisation culture qualité/éthique : ${sensRealisees}/${targetSens} séance(s) réalisée(s) ; Traitement NC : ${Math.round(ratioTraitement * 100)}% (${nonConformitesTraitees}/${nonConformites.length})`;
-          preuves = [
-            `Culture qualité & éthique : ${sensRealisees}/${targetSens} séance(s) de sensibilisation réalisée(s)`,
-            `Traitement des NC qualité : ${nonConformitesTraitees}/${nonConformites.length} situations instruites (${Math.round(ratioTraitement * 100)}%)`
-          ];
-        }
+        const ratioA = Math.min(sensMois.length / targetSens, 1);
+        const debut73 = moisMoins(PERIODE_COUVERTURE_SUJETS_QUALITE_MOIS - 1);
+        const sujets = new Set<string>();
+        allSensibilisations.forEach(s => {
+          if (!(isAllSites || s.site === site) || !isFaite(s) || !isSensQualite(s) || !s.date) return;
+          const m = s.date.slice(0, 7);
+          if (m < debut73 || m > mois) return;
+          (s.sujetsQualite || []).filter(sj => SUJETS_73_IDS.includes(sj)).forEach(sj => sujets.add(sj));
+        });
+        const nbTot = SUJETS_73_IDS.length;
+        const ratioB = Math.min(sujets.size / nbTot, 1);
+        // Méthode Hydromines (24 novembre 2026), comme ISO 14001 §7.3 : 35 % séances du mois + 35 % thèmes a à e sur 12 mois
+        // + 30 % part des travailleurs actifs du périmètre cochés présents (liste nominative) à une sensibilisation qualité sous 12 mois
+        const actifs73 = allTravailleurs.filter(t => t.actif && sitesEval9001.includes(t.site));
+        const presents73 = new Set<string>();
+        allSensibilisations.forEach(s => {
+          if (!(isAllSites || s.site === site) || !isFaite(s) || !isSensQualite(s) || !s.date) return;
+          const m = s.date.slice(0, 7);
+          if (m < debut73 || m > mois) return;
+          (s.participantsIds || []).forEach(id => presents73.add(id));
+        });
+        const sensibilises73 = actifs73.filter(t => presents73.has(t.id)).length;
+        const ratioC = actifs73.length > 0 ? sensibilises73 / actifs73.length : 0;
+        scoreObtenu = Math.round(((0.35 * ratioA) + (0.35 * ratioB) + (0.30 * ratioC)) * clause.points * 10) / 10;
+        detail = `Séances de sensibilisation qualité du mois (35%) : ${sensMois.length}/${targetSens} ; thèmes §7.3 a à e couverts sous ${PERIODE_COUVERTURE_SUJETS_QUALITE_MOIS} mois (35%) : ${sujets.size}/${nbTot} ; travailleurs actifs cochés présents sous 12 mois (30%) : ${sensibilises73}/${actifs73.length}`;
+        preuves = [
+          `Séances de sensibilisation qualité réalisées ce mois : ${sensMois.length}/${targetSens} (${Math.round(ratioA * 100)}%)`,
+          `Thèmes §7.3 couverts sous ${PERIODE_COUVERTURE_SUJETS_QUALITE_MOIS} mois : ${sujets.size}/${nbTot} (${SUJETS_QUALITE_CONFIG.filter(c => sujets.has(c.id)).map(c => c.label).join(' ; ') || 'aucun'})`,
+          `Personnes conscientes (§7.3) : ${sensibilises73}/${actifs73.length} travailleur(s) actif(s) coché(s) présent(s) par leur nom à une sensibilisation qualité sous 12 mois`,
+          "Limite : la compréhension de chaque personne n'est pas mesurée ; l'auditeur parle aux équipes"
+        ];
       } else if (clause.id === '9001-7.4') {
         // Communication interne & externe relative au SMQ (Clause 7.4)
         const target = (clause.objectifMensuel?.parSite || 8) * numSites;
@@ -6975,10 +7437,12 @@ class DB {
         const nbRealise = items.length;
         const ratioDialogues = Math.min(nbRealise / Math.max(target, 1), 1);
 
-        // Communication externe (clients, parties prenantes, prestataires)
-        const messagesExternes = allMessages.filter(m => {
-          const matchDate = Boolean(m.dateEnvoi && m.dateEnvoi.startsWith(mois));
-          return matchDate;
+        // Communication externe : communications externes qualité ENVOYÉES et consignées (Paramètres › Messagerie)
+        const messagesExternes = allCommunicationsExternes.filter(c => {
+          const matchSite = isAllSites || c.site === site || (c.site as any) === 'TOUS';
+          const matchNorme = c.norme === 'QUALITE' || c.norme === 'MULTIPLE';
+          const matchDate = Boolean(c.date && c.date.startsWith(mois));
+          return matchSite && matchNorme && matchDate && c.sens !== 'RECUE';
         });
         const targetExterne = 1 * numSites;
         const ratioExterne = Math.min(messagesExternes.length / Math.max(targetExterne, 1), 1);
@@ -6988,41 +7452,36 @@ class DB {
         detail = `Communication interne qualité : ${nbRealise}/${target} dialogues (${Math.round(ratioDialogues * 100)}%), communication externe tracée : ${messagesExternes.length}/${targetExterne} (${Math.round(ratioExterne * 100)}%)`;
         preuves = [
           `Communication interne qualité : ${nbRealise}/${target} dialogues/échanges tracés (${Math.round(ratioDialogues * 100)}%)`,
-          `Communication externe qualité : ${messagesExternes.length}/${targetExterne} échange(s) officiel(s) tracé(s) (${Math.round(ratioExterne * 100)}%)`
+          `Communication externe qualité : ${messagesExternes.length}/${targetExterne} communication(s) externe(s) qualité envoyée(s) et consignée(s) (${Math.round(ratioExterne * 100)}%)`,
+          `Objectifs mensuels (${clause.objectifMensuel?.parSite || 8} dialogues et 1 communication externe par site) : choix Hydromines, la norme ne fixe pas de nombre (§7.4)`
         ];
       } else if (clause.id === '9001-8.5') {
-        // Maîtrise de la production et des opérations (Clause 8.5)
+        // Maîtrise de la production (ISO 9001:2026 §8.5.1), méthode Hydromines du 24 novembre 2026 :
+        // 70 % activité déclarée (heures) par site sur le mois + 30 % §8.5.1 g : part des sites avec une causerie
+        // « règles contre l'erreur humaine avant le tir » sous {PERIODE_ERREUR_HUMAINE_MOIS} mois.
+        // Le permis de tir n'est pas utilisé sur le terrain (décision Hydromines) : il n'entre plus dans le calcul.
         const stats = allStatsHeures.filter(s => {
           const matchSite = isAllSites || s.site === site;
           const matchPeriod = Boolean(s.periode && s.periode.startsWith(mois));
           return matchSite && matchPeriod && (s.heures > 0 || (s as any).locked);
         });
-        const sitesWithData = new Set(stats.map(s => s.site)).size;
+        const sitesAvecHeures = sitesEval9001.filter(sv => stats.some(st => st.site === sv));
         const totalHeures = stats.reduce((acc, s) => acc + (s.heures || 0), 0);
-
-        if (sitesWithData === 0) {
-          scoreObtenu = 0;
-          detail = `Aucun enregistrement de suivi opérationnel de production ce mois — non-conformité clause 8.5`;
-          preuves = [`0 donnée de suivi opérationnel renseignée pour le mois ${mois}`];
-        } else {
-          const ratioHeures = sitesWithData / numSites;
-          const permisTirs = allPermis.filter(p => {
-            const matchDate = Boolean(p.dateEmission && p.dateEmission.startsWith(mois));
-            return matchDate && p.typePermis === 'TIR_MINAGE';
-          });
-          const tirsValides = permisTirs.filter(p => Boolean(p.autorisePar && p.autorisePar.trim().length > 0)).length;
-          const ratioProcessusSpeciaux = permisTirs.length > 0 ? (tirsValides / permisTirs.length) : 0;
-
-          const ratioFinal = (ratioHeures * 0.7) + (ratioProcessusSpeciaux * 0.3);
-          scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
-          detail = `Suivi opérationnel actif (${sitesWithData}/${numSites} sites, ${totalHeures.toLocaleString()} h) — processus spéciaux (tirs de mine) validés : ${permisTirs.length > 0 ? Math.round(ratioProcessusSpeciaux * 100) : 0}% (${tirsValides}/${permisTirs.length})`;
-          preuves = [
-            `Suivi de production actif sur ${sitesWithData} site(s) sur ${numSites} (${totalHeures.toLocaleString()} h déclarées)`,
-            permisTirs.length > 0 
-              ? `Processus spéciaux (Clause 8.5.1) : ${tirsValides}/${permisTirs.length} tirs de minage avec autorisation formelle`
-              : "Aucun tir de minage enregistré ce mois — non applicable ou non tracé"
-          ];
-        }
+        const ratioHeures = sitesAvecHeures.length / sitesEval9001.length;
+        const debutEH = moisMoins(PERIODE_ERREUR_HUMAINE_MOIS - 1);
+        const causeriesEH = allSensibilisations.filter(sp =>
+          (sp.statut === 'FAIT' || (sp as any).statut === 'EFFECTUE') && Boolean(sp.date) && (sp.objet === 'SENSIBILISATION_QUALITE' || (!sp.objet && (sp.norme === 'QUALITE' || sp.norme === 'MULTIPLE'))) &&
+          sp.date.slice(0, 7) >= debutEH && sp.date.slice(0, 7) <= mois && (sp.sujetsQualite || []).includes('ERREUR_HUMAINE'));
+        const sitesEH = sitesEval9001.filter(sv => causeriesEH.some(sp => sp.site === sv));
+        const ratioEH = sitesEH.length / sitesEval9001.length;
+        scoreObtenu = Math.round((0.7 * ratioHeures + 0.3 * ratioEH) * clause.points * 10) / 10;
+        detail = `Activité déclarée ce mois (70 %) : ${sitesAvecHeures.length}/${sitesEval9001.length} site(s), ${totalHeures} h ; prévention de l'erreur humaine (§8.5.1 g, 30 %) : ${sitesEH.length}/${sitesEval9001.length} site(s) avec une causerie sous ${PERIODE_ERREUR_HUMAINE_MOIS} mois`;
+        preuves = [
+          `Heures d'activité déclarées : ${totalHeures} h ; site(s) sans déclaration : ${sitesEval9001.filter(sv => !sitesAvecHeures.includes(sv)).join(', ') || 'aucun'}`,
+          `§8.5.1 g : causerie « règles contre l'erreur humaine avant le tir » sous ${PERIODE_ERREUR_HUMAINE_MOIS} mois ; site(s) en retard : ${sitesEval9001.filter(sv => !sitesEH.includes(sv)).join(', ') || 'aucun'}`,
+          "Barrières Hydromines : vérification du front et de la foration par le mineur (et le chef de poste s'il est dans la galerie) avant le chargement ; arrêt et annonce au chef de poste en cas de risque",
+          "Fréquence d'une causerie par trimestre et par site : décision Hydromines ; la norme exige des actions visant à prévenir l'erreur humaine sans en fixer la forme (§8.5.1 g)"
+        ];
       } else if (clause.id === '9001-8.6') {
         // Libération au client : attachement mensuel signé par le client (ISO 9001:2026 §8.6)
         const SITES_ATT: Site[] = ['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'];
@@ -7054,76 +7513,83 @@ class DB {
             lignes.push(`${sv} : aucun attachement signé enregistré pour ${mois}`);
           }
         }
-        const ratio86 = signes / sitesEval.length;
+        // Méthode Hydromines (24 novembre 2026) : un attachement signé compte 100 % avec son scan joint, 50 % sans scan (§8.6 : informations documentées)
+        const ratio86 = (signes - 0.5 * sansScan) / sitesEval.length;
         scoreObtenu = Math.round(ratio86 * clause.points * 10) / 10;
-        detail = `${signes}/${sitesEval.length} chantier(s) avec attachement mensuel signé par le client (preuve d'acceptation, clause 8.6)${avecReserves > 0 ? `, dont ${avecReserves} avec réserves` : ''}${signes > 0 ? `, scan du document joint : ${signes - sansScan}/${signes}` : ''}`;
+        lignes.push("Attachement signé : 100 % avec le scan joint, 50 % sans scan (méthode Hydromines ; §8.6 exige des informations documentées comme preuve de la libération)");
+        detail = `${signes}/${sitesEval.length} site(s) avec attachement mensuel signé par le client (preuve d'acceptation, clause 8.6)${avecReserves > 0 ? `, dont ${avecReserves} avec réserves` : ''}${signes > 0 ? `, scan du document joint : ${signes - sansScan}/${signes}` : ''}`;
         preuves = lignes;
       } else if (clause.id === '9001-7.1.2') {
+        // Méthode Hydromines (24 novembre 2026) : 50 % plan de dotation + 50 % effectif réellement fourni (Gestion Effectifs)
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-7.1.2', allDocs, endOfMonthDateStr);
-        scoreObtenu = docResult.score;
-        detail = docResult.detail;
-        preuves = docResult.preuves;
+        const sitesEff = sitesEval9001.filter(sv => allTravailleurs.some(t => t.site === sv && t.actif && Boolean((t.poste || '').trim())));
+        const ratioEff712 = sitesEff.length / sitesEval9001.length;
+        scoreObtenu = Math.round((0.5 * (docResult.score / clause.points) + 0.5 * (ratioEff712)) * clause.points * 10) / 10;
+        detail = `Document au prorata du contenu vérifié (50 %) : ${docResult.detail} ; sites avec un effectif actif enregistré (50 %) : ${sitesEff.length}/${sitesEval9001.length}`;
+        preuves = [...docResult.preuves, `Ressources humaines fournies (§7.1.2) : effectif actif avec poste dans Gestion Effectifs sur ${sitesEff.length}/${sitesEval9001.length} site(s)`];
       } else if (clause.id === '9001-7.1.3') {
+        // Méthode Hydromines (24 novembre 2026) : 60 % document infrastructure au prorata de son contenu vérifié
+        // + 40 % part des sites avec au moins un contrôle d'engin dans le mois (§7.1.3 : déterminer, fournir et MAINTENIR l'infrastructure)
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-7.1.3', allDocs, endOfMonthDateStr);
-        scoreObtenu = docResult.score;
-        detail = docResult.detail;
-        preuves = docResult.preuves;
+        const controles713 = this.getVehicleChecks().filter(v => Boolean(v.date && v.date.startsWith(mois)));
+        const sitesControles = sitesEval9001.filter(s => controles713.some(v => v.site === s));
+        const ratioEngins = sitesControles.length / sitesEval9001.length;
+        scoreObtenu = Math.round((0.6 * (docResult.score / clause.points) + 0.4 * ratioEngins) * clause.points * 10) / 10;
+        const nbControles = controles713.filter(v => sitesEval9001.includes(v.site)).length;
+        detail = `Document infrastructure au prorata du contenu vérifié (60 %) : ${docResult.detail} ; site(s) avec au moins un contrôle d'engin ce mois (40 %) : ${sitesControles.length}/${sitesEval9001.length}`;
+        preuves = [
+          ...docResult.preuves,
+          `Maintien de l'infrastructure (§7.1.3) : ${nbControles} contrôle(s) d'engin enregistré(s) ce mois ; site(s) sans contrôle : ${sitesEval9001.filter(s => !sitesControles.includes(s)).join(', ') || 'aucun'}`
+        ];
       } else if (clause.id === '9001-7.1.4') {
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-7.1.4', allDocs, endOfMonthDateStr);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '9001-7.1.5') {
-        const equipements = allEquipements;
-        const nbEquipements = equipements.length;
-        if (nbEquipements === 0) {
-          scoreObtenu = 0;
-          detail = "Aucun équipement critique de mesure enregistré (détecteurs gaz, anémomètres, balances) — non-conformité clause 7.1.5";
-          preuves = ["0 équipement critique de mesure enregistré — obligation de maîtrise métrologique non satisfaite"];
-        } else {
-          const equipementsConformes = equipements.filter(e => e.conforme && (!e.dateProchainEtalonnage || e.dateProchainEtalonnage >= `${mois}-01`)).length;
-          const ratioEtalonnage = equipementsConformes / nbEquipements;
-          scoreObtenu = Math.round(ratioEtalonnage * clause.points * 10) / 10;
-          detail = `Maîtrise métrologique (Clause 7.1.5) : ${equipementsConformes}/${nbEquipements} équipements critiques étalonnés et conformes`;
-          preuves = [`${equipementsConformes}/${nbEquipements} équipements critiques de mesure étalonnés et conformes`];
-        }
-      } else if (clause.id === '9001-7.1.6') {
-        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-7.1.6', allDocs, endOfMonthDateStr);
+        // Non applicable (décision Hydromines du 23 novembre 2026) : aucun appareil Hydromines ne vérifie la conformité de la galerie,
+        // les mètres sont mesurés par le donneur d'ordre. ISO 9001:2026 §4.3 : la justification doit figurer dans le domaine d'application documenté.
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-4.3-exclusion', allDocs, endOfMonthDateStr);
         scoreObtenu = docResult.score;
-        detail = docResult.detail;
-        preuves = docResult.preuves;
+        detail = docResult.score > 0
+          ? "Non applicable : aucun appareil Hydromines ne vérifie la conformité de la galerie (mètres mesurés par le donneur d'ordre). Justification écrite dans le document d'applicabilité ISO 9001 (§4.3)"
+          : "Non applicable, mais la justification n'est pas écrite dans un document d'applicabilité ISO 9001 en vigueur (§4.3 l'exige) : 0 point";
+        preuves = [
+          "Décision Hydromines du 23 novembre 2026 : aucun appareil de mesure Hydromines ne sert à vérifier la galerie (ISO 9001:2026 §7.1.5.1)",
+          ...docResult.preuves
+        ];
+      } else if (clause.id === '9001-7.1.6') {
+        // Méthode Hydromines (24 novembre 2026) : 60 % registre des connaissances + 40 % partage réel des connaissances
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-7.1.6', allDocs, endOfMonthDateStr);
+        const debut12 = moisMoins(11);
+        const dans12 = (d?: string) => Boolean(d) && d!.slice(0, 7) >= debut12 && d!.slice(0, 7) <= mois;
+        const isFaite = (sp: Sensibilisation) => sp.statut === 'FAIT' || (sp as any).statut === 'EFFECTUE';
+        const isSensQ = (sp: Sensibilisation) => sp.objet === 'SENSIBILISATION_QUALITE' || (!sp.objet && (sp.norme === 'QUALITE' || sp.norme === 'MULTIPLE'));
+        const sitesComp = sitesEval9001.filter(sv => allSensibilisations.some(sp => sp.site === sv && isFaite(sp) && sp.objet === 'COMPETENCE' && (sp.norme === 'QUALITE' || sp.norme === 'MULTIPLE') && dans12(sp.date)));
+        const ratioComp716 = sitesComp.length / sitesEval9001.length;
+        scoreObtenu = Math.round((0.6 * (docResult.score / clause.points) + 0.4 * (ratioComp716)) * clause.points * 10) / 10;
+        detail = `Document au prorata du contenu vérifié (60 %) : ${docResult.detail} ; connaissances partagées en session qualité sous 12 mois (40 %) : ${sitesComp.length}/${sitesEval9001.length} site(s)`;
+        preuves = [...docResult.preuves, `Connaissances appliquées et partagées (§7.1.6) : au moins une session de compétence qualité sous 12 mois sur ${sitesComp.length}/${sitesEval9001.length} site(s)`];
       } else if (clause.id === '9001-8.1') {
-        const changesQualite = allChangements.filter(c => {
-          const matchSite = isAllSites || c.site === site;
-          return matchSite && (c.typeRisque === 'QUALITE' || c.typeRisque === 'MULTIPLE');
-        });
-        if (changesQualite.length === 0) {
-          scoreObtenu = 0;
-          detail = "Aucun changement opérationnel qualité enregistré — maîtrise des changements non démontrée";
-          preuves = ["Aucun changement opérationnel qualité enregistré — maîtrise des changements non démontrée"];
-        } else {
-          const bienDocumentes = changesQualite.filter(c => c.consequencesPotentielles && c.ressourcesNecessaires).length;
-          const ratio = bienDocumentes / changesQualite.length;
-          scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
-          detail = `${bienDocumentes}/${changesQualite.length} changement(s) opérationnel(s) avec conséquences et ressources documentées`;
-          preuves = [`${changesQualite.length} changement(s) qualité enregistré(s) pour la période`];
-        }
+        // Méthode Hydromines (24 novembre 2026) : 50 % Plan de maîtrise du forage au prorata de son contenu vérifié (§8.1 a à e)
+        // + 50 % maîtrise des changements (conséquences et ressources documentées ; sans changement : sans objet, comptée conforme)
+        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-8.1', allDocs, endOfMonthDateStr);
+        const changesQualite = allChangements.filter(c => (isAllSites || c.site === site || c.site === 'TOUS') && (c.typeRisque === 'QUALITE' || c.typeRisque === 'MULTIPLE'));
+        const bienDocumentes = changesQualite.filter(c => Boolean(c.consequencesPotentielles && c.consequencesPotentielles.trim()) && Boolean(c.ressourcesNecessaires && c.ressourcesNecessaires.trim())).length;
+        const ratioChg = changesQualite.length === 0 ? 1 : bienDocumentes / changesQualite.length;
+        scoreObtenu = Math.round((0.5 * (docResult.score / clause.points) + 0.5 * ratioChg) * clause.points * 10) / 10;
+        detail = `Plan de maîtrise du forage au prorata du contenu vérifié (50 %) : ${docResult.detail} ; changements maîtrisés (50 %) : ${changesQualite.length === 0 ? 'aucun changement, sans objet' : `${bienDocumentes}/${changesQualite.length}`}`;
+        preuves = [
+          ...docResult.preuves,
+          changesQualite.length === 0
+            ? 'Aucun changement qualité enregistré : maîtrise des changements sans objet (§8.1)'
+            : `Changements avec conséquences et ressources documentées : ${bienDocumentes}/${changesQualite.length} (§8.1 : maîtriser les changements planifiés, revoir les conséquences des changements inattendus)`
+        ];
       } else if (clause.id === '9001-8.2') {
-        const objectifsDonneurOrdre = allObjectifs.filter(o => {
-          const matchSite = isAllSites || o.site === site;
-          return matchSite && o.typeRisque === 'QUALITE';
-        });
-        if (objectifsDonneurOrdre.length === 0) {
-          scoreObtenu = 0;
-          detail = "Aucun objectif qualité enregistré — suivi des exigences du donneur d'ordre non démontré";
-          preuves = ["Aucun objectif qualité enregistré — suivi des exigences du donneur d'ordre non démontré"];
-        } else {
-          const enCoursSuivis = objectifsDonneurOrdre.filter(o => o.statut === 'EN_COURS' || o.statut === 'ATTEINT').length;
-          const ratio = enCoursSuivis / objectifsDonneurOrdre.length;
-          scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
-          detail = `${enCoursSuivis}/${objectifsDonneurOrdre.length} objectif(s) qualité lié(s) au donneur d'ordre suivi(s) ou atteint(s)`;
-          preuves = [`${objectifsDonneurOrdre.length} objectif(s) qualité enregistré(s) pour le suivi des exigences contractuelles`];
-        }
+        // §8.2 n'a pas de preuve propre : sa note est la moyenne de ses sous-clauses 8.2.1 à 8.2.4, calculée après la boucle
+        scoreObtenu = 0;
+        detail = 'Synthèse de 8.2.1 à 8.2.4';
+        preuves = [];
       } else if (clause.id === '9001-7.1.1') {
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-7.1.1', allDocs, endOfMonthDateStr);
         scoreObtenu = docResult.score;
@@ -7135,35 +7601,127 @@ class DB {
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '9001-8.2.3') {
+        // Méthode Hydromines (24 novembre 2026) : 50 % procédure de revue au prorata de son contenu
+        // + 50 % contrats et avenants des 36 derniers mois revus AVANT l'engagement, avec les points a à e et les écarts résolus (§8.2.3.1, §8.2.3.2)
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-8.2.3', allDocs, endOfMonthDateStr);
-        scoreObtenu = docResult.score;
-        detail = docResult.detail;
-        preuves = docResult.preuves;
+        const debut36 = toLocalDateString(new Date(Number(mois.slice(0, 4)), Number(mois.slice(5, 7)) - 36, 1));
+        const contrats823 = this.getContratsClient().filter(c => (isAllSites || c.site === site) && c.dateEngagement >= debut36 && c.dateEngagement <= endOfMonthDateStr);
+        const revusAvant = contrats823.filter(c => Boolean(c.dateRevue) && c.dateRevue <= c.dateEngagement && (c.revuePar || '').trim().length >= 3 &&
+          (c.pointsRevus || []).length === 5 && (c.ecartsResolus || '').trim().length >= 10);
+        const ratioRevue = contrats823.length > 0 ? revusAvant.length / contrats823.length : 0;
+        scoreObtenu = Math.round((0.5 * (docResult.score / clause.points) + 0.5 * ratioRevue) * clause.points * 10) / 10;
+        detail = `Procédure au prorata du contenu vérifié (50 %) : ${docResult.detail} ; contrats et avenants revus avant l'engagement (50 %) : ${contrats823.length > 0 ? `${revusAvant.length}/${contrats823.length}` : 'aucun enregistré'}`;
+        preuves = [
+          ...docResult.preuves,
+          contrats823.length > 0
+            ? `Contrats et avenants des 36 derniers mois revus avant la signature, avec les 5 points a à e et les écarts résolus : ${revusAvant.length}/${contrats823.length} (§8.2.3.1)`
+            : "Aucun contrat ni avenant enregistré (Paramètres › Configuration › Contrats et avenants) : revue avant engagement non démontrée (§8.2.3.1)",
+          ...contrats823.filter(c => c.dateRevue > c.dateEngagement).map(c => `Revue faite APRÈS l'engagement : ${c.site} ${c.reference}`)
+        ];
       } else if (clause.id === '9001-8.2.4') {
+        // Méthode Hydromines (24 novembre 2026) : 50 % procédure au prorata de son contenu
+        // + 50 % avenants des 36 derniers mois avec documents mis à jour et communication datée (§8.2.4) ; aucun avenant : sans objet
+        // (§8.2.4 s'applique « lorsque les exigences sont modifiées »)
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-8.2.4', allDocs, endOfMonthDateStr);
-        scoreObtenu = docResult.score;
-        detail = docResult.detail;
-        preuves = docResult.preuves;
+        const debut36b = toLocalDateString(new Date(Number(mois.slice(0, 4)), Number(mois.slice(5, 7)) - 36, 1));
+        const avenants = this.getContratsClient().filter(c => c.type === 'AVENANT' && (isAllSites || c.site === site) && c.dateEngagement >= debut36b && c.dateEngagement <= endOfMonthDateStr);
+        const avenantsOk = avenants.filter(c => (c.documentsMisAJour || '').trim().length >= 5 && Boolean(c.dateCommunication) && (c.communiqueA || '').trim().length >= 3);
+        const ratioAv = avenants.length === 0 ? 1 : avenantsOk.length / avenants.length;
+        scoreObtenu = Math.round((0.5 * (docResult.score / clause.points) + 0.5 * ratioAv) * clause.points * 10) / 10;
+        detail = `Procédure au prorata du contenu vérifié (50 %) : ${docResult.detail} ; avenants avec documents mis à jour et communiqués (50 %) : ${avenants.length === 0 ? 'aucun avenant, sans objet' : `${avenantsOk.length}/${avenants.length}`}`;
+        preuves = [
+          ...docResult.preuves,
+          avenants.length === 0
+            ? "Aucun avenant enregistré sur 36 mois : modification des exigences sans objet (§8.2.4)"
+            : `Avenants avec documents mis à jour et communication datée aux personnes concernées : ${avenantsOk.length}/${avenants.length} (§8.2.4)`
+        ];
       } else if (clause.id === '9001-8.5.2') {
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-8.5.2', allDocs, endOfMonthDateStr);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '9001-8.5.3') {
-        const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-8.5.3', allDocs, endOfMonthDateStr);
-        scoreObtenu = docResult.score;
-        detail = docResult.detail;
-        preuves = docResult.preuves;
+        // Biens du client (ISO 9001:2026 §8.5.3) : 50 % registre documentaire + 50 % inventaire vérifié et pertes notifiées
+        const docRes853 = this.calculateDocumentScore(site, '9001', clause.points, '9001-8.5.3', allDocs, endOfMonthDateStr);
+        const ratioDoc853 = clause.points > 0 ? docRes853.score / clause.points : 0;
+        const biens = allBiensClient.filter(b => isAllSites || b.site === site);
+        const debutVerif = toLocalDateString(new Date(Number(mois.slice(0, 4)), Number(mois.slice(5, 7)) - 1 - PERIODE_VERIF_BIENS_CLIENT_MOIS + 1, 1));
+        let ratioInv = 0;
+        let verifies = 0;
+        let nonNotifies = 0;
+        if (biens.length > 0) {
+          const okBien = (b: BienClient) => {
+            const verifOk = Boolean(b.dateVerification) && b.dateVerification >= debutVerif && b.dateVerification <= endOfMonthDateStr;
+            const notifOk = b.etat === 'BON' || (Boolean(b.dateNotificationClient) && (b.notificationResume || '').trim().length >= 15);
+            if (verifOk) verifies++;
+            if (!notifOk) nonNotifies++;
+            return verifOk && notifOk;
+          };
+          ratioInv = biens.filter(okBien).length / biens.length;
+        }
+        scoreObtenu = Math.round(((0.5 * ratioDoc853) + (0.5 * ratioInv)) * clause.points * 10) / 10;
+        detail = `Registre documentaire (50%) : ${Math.round(ratioDoc853 * 100)}% ; inventaire des biens du client (50%) : ${biens.length === 0 ? 'aucun bien inventorié' : `${Math.round(ratioInv * 100)}%`}`;
+        preuves = [
+          ...docRes853.preuves,
+          biens.length === 0
+            ? "Inventaire (Paramètres › Configuration) : aucun bien du client enregistré — composante non démontrée"
+            : `Inventaire : ${biens.length} bien(s), ${verifies} vérifié(s) depuis ${debutVerif} (fenêtre de ${PERIODE_VERIF_BIENS_CLIENT_MOIS} mois, méthode Hydromines), ${nonNotifies} perte(s) ou dégât(s) non notifié(s) au client`
+        ];
+      } else if (clause.id === '9001-8.2.1') {
+        // Communication avec les clients (ISO 9001:2026 §8.2.1) : échanges qualité consignés avec le donneur d'ordre + réponse aux retours et réclamations
+        const debutComm = moisMoins(PERIODE_COMM_CLIENT_MOIS - 1);
+        const commsClient = allCommunicationsExternes.filter(c =>
+          (c.norme === 'QUALITE' || c.norme === 'MULTIPLE') && c.destinataire === 'DONNEUR_ORDRE' && Boolean(c.categorieClient) &&
+          Boolean(c.date) && c.date.slice(0, 7) >= debutComm && c.date.slice(0, 7) <= mois);
+        const sitesAvecComm = sitesEval9001.filter(sv => commsClient.some(c => c.site === sv || (c.site as any) === 'TOUS'));
+        const ratioA821 = sitesAvecComm.length / sitesEval9001.length;
+        const retours = commsClient.filter(c => c.sens === 'RECUE' && c.categorieClient === 'RETOUR_RECLAMATION' &&
+          (isAllSites || c.site === site || (c.site as any) === 'TOUS'));
+        const repondus = retours.filter(c => Boolean(c.reponseDate) && (c.reponseResume || '').trim().length >= 15);
+        const hasB = retours.length > 0;
+        const ratioB821 = hasB ? repondus.length / retours.length : 0;
+        // §8.2.1 a à e : la communication doit inclure chaque catégorie ; a, b, c toujours, d s'il y a des biens du client inventoriés, e le cas échéant (méthode Hydromines, 24 novembre 2026)
+        const debut12c = moisMoins(11);
+        const comms12 = allCommunicationsExternes.filter(c => (c.norme === 'QUALITE' || c.norme === 'MULTIPLE') && c.destinataire === 'DONNEUR_ORDRE' && Boolean(c.categorieClient) &&
+          Boolean(c.date) && c.date.slice(0, 7) >= debut12c && c.date.slice(0, 7) <= mois && (isAllSites || c.site === site || (c.site as any) === 'TOUS'));
+        const biensInv = allBiensClient.some(bc => isAllSites || bc.site === site);
+        const catsRequises = ['INFORMATION', 'COMMANDE', 'RETOUR_RECLAMATION', ...(biensInv ? ['BIENS_CLIENT'] : [])];
+        const catsCouvertes = catsRequises.filter(k => comms12.some(c => c.categorieClient === k));
+        const ratioCat821 = catsCouvertes.length / catsRequises.length;
+        const ratio821 = hasB ? (0.4 * ratioA821) + (0.3 * ratioCat821) + (0.3 * ratioB821) : (0.7 * ratioA821) + (0.3 * ratioCat821);
+        scoreObtenu = Math.round(ratio821 * clause.points * 10) / 10;
+        const parCat = ['INFORMATION', 'COMMANDE', 'RETOUR_RECLAMATION', 'BIENS_CLIENT', 'URGENCE'].map(k => `${k} ${commsClient.filter(c => c.categorieClient === k && (isAllSites || c.site === site || (c.site as any) === 'TOUS')).length}`).join(', ');
+        detail = `Sites avec échange qualité consigné avec le donneur d'ordre sous ${PERIODE_COMM_CLIENT_MOIS} mois : ${sitesAvecComm.length}/${sitesEval9001.length} ; catégories a à d couvertes sous 12 mois : ${catsCouvertes.length}/${catsRequises.length}` +
+          (hasB ? ` ; retours et réclamations reçus avec réponse : ${repondus.length}/${retours.length}` : '');
+        preuves = [
+          `Échanges consignés par catégorie §8.2.1 (Paramètres › Messagerie) : ${parCat}`,
+          hasB
+            ? `Retours et réclamations du client avec réponse datée et résumée : ${repondus.length}/${retours.length} (50%)`
+            : "Aucun retour ni réclamation du client reçu : composante réponse non applicable, poids reporté",
+          `Catégories §8.2.1 couvertes sous 12 mois (30 %) : ${catsCouvertes.length}/${catsRequises.length} (${catsRequises.map(k => `${k} ${catsCouvertes.includes(k) ? 'oui' : 'non'}`).join(', ')}) ; urgences (e) le cas échéant`,
+          `Fenêtre de ${PERIODE_COMM_CLIENT_MOIS} mois : méthode Hydromines (la norme ne fixe pas de fréquence)`
+        ];
       } else if (clause.id === '9001-8.5.4') {
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-8.5.4', allDocs, endOfMonthDateStr);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '9001-8.5.6') {
+        // Méthode Hydromines (24 novembre 2026) : 50 % procédure au prorata de son contenu vérifié
+        // + 50 % changements de procédé ou d'équipement (qualité) avec revue des conséquences, personne qui autorise (responsable) et actions (ressources)
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-8.5.6', allDocs, endOfMonthDateStr);
-        scoreObtenu = docResult.score;
-        detail = docResult.detail;
-        preuves = docResult.preuves;
+        const modifs = allChangements.filter(c => (isAllSites || c.site === site || c.site === 'TOUS') && (c.typeRisque === 'QUALITE' || c.typeRisque === 'MULTIPLE') && (c.natureChangement === 'PROCEDE' || c.natureChangement === 'EQUIPEMENT'));
+        const t856 = (v?: string) => Boolean(v && v.trim().length >= 3);
+        const maitrisees = modifs.filter(c => t856(c.consequencesPotentielles) && t856(c.responsable) && (t856(c.ressourcesNecessaires) || Boolean(c.planActionId)));
+        const ratioModifs = modifs.length === 0 ? 1 : maitrisees.length / modifs.length;
+        scoreObtenu = Math.round((0.5 * (docResult.score / clause.points) + 0.5 * ratioModifs) * clause.points * 10) / 10;
+        detail = `Procédure au prorata du contenu vérifié (50 %) : ${docResult.detail} ; modifications de procédé ou d'équipement maîtrisées (50 %) : ${modifs.length === 0 ? 'aucune, sans objet' : `${maitrisees.length}/${modifs.length}`}`;
+        preuves = [
+          ...docResult.preuves,
+          modifs.length === 0
+            ? 'Aucune modification de procédé ou d\'équipement enregistrée (Planification Changements) : composante sans objet'
+            : `Modifications avec revue des conséquences, personne qui autorise et actions : ${maitrisees.length}/${modifs.length} (§8.5.6)`
+        ];
       } else if (clause.id === '9001-9.1.1') {
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-9.1.1', allDocs, endOfMonthDateStr);
         scoreObtenu = docResult.score;
@@ -7180,7 +7738,7 @@ class DB {
           const targetEnd = this.getEndOfMonthDate(mois);
           const target12MonthsAgo = new Date(targetEnd);
           target12MonthsAgo.setMonth(target12MonthsAgo.getMonth() - 12);
-          const target12MonthsAgoStr = target12MonthsAgo.toISOString().slice(0, 10);
+          const target12MonthsAgoStr = toLocalDateString(target12MonthsAgo);
 
           // 1. Ratio à jour pour les fournisseurs approuvés
           const approuves = fournisseurs.filter(f => f.statut === 'APPROUVE' || f.statut === 'APPROUVE_SOUS_CONDITION');
@@ -7251,9 +7809,13 @@ class DB {
           return matchSite && matchDate && matchQualite;
         });
         if (q872.length === 0) {
-          scoreObtenu = clause.points;
-          detail = "Sans objet : aucune non-conformité qualité enregistrée ce mois (ISO 9001:2026 §8.7.2 s'applique lorsqu'une non-conformité est détectée)";
-          preuves = ["0 non-conformité qualité ce mois : exigence 8.7.2 sans objet, comptée conforme"];
+          // Sans objet seulement là où une visite de terrain du mois montre que quelqu'un a regardé (méthode Hydromines)
+          scoreObtenu = Math.round(ratioSurveillance9001 * clause.points * 10) / 10;
+          detail = `0 non-conformité qualité ce mois : sans objet, compté conforme au prorata des sites surveillés ; ${texteSurveillance9001}`;
+          preuves = [
+            `0 non-conformité qualité ce mois`,
+            `Surveillance démontrée (méthode Hydromines : sans visite de terrain, « aucune non-conformité » ne prouve rien) : ${texteSurveillance9001}`
+          ];
         } else {
           const completes = q872.filter(a => Boolean(a.traitementNonConformite) && Boolean(a.decisionNonConformite && a.decisionNonConformite.trim().length >= 3)).length;
           scoreObtenu = Math.round((completes / q872.length) * clause.points * 10) / 10;
@@ -7268,22 +7830,27 @@ class DB {
         const items = allAnomalies.filter(a => {
           const matchSite = isAllSites || a.site === site;
           const matchDate = Boolean(a.date && a.date.startsWith(mois));
-          const matchQualite = a.categorie === 'Qualité' || a.categorie === 'Production' || 
-                               a.categorie === 'Engins' || a.categorie === 'Matériel' || 
-                               a.categorie === 'Équipement' || a.categorie === 'QUALITE' || (a as any).type === 'QUALITE';
-          return matchSite && matchDate && matchQualite;
+          return matchSite && matchDate && isAnoQualite(a);
         });
         const total = items.length;
         if (total === 0) {
-          scoreObtenu = clause.points;
-          detail = "Sans objet : aucune sortie non conforme enregistrée ce mois (ISO 9001:2026 §8.7 s'applique lorsqu'une sortie non conforme est détectée)";
-          preuves = ["0 anomalie qualité ce mois : exigence 8.7 sans objet, comptée conforme", "La procédure documentée est suivie par la clause 8.7.1 (procédure)"];
+          // Sans objet seulement là où une visite de terrain du mois montre que quelqu'un a regardé (méthode Hydromines)
+          scoreObtenu = Math.round(ratioSurveillance9001 * clause.points * 10) / 10;
+          detail = `0 sortie non conforme ce mois : sans objet, compté conforme au prorata des sites surveillés ; ${texteSurveillance9001}`;
+          preuves = [
+            `0 sortie non conforme ce mois`,
+            `Surveillance démontrée (méthode Hydromines : sans visite de terrain, « aucune non-conformité » ne prouve rien) : ${texteSurveillance9001}`
+          ];
         } else {
-          const todayDateStr = new Date().toISOString().slice(0, 10);
+          const todayDateStr = toLocalDateString(new Date());
           const evalDateStr = this.getEndOfMonthDateStr(mois);
           const refDateStr = todayDateStr < evalDateStr ? todayDateStr : evalDateStr;
 
-          const resolues = items.filter(a => a.statut === 'RESOLU').length;
+          // §8.7.1 : une anomalie corrigée compte 100 % seulement si la conformité a été vérifiée après correction
+          const sansVerif = (a: Anomaly) => a.traitementNonConformite === 'CORRECTION' && (a.verificationApresCorrection || '').trim().length < 15;
+          const resoluesVerifiees = items.filter(a => a.statut === 'RESOLU' && !sansVerif(a)).length;
+          const resoluesSansVerif = items.filter(a => a.statut === 'RESOLU' && sansVerif(a)).length;
+          const resolues = resoluesVerifiees + resoluesSansVerif;
           const enCoursNonEchues = items.filter(a => {
             if (a.statut === 'RESOLU') return false;
             const hasAction = Boolean((a as any).planActionId || a.actionCorrective || a.statut === 'EN COURS');
@@ -7293,72 +7860,116 @@ class DB {
           }).length;
           const sansActionOuRetard = total - resolues - enCoursNonEchues;
 
-          const scoreRatio = Math.min(((resolues * 1.0) + (enCoursNonEchues * 0.90)) / total, 1);
+          const scoreRatio = Math.min(((resoluesVerifiees * 1.0) + (resoluesSansVerif * 0.90) + (enCoursNonEchues * 0.90)) / total, 1);
           scoreObtenu = Math.round(scoreRatio * clause.points * 10) / 10;
-          detail = `${resolues} élément(s) non conforme(s) résolu(s), ${enCoursNonEchues} avec traitement actif dans les délais, ${sansActionOuRetard} sans plan ou hors délai sur ${total}`;
+          detail = `${resolues} élément(s) non conforme(s) résolu(s) (dont ${resoluesSansVerif} corrigé(s) sans vérification documentée, comptés à 90 %), ${enCoursNonEchues} avec traitement actif dans les délais, ${sansActionOuRetard} sans plan ou hors délai sur ${total}`;
           preuves = [
             `Maîtrise des éléments et produits non conformes : ${Math.round(scoreRatio * 100)}%`,
+            `Vérification de la conformité après correction (§8.7.1) : ${resoluesSansVerif} correction(s) résolue(s) sans vérification documentée`,
             `Détail : ${resolues} résolu(s), ${enCoursNonEchues} en cours conforme(s), ${sansActionOuRetard} en retard / sans plan`
           ];
         }
       } else if (clause.id === '9001-9.1') {
-        const stats = allStatsHeures.filter(s => {
-          const matchSite = isAllSites || s.site === site;
-          const matchPeriod = Boolean(s.periode && s.periode.startsWith(mois));
-          return matchSite && matchPeriod && (s.heures > 0 || (s as any).locked);
-        });
-        const sitesCount = new Set(stats.map(s => s.site)).size;
-        const ratioStats = sitesCount / numSites;
-        scoreObtenu = Math.round(ratioStats * clause.points * 10) / 10;
-        detail = `Performance déclarée (${sitesCount}/${numSites} sites) — données stats heures`;
-        preuves = [`Données de performance opérationnelle renseignées pour ${sitesCount} site(s) sur ${numSites}`];
+        // Surveillance des performances (ISO 9001:2026 §9.1.1) : 4 sources de surveillance présentes par chantier (méthode Hydromines)
+        const moisCourant91 = getTodayLocalDateString().slice(0, 7);
+        const debutSatisf = moisMoins(PERIODE_SATISFACTION_9001_MOIS - 1);
+        const debutObj = toLocalDateString(new Date(Number(mois.slice(0, 4)), Number(mois.slice(5, 7)) - 1 - PERIODE_SUIVI_OBJECTIF_9001_MOIS + 1, 1));
+        let presentes = 0;
+        const lignes: string[] = [];
+        for (const sv of sitesEval9001) {
+          const att = allAttachements.some(a => a.site === sv && a.dateSignature && a.signataire &&
+            (a.periode === mois || (mois === moisCourant91 && a.periode === moisMoins(1))));
+          const heures = allStatsHeures.some(st => st.site === sv && Boolean(st.periode && st.periode.startsWith(mois)) && (st.heures > 0 || (st as any).locked));
+          const satisf = allSatisfactions.some(sa => (sa.site === sv || sa.site === 'TOUS') && typeof sa.tauxSatisfaction === 'number' &&
+            Boolean(sa.periode) && sa.periode >= debutSatisf && sa.periode <= mois);
+          const objectifs = allObjectifs.some(o => o.typeRisque === 'QUALITE' && (o as any).site === sv && o.statut !== 'ABANDONNE' &&
+            ((o.dateDerniereMaj || o.createdAt || '').slice(0, 10) >= debutObj) && ((o.dateDerniereMaj || o.createdAt || '').slice(0, 10) <= endOfMonthDateStr));
+          const n = [att, heures, satisf, objectifs].filter(Boolean).length;
+          presentes += n;
+          lignes.push(`${sv} : ${n}/4 (attachement signé ${att ? 'oui' : 'non'}, heures ${heures ? 'oui' : 'non'}, satisfaction sous ${PERIODE_SATISFACTION_9001_MOIS} mois ${satisf ? 'oui' : 'non'}, objectif qualité suivi sous ${PERIODE_SUIVI_OBJECTIF_9001_MOIS} mois ${objectifs ? 'oui' : 'non'})`);
+        }
+        const ratio91 = presentes / (4 * sitesEval9001.length);
+        scoreObtenu = Math.round(ratio91 * clause.points * 10) / 10;
+        detail = `Sources de surveillance présentes : ${presentes}/${4 * sitesEval9001.length} (attachement signé, heures, satisfaction client, objectifs qualité suivis)`;
+        preuves = [...lignes, "Méthode Hydromines : la norme demande de déterminer quoi surveiller (§9.1.1), le plan de surveillance est suivi par la clause 9.1.1"];
       } else if (clause.id === '9001-9.1.2') {
-        const satisfactions = allSatisfactions;
+        // Fenêtre de 12 mois glissants, comme 9.1 (méthode Hydromines) : une ancienne mesure ne compte plus
+        const debutSatisf912 = moisMoins(PERIODE_SATISFACTION_9001_MOIS - 1);
+        const satisfactions = allSatisfactions.filter(sa => Boolean(sa.periode) && sa.periode >= debutSatisf912 && sa.periode <= mois);
         const satisfactionsValides = satisfactions.filter(s => typeof s.tauxSatisfaction === 'number');
         const avgSatisfaction = satisfactionsValides.length > 0
           ? Math.round(satisfactionsValides.reduce((acc, s) => acc + (s.tauxSatisfaction as number), 0) / satisfactionsValides.length)
           : 0;
-        const ratioSatisfaction = satisfactionsValides.length > 0 ? Math.min(avgSatisfaction / 100, 1) : 0;
+        // Méthode Hydromines (24 novembre 2026) : un taux sans source écrite (email, PV, évaluation du donneur d'ordre) compte pour moitié
+        const avecSource912 = satisfactionsValides.filter(sa => Boolean(sa.source && sa.source.trim().length >= 3));
+        const poidsSource912 = satisfactionsValides.length > 0 ? (avecSource912.length + 0.5 * (satisfactionsValides.length - avecSource912.length)) / satisfactionsValides.length : 0;
+        const ratioSatisfaction = satisfactionsValides.length > 0 ? Math.min(avgSatisfaction / 100, 1) * poidsSource912 : 0;
         scoreObtenu = Math.round(ratioSatisfaction * clause.points * 10) / 10;
         const nbIncompletes = satisfactions.length - satisfactionsValides.length;
         detail = satisfactionsValides.length > 0
           ? `Satisfaction client/donneur d'ordre : ${avgSatisfaction}% (${satisfactionsValides.length} évaluation(s) valide(s)${nbIncompletes > 0 ? `, ${nbIncompletes} incomplète(s) exclue(s)` : ''})`
           : (satisfactions.length > 0
               ? `${satisfactions.length} évaluation(s) incomplète(s) sans taux de satisfaction renseigné (exclues du calcul)`
-              : `Aucune enquête de satisfaction client réalisée ce mois (non-conformité clause 9.1.2)`);
+              : `Aucune mesure de satisfaction du client enregistrée sur les ${PERIODE_SATISFACTION_9001_MOIS} derniers mois : surveillance non démontrée (clause 9.1.2)`);
         preuves = satisfactionsValides.length > 0
           ? [
-              `Indice de satisfaction moyen : ${avgSatisfaction}% sur ${satisfactionsValides.length} évaluation(s) valide(s)`,
+              `Indice de satisfaction moyen : ${avgSatisfaction}% sur ${satisfactionsValides.length} évaluation(s) valide(s) des ${PERIODE_SATISFACTION_9001_MOIS} derniers mois`,
+              "Note = taux moyen déclaré par le client (méthode Hydromines) ; la norme exige de surveiller la satisfaction et d'en déterminer les méthodes (ISO 9001:2026 §9.1.2)",
+              `Taux avec source écrite (email, PV, évaluation du donneur d'ordre) : ${avecSource912.length}/${satisfactionsValides.length} ; un taux sans source compte pour moitié (méthode Hydromines)`,
               ...(nbIncompletes > 0 ? [`${nbIncompletes} évaluation(s) incomplète(s) exclue(s) du calcul`] : [])
             ]
           : [
               satisfactions.length > 0
                 ? `${satisfactions.length} évaluation(s) enregistrée(s) mais sans taux chiffré valide`
-                : `0 enquête de satisfaction client enregistrée ce mois`
+                : `0 mesure de satisfaction du client enregistrée sur les ${PERIODE_SATISFACTION_9001_MOIS} derniers mois`
             ];
       } else if (clause.id === '9001-9.1.3') {
+        // Méthode Hydromines (24 novembre 2026) : 40 % tendance du score (calcul existant) + 60 % part des 8 évaluations a à h
+        // renseignées dans la dernière revue de direction des 12 derniers mois (§9.1.3 : les résultats de l'analyse servent à évaluer a à h)
+        const finRv = this.getEndOfMonthDateStr(mois);
+        const debRvD = this.getEndOfMonthDate(mois); debRvD.setMonth(debRvD.getMonth() - 12);
+        const debRv = toLocalDateString(debRvD);
+        const rvDerniere = allRevues.filter(r => (r.statut === 'REALISEE' || r.statut === 'CLOTUREE') && Boolean(r.dateRevue) && r.dateRevue >= debRv && r.dateRevue <= finRv)
+          .sort((a, b) => b.dateRevue.localeCompare(a.dateRevue))[0];
+        const okA = (v?: string) => Boolean(v && v.trim().length >= MIN_TEXTE_REVUE);
+        const evals913: [string, boolean][] = rvDerniere ? [
+          ['a) conformité du service', okA(rvDerniere.performanceProcessusConformiteService)],
+          ['b) satisfaction du client', okA(rvDerniere.satisfactionPartiesInteressees)],
+          ['c) performances et efficacité du système', okA(rvDerniere.performanceIndicateurs)],
+          ['d) mise en œuvre de la planification', okA(rvDerniere.realisationObjectifsQualite)],
+          ['e) efficacité des actions face aux risques', okA(rvDerniere.efficaciteActionsRisques)],
+          ['f) efficacité des actions face aux opportunités', okA(rvDerniere.efficaciteActionsOpportunites)],
+          ['g) performances des prestataires externes', okA(rvDerniere.performancePrestatairesExternes)],
+          ['h) besoin d\'améliorations du système', okA(rvDerniere.besoinsChangementSMQSE) || okA(rvDerniere.entreeOpportunitesAmelioration)],
+        ] : [];
+        const ratioEval = rvDerniere ? evals913.filter(e => e[1]).length / evals913.length : 0;
         let historique: IsoScoreResult[] = [];
         if (!isRecursiveCall) {
           historique = await this.getIsoScoreHistory(site, 'ISO_9001', 3);
         }
         if (historique.length < 2) {
-          scoreObtenu = 0;
-          detail = "Moins de 2 mois de scores enregistrés : tendance non démontrée";
+          scoreObtenu = Math.round(0.6 * ratioEval * clause.points * 10) / 10;
+          detail = `Moins de 2 mois de scores enregistrés : tendance non démontrée (40 % à 0) ; évaluations a à h en revue de direction (60 %) : ${rvDerniere ? `${evals913.filter(e => e[1]).length}/8` : 'aucune revue sous 12 mois'}`;
           preuves = [
             "Moins de 2 mois de scores enregistrés : tendance non démontrée",
-            "La tendance s'appuie sur le score de l'outil lui-même."
+            "La tendance (40 %, méthode Hydromines) s'appuie sur le score de l'outil lui-même",
+            ...(rvDerniere ? evals913.map(e => `${e[1] ? 'Évalué' : 'Non évalué'} en revue de direction du ${rvDerniere.dateRevue} : ${e[0]} (§9.1.3)`) : ["Aucune revue de direction des 12 derniers mois : évaluations §9.1.3 a à h non démontrées (60 % à 0)"])
           ];
         } else {
           const scoreActuel = historique[0]?.pourcentage ?? (historique[0] as any)?.scoreGlobal ?? 0;
           const scorePrecedent = historique[1]?.pourcentage ?? (historique[1] as any)?.scoreGlobal ?? 0;
           const ratio = scorePrecedent > 0 ? Math.min(1, scoreActuel / scorePrecedent) : (scoreActuel > 0 ? 1 : 0);
-          scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
+          // Méthode Hydromines : une tendance stable ne vaut tous les points que si le niveau atteint le seuil
+          const facteurNiveau = Math.min(1, scoreActuel / SEUIL_NIVEAU_TENDANCE_9001);
+          scoreObtenu = Math.round((0.4 * ratio * facteurNiveau + 0.6 * ratioEval) * clause.points * 10) / 10;
           detail = scoreActuel >= scorePrecedent
-            ? `Tendance stable ou en amélioration : ${scorePrecedent}% → ${scoreActuel}%`
-            : `Tendance en baisse : ${scorePrecedent}% → ${scoreActuel}% — analyse causale recommandée`;
+            ? `Tendance stable ou en amélioration : ${scorePrecedent}% → ${scoreActuel}%` + ` (40 %) ; évaluations a à h en revue de direction (60 %) : ${rvDerniere ? `${evals913.filter(e => e[1]).length}/8` : 'aucune revue sous 12 mois'}`
+            : `Tendance en baisse : ${scorePrecedent}% → ${scoreActuel}%, analyse des causes recommandée` + ` (40 %) ; évaluations a à h en revue de direction (60 %) : ${rvDerniere ? `${evals913.filter(e => e[1]).length}/8` : 'aucune revue sous 12 mois'}`;
           preuves = [
             `Score ISO 9001 sur les 2 derniers mois analysés : ${scorePrecedent}% puis ${scoreActuel}%`,
-            "La tendance s'appuie sur le score de l'outil lui-même."
+            `Niveau requis pour tous les points (méthode Hydromines) : ${SEUIL_NIVEAU_TENDANCE_9001} % ; facteur de niveau appliqué : ${Math.round(Math.min(1, scoreActuel / SEUIL_NIVEAU_TENDANCE_9001) * 100)} %`,
+            "La tendance (40 %, méthode Hydromines) s'appuie sur le score de l'outil lui-même",
+            ...(rvDerniere ? evals913.map(e => `${e[1] ? 'Évalué' : 'Non évalué'} en revue de direction du ${rvDerniere.dateRevue} : ${e[0]} (§9.1.3)`) : ["Aucune revue de direction des 12 derniers mois : évaluations §9.1.3 a à h non démontrées (60 % à 0)"])
           ];
         }
       } else if (clause.id === '9001-7.4-matrice') {
@@ -7372,29 +7983,40 @@ class DB {
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '9001-10.2.1') {
-        // Cause de la non-conformité et revue de l'efficacité des actions correctives (ISO 9001:2026 §10.2.1 b et d)
+        // Cause, revue d'efficacité, mise à jour des risques et modification du SMQ (ISO 9001:2026 §10.2.1 b, d, e, f)
         const clos = allPlans.filter(p => {
           const matchSite = isAllSites || p.site === site;
-          return matchSite && p.statut === 'TERMINE' && Boolean(p.clotureDate && p.clotureDate.startsWith(mois));
+          return matchSite && p.statut === 'TERMINE' && Boolean(p.clotureDate && p.clotureDate.startsWith(mois)) && isPlanQualite(p);
         });
         if (clos.length === 0) {
-          scoreObtenu = 0;
-          detail = "Aucun plan d'action clôturé ce mois : analyse des causes et revue d'efficacité non démontrées (sans donnée, 0 point)";
-          preuves = ["0 plan d'action clôturé ce mois"];
+          // Sans objet seulement là où une visite de terrain du mois montre que quelqu'un a regardé (méthode Hydromines)
+          scoreObtenu = Math.round(ratioSurveillance9001 * clause.points * 10) / 10;
+          detail = `0 plan d'action qualité clôturé ce mois : sans objet, compté conforme au prorata des sites surveillés ; ${texteSurveillance9001}`;
+          preuves = [
+            `0 plan d'action qualité clôturé ce mois`,
+            `Surveillance démontrée (méthode Hydromines : sans visite de terrain, « aucune non-conformité » ne prouve rien) : ${texteSurveillance9001}`
+          ];
         } else {
           const ok = (t?: string) => Boolean(t && t.trim().length >= 15);
           const avecCause = clos.filter(p => ok(p.causeRacine)).length;
           const avecEfficacite = clos.filter(p => ok(p.verificationEfficacite)).length;
-          const complets = clos.filter(p => ok(p.causeRacine) && ok(p.verificationEfficacite)).length;
+          const avecRisques = clos.filter(p => Boolean(p.miseAJourRisques) && ok(p.miseAJourRisquesDetail)).length;
+          const avecSysteme = clos.filter(p => Boolean(p.modificationSysteme) && ok(p.modificationSystemeDetail)).length;
+          const avecSimilaires = clos.filter(p => ok(p.nonConformitesSimilaires)).length;
+          const complets = clos.filter(p => ok(p.causeRacine) && ok(p.verificationEfficacite) && ok(p.nonConformitesSimilaires) &&
+            Boolean(p.miseAJourRisques) && ok(p.miseAJourRisquesDetail) && Boolean(p.modificationSysteme) && ok(p.modificationSystemeDetail)).length;
           scoreObtenu = Math.round((complets / clos.length) * clause.points * 10) / 10;
-          detail = `${complets}/${clos.length} plan(s) clôturé(s) avec cause et vérification d'efficacité renseignées (clause 10.2.1 b et d)`;
+          detail = `${complets}/${clos.length} plan(s) qualité clôturé(s) avec cause, recherche de cas similaires, efficacité, décision sur les risques et décision sur le système renseignées (§10.2.1 b 2, b 3, d, e, f)`;
           preuves = [
-            `Cause de la non-conformité renseignée : ${avecCause}/${clos.length}`,
-            `Vérification de l'efficacité renseignée : ${avecEfficacite}/${clos.length}`
+            `Cause de la non-conformité renseignée (b 2) : ${avecCause}/${clos.length}`,
+            `Non-conformités similaires recherchées (b 3) : ${avecSimilaires}/${clos.length}`,
+            `Vérification de l'efficacité renseignée (d) : ${avecEfficacite}/${clos.length}`,
+            `Mise à jour des risques et opportunités décidée et justifiée (e) : ${avecRisques}/${clos.length}`,
+            `Modification du SMQ décidée et justifiée (f) : ${avecSysteme}/${clos.length}`
           ];
         }
       } else if (clause.id === '9001-6.2.2') {
-        // Planification de l'atteinte des objectifs qualité (ISO 9001:2026 §6.2.1 e et §6.2.2 a à e)
+        // Planification de l'atteinte des objectifs qualité (ISO 9001:2026 §6.2.2 a à e ; la communication relève de §6.2.1 e, comptée en 6.2)
         const objQ = allObjectifs.filter(o => o.typeRisque === 'QUALITE' && o.statut !== 'ABANDONNE');
         if (objQ.length === 0) {
           scoreObtenu = 0;
@@ -7403,11 +8025,11 @@ class DB {
         } else {
           const t = (v?: string) => Boolean(v && v.trim().length >= 3);
           const crit: [string, (o: any) => boolean][] = [
-            ['ce qui sera fait (plan d\'action lié)', o => (o.planActionIds || []).length > 0],
-            ['ressources nécessaires', o => t(o.ressourcesNecessaires)],
-            ['responsable', o => t(o.responsable)],
-            ['échéance et indicateur d\'évaluation', o => Boolean(o.dateEcheance) && t(o.indicateur)],
-            ['communication de l\'objectif', o => Boolean(o.dateCommunication)]
+            ['a) ce qui sera fait (plan d\'action lié)', o => (o.planActionIds || []).length > 0],
+            ['b) ressources nécessaires', o => t(o.ressourcesNecessaires)],
+            ['c) responsable', o => t(o.responsable)],
+            ['d) quand ce sera terminé (échéance)', o => Boolean(o.dateEcheance)],
+            ['e) comment les résultats seront évalués (indicateur)', o => t(o.indicateur)]
           ];
           let ok = 0;
           const total = objQ.length * crit.length;
@@ -7432,92 +8054,108 @@ class DB {
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '9001-8.4.3') {
+        // Méthode Hydromines (24 novembre 2026) : 50 % document a à f + 50 % exigences réellement communiquées aux prestataires qualité
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-8.4.3', allDocs, endOfMonthDateStr);
-        scoreObtenu = docResult.score;
-        detail = docResult.detail;
-        preuves = docResult.preuves;
+        const fourQ843 = allFournisseurs.filter(f => (f.typeRisque === 'QUALITE' || f.typeRisque === 'MULTIPLE') && (f.statut === 'APPROUVE' || f.statut === 'APPROUVE_SOUS_CONDITION'));
+        const informes843 = fourQ843.filter(f => f.exigencesQualiteCommuniquees === true && Boolean(f.dateCommunicationExigencesQualite));
+        const ratioInf843 = fourQ843.length > 0 ? informes843.length / fourQ843.length : 0;
+        scoreObtenu = Math.round((0.5 * (docResult.score / clause.points) + 0.5 * (ratioInf843)) * clause.points * 10) / 10;
+        detail = `Document au prorata du contenu vérifié (50 %) : ${docResult.detail} ; prestataires qualité approuvés avec exigences communiquées (50 %) : ${informes843.length}/${fourQ843.length}`;
+        preuves = [...docResult.preuves, fourQ843.length > 0 ? `Exigences qualité communiquées et datées (§8.4.3) : ${informes843.length}/${fourQ843.length} prestataire(s) qualité approuvé(s)` : 'Aucun prestataire qualité approuvé : communication des exigences non démontrée (§8.4.3)'];
       } else if (clause.id === '9001-8.7-doc') {
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-8.7-doc', allDocs, endOfMonthDateStr);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '9001-9.2.2') {
+        // Méthode Hydromines (24 novembre 2026) : 50 % programme d'audit au prorata de son contenu vérifié
+        // + 50 % audits qualité du mois dont les résultats sont rapportés à la direction concernée (validation tracée, §9.2.2 c)
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-9.2.2', allDocs, endOfMonthDateStr);
-        scoreObtenu = docResult.score;
-        detail = docResult.detail;
-        preuves = docResult.preuves;
+        const auditsQ = allAudits.filter(a => !a.deleted && (isAllSites || a.site === site) && Boolean(a.date && a.date.startsWith(mois)) && (a.portee === 'QUALITE' || a.portee === 'MULTIPLE'));
+        const rapportes = auditsQ.filter(a => Boolean(a.valideParNom) && Boolean(a.dateValidation)).length;
+        const ratioRapport = auditsQ.length > 0 ? rapportes / auditsQ.length : 0;
+        scoreObtenu = Math.round((0.5 * (docResult.score / clause.points) + 0.5 * ratioRapport) * clause.points * 10) / 10;
+        detail = `Programme d'audit au prorata du contenu vérifié (50 %) : ${docResult.detail} ; résultats rapportés à la direction (50 %) : ${auditsQ.length > 0 ? `${rapportes}/${auditsQ.length}` : 'aucun audit qualité ce mois'}`;
+        preuves = [
+          ...docResult.preuves,
+          auditsQ.length > 0 ? `Audits qualité du mois avec validation tracée (nom et date, §9.2.2 c) : ${rapportes}/${auditsQ.length}` : "Aucun audit qualité ce mois : compte rendu à la direction non démontré (§9.2.2 c)"
+        ];
       } else if (clause.id === '9001-4.3-exclusion') {
         const docResult = this.calculateDocumentScore(site, '9001', clause.points, '9001-4.3-exclusion', allDocs, endOfMonthDateStr);
         scoreObtenu = docResult.score;
         detail = docResult.detail;
         preuves = docResult.preuves;
       } else if (clause.id === '9001-9.2') {
-        // Audits internes qualité & Impartialité (Clause 9.2.2 / ISO 19011)
+        // Audits internes qualité (ISO 9001:2026 §9.2.1 et §9.2.2), même méthode que ISO 14001 §9.2 :
+        // 15 % volume du mois (1 audit par site : méthode Hydromines) + 25 % programme respecté (audits prévus sous 12 mois réalisés dans le mois prévu, §9.2.1 « intervalles planifiés »)
+        // + 20 % score terrain moyen + 20 % impartialité (auditeur d'un autre site : méthode Hydromines, §9.2.2 b) + 20 % audits définis (objectif, périmètre, critères, §9.2.2 a)
         const target = 1 * numSites;
-        const items = allAudits.filter(a => {
-          const matchSite = !a.deleted && (isAllSites || a.site === site);
-          const matchDate = Boolean(a.date && a.date.startsWith(mois));
-          const matchPortee = a.portee === 'QUALITE' || a.portee === 'MULTIPLE';
-          return matchSite && matchDate && matchPortee;
-        });
+        const items = allAudits.filter(a => !a.deleted && (isAllSites || a.site === site) && Boolean(a.date && a.date.startsWith(mois)) && (a.portee === 'QUALITE' || a.portee === 'MULTIPLE'));
         const nbAudits = items.length;
-        if (nbAudits === 0) {
-          scoreObtenu = 0;
-          detail = `0 audit qualité réalisé ce mois (${target} planifié) — non-conformité obligatoire ISO 9.2`;
-          preuves = [`0 audit qualité réalisé sur ${target} planifié(s) — obligation ISO 9.2 non satisfaite`];
-        } else {
-          const ratioQuantite = Math.min(nbAudits / Math.max(target, 1), 1);
-          const avgScore = Math.round(items.reduce((acc, curr) => acc + (curr.score || 0), 0) / nbAudits);
-          const ratioQualite = Math.min(avgScore / 100, 1);
-          const itemsAvecCreateur = items.filter(a => a.createurSite !== undefined);
-          const auditeurImpartial = itemsAvecCreateur.filter(a => {
-            if (a.createurSite === 'TOUS') return true;
-            return a.createurSite !== a.site;
-          }).length;
-          const ratioImpartialite = itemsAvecCreateur.length > 0 ? (auditeurImpartial / itemsAvecCreateur.length) : 0;
-          const avecObjectif = items.filter(a => a.objectifAudit && a.objectifAudit.trim().length > 0).length;
-          const ratioObjectif = nbAudits > 0 ? (avecObjectif / nbAudits) : 0;
-
-          const ratioFinal = (ratioQuantite * 0.4) + (ratioQualite * 0.25) + (ratioImpartialite * 0.2) + (ratioObjectif * 0.15);
-          scoreObtenu = Math.round(ratioFinal * clause.points * 10) / 10;
-          detail = `${nbAudits} audit(s) qualité réalisé(s) sur ${target} planifié(s), score moyen ${avgScore}%, impartialité : ${auditeurImpartial}/${itemsAvecCreateur.length}, objectifs documentés : ${avecObjectif}/${nbAudits}`;
-          preuves = [
-            `${nbAudits} audit(s) qualité réalisé(s) sur ${target} planifié(s)`,
-            `Score moyen des audits qualité : ${avgScore}%`,
-            `Impartialité et compétence des auditeurs (ISO 19011) : ${auditeurImpartial}/${itemsAvecCreateur.length} missions validées en rotation croisée`,
-            `${avecObjectif}/${nbAudits} audit(s) avec objectif d'audit distinct documenté (clause 9.2.2)`
-          ];
-        }
+        const ratioQuantite = Math.min(nbAudits / Math.max(target, 1), 1);
+        const avgScore = nbAudits > 0 ? Math.round(items.reduce((acc, curr) => acc + (curr.score || 0), 0) / nbAudits) : 0;
+        const ratioQualite = nbAudits > 0 ? Math.min(avgScore / 100, 1) : 0;
+        const itemsAvecCreateur = items.filter(a => a.createurSite !== undefined);
+        const auditeurImpartial = itemsAvecCreateur.filter(a => a.createurSite === 'TOUS' || a.createurSite !== a.site).length;
+        const ratioImpartialite = itemsAvecCreateur.length > 0 ? auditeurImpartial / itemsAvecCreateur.length : 0;
+        const avecObjectif = items.filter(a => Boolean(a.objectifAudit && a.objectifAudit.trim()) && Boolean((a.secteur && a.secteur.trim()) || (a.chantier && a.chantier.trim())) && (a.sections || []).length > 0).length;
+        const ratioObjectif = nbAudits > 0 ? avecObjectif / nbAudits : 0;
+        const debutProg = toLocalDateString(new Date(Number(mois.slice(0, 4)), Number(mois.slice(5, 7)) - 12, 1));
+        const prevus = this.getProgrammeAudits().filter(p => (isAllSites || p.site === site) && (p.portee === 'QUALITE' || p.portee === 'MULTIPLE') && p.datePrevue >= debutProg && p.datePrevue <= endOfMonthDateStr);
+        const prevusRealises = prevus.filter(p => allAudits.some(a => !a.deleted && a.site === p.site && (a.portee === 'QUALITE' || a.portee === 'MULTIPLE') && (a.date || '').slice(0, 7) === p.datePrevue.slice(0, 7))).length;
+        const ratioProgramme = prevus.length > 0 ? prevusRealises / prevus.length : 0;
+        scoreObtenu = Math.round(((ratioQuantite * 0.15) + (ratioProgramme * 0.25) + (ratioQualite * 0.20) + (ratioImpartialite * 0.20) + (ratioObjectif * 0.20)) * clause.points * 10) / 10;
+        detail = `${nbAudits} audit(s) qualité ce mois sur ${target} attendu(s), programme respecté : ${prevus.length > 0 ? `${prevusRealises}/${prevus.length}` : 'aucun audit qualité prévu'}, score moyen ${avgScore}%, impartialité ${auditeurImpartial}/${itemsAvecCreateur.length}, audits définis ${avecObjectif}/${nbAudits}`;
+        preuves = [
+          `Volume du mois (15 %, méthode Hydromines : 1 audit par site) : ${nbAudits}/${target}`,
+          `Programme respecté (§9.2.1 « intervalles planifiés », 25 %) : ${prevus.length > 0 ? `${prevusRealises}/${prevus.length} audit(s) qualité prévu(s) sous 12 mois réalisé(s) dans le mois prévu` : 'aucun audit qualité prévu au programme (Paramètres › Configuration › Programme d\'audit) : 0 %'}`,
+          `Score moyen terrain (20 %) : ${nbAudits > 0 ? `${avgScore}%` : 'aucun audit'}`,
+          `Impartialité (§9.2.2 b, 20 % ; méthode Hydromines : auditeur d'un autre site) : ${auditeurImpartial}/${itemsAvecCreateur.length}`,
+          `Audits définis (§9.2.2 a, 20 %) : ${avecObjectif}/${nbAudits} avec objectif, périmètre et critères`,
+          "Limite : une visite de terrain vérifie le chantier ; au moins un audit par an doit aussi vérifier le système par clause (§9.2.1 a 2), avec la Carte ISO 9001 comme grille"
+        ];
       } else if (clause.id === '9001-10.1') {
-        const objectifsQualite = allObjectifs.filter(o => {
-          const matchSite = isAllSites || o.site === site;
-          return matchSite && o.typeRisque === 'QUALITE' && (o.statut === 'ATTEINT' || o.statut === 'NON_ATTEINT' || o.statut === 'ABANDONNE');
-        });
-        if (objectifsQualite.length === 0) {
-          scoreObtenu = 0;
-          detail = "Aucun objectif qualité clôturé — amélioration continue non démontrée";
-          preuves = ["Aucun objectif qualité clôturé — amélioration continue non démontrée"];
-        } else {
-          const atteints = objectifsQualite.filter(o => o.statut === 'ATTEINT').length;
-          const ratio = atteints / objectifsQualite.length;
-          scoreObtenu = Math.round(ratio * clause.points * 10) / 10;
-          detail = `${atteints}/${objectifsQualite.length} objectif(s) qualité atteint(s) parmi les objectifs clôturés — démonstration de l'amélioration continue`;
-          preuves = [`${objectifsQualite.length} objectif(s) qualité clôturé(s), ${atteints} atteint(s)`];
-        }
+        // Méthode Hydromines (24 novembre 2026), ISO 9001:2026 §10.1 : déterminer les opportunités à partir de la surveillance et de la revue, et les traiter
+        // 40 % opportunités qualité traitées (plan d'action terminé) + 30 % décisions d'amélioration de la dernière revue terminées ou en cours
+        // + 30 % objectifs qualité clos atteints (choix Hydromines). Composante sans donnée = 0 (aucune valeur par défaut).
+        const finRv = this.getEndOfMonthDateStr(mois);
+        const debRvD = this.getEndOfMonthDate(mois); debRvD.setMonth(debRvD.getMonth() - 12);
+        const debRv = toLocalDateString(debRvD);
+        const rvDerniere = allRevues.filter(r => (r.statut === 'REALISEE' || r.statut === 'CLOTUREE') && Boolean(r.dateRevue) && r.dateRevue >= debRv && r.dateRevue <= finRv)
+          .sort((a, b) => b.dateRevue.localeCompare(a.dateRevue))[0];
+        const opps101 = allRisques.filter(r => (isAllSites || r.site === site) && r.typeRisque === 'QUALITE' && r.natureRisqueOpportunite === 'OPPORTUNITE' && r.statut !== 'OBSOLETE');
+        const oppsTraitees = opps101.filter(r => Boolean(r.planActionId) && allPlans.some(pl => pl.id === r.planActionId && (pl.statut === 'TERMINE' || (pl as any).statut === 'RESOLU')));
+        const rOpp = opps101.length > 0 ? oppsTraitees.length / opps101.length : 0;
+        const decs = rvDerniere?.decisions || [];
+        const decsSuivies = decs.filter(d => { const st = this.normalizeStatut(d.statut); return st === 'TERMINE' || st === 'CLOTURE' || st === 'CLOTUREE' || st === 'RESOLU' || st === 'EN_COURS'; });
+        const rDec = decs.length > 0 ? decsSuivies.length / decs.length : 0;
+        const objClos = allObjectifs.filter(o => (isAllSites || o.site === site) && o.typeRisque === 'QUALITE' && (o.statut === 'ATTEINT' || o.statut === 'NON_ATTEINT'));
+        const rObj = objClos.length > 0 ? objClos.filter(o => o.statut === 'ATTEINT').length / objClos.length : 0;
+        scoreObtenu = Math.round((0.4 * rOpp + 0.3 * rDec + 0.3 * rObj) * clause.points * 10) / 10;
+        detail = `Opportunités traitées (40 %) : ${oppsTraitees.length}/${opps101.length} ; décisions d'amélioration de la revue suivies (30 %) : ${decs.length > 0 ? `${decsSuivies.length}/${decs.length}` : 'aucune décision tracée'} ; objectifs clos atteints (30 %, choix Hydromines) : ${objClos.length > 0 ? `${objClos.filter(o => o.statut === 'ATTEINT').length}/${objClos.length}` : 'aucun objectif clos'}`;
+        preuves = [
+          `Opportunités qualité avec plan d'action terminé : ${oppsTraitees.length}/${opps101.length} (§10.1 : traiter les opportunités)`,
+          rvDerniere ? `Décisions de la revue du ${rvDerniere.dateRevue} terminées ou en cours : ${decsSuivies.length}/${decs.length} (§10.1 : prendre en considération les résultats de la revue)` : "Aucune revue de direction des 12 derniers mois",
+          `Objectifs qualité clos atteints : ${objClos.length > 0 ? `${objClos.filter(o => o.statut === 'ATTEINT').length}/${objClos.length}` : 'aucun'} (choix Hydromines : la norme exige d'améliorer, pas un taux d'atteinte)`
+        ];
       } else if (clause.id === '9001-10.2' || clause.id === '9001-10.3') {
         // Amélioration continue / Plans d'action
         const items = allPlans.filter(p => {
           const matchSite = isAllSites || p.site === site;
           const matchDate = Boolean(p.createdAt && p.createdAt.startsWith(mois));
-          return matchSite && matchDate;
+          return matchSite && matchDate && isPlanQualite(p);
         });
         const total = items.length;
         if (total === 0) {
-          scoreObtenu = 0;
-          detail = "0 plan d'action ce mois — aucune donnée pour démontrer le traitement des non-conformités (sans donnée, 0 point)";
-          preuves = ["0 plan d'action ce mois — aucune donnée pour démontrer le traitement des non-conformités (sans donnée, 0 point)"];
+          // Sans objet seulement là où une visite de terrain du mois montre que quelqu'un a regardé (méthode Hydromines)
+          scoreObtenu = Math.round(ratioSurveillance9001 * clause.points * 10) / 10;
+          detail = `0 plan d'action qualité ouvert ce mois : sans objet, compté conforme au prorata des sites surveillés ; ${texteSurveillance9001}`;
+          preuves = [
+            `0 plan d'action qualité ouvert ce mois`,
+            `Surveillance démontrée (méthode Hydromines : sans visite de terrain, « aucune non-conformité » ne prouve rien) : ${texteSurveillance9001}`
+          ];
         } else {
-          const todayDateStr = new Date().toISOString().slice(0, 10);
+          const todayDateStr = toLocalDateString(new Date());
           const evalDateStr = this.getEndOfMonthDateStr(mois);
           const refDateStr = todayDateStr < evalDateStr ? todayDateStr : evalDateStr;
 
@@ -7535,7 +8173,7 @@ class DB {
 
           const scoreRatio = Math.min(((termines * 1.0) + (enCoursNonEchues * 0.90)) / total, 1);
           scoreObtenu = Math.round(scoreRatio * clause.points * 10) / 10;
-          detail = `${termines} plan(s) d'action clôturé(s) avec commentaire de clôture substantiel (≥ 15 caractères ; la cause racine et l\'efficacité ne sont pas encore des champs dédiés, clause 10.2.1 b et d), ${enCoursNonEchues} en cours dans les délais, ${enRetard} en retard ou sans preuve substantielle sur ${total}`;
+          detail = `${termines} plan(s) d'action clôturé(s) avec commentaire de clôture substantiel (≥ 15 caractères ; la cause racine et la vérification d\'efficacité sont contrôlées par la clause 10.2.1 b et d), ${enCoursNonEchues} en cours dans les délais, ${enRetard} en retard ou sans preuve substantielle sur ${total}`;
           preuves = [
             `Taux de maîtrise et d'amélioration continue (commentaire de clôture, clause 10.2.2) : ${Math.round(scoreRatio * 100)}%`,
             `Détail : ${termines} clôturé(s) avec justification causale (≥ 15 car.), ${enCoursNonEchues} conforme(s) au calendrier, ${enRetard} hors délai(s) ou sans traçabilité substantielle`
@@ -7545,8 +8183,8 @@ class DB {
         const targetEnd = this.getEndOfMonthDate(mois);
         const targetStart = new Date(targetEnd);
         targetStart.setMonth(targetStart.getMonth() - 12);
-        const targetStartStr = targetStart.toISOString().slice(0, 10);
-        const targetEndStr = targetEnd.toISOString().slice(0, 10);
+        const targetStartStr = toLocalDateString(targetStart);
+        const targetEndStr = toLocalDateString(targetEnd);
 
         const revues = allRevues.filter(r => {
           if (r.statut !== 'REALISEE' && r.statut !== 'CLOTUREE') return false;
@@ -7604,8 +8242,8 @@ class DB {
         const finFen = this.getEndOfMonthDate(mois);
         const debFen = new Date(finFen);
         debFen.setMonth(debFen.getMonth() - 12);
-        const debStr = debFen.toISOString().slice(0, 10);
-        const finStr = finFen.toISOString().slice(0, 10);
+        const debStr = toLocalDateString(debFen);
+        const finStr = toLocalDateString(finFen);
         const revuesFen = allRevues
           .filter(r => (r.statut === 'REALISEE' || r.statut === 'CLOTUREE') && r.dateRevue && r.dateRevue >= debStr && r.dateRevue <= finStr)
           .sort((a, b) => new Date(b.dateRevue).getTime() - new Date(a.dateRevue).getTime());
@@ -7649,10 +8287,38 @@ class DB {
           preuves = sorties.map(e => `${e[1] ? 'Renseigné' : 'Manquant'} : ${e[0]}`);
         }
       } else if (clause.id === '9001-7.5') {
-        const docResult = this.calculateDocumentScore(site, '9001', clause.points, undefined, allDocs, endOfMonthDateStr);
-        scoreObtenu = docResult.score;
-        detail = docResult.detail;
-        preuves = docResult.preuves;
+        // §7.5.2 identification et approbation ; §7.5.3 disponibilité (mêmes contrôles que ISO 14001 §7.5)
+        const docs9001 = allDocs.filter(d =>
+          d.clauseId?.startsWith('9001') &&
+          (isAllSites || !d.site || d.site === 'TOUS' || d.site === site) &&
+          d.statut !== ('ARCHIVE' as any) &&
+          !(d as any).archive
+        );
+        if (docs9001.length === 0) {
+          scoreObtenu = 0;
+          detail = "Aucun document ISO 9001 non archivé enregistré pour ce périmètre — score 0";
+          preuves = ["0 document ISO 9001 non archivé enregistré pour ce périmètre"];
+        } else {
+          const enVigueur = docs9001.filter(d => d.statut === 'EN_VIGUEUR' && (!d.dateProchRevision || d.dateProchRevision >= endOfMonthDateStr));
+          const complets = docs9001.filter(d => Boolean(d.version && d.version.trim()) && Boolean(d.responsable && d.responsable.trim()) && Boolean(d.fichierUrl && d.fichierUrl.trim()));
+          const approuves = docs9001.filter(d => Boolean((d.approuvePar || '').trim()) && Boolean(d.dateApprobation));
+          const rA = enVigueur.length / docs9001.length;
+          const rB = complets.length / docs9001.length;
+          const rC = approuves.length / docs9001.length;
+          const maitrises9 = docs9001.filter(d => (d.diffusion || '').trim().length >= 5 && (d.conservation || '').trim().length >= 5 &&
+            (!d.origineExterne || (d.sourceExterne || '').trim().length >= 3));
+          const rD = maitrises9.length / docs9001.length;
+          scoreObtenu = Math.round(((0.40 * rA) + (0.20 * rB) + (0.20 * rC) + (0.20 * rD)) * clause.points * 10) / 10;
+          detail = `Maîtrise documentaire ISO 9001 : en vigueur non échus ${enVigueur.length}/${docs9001.length}, attributs complets ${complets.length}/${docs9001.length}, approuvés ${approuves.length}/${docs9001.length}`;
+          preuves = [
+            `Disponibilité et validité (§7.5.3.1, 40%) : ${enVigueur.length}/${docs9001.length} document(s) en vigueur avec révision non échue au ${endOfMonthDateStr}`,
+            `Identification (§7.5.2 a, 20%) : ${complets.length}/${docs9001.length} document(s) avec version, responsable et fichier joint`,
+            `Revue et approbation (§7.5.2 c, 20%) : ${approuves.length}/${docs9001.length} document(s) avec approbateur et date d'approbation`,
+            `Diffusion, conservation et origine externe (§7.5.3.2, 20%) : ${maitrises9.length}/${docs9001.length} document(s) avec lieux de diffusion et durée de conservation renseignés (source indiquée si origine externe)`,
+            "Format et support (§7.5.2 b) : fichiers électroniques joints à chaque document, conservés dans la plateforme QHSE Hydromines (non noté)",
+            "Protection (§7.5.3.1 b) : accès selon le rôle de chaque compte, suppression soumise à une demande validée (non noté)"
+          ];
+        }
       }
 
       scoreObtenu = Math.max(0, Math.min(scoreObtenu, clause.points));
@@ -7670,6 +8336,17 @@ class DB {
       });
     }
 
+    // §8.2 : moyenne des sous-clauses 8.2.1 à 8.2.4 (pas de preuve propre au niveau 8.2)
+    const c82 = byClause.find(c => c.clauseId === '9001-8.2');
+    const subs82 = byClause.filter(c => ['9001-8.2.1', '9001-8.2.2', '9001-8.2.3', '9001-8.2.4'].includes(c.clauseId));
+    if (c82 && subs82.length > 0) {
+      const moy = subs82.reduce((acc, c) => acc + c.scoreObtenu / c.pointsMax, 0) / subs82.length;
+      c82.scoreObtenu = Math.round(moy * c82.pointsMax * 10) / 10;
+      c82.pourcentage = Math.round(moy * 100);
+      c82.status = getIsoScoreStatus(c82.pourcentage);
+      c82.detail = `Moyenne des sous-clauses 8.2.1 à 8.2.4 : ${c82.pourcentage}%`;
+      c82.preuves = subs82.map(c => `${c.clause} ${c.titre} : ${c.scoreObtenu}/${c.pointsMax}`);
+    }
     const scoreTotal = Math.round(byClause.reduce((acc, c) => acc + c.scoreObtenu, 0) * 10) / 10;
     const pointsMax = clauses.reduce((acc, c) => acc + c.points, 0);
     const pourcentage = Math.round((scoreTotal / Math.max(pointsMax, 1)) * 100);
@@ -7792,15 +8469,14 @@ class DB {
   // Met à jour un document existant
   async updateDocumentIso(id: string, updates: Partial<Omit<DocumentIso, 'id'>>): Promise<void> {
     const current = this.get<DocumentIso>('documents_iso') || [];
-    const updated = current.map(d => d.id === id ? { ...d, ...updates, synced: false } : d);
-    this.save('documents_iso', updated);
-    try {
-      const cleanUpdates = this.clean(updates);
-      await updateDoc(doc(firestore, 'documents_iso', id), cleanUpdates as any);
-      const syncedUpdated = this.get<DocumentIso>('documents_iso').map(d => d.id === id ? { ...d, synced: true } : d);
-      this.save('documents_iso', syncedUpdated);
-    } catch (e) {
-      console.warn("Failed to update document ISO in Firestore", e);
+    const target = current.find(d => d.id === id);
+    if (!target) return;
+    const merged: DocumentIso = { ...target, ...updates, synced: false };
+    this.save('documents_iso', current.map(d => d.id === id ? merged : d));
+    // Écriture locale d'abord ; l'envoi serveur ne bloque jamais l'écran (hors ligne compris)
+    const success = await this.pushToFirebase('documents_iso', merged);
+    if (success) {
+      this.save('documents_iso', this.get<DocumentIso>('documents_iso').map(d => d.id === id ? { ...d, synced: true } : d));
     }
   }
 
@@ -8453,6 +9129,7 @@ class DB {
     dateDebut: 'Date de début', dateEcheance: "Date d'échéance", planActionIds: 'CAPA liés',
     responsable: 'Responsable', statut: 'Statut', motifCloture: 'Motif de clôture',
     ressourcesNecessaires: 'Ressources nécessaires', dateCommunication: 'Date de communication',
+    integrationProcessus: 'Intégration aux processus', engagementPolitique: 'Engagement de la politique', aspectLieId: 'Aspect significatif lié', obligationLieeId: 'Obligation de conformité liée',
   };
   static readonly CHANGEMENT_FIELD_LABELS: Record<string, string> = {
     site: 'Site', typeRisque: 'Type', typeChangement: 'Type de changement', intitule: 'Intitulé', motif: 'Motif',
@@ -8830,6 +9507,18 @@ class DB {
     }
   }
 
+  async updateCommunicationExterne(id: string, updates: Partial<Omit<CommunicationExterne, 'id'>>): Promise<void> {
+    const current = this.get<CommunicationExterne>('communications_externes') || [];
+    const target = current.find(c => c.id === id);
+    if (!target) return;
+    const merged: CommunicationExterne = { ...target, ...updates, synced: false };
+    this.save('communications_externes', current.map(c => c.id === id ? merged : c));
+    const success = await this.pushToFirebase('communications_externes', merged);
+    if (success) {
+      this.save('communications_externes', this.get<CommunicationExterne>('communications_externes').map(c => c.id === id ? { ...c, synced: true } : c));
+    }
+  }
+
   async deleteCommunicationExterne(id: string): Promise<boolean> {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       console.warn(`[db] Appareil hors ligne : impossible de supprimer communications_externes/${id}`);
@@ -9181,7 +9870,7 @@ const WRITE_METHODS = [
   'addAvertissement','notifierAvertissement','enregistrerSignatureAvertissement','annulerAvertissement',
   'addAudit','updateAudit','deleteAudit','restoreAudit','applyAuditPointages','ensureAuditCapa','addAuditEditLog',
   'savePlannedDays','saveSiteConfig','addPlanAction','updatePlanAction','saveStatsHeure','deleteStatsHeure',
-  'saveSatisfactionClient','saveAttachementMensuel','saveEquipementEtalonnage','updateDialogue','deleteDialogue',
+  'saveSatisfactionClient','saveAttachementMensuel','saveBienClient','saveContratClient','saveProgrammeAudit','saveEnlevementDechet','saveEquipementEtalonnage','updateDialogue','deleteDialogue',
   'addDocumentIso','updateDocumentIso','deleteDocumentIso',
   'deleteRevueDirection', // create/update : autorisés à la Direction (revue de direction, ISO 45001 §9.3)
   'addRisqueEditLog','createRisqueRegistre','updateRisqueRegistre','deleteRisqueRegistre',
@@ -9191,7 +9880,7 @@ const WRITE_METHODS = [
   'addPermisEditLog','createPermisTravail','updatePermisTravail','deletePermisTravail',
   'addLoiEditLog','addParametreEditLog','saveLoiEvaluation',
   'addExerciceUrgence','updateExerciceUrgence','deleteExerciceUrgence',
-  'addCoordinationSite','deleteCoordinationSite','addCommunicationExterne','deleteCommunicationExterne',
+  'addCoordinationSite','deleteCoordinationSite','addCommunicationExterne','updateCommunicationExterne','deleteCommunicationExterne',
   'createDemandeSuppression','saveExigenceConformite','retirerExigenceConformite',
   'saveContexteEnvironnemental','deleteContexteEnvironnemental',
 ];

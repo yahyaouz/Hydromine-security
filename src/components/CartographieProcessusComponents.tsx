@@ -106,7 +106,7 @@ export const PROCESS_DATA: ProcessItem[] = [
       { source: "Gouvernance (PR-01)", label: "Axes stratégiques et budget d'investissement" }
     ],
     sorties: [
-      { cible: "Opérations Terrain (PR-06)", label: "Plans d'actions opérationnels et cibles chantiers" },
+      { cible: "Opérations Terrain (PR-06)", label: "Plans d'actions opérationnels et cibles sites" },
       { cible: "Score Sécurité & KPIs (PR-09)", label: "Indicateurs de performance à mesurer" }
     ],
     kpis: ["Taux d'atteinte des cibles annuelles", "Progression du plan d'action HSE", "Respect des jalons temporels"],
@@ -176,12 +176,12 @@ export const PROCESS_DATA: ProcessItem[] = [
     appTabLabel: "Registre Terrain & Opérations",
     icon: Shield,
     entrees: [
-      { source: "Objectifs & Cibles (PR-03)", label: "Directives chantiers et priorités de prévention" },
+      { source: "Objectifs & Cibles (PR-03)", label: "Directives sites et priorités de prévention" },
       { source: "Culture & Formations (PR-07)", label: "Mineurs habilités et formés aux réflexes vitaux" },
       { source: "Fournisseurs (PR-05)", label: "Équipes sous-traitantes autorisées" }
     ],
     sorties: [
-      { cible: "Audits Internes (PR-08)", label: "Chantiers actifs et rapports de quart" },
+      { cible: "Audits Internes (PR-08)", label: "Sites actifs et rapports de quart" },
       { cible: "Score Sécurité (PR-09)", label: "Données de production sécurisée et anomalies signalées" },
       { cible: "Gestion des Risques (PR-02)", label: "Remontées d'anomalies, quasi-accidents et faits marquants" }
     ],
@@ -228,7 +228,7 @@ export const PROCESS_DATA: ProcessItem[] = [
     appTabLabel: "Audits & Visites de Sécurité",
     icon: CheckSquare,
     entrees: [
-      { source: "Opérations Terrain (PR-06)", label: "Activités fond, chantiers actifs et registres de bord" },
+      { source: "Opérations Terrain (PR-06)", label: "Activités fond, sites actifs et registres de bord" },
       { source: "Fournisseurs (PR-05)", label: "Prestations sous-traitance à auditer" },
       { source: "Gestion Documentaire (PR-11)", label: "Procédures et référentiels légaux en vigueur" }
     ],
@@ -237,7 +237,7 @@ export const PROCESS_DATA: ProcessItem[] = [
       { cible: "Gestion des Risques (PR-02)", label: "Écarts critiques et situations dangereuses constatées" }
     ],
     kpis: ["Taux de réalisation du programme d'audit annuel", "Délai moyen de clôture des non-conformités d'audit", "Taux de conformité légale"],
-    documentsCles: ["Programme annuel d'audit", "Rapports des suggestions de modifications", "Check-lists d'audit chantiers"]
+    documentsCles: ["Programme annuel d'audit", "Rapports des suggestions de modifications", "Check-lists d'audit sites"]
   },
   {
     id: "pr_score_kpis",
@@ -312,7 +312,7 @@ export const PROCESS_DATA: ProcessItem[] = [
       { cible: "Tous les Processus (PR-01 à PR-10)", label: "Documents officiels en vigueur, modèles à jour et traçables" },
       { cible: "Audits Internes (PR-08)", label: "Preuves documentées accessibles pour les auditeurs" }
     ],
-    kpis: ["0 document obligatoire manquant ou obsolète", "Taux de révision annuelle respecté", "Accès instantané aux fiches chantiers"],
+    kpis: ["0 document obligatoire manquant ou obsolète", "Taux de révision annuelle respecté", "Accès instantané aux fiches sites"],
     documentsCles: ["Cartographie des Processus (4.4)", "Liste des documents obligatoires", "Procédure de gestion documentaire"]
   }
 ];

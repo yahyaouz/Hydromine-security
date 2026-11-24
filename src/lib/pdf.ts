@@ -849,23 +849,23 @@ export const generateMonthlyHSEReport = async (
   const topics: any[] = [];
   if (isConsolidated) {
     topics.push({ num: '03', title: 'Stats d\'Accidentologie', desc: 'Ratios consolidés majeurs : Taux de fréquence TF1/TF2, Taux de Gravité TG, jours sans accident.' });
-    topics.push({ num: '04', title: 'SMI : Causeries HSE - Partie I', desc: 'Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Chantier SMI (Première partie).' });
-    topics.push({ num: '05', title: 'SMI : Causeries HSE - Partie II', desc: 'Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Chantier SMI (Deuxième partie).' });
-    topics.push({ num: '06', title: 'OUMEJRANE : Causeries HSE - Partie I', desc: 'Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Chantier OUMEJRANE (Première partie).' });
-    topics.push({ num: '07', title: 'OUMEJRANE : Causeries HSE - Partie II', desc: 'Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Chantier OUMEJRANE (Deuxième partie).' });
-    topics.push({ num: '08', title: 'OUANSIMI : Causeries HSE - Partie I', desc: 'Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Chantier OUANSIMI (Première partie).' });
-    topics.push({ num: '09', title: 'OUANSIMI : Causeries HSE - Partie II', desc: 'Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Chantier OUANSIMI (Deuxième partie).' });
-    topics.push({ num: '10', title: 'KOUDIA : Causeries HSE - Partie I', desc: 'Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Chantier KOUDIA (Première partie).' });
-    topics.push({ num: '11', title: 'KOUDIA : Causeries HSE - Partie II', desc: 'Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Chantier KOUDIA (Deuxième partie).' });
-    topics.push({ num: '12', title: 'BOU-AZZER : Causeries HSE - Partie I', desc: 'Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Chantier BOU-AZZER (Première partie).' });
-    topics.push({ num: '13', title: 'BOU-AZZER : Causeries HSE - Partie II', desc: 'Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Chantier BOU-AZZER (Deuxième partie).' });
+    topics.push({ num: '04', title: 'SMI : Causeries HSE - Partie I', desc: 'Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Site SMI (Première partie).' });
+    topics.push({ num: '05', title: 'SMI : Causeries HSE - Partie II', desc: 'Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Site SMI (Deuxième partie).' });
+    topics.push({ num: '06', title: 'OUMEJRANE : Causeries HSE - Partie I', desc: 'Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Site OUMEJRANE (Première partie).' });
+    topics.push({ num: '07', title: 'OUMEJRANE : Causeries HSE - Partie II', desc: 'Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Site OUMEJRANE (Deuxième partie).' });
+    topics.push({ num: '08', title: 'OUANSIMI : Causeries HSE - Partie I', desc: 'Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Site OUANSIMI (Première partie).' });
+    topics.push({ num: '09', title: 'OUANSIMI : Causeries HSE - Partie II', desc: 'Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Site OUANSIMI (Deuxième partie).' });
+    topics.push({ num: '10', title: 'KOUDIA : Causeries HSE - Partie I', desc: 'Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Site KOUDIA (Première partie).' });
+    topics.push({ num: '11', title: 'KOUDIA : Causeries HSE - Partie II', desc: 'Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Site KOUDIA (Deuxième partie).' });
+    topics.push({ num: '12', title: 'BOU-AZZER : Causeries HSE - Partie I', desc: 'Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Site BOU-AZZER (Première partie).' });
+    topics.push({ num: '13', title: 'BOU-AZZER : Causeries HSE - Partie II', desc: 'Rapports des rituels sécurité et mineurs sensibilisés ce mois pour le Site BOU-AZZER (Deuxième partie).' });
     topics.push({ num: '14', title: 'L\'Iceberg de la Sécurité', desc: 'La vision d\'ensemble d\'Excellence (base immergée de prévention vs pointe visible des accidents).' });
     topics.push({ num: '15', title: 'Chasses aux Anomalies', desc: 'Traitement, résolutions et synthèse synoptique des fiches de Chasse aux Anomalies de terrain.' });
-    topics.push({ num: '16', title: 'Détails Anomalies (Partie I)', desc: 'Actions correctives menées et anomalies clôturées des chantiers SMI, OUMEJRANE et OUANSIMI.' });
-    topics.push({ num: '17', title: 'Détails Anomalies (Partie II)', desc: 'Actions correctives menées et anomalies clôturées des chantiers KOUDIA et BOU-AZZER.' });
+    topics.push({ num: '16', title: 'Détails Anomalies (Partie I)', desc: 'Actions correctives menées et anomalies clôturées des sites SMI, OUMEJRANE et OUANSIMI.' });
+    topics.push({ num: '17', title: 'Détails Anomalies (Partie II)', desc: 'Actions correctives menées et anomalies clôturées des sites KOUDIA et BOU-AZZER.' });
     topics.push({ num: '18', title: 'Visites Sécurité & CAPA', desc: 'Scores d\'audits techniques, plans d\'action ordonnés et avancement des actions correctives.' });
     topics.push({ num: '19', title: 'Détails Conformité (Partie I)', desc: 'Rapports d\'audits et d\'écarts des inspecteurs HSE de SMI, OUMEJRANE et OUANSIMI.' });
-    topics.push({ num: '20', title: 'Détails Conformité (Partie II)', desc: 'Rapports d\'audits et d\'écarts des inspecteurs HSE des chantiers KOUDIA et BOU-AZZER.' });
+    topics.push({ num: '20', title: 'Détails Conformité (Partie II)', desc: 'Rapports d\'audits et d\'écarts des inspecteurs HSE des sites KOUDIA et BOU-AZZER.' });
     topics.push({ num: '21', title: 'Engagement de la Direction', desc: 'Clôture de la revue de gouvernance HSE, covenants de direction d\'Excellence et charte.' });
   } else {
     topics.push({ num: '03', title: 'Stats d\'Accidentologie', desc: 'Suivi mensuel de l\'accidentologie : Taux de fréquence TF1, Taux de Gravité TG, Jours sans accident.' });
@@ -873,11 +873,11 @@ export const generateMonthlyHSEReport = async (
     topics.push({ num: '05', title: 'Sensibilisations (Partie II)', desc: 'Thématiques : Opérations de purge manuelle de fond de mine et règles d\'or du tir boutefeu.' });
     topics.push({ num: '06', title: 'L\'Iceberg de la Sécurité', desc: 'La vision d\'ensemble d\'Excellence (base immergée de prévention vs pointe visible des accidents).' });
     topics.push({ num: '07', title: 'Chasses aux Anomalies', desc: 'Traitement, résolutions et synthèse synoptique des fiches de Chasse aux Anomalies de terrain.' });
-    topics.push({ num: '08', title: 'Détails Anomalies (Partie I)', desc: 'Actions correctives menées et anomalies clôturées des chantiers SMI, OUMEJRANE et OUANSIMI.' });
-    topics.push({ num: '09', title: 'Détails Anomalies (Partie II)', desc: 'Actions correctives menées et anomalies clôturées des chantiers KOUDIA et BOU-AZZER.' });
+    topics.push({ num: '08', title: 'Détails Anomalies (Partie I)', desc: 'Actions correctives menées et anomalies clôturées des sites SMI, OUMEJRANE et OUANSIMI.' });
+    topics.push({ num: '09', title: 'Détails Anomalies (Partie II)', desc: 'Actions correctives menées et anomalies clôturées des sites KOUDIA et BOU-AZZER.' });
     topics.push({ num: '10', title: 'Visites Sécurité & CAPA', desc: 'Scores d\'audits techniques, plans d\'action ordonnés et avancement des actions correctives.' });
     topics.push({ num: '11', title: 'Détails Conformité (Partie I)', desc: 'Rapports d\'audits et d\'écarts des inspecteurs HSE de SMI, OUMEJRANE et OUANSIMI.' });
-    topics.push({ num: '12', title: 'Détails Conformité (Partie II)', desc: 'Rapports d\'audits et d\'écarts des inspecteurs HSE des chantiers KOUDIA et BOU-AZZER.' });
+    topics.push({ num: '12', title: 'Détails Conformité (Partie II)', desc: 'Rapports d\'audits et d\'écarts des inspecteurs HSE des sites KOUDIA et BOU-AZZER.' });
     topics.push({ num: '13', title: 'Engagement de la Direction', desc: 'Clôture de la revue de gouvernance HSE, covenants de direction d\'Excellence et charte.' });
   }
 
@@ -986,7 +986,7 @@ export const generateMonthlyHSEReport = async (
     doc.setFontSize(8);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(textSecondary[0], textSecondary[1], textSecondary[2]);
-    doc.text('La vigilance continue, la purge rigoureuse des chantiers et l\'esprit de sécurité permanent sont respectés.', 148, 135, { align: 'center' });
+    doc.text('La vigilance continue, la purge rigoureuse des sites et l\'esprit de sécurité permanent sont respectés.', 148, 135, { align: 'center' });
     doc.text('Toutes les galeries et excavations souterraines d\'Excellence témoignent d\'une conformité opérationnelle intégrale.', 148, 141, { align: 'center' });
   } else {
     const eventRows = data.events.map(ev => [
@@ -1113,7 +1113,7 @@ export const generateMonthlyHSEReport = async (
       const siteIndex = Math.floor(idx / 2);
       const isPart2 = idx % 2 === 1;
       const currentSite = defaultSites[siteIndex];
-      slideTitle = `Causeries Sécurité : Chantier ${currentSite} (${isPart2 ? "Partie II" : "Partie I"})`;
+      slideTitle = `Causeries Sécurité : Site ${currentSite} (${isPart2 ? "Partie II" : "Partie I"})`;
 
       const siteSensibs = sanitizedSensibs.filter(s => s.site === currentSite);
       // Slice: Part I shows index 0,1. Part II shows index 2,3.
@@ -1142,7 +1142,7 @@ export const generateMonthlyHSEReport = async (
     if (isConsolidated) {
       const siteIndex = Math.floor(idx / 2);
       const siteSensibs = sanitizedSensibs.filter(s => s.site === defaultSites[siteIndex]);
-      doc.text(`${siteSensibs.length} CAUSERIES • CHANTIER DE PRODUCTION ${defaultSites[siteIndex]}`, 223.5, 36.5, { align: 'center' });
+      doc.text(`${siteSensibs.length} CAUSERIES • SITE DE PRODUCTION ${defaultSites[siteIndex]}`, 223.5, 36.5, { align: 'center' });
     } else {
       if (idx === 0) {
         doc.text(`${totalSensibilisations} CAUSERIE${totalSensibilisations > 1 ? 'S' : ''} MENSUELLE${totalSensibilisations > 1 ? 'S' : ''}`, 223.5, 36.5, { align: 'center' });
@@ -1598,7 +1598,7 @@ export const generateMonthlyHSEReport = async (
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9.5);
     doc.setTextColor(textPrimary[0], textPrimary[1], textPrimary[2]);
-    doc.text(`CHANTIER ${site}`, x + 6, y + 10);
+    doc.text(`SITE ${site}`, x + 6, y + 10);
 
     // Subtitle
     doc.setFont('helvetica', 'bold');
@@ -1692,7 +1692,7 @@ export const generateMonthlyHSEReport = async (
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10.5);
     doc.setTextColor(textPrimary[0], textPrimary[1], textPrimary[2]);
-    doc.text(`CHANTIER ${site}`, x + 8, y + 10);
+    doc.text(`SITE ${site}`, x + 8, y + 10);
 
     // Subtitle
     doc.setFont('helvetica', 'bold');
@@ -1915,7 +1915,7 @@ export const generateMonthlyHSEReport = async (
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9.5);
     doc.setTextColor(textPrimary[0], textPrimary[1], textPrimary[2]);
-    doc.text(`CHANTIER ${site}`, x + 6, y + 10);
+    doc.text(`SITE ${site}`, x + 6, y + 10);
 
     // Subtitle
     const siteAudits = getPdfAuditsForSite(site);
@@ -2008,7 +2008,7 @@ export const generateMonthlyHSEReport = async (
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10.5);
     doc.setTextColor(textPrimary[0], textPrimary[1], textPrimary[2]);
-    doc.text(`CHANTIER ${site}`, x + 8, y + 10);
+    doc.text(`SITE ${site}`, x + 8, y + 10);
 
     // Subtitle
     const siteAudits = getPdfAuditsForSite(site);
@@ -3340,7 +3340,7 @@ export const generateAvertissementPDF = async (av: Avertissement, antecedents: A
     ['Nom et prénom', av.nom || ''],
     ['Matricule', av.matricule || 'Non renseigné'],
     ['Poste', av.poste || 'Non renseigné'],
-    ['Chantier', av.site],
+    ['Site', av.site],
   ]);
 
   section('FAITS REPROCHÉS', [
@@ -3745,7 +3745,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
       ['Partie II-B', 'Évaluation par Clause — Management Environnemental', 'ISO 14001:2026 (§4 à §10)', 'Exigences, Preuves & CAPA'],
       ['Partie II-C', 'Évaluation par Clause — Management de la Qualité', 'ISO 9001:2026 (§4 à §10)', 'Exigences, Preuves & CAPA'],
       ['Annexe A', 'Registre des Sensibilisations & Causeries Minières (TBT)', 'ISO 45001 Clause 7.3', 'Émargements & Thèmes (Arabe/Fr)'],
-      ['Annexe B', 'Registre des Audits Internes & Inspections Terrain', 'ISO 45001 Clause 9.2', 'Fiches d\'audit & Écarts chantiers'],
+      ['Annexe B', 'Registre des Audits Internes & Inspections Terrain', 'ISO 45001 Clause 9.2', 'Fiches d\'audit & Écarts sites'],
       ['Annexe C', 'Registre des Anomalies, Non-Conformités & Traitement CAPA', 'ISO 45001 Clause 10.2', 'Plans d\'actions correctifs/préventifs'],
       ['Annexe D', 'Maîtrise des Informations Documentées & Procédures GED', 'ISO 45001/14001/9001 §7.5', 'Répertoire officiel des versions'],
       ['Annexe E', 'Historique & Évolution Mensuelle des Taux de Conformité', 'ISO 45001 Clause 9.1', 'Traçabilité temporelle consolidée'],
@@ -3755,7 +3755,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
       ['Annexe I', 'Accidentologie, Heures Travaillées, TF1 & TG (Zéro Accident)', 'ISO 45001 Clause 9.1', 'Indicateurs d\'exposition normalisés'],
       ['Annexe J', 'Surveillance & Mesures Environnementales (Eau, Gasoil, Poussières)', 'ISO 14001 Clauses 9.1 & 8.1', 'Relevés d\'impact & Rejets miniers'],
       ['Annexe K', 'Permis de Travail Miniers & Activités Critiques (Tir, Confiné, Feu)', 'ISO 45001 Clause 8.1', 'Permis de travail délivrés (PTW)'],
-      ['Annexe L', 'Métrologie & Étalonnage des Équipements Critiques (4-Gaz, Anémomètres)', 'ISO 45001 §9.1.1 / ISO 9001 §7.1.5', 'Chaîne métrologique & Échéances'],
+      ['Annexe L', 'Métrologie & Étalonnage des Équipements Critiques (4-Gaz, Anémomètres)', 'ISO 45001 §9.1.1', 'Chaîne métrologique & Échéances'],
       ['Annexe M', 'Évaluation & Suivi HSE des Sous-Traitants & Fournisseurs', 'ISO 45001 / ISO 9001 §8.1.4', 'Fiches d\'homologation & Suivi'],
       ['Annexe N', 'Satisfaction des Donneurs d\'Ordre & Conformité Marchande', 'ISO 9001 Clause 9.1.2', 'Évaluations clients & Réclamations'],
       ['Annexe O', 'Préparation aux Urgences, PUI & Sauvetage Minier (Simulations fond)', 'ISO 45001 / ISO 14001 §8.2', 'Exercices d\'évacuation & PUI'],
@@ -4693,7 +4693,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   doc.setFontSize(13);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(26, 26, 46);
-  doc.text("ANNEXE L — MÉTROLOGIE & ÉTALONNAGE DES INSTRUMENTS CRITIQUES (§9.1.1 & §7.1.5)", 14, 20);
+  doc.text("ANNEXE L — MÉTROLOGIE & ÉTALONNAGE DES INSTRUMENTS CRITIQUES (ISO 45001 §9.1.1)", 14, 20);
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);

@@ -155,8 +155,8 @@ export function ScoreSecuriteModule() {
   if (noScope) {
     return (
       <div className="max-w-xl mx-auto bg-amber-50 border border-amber-200 rounded-2xl p-6 text-center space-y-2" data-testid="score-no-scope">
-        <p className="text-sm font-black text-amber-900 uppercase tracking-wider">Aucun chantier affecté</p>
-        <p className="text-xs text-amber-800 font-semibold">Votre compte n'est rattaché à aucun chantier valide. Le Superadmin doit vous affecter un chantier dans Paramètres.</p>
+        <p className="text-sm font-black text-amber-900 uppercase tracking-wider">Aucun site affecté</p>
+        <p className="text-xs text-amber-800 font-semibold">Votre compte n'est rattaché à aucun site valide. Le Superadmin doit vous affecter un site dans Paramètres.</p>
       </div>
     );
   }
@@ -494,7 +494,7 @@ export function ScoreSecuriteModule() {
                 ENGAGEMENT CONTRACTUEL DES CHEFS DE CHANTIER / PORIONS
               </h4>
               <p className="text-[11px] text-slate-600 leading-relaxed leading-relaxed font-sans">
-                Les superviseurs du chantier (postes contenant : chef, superviseur, porion, foreman, directeur) peuvent recevoir un pointage lors des audits terrain, comme les opérateurs.
+                Les superviseurs du site (postes contenant : chef, superviseur, porion, foreman, directeur) peuvent recevoir un pointage lors des audits terrain, comme les opérateurs.
               </p>
             </div>
 

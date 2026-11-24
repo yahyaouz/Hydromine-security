@@ -10,8 +10,10 @@ import {
 } from "../types";
 import { db } from "../lib/db";
 import { sanitizeInput } from "../lib/security";
-import { ETAPES_CYCLE_DE_VIE, ETAPES_CYCLE_DE_VIE_LABELS } from "../constants/isoData";
+import { ETAPES_CYCLE_DE_VIE, ETAPES_CYCLE_DE_VIE_LABELS, ETAPES_CYCLE_DE_VIE_COURT, ETAPES_ANCIENNES_LABELS, estEtapeAncienne, normaliserEtapeCycleDeVie } from "../constants/isoData";
 import { getTodayLocalDateString } from "../lib/dateUtils";
+import { ENGAGEMENTS_POLITIQUE } from "../constants/contexteEnvironnemental";
+import { LAWS_DATA, CATEGORIES_LOIS_ENV } from "../constants/laws";
 import { DemandeSuppressionModal } from "./DemandeSuppressionModal";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
 import { seesAllSites, canWriteData, isSuperUser } from "../lib/permissions";
@@ -38,7 +40,11 @@ export function RegistreRisquesModule() {
 
   // Form states
   const [formSite, setFormSite] = useState<Site>(() => (filterSite === 'TOUS' ? 'SMI' : filterSite));
-  const [formTypeRisque, setFormTypeRisque] = useState<'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE'>('SECURITE');
+  const [formTypeRisque, setFormTypeRisque] = useState<'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE'>('SECURITE');
+  // Un risque « Intégré / Multiple » porte à la fois les champs SST, environnement et qualité (compté dans les 3 normes)
+  const typeSec = formTypeRisque === 'SECURITE' || formTypeRisque === 'MULTIPLE';
+  const typeEnv = formTypeRisque === 'ENVIRONNEMENT' || formTypeRisque === 'MULTIPLE';
+  const typeQual = formTypeRisque === 'QUALITE' || formTypeRisque === 'MULTIPLE';
   const [formCategorie, setFormCategorie] = useState<string>('');
   const [formActivite, setFormActivite] = useState<string>('');
   const [formDanger, setFormDanger] = useState<string>('');
@@ -67,8 +73,12 @@ export function RegistreRisquesModule() {
 
   // ISO 14001:2026 6.1.2 form states
   const [formEtapeCycleDeVie, setFormEtapeCycleDeVie] = useState<EtapeCycleDeVie | ''>('');
+  // Ancienne étape à reclasser (elle couvrait plusieurs étapes du nouveau cycle)
+  const [formEtapeAncienne, setFormEtapeAncienne] = useState<string>('');
   const [formConditionFonctionnement, setFormConditionFonctionnement] = useState<'NORMALE' | 'ANORMALE' | 'URGENCE' | ''>('');
   const [formMaitriseOuInfluence, setFormMaitriseOuInfluence] = useState<'MAITRISE' | 'INFLUENCE' | ''>('');
+  const [formDateCommAspect, setFormDateCommAspect] = useState<string>('');
+  const [formDestCommAspect, setFormDestCommAspect] = useState<string>('');
   const [formAspectSignificatif, setFormAspectSignificatif] = useState<'NON_EVALUE' | 'SIGNIFICATIF' | 'NON_SIGNIFICATIF'>('NON_EVALUE');
   const [formCritereSignificativite, setFormCritereSignificativite] = useState<string>('');
   const [formSignificativiteError, setFormSignificativiteError] = useState<string | null>(null);
@@ -81,7 +91,7 @@ export function RegistreRisquesModule() {
     setLoading(true);
     let data = db.getRegistreRisques(lockedSite || (filterSite === 'TOUS' ? undefined : filterSite));
     if (filterType !== 'TOUS') {
-      data = data.filter(r => (r.typeRisque || 'SECURITE') === filterType);
+      data = data.filter(r => (r.typeRisque || 'SECURITE') === filterType || r.typeRisque === 'MULTIPLE'); // un risque intégré apparaît dans chaque norme
     }
     if (filterStatut !== 'TOUS') {
       data = data.filter(r => (r.statut || 'ACTIF') === filterStatut);
@@ -139,8 +149,11 @@ export function RegistreRisquesModule() {
     setFormSituationTravail('');
     setFormPersonnesExposees([]);
     setFormEtapeCycleDeVie('');
+    setFormEtapeAncienne('');
     setFormConditionFonctionnement('');
     setFormMaitriseOuInfluence('');
+    setFormDateCommAspect('');
+    setFormDestCommAspect('');
     setFormAspectSignificatif('NON_EVALUE');
     setFormCritereSignificativite('');
     setFormSignificativiteError(null);
@@ -176,9 +189,12 @@ export function RegistreRisquesModule() {
     setFormTravailleursConsultes(r.travailleursConsultes || '');
     setFormSituationTravail(r.situationTravail || '');
     setFormPersonnesExposees(r.personnesExposees || []);
-    setFormEtapeCycleDeVie(r.etapeCycleDeVie || '');
+    setFormEtapeCycleDeVie(normaliserEtapeCycleDeVie(r.etapeCycleDeVie) || '');
+    setFormEtapeAncienne(estEtapeAncienne(r.etapeCycleDeVie) && !normaliserEtapeCycleDeVie(r.etapeCycleDeVie) ? ETAPES_ANCIENNES_LABELS[r.etapeCycleDeVie] : '');
     setFormConditionFonctionnement(r.conditionFonctionnement || '');
     setFormMaitriseOuInfluence(r.maitriseOuInfluence || '');
+    setFormDateCommAspect(r.dateCommunicationAspect || '');
+    setFormDestCommAspect(r.destinatairesCommunicationAspect || '');
     setFormAspectSignificatif(
       r.aspectSignificatif === true ? 'SIGNIFICATIF' : r.aspectSignificatif === false ? 'NON_SIGNIFICATIF' : 'NON_EVALUE'
     );
@@ -230,7 +246,7 @@ export function RegistreRisquesModule() {
       .map(s => s.trim())
       .filter(Boolean);
 
-    const isEnv = formTypeRisque === 'ENVIRONNEMENT';
+    const isEnv = typeEnv;
 
     if (!formCategorie.trim() || !formActivite.trim() || !formDanger.trim() || !formConsequence.trim()) {
       setFormError("Catégorie, activité, danger/aspect et conséquence doivent être renseignés (les espaces seuls ne comptent pas).");
@@ -258,11 +274,11 @@ export function RegistreRisquesModule() {
       setFormError("La criticité résiduelle ne peut pas dépasser la criticité initiale : les mesures de maîtrise ne peuvent pas aggraver le risque.");
       return;
     }
-    if (isEnv && formClauseOrigine && !formSourceReference.trim()) {
+    if ((isEnv || typeQual) && formClauseOrigine && !formSourceReference.trim()) {
       setFormError("Une clause d'origine est choisie : renseignez aussi la référence source (ou retirez la clause).");
       return;
     }
-    if (isEnv && !formClauseOrigine && formSourceReference.trim()) {
+    if ((isEnv || typeQual) && !formClauseOrigine && formSourceReference.trim()) {
       setFormError("Une référence source est saisie : choisissez aussi la clause d'origine (ou videz la référence).");
       return;
     }
@@ -273,9 +289,23 @@ export function RegistreRisquesModule() {
         return;
       }
     }
+    if (isEnv && formDateCommAspect) {
+      if (formAspectSignificatif !== 'SIGNIFICATIF') {
+        setFormError("La communication ne concerne que les aspects significatifs : videz la date ou classez l'aspect comme significatif.");
+        return;
+      }
+      if (formDateCommAspect > getTodayLocalDateString()) {
+        setFormError("La date de communication ne peut pas être dans le futur.");
+        return;
+      }
+      if (formDestCommAspect.trim().length < 3) {
+        setFormError("Indiquez les niveaux ou fonctions destinataires de la communication de l'aspect significatif.");
+        return;
+      }
+    }
     setFormSignificativiteError(null);
 
-    const hasSource = isEnv && formClauseOrigine && formSourceReference.trim();
+    const hasSource = (isEnv || typeQual) && formClauseOrigine && formSourceReference.trim();
 
     const payload: any = {
       site: lockedSite || formSite,
@@ -297,13 +327,15 @@ export function RegistreRisquesModule() {
       documentDirLie: formDocumentDir.trim() ? sanitizeInput(formDocumentDir).trim() : undefined,
       natureRisqueOpportunite: formNatureRisqueOpp,
       travailleursConsultes: formTravailleursConsultes.trim() ? sanitizeInput(formTravailleursConsultes).trim() : undefined,
-      origineContexte: formTypeRisque === 'SECURITE' && formOrigineContexte.trim() ? sanitizeInput(formOrigineContexte).trim() : undefined,
-      impactAttendu: formTypeRisque === 'QUALITE' && formImpactAttendu.trim() ? sanitizeInput(formImpactAttendu).trim() : undefined,
-      situationTravail: formTypeRisque === 'SECURITE' ? (formSituationTravail || undefined) : undefined,
-      personnesExposees: formTypeRisque === 'SECURITE' && formPersonnesExposees.length > 0 ? formPersonnesExposees : undefined,
+      origineContexte: typeSec && formOrigineContexte.trim() ? sanitizeInput(formOrigineContexte).trim() : undefined,
+      impactAttendu: typeQual && formImpactAttendu.trim() ? sanitizeInput(formImpactAttendu).trim() : undefined,
+      situationTravail: typeSec ? (formSituationTravail || undefined) : undefined,
+      personnesExposees: typeSec && formPersonnesExposees.length > 0 ? formPersonnesExposees : undefined,
       etapeCycleDeVie: isEnv && formEtapeCycleDeVie ? formEtapeCycleDeVie : undefined,
       conditionFonctionnement: isEnv && formConditionFonctionnement ? formConditionFonctionnement : undefined,
       maitriseOuInfluence: isEnv && formMaitriseOuInfluence ? formMaitriseOuInfluence : undefined,
+      dateCommunicationAspect: isEnv && formAspectSignificatif === 'SIGNIFICATIF' && formDateCommAspect ? formDateCommAspect : undefined,
+      destinatairesCommunicationAspect: isEnv && formAspectSignificatif === 'SIGNIFICATIF' && formDateCommAspect && formDestCommAspect.trim() ? sanitizeInput(formDestCommAspect).trim() : undefined,
       aspectSignificatif: isEnv && formAspectSignificatif !== 'NON_EVALUE' ? (formAspectSignificatif === 'SIGNIFICATIF') : undefined,
       critereSignificativite: isEnv && formAspectSignificatif !== 'NON_EVALUE' && formCritereSignificativite.trim() ? sanitizeInput(formCritereSignificativite).trim() : undefined,
       sourceTracable: hasSource ? {
@@ -450,7 +482,7 @@ export function RegistreRisquesModule() {
               <span>Registre des Risques & Aspects QHSE</span>
             </h1>
             <p className="text-amber-100/90 font-bold max-w-3xl text-xs sm:text-sm mt-3 leading-relaxed [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
-              Identification des dangers, évaluation des risques et aspects environnementaux/qualité, et suivi des mesures de maîtrise par chantier minier.
+              Identification des dangers, évaluation des risques et aspects environnementaux/qualité, et suivi des mesures de maîtrise par site.
             </p>
           </div>
         </div>
@@ -654,11 +686,18 @@ export function RegistreRisquesModule() {
                         )}
                         {r.typeRisque === 'ENVIRONNEMENT' && (
                           <div className="flex flex-wrap gap-1 mt-1">
-                            {r.etapeCycleDeVie && (
-                              <span className="text-[10px] text-teal-700 bg-teal-50 rounded px-1.5 py-0.5 border border-teal-200" title={ETAPES_CYCLE_DE_VIE_LABELS[r.etapeCycleDeVie] || r.etapeCycleDeVie}>
-                                🔄 {r.etapeCycleDeVie === 'ACHATS_APPROVISIONNEMENT' ? 'Achats' : r.etapeCycleDeVie === 'ACTIVITE_GALERIE' ? 'Galerie' : r.etapeCycleDeVie === 'LOGISTIQUE_MATERIEL' ? 'Logistique' : 'Fin de vie'}
-                              </span>
-                            )}
+                            {r.etapeCycleDeVie && (() => {
+                              const etapeActuelle = normaliserEtapeCycleDeVie(r.etapeCycleDeVie);
+                              return etapeActuelle ? (
+                                <span className="text-[10px] text-teal-700 bg-teal-50 rounded px-1.5 py-0.5 border border-teal-200" title={ETAPES_CYCLE_DE_VIE_LABELS[etapeActuelle]}>
+                                  🔄 {ETAPES_CYCLE_DE_VIE_COURT[etapeActuelle]}
+                                </span>
+                              ) : (
+                                <span data-testid="etape-a-reclasser" className="text-[10px] text-amber-800 bg-amber-50 rounded px-1.5 py-0.5 border border-amber-300">
+                                  🔄 Étape à reclasser{estEtapeAncienne(r.etapeCycleDeVie) ? ` (ancienne : ${ETAPES_ANCIENNES_LABELS[r.etapeCycleDeVie]})` : ''}
+                                </span>
+                              );
+                            })()}
                             {r.conditionFonctionnement && (
                               <span className="text-[10px] text-sky-700 bg-sky-50 rounded px-1.5 py-0.5 border border-sky-200">
                                 ⚡ {r.conditionFonctionnement === 'NORMALE' ? 'Normale' : r.conditionFonctionnement === 'ANORMALE' ? 'Anormale' : 'Urgence'}
@@ -808,6 +847,7 @@ export function RegistreRisquesModule() {
                     <option value="SECURITE">Sécurité (ISO 45001)</option>
                     <option value="ENVIRONNEMENT">Environnement (ISO 14001)</option>
                     <option value="QUALITE">Qualité (ISO 9001)</option>
+                    <option value="MULTIPLE">Intégré / Multiple (SST, ENV & Qualité)</option>
                   </select>
                 </div>
 
@@ -843,7 +883,7 @@ export function RegistreRisquesModule() {
               </div>
 
               {/* SECTION SÉCURITÉ ISO 45001:2018 (Clauses 6.1.2.1/2 Risques & 6.1.2.3 Opportunités S&ST) */}
-              {formTypeRisque === 'SECURITE' && (
+              {typeSec && (
                 <div className="p-4 bg-rose-950/20 border border-rose-500/30 rounded-2xl space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
@@ -886,7 +926,7 @@ export function RegistreRisquesModule() {
               )}
 
               {/* SECTION ENVIRONNEMENT ISO 14001:2026 */}
-              {formTypeRisque === 'ENVIRONNEMENT' && (
+              {typeEnv && (
                 <div className="space-y-4">
                   {/* Bloc Clause 6.1.4 (Risques & Opportunités + Traçabilité) */}
                   <div className="p-4 bg-emerald-950/20 border border-emerald-500/30 rounded-2xl space-y-4">
@@ -1001,6 +1041,11 @@ export function RegistreRisquesModule() {
                             </option>
                           ))}
                         </select>
+                        {formEtapeAncienne && !formEtapeCycleDeVie && (
+                          <p data-testid="etape-ancienne-info" className="text-[11px] text-amber-400 mt-1">
+                            Ancienne étape « {formEtapeAncienne} » : choisissez l'étape du nouveau cycle.
+                          </p>
+                        )}
                       </div>
 
                       {/* Condition de fonctionnement */}
@@ -1113,12 +1158,38 @@ export function RegistreRisquesModule() {
                         </div>
                       )}
                     </div>
+
+                    {formAspectSignificatif === 'SIGNIFICATIF' && (
+                      <div className="p-3 bg-slate-950/70 border border-slate-800 rounded-xl space-y-3" data-testid="aspect-comm-bloc">
+                        <label className="block text-slate-300 font-semibold text-sm">
+                          Communication de l'aspect significatif aux niveaux et fonctions (ISO 14001 §6.1.2)
+                        </label>
+                        <div className="grid grid-cols-2 gap-3">
+                          <input
+                            data-testid="aspect-comm-date"
+                            type="date"
+                            max={getTodayLocalDateString()}
+                            value={formDateCommAspect}
+                            onChange={(e) => setFormDateCommAspect(e.target.value)}
+                            className="w-full bg-slate-900 border border-teal-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-teal-400 text-sm"
+                          />
+                          <input
+                            data-testid="aspect-comm-dest"
+                            type="text"
+                            value={formDestCommAspect}
+                            onChange={(e) => setFormDestCommAspect(e.target.value)}
+                            placeholder="Destinataires (ex : chefs de poste, mineurs, mécaniciens)"
+                            className="w-full bg-slate-900 border border-teal-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-teal-400 placeholder:text-slate-600 text-sm"
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
 
               {/* SECTION QUALITÉ ISO 9001:2026 (Clauses 6.1.2 Risques & 6.1.3 Opportunités) */}
-              {formTypeRisque === 'QUALITE' && (
+              {typeQual && (
                 <div className="p-4 bg-indigo-950/20 border border-indigo-500/30 rounded-2xl space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
@@ -1144,6 +1215,32 @@ export function RegistreRisquesModule() {
                       </select>
                     </div>
 
+                    {!typeEnv && (
+                      <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4" data-testid="risque-origine-qualite">
+                        <div>
+                          <label className="block text-slate-300 font-semibold mb-1">Origine (ISO 9001 §6.1.1)</label>
+                          <select
+                            value={formClauseOrigine === '4.1' || formClauseOrigine === '4.2' ? formClauseOrigine : ''}
+                            onChange={(e) => setFormClauseOrigine(e.target.value as any)}
+                            className="w-full bg-slate-900 border border-indigo-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-400"
+                          >
+                            <option value="">-- Choisir l'origine --</option>
+                            <option value="4.1">4.1 Un enjeu interne ou externe</option>
+                            <option value="4.2">4.2 Une exigence d'une partie intéressée</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-slate-300 font-semibold mb-1">Référence de l'origine</label>
+                          <input
+                            type="text"
+                            value={formSourceReference}
+                            onChange={(e) => setFormSourceReference(e.target.value)}
+                            placeholder="Ex : exigence du donneur d'ordre, section 3,5 × 3,5"
+                            className="w-full bg-slate-900 border border-indigo-500/40 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-400 placeholder:text-slate-500"
+                          />
+                        </div>
+                      </div>
+                    )}
                     <div>
                       <label className="block text-slate-300 font-semibold mb-1">Impact attendu</label>
                       <input
@@ -1198,7 +1295,7 @@ export function RegistreRisquesModule() {
                   </div>
                 </div>
 
-                {formTypeRisque === 'SECURITE' && (
+                {typeSec && (
                   <div className="p-4 bg-slate-950 rounded-2xl border border-slate-800 space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-rose-400 text-xs uppercase tracking-wider">
@@ -1559,7 +1656,16 @@ export function RegistreRisquesModule() {
 // ==========================================
 // MODULE: OBJECTIFS & CIBLES (ISO 45001 / 14001 / 9001 - CLAUSE 6.2)
 // ==========================================
-const CLAUSES_PAR_NORME: Record<'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE', Array<{ value: string; label: string }>> = {
+const CLAUSES_PAR_NORME: Record<'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE', Array<{ value: string; label: string }>> = {
+  // Objectif intégré : compté dans les trois normes (clauses de même numéro dans ISO 45001, 14001 et 9001)
+  MULTIPLE: [
+    { value: '6.2', label: '6.2 — Objectifs et planification (commun aux 3 normes)' },
+    { value: '7.2', label: '7.2 — Compétences' },
+    { value: '7.3', label: '7.3 — Sensibilisation' },
+    { value: '9.1', label: '9.1 — Surveillance, mesure, analyse et évaluation' },
+    { value: '10.2', label: '10.2 — Non-conformités et actions correctives' },
+    { value: 'AUTRE', label: 'Autre clause' }
+  ],
   SECURITE: [
     { value: '6.2', label: '6.2 — Objectifs SST et planification' },
     { value: '5.4', label: '5.4 — Consultation et participation des travailleurs' },
@@ -1651,7 +1757,7 @@ export function ObjectifsCiblesModule() {
   const [formSens, setFormSens] = useState<'AUGMENTER' | 'REDUIRE' | ''>('');
   const [formMotif, setFormMotif] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
-  const [formTypeRisque, setFormTypeRisque] = useState<'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE'>('SECURITE');
+  const [formTypeRisque, setFormTypeRisque] = useState<'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE'>('SECURITE');
   const [formIntitule, setFormIntitule] = useState('');
   const [formClauseLiee, setFormClauseLiee] = useState('6.2');
   const [formIndicateur, setFormIndicateur] = useState('');
@@ -1665,6 +1771,18 @@ export function ObjectifsCiblesModule() {
   const [formStatut, setFormStatut] = useState<'EN_COURS' | 'ATTEINT' | 'NON_ATTEINT' | 'ABANDONNE'>('EN_COURS');
   const [formRessourcesNecessaires, setFormRessourcesNecessaires] = useState('');
   const [formDateCommunication, setFormDateCommunication] = useState('');
+  // ISO 14001 §6.2.1 : cohérence avec la politique, aspects significatifs et obligations
+  const [formEngagement, setFormEngagement] = useState<'' | 'PROTECTION_PREVENTION_POLLUTION' | 'CONFORMITE_OBLIGATIONS' | 'AMELIORATION_CONTINUE'>('');
+  const [formLienQualite, setFormLienQualite] = useState<'' | 'CONFORMITE_SERVICE' | 'SATISFACTION_CLIENT'>('');
+  const [formAspectLieId, setFormAspectLieId] = useState('');
+  const [formObligationLieeId, setFormObligationLieeId] = useState('');
+  const [formIntegration, setFormIntegration] = useState('');
+  const isEnvObjectif = formTypeRisque === 'ENVIRONNEMENT' || formTypeRisque === 'MULTIPLE';
+  const aspectsSignificatifs = isEnvObjectif
+    ? db.getRegistreRisques(formSite).filter(r => r.aspectSignificatif === true && r.statut !== 'OBSOLETE' &&
+        (r.typeRisque === 'ENVIRONNEMENT' || r.typeRisque === 'MULTIPLE'))
+    : [];
+  const loisEnv = LAWS_DATA.filter(l => CATEGORIES_LOIS_ENV.includes(l.category));
 
   const currentUser = db.getCurrentUser();
   const isAdmin = seesAllSites(currentUser);
@@ -1673,7 +1791,7 @@ export function ObjectifsCiblesModule() {
   const loadData = useCallback(() => {
     let data = db.getObjectifsCibles(lockedSite || (filterSite === 'TOUS' ? undefined : (filterSite as Site)));
     if (filterType !== 'TOUS') {
-      data = data.filter(o => (o.typeRisque || 'SECURITE') === filterType);
+      data = data.filter(o => (o.typeRisque || 'SECURITE') === filterType || o.typeRisque === 'MULTIPLE'); // un objectif intégré apparaît dans chaque norme
     }
     const nq = normalizeSearch(search);
     if (nq) {
@@ -1717,6 +1835,7 @@ export function ObjectifsCiblesModule() {
     setFormMotif('');
     setFormRessourcesNecessaires('');
     setFormDateCommunication('');
+    setFormEngagement(''); setFormAspectLieId(''); setFormObligationLieeId(''); setFormIntegration(''); setFormLienQualite('');
     setFormError(null);
     setIsModalOpen(true);
   };
@@ -1724,7 +1843,7 @@ export function ObjectifsCiblesModule() {
   const handleOpenEdit = (obj: ObjectifCible) => {
     setEditingObjectif(obj);
     setFormSite(obj.site); // un objectif « TOUS » reste « TOUS »
-    setFormTypeRisque((obj.typeRisque === 'MULTIPLE' ? 'SECURITE' : obj.typeRisque) || 'SECURITE');
+    setFormTypeRisque(obj.typeRisque || 'SECURITE'); // un objectif multiple reste multiple
     setFormIntitule(obj.intitule);
     setFormClauseLiee(obj.clauseLiee || '6.2');
     setFormIndicateur(obj.indicateur);
@@ -1740,6 +1859,11 @@ export function ObjectifsCiblesModule() {
     setFormMotif(obj.motifCloture || '');
     setFormRessourcesNecessaires(obj.ressourcesNecessaires || '');
     setFormDateCommunication(obj.dateCommunication || '');
+    setFormEngagement(obj.engagementPolitique || '');
+    setFormLienQualite(obj.lienQualite || '');
+    setFormAspectLieId(obj.aspectLieId || '');
+    setFormObligationLieeId(obj.obligationLieeId || '');
+    setFormIntegration(obj.integrationProcessus || '');
     setFormError(null);
     setIsModalOpen(true);
   };
@@ -1808,7 +1932,12 @@ export function ObjectifsCiblesModule() {
       statut: formStatut,
       motifCloture: closed ? sanitizeInput(formMotif).trim() : undefined,
       ressourcesNecessaires: sanitizeInput(formRessourcesNecessaires).trim(),
-      dateCommunication: formDateCommunication.trim()
+      dateCommunication: formDateCommunication.trim(),
+      integrationProcessus: sanitizeInput(formIntegration).trim() || undefined,
+      lienQualite: (formTypeRisque === 'QUALITE' || formTypeRisque === 'MULTIPLE') && formLienQualite ? formLienQualite : undefined,
+      ...(isEnvObjectif
+        ? { engagementPolitique: formEngagement || undefined, aspectLieId: formAspectLieId || undefined, obligationLieeId: formObligationLieeId || undefined }
+        : { engagementPolitique: undefined, aspectLieId: undefined, obligationLieeId: undefined })
     };
 
     try {
@@ -1931,7 +2060,7 @@ export function ObjectifsCiblesModule() {
               <span>Objectifs & Cibles QHSE</span>
             </h1>
             <p className="text-amber-100/90 font-bold max-w-3xl text-xs sm:text-sm mt-3 leading-relaxed [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">
-              Planification des actions pour atteindre les objectifs QHSE et suivi des indicateurs clés de performance par chantier minier.
+              Planification des actions pour atteindre les objectifs QHSE et suivi des indicateurs clés de performance par site.
             </p>
           </div>
         </div>
@@ -1943,7 +2072,7 @@ export function ObjectifsCiblesModule() {
             onChange={(e) => setFilterSite(e.target.value)}
             className="bg-white/95 border border-[#D4AF37]/40 rounded-xl px-4 py-2.5 text-xs text-slate-900 font-bold focus:outline-none focus:ring-2 focus:ring-[#D4AF37] cursor-pointer shadow-sm"
           >
-            <option value="TOUS">Tous les chantiers</option>
+            <option value="TOUS">Tous les sites</option>
             <option value="SMI">SMI</option>
             <option value="OUMEJRANE">Oumejrane</option>
             <option value="KOUDIA">Koudia</option>
@@ -2277,7 +2406,7 @@ export function ObjectifsCiblesModule() {
             <form onSubmit={handleSubmit} noValidate className="space-y-4 text-sm">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-slate-700 font-semibold mb-1 text-xs">Chantier / Site *</label>
+                  <label className="block text-slate-700 font-semibold mb-1 text-xs">Site *</label>
                   <select
                     value={lockedSite || formSite}
                     disabled={!!lockedSite}
@@ -2297,7 +2426,7 @@ export function ObjectifsCiblesModule() {
                     <option value="KOUDIA">Koudia</option>
                     <option value="OUANSIMI">Ouansimi</option>
                     <option value="BOU-AZZER">Bou-Azzer</option>
-                    {formSite === 'TOUS' && <option value="TOUS">Tous les chantiers</option>}
+                    {formSite === 'TOUS' && <option value="TOUS">Tous les sites</option>}
                   </select>
                 </div>
 
@@ -2306,7 +2435,7 @@ export function ObjectifsCiblesModule() {
                   <select
                     value={formTypeRisque}
                     onChange={(e) => {
-                      const newType = e.target.value as 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE';
+                      const newType = e.target.value as 'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE';
                       setFormTypeRisque(newType);
                       if (!editingObjectif) {
                         setFormClauseLiee(CLAUSES_PAR_NORME[newType][0].value);
@@ -2317,6 +2446,7 @@ export function ObjectifsCiblesModule() {
                     <option value="SECURITE">Sécurité (ISO 45001)</option>
                     <option value="ENVIRONNEMENT">Environnement (ISO 14001)</option>
                     <option value="QUALITE">Qualité (ISO 9001)</option>
+                    <option value="MULTIPLE">Intégré / Multiple (SST, ENV & Qualité)</option>
                   </select>
                 </div>
 
@@ -2499,6 +2629,18 @@ export function ObjectifsCiblesModule() {
               </div>
 
               <div>
+                <label className="block text-slate-700 font-semibold mb-1 text-xs">Intégration aux processus du site (§6.2.2 : comment les actions entrent dans le travail quotidien)</label>
+                <textarea
+                  data-testid="obj-integration"
+                  rows={2}
+                  value={formIntegration}
+                  onChange={(e) => setFormIntegration(e.target.value)}
+                  placeholder="Ex. : consigne ajoutée au plan de tir, contrôle au poste de ravitaillement du parking, point de la causerie mensuelle"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800 text-xs focus:outline-none focus:border-sky-500 focus:bg-white font-medium"
+                />
+              </div>
+
+              <div>
                 <label className="block text-slate-700 font-semibold mb-1 text-xs">Date de communication aux travailleurs (§6.2.1 — communication)</label>
                 <input
                   type="date"
@@ -2507,6 +2649,49 @@ export function ObjectifsCiblesModule() {
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800 text-xs focus:outline-none focus:border-sky-500 focus:bg-white font-medium"
                 />
               </div>
+
+              {(formTypeRisque === 'QUALITE' || formTypeRisque === 'MULTIPLE') && (
+                <div data-testid="obj-lien-qualite" className="p-4 bg-indigo-50/60 border border-indigo-200 rounded-2xl space-y-2">
+                  <p className="text-xs font-bold text-indigo-900">Pertinence de l'objectif qualité (ISO 9001 §6.2.1 a, c, h)</p>
+                  <label className="block text-slate-700 font-semibold mb-1 text-xs">Ce que l'objectif améliore, dans le cadre de la politique qualité</label>
+                  <select value={formLienQualite} onChange={(e) => setFormLienQualite(e.target.value as any)}
+                    className="w-full bg-white border border-slate-200 rounded-xl p-3 text-slate-800 text-xs font-medium">
+                    <option value="">— Choisir —</option>
+                    <option value="CONFORMITE_SERVICE">La conformité du service (galerie conforme aux exigences du donneur d'ordre)</option>
+                    <option value="SATISFACTION_CLIENT">La satisfaction du donneur d'ordre</option>
+                  </select>
+                </div>
+              )}
+
+              {isEnvObjectif && (
+                <div data-testid="obj-coherence-bloc" className="p-4 bg-emerald-50/60 border border-emerald-200 rounded-2xl space-y-3">
+                  <p className="text-xs font-bold text-emerald-900">Cohérence de l'objectif (ISO 14001 §6.2.1) : avec la politique, et avec un aspect significatif ou une obligation de conformité</p>
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1 text-xs">Engagement de la politique environnementale concerné</label>
+                    <select data-testid="obj-engagement" value={formEngagement} onChange={(e) => setFormEngagement(e.target.value as any)}
+                      className="w-full bg-white border border-slate-200 rounded-xl p-3 text-slate-800 text-xs font-medium">
+                      <option value="">— Choisir —</option>
+                      {ENGAGEMENTS_POLITIQUE.map(eg => <option key={eg.code} value={eg.code}>{eg.libelle}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1 text-xs">Aspect environnemental significatif lié (registre)</label>
+                    <select data-testid="obj-aspect" value={formAspectLieId} onChange={(e) => setFormAspectLieId(e.target.value)}
+                      className="w-full bg-white border border-slate-200 rounded-xl p-3 text-slate-800 text-xs font-medium">
+                      <option value="">{aspectsSignificatifs.length === 0 ? '— Aucun aspect significatif dans le registre de ce site —' : '— Aucun —'}</option>
+                      {aspectsSignificatifs.map(r => <option key={r.id} value={r.id}>{r.site} · {[r.activiteConcernee, r.dangerIdentifie].filter(Boolean).join(' — ') || r.categorie}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-slate-700 font-semibold mb-1 text-xs">Ou obligation de conformité liée (texte environnemental)</label>
+                    <select data-testid="obj-obligation" value={formObligationLieeId} onChange={(e) => setFormObligationLieeId(e.target.value)}
+                      className="w-full bg-white border border-slate-200 rounded-xl p-3 text-slate-800 text-xs font-medium">
+                      <option value="">— Aucune —</option>
+                      {loisEnv.map(l => <option key={l.id} value={l.id}>{l.title}</option>)}
+                    </select>
+                  </div>
+                </div>
+              )}
 
               {/* SÉLECTION MULTIPLE DE PLANS D'ACTIONS CAPA (FILTRÉS STRICTEMENT PAR SITE) */}
               <div>
@@ -3410,7 +3595,7 @@ export function ChangementsSmeModule() {
 
               {/* Ligne 6: Risques & Opportunités liés */}
               <div>
-                <label className="block text-slate-700 font-semibold mb-1">Risques & Opportunités associés (Optionnel)</label>
+                <label className="block text-slate-700 font-semibold mb-1">Aspects, risques et opportunités revus pour ce changement (§6.1.2 b)</label>
                 <input
                   type="text"
                   value={formRisquesOpportunites}
@@ -3661,6 +3846,8 @@ export function FournisseursModule() {
   const [formResponsable, setFormResponsable] = useState('');
   const [formExigencesEnvCommuniquees, setFormExigencesEnvCommuniquees] = useState(false);
   const [formDateCommunicationExigencesEnv, setFormDateCommunicationExigencesEnv] = useState('');
+  const [formExigencesQualiteCommuniquees, setFormExigencesQualiteCommuniquees] = useState(false);
+  const [formDateCommunicationExigencesQualite, setFormDateCommunicationExigencesQualite] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [dupWarning, setDupWarning] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -3711,6 +3898,8 @@ export function FournisseursModule() {
     setFormResponsable('');
     setFormExigencesEnvCommuniquees(false);
     setFormDateCommunicationExigencesEnv('');
+    setFormExigencesQualiteCommuniquees(false);
+    setFormDateCommunicationExigencesQualite('');
     setFormError(null);
     setDupWarning(null);
   };
@@ -3740,6 +3929,8 @@ export function FournisseursModule() {
     setFormResponsable(f.responsable || '');
     setFormExigencesEnvCommuniquees(f.exigencesEnvCommuniquees ?? false);
     setFormDateCommunicationExigencesEnv(f.dateCommunicationExigencesEnv || '');
+    setFormExigencesQualiteCommuniquees(f.exigencesQualiteCommuniquees ?? false);
+    setFormDateCommunicationExigencesQualite(f.dateCommunicationExigencesQualite || '');
     setIsModalOpen(true);
   };
 
@@ -3774,6 +3965,7 @@ export function FournisseursModule() {
     const responsable = sanitizeInput(formResponsable).replace(/\s+/g, ' ').trim();
     const site = (lockedSite || formSite) as Site | 'TOUS' | '';
     const isEnv = formTypeRisque === 'ENVIRONNEMENT' || formTypeRisque === 'MULTIPLE';
+    const isQualF = formTypeRisque === 'QUALITE' || formTypeRisque === 'MULTIPLE';
     const rejected = formStatut === 'REJETE' || formStatut === 'A_REEVALUER';
 
     let err = '';
@@ -3791,6 +3983,8 @@ export function FournisseursModule() {
     else if (formDateProchaineReevaluation < formDateEvaluation) err = "La prochaine réévaluation ne peut pas précéder la date d'évaluation.";
     else if (isEnv && formExigencesEnvCommuniquees && !formDateCommunicationExigencesEnv) err = "Renseignez la date de communication des exigences environnementales.";
     else if (isEnv && formExigencesEnvCommuniquees && formDateCommunicationExigencesEnv > todayStr) err = "La date de communication ne peut pas être dans le futur.";
+    else if (isQualF && formExigencesQualiteCommuniquees && !formDateCommunicationExigencesQualite) err = "Renseignez la date de communication des exigences qualité.";
+    else if (isQualF && formExigencesQualiteCommuniquees && formDateCommunicationExigencesQualite > todayStr) err = "La date de communication des exigences qualité ne peut pas être dans le futur.";
     else if (rejected && formCapaPending && !formPlanActionId && site === 'TOUS') err = "Pour créer un plan d'action, choisissez un site précis (pas « Groupe »).";
     else if (rejected && formCapaPending && !formPlanActionId && !formCapaDelai) err = "Renseignez le délai du plan d'action à créer.";
     if (err) {
@@ -3851,7 +4045,9 @@ export function FournisseursModule() {
         planActionId,
         responsable,
         exigencesEnvCommuniquees: isEnv ? formExigencesEnvCommuniquees : undefined,
-        dateCommunicationExigencesEnv: isEnv && formExigencesEnvCommuniquees ? formDateCommunicationExigencesEnv : undefined
+        dateCommunicationExigencesEnv: isEnv && formExigencesEnvCommuniquees ? formDateCommunicationExigencesEnv : undefined,
+        exigencesQualiteCommuniquees: isQualF ? formExigencesQualiteCommuniquees : undefined,
+        dateCommunicationExigencesQualite: isQualF && formExigencesQualiteCommuniquees ? formDateCommunicationExigencesQualite : undefined
       };
 
       if (editingFournisseur) {
@@ -4607,6 +4803,27 @@ export function FournisseursModule() {
                     </select>
                   </div>
                 </motion.div>
+              )}
+
+              {/* Section Exigences qualité transmises (ISO 9001 §8.4.3) */}
+              {(formTypeRisque === 'QUALITE' || formTypeRisque === 'MULTIPLE') && (
+                <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-3" data-testid="fou-qualite-bloc">
+                  <span className="text-xs font-black uppercase tracking-wider text-indigo-900">Exigences qualité transmises (ISO 9001 §8.4.3)</span>
+                  <label className="flex items-center gap-3 cursor-pointer">
+                    <input type="checkbox" checked={formExigencesQualiteCommuniquees} data-testid="fou-qualite-check"
+                      onChange={(e) => setFormExigencesQualiteCommuniquees(e.target.checked)}
+                      className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-gray-300" />
+                    <span className="text-xs font-bold text-slate-800">Exigences qualité communiquées au prestataire (ce qu'il fournit, approbation, compétences, contrôles)</span>
+                  </label>
+                  {formExigencesQualiteCommuniquees && (
+                    <div className="space-y-1 pt-1">
+                      <label className="text-[11px] font-bold text-indigo-900 block">Date de communication des exigences (obligatoire) <span className="text-rose-600">*</span></label>
+                      <input type="date" data-testid="fou-qualite-date" value={formDateCommunicationExigencesQualite}
+                        onChange={(e) => setFormDateCommunicationExigencesQualite(e.target.value)}
+                        className="w-full sm:w-64 px-3 py-2 rounded-xl bg-white border border-indigo-200 text-xs text-slate-800 font-medium focus:outline-none focus:border-indigo-500" />
+                    </div>
+                  )}
+                </div>
               )}
 
               {/* Section Exigences environnementales transmises (ISO 14001 §8.1) */}

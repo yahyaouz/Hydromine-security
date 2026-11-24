@@ -16,6 +16,7 @@ import { DemandeSuppressionModal } from "./DemandeSuppressionModal";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
 import { getTodayLocalDateString } from "../lib/dateUtils";
 import { seesAllSites, canWriteData } from "../lib/permissions";
+import { getContenuRequis, titreModeleAmbigu } from "../constants/contenuDocuments";
 
 interface DocumentFormModalProps {
   editingDoc: DocumentIso | null;
@@ -50,10 +51,21 @@ export function DocumentFormModal({ editingDoc, template, onClose, onSaved }: Do
     statut: defaultStatut,
     dateProchRevision: defaultDateRev,
     responsable: defaultResp,
+    approuvePar: editingDoc?.approuvePar ?? '',
+    dateApprobation: editingDoc?.dateApprobation ?? '',
+    contenuCoche: editingDoc?.contenuCoche ?? ([] as string[]),
+    diffusion: editingDoc?.diffusion ?? '',
+    conservation: editingDoc?.conservation ?? '',
+    origineExterne: editingDoc?.origineExterne ?? false,
+    sourceExterne: editingDoc?.sourceExterne ?? '',
     description: defaultDesc,
     obligatoire: defaultOblig,
     exigeParNorme: defaultExige,
   });
+
+  // Liste de contrôle du contenu exigé par la norme pour ce modèle de document
+  const contenuRequis = getContenuRequis(formData.clauseId, formData.titre);
+  const nbContenuCoche = contenuRequis.filter(i => formData.contenuCoche.includes(i.id)).length;
 
   const [fichierFile, setFichierFile] = useState<File | null>(null);
   const [fichierUrl, setFichierUrl] = useState<string | null>(editingDoc?.fichierUrl ?? null);
@@ -121,6 +133,31 @@ export function DocumentFormModal({ editingDoc, template, onClose, onSaved }: Do
       setFormError('La date de prochaine révision est obligatoire.');
       return;
     }
+    if (formData.statut === 'EN_VIGUEUR') {
+      if (formData.diffusion.trim().length < 5) {
+        setFormError("Indiquez où et à qui le document est diffusé (5 caractères minimum, ISO §7.5.3).");
+        return;
+      }
+      if (formData.conservation.trim().length < 5) {
+        setFormError("Indiquez la durée de conservation et le mode d'élimination (5 caractères minimum, ISO §7.5.3).");
+        return;
+      }
+    }
+    if (formData.origineExterne && formData.sourceExterne.trim().length < 3) {
+      setFormError("Pour un document d'origine externe, indiquez sa source (donneur d'ordre, administration…).");
+      return;
+    }
+    const approbateur = formData.approuvePar.trim();
+    if (approbateur || formData.dateApprobation) {
+      if (!approbateur || !formData.dateApprobation) {
+        setFormError("L'approbation exige le nom de l'approbateur ET la date d'approbation.");
+        return;
+      }
+      if (formData.dateApprobation > today) {
+        setFormError("La date d'approbation ne peut pas être dans le futur.");
+        return;
+      }
+    }
 
     if (fichierFile) {
       if (fichierFile.size > 10 * 1024 * 1024) {
@@ -148,6 +185,12 @@ export function DocumentFormModal({ editingDoc, template, onClose, onSaved }: Do
 
       const docPayload = {
         ...formData,
+        approuvePar: formData.approuvePar.trim(),
+        contenuCoche: formData.contenuCoche.filter(id => contenuRequis.some(i => i.id === id)),
+        diffusion: formData.diffusion.trim(),
+        conservation: formData.conservation.trim(),
+        origineExterne: formData.origineExterne,
+        sourceExterne: formData.origineExterne ? formData.sourceExterne.trim() : '',
         exigeParNorme: formData.exigeParNorme !== undefined ? formData.exigeParNorme : isClauseExigee(formData.clauseId),
         fichierUrl: uploadedUrl,
         fichierNom: uploadedNom,
@@ -336,6 +379,123 @@ export function DocumentFormModal({ editingDoc, template, onClose, onSaved }: Do
               />
             </div>
           </div>
+
+          {/* Approbation (ISO §7.5.2 c) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" data-testid="doc-approbation-bloc">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                Approuvé par (§7.5.2 c)
+              </label>
+              <input
+                type="text"
+                data-testid="doc-approuve-par"
+                value={formData.approuvePar}
+                onChange={(e) => setFormData({ ...formData, approuvePar: e.target.value })}
+                placeholder="Nom de la personne qui a approuvé le document"
+                className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-[#D4AF37] focus:bg-white transition-all"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                Date d'approbation
+              </label>
+              <input
+                type="date"
+                data-testid="doc-date-approbation"
+                value={formData.dateApprobation}
+                onChange={(e) => setFormData({ ...formData, dateApprobation: e.target.value })}
+                className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-[#D4AF37] focus:bg-white transition-all"
+              />
+            </div>
+          </div>
+
+          {/* Maîtrise des informations documentées (ISO §7.5.3) */}
+          <div className="space-y-3 p-4 rounded-2xl border border-slate-200 bg-slate-50/50" data-testid="doc-maitrise-bloc">
+            <p className="text-xs font-bold text-slate-700 uppercase tracking-wider">Diffusion et conservation (§7.5.3)</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold text-slate-600 block">Diffusé où et à qui {formData.statut === 'EN_VIGUEUR' ? '*' : ''}</label>
+                <input
+                  type="text"
+                  data-testid="doc-diffusion"
+                  value={formData.diffusion}
+                  onChange={(e) => setFormData({ ...formData, diffusion: e.target.value })}
+                  placeholder="Ex. : bureau du site, chefs de poste, plateforme"
+                  className="w-full px-4 py-3 rounded-xl bg-white border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-[#D4AF37]"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold text-slate-600 block">Conservation et élimination {formData.statut === 'EN_VIGUEUR' ? '*' : ''}</label>
+                <input
+                  type="text"
+                  data-testid="doc-conservation"
+                  value={formData.conservation}
+                  onChange={(e) => setFormData({ ...formData, conservation: e.target.value })}
+                  placeholder="Ex. : 3 ans après remplacement, puis archivage"
+                  className="w-full px-4 py-3 rounded-xl bg-white border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-[#D4AF37]"
+                />
+              </div>
+            </div>
+            <label className="flex items-center gap-2 text-[11px] font-bold text-slate-600 cursor-pointer">
+              <input
+                type="checkbox"
+                data-testid="doc-origine-externe"
+                checked={formData.origineExterne}
+                onChange={(e) => setFormData({ ...formData, origineExterne: e.target.checked })}
+              />
+              Document d'origine externe (donneur d'ordre, administration, fournisseur)
+            </label>
+            {formData.origineExterne && (
+              <input
+                type="text"
+                data-testid="doc-source-externe"
+                value={formData.sourceExterne}
+                onChange={(e) => setFormData({ ...formData, sourceExterne: e.target.value })}
+                placeholder="Source du document"
+                className="w-full px-4 py-3 rounded-xl bg-white border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-[#D4AF37]"
+              />
+            )}
+          </div>
+
+          {titreModeleAmbigu(formData.clauseId, formData.titre) && (
+            <p data-testid="doc-titre-ambigu" className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3">
+              Cette clause a plusieurs documents obligatoires : reprenez le titre exact du modèle pour que la plateforme sache lequel ce document remplit.
+            </p>
+          )}
+
+          {/* Liste de contrôle du contenu exigé par la norme */}
+          {contenuRequis.length > 0 && (
+            <div className="space-y-2 p-4 rounded-2xl border border-amber-200 bg-amber-50/40" data-testid="doc-contenu-bloc">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold text-amber-900 uppercase tracking-wider">Contenu exigé par la norme</p>
+                <span data-testid="doc-contenu-compte" className="text-[10px] font-black text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">
+                  {nbContenuCoche} / {contenuRequis.length} vérifié(s)
+                </span>
+              </div>
+              <p className="text-[10px] text-amber-800">Cochez seulement ce que le document traite réellement. Le score de la clause compte la part des points cochés.</p>
+              {contenuRequis.map(item => {
+                const coche = formData.contenuCoche.includes(item.id);
+                return (
+                  <label key={item.id} className="flex items-start gap-2.5 p-2.5 rounded-xl bg-white border border-amber-100 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      data-testid={`doc-contenu-${item.id}`}
+                      className="mt-0.5"
+                      checked={coche}
+                      onChange={() => setFormData({
+                        ...formData,
+                        contenuCoche: coche ? formData.contenuCoche.filter(x => x !== item.id) : [...formData.contenuCoche, item.id]
+                      })}
+                    />
+                    <span className="text-[11px] text-slate-800 leading-snug">
+                      <span className="font-semibold">{item.label}</span> <span className="text-slate-400 font-mono">{item.ref}</span>
+                      {item.aide && <span className="block text-[10px] text-slate-500 mt-0.5">{item.aide}</span>}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          )}
 
           {/* 6 & 7. Statut & Date révision */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

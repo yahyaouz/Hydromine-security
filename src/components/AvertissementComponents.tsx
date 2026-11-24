@@ -48,7 +48,7 @@ const STATUT_STYLES: Record<AvertissementStatut, string> = {
 export function AvertissementModule({ onViewWorkforce }: { onViewWorkforce: (name: string) => void }) {
   const user = db.getCurrentUser();
   const isAdmin = isAdminUser(user);
-  // Superadmin : annulation ; Direction : consultation seule ; Responsable HSE / de chantier : émission sur leur chantier
+  // Superadmin : annulation ; Direction : consultation seule ; Responsable HSE / de site : émission sur leur chantier
   const isSuper = isSuperUser(user);
   const canWrite = canWriteData(user);
   const userSite = user?.site && user.site !== "TOUS" ? (user.site as string) : "";
@@ -713,8 +713,8 @@ export function AvertissementForm({
     const fail = (t: string) => setFormError(t);
     setFormError(null);
 
-    if (!site) return fail("Chantier obligatoire.");
-    if (!worker) return fail("Salarié obligatoire : choisissez-le dans la liste du chantier.");
+    if (!site) return fail("Site obligatoire.");
+    if (!worker) return fail("Salarié obligatoire : choisissez-le dans la liste du site.");
     if (!date) return fail("Date des faits obligatoire.");
     if (date > today) return fail("La date des faits ne peut pas être située dans le futur.");
     if (db.isMonthLocked(date)) return fail("Ce mois est clôturé : impossible d'émettre un rappel à l'ordre avec cette date.");
@@ -825,7 +825,7 @@ export function AvertissementForm({
                   setLieu("");
                 }}
               >
-                <option value="">-- Choisir le chantier --</option>
+                <option value="">-- Choisir le site --</option>
                 {SITES.map((s) => (
                   <option key={s} value={s}>{s}</option>
                 ))}

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Leaf, Smile } from "lucide-react";
 import { db } from "../lib/db";
-import { EnvMonitoring, SatisfactionClientDonneurOrdre, Site, UserProfile } from "../types";
+import { EnvMonitoring, RisqueRegistre, SatisfactionClientDonneurOrdre, Site, UserProfile } from "../types";
 import { canWriteData, isSuperUser, lockedSiteOf } from "../lib/permissions";
 
 type Change = { field: string; oldVal: string | number; newVal: string | number };
@@ -34,7 +34,7 @@ export function EnvSatisfactionPanel({
   onLog: LogFn;
   onSuccess: (msg: string) => void;
 }) {
-  // Superadmin : tous les chantiers ; Responsable HSE / de chantier : leur chantier ; Direction : lecture seule
+  // Superadmin : tous les chantiers ; Responsable HSE / de site : leur chantier ; Direction : lecture seule
   const ownSite: Site | null = lockedSiteOf(user) || null;
   const isSuper = isSuperUser(user);
   const canWrite = canWriteData(user) && (isSuper || !!ownSite);
@@ -46,6 +46,7 @@ export function EnvSatisfactionPanel({
   const [gasoil, setGasoil] = useState("");
   const [poussieres, setPoussieres] = useState("");
   const [dechets, setDechets] = useState("");
+  const [aspectId, setAspectId] = useState("");
   const [envError, setEnvError] = useState<string | null>(null);
   const [envList, setEnvList] = useState<EnvMonitoring[]>(() => db.getEnvMonitoring());
 
@@ -56,8 +57,18 @@ export function EnvSatisfactionPanel({
   const [reclam, setReclam] = useState("");
   const [lots, setLots] = useState("");
   const [comm, setComm] = useState("");
+  const [sourceSat, setSourceSat] = useState("");
   const [satError, setSatError] = useState<string | null>(null);
   const [satList, setSatList] = useState<SatisfactionClientDonneurOrdre[]>(() => db.getSatisfactionClients());
+
+  // Aspects environnementaux du registre (§6.1.2) du site choisi, pour rattacher le relevé (§9.1)
+  const aspectsDuSite: RisqueRegistre[] = envSite
+    ? db.getRegistreRisques(envSite as Site).filter(
+        (r) => (r.typeRisque === "ENVIRONNEMENT" || r.typeRisque === "MULTIPLE") && r.statut !== "OBSOLETE"
+      )
+    : [];
+  const libelleAspect = (r: RisqueRegistre) =>
+    [r.activiteConcernee, r.dangerIdentifie].filter(Boolean).join(" — ") || r.categorie;
 
   const num = (v: string): number | null => {
     if (v.trim() === "") return null;
@@ -75,6 +86,9 @@ export function EnvSatisfactionPanel({
     const vals = [num(eau), num(gasoil), num(poussieres), num(dechets)];
     if (vals.some((v) => v === null)) return setEnvError("Les quatre mesures sont obligatoires (nombres).");
     if (vals.some((v) => (v as number) < 0)) return setEnvError("Les mesures ne peuvent pas être négatives.");
+    if (aspectId && !aspectsDuSite.some((r) => r.id === aspectId)) {
+      return setEnvError("L'aspect choisi n'appartient pas au registre de ce site.");
+    }
     if (db.getEnvMonitoring().some((m) => m.site === envSite && m.date === envDate)) {
       return setEnvError("Une mesure existe déjà pour ce site à cette date.");
     }
@@ -86,14 +100,15 @@ export function EnvSatisfactionPanel({
       consommationGasoil: vals[1] as number,
       poussieres: vals[2] as number,
       dechetsProduits: vals[3] as number,
+      ...(aspectId ? { aspectEnvironnementalLie: aspectId } : {}),
     };
     try {
       await db.addEnvMonitoring(rec);
       onLog("ENVIRONNEMENT", rec.id, rec.site, `Mesure environnement ${rec.site} ${rec.date}`, [
-        { field: "Création", oldVal: "", newVal: `${rec.date} — eau ${rec.consommationEau} m³, gasoil ${rec.consommationGasoil} L, poussières ${rec.poussieres} mg/m³, déchets ${rec.dechetsProduits} kg` },
+        { field: "Création", oldVal: "", newVal: `${rec.date} — eau ${rec.consommationEau} m³, gasoil ${rec.consommationGasoil} L, poussières ${rec.poussieres} mg/m³, déchets ${rec.dechetsProduits} kg${aspectId ? `, aspect lié ${libelleAspect(aspectsDuSite.find((r) => r.id === aspectId)!)}` : ""}` },
       ]);
       setEnvList(db.getEnvMonitoring());
-      setEnvDate(""); setEau(""); setGasoil(""); setPoussieres(""); setDechets("");
+      setEnvDate(""); setEau(""); setGasoil(""); setPoussieres(""); setDechets(""); setAspectId("");
       onSuccess("Mesure environnementale enregistrée.");
     } catch (err: any) {
       setEnvError("Erreur lors de l'enregistrement : " + (err?.message || err));
@@ -126,11 +141,12 @@ export function EnvSatisfactionPanel({
       nbReclamations: r,
       tauxConformiteLots: l,
       ...(comm.trim() ? { commentaires: comm.trim() } : {}),
+      ...(sourceSat.trim() ? { source: sourceSat.trim() } : {}),
     };
     try {
       await db.saveSatisfactionClient(item);
       const labels: Record<string, string> = {
-        tauxSatisfaction: "Taux de satisfaction (%)", nbReclamations: "Réclamations", tauxConformiteLots: "Conformité des lots (%)", commentaires: "Commentaires",
+        tauxSatisfaction: "Taux de satisfaction (%)", nbReclamations: "Réclamations", tauxConformiteLots: "Conformité des lots (%)", commentaires: "Commentaires", source: "Source",
       };
       const changes: Change[] = existing
         ? Object.keys(labels)
@@ -139,7 +155,7 @@ export function EnvSatisfactionPanel({
         : [{ field: "Création", oldVal: "", newVal: `${item.client} ${item.periode} — satisfaction ${t} %, réclamations ${r}, lots conformes ${l} %` }];
       onLog("SATISFACTION", item.id, String(item.site), `Satisfaction ${item.client} ${item.periode}`, changes);
       setSatList(db.getSatisfactionClients());
-      setClient(""); setPeriode(""); setTaux(""); setReclam(""); setLots(""); setComm("");
+      setClient(""); setPeriode(""); setTaux(""); setReclam(""); setLots(""); setComm(""); setSourceSat("");
       onSuccess(existing ? "Satisfaction client mise à jour." : "Satisfaction client enregistrée.");
     } catch (err: any) {
       setSatError("Erreur lors de l'enregistrement : " + (err?.message || err));
@@ -188,7 +204,7 @@ export function EnvSatisfactionPanel({
         </h3>
         <div className="grid grid-cols-2 gap-4">
           <label className="space-y-1"><span className={labelCls}>Site</span>
-            <select data-testid="env-site" className={inputCls} value={envSite} onChange={(e) => setEnvSite(e.target.value)}>
+            <select data-testid="env-site" className={inputCls} value={envSite} onChange={(e) => { setEnvSite(e.target.value); setAspectId(""); }}>
               {!ownSite && <option value="">— Choisir —</option>}
               {sitesAllowed.map((s) => <option key={s} value={s}>{s}</option>)}
             </select></label>
@@ -202,6 +218,12 @@ export function EnvSatisfactionPanel({
             <input data-testid="env-poussieres" type="number" step="any" min="0" className={inputCls} value={poussieres} onChange={(e) => setPoussieres(e.target.value)} /></label>
           <label className="space-y-1"><span className={labelCls}>Déchets produits (kg)</span>
             <input data-testid="env-dechets" type="number" step="any" min="0" className={inputCls} value={dechets} onChange={(e) => setDechets(e.target.value)} /></label>
+          <label className="space-y-1 col-span-2"><span className={labelCls}>Aspect environnemental surveillé (registre §6.1.2)</span>
+            <select data-testid="env-aspect" className={inputCls} value={aspectId} onChange={(e) => setAspectId(e.target.value)} disabled={!envSite}>
+              <option value="">{!envSite ? "— Choisir d'abord le site —" : aspectsDuSite.length === 0 ? "— Aucun aspect environnemental dans le registre de ce site —" : "— Choisir l'aspect lié —"}</option>
+              {aspectsDuSite.map((r) => <option key={r.id} value={r.id}>{libelleAspect(r)}</option>)}
+            </select>
+            <span className="block text-[10px] font-semibold text-slate-400">Compte pour la traçabilité de la surveillance (ISO 14001 §9.1, 20 %).</span></label>
         </div>
         {envError && <p data-testid="env-error" className="text-xs font-bold text-red-600">{envError}</p>}
         <button type="submit" data-testid="env-submit" className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black uppercase tracking-widest cursor-pointer">Enregistrer la mesure</button>
@@ -238,6 +260,8 @@ export function EnvSatisfactionPanel({
           <label className="space-y-1"><span className={labelCls}>Conformité des lots (%)</span>
             <input data-testid="sat-lots" type="number" step="any" min="0" max="100" className={inputCls} value={lots} onChange={(e) => setLots(e.target.value)} /></label>
         </div>
+        <label className="space-y-1 block"><span className={labelCls}>Source du taux (email du donneur d'ordre, PV de réunion, évaluation écrite)</span>
+          <input data-testid="sat-source" className={inputCls} value={sourceSat} onChange={(e) => setSourceSat(e.target.value)} placeholder="Sans source, le taux compte pour moitié en 9.1.2" /></label>
         <label className="space-y-1 block"><span className={labelCls}>Commentaires (facultatif)</span>
           <textarea data-testid="sat-comm" rows={2} className={inputCls} value={comm} onChange={(e) => setComm(e.target.value)} /></label>
         {satError && <p data-testid="sat-error" className="text-xs font-bold text-red-600">{satError}</p>}

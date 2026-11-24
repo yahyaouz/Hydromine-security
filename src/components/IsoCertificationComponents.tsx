@@ -17,10 +17,11 @@ import {
 import { db } from "../lib/db";
 import { getIsoScoreStatus, getIsoScoreColor, getIsoScoreLabel } from "../constants/isoMapping";
 import { generateIsoAuditPdf } from "../lib/pdf";
+import { ApplicabilitePanel } from "./ApplicabilitePanel";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
 
 export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNavigate: (tab: string) => void; teslaMode?: boolean }) {
-  const [activeSubTab, setActiveSubTab] = useState<'groupe' | 'chantier' | 'historique' | 'analyse' | 'planning'>('groupe');
+  const [activeSubTab, setActiveSubTab] = useState<'groupe' | 'chantier' | 'historique' | 'analyse' | 'planning' | 'applicabilite'>('groupe');
   const [selectedMois, setSelectedMois] = useState<string>(() => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -525,7 +526,7 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
   // Clause link navigation mapping
   const getClauseLinkTab = (clauseCode: string): { label: string; tab: string } | null => {
     if (clauseCode.includes('9.3')) return { label: "→ Voir la revue de direction (Clause 9.3)", tab: "direction" };
-    if (clauseCode.includes('8.6')) return { label: "→ Voir les attachements signés (Paramètres, Chantiers)", tab: "settings" };
+    if (clauseCode.includes('8.6')) return { label: "→ Voir les attachements signés (Paramètres, Configuration)", tab: "settings" };
     if (clauseCode.includes('8.4')) return { label: "→ Voir la gestion des fournisseurs (Clause 8.4)", tab: "fournisseurs" };
     if (clauseCode.includes('8.1.3')) return { label: "→ Voir la gestion des changements (Clause 8.1.3)", tab: "changements" };
     if (clauseCode.includes('8.1.2')) return { label: "→ Voir la hiérarchie des mesures CAPA (Clause 8.1.2)", tab: "capa" };
@@ -643,7 +644,7 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
                 : teslaMode ? "text-slate-400 hover:text-white" : "text-gray-600 hover:text-slate-900"
             }`}
           >
-            PAR CHANTIER
+            PAR SITE
           </button>
           <button
             onClick={() => setActiveSubTab('historique')}
@@ -676,6 +677,17 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
           >
             <Calendar className="w-4 h-4" />
             PLANNING
+          </button>
+          <button
+            data-testid="tab-applicabilite"
+            onClick={() => setActiveSubTab('applicabilite')}
+            className={`flex-1 md:flex-none px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer ${
+              activeSubTab === 'applicabilite'
+                ? "bg-gradient-to-r from-[#B8960C] to-[#D4AF37] text-slate-950 shadow-lg shadow-[#D4AF37]/20 font-black"
+                : teslaMode ? "text-slate-400 hover:text-white" : "text-gray-600 hover:text-slate-900"
+            }`}
+          >
+            APPLICABILITÉ
           </button>
         </div>
       </div>
@@ -896,7 +908,7 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
               }`}>
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-black uppercase tracking-widest text-[#D4AF37] flex items-center gap-2">
-                    <BarChart3 className="w-4 h-4" /> TABLEAU COMPARATIF DES CHANTIERS
+                    <BarChart3 className="w-4 h-4" /> TABLEAU COMPARATIF DES SITES
                   </h3>
                   <span className={`text-[10px] font-bold ${teslaMode ? "text-slate-400" : "text-gray-500"}`}>
                     Calculé sur les données de {monthDisplayLabel}
@@ -909,7 +921,7 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
                       <tr className={`border-b text-[9px] font-black uppercase tracking-widest ${
                         teslaMode ? "border-slate-700/60 text-slate-400" : "border-gray-200 text-gray-500"
                       }`}>
-                        <th className="py-3 px-4">CHANTIER</th>
+                        <th className="py-3 px-4">SITE</th>
                         <th className="py-3 px-4 text-center">ISO 45001</th>
                         <th className="py-3 px-4 text-center">ISO 14001</th>
                         <th className="py-3 px-4 text-center">ISO 9001</th>
@@ -1170,9 +1182,9 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
                       }`}
                       title="Périmètre du dossier à exporter"
                     >
-                      <option value="TOUS">GROUPE CONSOLIDÉ (TOUS LES CHANTIERS)</option>
+                      <option value="TOUS">GROUPE CONSOLIDÉ (TOUS LES SITES)</option>
                       {SITES_LIST.map(s => (
-                        <option key={s} value={s}>CHANTIER : {s}</option>
+                        <option key={s} value={s}>SITE : {s}</option>
                       ))}
                     </select>
 
@@ -1239,7 +1251,7 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
                       : "bg-white text-gray-600 hover:text-slate-900 border border-gray-200"
                 }`}
               >
-                CHANTIER : {site}
+                SITE : {site}
               </button>
             ))}
           </div>
@@ -1248,7 +1260,7 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
             <div className={`p-8 rounded-[2.5rem] border animate-pulse text-center ${
               teslaMode ? "bg-slate-800/40 border-slate-700/50 text-slate-400" : "bg-white border-gray-100 text-gray-500 shadow-sm"
             }`}>
-              Calcul des scores du chantier {selectedSiteDetail}...
+              Calcul des scores du site {selectedSiteDetail}...
             </div>
           ) : selectedSiteScores ? (
             <>
@@ -1299,7 +1311,7 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
                     <FileDown className="w-4 h-4" />
                   </div>
                   <span className={`text-xs font-bold ${teslaMode ? "text-slate-300" : "text-slate-700"}`}>
-                    Dossier d'audit ISO certifié dédié au chantier <strong className="text-[#D4AF37]">{selectedSiteDetail}</strong> (preuves terrain, registres, annexes)
+                    Dossier d'audit ISO certifié dédié au site <strong className="text-[#D4AF37]">{selectedSiteDetail}</strong> (preuves terrain, registres, annexes)
                   </span>
                 </div>
                 <button
@@ -1486,7 +1498,7 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
                   teslaMode ? "bg-slate-900 border-slate-700 text-white" : "bg-gray-50 border-gray-200 text-slate-900"
                 }`}
               >
-                <option value="TOUS">TOUS LES CHANTIERS (GROUPE)</option>
+                <option value="TOUS">TOUS LES SITES (GROUPE)</option>
                 {SITES_LIST.map(s => (
                   <option key={s} value={s}>{s}</option>
                 ))}
@@ -1904,6 +1916,9 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
           ) : null}
         </div>
       )}
+
+      {/* SOUS-ONGLET 6: EXIGENCES HORS MÉTIER OU NON APPLICABLES */}
+      {activeSubTab === 'applicabilite' && <ApplicabilitePanel teslaMode={teslaMode} />}
 
       {/* SOUS-ONGLET 5: PLANNING DE MAINTIEN ISO */}
       {activeSubTab === 'planning' && (

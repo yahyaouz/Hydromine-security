@@ -97,8 +97,8 @@ export function AttachementsPanel({
     e.preventDefault();
     setError(null);
     if (uploadPct !== null && uploadPct < 100) return setError("Envoi du scan en cours : patientez avant d'enregistrer.");
-    if (!site) return setError("Le chantier est obligatoire.");
-    if (!sitesAllowed.includes(site as Site)) return setError("Vous ne pouvez saisir que pour votre chantier.");
+    if (!site) return setError("Le site est obligatoire.");
+    if (!sitesAllowed.includes(site as Site)) return setError("Vous ne pouvez saisir que pour votre site.");
     if (!client.trim()) return setError("Le client qui a signé est obligatoire.");
     if (!periode) return setError("Le mois couvert par l'attachement est obligatoire.");
     if (periode > localDateStr().slice(0, 7)) return setError("Le mois couvert ne peut pas être dans le futur.");
@@ -170,7 +170,7 @@ export function AttachementsPanel({
         <FileSignature className="w-4 h-4" /> Attachement mensuel signé par le client (ISO 9001:2026 §8.6)
       </h3>
       <div className="grid grid-cols-2 gap-4">
-        <label className="space-y-1"><span className={labelCls}>Chantier</span>
+        <label className="space-y-1"><span className={labelCls}>Site</span>
           <select data-testid="att-site" className={inputCls} value={site} onChange={(e) => setSite(e.target.value)}>
             {!ownSite && <option value="">— Choisir —</option>}
             {sitesAllowed.map((s) => <option key={s} value={s}>{s}</option>)}

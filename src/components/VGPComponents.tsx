@@ -185,10 +185,10 @@ export function VGPModule() {
               <select
                 value={siteFilterAdmin}
                 onChange={(e) => setSiteFilterAdmin(e.target.value)}
-                aria-label="Filtrer par chantier"
+                aria-label="Filtrer par site"
                 className="w-full bg-slate-50 border-transparent rounded-2xl px-5 py-5 text-[10px] font-black uppercase tracking-widest text-slate-900 shadow-sm"
               >
-                <option value="TOUS">-- TOUS LES CHANTIERS --</option>
+                <option value="TOUS">-- TOUS LES SITES --</option>
                 {SITES.map((s) => (
                   <option key={s} value={s}>
                     {s}
@@ -463,7 +463,7 @@ export function VGPForm({ onSuccess, defaultSite }: { onSuccess: () => void; def
     const fail = (text: string) => setStatusMessage({ text, type: "error" });
 
     if (!user?.name) return fail("ERREUR : Inspecteur non identifié. Reconnectez-vous.");
-    if (!site) return fail("ERREUR : Chantier obligatoire.");
+    if (!site) return fail("ERREUR : Site obligatoire.");
     const engine = sanitizeInput(vehiculeId).trim().toUpperCase();
     if (!engine) return fail("ERREUR : ID Engin obligatoire.");
     if (!date) return fail("ERREUR : Date obligatoire.");
@@ -482,7 +482,7 @@ export function VGPForm({ onSuccess, defaultSite }: { onSuccess: () => void; def
     let defect: { zone: string; responsable: string; delai: string } | undefined;
     if (hasDefect) {
       if (secteurs.length === 0) {
-        return fail("ERREUR : Aucun secteur configuré pour ce chantier. Les secteurs se configurent dans Paramètres › Chantiers.");
+        return fail("ERREUR : Aucun secteur configuré pour ce site. Les secteurs se configurent dans Paramètres › Configuration.");
       }
       if (!zone || !secteurs.includes(zone)) return fail("ERREUR : Zone de l'engin obligatoire pour une non-conformité.");
       const resp = sanitizeInput(responsable).trim();
@@ -584,7 +584,7 @@ export function VGPForm({ onSuccess, defaultSite }: { onSuccess: () => void; def
                   setZone("");
                 }}
               >
-                <option value="">-- Choisir le chantier --</option>
+                <option value="">-- Choisir le site --</option>
                 {SITES.map((s) => (
                   <option key={s} value={s}>
                     {s}
@@ -695,7 +695,7 @@ export function VGPForm({ onSuccess, defaultSite }: { onSuccess: () => void; def
               </select>
               {site && secteurs.length === 0 && (
                 <p className="text-[10px] font-bold text-red-600 pl-1">
-                  Aucun secteur configuré pour {site}. Paramètres › Chantiers.
+                  Aucun secteur configuré pour {site}. Paramètres › Configuration.
                 </p>
               )}
             </div>

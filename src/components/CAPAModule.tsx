@@ -72,7 +72,16 @@ export function CAPAModule() {
   const [closureComment, setClosureComment] = useState("");
   const [closureCause, setClosureCause] = useState("");
   const [closureEfficacite, setClosureEfficacite] = useState("");
+  const [closureSimilaires, setClosureSimilaires] = useState("");
+  const [closureRisques, setClosureRisques] = useState<"" | "MIS_A_JOUR" | "NON_NECESSAIRE">("");
+  const [closureRisquesDetail, setClosureRisquesDetail] = useState("");
+  const [closureSysteme, setClosureSysteme] = useState<"" | "MODIFIE" | "NON_NECESSAIRE">("");
+  const [closureSystemeDetail, setClosureSystemeDetail] = useState("");
   const [closureError, setClosureError] = useState("");
+  // Options considérées pour l'action (ISO 14001:2026 §6.1.5)
+  const [optionsActionId, setOptionsActionId] = useState<string | null>(null);
+  const [optionsText, setOptionsText] = useState("");
+  const [optionsError, setOptionsError] = useState("");
 
   // Coordination states (ISO 45001 §8.1.1)
   const [coordinations, setCoordinations] = useState<CoordinationSite[]>(db.getCoordinationsSite());
@@ -172,6 +181,8 @@ export function CAPAModule() {
       setClosureComment("");
       setClosureCause("");
       setClosureEfficacite("");
+      setClosureSimilaires("");
+      setClosureRisques(""); setClosureRisquesDetail(""); setClosureSysteme(""); setClosureSystemeDetail("");
       setClosureError("");
       setShowClosureModal(true);
     }
@@ -295,12 +306,29 @@ export function CAPAModule() {
       setClosureError("La vérification de l'efficacité de l'action est obligatoire (au moins 15 caractères ; ISO 9001:2026 §10.2.1 d).");
       return;
     }
+    if (closureSimilaires.trim().length < 15) {
+      setClosureError("Indiquez si des non-conformités similaires existent ou peuvent survenir ailleurs (au moins 15 caractères ; ISO 9001:2026 §10.2.1 b 3 et ISO 14001:2026 §10.2 b 3).");
+      return;
+    }
+    if (!closureRisques || closureRisquesDetail.trim().length < 15) {
+      setClosureError("Indiquez si les risques et opportunités ont été mis à jour ou pourquoi ce n'est pas nécessaire (au moins 15 caractères ; ISO 9001:2026 §10.2.1 e).");
+      return;
+    }
+    if (!closureSysteme || closureSystemeDetail.trim().length < 15) {
+      setClosureError("Indiquez si le système de management a été modifié ou pourquoi ce n'est pas nécessaire (au moins 15 caractères ; ISO 9001:2026 §10.2.1 f / ISO 14001:2026 §10.2 e).");
+      return;
+    }
 
     if (closingActionId) {
       db.updatePlanAction(closingActionId, {
         statut: "TERMINE",
         causeRacine: sanitizeInput(closureCause).trim(),
         verificationEfficacite: sanitizeInput(closureEfficacite).trim(),
+        nonConformitesSimilaires: sanitizeInput(closureSimilaires).trim(),
+        miseAJourRisques: closureRisques,
+        miseAJourRisquesDetail: sanitizeInput(closureRisquesDetail).trim(),
+        modificationSysteme: closureSysteme,
+        modificationSystemeDetail: sanitizeInput(closureSystemeDetail).trim(),
         commentaireCloture: sanitizeInput(closureComment).trim(),
         cloturePar: userName,
         clotureDate: todayStr
@@ -317,6 +345,8 @@ export function CAPAModule() {
       setClosureComment("");
       setClosureCause("");
       setClosureEfficacite("");
+      setClosureSimilaires("");
+      setClosureRisques(""); setClosureRisquesDetail(""); setClosureSysteme(""); setClosureSystemeDetail("");
       refresh();
     }
   };
@@ -919,6 +949,9 @@ export function CAPAModule() {
                     </p>
                     {a.causeRacine && <p className="text-[10px] font-semibold text-emerald-900">Cause : {a.causeRacine}</p>}
                     {a.verificationEfficacite && <p className="text-[10px] font-semibold text-emerald-900">Efficacité vérifiée : {a.verificationEfficacite}</p>}
+                    {a.nonConformitesSimilaires && <p className="text-[10px] font-semibold text-emerald-900">Non-conformités similaires : {a.nonConformitesSimilaires}</p>}
+                    {a.miseAJourRisques && <p className="text-[10px] font-semibold text-emerald-900">Risques : {a.miseAJourRisques === "MIS_A_JOUR" ? "mis à jour" : "mise à jour non nécessaire"} — {a.miseAJourRisquesDetail}</p>}
+                    {a.modificationSysteme && <p className="text-[10px] font-semibold text-emerald-900">Système : {a.modificationSysteme === "MODIFIE" ? "modifié" : "modification non nécessaire"} — {a.modificationSystemeDetail}</p>}
                     <div className="text-[8px] font-black uppercase text-emerald-600/80 pt-1 leading-none">
                       Validateur : {a.cloturePar || "HSE Expert"} • Date de clôture : {a.clotureDate || "non renseignée"}
                     </div>
@@ -955,6 +988,59 @@ export function CAPAModule() {
                     </button>
                   </div>
                 )}
+
+                {/* Options considérées (ISO 14001:2026 §6.1.5) */}
+                <div className="py-2 border-t border-slate-50" data-testid="capa-options-bloc">
+                  {optionsActionId === a.id ? (
+                    <div className="space-y-2">
+                      <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
+                        Options considérées : technologiques, financières, opérationnelles et métier (ISO 14001:2026 §6.1.5) — {optionsText.trim().length}/15 caractères min.
+                      </label>
+                      <textarea
+                        data-testid="capa-options-text"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs font-semibold h-16 text-slate-800"
+                        placeholder="Ex. : bac de rétention retenu plutôt qu'un engin neuf (coût), absorbants disponibles au magasin"
+                        value={optionsText}
+                        onChange={(e) => { setOptionsText(e.target.value); if (optionsError) setOptionsError(""); }}
+                      />
+                      {optionsError && <p className="text-[9px] font-extrabold text-rose-600 ml-1">{optionsError}</p>}
+                      <div className="flex gap-2 justify-end">
+                        <button type="button" onClick={() => setOptionsActionId(null)} className="text-[9px] text-slate-500 font-bold uppercase cursor-pointer">Annuler</button>
+                        <button
+                          type="button"
+                          data-testid="capa-options-save"
+                          onClick={() => {
+                            const txt = sanitizeInput(optionsText).trim();
+                            if (txt.length < 15) { setOptionsError("15 caractères minimum."); return; }
+                            db.updatePlanAction(a.id, { optionsConsiderees: txt }).catch((e) => console.warn("Envoi des options en attente :", e));
+                            setOptionsActionId(null);
+                            setNotification({ show: true, message: "Options considérées enregistrées (ISO 14001 §6.1.5).", type: "success" });
+                            refresh();
+                          }}
+                          className="text-[9px] text-emerald-700 font-black uppercase cursor-pointer"
+                        >
+                          Enregistrer
+                        </button>
+                      </div>
+                    </div>
+                  ) : a.optionsConsiderees ? (
+                    <p className="text-[10px] font-semibold text-slate-600">
+                      <span className="font-black uppercase text-slate-500">Options considérées (§6.1.5) :</span> {a.optionsConsiderees}
+                      {canWrite && a.statut !== "TERMINE" && (
+                        <button type="button" onClick={() => { setOptionsActionId(a.id); setOptionsText(a.optionsConsiderees || ""); setOptionsError(""); }} className="ml-2 text-[9px] text-indigo-600 font-black uppercase cursor-pointer">Modifier</button>
+                      )}
+                    </p>
+                  ) : (canWrite && a.statut !== "TERMINE") ? (
+                    <button
+                      type="button"
+                      data-testid="capa-options-open"
+                      onClick={() => { setOptionsActionId(a.id); setOptionsText(""); setOptionsError(""); }}
+                      className="text-[9px] font-black px-3 py-1 rounded-xl uppercase tracking-wider bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100"
+                    >
+                      Options considérées (§6.1.5)
+                    </button>
+                  ) : null}
+                </div>
 
                 {/* Détails complémentaires */}
                 <div className="flex items-center justify-between pt-4 border-t border-gray-50 flex-wrap gap-3">
@@ -1059,7 +1145,7 @@ export function CAPAModule() {
             </div>
             ) : (
               <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
-                Chantier : {user?.site || ""}
+                Site : {user?.site || ""}
               </p>
             )}
           </div>
@@ -1207,7 +1293,7 @@ export function CAPAModule() {
           <motion.div
             initial={{ scale: 0.95, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            className="bg-white rounded-[2.5rem] border border-slate-100 max-w-lg w-full overflow-hidden shadow-2xl p-6 space-y-6"
+            className="bg-white rounded-[2.5rem] border border-slate-100 max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl p-6 space-y-6"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2.5">
@@ -1255,7 +1341,7 @@ export function CAPAModule() {
 
               <div className="space-y-1">
                 <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
-                  Cause de la non-conformité (ISO 9001:2026 §10.2.1 b) — {closureCause.trim().length}/15 caractères min.
+                  Cause de la non-conformité (ISO 9001:2026 §10.2.1 b / ISO 14001:2026 §10.2 b 2) — {closureCause.trim().length}/15 caractères min.
                 </label>
                 <textarea
                   data-testid="closure-cause"
@@ -1274,6 +1360,64 @@ export function CAPAModule() {
                   className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs font-semibold h-20 text-slate-800 focus:ring-1 focus:ring-emerald-500"
                   value={closureEfficacite}
                   onChange={(e) => { setClosureEfficacite(e.target.value); if (closureError) setClosureError(""); }}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
+                  Non-conformités similaires existantes ou possibles ailleurs (ISO 9001 §10.2.1 b 3, ISO 14001 §10.2 b 3) — {closureSimilaires.trim().length}/15 caractères min.
+                </label>
+                <textarea
+                  data-testid="closure-similaires"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs font-semibold h-20 text-slate-800 focus:ring-1 focus:ring-emerald-500"
+                  value={closureSimilaires}
+                  onChange={(e) => { setClosureSimilaires(e.target.value); if (closureError) setClosureError(""); }}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
+                  Risques et opportunités (ISO 9001:2026 §10.2.1 e) — décision et justification, {closureRisquesDetail.trim().length}/15 caractères min.
+                </label>
+                <select
+                  data-testid="closure-risques"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs font-semibold text-slate-800"
+                  value={closureRisques}
+                  onChange={(e) => { setClosureRisques(e.target.value as any); if (closureError) setClosureError(""); }}
+                >
+                  <option value="">— Choisir —</option>
+                  <option value="MIS_A_JOUR">Registre des risques mis à jour</option>
+                  <option value="NON_NECESSAIRE">Mise à jour non nécessaire</option>
+                </select>
+                <textarea
+                  data-testid="closure-risques-detail"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs font-semibold h-16 text-slate-800 focus:ring-1 focus:ring-emerald-500"
+                  placeholder="Quel risque a été ajouté ou modifié, ou pourquoi aucune mise à jour n'est nécessaire"
+                  value={closureRisquesDetail}
+                  onChange={(e) => { setClosureRisquesDetail(e.target.value); if (closureError) setClosureError(""); }}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
+                  Système de management (ISO 9001:2026 §10.2.1 f / ISO 14001:2026 §10.2 e) — décision et justification, {closureSystemeDetail.trim().length}/15 caractères min.
+                </label>
+                <select
+                  data-testid="closure-systeme"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs font-semibold text-slate-800"
+                  value={closureSysteme}
+                  onChange={(e) => { setClosureSysteme(e.target.value as any); if (closureError) setClosureError(""); }}
+                >
+                  <option value="">— Choisir —</option>
+                  <option value="MODIFIE">Système modifié (procédure, document, processus)</option>
+                  <option value="NON_NECESSAIRE">Modification non nécessaire</option>
+                </select>
+                <textarea
+                  data-testid="closure-systeme-detail"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs font-semibold h-16 text-slate-800 focus:ring-1 focus:ring-emerald-500"
+                  placeholder="Quel document ou processus a changé, ou pourquoi aucune modification n'est nécessaire"
+                  value={closureSystemeDetail}
+                  onChange={(e) => { setClosureSystemeDetail(e.target.value); if (closureError) setClosureError(""); }}
                 />
                 {closureError && (
                   <p className="text-[9px] font-extrabold text-rose-650 ml-1 uppercase">

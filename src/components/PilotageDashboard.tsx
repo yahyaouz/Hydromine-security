@@ -92,7 +92,7 @@ export function PilotageDashboard({ teslaMode = false }: PilotageDashboardProps)
           </div>
           <div>
             <h4 className="text-[13px] font-black uppercase tracking-widest text-slate-900">Filtrage des Indicateurs HSE</h4>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-700">Performance des chantiers sur le mois ou l'année isolée</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-700">Performance des sites sur le mois ou l'année isolée</p>
           </div>
         </div>
 

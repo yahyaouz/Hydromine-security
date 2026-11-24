@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { libelleFonction } from "../constants/fonctions";
 import {
   Shield, CheckCircle, User, MapPin, Clock, Edit2, Users, Settings, Plus, Sparkles,
   FileText, Trash2, FileDown, ClipboardCheck, Activity, ShieldCheck, BrainCircuit,
@@ -18,6 +19,13 @@ import { onSnapshot, collection } from "firebase/firestore";
 import { DemandeSuppressionModal } from "./DemandeSuppressionModal";
 import { EnvSatisfactionPanel } from "./EnvSatisfactionPanel";
 import { AttachementsPanel } from "./AttachementsPanel";
+import { BiensClientPanel } from "./BiensClientPanel";
+import { ContratsClientPanel } from "./ContratsClientPanel";
+import { EnlevementsDechetsPanel } from "./EnlevementsDechetsPanel";
+import { ProgrammeAuditPanel } from "./ProgrammeAuditPanel";
+import { CATEGORIES_COMM_CLIENT } from "../constants/qualite9001";
+import { UNITE_MESURE_ENV, uniteSeuilCompatible } from "../constants/contexteEnvironnemental";
+import { LAWS_DATA, CATEGORIES_LOIS_ENV } from "../constants/laws";
 import { isSuperUser, seesAllSites, canWriteData, lockedSiteOf, roleLabel, SITE_LIST } from "../lib/permissions";
 import { generateMonthlyHSEReport } from "../lib/pdf";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
@@ -203,6 +211,7 @@ export function SettingsModule({
   const [msgContenu, setMsgContenu] = useState("");
   const [msgImportance, setMsgImportance] = useState<"INFO" | "URGENT" | "CRITIQUE">("INFO");
   const [msgNorme, setMsgNorme] = useState<'SECURITE' | 'ENVIRONNEMENT' | 'QUALITE' | 'MULTIPLE'>('SECURITE');
+  const [msgResultats, setMsgResultats] = useState(false); // ISO 14001 §9.1.1 : résultats de performance environnementale
   const [msgDestinataires, setMsgDestinataires] = useState<"TOUS" | Site>("TOUS");
   const [isSendingMsg, setIsSendingMsg] = useState(false);
   const [composerBanner, setComposerBanner] = useState("");
@@ -216,6 +225,16 @@ export function SettingsModule({
   const [commObjet, setCommObjet] = useState('');
   const [commResume, setCommResume] = useState('');
   const [commDecisionConsignee, setCommDecisionConsignee] = useState(false);
+  const [commSens, setCommSens] = useState<'ENVOYEE' | 'RECUE'>('ENVOYEE');
+  const [commCategorieClient, setCommCategorieClient] = useState<'' | NonNullable<CommunicationExterne['categorieClient']>>('');
+  const [commObligationId, setCommObligationId] = useState('');
+  const commEnv = commNorme === 'ENVIRONNEMENT' || commNorme === 'MULTIPLE';
+  const categorieClientRequise = (commNorme === 'QUALITE' || commNorme === 'MULTIPLE') && commDestinataire === 'DONNEUR_ORDRE';
+  const [commReponseDate, setCommReponseDate] = useState('');
+  const [commReponseResume, setCommReponseResume] = useState('');
+  const [reponseEditId, setReponseEditId] = useState<string | null>(null);
+  const [reponseEditDate, setReponseEditDate] = useState(() => localDateStr());
+  const [reponseEditResume, setReponseEditResume] = useState('');
   const [isSavingComm, setIsSavingComm] = useState(false);
   const [commList, setCommList] = useState<CommunicationExterne[]>(() => db.getCommunicationsExternes());
 
@@ -258,7 +277,7 @@ export function SettingsModule({
     e.preventDefault();
     setSeuilFormError(null);
     if (!canEditSettingFor(seuilFormData.site)) {
-      setSeuilFormError("Ce seuil n'est pas modifiable avec votre rôle (chantier non autorisé ou seuil de groupe).");
+      setSeuilFormError("Ce seuil n'est pas modifiable avec votre rôle (site non autorisé ou seuil de groupe).");
       return;
     }
     if (!seuilFormData.parametre) {
@@ -270,27 +289,17 @@ export function SettingsModule({
       return;
     }
     const maxStr = String(seuilFormData.seuilMax).trim();
-    const minStr = String(seuilFormData.seuilMin).trim();
     const maxNum = Number(maxStr);
-    const minNum = Number(minStr);
     if (maxStr === "" || !Number.isFinite(maxNum)) {
       setSeuilFormError("La valeur du seuil max est obligatoire (aucune valeur par défaut n'est appliquée).");
       return;
     }
-    if (minStr !== "" && !Number.isFinite(minNum)) {
-      setSeuilFormError("Le seuil min doit être un nombre.");
-      return;
-    }
-    if (minStr !== "" && minNum >= maxNum) {
-      setSeuilFormError("Le seuil min doit être strictement inférieur au seuil max.");
-      return;
-    }
-    if (!seuilFormData.unite.trim()) {
-      setSeuilFormError("L'unité est obligatoire.");
+    if (!uniteSeuilCompatible(seuilFormData.parametre, seuilFormData.unite)) {
+      setSeuilFormError(`L'unité doit être celle du relevé (${UNITE_MESURE_ENV[seuilFormData.parametre as SeuilParametre]}). Rechoisissez le paramètre.`);
       return;
     }
     if (seuilFormData.valide && (!seuilFormData.referenceLegale || seuilFormData.referenceLegale.trim().length < 5)) {
-      setSeuilFormError("La référence (source) est obligatoire (minimum 5 caractères) pour un seuil validé avec le donneur d'ordre ou le chantier.");
+      setSeuilFormError("La référence (source) est obligatoire (minimum 5 caractères) pour un seuil validé avec le donneur d'ordre ou le site.");
       return;
     }
     const todayStr = localDateStr();
@@ -302,7 +311,7 @@ export function SettingsModule({
         parametre: seuilFormData.parametre,
         nomParametre: seuilFormData.nomParametre.trim(),
         seuilMax: maxNum,
-        seuilMin: minStr !== "" ? minNum : undefined,
+        seuilMin: undefined, // aucun paramètre relevé n'a de seuil minimum
         unite: seuilFormData.unite.trim(),
         nature: seuilFormData.nature,
         referenceLegale: seuilFormData.referenceLegale.trim() || undefined,
@@ -342,7 +351,7 @@ export function SettingsModule({
     });
   };
 
-  // Équipements Critiques & Étalonnage (ISO 9001 §7.1.5, ISO 45001 §9.1.1, ISO 14001 §9.1)
+  // Équipements Critiques & Étalonnage (ISO 45001 §9.1.1, ISO 14001 §9.1)
   const [equipementsList, setEquipementsList] = useState<EquipementCritiqueEtalonnage[]>(() => db.getEquipementsEtalonnage());
   const [showEquipementModal, setShowEquipementModal] = useState(false);
   const [editingEquipementId, setEditingEquipementId] = useState<string | null>(null);
@@ -375,7 +384,7 @@ export function SettingsModule({
     e.preventDefault();
     setEquipementFormError(null);
     if (!canEditSettingFor(equipementFormData.site)) {
-      setEquipementFormError("Cet équipement n'est pas modifiable avec votre rôle (chantier non autorisé ou équipement de groupe).");
+      setEquipementFormError("Cet équipement n'est pas modifiable avec votre rôle (site non autorisé ou équipement de groupe).");
       return;
     }
     if (!equipementFormData.nom.trim()) {
@@ -458,7 +467,7 @@ export function SettingsModule({
     const objetClean = sanitizeInput(commObjet).trim();
     const resumeClean = sanitizeInput(commResume).trim();
     if (!commSite || !canEditSettingFor(commSite)) {
-      showToast("Choisissez un chantier autorisé pour cette communication.");
+      showToast("Choisissez un site autorisé pour cette communication.");
       return;
     }
     if (!commDate || commDate > localDateStr()) {
@@ -473,6 +482,22 @@ export function SettingsModule({
       showToast("Utilisateur non identifié : reconnectez-vous pour consigner la communication.");
       return;
     }
+    if (categorieClientRequise && !commCategorieClient) {
+      showToast("Pour un échange qualité avec le donneur d'ordre, choisissez sa catégorie (ISO 9001 §8.2.1 a à e).");
+      return;
+    }
+    const repResumeClean = sanitizeInput(commReponseResume).trim();
+    const reponseSaisie = commSens === 'RECUE' && (commReponseDate || repResumeClean);
+    if (reponseSaisie) {
+      if (!commReponseDate || commReponseDate > localDateStr() || commReponseDate < commDate) {
+        showToast("La date de réponse est obligatoire, ne peut pas être dans le futur ni précéder la communication reçue.");
+        return;
+      }
+      if (repResumeClean.length < 15) {
+        showToast("Le résumé de la réponse doit contenir au moins 15 caractères.");
+        return;
+      }
+    }
     setIsSavingComm(true);
     try {
       const item: CommunicationExterne = {
@@ -484,6 +509,10 @@ export function SettingsModule({
         objet: objetClean,
         resume: resumeClean,
         decisionConsignee: commDecisionConsignee,
+        sens: commSens,
+        ...(reponseSaisie ? { reponseDate: commReponseDate, reponseResume: repResumeClean } : {}),
+        ...(categorieClientRequise && commCategorieClient ? { categorieClient: commCategorieClient } : {}),
+        ...(commEnv && commObligationId ? { obligationLieeId: commObligationId } : {}),
         auteur: user.name.trim(),
         synced: false,
         createdAt: new Date().toISOString()
@@ -494,12 +523,43 @@ export function SettingsModule({
       setCommObjet('');
       setCommResume('');
       setCommDecisionConsignee(false);
-      showToast("Communication externe consignée avec succès (ISO 14001 §7.4) !");
+      setCommReponseDate('');
+      setCommReponseResume('');
+      setCommCategorieClient('');
+      setCommObligationId('');
+      showToast("Communication externe consignée avec succès !");
     } catch (err: any) {
       console.warn("[Paramètres] communication non enregistrée", err);
       showToast("Échec de l'enregistrement de la communication : réessayez.");
     } finally {
       setIsSavingComm(false);
+    }
+  };
+
+  const handleSaveReponseComm = async (comm: CommunicationExterne) => {
+    if (!canEditSettingFor(comm.site)) {
+      showToast("Vous n'avez pas le droit de modifier cette communication.");
+      return;
+    }
+    const resume = sanitizeInput(reponseEditResume).trim();
+    if (!reponseEditDate || reponseEditDate > localDateStr() || reponseEditDate < comm.date) {
+      showToast("La date de réponse est obligatoire, ne peut pas être dans le futur ni précéder la communication reçue.");
+      return;
+    }
+    if (resume.length < 15) {
+      showToast("Le résumé de la réponse doit contenir au moins 15 caractères.");
+      return;
+    }
+    try {
+      await db.updateCommunicationExterne(comm.id, { reponseDate: reponseEditDate, reponseResume: resume });
+      logParam("COMMUNICATION", comm.id, comm.site, `Communication ${comm.objet}`, [{ field: "Réponse consignée", oldVal: "", newVal: resume }]);
+      setCommList(db.getCommunicationsExternes());
+      setReponseEditId(null);
+      setReponseEditResume('');
+      showToast("Réponse consignée (ISO 14001 §7.4.1) !");
+    } catch (err: any) {
+      console.warn("[Paramètres] réponse non enregistrée", err);
+      showToast("Échec de l'enregistrement de la réponse : réessayez.");
     }
   };
 
@@ -607,6 +667,7 @@ export function SettingsModule({
         contenu: sanitizedContenu.slice(0, 1000),
         importance: msgImportance,
         norme: msgNorme,
+        ...((msgNorme === 'ENVIRONNEMENT' || msgNorme === 'MULTIPLE') && msgResultats ? { resultatsPerformance: true } : {}),
         auteur: user.name.trim(),
         auteurUid: user.id,
         destinataires: msgDestinataires,
@@ -628,6 +689,7 @@ export function SettingsModule({
       setMsgContenu("");
       setMsgImportance("INFO");
       setMsgDestinataires("TOUS");
+      setMsgResultats(false);
       
       // Clear banner after 3000 ms
       setTimeout(() => {
@@ -647,7 +709,7 @@ export function SettingsModule({
       const nextRole = field === "role" ? value : target.role;
       const nextSite = field === "site" ? value : target.site;
       if ((nextRole === "HSE_AGENT" || nextRole === "CHEF_SITE") && !(SITE_LIST as string[]).includes(nextSite)) {
-        showToast("Un Responsable HSE / de chantier doit être affecté à un chantier précis (pas « TOUS »). Choisissez d'abord le chantier.");
+        showToast("Un Responsable HSE / de site doit être affecté à un site précis (pas « TOUS »). Choisissez d'abord le site.");
         return;
       }
     }
@@ -694,7 +756,7 @@ export function SettingsModule({
     }
     const target = accounts.find((a: any) => a.uid === uid);
     if (target && (target.role === "HSE_AGENT" || target.role === "CHEF_SITE" || !target.role) && !(SITE_LIST as string[]).includes(target.site)) {
-      showToast("Affectez d'abord un chantier précis à ce compte (SMI, Oumejrane, Koudia, Ouansimi ou Bou-Azzer) avant de l'approuver.");
+      showToast("Affectez d'abord un site précis à ce compte (SMI, Oumejrane, Koudia, Ouansimi ou Bou-Azzer) avant de l'approuver.");
       return;
     }
     try {
@@ -789,7 +851,7 @@ export function SettingsModule({
   // Enregistre la configuration du chantier ; en cas d'échec (droits, réseau) on revient à l'état stocké et on le dit
   const persistSiteConfig = async (updated: SiteConfig): Promise<boolean> => {
     if (!canEditSettingFor(configSite)) {
-      showToast("Modification non autorisée sur ce chantier.");
+      showToast("Modification non autorisée sur ce site.");
       return false;
     }
     try {
@@ -1040,7 +1102,7 @@ export function SettingsModule({
   };
 
   const handleGenerateMonthly = async () => {
-    if (noScope) { showToast("Aucun chantier affecté : rapport indisponible."); return; }
+    if (noScope) { showToast("Aucun site affecté : rapport indisponible."); return; }
     // Le rapport ne contient que les chantiers visibles par l'utilisateur
     const inScope = (x: { site?: string }) => isUserAdmin || visibleSites.includes(x.site as Site);
     const data = {
@@ -1357,7 +1419,7 @@ export function SettingsModule({
                           </div>
                           {acc.fonction && (
                             <div className="text-[9px] font-black uppercase text-amber-605 bg-amber-50 px-2 py-0.5 rounded-md inline-block border border-amber-200/30">
-                              {acc.fonction}
+                              {libelleFonction(acc.fonction)}
                             </div>
                           )}
                           <p className="text-[10px] text-slate-400 italic">{acc.email}</p>
@@ -1372,7 +1434,7 @@ export function SettingsModule({
                               onChange={(e) => handleUpdateAccount(acc.uid, "site", e.target.value)}
                               className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
                             >
-                              <option value="" disabled>— Choisir un chantier —</option>
+                              <option value="" disabled>— Choisir un site —</option>
 <option value="TOUS">TOUS LES SITES</option>
                               <option value="SMI">SMI</option>
                               <option value="BOU-AZZER">BOU-AZZER</option>
@@ -1394,7 +1456,7 @@ export function SettingsModule({
 <option value="SUPER_ADMIN">Superadmin</option>
                               <option value="ADMIN">Direction</option>
                               <option value="HSE_AGENT">Responsable HSE</option>
-                              <option value="CHEF_SITE">Responsable de chantier</option>
+                              <option value="CHEF_SITE">Responsable de site</option>
                             </select>
                           </div>
 
@@ -1447,7 +1509,7 @@ export function SettingsModule({
                         </div>
                         {acc.fonction && (
                           <div className="text-[9px] font-black uppercase text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md inline-block border border-amber-250/30">
-                            {acc.fonction}
+                            {libelleFonction(acc.fonction)}
                           </div>
                         )}
                         <p className="text-[10px] text-slate-400 italic">{acc.email}</p>
@@ -1463,7 +1525,7 @@ export function SettingsModule({
                             onChange={(e) => handleUpdateAccount(acc.uid, "site", e.target.value)}
                             className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
                           >
-                            <option value="" disabled>— Choisir un chantier —</option>
+                            <option value="" disabled>— Choisir un site —</option>
 <option value="TOUS">TOUS LES SITES</option>
                             <option value="SMI">SMI</option>
                             <option value="BOU-AZZER">BOU-AZZER</option>
@@ -1486,7 +1548,7 @@ export function SettingsModule({
 <option value="SUPER_ADMIN">Superadmin</option>
                             <option value="ADMIN">Direction</option>
                             <option value="HSE_AGENT">Responsable HSE</option>
-                            <option value="CHEF_SITE">Responsable de chantier</option>
+                            <option value="CHEF_SITE">Responsable de site</option>
                           </select>
                         </div>
 
@@ -1527,7 +1589,7 @@ export function SettingsModule({
                           </div>
                           {acc.fonction && (
                             <div className="text-[9px] font-black uppercase text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md inline-block border border-amber-250/30">
-                              {acc.fonction}
+                              {libelleFonction(acc.fonction)}
                             </div>
                           )}
                           <p className="text-[10px] text-slate-400 italic">{acc.email}</p>
@@ -1542,7 +1604,7 @@ export function SettingsModule({
                               onChange={(e) => handleUpdateAccount(acc.uid, "site", e.target.value)}
                               className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[10px] font-mono font-bold"
                             >
-                              <option value="" disabled>— Choisir un chantier —</option>
+                              <option value="" disabled>— Choisir un site —</option>
 <option value="TOUS">TOUS LES SITES</option>
                               <option value="SMI">SMI</option>
                               <option value="BOU-AZZER">BOU-AZZER</option>
@@ -1564,7 +1626,7 @@ export function SettingsModule({
 <option value="SUPER_ADMIN">Superadmin</option>
                               <option value="ADMIN">Direction</option>
                               <option value="HSE_AGENT">Responsable HSE</option>
-                              <option value="CHEF_SITE">Responsable de chantier</option>
+                              <option value="CHEF_SITE">Responsable de site</option>
                             </select>
                           </div>
 
@@ -1666,7 +1728,7 @@ export function SettingsModule({
                   <ClipboardCheck className="w-3.5 h-3.5 text-mines" /> Historique des Saisies & Clôtures
                 </h3>
                 <p className="text-xs font-black text-slate-800 uppercase tracking-tight">
-                  Consulter, filtrer et gérer les heures de travail par chantier
+                  Consulter, filtrer et gérer les heures de travail par site
                 </p>
               </div>
 
@@ -1677,7 +1739,7 @@ export function SettingsModule({
                   onChange={(e) => setHoursFilterSite(e.target.value)}
                   className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[9px] font-black uppercase text-slate-700 outline-none"
                 >
-                  <option value="TOUS">CHANTIER: TOUS</option>
+                  <option value="TOUS">SITE: TOUS</option>
                   {SITES.map(s => <option key={s} value={s}>{s}</option>)}
                 </select>
 
@@ -1699,7 +1761,7 @@ export function SettingsModule({
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-100">
-                    <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider">Chantier</th>
+                    <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider">Site</th>
                     <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider">Période</th>
                     <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider">Heures de Travail</th>
                     <th className="py-3 px-4 text-[9px] font-black text-slate-400 uppercase tracking-wider">Statut Clôture</th>
@@ -1788,7 +1850,7 @@ export function SettingsModule({
       {/* Tab 4: Configuration Chantiers */}
       {activeTab === "CHANTIERS" && !canWrite && (
         <div className="bg-white p-4 rounded-[2rem] shadow-sm border border-slate-100 flex flex-wrap items-center gap-3">
-          <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">Chantier consulté</span>
+          <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">Site consulté</span>
           {siteSelectorEl}
         </div>
       )}
@@ -1829,7 +1891,7 @@ export function SettingsModule({
                 ))}
                 {currentConfig.secteurs.length === 0 && (
                   <p className="text-[10px] text-slate-400 font-bold uppercase italic p-1">
-                    Aucun secteur configuré pour ce chantier
+                    Aucun secteur configuré pour ce site
                   </p>
                 )}
               </div>
@@ -2186,7 +2248,7 @@ export function SettingsModule({
                   <Activity className="w-3.5 h-3.5 text-emerald-600" /> Seuils Environnementaux (ISO 14001 - Clauses 9.1 & 9.1.2)
                 </h3>
                 <p className="text-xs font-black text-slate-800 uppercase tracking-tight">
-                  Paramètres de surveillance des chantiers fond (Poussières TSP, Eau, Gasoil, Déchets)
+                  Paramètres de surveillance des sites (fond) (Poussières TSP, Eau, Gasoil, Déchets)
                 </p>
               </div>
 
@@ -2235,7 +2297,7 @@ export function SettingsModule({
                   {seuilsEnvList.filter((s) => s.site === 'TOUS' || s.site === configSite).length === 0 ? (
                     <tr>
                       <td colSpan={9} className="py-8 px-4 text-center text-xs text-slate-500 font-medium bg-slate-50/50 rounded-2xl">
-                        Aucun seuil défini. Chaque chantier saisit les seuils validés avec le donneur d&apos;ordre ; sans seuil validé, les relevés restent enregistrés mais ne sont pas évalués.
+                        Aucun seuil défini. Chaque site saisit les seuils validés avec le donneur d&apos;ordre ; sans seuil validé, les relevés restent enregistrés mais ne sont pas évalués.
                       </td>
                     </tr>
                   ) : (
@@ -2262,12 +2324,11 @@ export function SettingsModule({
                             {s.nomParametre}
                           </td>
                           <td className="py-3 text-center font-black text-slate-900">
-                            {s.seuilMin !== undefined && s.seuilMax !== undefined ? (
-                              <span className="text-slate-800">{s.seuilMin} ≤ valeur ≤ {s.seuilMax} {s.unite}</span>
-                            ) : s.seuilMin !== undefined ? (
-                              <span className="text-emerald-700">≥ {s.seuilMin} {s.unite}</span>
-                            ) : (
-                              <span className="text-rose-700">≤ {s.seuilMax} {s.unite}</span>
+                            <span className="text-rose-700">≤ {s.seuilMax} {s.unite}</span>
+                            {!uniteSeuilCompatible(s.parametre, s.unite) && (
+                              <span data-testid="seuil-unite-incompatible" className="block text-[9px] font-black text-amber-700 uppercase mt-1">
+                                Unité différente du relevé ({UNITE_MESURE_ENV[s.parametre]}) : seuil non appliqué, à modifier
+                              </span>
                             )}
                           </td>
                           <td className="py-3 text-center">
@@ -2389,12 +2450,12 @@ export function SettingsModule({
                         className="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500 cursor-pointer"
                       />
                       <span className="text-xs font-black text-emerald-950 uppercase tracking-tight">
-                        Valeur validée avec le donneur d'ordre / le chantier
+                        Valeur validée avec le donneur d'ordre / le site
                       </span>
                     </label>
                     <p className="text-[11px] text-emerald-800 pl-6.5 font-medium leading-relaxed">
                       {seuilFormData.valide
-                        ? `Seuil officiellement validé avec le chantier${seuilFormData.dateValidation ? ` le ${seuilFormData.dateValidation}` : ''}. Pris en compte pour l'évaluation de conformité (ISO 14001 Clauses 9.1 & 9.1.2).`
+                        ? `Seuil officiellement validé avec le site${seuilFormData.dateValidation ? ` le ${seuilFormData.dateValidation}` : ''}. Pris en compte pour l'évaluation de conformité (ISO 14001 Clauses 9.1 & 9.1.2).`
                         : "Sans validation formelle, ce seuil reste enregistré mais sera ignoré lors des évaluations de conformité environnementale."}
                     </p>
                   </div>
@@ -2420,17 +2481,15 @@ export function SettingsModule({
                         value={seuilFormData.parametre}
                         onChange={(e) => {
                           const param = e.target.value as SeuilParametre;
-                          let defaultUnite = 'mg/m³';
+                          // L'unité est celle du formulaire de relevé : un seuil dans une autre unité ne serait pas comparable
+                          const defaultUnite = UNITE_MESURE_ENV[param];
                           let defaultNom = 'Poussières TSP en suspension';
                           if (param === 'consommationEau') {
-                            defaultUnite = 'm³';
                             defaultNom = 'Consommation d\'eau de forage et abattage poussières';
                           } else if (param === 'consommationGasoil') {
-                            defaultUnite = 'L';
                             defaultNom = 'Consommation de carburant engins fond';
                           } else if (param === 'dechetsProduits') {
-                            defaultUnite = '%';
-                            defaultNom = 'Taux de tri et valorisation des déchets';
+                            defaultNom = 'Quantité de déchets produits';
                           }
                           // Aucune valeur de seuil préremplie : à saisir depuis la source (donneur d'ordre, texte, etc.)
                           numericSeuilChange({
@@ -2447,7 +2506,7 @@ export function SettingsModule({
                         <option value="poussieres">Poussières TSP (mg/m³)</option>
                         <option value="consommationEau">Consommation Eau (m³)</option>
                         <option value="consommationGasoil">Consommation Gasoil (L)</option>
-                        <option value="dechetsProduits">Taux de Tri Déchets (%)</option>
+                        <option value="dechetsProduits">Déchets produits (kg)</option>
                       </select>
                     </div>
                   </div>
@@ -2464,7 +2523,7 @@ export function SettingsModule({
                     />
                   </div>
 
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
                       <label className="text-[10px] font-black text-slate-500 uppercase">Seuil Max</label>
                       <input
@@ -2477,17 +2536,6 @@ export function SettingsModule({
                       />
                     </div>
 
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-black text-slate-500 uppercase">Seuil Min (Optionnel)</label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        value={seuilFormData.seuilMin}
-                        onChange={(e) => numericSeuilChange({ seuilMin: e.target.value })}
-                        placeholder="Ex: 70 (%)"
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold"
-                      />
-                    </div>
 
                     <div className="space-y-1">
                       <label className="text-[10px] font-black text-slate-500 uppercase">Unité</label>
@@ -2495,8 +2543,9 @@ export function SettingsModule({
                         type="text"
                         required
                         value={seuilFormData.unite}
-                        onChange={(e) => numericSeuilChange({ unite: e.target.value })}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold"
+                        readOnly
+                        title="Unité fixée par le formulaire de relevé environnemental"
+                        className="w-full bg-slate-100 border border-slate-200 rounded-xl p-2.5 text-xs font-bold text-slate-500"
                       />
                     </div>
                   </div>
@@ -2558,12 +2607,12 @@ export function SettingsModule({
             </div>
           )}
 
-          {/* Bloc Équipements Critiques & Étalonnage (ISO 9001 §7.1.5, ISO 45001 §9.1.1, ISO 14001 §9.1) */}
+          {/* Bloc Équipements Critiques & Étalonnage (ISO 45001 §9.1.1, ISO 14001 §9.1) */}
           <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-50 pb-5">
               <div className="space-y-1">
                 <h3 className="text-[10px] font-black text-amber-600 uppercase tracking-widest flex items-center gap-2">
-                  <Cpu className="w-3.5 h-3.5 text-amber-600" /> Équipements Critiques & Étalonnage (ISO 9001 §7.1.5 • ISO 45001 §9.1.1 • ISO 14001 §9.1)
+                  <Cpu className="w-3.5 h-3.5 text-amber-600" /> Équipements Critiques & Étalonnage (ISO 45001 §9.1.1 • ISO 14001 §9.1)
                 </h3>
                 <p className="text-xs font-black text-slate-800 uppercase tracking-tight">
                   Métrologie, détecteurs 4-gaz, sonomètres, anémomètres et poussièromètres de surveillance
@@ -2857,7 +2906,19 @@ export function SettingsModule({
       {activeTab === "CHANTIERS" && (
         <AttachementsPanel user={user} onLog={logParam} onSuccess={showToast} />
       )}
-      {activeTab === "CHANTIERS" && isSuperAdmin && renderParamJournal(["SEUIL", "EQUIPEMENT", "CONFIG_SITE", "ENVIRONNEMENT", "SATISFACTION", "ATTACHEMENT"], "param-journal-chantiers")}
+      {activeTab === "CHANTIERS" && (
+        <ContratsClientPanel user={user} onLog={logParam} onSuccess={showToast} />
+      )}
+      {activeTab === "CHANTIERS" && (
+        <BiensClientPanel user={user} onLog={logParam} onSuccess={showToast} />
+      )}
+      {activeTab === "CHANTIERS" && (
+        <EnlevementsDechetsPanel user={user} onLog={logParam} onSuccess={showToast} />
+      )}
+      {activeTab === "CHANTIERS" && (
+        <ProgrammeAuditPanel user={user} onLog={logParam} onSuccess={showToast} />
+      )}
+      {activeTab === "CHANTIERS" && isSuperAdmin && renderParamJournal(["SEUIL", "EQUIPEMENT", "CONFIG_SITE", "ENVIRONNEMENT", "SATISFACTION", "ATTACHEMENT", "CONTRAT_CLIENT", "BIEN_CLIENT", "ENLEVEMENT_DECHET", "PROGRAMME_AUDIT"], "param-journal-sites")}
 
       {/* Tab 5: Messagerie Officielle (Fully functional Composer or Inbox based on roles) */}
       {activeTab === "MESSAGERIE" && isSuperAdmin && (
@@ -2912,7 +2973,7 @@ export function SettingsModule({
                       onChange={(e) => setCommSite(e.target.value as any)}
                       className="w-full text-xs font-bold px-3 py-2.5 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:border-hydro"
                     >
-                      <option value="" disabled>— Choisir le chantier —</option>
+                      <option value="" disabled>— Choisir le site —</option>
                       {visibleSites.map(s => (
                         <option key={s} value={s}>{s}</option>
                       ))}
@@ -2945,9 +3006,23 @@ export function SettingsModule({
                     </select>
                   </div>
 
+                  {/* Sens */}
+                  <div className="space-y-1">
+                    <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400">Sens de la communication</span>
+                    <select
+                      data-testid="comm-sens"
+                      value={commSens}
+                      onChange={(e) => setCommSens(e.target.value as 'ENVOYEE' | 'RECUE')}
+                      className="w-full text-xs font-bold px-3 py-2 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:border-hydro"
+                    >
+                      <option value="ENVOYEE">Envoyée par Hydromines (ISO 14001 §7.4.3)</option>
+                      <option value="RECUE">Reçue d'une partie intéressée (ISO 14001 §7.4.1)</option>
+                    </select>
+                  </div>
+
                   {/* Destinataire */}
                   <div className="space-y-1">
-                    <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400">Destinataire Externe</span>
+                    <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400">{commSens === 'RECUE' ? 'Partie externe émettrice' : 'Destinataire Externe'}</span>
                     <select
                       value={commDestinataire}
                       onChange={(e) => setCommDestinataire(e.target.value as any)}
@@ -2958,6 +3033,39 @@ export function SettingsModule({
                       <option value="AUTRE">Autre partie intéressée externe</option>
                     </select>
                   </div>
+
+                  {categorieClientRequise && (
+                    <div className="space-y-1" data-testid="comm-categorie-client-bloc">
+                      <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400">Catégorie de l'échange avec le client (ISO 9001 §8.2.1) *</span>
+                      <select
+                        data-testid="comm-categorie-client"
+                        value={commCategorieClient}
+                        onChange={(e) => setCommCategorieClient(e.target.value as any)}
+                        className="w-full text-xs font-bold px-3 py-2 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:border-hydro"
+                      >
+                        <option value="">— Choisir —</option>
+                        {CATEGORIES_COMM_CLIENT.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+                      </select>
+                    </div>
+                  )}
+
+                  {commEnv && (
+                    <div className="space-y-1" data-testid="comm-obligation-bloc">
+                      <span className="block text-[9px] font-black uppercase tracking-widest text-slate-400">Texte légal qui impose cette communication (ISO 14001 §7.4.3){commDestinataire === 'AUTORITE' && commSens !== 'RECUE' ? ' *' : ''}</span>
+                      <select
+                        data-testid="comm-obligation"
+                        value={commObligationId}
+                        onChange={(e) => setCommObligationId(e.target.value)}
+                        className="w-full text-xs font-bold px-3 py-2 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:border-hydro"
+                      >
+                        <option value="">— Aucun —</option>
+                        {LAWS_DATA.filter(l => CATEGORIES_LOIS_ENV.includes(l.category)).map(l => <option key={l.id} value={l.id}>{l.title}</option>)}
+                      </select>
+                      {commDestinataire === 'AUTORITE' && commSens !== 'RECUE' && (
+                        <span className="block text-[10px] font-semibold text-slate-400">Une communication envoyée à l'autorité ne compte en 7.4 que si le texte qui l'impose est indiqué.</span>
+                      )}
+                    </div>
+                  )}
 
                   {/* Objet */}
                   <div className="space-y-1">
@@ -2985,6 +3093,27 @@ export function SettingsModule({
                     />
                   </div>
 
+                  {commSens === 'RECUE' && (
+                    <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-xl space-y-2" data-testid="comm-reponse-bloc">
+                      <span className="block text-[9px] font-black uppercase tracking-widest text-blue-700">Réponse d'Hydromines (si déjà donnée — sinon, à consigner plus tard depuis la liste)</span>
+                      <input
+                        type="date"
+                        data-testid="comm-reponse-date"
+                        value={commReponseDate}
+                        onChange={(e) => setCommReponseDate(e.target.value)}
+                        className="w-full text-xs font-bold px-3 py-2 bg-white border border-slate-100 rounded-xl focus:outline-none focus:border-hydro"
+                      />
+                      <textarea
+                        data-testid="comm-reponse-resume"
+                        rows={2}
+                        placeholder="Résumé de la réponse donnée (15 caractères minimum)"
+                        value={commReponseResume}
+                        onChange={(e) => setCommReponseResume(e.target.value)}
+                        className="w-full text-xs font-medium px-3 py-2 bg-white border border-slate-100 rounded-xl focus:outline-none focus:border-hydro"
+                      />
+                    </div>
+                  )}
+
                   {/* Décision Consignée */}
                   <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl">
                     <label className="flex items-start gap-2.5 cursor-pointer">
@@ -2995,7 +3124,7 @@ export function SettingsModule({
                         className="mt-0.5 w-4 h-4 rounded text-emerald-600 focus:ring-0"
                       />
                       <span className="text-xs font-bold text-emerald-950">
-                        Décision formelle de communiquer (ou non) consignée dans le SME (ISO 14001 §7.4.3)
+                        Décision de communiquer (ou non) consignée — utilisée par la clause 7.4 ISO 45001 ; non exigée par ISO 14001:2026 §7.4.3
                       </span>
                     </label>
                   </div>
@@ -3041,6 +3170,14 @@ export function SettingsModule({
                             <span className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded text-[8px] font-black uppercase font-mono">
                               {comm.destinataire}
                             </span>
+                            <span className={`px-2 py-0.5 rounded text-[8px] font-black uppercase font-mono ${comm.sens === 'RECUE' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}`}>
+                              {comm.sens === 'RECUE' ? 'Reçue' : 'Envoyée'}
+                            </span>
+                            {comm.categorieClient && (
+                              <span className="px-2 py-0.5 rounded text-[8px] font-black uppercase font-mono bg-indigo-100 text-indigo-800">
+                                §8.2.1 {CATEGORIES_COMM_CLIENT.find(c => c.id === comm.categorieClient)?.label.split(' (')[0] || comm.categorieClient}
+                              </span>
+                            )}
                             {comm.decisionConsignee && (
                               <span className="px-2 py-0.5 bg-emerald-600 text-white rounded text-[8px] font-black uppercase">
                                 ✓ Décision Consignée
@@ -3051,6 +3188,28 @@ export function SettingsModule({
                         </div>
                         <h4 className="text-xs font-bold text-slate-900 uppercase">{comm.objet}</h4>
                         <p className="text-xs text-slate-600 whitespace-pre-wrap">{comm.resume}</p>
+                        {comm.sens === 'RECUE' && comm.reponseDate && (
+                          <div className="p-2 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-900">
+                            <strong>Réponse du {comm.reponseDate} :</strong> {comm.reponseResume}
+                          </div>
+                        )}
+                        {comm.sens === 'RECUE' && !comm.reponseDate && (
+                          reponseEditId === comm.id ? (
+                            <div className="p-2 bg-blue-50 border border-blue-200 rounded-lg space-y-2" data-testid="comm-reponse-edit">
+                              <input type="date" data-testid="comm-reponse-edit-date" value={reponseEditDate} onChange={(e) => setReponseEditDate(e.target.value)} className="w-full text-xs font-bold px-3 py-2 bg-white border border-slate-100 rounded-xl" />
+                              <textarea data-testid="comm-reponse-edit-resume" rows={2} placeholder="Résumé de la réponse donnée (15 caractères minimum)" value={reponseEditResume} onChange={(e) => setReponseEditResume(e.target.value)} className="w-full text-xs font-medium px-3 py-2 bg-white border border-slate-100 rounded-xl" />
+                              <div className="flex gap-2 justify-end">
+                                <button type="button" onClick={() => setReponseEditId(null)} className="text-[9px] text-slate-500 font-bold uppercase cursor-pointer">Annuler</button>
+                                <button type="button" data-testid="comm-reponse-edit-save" onClick={() => handleSaveReponseComm(comm)} className="text-[9px] text-blue-700 font-black uppercase cursor-pointer">Enregistrer la réponse</button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-between p-2 bg-amber-50 border border-amber-200 rounded-lg">
+                              <span className="text-[10px] font-bold text-amber-800 uppercase">Réponse non consignée</span>
+                              <button type="button" data-testid="comm-reponse-open" onClick={() => { setReponseEditId(comm.id); setReponseEditDate(localDateStr()); setReponseEditResume(''); }} className="text-[9px] text-blue-700 font-black uppercase cursor-pointer">Consigner la réponse</button>
+                            </div>
+                          )
+                        )}
                         <div className="flex justify-end pt-1">
                           <button
                             type="button"
@@ -3168,6 +3327,13 @@ export function SettingsModule({
                       <option value="MULTIPLE">Intégré QSE / Multi-normes</option>
                     </select>
                   </div>
+
+                  {(msgNorme === 'ENVIRONNEMENT' || msgNorme === 'MULTIPLE') && (
+                    <label className="flex items-start gap-2 p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl cursor-pointer" data-testid="msg-resultats-bloc">
+                      <input data-testid="msg-resultats" type="checkbox" checked={msgResultats} onChange={(e) => setMsgResultats(e.target.checked)} className="mt-0.5 w-4 h-4" />
+                      <span className="text-[11px] font-semibold text-emerald-900">Ce message communique les résultats de la performance environnementale du mois (relevés, écarts aux seuils, objectifs) — ISO 14001 §9.1.1</span>
+                    </label>
+                  )}
 
                   {/* Contenu */}
                   <div className="space-y-1">
@@ -3960,7 +4126,7 @@ export function SettingsModule({
                 <div className="flex items-center gap-3">
                   <BrainCircuit className="w-6 h-6 text-indigo-650 animate-pulse" />
                   <h3 className="text-base font-black tracking-widest uppercase text-slate-900 leading-tight">
-                    SUPERVISION INTERNE & SYNTHÈSE MULTI-CHANTIER
+                    SUPERVISION INTERNE & SYNTHÈSE MULTI-SITE
                   </h3>
                 </div>
                 <p className="text-[11px] text-slate-500 uppercase tracking-wide max-w-2xl leading-relaxed">
@@ -3991,7 +4157,7 @@ export function SettingsModule({
                     <Activity className="w-5 h-5" />
                   </div>
                   <div className="space-y-1">
-                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Chantiers Actifs</p>
+                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Sites Actifs</p>
                     <p className="text-sm font-black text-slate-800 leading-none">{IA_SITES.length} CHANTIERS</p>
                     <p className="text-[9px] text-slate-400 uppercase">{IA_SITES.join(", ")}</p>
                   </div>
@@ -4053,7 +4219,7 @@ export function SettingsModule({
                 <div className="border-b border-dashed pb-3">
                   <h4 className="text-xs font-black uppercase text-slate-800 tracking-wider flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-cyan-600 animate-spin-slow" />
-                    SITUATION PAR CHANTIER (DONNÉES ENREGISTRÉES)
+                    SITUATION PAR SITE (DONNÉES ENREGISTRÉES)
                   </h4>
                   <p className="text-[9px] font-bold text-slate-400 uppercase">
                     Anomalies ouvertes, anomalies critiques et actions en retard, calculées à partir des données de la plateforme
@@ -4074,7 +4240,7 @@ export function SettingsModule({
                         <div className="flex items-center justify-between border-b pb-2 border-slate-200/60">
                           <span className="text-xs font-black text-slate-800 uppercase tracking-widest flex items-center gap-1.5">
                             <span className="w-2.5 h-2.5 rounded-full bg-[#1A365D]"></span>
-                            CHANTIER : {siteName}
+                            SITE : {siteName}
                           </span>
                           <div className="flex items-center gap-1.5">
                             <span className="px-2 py-0.5 bg-slate-100 border border-slate-200 rounded text-[8px] font-bold text-slate-600 uppercase">
@@ -4164,7 +4330,7 @@ export function SettingsModule({
                       <tr className="border-b uppercase text-[9px] font-black text-slate-400 tracking-widest">
                         <th className="py-2.5">Nom d'Utilisateur</th>
                         <th>Email / Profil</th>
-                        <th>Chantier</th>
+                        <th>Site</th>
                         <th>Minutes cumulées</th>
                         <th>Actions tracées</th>
                         <th>Alertes cyber</th>
@@ -4281,7 +4447,7 @@ export function SettingsModule({
                               RÉSUMÉ INTERNE : {selectedUserAcc.name || "Collaborateur"}
                             </h5>
                             <p className="text-[9px] font-bold text-slate-400 uppercase">
-                              Email: {selectedUserAcc.email} | Chantier : {selectedUserAcc.site || "SMI"}
+                              Email: {selectedUserAcc.email} | Site : {selectedUserAcc.site || "SMI"}
                             </p>
                           </div>
                         </div>

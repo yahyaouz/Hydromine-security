@@ -11,14 +11,14 @@ interface OnboardingPageProps {
 
 export function OnboardingPage({ fbUser, onComplete, onCancel }: OnboardingPageProps) {
   const [name, setName] = useState(fbUser.displayName || "");
-  const [fonction, setFonction] = useState("Responsable de chantier");
+  const [fonction, setFonction] = useState("Responsable de site");
   const [site, setSite] = useState("SMI");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const fonctions = [
-    "Responsable de chantier",
-    "Secrétaire de chantier",
+    "Responsable de site",
+    "Secrétaire de site",
     "Animateur de sécurité",
     "Responsable de secteur"
   ];
@@ -150,7 +150,7 @@ export function OnboardingPage({ fbUser, onComplete, onCancel }: OnboardingPageP
 
           {/* Site selection */}
           <div className="space-y-1">
-            <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Chantier Affecté</span>
+            <span className="block text-[8px] font-black text-slate-400 uppercase font-mono">Site Affecté</span>
             <div className="relative">
               <div className="absolute left-4 top-3.5 text-slate-400">
                 <MapPin className="w-4 h-4" />

@@ -50,6 +50,10 @@ const CATEGORIES_COMPTEURS = [
   "Qualité", "Production", "Matériel", "Équipement", "Environnement",
 ];
 
+// Catégories pour lesquelles la cause de la non-conformité est exigée à la résolution (ISO 14001 / 9001 §10.2 b)
+const CATEGORIES_CAUSE = ["Environnement", "ENV", "Qualité", "Production", "Matériel", "Équipement"];
+const CATEGORIES_ENV = ["Environnement", "ENV"];
+
 export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => void }) {
   const [showForm, setShowForm] = useState(false);
   const [mode, setMode] = useState<"individual" | "journalier">("individual");
@@ -277,7 +281,32 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
       return;
     }
 
+    const causeRequise = CATEGORIES_CAUSE.includes(e.categorie as string);
+    const cause = sanitizeInput(e.causeRacine || "").trim();
+    if (passeEnResolu && causeRequise && cause.length < 15) {
+      setModalError("La cause de la non-conformité est obligatoire (15 caractères minimum) : pourquoi est-elle arrivée ? (ISO §10.2 b)");
+      return;
+    }
+
+    const attenuationRequise = CATEGORIES_ENV.includes(e.categorie as string);
+    const attenuation = sanitizeInput(e.actionImmediate || "").trim();
+    if (passeEnResolu && attenuationRequise && attenuation.length < 15) {
+      setModalError("L'atténuation des impacts environnementaux est obligatoire (15 caractères minimum) : décrivez ce qui a été fait pour limiter les conséquences, ou pourquoi aucun impact n'a été constaté (ISO 14001 §10.2 a 2)");
+      return;
+    }
+
+    // ISO 9001:2026 §8.7.1 : après une correction, la conformité doit être vérifiée
+    const verifRequise = e.traitementNonConformite === "CORRECTION";
+    const verif = sanitizeInput(e.verificationApresCorrection || "").trim();
+    if (passeEnResolu && verifRequise && verif.length < 15) {
+      setModalError("La vérification de la conformité après correction est obligatoire (15 caractères minimum) : comment a-t-on vérifié que la correction est conforme ? (ISO 9001 §8.7.1)");
+      return;
+    }
+
     const next: Anomaly = { ...e, description, responsable, actionCorrective };
+    if (causeRequise && (cause || original?.causeRacine)) next.causeRacine = cause;
+    if (attenuationRequise && (attenuation || original?.actionImmediate)) next.actionImmediate = attenuation;
+    if (verifRequise && (verif || original?.verificationApresCorrection)) next.verificationApresCorrection = verif;
     if (e.statut === "RESOLU") {
       next.commentaireResolution = commentaire;
       if (passeEnResolu) {
@@ -865,7 +894,7 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                         : zonesConfigurees;
                       return zonesAffichees.length === 0 ? (
                         <p className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-[10px] font-bold text-amber-800">
-                          Aucun secteur configuré pour ce chantier. Ajoutez-les dans Paramètres › Chantiers.
+                          Aucun secteur configuré pour ce site. Ajoutez-les dans Paramètres › Configuration.
                         </p>
                       ) : (
                         <select
@@ -994,6 +1023,51 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                     />
                   </div>
                 )}
+
+                {editingAnomaly.statut === "RESOLU" && CATEGORIES_CAUSE.includes(editingAnomaly.categorie as string) && (
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+                      Cause de la non-conformité (ISO §10.2 b — 15 caractères minimum)
+                    </label>
+                    <textarea
+                      data-testid="ano-cause"
+                      className="w-full bg-amber-50/50 border border-amber-200 text-slate-800 rounded-2xl px-5 py-4 font-medium text-xs h-20"
+                      placeholder="Pourquoi la non-conformité est-elle arrivée ? (cause identifiée)"
+                      value={editingAnomaly.causeRacine || ""}
+                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, causeRacine: e.target.value })}
+                    />
+                  </div>
+                )}
+
+                {editingAnomaly.statut === "RESOLU" && CATEGORIES_ENV.includes(editingAnomaly.categorie as string) && (
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+                      Atténuation des impacts environnementaux (ISO 14001 §10.2 a 2 — 15 caractères minimum)
+                    </label>
+                    <textarea
+                      data-testid="ano-attenuation"
+                      className="w-full bg-amber-50/50 border border-amber-200 text-slate-800 rounded-2xl px-5 py-4 font-medium text-xs h-20"
+                      placeholder="Qu'a-t-on fait pour limiter les conséquences sur l'environnement ? (ou pourquoi aucun impact n'a été constaté)"
+                      value={editingAnomaly.actionImmediate || ""}
+                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, actionImmediate: e.target.value })}
+                    />
+                  </div>
+                )}
+
+                {editingAnomaly.statut === "RESOLU" && editingAnomaly.traitementNonConformite === "CORRECTION" && (
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+                      Vérification de la conformité après correction (ISO 9001 §8.7.1 — 15 caractères minimum)
+                    </label>
+                    <textarea
+                      data-testid="ano-verif-correction"
+                      className="w-full bg-amber-50/50 border border-amber-200 text-slate-800 rounded-2xl px-5 py-4 font-medium text-xs h-20"
+                      placeholder="Comment a-t-on vérifié que la correction est conforme ? (contrôle, mesure, validation du client)"
+                      value={editingAnomaly.verificationApresCorrection || ""}
+                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, verificationApresCorrection: e.target.value })}
+                    />
+                  </div>
+                )}
               </div>
 
               {modalError && (
@@ -1116,7 +1190,7 @@ export function AnomalyForm({ onSuccess, getZonesForSite, onDirtyChange }: { onS
     if (!data.categorie) return "ERREUR : Choisissez la catégorie HSE.";
     if (!data.criticite) return "ERREUR : Choisissez la criticité.";
     if (!(data.description || "").trim()) return "ERREUR : La description de l'anomalie est obligatoire.";
-    if (!data.zone) return "ERREUR : Aucun secteur choisi. Les secteurs se configurent dans Paramètres › Chantiers.";
+    if (!data.zone) return "ERREUR : Aucun secteur choisi. Les secteurs se configurent dans Paramètres › Configuration.";
     if (!(data.responsable || "").trim()) return "ERREUR : Le responsable de l'action est obligatoire.";
     if (["Qualité", "Production", "Matériel", "Équipement"].includes(data.categorie as string)) {
       if (!data.traitementNonConformite) return "ERREUR : Choisissez le traitement de la non-conformité (ISO 9001 §8.7.2).";
@@ -1255,7 +1329,7 @@ export function AnomalyForm({ onSuccess, getZonesForSite, onDirtyChange }: { onS
               </p>
             ) : activeZones.length === 0 ? (
               <p className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-[10px] font-bold text-amber-800">
-                Aucun secteur configuré pour ce chantier. Ajoutez-les dans Paramètres › Chantiers.
+                Aucun secteur configuré pour ce site. Ajoutez-les dans Paramètres › Configuration.
               </p>
             ) : (
               <select

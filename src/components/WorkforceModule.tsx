@@ -17,7 +17,7 @@ const HAB_TYPES: Habilitation["type"][] = [
 ];
 const FONCTIONS = [
   "Chef de poste", "Mineur", "Aide mineur", "Pompiste", "Conducteur d'engin", "Mécanicien", "Chaudronnier",
-  "Électricien", "Treuilliste", "Ouvrier", "Magasinier", "Responsable de chantier", "Secrétaire de chantier",
+  "Électricien", "Treuilliste", "Ouvrier", "Magasinier", "Responsable de site", "Secrétaire de site",
   "Boutefeu", "Boutefeu gardien de dépôt explosifs",
 ];
 const APTITUDES: { value: SuiviMedicalTravailleur["statutAptitude"]; label: string }[] = [
@@ -269,7 +269,7 @@ export function WorkforceModule({
           </div>
         )}
         {!isAdmin && (
-          <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Chantier : {effectiveSite}</p>
+          <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Site : {effectiveSite}</p>
         )}
         <div className="relative">
           <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />

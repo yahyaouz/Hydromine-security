@@ -1,4 +1,4 @@
-import type { EtapeCycleDeVie } from '../types';
+import type { EtapeCycleDeVie, EtapeCycleDeVieAncienne } from '../types';
 
 export interface IsoSiteDetail {
   text: string;
@@ -33,7 +33,7 @@ export const ISO_DETAILS: IsoDetail[] = [
     subtitle: "Santé & Sécurité au Travail",
     desc: "Structure clé intégrée pour le management des risques géotechniques, foration sous eau et contrôle de l'empoussièrement en milieu confiné.",
     badgeColor: "bg-[#1a7abe] text-white",
-    sites: "Tous les chantiers Excellence",
+    sites: "Tous les sites Excellence",
     cestQuoi: "La norme internationale de référence pour le management de la santé et de la sécurité au travail : elle fixe les exigences d'un système de management de la S&ST. Elle impose une approche systématique : identifier les dangers AVANT les accidents, pas après. Excellence l'utilise pour structurer et prouver sa maîtrise des risques sur ses chantiers souterrains.",
     exigences: [
       "Établir un processus continu et proactif d'identification des dangers et d'évaluation des risques (6.1.2)",
@@ -162,8 +162,8 @@ export const ISO_DETAILS: IsoDetail[] = [
     subtitle: "Gestion de la Qualité",
     desc: "Traçabilité rigoureuse des caractéristiques géologiques rencontrées, des mètres linéaires avancés et de la conformité des galeries au profil et au soutènement prescrits.",
     badgeColor: "bg-amber-600 text-white",
-    sites: "Tous les chantiers Excellence",
-    cestQuoi: "La norme de gestion de la qualité des processus. En exploitation minière sous-traitée, elle garantit que nos opérations (forage, minage, boulonnage, chargement) sont réalisées de manière reproductible, traçable et conforme aux exigences du donneur d'ordre. C'est la norme qui répond à la question : \"Est-ce qu'Excellence travaille toujours de la même façon, avec les mêmes standards, sur tous ses chantiers ?\"",
+    sites: "Tous les sites Excellence",
+    cestQuoi: "La norme de gestion de la qualité des processus. En exploitation minière sous-traitée, elle garantit que nos opérations (forage, minage, boulonnage, chargement) sont réalisées de manière reproductible, traçable et conforme aux exigences du donneur d'ordre. C'est la norme qui répond à la question : \"Est-ce qu'Excellence travaille toujours de la même façon, avec les mêmes standards, sur tous ses sites ?\"",
     exigences: [
       "Procédures opérationnelles standardisées pour chaque tâche critique (forage, minage, purge, boulonnage)",
       "Contrôle qualité des matériaux utilisés (explosifs, boulons Split Set, résine, EPI)",
@@ -221,7 +221,7 @@ export const ISO_DETAILS: IsoDetail[] = [
     subtitle: "Convention Internationale Minière",
     desc: "Convention internationale de l'OIT sur la sécurité et la santé dans les mines (1995), utilisée ici comme référence internationale de bonnes pratiques.",
     badgeColor: "bg-purple-600 text-white",
-    sites: "Tous les chantiers Excellence",
+    sites: "Tous les sites Excellence",
     cestQuoi: "Convention de l'Organisation internationale du Travail consacrée aux mines (1995). Sa force juridique au Maroc dépend de sa ratification, à confirmer par le responsable juridique ; elle sert ici de référence internationale de bonnes pratiques.",
     exigences: [
       "Se retirer d'une situation dangereuse : principe repris par l'ISO 45001 §7.3 e) (sensibilisation) et §5.4 (participation)",
@@ -394,17 +394,67 @@ export const ISO_DETAILS: IsoDetail[] = [
   }
 ];
 
+// Cycle de vie d'un mètre de galerie Hydromines : 7 étapes + l'entretien tout au long du cycle
+// (ISO 14001:2026 §6.1.2 note 1 : matières premières, conception, production, transport/livraison, utilisation, fin de vie ;
+//  annexe A.6.1.2 : exploitation et maintenance des installations). Méthode Hydromines du 23 novembre 2026.
 export const ETAPES_CYCLE_DE_VIE: readonly EtapeCycleDeVie[] = [
-  'ACHATS_APPROVISIONNEMENT',
-  'ACTIVITE_GALERIE',
-  'LOGISTIQUE_MATERIEL',
-  'FIN_DE_VIE_DECHETS'
+  'APPROVISIONNER',
+  'PREPARER',
+  'TRANSPORTER',
+  'CREUSER',
+  'DEBLAYER',
+  'REMETTRE',
+  'ELIMINER',
+  'ENTRETENIR'
 ] as const;
 
 export const ETAPES_CYCLE_DE_VIE_LABELS: Record<EtapeCycleDeVie, string> = {
-  ACHATS_APPROVISIONNEMENT: 'Achats et approvisionnement (gasoil, huiles, explosifs, consommables)',
-  ACTIVITE_GALERIE: 'Activité en galerie (foration, soutènement, marinage)',
-  LOGISTIQUE_MATERIEL: 'Logistique et transport de matériel',
-  FIN_DE_VIE_DECHETS: 'Fin de vie (huiles usagées, pneus, déchets de chantier, matériel réformé)'
+  APPROVISIONNER: "1. Approvisionner (matières premières) : explosifs et gasoil achetés au donneur d'ordre ; boulons, grillage, air, eau et électricité fournis par lui ; huiles, graisses, filtres, pièces, taillants et barres achetés à nos fournisseurs",
+  PREPARER: '2. Préparer (conception) : plans de tir et de foration, méthodes de travail',
+  TRANSPORTER: "3. Transporter : explosifs du dépôt central du donneur d'ordre jusqu'au front, gasoil jusqu'aux engins, déplacement des engins et des équipes",
+  CREUSER: "4. Creuser (production) : foration, chargement et tir, aérage après le tir, purge, boulonnage, pompage de l'exhaure",
+  DEBLAYER: "5. Déblayer : marinage par nos engins vers les cheminées ou anciennes galeries désignées par le donneur d'ordre",
+  REMETTRE: '6. Remettre (livraison) : galerie remise propre à la fin des travaux (sans déchets, sans fuite, sans explosif non tiré)',
+  ELIMINER: "7. Éliminer (fin de vie) : huiles usagées, filtres, chiffons souillés, emballages d'explosifs, ferrailles, pneus, batteries, matériel réformé",
+  ENTRETENIR: "↻ Entretenir (tout au long du cycle) : atelier (vidanges, lavage, fosse des engins) et parking Hydromines (cuve de gasoil, douches, eaux usées, magasin, bureaux)"
+};
+
+export const ETAPES_CYCLE_DE_VIE_COURT: Record<EtapeCycleDeVie, string> = {
+  APPROVISIONNER: 'Approvisionner',
+  PREPARER: 'Préparer',
+  TRANSPORTER: 'Transporter',
+  CREUSER: 'Creuser',
+  DEBLAYER: 'Déblayer',
+  REMETTRE: 'Remettre',
+  ELIMINER: 'Éliminer',
+  ENTRETENIR: 'Entretenir'
+};
+
+export const ETAPES_ANCIENNES_LABELS: Record<EtapeCycleDeVieAncienne, string> = {
+  ACHATS_APPROVISIONNEMENT: 'Achats & Approvisionnement',
+  ACTIVITE_GALERIE: 'Activités minières en galerie',
+  LOGISTIQUE_MATERIEL: 'Logistique & Maintenance du matériel',
+  FIN_DE_VIE_DECHETS: 'Fin de vie & Déchets',
+  INSTALLATIONS_SURFACE: 'Parking Hydromines (surface)'
+};
+
+// Correspondance des anciennes étapes : null quand l'ancienne étape couvre plusieurs nouvelles (à reclasser à la main)
+const ETAPES_ANCIENNES_VERS_NOUVELLES: Record<EtapeCycleDeVieAncienne, EtapeCycleDeVie | null> = {
+  ACHATS_APPROVISIONNEMENT: 'APPROVISIONNER',
+  ACTIVITE_GALERIE: 'CREUSER',
+  LOGISTIQUE_MATERIEL: null,
+  FIN_DE_VIE_DECHETS: 'ELIMINER',
+  INSTALLATIONS_SURFACE: 'ENTRETENIR'
+};
+
+export const estEtapeAncienne = (code?: string | null): code is EtapeCycleDeVieAncienne =>
+  Boolean(code) && Object.prototype.hasOwnProperty.call(ETAPES_ANCIENNES_LABELS, code as string);
+
+// Ramène une étape (nouvelle ou ancienne) à une étape du cycle actuel, ou null si elle est à reclasser
+export const normaliserEtapeCycleDeVie = (code?: string | null): EtapeCycleDeVie | null => {
+  if (!code) return null;
+  if ((ETAPES_CYCLE_DE_VIE as readonly string[]).includes(code)) return code as EtapeCycleDeVie;
+  if (estEtapeAncienne(code)) return ETAPES_ANCIENNES_VERS_NOUVELLES[code];
+  return null;
 };
 

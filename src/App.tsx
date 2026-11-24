@@ -786,10 +786,10 @@ export default function App() {
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 font-sans">
         <div className="bg-white rounded-[2.5rem] border border-slate-200/60 p-10 shadow-xl max-w-md w-full text-center space-y-4">
           <ShieldAlert className="w-14 h-14 text-amber-500 mx-auto" />
-          <h2 className="text-base font-black uppercase tracking-tight text-slate-900">Aucun chantier affecté</h2>
+          <h2 className="text-base font-black uppercase tracking-tight text-slate-900">Aucun site affecté</h2>
           <p className="text-xs text-slate-500 font-medium leading-relaxed">
-            Votre compte ({roleLabel(user)}) n'est rattaché à aucun chantier valide.
-            Demandez au Superadmin de vous affecter à votre chantier (SMI, Oumejrane, Koudia, Ouansimi ou Bou-Azzer).
+            Votre compte ({roleLabel(user)}) n'est rattaché à aucun site valide.
+            Demandez au Superadmin de vous affecter à votre site (SMI, Oumejrane, Koudia, Ouansimi ou Bou-Azzer).
           </p>
           <button
             type="button"
@@ -1277,7 +1277,7 @@ export default function App() {
                     : "bg-slate-50 border-slate-200 text-slate-800"
                 }`}
               >
-                Chantier Actif : <span className="text-hydro font-black">{user?.site || "SMI"}</span>
+                Site Actif : <span className="text-hydro font-black">{user?.site || "SMI"}</span>
               </div>
             )}
 
@@ -1954,7 +1954,7 @@ export default function App() {
                                   )}
                                 </div>
                                 <h5 className="text-[11px] font-black text-slate-900">
-                                  SMI Visite - Chantier {audit.chantier || "N/A"}
+                                  SMI Visite - Site {audit.chantier || "N/A"}
                                 </h5>
                                 <p className="text-[10px] text-slate-500">
                                   Créé par: **{audit.auditeur}** (

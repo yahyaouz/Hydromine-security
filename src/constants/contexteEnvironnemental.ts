@@ -57,25 +57,62 @@ export const ENGAGEMENTS_POLITIQUE: EngagementPolitiqueConfig[] = [
   }
 ];
 
+// Cycle de vie d'un mètre de galerie Hydromines (ISO 14001:2026 §4.3 e, §6.1.2 note 1, annexe A.6.1.2).
+// Méthode Hydromines du 23 novembre 2026. Les textes d'aide décrivent qui fournit quoi ; le niveau
+// (maîtrise / influence) est choisi et justifié chantier par chantier.
 export const ETAPES_CYCLE_VIE_CONFIG = [
   {
-    etape: 'ACHATS_APPROVISIONNEMENT' as const,
-    libelle: 'Achats & Approvisionnement',
-    aide: 'Achat et livraison des explosifs, du gasoil, des pièces de rechange et matériels de foration'
+    etape: 'APPROVISIONNER' as const,
+    libelle: '1. Approvisionner — matières premières',
+    aide: "Explosifs et gasoil achetés au donneur d'ordre et livrés sur site (dépôt central du donneur d'ordre) ; boulons, grillage, air comprimé, eau et électricité fournis par lui ; huiles, graisses, filtres, pièces de rechange, taillants et barres achetés à nos fournisseurs"
   },
   {
-    etape: 'ACTIVITE_GALERIE' as const,
-    libelle: 'Activités minières en galerie',
-    aide: 'Foration, tir à l\'explosif, marinage, boulonnage et purge, pompage des eaux d\'exhaure'
+    etape: 'PREPARER' as const,
+    libelle: '2. Préparer — conception',
+    aide: "Plans de tir et de foration établis par Hydromines, choix des méthodes de travail (quantité d'explosif, poussières, vibrations, hors-profil)"
   },
   {
-    etape: 'LOGISTIQUE_MATERIEL' as const,
-    libelle: 'Logistique & Maintenance du matériel',
-    aide: 'Entretien des engins de foration, maintenance en atelier surface/fond, manutention'
+    etape: 'TRANSPORTER' as const,
+    libelle: '3. Transporter',
+    aide: "Transport des explosifs du dépôt central jusqu'au front par Hydromines, ravitaillement des engins en gasoil, déplacement des engins et des équipes"
   },
   {
-    etape: 'FIN_DE_VIE_DECHETS' as const,
-    libelle: 'Fin de vie & Déchets',
-    aide: 'Déchets de chantier, huiles usagées de vidange, emballages et déchets d\'explosifs'
+    etape: 'CREUSER' as const,
+    libelle: '4. Creuser — production',
+    aide: "Foration, chargement et tir, aérage après le tir, purge, boulonnage, pompage des eaux d'exhaure (consommation d'air, d'eau et d'électricité)"
+  },
+  {
+    etape: 'DEBLAYER' as const,
+    libelle: '5. Déblayer',
+    aide: "Marinage par les engins Hydromines vers les cheminées ou les anciennes galeries désignées par le donneur d'ordre (la destination est décidée par lui)"
+  },
+  {
+    etape: 'REMETTRE' as const,
+    libelle: '6. Remettre — livraison',
+    aide: "Galerie remise au donneur d'ordre à la fin des travaux (selon le chantier : 2, 3, 6 mois ou plus), propre : sans déchets, sans fuite, sans explosif non tiré"
+  },
+  {
+    etape: 'ELIMINER' as const,
+    libelle: '7. Éliminer — fin de vie',
+    aide: "Huiles usagées, filtres, chiffons souillés, emballages d'explosifs (éliminés par Hydromines), ferrailles, pneus, batteries, matériel réformé ; en quittant un site, Hydromines reprend son matériel"
+  },
+  {
+    etape: 'ENTRETENIR' as const,
+    libelle: '↻ Entretenir — tout au long du cycle',
+    aide: "Atelier (vidanges, lavage, fosse des engins) et parking Hydromines en surface (administration, véhicules, espace des équipes, cuve de gasoil, douches, placards, magasin, eaux usées)"
   }
 ];
+
+// Unités fixées par le formulaire de relevé environnemental (Paramètres > Données environnement).
+// Un seuil n'est comparé à un relevé que s'il est exprimé dans la même unité.
+export const UNITE_MESURE_ENV: Record<'poussieres' | 'consommationEau' | 'consommationGasoil' | 'dechetsProduits', string> = {
+  poussieres: 'mg/m³',
+  consommationEau: 'm³',
+  consommationGasoil: 'L',
+  dechetsProduits: 'kg',
+};
+
+export const uniteSeuilCompatible = (parametre: string, unite: string | undefined): boolean => {
+  const attendue = (UNITE_MESURE_ENV as Record<string, string>)[parametre];
+  return Boolean(attendue && unite && unite.trim().toLowerCase() === attendue.toLowerCase());
+};

@@ -187,7 +187,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     version: 'v1.0',
     dateProchRevision: '',   // Sera calculée à l'initialisation
     responsable: 'Direction Générale',
-    description: 'Engagement écrit de la direction sur la politique HSE. Doit être signée, datée, diffusée à tous les agents et affichée sur les chantiers.',
+    description: 'Engagement écrit de la direction sur la politique HSE. Doit être signée, datée, diffusée à tous les agents et affichée sur les sites.',
     obligatoire: true,
     exigeParNorme: true,
     delaiRevisionMois: 12
@@ -229,7 +229,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     version: 'v1.0',
     dateProchRevision: '',
     responsable: 'Responsable HSE',
-    description: 'Identification et évaluation de tous les risques professionnels spécifiques au chantier SMI : purge, boulonnage, explosifs, LHD, espaces confinés, circulation. À mettre à jour après chaque accident ou changement de méthode.',
+    description: 'Identification et évaluation de tous les risques professionnels spécifiques au site SMI : purge, boulonnage, explosifs, LHD, espaces confinés, circulation. À mettre à jour après chaque accident ou changement de méthode.',
     obligatoire: true,
     exigeParNorme: true,
     delaiRevisionMois: 12
@@ -243,7 +243,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     version: 'v1.0',
     dateProchRevision: '',
     responsable: 'Responsable HSE',
-    description: 'DIR spécifique au chantier OUMEJRANE : forage, minage, chargement, premiers secours prioritaires.',
+    description: 'DIR spécifique au site OUMEJRANE : forage, minage, chargement, premiers secours prioritaires.',
     obligatoire: true,
     exigeParNorme: true,
     delaiRevisionMois: 12
@@ -257,7 +257,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     version: 'v1.0',
     dateProchRevision: '',
     responsable: 'Responsable HSE',
-    description: 'DIR spécifique au chantier KOUDIA : avancement et marinage (LHD), stabilité des fronts.',
+    description: 'DIR spécifique au site KOUDIA : avancement et marinage (LHD), stabilité des fronts.',
     obligatoire: true,
     exigeParNorme: true,
     delaiRevisionMois: 12
@@ -383,7 +383,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     version: 'v1.0',
     dateProchRevision: '',
     responsable: 'Direction Générale',
-    description: 'Plan de prévention établi avec le donneur d\'ordre du chantier. Il définit les responsabilités et la coordination en matière de santé et de sécurité entre les deux parties (ISO 45001 §8.1.1 : coordonner avec les autres employeurs présents sur le lieu de travail).',
+    description: 'Plan de prévention établi avec le donneur d\'ordre du site. Il définit les responsabilités et la coordination en matière de santé et de sécurité entre les deux parties (ISO 45001 §8.1.1 : coordonner avec les autres employeurs présents sur le lieu de travail).',
     obligatoire: true,
     exigeParNorme: true,
     delaiRevisionMois: 12
@@ -523,7 +523,21 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     version: 'v1.0',
     dateProchRevision: '',
     responsable: 'Responsable HSE',
-    description: 'Critères de fonctionnement et dispositions de maîtrise sur chantier.',
+    description: 'Critères de fonctionnement et dispositions de maîtrise sur site.',
+    obligatoire: true,
+    exigeParNorme: true,
+    delaiRevisionMois: 12
+  },
+  {
+    titre: 'Processus de communication environnementale',
+    categorie: 'PROCEDURE',
+    normeLabel: 'ISO 14001:2026 — Clause 7.4',
+    clauseId: '14001-7.4',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'Ce qui est communiqué, quand, avec qui et comment, en interne et en externe ; prise en compte des obligations de conformité.',
     obligatoire: true,
     exigeParNorme: true,
     delaiRevisionMois: 12
@@ -742,7 +756,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
   {
     titre: 'Preuve d\'Engagement de la Direction — ISO 9001 (Leadership)',
     categorie: 'AUTRE',
-    normeLabel: 'ISO 9001:2026 — Clause 5.1',
+    normeLabel: 'ISO 9001:2026 — Clause 5.1.1 a à l',
     clauseId: '9001-5.1',
     site: 'TOUS',
     version: 'v1.0',
@@ -755,7 +769,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
   {
     titre: 'Culture Qualité et Éthique',
     categorie: 'AUTRE',
-    normeLabel: 'ISO 9001:2026 — Clause 5.1.1',
+    normeLabel: 'ISO 9001:2026 — Clause 5.1.1 i',
     clauseId: '9001-5.1.1',
     site: 'TOUS',
     version: 'v1.0',
@@ -801,7 +815,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     dateProchRevision: '',
     responsable: 'Responsable HSE',
     description: 'Procédure de traitement des non-conformités opérationnelles : détection, enregistrement, analyse des causes, actions correctives, clôture et vérification d\'efficacité.',
-    obligatoire: true,
+    obligatoire: false, // doublon de « Procédure de Maîtrise des Éléments de Sortie Non Conformes » (9001-8.7-doc), seule exigée depuis le 24 novembre 2026
     delaiRevisionMois: 24
   },
   {
@@ -891,7 +905,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     site: 'TOUS',
     version: 'v1.0',
     dateProchRevision: '',
-    responsable: 'Responsable de chantier',
+    responsable: 'Responsable de site',
     description: 'Document définissant les exigences du service (exigences légales et réglementaires applicables, exigences nécessaires jugées par Hydromines) et la capacité à y répondre (ISO 9001:2026 §8.2.2).',
     obligatoire: true,
     delaiRevisionMois: 24
@@ -904,7 +918,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     site: 'TOUS',
     version: 'v1.0',
     dateProchRevision: '',
-    responsable: 'Responsable de chantier',
+    responsable: 'Responsable de site',
     description: 'Procédure et enregistrements de la revue avant engagement : exigences du client, écarts avec les exigences antérieures, résultats de la revue (ISO 9001:2026 §8.2.3).',
     obligatoire: true,
     delaiRevisionMois: 12
@@ -917,7 +931,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     site: 'TOUS',
     version: 'v1.0',
     dateProchRevision: '',
-    responsable: 'Responsable de chantier',
+    responsable: 'Responsable de site',
     description: 'Procédure de mise à jour et de communication des informations documentées lorsque les exigences du client changent (ISO 9001:2026 §8.2.4).',
     obligatoire: true,
     delaiRevisionMois: 24
@@ -930,7 +944,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     site: 'TOUS',
     version: 'v1.0',
     dateProchRevision: '',
-    responsable: 'Responsable de chantier',
+    responsable: 'Responsable de site',
     description: 'Moyens d\'identification des éléments de sortie de la prestation et informations de traçabilité nécessaires comme preuve (ISO 9001:2026 §8.5.2).',
     obligatoire: true,
     delaiRevisionMois: 24
@@ -943,8 +957,8 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     site: 'TOUS',
     version: 'v1.0',
     dateProchRevision: '',
-    responsable: 'Responsable de chantier',
-    description: 'Registre des biens fournis par le client et utilisés sur le chantier : identification, vérification, protection, et notification en cas de perte ou de dégradation (ISO 9001:2026 §8.5.3).',
+    responsable: 'Responsable de site',
+    description: 'Registre des biens fournis par le client et utilisés sur le site : identification, vérification, protection, et notification en cas de perte ou de dégradation (ISO 9001:2026 §8.5.3).',
     obligatoire: true,
     delaiRevisionMois: 12
   },
@@ -956,8 +970,21 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     site: 'TOUS',
     version: 'v1.0',
     dateProchRevision: '',
-    responsable: 'Responsable de chantier',
+    responsable: 'Responsable de site',
     description: 'Mesures de préservation des éléments de sortie pendant la prestation : identification, manutention, stockage, protection (ISO 9001:2026 §8.5.4).',
+    obligatoire: true,
+    delaiRevisionMois: 24
+  },
+  {
+    titre: 'Plan de Maîtrise du Forage',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 9001:2026 — Clause 8.1',
+    clauseId: '9001-8.1',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable de site',
+    description: 'Exigences du donneur d\'ordre, critères d\'acceptation de la galerie, critères du processus de forage et de tir, maîtrise sur le terrain, ressources, et actions pour prévenir l\'erreur humaine (ISO 9001:2026 §8.1 a à e et §8.5.1 g).',
     obligatoire: true,
     delaiRevisionMois: 24
   },
@@ -969,7 +996,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     site: 'TOUS',
     version: 'v1.0',
     dateProchRevision: '',
-    responsable: 'Responsable de chantier',
+    responsable: 'Responsable de site',
     description: 'Revue et maîtrise des modifications de la prestation, avec preuves des résultats de la revue, des personnes autorisant et des actions (ISO 9001:2026 §8.5.6).',
     obligatoire: true,
     delaiRevisionMois: 24
@@ -995,7 +1022,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     site: 'TOUS',
     version: 'v1.0',
     dateProchRevision: '',
-    responsable: 'Responsable de chantier',
+    responsable: 'Responsable de site',
     description: 'Matrice déterminant les communications internes et externes pertinentes pour le SMQ : sur quoi, quand, avec qui, comment et qui communique (ISO 9001:2026 §7.4 a–e).',
     obligatoire: true,
     delaiRevisionMois: 24
@@ -1014,6 +1041,34 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     delaiRevisionMois: 24
   },
   {
+    titre: 'Matrice des compétences environnementales',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 14001:2026 — Clause 7.2',
+    clauseId: '14001-7.2-matrice',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'Compétences nécessaires par fonction pour les travaux ayant une incidence sur la performance environnementale et la capacité à respecter les obligations de conformité (chef de poste, mineur, boutefeu, conducteur d\'engin, mécanicien, etc.), avec la preuve de compétence conservée (ISO 14001:2026 §7.2).',
+    obligatoire: true,
+    exigeParNorme: false,
+    delaiRevisionMois: 24
+  },
+  {
+    titre: 'Applicabilité des exigences de cycle de vie (§8.1 a et d)',
+    categorie: 'AUTRE',
+    normeLabel: 'ISO 14001:2026 — Clause 8.1',
+    clauseId: '14001-8.1',
+    site: 'TOUS',
+    version: 'v1.0',
+    dateProchRevision: '',
+    responsable: 'Responsable HSE',
+    description: 'Justification, pour une activité de services miniers (forage de galeries, marinage, tir), de l\'applicabilité des points a (conception) et d (information sur les impacts du transport, de l\'utilisation, du traitement de fin de vie et de l\'élimination finale) de §8.1, et des points b et c (maîtrise des prestataires et fournisseurs, communication des exigences). Document à rédiger par Hydromines.',
+    obligatoire: true,
+    exigeParNorme: false,
+    delaiRevisionMois: 24
+  },
+  {
     titre: 'Matrice des Compétences par Fonction',
     categorie: 'AUTRE',
     normeLabel: 'ISO 9001:2026 — Clause 7.2',
@@ -1021,7 +1076,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     site: 'TOUS',
     version: 'v1.0',
     dateProchRevision: '',
-    responsable: 'Responsable de chantier',
+    responsable: 'Responsable de site',
     description: 'Matrice des compétences nécessaires par fonction (chef de poste, mineur, aide mineur, boutefeu, conducteur d\'engin, mécanicien, électricien, etc.) pour les travaux ayant une incidence sur la performance du SMQ (ISO 9001:2026 §7.2 a).',
     obligatoire: true,
     delaiRevisionMois: 24
@@ -1079,7 +1134,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     delaiRevisionMois: 12
   },
   {
-    titre: 'Déclaration d\'Exclusion de Périmètre ISO 9001 (Clause 8.3)',
+    titre: 'Applicabilité des exigences ISO 9001 (domaine d\'application)',
     categorie: 'AUTRE',
     normeLabel: 'ISO 9001:2026 — Clause 4.3',
     clauseId: '9001-4.3-exclusion',
@@ -1087,7 +1142,7 @@ export const DOCUMENTS_OBLIGATOIRES: DocumentTemplate[] = [
     version: 'v1.0',
     dateProchRevision: '',
     responsable: 'Direction Générale',
-    description: 'Déclaration formelle d\'exclusion de la clause 8.3 (conception et développement) du périmètre du système de management qualité, Hydromines étant un prestataire de services de sous-traitance minière sans activité de conception ni de fabrication de produits physiques, conformément à la clause 4.3 qui autorise ce type d\'exclusion justifiée. La clause 8.2 (exigences pour les produits ET SERVICES) est applicable et couverte par les clauses 9001-8.2, 9001-8.2.2, 9001-8.2.3 et 9001-8.2.4, la relation avec le client (actuellement Groupe Managem) constituant une prestation de service à part entière. Sur le chantier SMI, les mètres avancés sont mesurés et relevés par le service géométrie du client avec ses propres appareils : Hydromines ne les possède ni ne les étalonne, la preuve de conformité des mètres est l\'attachement mensuel signé (ISO 9001:2026 §7.1.5.1 : ressources de mesure utilisées par l\'organisme pour vérifier la conformité). À confirmer chantier par chantier. Activités après livraison (ISO 9001:2026 §8.5.5) : aucune n\'est requise à SMI, car les services du client (géologues, géomètres, responsables et ingénieurs) suivent les travaux en continu et visitent les chantiers, et l\'attachement mensuel signé vaut acceptation ; aucune reprise ni garantie après signature. À confirmer chantier par chantier.',
+    description: 'Partie du domaine d\'application qui justifie chaque exigence ISO 9001 jugée non applicable (ISO 9001:2026 §4.3 : le domaine d\'application doit fournir une justification pour toute exigence non applicable, sous forme d\'information documentée). §8.3 Conception et développement : non applicable. Hydromines creuse les galeries selon les plans et les exigences du donneur d\'ordre (actuellement Groupe Managem) ; elle ne conçoit ni ne développe aucun produit ni service. La clause 8.2 (exigences relatives aux services) reste applicable et couverte par 9001-8.2, 9001-8.2.2, 9001-8.2.3 et 9001-8.2.4. §7.1.5 Ressources pour la surveillance et la mesure : non applicable. Hydromines n\'utilise aucun appareil à elle pour vérifier la conformité de la galerie (section, direction, longueur) : les mètres sont mesurés par le service géométrie du donneur d\'ordre avec ses propres appareils, et la preuve est l\'attachement mensuel signé (décision Hydromines du 23 novembre 2026). §8.5.5 Activités après livraison : applicable selon le contrat. La galerie est remise à la fin des travaux, après vérification du site par les équipes du donneur d\'ordre ; le plus souvent, aucune activité n\'est demandée ensuite. Une reprise demandée après la remise est traitée comme retour du client et non-conformité détectée après la livraison (§8.2.1 c et §8.7.1). La conformité ne peut être déclarée que si ces exigences non applicables n\'ont pas d\'incidence sur la conformité du service et la satisfaction du client (§4.3). À confirmer site par site (chaque mine et son donneur d\'ordre).',
     obligatoire: true,
     delaiRevisionMois: 36
   }

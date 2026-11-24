@@ -621,7 +621,7 @@ export function LawModule() {
     setLogs(db.getLoiEditLogs());
 
     if (hadActiveDecl) {
-      setExigenceNotice("La déclaration d'absence d'exigence écrite pour ce chantier a été automatiquement clôturée par l'ajout de cette exigence.");
+      setExigenceNotice("La déclaration d'absence d'exigence écrite pour ce site a été automatiquement clôturée par l'ajout de cette exigence.");
     }
 
     setNewIntitule('');
@@ -746,8 +746,8 @@ export function LawModule() {
     return (
       <div className="p-6">
         <div className="max-w-xl mx-auto bg-amber-50 border border-amber-200 rounded-2xl p-6 text-center space-y-2" data-testid="law-no-scope">
-          <p className="text-sm font-black text-amber-900 uppercase tracking-wider">Aucun chantier affecté</p>
-          <p className="text-xs text-amber-800 font-semibold">Votre compte n'est rattaché à aucun chantier valide. Le Superadmin doit vous affecter un chantier dans Paramètres.</p>
+          <p className="text-sm font-black text-amber-900 uppercase tracking-wider">Aucun site affecté</p>
+          <p className="text-xs text-amber-800 font-semibold">Votre compte n'est rattaché à aucun site valide. Le Superadmin doit vous affecter un site dans Paramètres.</p>
         </div>
       </div>
     );
@@ -1439,7 +1439,7 @@ export function LawModule() {
               </h3>
             </div>
             <p className="text-slate-500 font-medium text-sm">
-              La valeur applicable est celle fixée par la réglementation en vigueur et par la procédure du chantier, à confirmer avec le donneur d'ordre et le médecin du travail.
+              La valeur applicable est celle fixée par la réglementation en vigueur et par la procédure du site, à confirmer avec le donneur d'ordre et le médecin du travail.
             </p>
           </div>
         </div>
@@ -1469,7 +1469,7 @@ export function LawModule() {
 
                 <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
                   <p className="text-xs font-bold text-slate-600">
-                    Valeur applicable : à fixer pour chaque chantier avec le donneur d'ordre et le médecin du travail.
+                    Valeur applicable : à fixer pour chaque site avec le donneur d'ordre et le médecin du travail.
                   </p>
                 </div>
 
@@ -1507,7 +1507,7 @@ export function LawModule() {
                     ISO 14001 §6.1.3 & §9.1.2
                   </span>
                   <span className="text-[10px] font-black uppercase tracking-widest text-slate-300 bg-white/10 px-3 py-1 rounded-full">
-                    Chantier : {selectedSite}
+                    Site : {selectedSite}
                   </span>
                 </div>
                 <h3 className="text-lg font-black text-white tracking-wide uppercase">
@@ -1619,7 +1619,7 @@ export function LawModule() {
                       Nouvelle obligation de conformité
                     </h4>
                     <p className="text-xs text-slate-500 font-medium">
-                      Périmètre ciblé : {newSite === 'TOUS' ? 'Tous les chantiers' : newSite}
+                      Périmètre ciblé : {newSite === 'TOUS' ? 'Tous les sites' : newSite}
                     </p>
                   </div>
                 </div>
@@ -1710,7 +1710,7 @@ export function LawModule() {
                   </label>
                   <input
                     type="text"
-                    placeholder="ex: Responsable HSE Chantier"
+                    placeholder="ex: Responsable HSE Site"
                     value={newResponsable}
                     onChange={(e) => setNewResponsable(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-900 focus:ring-2 focus:ring-hydro/20"
@@ -1720,7 +1720,7 @@ export function LawModule() {
                 {/* Périmètre (Site) */}
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider">
-                    Chantier / Périmètre
+                    Site / Périmètre
                   </label>
                   {canCreateGlobal ? (
                     <select
@@ -1729,11 +1729,11 @@ export function LawModule() {
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-900 focus:ring-2 focus:ring-hydro/20"
                     >
                       <option value={selectedSite}>Site actif : {selectedSite}</option>
-                      <option value="TOUS">TOUS les chantiers (Applicable partout)</option>
+                      <option value="TOUS">TOUS les sites (Applicable partout)</option>
                     </select>
                   ) : (
                     <div className="bg-slate-100 border border-slate-200 rounded-xl px-4 py-3 text-xs font-black text-slate-700">
-                      {selectedSite} (Chantier assigné)
+                      {selectedSite} (Site assigné)
                     </div>
                   )}
                 </div>
@@ -1800,10 +1800,10 @@ export function LawModule() {
                 </div>
                 <div className="space-y-2">
                   <h4 className="text-base font-black text-slate-900 uppercase tracking-wider">
-                    Aucune exigence écrite enregistrée pour le chantier {selectedSite}
+                    Aucune exigence écrite enregistrée pour le site {selectedSite}
                   </h4>
                   <p className="text-xs text-slate-600 leading-relaxed max-w-3xl">
-                    Si aucune exigence écrite n'existe pour ce chantier, cette situation peut être consignée par une <strong>déclaration nominative, datée et justifiée</strong> du responsable HSE (mode de traçabilité de l'application). La norme demande à l'organisme de déterminer la fréquence d'évaluation de sa conformité (§9.1.2).
+                    Si aucune exigence écrite n'existe pour ce site, cette situation peut être consignée par une <strong>déclaration nominative, datée et justifiée</strong> du responsable HSE (mode de traçabilité de l'application). La norme demande à l'organisme de déterminer la fréquence d'évaluation de sa conformité (§9.1.2).
                   </p>
                 </div>
               </div>
@@ -1937,7 +1937,7 @@ export function LawModule() {
                             {srcBadge.label}
                           </span>
                           <span className="text-[9px] font-black bg-slate-900 text-white px-3 py-1.5 rounded-full uppercase tracking-wider">
-                            {ex.site === 'TOUS' ? 'Tous les chantiers' : `Chantier : ${ex.site}`}
+                            {ex.site === 'TOUS' ? 'Tous les sites' : `Site : ${ex.site}`}
                           </span>
                           {ex.theme && (
                             <span className="text-[9px] font-black bg-slate-100 text-slate-700 px-3 py-1.5 rounded-full uppercase tracking-wider border border-slate-200">
@@ -1954,7 +1954,7 @@ export function LawModule() {
                         {/* Retirer bouton */}
                         {canEditEx && (confirmRetirerId === ex.id ? (
                           <div className="flex items-center gap-2" data-testid="ex-retirer-confirm-box">
-                            <span className="text-[10px] font-bold text-slate-600">Retirer cette exigence du chantier ?</span>
+                            <span className="text-[10px] font-bold text-slate-600">Retirer cette exigence du site ?</span>
                             <button type="button" data-testid="ex-retirer-confirm" onClick={() => handleRetirerExigence(ex.id)} className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer">Oui, retirer</button>
                             <button type="button" onClick={() => setConfirmRetirerId(null)} className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer">Annuler</button>
                           </div>
@@ -1963,7 +1963,7 @@ export function LawModule() {
                             type="button"
                             data-testid="ex-retirer"
                             onClick={() => setConfirmRetirerId(ex.id)}
-                            title="Archiver cette exigence (retirer du chantier sans suppression physique)"
+                            title="Archiver cette exigence (retirer du site sans suppression physique)"
                             className="px-3 py-1.5 text-[10px] font-bold text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all cursor-pointer flex items-center gap-1.5"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1997,7 +1997,7 @@ export function LawModule() {
 
                       {!canEditEx && (
                         <p className="text-[10px] font-bold text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2" data-testid="ex-readonly">
-                          Exigence Groupe (tous les chantiers) : lecture seule, modifiable par l'administration HSE.
+                          Exigence Groupe (tous les sites) : lecture seule, modifiable par l'administration HSE.
                         </p>
                       )}
                       {/* Formulaire inline d'évaluation */}
@@ -2014,7 +2014,7 @@ export function LawModule() {
                           <div className="space-y-1.5">
                             <div className="flex justify-between items-center flex-wrap gap-1">
                               <label className="text-[10px] font-black uppercase text-slate-500 tracking-wider">
-                                1. Applicabilité au chantier
+                                1. Applicabilité au site
                               </label>
                               <div className="flex items-center gap-1.5">
                                 {ex.dateDetermination && isDateExpiree(ex.dateDetermination, PERIODE_REVUE_EXIGENCES_MOIS) && (
@@ -2120,7 +2120,7 @@ export function LawModule() {
                             </div>
                           ) : (
                             <div className="flex items-center text-xs font-bold text-slate-400 italic">
-                              {currentApplicable === 'NON' ? 'Exigence non applicable sur ce chantier.' : 'Détermination de l\'applicabilité requise.'}
+                              {currentApplicable === 'NON' ? 'Exigence non applicable sur ce site.' : 'Détermination de l\'applicabilité requise.'}
                             </div>
                           )}
                         </div>

@@ -18,6 +18,20 @@ service firebase.storage {
       allow delete: if request.auth != null && request.auth.token.email == 'yahyaouzrirou@gmail.com';
     }
 
+    // Bordereaux d'enlèvement des déchets dangereux (ISO 14001:2026 §8.1) : PDF ou image, 10 Mo max, saisie interdite à la Direction (lecture seule)
+    match /enlevements_dechets/{id}/{fileName} {
+      allow read: if request.auth != null &&
+        (request.auth.token.email == 'yahyaouzrirou@gmail.com' ||
+         firestore.get(/databases/(default)/documents/accounts/$(request.auth.uid)).data.active == true);
+      allow write: if request.auth != null &&
+        request.resource.size < 10 * 1024 * 1024 &&
+        (request.resource.contentType == 'application/pdf' || request.resource.contentType.matches('image/.*')) &&
+        (request.auth.token.email == 'yahyaouzrirou@gmail.com' ||
+         (firestore.get(/databases/(default)/documents/accounts/$(request.auth.uid)).data.active == true &&
+          firestore.get(/databases/(default)/documents/accounts/$(request.auth.uid)).data.role != 'ADMIN'));
+      allow delete: if request.auth != null && request.auth.token.email == 'yahyaouzrirou@gmail.com';
+    }
+
     // Attachements mensuels signés par le client (ISO 9001:2026 §8.6) : PDF ou image, 10 Mo max, saisie interdite à la Direction (lecture seule)
     match /attachements_mensuels/{id}/{fileName} {
       allow read: if request.auth != null &&

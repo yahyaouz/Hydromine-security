@@ -290,7 +290,7 @@ export function ThemeDeepDive({
                             {kpi.label}
                           </p>
                           <p className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200/80 rounded-xl py-1.5 px-3 uppercase tracking-wider inline-block mx-auto">
-                            À suivre par le chantier
+                            À suivre par le site
                           </p>
                         </div>
                       ))}
@@ -864,7 +864,7 @@ export function SafetyCultureModule() {
             <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
             <input
               type="text"
-              placeholder="RECHERCHER PAR MOT-CLÉ, CHANTIER OU CRITÈRE..."
+              placeholder="RECHERCHER PAR MOT-CLÉ, SITE OU CRITÈRE..."
               className="w-full bg-slate-50 border-transparent rounded-2xl pl-14 pr-5 py-5 text-[10px] font-black uppercase tracking-widest text-slate-900 placeholder:text-slate-300"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -957,7 +957,7 @@ export function SafetyCultureModule() {
             <div className="bg-white p-8 rounded-[3rem] border border-slate-100 shadow-sm space-y-6">
               <div>
                 <h3 className="text-lg font-black text-slate-900 tracking-tight uppercase font-tech">
-                  Historique des Sensibilisations du Chantier
+                  Historique des Sensibilisations du Site
                 </h3>
                 <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">
                   Enregistrées en temps réel et synchronisées avec le serveur central
@@ -968,7 +968,7 @@ export function SafetyCultureModule() {
                 <div className="text-center py-10 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
                   <Clock className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                   <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-4">
-                    Aucune sensibilisation de terrain enregistrée ce mois-ci sur le chantier ({user.site && user.site !== "TOUS" ? user.site : "Excellence"})
+                    Aucune sensibilisation de terrain enregistrée ce mois-ci sur le site ({user.site && user.site !== "TOUS" ? user.site : "Excellence"})
                   </p>
                 </div>
               ) : (
@@ -977,7 +977,7 @@ export function SafetyCultureModule() {
                     <thead>
                       <tr className="border-b border-slate-100 text-[10px] font-black text-slate-400 uppercase tracking-widest">
                         <th className="py-3">Thème Spécifique</th>
-                        <th className="py-3">Chantier</th>
+                        <th className="py-3">Site</th>
                         <th className="py-3">Date</th>
                         <th className="py-3">Durée</th>
                         <th className="py-3">Présents</th>
@@ -1017,7 +1017,7 @@ export function SafetyCultureModule() {
             {/* Site selector button bar */}
             <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex items-center justify-between gap-4 overflow-x-auto no-scrollbar">
               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest shrink-0 pl-2">
-                Filtrer par Chantier :
+                Filtrer par Site :
               </span>
               <div className="flex gap-2">
                 {(isUserAdmin ? ["TOUS", "SMI", "OUMEJRANE", "KOUDIA", "BOU-AZZER", "OUANSIMI"] : [user?.site || "SMI"]).map((siteName) => (
@@ -1106,7 +1106,7 @@ export function SafetyCultureModule() {
               </h3>
               <div className="flex flex-col sm:flex-row gap-4">
                 <div className="flex-1 space-y-2">
-                  <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Chantier</label>
+                  <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Site</label>
                   <select
                     className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 focus:outline-none disabled:opacity-75 disabled:bg-slate-100"
                     value={sensiSiteFilter}
@@ -1117,7 +1117,7 @@ export function SafetyCultureModule() {
                       <option value={user?.site || "SMI"}>{user?.site || "SMI"}</option>
                     ) : (
                       <>
-                        <option value="TOUS">TOUS LES CHANTIERS</option>
+                        <option value="TOUS">TOUS LES SITES</option>
                         <option value="SMI">SMI - FORAGE & PURGE POLYMÉTAL</option>
                         <option value="OUMEJRANE">OUMEJRANE - CUIVRE FILONS</option>
                         <option value="KOUDIA">KOUDIA - ARGENT SOUFFLAGE</option>
@@ -1825,7 +1825,7 @@ export function SafetyCultureModule() {
                 {/* Section 3 - Par chantier */}
                 <div className="border-t border-slate-100 pt-8 space-y-4">
                   <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest font-tech border-l-4 border-[#D4AF37] pl-3">
-                    Section 3 — Par chantier (Détails 5 sites)
+                    Section 3 — Par site (Détails 5 sites)
                   </h4>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                     {Object.entries(selectedData.parChantier).map(([site, info]) => {

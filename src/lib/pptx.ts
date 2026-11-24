@@ -166,7 +166,7 @@ export const generateMonthlyHSEPTTX = async (filename: string, data: any): Promi
       num: "02", 
       title: "Causeries de Sécurité Souterraine", 
       desc: isGroupConsolidated 
-        ? `Galerie parfaite des sensibilisations de terrain organisée par chantier (${sensibSlideCount} diapositive, de la Slide 4 à la Slide ${4 + sensibSlideCount - 1}).`
+        ? `Galerie parfaite des sensibilisations de terrain organisée par site (${sensibSlideCount} diapositive, de la Slide 4 à la Slide ${4 + sensibSlideCount - 1}).`
         : `Dialogue de sécurité de terrain divisé en ${chunkedCount} parties en raison de l'activité du mois (Slides 4 à ${4 + chunkedCount - 1}).` 
     },
     { 
@@ -350,7 +350,7 @@ export const generateMonthlyHSEPTTX = async (filename: string, data: any): Promi
         const s_causerie = pptx.addSlide();
         const currentSlideNum = 4 + siteIdx * 2 + partIdx;
         const slideIndexStr = String(currentSlideNum - 1).padStart(2, "0");
-        const slideTitle = `Sensibilisations : Chantier ${activeSite} (${isPart2 ? "Partie II" : "Partie I"})`;
+        const slideTitle = `Sensibilisations : Site ${activeSite} (${isPart2 ? "Partie II" : "Partie I"})`;
         applySlideTheme(s_causerie, slideIndexStr, slideTitle);
 
         // Header site badge
@@ -561,7 +561,7 @@ export const generateMonthlyHSEPTTX = async (filename: string, data: any): Promi
 
   if (isGroupConsolidated) {
     anomaliesSectors = ["SMI", "OUMEJRANE", "OUANSIMI", "KOUDIA", "BOU-AZZER"];
-    anomaliesChartTitle = "Anomalies par Chantier";
+    anomaliesChartTitle = "Anomalies par Site";
     const siteAnStats = anomaliesSectors.map(sec => {
       const list = (data.anomalies || []).filter((an: any) => (an.site || "").toUpperCase() === sec);
       const resolved = list.filter((an: any) => (an.statut as string) === "CLOTURE" || an.statut === "RESOLU").length;
@@ -724,7 +724,7 @@ export const generateMonthlyHSEPTTX = async (filename: string, data: any): Promi
     s7b.addShape(pptx.ShapeType.rect, { x, y, w, h, fill: { color: WHITE }, line: { color: BORDER_COLOR, width: 1 } });
     s7b.addShape(pptx.ShapeType.rect, { x, y, w, h: 0.12, fill: { color: "0284C7" } });
 
-    s7b.addText(`CHANTIER ${site}`, { x: x + 0.2, y: y + 0.2, w: w - 0.4, h: 0.3, fontSize: 11, bold: true, color: SLATE_DARK, fontFace: "Georgia" });
+    s7b.addText(`SITE ${site}`, { x: x + 0.2, y: y + 0.2, w: w - 0.4, h: 0.3, fontSize: 11, bold: true, color: SLATE_DARK, fontFace: "Georgia" });
     s7b.addText(`${getPptxCorrectedAnomalies(site).length} ${pptxPlural(getPptxCorrectedAnomalies(site).length, "ANOMALIE CLÔTURÉE", "ANOMALIES CLÔTURÉES")}`, { x: x + 0.2, y: y + 0.45, w: w - 0.4, h: 0.25, fontSize: 7, color: EMERALD, bold: true, fontFace: "Arial" });
 
     const list = getPptxCorrectedAnomalies(site);
@@ -763,7 +763,7 @@ export const generateMonthlyHSEPTTX = async (filename: string, data: any): Promi
     s7c.addShape(pptx.ShapeType.rect, { x, y, w, h, fill: { color: WHITE }, line: { color: BORDER_COLOR, width: 1 } });
     s7c.addShape(pptx.ShapeType.rect, { x, y, w, h: 0.12, fill: { color: GOLD_MINES } });
 
-    s7c.addText(`CHANTIER ${site}`, { x: x + 0.3, y: y + 0.2, w: w - 0.6, h: 0.3, fontSize: 13, bold: true, color: SLATE_DARK, fontFace: "Georgia" });
+    s7c.addText(`SITE ${site}`, { x: x + 0.3, y: y + 0.2, w: w - 0.6, h: 0.3, fontSize: 13, bold: true, color: SLATE_DARK, fontFace: "Georgia" });
     s7c.addText(`${getPptxCorrectedAnomalies(site).length} ${pptxPlural(getPptxCorrectedAnomalies(site).length, "ANOMALIE CLÔTURÉE", "ANOMALIES CLÔTURÉES")} CE MOIS-CI`, { x: x + 0.3, y: y + 0.5, w: w - 0.6, h: 0.25, fontSize: 8, color: EMERALD, bold: true, fontFace: "Arial" });
 
     const list = getPptxCorrectedAnomalies(site);
@@ -832,7 +832,7 @@ export const generateMonthlyHSEPTTX = async (filename: string, data: any): Promi
   let complianceTitle = "Conformité";
 
   if (isGroupConsolidated) {
-    complianceTitle = "Conformité par Chantier (%)";
+    complianceTitle = "Conformité par Site (%)";
     const scored = ["SMI", "OUMEJRANE", "OUANSIMI", "KOUDIA", "BOU-AZZER"]
       .map(site => ({ site, stats: data.getSiteStats ? data.getSiteStats(site) : null }))
       .filter(x => x.stats && typeof x.stats.score === "number");
@@ -840,7 +840,7 @@ export const generateMonthlyHSEPTTX = async (filename: string, data: any): Promi
     complianceChartData = [{ name: "Score de Conformité", labels: compSectors, values: scored.map(x => x.stats.score) }];
   } else if (safetyScoreAvg !== null) {
     compSectors = [data.sites[0]];
-    complianceTitle = `Conformité du Chantier (Site ${data.sites[0]})`;
+    complianceTitle = `Conformité du Site (Site ${data.sites[0]})`;
     complianceChartData = [{ name: "Conformité", labels: compSectors, values: [safetyScoreAvg] }];
   }
 
@@ -869,7 +869,7 @@ export const generateMonthlyHSEPTTX = async (filename: string, data: any): Promi
   if (customAuditsList.length === 0) {
     s8.addText("AUCUN RÉSULTAT TECHNIQUE D'AUDIT ENREGISTRÉ DIRECTEMENT SUR CETTE PÉRIODE.", { x: 7.0, y: 4.6, w: 5.6, h: 0.5, align: "center", fontSize: 11, color: "64748B", bold: true, fontFace: "Arial" });
   } else {
-    const headers = ["CHANTIER", "AMÉLIORATION RELEVÉE", "LOG"];
+    const headers = ["SITE", "AMÉLIORATION RELEVÉE", "LOG"];
     
     // Only active/non-terminated CAPA plans priority
     const sortedCAPAs = [...customAuditsList]
@@ -902,7 +902,7 @@ export const generateMonthlyHSEPTTX = async (filename: string, data: any): Promi
 
     if (customAuditsList.length > 3) {
       s8.addShape(pptx.ShapeType.rect, { x: 6.9, y: 5.75, w: 5.8, h: 0.65, fill: { color: "F1F5F9" }, line: { color: BORDER_COLOR, width: 1 } });
-      s8.addText("⚠️ Nota : Plan d'action restreint aux 3 chantiers prioritaires. Consulter le dictionnaire CAPA central pour le planning étendu.", {
+      s8.addText("⚠️ Nota : Plan d'action restreint aux 3 sites prioritaires. Consulter le dictionnaire CAPA central pour le planning étendu.", {
         x: 7.0,
         y: 5.8,
         w: 5.6,
@@ -933,7 +933,7 @@ export const generateMonthlyHSEPTTX = async (filename: string, data: any): Promi
 
     const audits = getPptxAuditsForSite(site);
 
-    s8b.addText(`CHANTIER ${site}`, { x: x + 0.2, y: y + 0.2, w: w - 0.4, h: 0.3, fontSize: 11, bold: true, color: SLATE_DARK, fontFace: "Georgia" });
+    s8b.addText(`SITE ${site}`, { x: x + 0.2, y: y + 0.2, w: w - 0.4, h: 0.3, fontSize: 11, bold: true, color: SLATE_DARK, fontFace: "Georgia" });
     s8b.addText(`${audits.length} ${pptxPlural(audits.length, "AUDIT", "AUDITS")} DE CONFORMITÉ — MOYENNE ${pptxAuditAverage(audits)}`, { x: x + 0.2, y: y + 0.45, w: w - 0.4, h: 0.25, fontSize: 7, color: EMERALD, bold: true, fontFace: "Arial" });
 
     if (audits.length === 0) s8b.addText("Aucun audit enregistré.", { x: x + 0.2, y: y + 0.9, w: w - 0.4, h: 0.3, fontSize: 8, color: "64748B", italic: true, fontFace: "Arial" });
@@ -972,7 +972,7 @@ export const generateMonthlyHSEPTTX = async (filename: string, data: any): Promi
 
     const audits = getPptxAuditsForSite(site);
 
-    s8c.addText(`CHANTIER ${site}`, { x: x + 0.3, y: y + 0.2, w: w - 0.6, h: 0.3, fontSize: 13, bold: true, color: SLATE_DARK, fontFace: "Georgia" });
+    s8c.addText(`SITE ${site}`, { x: x + 0.3, y: y + 0.2, w: w - 0.6, h: 0.3, fontSize: 13, bold: true, color: SLATE_DARK, fontFace: "Georgia" });
     s8c.addText(`${audits.length} ${pptxPlural(audits.length, "AUDIT", "AUDITS")} DE CONFORMITÉ — MOYENNE ${pptxAuditAverage(audits)}`, { x: x + 0.3, y: y + 0.5, w: w - 0.6, h: 0.25, fontSize: 8, color: EMERALD, bold: true, fontFace: "Arial" });
 
     if (audits.length === 0) s8c.addText("Aucun audit enregistré.", { x: x + 0.3, y: y + 0.95, w: w - 0.6, h: 0.3, fontSize: 8, color: "64748B", italic: true, fontFace: "Arial" });

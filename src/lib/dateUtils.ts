@@ -21,3 +21,11 @@ export function getCurrentLocalTimeString(): string {
 export function getCurrentLocalDateTimeString(): string {
   return `${getTodayLocalDateString()}T${getCurrentLocalTimeString()}`;
 }
+
+// Date locale YYYY-MM-DD d'un objet Date (jamais l'heure UTC de toISOString)
+export function toLocalDateString(d: Date): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}

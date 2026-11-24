@@ -425,8 +425,8 @@ export function PermisTravailModule({ teslaMode = false }: PermisTravailModulePr
   if (noScope) {
     return (
       <div className="max-w-xl mx-auto bg-amber-50 border border-amber-200 rounded-2xl p-6 text-center space-y-2" data-testid="ptw-no-scope">
-        <p className="text-sm font-black text-amber-900 uppercase tracking-wider">Aucun chantier affecté</p>
-        <p className="text-xs text-amber-800 font-semibold">Votre compte n'est rattaché à aucun chantier valide. Le Superadmin doit vous affecter un chantier dans Paramètres.</p>
+        <p className="text-sm font-black text-amber-900 uppercase tracking-wider">Aucun site affecté</p>
+        <p className="text-xs text-amber-800 font-semibold">Votre compte n'est rattaché à aucun site valide. Le Superadmin doit vous affecter un site dans Paramètres.</p>
       </div>
     );
   }

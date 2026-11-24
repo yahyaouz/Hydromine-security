@@ -8,12 +8,13 @@ import type { UserProfile, Site } from "../types";
  *  SUPER_ADMIN                               Superadmin
  *  ADMIN                                     Direction  (lecture seule + validation)
  *  HSE_AGENT                                 Responsable HSE <SITE>
- *  CHEF_SITE                                 Responsable de chantier <SITE>
+ *  CHEF_SITE                                 Responsable de site <SITE>
  *
- *  Responsable HSE et Responsable de chantier ont exactement les mêmes droits,
+ *  Responsable HSE et Responsable de site ont exactement les mêmes droits,
  *  limités à leur site. Seul le libellé les distingue.
  */
 
+import { libelleFonction } from "../constants/fonctions";
 export type RoleKey = "SUPER_ADMIN" | "DIRECTION" | "RESP_HSE" | "CHEF_SITE";
 
 export const SUPER_ADMIN_EMAIL = "yahyaouzrirou@gmail.com";
@@ -61,7 +62,7 @@ export const lockedSiteOf = (u: AnyUser): Site | "" => {
   return (SITE_LIST as string[]).includes(s) ? (s as Site) : "";
 };
 
-/** Un Responsable HSE / de chantier doit avoir un chantier valide affecté. */
+/** Un Responsable HSE / de site doit avoir un chantier valide affecté. */
 export const hasValidSiteAssignment = (u: AnyUser): boolean => seesAllSites(u) || lockedSiteOf(u) !== "";
 
 export function roleLabelFromStored(role: string | undefined, site?: string): string {
@@ -72,7 +73,7 @@ export function roleLabelFromStored(role: string | undefined, site?: string): st
     case "ADMIN":
       return "Direction";
     case "CHEF_SITE":
-      return `Responsable de chantier${s}`;
+      return `Responsable de site${s}`;
     default:
       return `Responsable HSE${s}`;
   }
@@ -84,7 +85,7 @@ export function roleLabel(user: AnyUser): string {
   if (k === "DIRECTION") return "Direction";
   const s = lockedSiteOf(user);
   return k === "CHEF_SITE"
-    ? `Responsable de chantier${s ? " " + s : ""}`
+    ? `Responsable de site${s ? " " + s : ""}`
     : `Responsable HSE${s ? " " + s : ""}`;
 }
 
@@ -100,5 +101,5 @@ export function sessionRoleOf(storedRole: string | undefined): "ADMIN_HSE" | "CH
 
 /** Rôle stocké proposé à l'inscription d'après la fonction déclarée (le Superadmin confirme à l'approbation). */
 export function storedRoleFromFonction(fonction: string | undefined): "CHEF_SITE" | "HSE_AGENT" {
-  return fonction === "Responsable de chantier" ? "CHEF_SITE" : "HSE_AGENT";
+  return libelleFonction(fonction) === "Responsable de site" ? "CHEF_SITE" : "HSE_AGENT";
 }

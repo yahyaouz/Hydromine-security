@@ -223,7 +223,7 @@ export function generateHseWeeklyReport(data: {
         niveau: 'INFORMATION',
         categorie: 'PERFORMANCE',
         titre: `Retard dans les sensibilisations HSE — ${chantier}`,
-        description: `Seulement ${realisationsCount} sensibilisations réalisées sur un objectif de ${objectifMois}/mois pour le chantier ${chantier}.`,
+        description: `Seulement ${realisationsCount} sensibilisations réalisées sur un objectif de ${objectifMois}/mois pour le site ${chantier}.`,
         preuves,
         recommendation: "Planifier immédiatement les causeries sécurité manquantes avec les chefs d'équipe avant la fin du mois.",
         generatedAt: new Date().toISOString()
@@ -264,7 +264,7 @@ export function generateHseWeeklyReport(data: {
         niveau: level,
         categorie: 'COMPORTEMENTAL',
         titre: `Concentration d'événements HSE — ${chantier}`,
-        description: `${recentEvts.length} événements HSE enregistrés sur le chantier ${chantier} au cours des 15 derniers jours.`,
+        description: `${recentEvts.length} événements HSE enregistrés sur le site ${chantier} au cours des 15 derniers jours.`,
         preuves,
         recommendation: "Analyser les facteurs organisationnels et comportementaux communs et organiser un arrêt de sécurité (Safety Stop).",
         generatedAt: new Date().toISOString()
@@ -336,7 +336,7 @@ export function generateHseWeeklyReport(data: {
         const preuves: HsePreuve[] = [
           {
             source: `Données terrain (${chantier})`,
-            observation: `${allSiteDocsCount} saisies enregistrées au total sur ce chantier, mais 0 quasi-accident déclaré en 30 jours.`,
+            observation: `${allSiteDocsCount} saisies enregistrées au total sur ce site, mais 0 quasi-accident déclaré en 30 jours.`,
             date: formatDateFr(now.toISOString()),
             collection: 'evenements',
             targetTab: 'incidents'
@@ -494,7 +494,7 @@ export function generateHseWeeklyReport(data: {
       pointsPositifs.push({
         chantier: chantier as Site | 'TOUS',
         titre: `Objectif sensibilisations atteint — ${chantier}`,
-        detail: `${countSensib} causeries sécurité animées ce mois sur le chantier.`,
+        detail: `${countSensib} causeries sécurité animées ce mois sur le site.`,
         valeur: `${countSensib}/4`
       });
     }
@@ -567,7 +567,7 @@ export function generateHseWeeklyReport(data: {
     valeurPrecedente: prevSensib,
     unite: "causeries",
     tendance: deltaSensib > 1 ? 'HAUSSE' : deltaSensib < -1 ? 'BAISSE' : 'STABLE',
-    commentaire: deltaSensib >= 0 ? "Rythme de sensibilisation soutenu sur l'ensemble des chantiers." : "Léger ralentissement des formations terrain."
+    commentaire: deltaSensib >= 0 ? "Rythme de sensibilisation soutenu sur l'ensemble des sites." : "Léger ralentissement des formations terrain."
   });
 
   // Near miss trend
