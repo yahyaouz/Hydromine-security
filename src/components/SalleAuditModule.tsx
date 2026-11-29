@@ -1,0 +1,839 @@
+/**
+ * Salle d'audit ISO — page de présentation à l'auditeur (Direction et Superadmin).
+ * Plan de construction du 29/11/2026 : lecture seule (sauf constats et journal), un seul moteur de calcul
+ * (calculateAllIsoScores avec calcul neuf), aucun pourcentage de conformité, noms des travailleurs masqués.
+ */
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { ShieldCheck, Search, Download, Shuffle, GitBranch, ClipboardList, History, LayoutDashboard, Lock, AlertTriangle, Eye, Loader2, RefreshCw, Check, Minus, X } from "lucide-react";
+import { db } from "../lib/db";
+import { seesAllSites, isSuperUser } from "../lib/permissions";
+import { ISO_CLAUSES_MAP, getIsoScoreStatus } from "../constants/isoMapping";
+import type { ConstatAudit, ContexteAudit, IsoNorme, IsoScoreResult, JournalSalleAudit, Site, TypeConstat, UserProfile } from "../types";
+import {
+  SITES_AUDIT, NORMES_AUDIT, EtatPreuve, LIBELLE_ETAT, etatDuGroupe, pireEtat, scoresDuGroupe, regrouperClauses, clausesCommunes, libelleSource,
+  moisParDefaut, tirer, codeMasque, REGISTRES, CleRegistre, filtrerPopulation, construireChaines, LIBELLE_CONTEXTE, LIBELLE_TYPE_CONSTAT, GroupeClause,
+  CIBLE_SOURCE, CiblePreuve,
+} from "../lib/salleAudit";
+import { getTodayLocalDateString } from "../lib/dateUtils";
+import bannerExcellence from "../assets/images/Banner excellence.jpg";
+
+type Scope = "TOUS" | Site;
+type Trio = { iso45001: IsoScoreResult; iso14001: IsoScoreResult; iso9001: IsoScoreResult };
+const CLE_RESULTAT: Record<IsoNorme, keyof Trio> = { ISO_45001: "iso45001", ISO_14001: "iso14001", ISO_9001: "iso9001" };
+const ONGLETS = [
+  { id: "ensemble", label: "Vue d'ensemble", icon: LayoutDashboard },
+  { id: "clauses", label: "Explorateur de clauses", icon: Search },
+  { id: "echantillon", label: "Échantillonnage", icon: Shuffle },
+  { id: "tracabilite", label: "Traçabilité", icon: GitBranch },
+  { id: "constats", label: "Constats d'audit", icon: ClipboardList },
+  { id: "journal", label: "Journal des modifications", icon: History },
+] as const;
+type Onglet = typeof ONGLETS[number]["id"];
+
+const BADGE: Record<EtatPreuve, string> = {
+  COMPLETE: "bg-emerald-100 text-emerald-800 border-emerald-200",
+  PARTIELLE: "bg-amber-100 text-amber-900 border-amber-200",
+  SANS: "bg-red-100 text-red-800 border-red-200",
+};
+const carte = "bg-white/95 border border-[#D4AF37]/35 rounded-3xl p-5 shadow-sm";
+const champ = "w-full min-h-[44px] px-3 rounded-xl border border-slate-200 bg-white text-sm text-slate-900";
+const libelleChamp = "text-xs font-bold text-slate-700 flex flex-col gap-1";
+
+// Icône d'état : coche, tiret, croix (l'état ne repose jamais sur la seule couleur)
+function IconeEtat({ e, className = "w-3 h-3" }: { e: EtatPreuve; className?: string }) {
+  const I = e === "COMPLETE" ? Check : e === "PARTIELLE" ? Minus : X;
+  return <I className={className} strokeWidth={3} aria-hidden="true" />;
+}
+function Etat({ e }: { e: EtatPreuve }) {
+  return <span className={`inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-bold px-2.5 py-1 rounded-full border ${BADGE[e]}`}><IconeEtat e={e} />{LIBELLE_ETAT[e]}</span>;
+}
+// Case de la carte des preuves : couleur + glyphe, nom complet pour les lecteurs d'écran
+const CASE: Record<EtatPreuve, string> = {
+  COMPLETE: "bg-emerald-700 text-white",
+  PARTIELLE: "bg-[#E9CF6A] text-amber-950",
+  SANS: "bg-red-800 text-white",
+};
+function Source({ children }: { children: React.ReactNode }) {
+  return <p className="mt-3 text-[11px] text-slate-500">Source : {children}</p>;
+}
+// Mémoire de la salle pendant la visite d'une preuve : au retour, même onglet, même clause, mêmes résultats (date de calcul affichée)
+type Memoire = { mois?: string; onglet?: Onglet; resultats?: Partial<Record<Scope, Trio>>; moisResultats?: string;
+  explorateur?: { norme: IsoNorme | "TOUTES"; portee: Scope; texte: string; seulCommunes: boolean; filtreEtat: EtatPreuve | "TOUS"; choix: string | null } };
+const memoire: Memoire = {};
+const DUREE_CACHE_MS = 15 * 60 * 1000;
+const cacheValide = (mois: string) => {
+  const t = memoire.resultats?.SMI?.iso45001?.calculatedAt;
+  return Boolean(memoire.resultats && memoire.moisResultats === mois && t && Date.now() - new Date(t).getTime() < DUREE_CACHE_MS);
+};
+
+// Ouvrir une preuve dans sa page de la plateforme (bouton « Retour à la salle d'audit » affiché par App)
+const SalleCtx = React.createContext<{ ouvrir: (col: string) => void; superadmin: boolean }>({ ouvrir: () => undefined, superadmin: false });
+function LienPreuve({ col, libelle, compact }: { col: string; libelle?: string; compact?: boolean }) {
+  const { ouvrir, superadmin } = React.useContext(SalleCtx);
+  const cible = CIBLE_SOURCE[col];
+  const texte = libelle || libelleSource(col);
+  if (!cible || (cible.superadminSeul && !superadmin)) {
+    return <span className="text-xs px-2 py-1 rounded-lg bg-slate-100 text-slate-700" title={cible ? "Consultable par le Superadmin" : undefined}>{texte}</span>;
+  }
+  return (
+    <button type="button" data-testid={`preuve-${col}`} onClick={() => ouvrir(col)} title={`Ouvrir : ${cible.chemin}`}
+      className={`${compact ? "min-h-[32px] px-2" : "min-h-[36px] px-2.5"} text-xs rounded-lg border border-[#D4AF37]/60 bg-amber-50 text-amber-950 font-semibold hover:bg-amber-100 inline-flex items-center gap-1`}>
+      {texte} <span aria-hidden="true">›</span>
+    </button>
+  );
+}
+
+const moisFr = (m: string) => { const [a, mm] = m.split("-"); return `${["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"][Number(mm) - 1] || mm} ${a}`; };
+const dateFr = (iso?: string) => (iso ? new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "—");
+
+export function SalleAuditModule({ user, onOuvrirPreuve }: { user: UserProfile; onOuvrirPreuve?: (cible: CiblePreuve) => void }) {
+  if (!seesAllSites(user)) {
+    return (
+      <div className="max-w-xl mx-auto mt-16 bg-white rounded-3xl border border-slate-200 p-8 text-center" data-testid="salle-acces-refuse">
+        <Lock className="w-10 h-10 mx-auto text-slate-400" />
+        <h2 className="mt-3 text-lg font-black text-slate-900">Accès réservé</h2>
+        <p className="mt-1 text-sm text-slate-600">La salle d'audit ISO est réservée à la Direction et au Superadmin.</p>
+      </div>
+    );
+  }
+  return <SalleAudit user={user} onOuvrirPreuve={onOuvrirPreuve} />;
+}
+
+function SalleAudit({ user, onOuvrirPreuve }: { user: UserProfile; onOuvrirPreuve?: (cible: CiblePreuve) => void }) {
+  const superadmin = isSuperUser(user);
+  const [mois, setMois] = useState(memoire.mois || moisParDefaut());
+  const [onglet, setOnglet] = useState<Onglet>(memoire.onglet || "ensemble");
+  const [resultats, setResultats] = useState<Partial<Record<Scope, Trio>> | null>(
+    cacheValide(memoire.mois || moisParDefaut()) ? memoire.resultats! : null);
+  useEffect(() => { memoire.mois = mois; memoire.onglet = onglet; }, [mois, onglet]);
+  const ouvrir = useCallback((col: string) => {
+    const cible = CIBLE_SOURCE[col];
+    if (cible && onOuvrirPreuve) onOuvrirPreuve(cible);
+  }, [onOuvrirPreuve]);
+  const [calculEnCours, setCalculEnCours] = useState(false);
+  const [sitesCalcules, setSitesCalcules] = useState<Site[]>([]);
+  const [erreur, setErreur] = useState("");
+  const [version, setVersion] = useState(0);
+  const rafraichir = () => setVersion(v => v + 1);
+
+  const groupes = useMemo(() => regrouperClauses(ISO_CLAUSES_MAP), []);
+  const communes = useMemo(() => clausesCommunes(ISO_CLAUSES_MAP), []);
+
+  // Règle 2 : un seul moteur, calcul neuf (3e argument true) pour chacun des 5 sites.
+  // Règle 4 : jamais de résultat partiel ; tout s'affiche à la fin.
+  const dernierCalcul = React.useRef(0);
+  const calculer = useCallback(async () => {
+    const numero = ++dernierCalcul.current;
+    setCalculEnCours(true); setErreur(""); setResultats(null); setSitesCalcules([]);
+    try {
+      // Les 5 sites suffisent : l'état « 5 sites » est le plus faible des sites (pas la moyenne du groupe)
+      const portees: Scope[] = [...SITES_AUDIT];
+      const tous = await Promise.all(portees.map(s => db.calculateAllIsoScores(s, mois, true).then(r => {
+        if (numero === dernierCalcul.current) setSitesCalcules(prev => [...prev, s as Site]);
+        return r;
+      })));
+      const r: Partial<Record<Scope, Trio>> = {};
+      portees.forEach((s, i) => { r[s] = tous[i]; });
+      if (numero === dernierCalcul.current) { setResultats(r); memoire.resultats = r; memoire.moisResultats = mois; } // un calcul plus récent (autre mois) l'emporte
+    } catch (e: any) {
+      if (numero === dernierCalcul.current) setErreur(`Le calcul a échoué : ${e?.message || e}`);
+    } finally {
+      if (numero === dernierCalcul.current) setCalculEnCours(false);
+    }
+  }, [mois]);
+  // Au retour d'une preuve : résultats gardés pour le même mois (leur date de calcul reste affichée ; « Recalculer » les renouvelle)
+  useEffect(() => {
+    if (cacheValide(mois)) { setResultats(memoire.resultats!); return; }
+    calculer();
+  }, [calculer, mois]);
+
+  const nonSynchro = db.getUnsyncedCount();
+  const horsLigne = typeof navigator !== "undefined" && !navigator.onLine;
+  const journal = useMemo(() => db.getJournalSalleAudit(), [version]);
+  const etape = journal.find(j => j.type === "ETAPE_CYCLE")?.etape;
+  const calculeLe = resultats?.SMI?.iso45001?.calculatedAt;
+
+  // « TOUS » = le plus faible des 5 sites : une clause n'est jamais montrée plus forte que son site le plus faible
+  const etatPour = (g: GroupeClause, s: Scope): EtatPreuve => s === "TOUS"
+    ? pireEtat(SITES_AUDIT.map(x => etatDuGroupe(g, resultats?.[x]?.[CLE_RESULTAT[g.norme]])))
+    : etatDuGroupe(g, resultats?.[s]?.[CLE_RESULTAT[g.norme]]);
+
+  const changerEtape = async (v: string) => {
+    if (!v) return;
+    try { await db.addJournalSalleAudit({ type: "ETAPE_CYCLE", etape: v as ContexteAudit }); rafraichir(); }
+    catch (e: any) { alerte(e?.message || String(e)); }
+  };
+  const [message, setMessage] = useState("");
+  const minuterie = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const alerte = (m: string) => {
+    setMessage(m);
+    if (minuterie.current) clearTimeout(minuterie.current);
+    minuterie.current = setTimeout(() => setMessage(""), 6000);
+  };
+
+  // Même dossier que la page Certification ISO : résultats du groupe pour le mois choisi + historique des 6 derniers mois
+  const [exportEnCours, setExportEnCours] = useState(false);
+  const exporter = async () => {
+    if (!resultats || exportEnCours) return;
+    setExportEnCours(true);
+    try {
+      const [h45, h14, h9] = await Promise.all([
+        db.getIsoScoreHistory("TOUS", "ISO_45001", 6), db.getIsoScoreHistory("TOUS", "ISO_14001", 6), db.getIsoScoreHistory("TOUS", "ISO_9001", 6),
+      ]);
+      const moisListe = Array.from(new Set([...h45, ...h14, ...h9].map(h => h.moisAnnee))).sort();
+      const scoresHistory = moisListe.map(m => {
+        const s45 = h45.find(x => x.moisAnnee === m)?.pourcentage ?? 0;
+        const s14 = h14.find(x => x.moisAnnee === m)?.pourcentage ?? 0;
+        const s9 = h9.find(x => x.moisAnnee === m)?.pourcentage ?? 0;
+        return { moisAnnee: m, iso45001: s45, iso14001: s14, iso9001: s9, statutGlobal: getIsoScoreStatus(Math.min(s45, s14, s9)) };
+      });
+      const scoresGroupe = await db.calculateAllIsoScores("TOUS", mois, true); // même dossier que Certification ISO (vue groupe)
+      const { generateIsoAuditPdf } = await import("../lib/pdf");
+      await generateIsoAuditPdf({ site: "TOUS", selectedMois: mois, scoresGroupe, scoresHistory });
+    } catch (e: any) {
+      alerte(`Le dossier PDF n'a pas pu être généré : ${e?.message || e}`);
+    } finally {
+      setExportEnCours(false);
+    }
+  };
+
+  return (
+    <SalleCtx.Provider value={{ ouvrir, superadmin }}>
+    <div className="space-y-6" data-testid="salle-audit">
+      <section className="rounded-[2.5rem] border border-amber-500/40 shadow-xl p-8 flex flex-col md:flex-row md:items-center justify-between gap-6"
+        style={{ backgroundImage: `url(${bannerExcellence})`, backgroundSize: "cover", backgroundPosition: "center" }}>
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-2">
+            <span className="px-3 py-1 rounded-full bg-slate-900/60 text-amber-200 border border-[#D4AF37]/50 text-[10px] font-black uppercase tracking-widest">Module ISO Standard</span>
+            <span className="px-3 py-1 rounded-full bg-white/90 text-slate-900 border border-[#D4AF37]/40 text-[10px] font-black uppercase tracking-widest">Tous les sites</span>
+            <span className="px-3 py-1 rounded-full bg-red-800/85 text-white text-[10px] font-black uppercase tracking-widest">Direction &amp; Superadmin</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-wider text-white flex items-center gap-3.5 [text-shadow:_0_2px_8px_rgba(0,0,0,0.85)]">
+            <span className="p-2.5 rounded-2xl bg-black/30 border border-[#D4AF37]/60 text-[#D4AF37] inline-flex"><ShieldCheck className="w-7 h-7" /></span>
+            Salle d'audit ISO
+          </h1>
+          <p className="text-xs sm:text-sm font-bold text-amber-100/90 [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)]">ISO 45001:2018 · ISO 14001:2026 · ISO 9001:2026 — preuves, échantillons et traçabilité</p>
+        </div>
+        <div className="flex flex-wrap gap-3 items-end">
+          <label className="text-[11px] font-black uppercase tracking-wider text-white [text-shadow:_0_1px_4px_rgba(0,0,0,0.8)] flex flex-col gap-1">Mois de référence
+            <input data-testid="salle-mois" type="month" value={mois} max={moisParDefaut(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1))}
+              onChange={e => e.target.value && setMois(e.target.value)} className="min-h-[44px] px-3 rounded-2xl bg-white/95 text-slate-900 text-sm font-bold border border-white/70" />
+          </label>
+          <button onClick={calculer} disabled={calculEnCours} className="min-h-[44px] px-4 rounded-2xl bg-white/92 text-slate-900 text-xs font-black uppercase tracking-wider flex items-center gap-2 disabled:opacity-60">
+            <RefreshCw className="w-4 h-4" /> Recalculer
+          </button>
+          <button onClick={exporter} disabled={!resultats || exportEnCours} className="min-h-[44px] px-5 rounded-2xl bg-gradient-to-r from-[#B8960C] via-[#D4AF37] to-amber-500 text-slate-950 text-xs font-black uppercase tracking-wider flex items-center gap-2 disabled:opacity-60">
+            <Download className="w-4 h-4" /> {exportEnCours ? "Génération…" : "Exporter le dossier PDF"}
+          </button>
+        </div>
+      </section>
+
+      {(horsLigne || nonSynchro > 0) && (
+        <div data-testid="salle-alerte-synchro" className="rounded-2xl bg-red-50 border border-red-300 text-red-900 px-4 py-3 text-sm font-semibold flex items-start gap-2">
+          <AlertTriangle className="w-5 h-5 shrink-0" />
+          <span>{horsLigne ? "Cet appareil est hors ligne. " : ""}{nonSynchro > 0 ? `Cet appareil n'a pas envoyé ${nonSynchro} enregistrement(s). ` : ""}Les chiffres peuvent différer du serveur : synchronisez avant de présenter.</span>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-700 bg-white/92 rounded-2xl border border-[#D4AF37]/30 px-4 py-3">
+        <span data-testid="salle-calcule-le"><b>Calculé le :</b> {calculEnCours ? "calcul en cours…" : dateFr(calculeLe)} · <b>Mois :</b> {moisFr(mois)}</span>
+        <span className="flex items-center gap-2"><b>Étape du cycle :</b>
+          {superadmin ? (
+            <select data-testid="salle-etape" value={etape || ""} onChange={e => changerEtape(e.target.value)} className="min-h-[36px] px-2 rounded-lg border border-slate-200 bg-white text-xs">
+              <option value="">— Choisir —</option>
+              {(["AUDIT_BLANC", "ETAPE_1", "ETAPE_2", "SURVEILLANCE", "RENOUVELLEMENT"] as ContexteAudit[]).map(c => <option key={c} value={c}>{LIBELLE_CONTEXTE[c]}</option>)}
+            </select>
+          ) : (etape ? LIBELLE_CONTEXTE[etape] : "non renseignée")}
+        </span>
+        <span><b>Noms des travailleurs :</b> masqués (démasquage tracé)</span>
+      </div>
+
+      {message && <div className="rounded-2xl bg-slate-900 text-white px-4 py-3 text-sm" role="status">{message}</div>}
+
+      <div role="tablist" aria-label="Sections de la salle d'audit" className="flex flex-wrap gap-1.5 p-1.5 rounded-2xl bg-white/92 border border-[#D4AF37]/35">
+        {ONGLETS.map(o => (
+          <button key={o.id} role="tab" aria-selected={onglet === o.id} data-testid={`salle-onglet-${o.id}`} onClick={() => setOnglet(o.id)}
+            className={`min-h-[44px] px-4 rounded-xl text-sm font-bold flex items-center gap-2 ${onglet === o.id ? "bg-slate-900 text-amber-200" : "text-slate-700 hover:bg-[#D4AF37]/15"}`}>
+            <o.icon className="w-4 h-4" /> {o.label}
+          </button>
+        ))}
+      </div>
+
+      {erreur && <div className="rounded-2xl bg-red-50 border border-red-300 text-red-900 px-4 py-3 text-sm" role="alert">{erreur}</div>}
+      <div role="tabpanel" aria-label={ONGLETS.find(o => o.id === onglet)?.label}>
+
+      {(onglet === "ensemble" || onglet === "clauses") && (calculEnCours || (!resultats && !erreur)) ? (
+        <div className={`${carte} space-y-4`} data-testid="salle-chargement" aria-live="polite">
+          <div className="flex items-center gap-3 text-sm text-slate-800"><Loader2 className="w-5 h-5 animate-spin text-[#B8960C]" /> Calcul des preuves : {sitesCalcules.length} site(s) sur 5</div>
+          <div className="grid grid-cols-5 gap-2">{SITES_AUDIT.map(s => {
+            const fait = sitesCalcules.includes(s);
+            return <div key={s} className={`h-12 rounded-2xl border flex items-center justify-center text-xs font-bold transition-colors duration-500 motion-reduce:transition-none ${fait ? "bg-slate-900 text-[#E9CF6A] border-slate-900" : "bg-white text-slate-500 border-slate-200"}`}>{s}</div>;
+          })}</div>
+        </div>
+      ) : (onglet === "ensemble" || onglet === "clauses") && !resultats ? (
+        <div className={`${carte} text-sm text-slate-700`}>Résultats indisponibles : corrigez l'erreur ci-dessus puis cliquez sur « Recalculer ».</div>
+      ) : onglet === "ensemble" ? (
+        <VueEnsemble groupes={groupes} etatPour={etatPour} onVoirClause={(cle) => {
+          memoire.explorateur = { norme: "TOUTES", portee: "TOUS", texte: "", seulCommunes: false, filtreEtat: "TOUS", choix: cle };
+          setOnglet("clauses");
+        }} />
+      ) : onglet === "clauses" ? (
+        <Explorateur groupes={groupes} communes={communes} etatPour={etatPour} resultats={resultats!} />
+      ) : onglet === "echantillon" ? (
+        <Echantillonnage onJournal={rafraichir} journal={journal} alerte={alerte} />
+      ) : onglet === "tracabilite" ? (
+        <Tracabilite />
+      ) : onglet === "constats" ? (
+        <Constats groupes={groupes} superadmin={superadmin} etape={etape} alerte={alerte} />
+      ) : (
+        <Journal journalSalle={journal} />
+      )}
+      </div>
+    </div>
+    </SalleCtx.Provider>
+  );
+}
+
+// ─── Vue d'ensemble : synthèse + carte des preuves (clauses × 5 sites) ──────
+function VueEnsemble({ groupes, etatPour, onVoirClause }: { groupes: GroupeClause[]; etatPour: (g: GroupeClause, s: Scope) => EtatPreuve; onVoirClause: (cle: string) => void }) {
+  const actionsOuvertes = db.getPlanActions().filter((a: any) => a.statut !== "TERMINE").length;
+  const pretItem = (norme: IsoNorme, prefixe: string) => {
+    const gs = groupes.filter(g => g.norme === norme && (g.clause === prefixe || g.clause.startsWith(prefixe + ".")));
+    return gs.length === 0 ? null : gs.every(g => etatPour(g, "TOUS") === "COMPLETE");
+  };
+  const docs = groupes.filter(g => g.sourcesPreuve.length === 1 && g.sourcesPreuve[0] === "documents_iso");
+  const docsOk = docs.filter(g => etatPour(g, "TOUS") === "COMPLETE").length;
+  const sitesSansTrou = SITES_AUDIT.filter(s => groupes.every(g => etatPour(g, s) !== "SANS"));
+  const court = (n: { code: string }) => n.code.split(":")[0].replace("ISO ", "");
+  const pret: { ok: boolean; titre: string; texte: string }[] = [
+    { ok: docsOk === docs.length, titre: "Documentation", texte: `${docsOk} clause(s) documentaire(s) sur ${docs.length} complètes sur les 5 sites` },
+    { ok: NORMES_AUDIT.every(n => pretItem(n.norme, "9.2") === true), titre: "Audit interne (§9.2)", texte: NORMES_AUDIT.map(n => `${court(n)} ${pretItem(n.norme, "9.2") ? "complet" : "à compléter"}`).join(", ") },
+    { ok: NORMES_AUDIT.every(n => pretItem(n.norme, "9.3") === true), titre: "Revue de direction (§9.3)", texte: NORMES_AUDIT.map(n => `${court(n)} ${pretItem(n.norme, "9.3") ? "complète" : "à compléter"}`).join(", ") },
+    { ok: sitesSansTrou.length === SITES_AUDIT.length, titre: "Couverture des sites (contrôle Hydromines)", texte: sitesSansTrou.length === 5 ? "Aucune clause sans preuve sur les 5 sites" : `Clause(s) sans preuve sur : ${SITES_AUDIT.filter(s => !sitesSansTrou.includes(s)).join(", ")}` },
+  ];
+  const compte = (norme: IsoNorme) => {
+    const c = { COMPLETE: 0, PARTIELLE: 0, SANS: 0 } as Record<EtatPreuve, number>;
+    groupes.filter(g => g.norme === norme).forEach(g => { c[etatPour(g, "TOUS")]++; });
+    return c;
+  };
+  // Un plateau par norme (comme une caisse à carottes) : une ligne par clause, une colonne par site
+  const plateau = (n: typeof NORMES_AUDIT[number]) => (
+            <div className="min-w-0">
+              <div className="grid grid-cols-[minmax(0,1fr)_repeat(5,1.75rem)] gap-x-1 items-end pb-2 border-b border-slate-200 sticky top-0 bg-white">
+                <span className="text-sm font-black text-slate-900">{n.code}</span>
+                {SITES_AUDIT.map(s => <span key={s} title={s} className="text-[10px] font-bold text-slate-600 text-center [writing-mode:vertical-rl] rotate-180 h-16">{s}</span>)}
+              </div>
+              <ul>
+                {groupes.filter(g => g.norme === n.norme).map(g => (
+                  <li key={g.cle}>
+                    <button type="button" onClick={() => onVoirClause(g.cle)} data-testid="carte-ligne"
+                      aria-label={`§${g.clause} ${g.titre} : ${SITES_AUDIT.map(s => `${s} ${LIBELLE_ETAT[etatPour(g, s)]}`).join(", ")}`}
+                      className="w-full grid grid-cols-[minmax(0,1fr)_repeat(5,1.75rem)] gap-x-1 items-center py-[3px] text-left rounded-md hover:bg-amber-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#B8960C]">
+                      <span className="truncate text-xs text-slate-800"><b className="tabular-nums">§{g.clause}</b> {g.titre}</span>
+                      {SITES_AUDIT.map(s => { const e = etatPour(g, s); return <span key={s} aria-hidden="true" className={`h-6 rounded-md inline-flex items-center justify-center ${CASE[e]}`}><IconeEtat e={e} /></span>; })}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+  );
+  return (
+    <div className="space-y-6" data-testid="salle-ensemble">
+      {/* Synthèse : une seule bande, une colonne par norme */}
+      <div className="bg-white rounded-3xl border border-[#D4AF37]/40 grid md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#D4AF37]/25">
+        {NORMES_AUDIT.map(n => {
+          const c = compte(n.norme); const total = c.COMPLETE + c.PARTIELLE + c.SANS;
+          return (
+            <div key={n.norme} className="p-5" data-testid={`salle-carte-${n.norme}`}>
+              <div className="flex items-baseline justify-between gap-2">
+                <div className="text-lg font-black text-slate-900">{n.code}</div>
+                <div className="text-xs text-slate-600">{total} clauses</div>
+              </div>
+              <div className="text-sm text-slate-600">{n.nom}</div>
+              <div className="mt-4 flex h-2 rounded-full overflow-hidden bg-slate-100" aria-hidden="true">
+                <div className="bg-emerald-700" style={{ flex: c.COMPLETE }} /><div className="bg-[#E9CF6A]" style={{ flex: c.PARTIELLE }} /><div className="bg-red-800" style={{ flex: c.SANS }} />
+              </div>
+              <dl className="mt-3 grid grid-cols-3 gap-2">
+                <div><dt className="text-[11px] text-slate-600 flex items-center gap-1"><IconeEtat e="COMPLETE" /> complète</dt><dd className="text-2xl font-black text-emerald-800 tabular-nums">{c.COMPLETE}</dd></div>
+                <div><dt className="text-[11px] text-slate-600 flex items-center gap-1"><IconeEtat e="PARTIELLE" /> partielle</dt><dd className="text-2xl font-black text-amber-800 tabular-nums">{c.PARTIELLE}</dd></div>
+                <div><dt className="text-[11px] text-slate-600 flex items-center gap-1"><IconeEtat e="SANS" /> sans preuve</dt><dd className="text-2xl font-black text-red-800 tabular-nums">{c.SANS}</dd></div>
+              </dl>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Carte des preuves : chaque ligne une clause, chaque colonne un site */}
+      <section aria-labelledby="titre-carte" className="bg-white rounded-3xl border border-[#D4AF37]/40 p-5" data-testid="salle-carte-preuves">
+        <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
+          <div>
+            <h2 id="titre-carte" className="text-xl font-black text-slate-900">Carte des preuves</h2>
+            <p className="text-sm text-slate-600">Chaque ligne est une clause, chaque colonne un site. Cliquez une ligne pour ouvrir la clause.</p>
+          </div>
+          <div className="flex flex-wrap gap-3 text-xs text-slate-700" aria-hidden="true">
+            {(["COMPLETE", "PARTIELLE", "SANS"] as EtatPreuve[]).map(e => <span key={e} className="flex items-center gap-1.5"><span className={`w-5 h-5 rounded-md inline-flex items-center justify-center ${CASE[e]}`}><IconeEtat e={e} /></span>{LIBELLE_ETAT[e]}</span>)}
+          </div>
+        </div>
+        <div className="grid gap-x-10 gap-y-6 xl:grid-cols-2">
+          <div className="space-y-6">{NORMES_AUDIT.slice(0, 2).map(n => <React.Fragment key={n.norme}>{plateau(n)}</React.Fragment>)}</div>
+          <div>{plateau(NORMES_AUDIT[2])}</div>
+        </div>
+        <Source>état de chaque clause sur chaque site, calculé par le moteur de la page Certification ISO pour le mois choisi.</Source>
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+        <section className="bg-white rounded-3xl border border-[#D4AF37]/40 p-5" aria-labelledby="titre-pret">
+          <h2 id="titre-pret" className="text-xl font-black text-slate-900">Prêt pour l'étape 2 ?</h2>
+          <p className="text-sm text-slate-600 mb-4">À l'étape 1 (ISO/IEC 17021-1), l'auditeur revoit la documentation, les audits internes et la revue de direction. La couverture des 5 sites est un contrôle Hydromines en plus.</p>
+          <ul className="divide-y divide-slate-100">
+            {pret.map(p => (
+              <li key={p.titre} className="flex gap-3 items-start py-3">
+                <span className={`shrink-0 w-7 h-7 rounded-full inline-flex items-center justify-center text-sm font-black ${p.ok ? "bg-emerald-700 text-white" : "bg-[#E9CF6A] text-amber-950"}`} aria-label={p.ok ? "Prêt" : "À voir"}>{p.ok ? <Check className="w-4 h-4" strokeWidth={3} aria-hidden="true" /> : "!"}</span>
+                <div><div className="text-sm font-bold text-slate-900">{p.titre}</div><div className="text-sm text-slate-700">{p.texte}</div></div>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className="bg-slate-900 text-white rounded-3xl p-5 flex flex-col justify-between" aria-labelledby="titre-actions">
+          <h2 id="titre-actions" className="text-base font-bold text-[#E9CF6A]">Actions ouvertes</h2>
+          <div className="my-4 text-6xl font-black tabular-nums" data-testid="salle-actions-ouvertes">{actionsOuvertes}</div>
+          <p className="text-xs text-slate-300">Plans d'actions, anomalies et actions des accidents non terminés, sur les 5 sites. Seules les actions créées depuis un constat portent une norme : pas de répartition par norme.</p>
+          <div className="mt-3"><LienPreuve col="plan_actions" libelle="Voir les plans d'actions" compact /></div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+// ─── Explorateur de clauses ─────────────────────────────────────────────────
+function Explorateur({ groupes, communes, etatPour, resultats }: { groupes: GroupeClause[]; communes: Set<string>; etatPour: (g: GroupeClause, s: Scope) => EtatPreuve; resultats: Partial<Record<Scope, Trio>> }) {
+  const m0 = memoire.explorateur;
+  const [norme, setNorme] = useState<IsoNorme | "TOUTES">(m0?.norme || "TOUTES");
+  const [portee, setPortee] = useState<Scope>(m0?.portee || "TOUS");
+  const [texte, setTexte] = useState(m0?.texte || "");
+  const [seulCommunes, setSeulCommunes] = useState(m0?.seulCommunes || false);
+  const [filtreEtat, setFiltreEtat] = useState<EtatPreuve | "TOUS">(m0?.filtreEtat || "TOUS");
+  const [choix, setChoix] = useState<string | null>(m0?.choix ?? null);
+  useEffect(() => { memoire.explorateur = { norme, portee, texte, seulCommunes, filtreEtat, choix }; }, [norme, portee, texte, seulCommunes, filtreEtat, choix]);
+  const q = texte.trim().toLowerCase();
+  const liste = groupes.filter(g =>
+    (norme === "TOUTES" || g.norme === norme) &&
+    (!seulCommunes || communes.has(g.clause)) &&
+    (filtreEtat === "TOUS" || etatPour(g, portee) === filtreEtat) &&
+    (!q || `${g.clause} ${g.titre} ${g.description} ${g.sourcesPreuve.map(libelleSource).join(" ")}`.toLowerCase().includes(q)));
+  const g = groupes.find(x => x.cle === choix) || null;
+  const codeNorme = (n: IsoNorme) => NORMES_AUDIT.find(x => x.norme === n)!.code;
+  return (
+    <div className="space-y-4" data-testid="salle-explorateur">
+      <div className="flex flex-wrap gap-3 items-end">
+        <div role="group" aria-label="Norme" className="flex rounded-xl border border-slate-200 overflow-hidden bg-white">
+          {(["TOUTES", "ISO_45001", "ISO_14001", "ISO_9001"] as const).map(n => (
+            <button key={n} onClick={() => setNorme(n)} aria-pressed={norme === n} className={`min-h-[44px] px-3 text-sm font-semibold ${norme === n ? "bg-slate-900 text-white" : "text-slate-700"}`}>{n === "TOUTES" ? "Toutes" : n.replace("ISO_", "")}</button>
+          ))}
+        </div>
+        <label className={libelleChamp}>Vue
+          <select data-testid="salle-portee" value={portee} onChange={e => setPortee(e.target.value as Scope)} className={champ}>
+            <option value="TOUS">Les 5 sites (état le plus faible)</option>{SITES_AUDIT.map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </label>
+        <label className={libelleChamp}>État
+          <select value={filtreEtat} onChange={e => setFiltreEtat(e.target.value as any)} className={champ}>
+            <option value="TOUS">Tous</option><option value="COMPLETE">Preuve complète</option><option value="PARTIELLE">Preuve partielle</option><option value="SANS">Sans preuve</option>
+          </select>
+        </label>
+        <label className={`${libelleChamp} flex-1 min-w-[220px]`}>Chercher
+          <input data-testid="salle-recherche" type="search" value={texte} onChange={e => setTexte(e.target.value)} placeholder="une clause ou un mot (ex. déchets)" className={champ} />
+        </label>
+        <label className="text-sm text-slate-700 flex items-center gap-2 min-h-[44px]"><input type="checkbox" checked={seulCommunes} onChange={e => setSeulCommunes(e.target.checked)} className="w-4 h-4" /> Même numéro dans les 3 normes</label>
+      </div>
+      <div className="flex flex-col xl:flex-row gap-4 items-start">
+        <div className={`${carte} !p-0 flex-1 min-w-0 w-full overflow-x-auto`}>
+          <table className="w-full min-w-[760px] text-sm border-collapse">
+            <thead><tr className="text-left text-[11px] uppercase tracking-wider text-slate-600">
+              <th className="p-3">Clause</th><th className="p-3">Ce qu'elle demande</th><th className="p-3">Où est la preuve</th><th className="p-3">5 sites</th><th className="p-3">État ({portee === "TOUS" ? "le plus faible des 5" : portee})</th>
+            </tr></thead>
+            <tbody>
+              {liste.map(x => (
+                <tr key={x.cle} data-testid="salle-ligne-clause" onClick={() => setChoix(x.cle)} className={`border-t border-slate-100 cursor-pointer align-top ${choix === x.cle ? "bg-amber-50" : "hover:bg-slate-50"}`}>
+                  <td className="p-3 whitespace-nowrap"><button className="font-bold text-slate-900 text-left">§{x.clause}</button><div className="text-[11px] text-slate-600">{codeNorme(x.norme)}</div>{communes.has(x.clause) && <div className="text-[10px] font-bold text-amber-800">même n° dans les 3 normes</div>}</td>
+                  <td className="p-3"><div className="font-semibold text-slate-900">{x.titre}</div><div className="text-xs text-slate-600">{x.description}</div></td>
+                  <td className="p-3 text-xs text-slate-800">{x.sourcesPreuve.map(libelleSource).join(" · ")}</td>
+                  <td className="p-3"><div className="flex gap-1">{SITES_AUDIT.map(s => { const e = etatPour(x, s); return <span key={s} title={`${s} : ${LIBELLE_ETAT[e]}`} aria-label={`${s} : ${LIBELLE_ETAT[e]}`} className={`text-[10px] font-bold px-1.5 py-1 rounded-md border ${BADGE[e]}`}>{s.slice(0, 3)}</span>; })}</div></td>
+                  <td className="p-3"><Etat e={etatPour(x, portee)} /></td>
+                </tr>
+              ))}
+              {liste.length === 0 && <tr><td colSpan={5} className="p-6 text-center text-slate-600">Aucune clause ne correspond.</td></tr>}
+            </tbody>
+          </table>
+          <div className="px-4 pb-3"><Source>tableau des clauses de la plateforme (numéro, titre, résumé avec nos mots) et résultats du moteur pour chaque site ; « Où est la preuve » = registres que le calcul lit réellement.</Source></div>
+        </div>
+        <aside aria-label="Détail de la clause" className={`${carte} w-full xl:w-[400px] shrink-0 space-y-4 xl:sticky xl:top-28 xl:max-h-[calc(100vh-8rem)] xl:overflow-y-auto`} data-testid="salle-detail">
+          {!g ? <p className="text-sm text-slate-600">Choisissez une clause dans le tableau.</p> : (
+            <>
+              <div><div className="text-[11px] uppercase tracking-wider text-slate-600">{codeNorme(g.norme)}</div><div className="text-xl font-black text-slate-900">§{g.clause} {g.titre}</div></div>
+              <div><div className="text-xs font-bold text-slate-700 mb-1">Ce que la clause demande (résumé)</div><p className="text-sm text-slate-800">{g.description}</p></div>
+              <div><div className="text-xs font-bold text-slate-700 mb-1">Où est la preuve (cliquer pour l'ouvrir)</div><div className="flex flex-wrap gap-1.5">{g.sourcesPreuve.map(s => <React.Fragment key={s}><LienPreuve col={s} /></React.Fragment>)}</div></div>
+              {g.sourcesPreuve.includes("documents_iso") && <DocumentsLies g={g} portee={portee} />}
+              <div><div className="text-xs font-bold text-slate-700 mb-2">État par site</div>
+                <div className="grid grid-cols-1 gap-1.5">{SITES_AUDIT.map(s => <div key={s} className="flex justify-between items-center text-sm"><span className="font-semibold">{s}</span><Etat e={etatPour(g, s)} /></div>)}</div>
+              </div>
+              {g.entrees.map(e => (
+                <div key={e.id} className="rounded-2xl bg-slate-50 p-3 space-y-2">
+                  <div className="text-xs font-bold text-slate-700">Comment on calcule{g.entrees.length > 1 ? ` (${e.id})` : ""}</div>
+                  <p className="text-sm text-slate-800">{e.calcDescription}</p>
+                  <div className="text-xs font-bold text-slate-700">Texte du calcul, tel que le moteur l'écrit</div>
+                  {(portee === "TOUS" ? SITES_AUDIT : [portee]).map(s => {
+                    const sc = scoresDuGroupe({ ...g, entrees: [e] }, resultats[s]?.[CLE_RESULTAT[g.norme]])[0];
+                    return (
+                      <div key={s} className="text-xs text-slate-700 border-t border-slate-200 pt-2">
+                        <b>{s}</b> — {sc ? sc.detail : "aucun résultat"}
+                        {sc && sc.preuves.length > 0 && <ul className="list-disc ml-4 mt-1 space-y-0.5">{sc.preuves.map((p, i) => <li key={i}>{p}</li>)}</ul>}
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+              <p className="text-[11px] text-slate-500">Le texte officiel de la norme n'est pas reproduit ici : consulter la norme.</p>
+            </>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+// ─── Documents liés à une clause (la preuve elle-même) ──────────────────────
+const STATUT_DOC: Record<string, string> = { EN_VIGUEUR: "en vigueur", OBSOLETE: "obsolète", EN_REVISION: "en révision" };
+function DocumentsLies({ g, portee }: { g: GroupeClause; portee: Scope }) {
+  const ids = new Set(g.entrees.map(e => e.id));
+  const docs = db.getDocumentsIso().filter((d: any) => ids.has(d.clauseId) && (portee === "TOUS" || d.site === portee || d.site === "TOUS"))
+    .sort((a: any, b: any) => (a.statut === "EN_VIGUEUR" ? 0 : 1) - (b.statut === "EN_VIGUEUR" ? 0 : 1) || String(a.titre).localeCompare(String(b.titre)));
+  return (
+    <div data-testid="salle-documents-lies">
+      <div className="text-xs font-bold text-slate-700 mb-1">Documents enregistrés pour cette clause{portee === "TOUS" ? "" : ` (${portee} et tous les sites)`}</div>
+      {docs.length === 0 ? <p className="text-xs text-red-800">Aucun document enregistré pour cette clause.</p> : (
+        <ul className="space-y-1.5">{docs.map((d: any) => (
+          <li key={d.id} className="rounded-xl border border-slate-200 p-2 text-xs" data-testid="salle-document">
+            <div className="font-semibold text-slate-900">{d.titre} <span className="font-normal text-slate-600">· {d.version} · {d.site === "TOUS" ? "tous les sites" : d.site} · {STATUT_DOC[d.statut] || d.statut}</span></div>
+            {d.dateProchRevision && <div className="text-slate-600">Prochaine révision : {d.dateProchRevision}</div>}
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {d.fichierUrl ? <a href={d.fichierUrl} target="_blank" rel="noopener noreferrer" data-testid="salle-document-fichier" className="min-h-[32px] px-2 rounded-lg bg-slate-900 text-white font-semibold inline-flex items-center">Ouvrir le fichier{d.fichierNom ? ` (${d.fichierNom})` : ""}</a>
+                : <span className="text-red-800">Aucun fichier joint</span>}
+              <LienPreuve col="documents_iso" libelle="Voir dans Gestion documentaire" compact />
+            </div>
+          </li>
+        ))}</ul>
+      )}
+    </div>
+  );
+}
+
+// ─── Échantillonnage ─────────────────────────────────────────────────────────
+const LECTEURS: Record<CleRegistre, () => any[]> = {
+  evenements: () => db.getEvenements(),
+  vehicle_checks: () => db.getVehicleChecks(),
+  anomalies: () => db.getAnomalies(),
+  enlevements_dechets: () => db.getEnlevementsDechets(),
+  attachements_mensuels: () => db.getAttachementsMensuels(),
+  satisfaction_clients: () => db.getSatisfactionClients(),
+  sensibilisations: () => db.getSensibilisations(),
+};
+const ouiNon = (b: any) => (b ? "oui" : "non");
+
+function resume(cle: CleRegistre, x: any): { ref: string; date: string; quoi: string; preuve: string; manque: boolean } {
+  switch (cle) {
+    case "evenements": {
+      const actions = [x.planAction, ...(x.planActionsSupplementaires || [])].filter(Boolean).length;
+      return { ref: `EV-${String(x.id).slice(-6)}`, date: x.date, quoi: `${x.type || ""} · ${x.localisation || ""}`, preuve: `${x.statut === "CLOTURE" ? "clôturé" : "ouvert"} · ${actions} action(s) · étude du donneur d'ordre : ${x.etudeDonneurOrdre?.statut === "RECUE" ? "reçue" : "non reçue"}`, manque: actions === 0 };
+    }
+    case "vehicle_checks": {
+      const nc = (x.items || []).filter((i: any) => i && i.conforme === false).length;
+      return { ref: x.vehiculeId || "—", date: x.date, quoi: `contrôlé par ${x.inspecteur || "—"}`, preuve: `${nc} point(s) non conforme(s) · anomalie liée : ${ouiNon(x.anomalyId)}`, manque: nc > 0 && !x.anomalyId };
+    }
+    case "anomalies":
+      return { ref: x.ref || "—", date: x.date, quoi: `${x.categorie || ""} · ${x.criticite || ""}`, preuve: `${x.statut || ""}${x.statut === "RESOLU" ? ` · cause : ${(x.causeRacine || "").trim() ? "renseignée" : "non renseignée"}` : ""}`, manque: x.statut === "RESOLU" && !(x.causeRacine || "").trim() };
+    case "enlevements_dechets":
+      return { ref: x.numeroBordereau || "sans n°", date: x.date, quoi: `${x.typeDechet || ""} · ${x.quantite !== undefined ? `${x.quantite} ${(x.unite || "KG").toLowerCase()}` : `${x.quantiteKg ?? 0} kg`}`, preuve: `scan du bordereau : ${x.scanUrl ? "joint" : "absent"}`, manque: !x.scanUrl || !(x.numeroBordereau || "").trim() };
+    case "attachements_mensuels": {
+      const signe = !x.statut || x.statut === "SIGNE";
+      return { ref: `${x.periode} · ${x.client || ""}`, date: x.periode, quoi: signe ? `signé par ${x.signataire || "—"}` : "en attente de signature", preuve: `scan : ${x.scanUrl ? "joint" : "absent"} · réserves : ${(x.reserves || "").trim() ? "oui" : "non"}`, manque: signe && !x.scanUrl };
+    }
+    case "satisfaction_clients":
+      return { ref: x.client || "—", date: x.dateRetour || x.periode, quoi: x.typeSaisie === "AUCUN_RETOUR" ? "aucun retour ce mois" : `${x.appreciation === "A_AMELIORER" ? "à améliorer" : (x.appreciation || "").toLowerCase()} · ${(x.contenu || "").slice(0, 80)}`, preuve: `PV : ${x.pvReference || "—"} · scan : ${x.scanUrl ? "joint" : "absent"}`, manque: x.typeSaisie !== "AUCUN_RETOUR" && !x.pvReference && !x.scanUrl };
+    case "sensibilisations":
+      return { ref: x.theme || "—", date: x.date, quoi: `animée par ${x.animateur || "—"} · ${x.presents ?? 0} présent(s)`, preuve: `${x.statut || ""} · liste nominative : ${(x.participantsIds || []).length > 0 ? "oui" : "non"}`, manque: (x.participantsIds || []).length === 0 };
+  }
+}
+
+function Echantillonnage({ onJournal, journal, alerte }: { onJournal: () => void; journal: JournalSalleAudit[]; alerte: (m: string) => void }) {
+  const fin = moisParDefaut();
+  const [cle, setCle] = useState<CleRegistre>("enlevements_dechets");
+  const [site, setSite] = useState<Site>("SMI");
+  const [debut, setDebut] = useState(() => { const n = new Date(); const d = new Date(n.getFullYear(), n.getMonth() - 3, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; });
+  const [finP, setFinP] = useState(fin);
+  const [nombre, setNombre] = useState(5);
+  const [resultat, setResultat] = useState<{ cle: CleRegistre; items: any[]; population: number; demande: number } | null>(null);
+  const [visibles, setVisibles] = useState<Record<string, boolean>>({});
+  const [enCours, setEnCours] = useState(false);
+
+  const lancer = async () => {
+    if (debut > finP) return alerte("La période est inversée : le début doit précéder la fin.");
+    setEnCours(true);
+    try {
+      const population = filtrerPopulation(LECTEURS[cle](), cle, site, debut, finP);
+      const tires = tirer(population, nombre);
+      await db.addJournalSalleAudit({ type: "TIRAGE", registre: cle, siteCible: site, periodeDebut: debut, periodeFin: finP, tailleDemandee: nombre, population: population.length, idsTires: tires.map((t: any) => t.id) });
+      setResultat({ cle, items: tires, population: population.length, demande: nombre });
+      setVisibles({});
+      onJournal();
+    } catch (e: any) { alerte(e?.message || String(e)); } finally { setEnCours(false); }
+  };
+  const demasquer = async (x: any) => {
+    try { await db.addJournalSalleAudit({ type: "DEMASQUAGE", registre: "evenements", refId: x.id }); setVisibles(v => ({ ...v, [x.id]: true })); onJournal(); }
+    catch (e: any) { alerte(e?.message || String(e)); }
+  };
+  const tirages = journal.filter(j => j.type === "TIRAGE").slice(0, 10);
+  const libReg = (c?: string) => REGISTRES.find(r => r.cle === c)?.libelle || c || "";
+  return (
+    <div className="space-y-4" data-testid="salle-echantillon">
+      <div className={`${carte} flex flex-wrap gap-3 items-end`}>
+        <label className={libelleChamp}>Registre<select data-testid="ech-registre" value={cle} onChange={e => setCle(e.target.value as CleRegistre)} className={champ}>{REGISTRES.map(r => <option key={r.cle} value={r.cle}>{r.libelle}</option>)}</select></label>
+        <label className={libelleChamp}>Site<select data-testid="ech-site" value={site} onChange={e => setSite(e.target.value as Site)} className={champ}>{SITES_AUDIT.map(s => <option key={s} value={s}>{s}</option>)}</select></label>
+        <label className={libelleChamp}>Du mois<input data-testid="ech-debut" type="month" value={debut} onChange={e => e.target.value && setDebut(e.target.value)} className={champ} /></label>
+        <label className={libelleChamp}>Au mois<input data-testid="ech-fin" type="month" value={finP} onChange={e => e.target.value && setFinP(e.target.value)} className={champ} /></label>
+        <label className={libelleChamp}>Nombre<input data-testid="ech-nombre" type="number" min={1} max={30} value={nombre} onChange={e => setNombre(Math.max(1, Math.min(30, Number(e.target.value) || 1)))} className={`${champ} w-24`} /></label>
+        <button data-testid="ech-tirer" onClick={lancer} disabled={enCours} className="min-h-[44px] px-5 rounded-xl bg-[#D4AF37] text-slate-950 text-sm font-black flex items-center gap-2 disabled:opacity-60"><Shuffle className="w-4 h-4" /> Tirer au hasard</button>
+        <p className="w-full text-xs text-slate-600">Le tirage est fait par la plateforme (hasard cryptographique, sans remise) et enregistré dans le journal : ce n'est pas nous qui choisissons. Les rappels à l'ordre ne sont pas proposés (dossiers disciplinaires).</p>
+      </div>
+      {resultat && (
+        <div className={`${carte} !p-0 overflow-x-auto`}>
+          <div className="px-4 pt-4 text-sm font-bold text-slate-900" data-testid="ech-resume">
+            {resultat.items.length} trouvé(s) sur {resultat.demande} demandé(s) — population : {resultat.population} enregistrement(s) · {libReg(resultat.cle)} · {site}
+          </div>
+          <table className="w-full min-w-[720px] text-sm mt-2">
+            <thead><tr className="text-left text-[11px] uppercase tracking-wider text-slate-600"><th className="p-3">Référence</th><th className="p-3">Date</th><th className="p-3">Contenu</th>{resultat.cle === "evenements" && <th className="p-3">Personne</th>}<th className="p-3">Preuve</th><th className="p-3"><span className="sr-only">Ouvrir</span></th></tr></thead>
+            <tbody>{resultat.items.map((x: any) => { const r = resume(resultat.cle, x); return (
+              <tr key={x.id} className="border-t border-slate-100 align-top" data-testid="ech-ligne">
+                <td className="p-3 font-semibold">{r.ref}</td><td className="p-3 whitespace-nowrap">{r.date}</td><td className="p-3">{r.quoi}</td>
+                {resultat.cle === "evenements" && <td className="p-3 whitespace-nowrap">{x.aucunePersonne ? "aucune personne" : visibles[x.id] ? `${x.prenom || ""} ${x.nom || ""}`.trim() : <span className="flex items-center gap-2"><span data-testid="ech-code">{codeMasque(x.travailleurId || x.id)}</span><button onClick={() => demasquer(x)} className="text-xs px-2 py-1 rounded-lg border border-slate-200 flex items-center gap-1"><Eye className="w-3 h-3" /> Démasquer</button></span>}</td>}
+                <td className="p-3"><span className={r.manque ? "text-red-800 font-semibold" : "text-slate-800"}>{r.preuve}</span></td>
+                <td className="p-3"><LienPreuve col={resultat.cle} libelle="Ouvrir" compact /></td>
+              </tr>); })}
+              {resultat.items.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-slate-600">Aucun enregistrement sur ce site et cette période.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className={carte}>
+        <div className="text-sm font-black text-slate-900 mb-2">Derniers tirages</div>
+        {tirages.length === 0 ? <p className="text-sm text-slate-600">Aucun tirage pour l'instant.</p> : (
+          <ul className="space-y-1 text-sm text-slate-800">{tirages.map(t => <li key={t.id}>{dateFr(t.date)} — {t.par} ({t.parRole}) : {t.idsTires?.length ?? 0} sur {t.population ?? 0} · {libReg(t.registre)} · {t.siteCible} · {t.periodeDebut} à {t.periodeFin}</li>)}</ul>
+        )}
+        <Source>journal de la salle d'audit (le serveur n'accepte ni modification ni suppression).</Source>
+      </div>
+    </div>
+  );
+}
+
+// ─── Traçabilité ─────────────────────────────────────────────────────────────
+const ORIGINE_CHAINE: Record<string, string> = { ev: "evenements", vgp: "vehicle_checks", sat: "satisfaction_clients", att: "attachements_mensuels", bien: "biens_client" };
+function Tracabilite() {
+  const [site, setSite] = useState<Scope>("TOUS");
+  const [nb, setNb] = useState(20);
+  const chaines = useMemo(() => construireChaines({
+    evenements: db.getEvenements(), anomalies: db.getAnomalies(), planActions: db.getPlanActions(), vehicleChecks: db.getVehicleChecks(),
+    satisfactions: db.getSatisfactionClients(), attachements: db.getAttachementsMensuels(), biens: db.getBiensClient(),
+  }), []);
+  const liste = chaines.filter(c => site === "TOUS" || c.site === site);
+  return (
+    <div className="space-y-4" data-testid="salle-tracabilite">
+      <div className="flex flex-wrap gap-3 items-end">
+        <label className={libelleChamp}>Site<select value={site} onChange={e => setSite(e.target.value as Scope)} className={champ}><option value="TOUS">Les 5 sites</option>{SITES_AUDIT.map(s => <option key={s} value={s}>{s}</option>)}</select></label>
+        <p className="text-xs text-slate-600 flex-1">Seuls les liens enregistrés sont suivis ; rien n'est deviné. Une étape absente est écrite en clair.</p>
+      </div>
+      {liste.length === 0 && <div className={carte}><p className="text-sm text-slate-600">Aucune chaîne sur ce périmètre.</p></div>}
+      {liste.slice(0, nb).map(c => (
+        <div key={c.id} className={carte} data-testid="trace-chaine">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-sm font-black text-slate-900">{c.titre} <span className="font-normal text-xs text-slate-600">— {c.clause}</span></div>
+            <div className="flex flex-wrap gap-1.5">
+              <LienPreuve col={ORIGINE_CHAINE[c.id.split("-")[0]]} libelle="Ouvrir l'origine" compact />
+              {c.etapes.some(e => e.titre.startsWith("Anomalie ")) && <LienPreuve col="anomalies" libelle="Anomalies" compact />}
+              <LienPreuve col="plan_actions" libelle="Plans d'actions" compact />
+            </div>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2 items-stretch">
+            {c.etapes.map((e, i) => (
+              <div key={i} className={`min-w-[170px] max-w-[260px] p-3 rounded-2xl border ${e.manque ? "bg-red-50 border-red-200" : "bg-slate-50 border-slate-200"}`}>
+                {e.date && <div className="text-[11px] text-slate-600">{e.date}</div>}
+                <div className={`text-sm font-bold ${e.manque ? "text-red-800" : "text-slate-900"}`}>{e.titre}</div>
+                {e.detail && <div className="text-xs text-slate-700 break-words">{e.detail}</div>}
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+      {liste.length > nb && <button onClick={() => setNb(n => n + 20)} className="min-h-[44px] px-4 rounded-xl border border-slate-300 bg-white text-sm font-bold">Voir 20 de plus ({liste.length - nb} restantes)</button>}
+      <p className="text-[11px] text-slate-500">Source : accidents et incidents, contrôles VGP, retours du client, attachements, biens du client, anomalies et plans d'actions, reliés par leurs identifiants enregistrés.</p>
+    </div>
+  );
+}
+
+// ─── Constats d'audit ────────────────────────────────────────────────────────
+function Constats({ groupes, superadmin, etape, alerte }: { groupes: GroupeClause[]; superadmin: boolean; etape?: ContexteAudit; alerte: (m: string) => void }) {
+  const [liste, setListe] = useState<ConstatAudit[]>(() => db.getConstatsAudit());
+  const [ouvert, setOuvert] = useState(false);
+  const vide = { contexte: (etape || "AUDIT_BLANC") as ContexteAudit, type: "NC_MINEURE" as TypeConstat, norme: "ISO_45001" as IsoNorme, clauseId: "", site: "SMI" as Site | "TOUS", description: "", remplaceId: "", responsable: "", delai: "" };
+  const [f, setF] = useState(vide);
+  const [enCours, setEnCours] = useState(false);
+  const estNC = f.type === "NC_MAJEURE" || f.type === "NC_MINEURE";
+  const actions = db.getPlanActions();
+  const recharger = () => setListe(db.getConstatsAudit());
+
+  const creerAction = async (c: ConstatAudit, responsable: string, delai: string) => {
+    const id = `pa-${crypto.randomUUID()}`;
+    await db.addPlanAction({ id, description: `Constat d'audit (${LIBELLE_TYPE_CONSTAT[c.type]}, §${groupes.find(g => g.entrees.some(e => e.id === c.clauseId))?.clause || c.clauseId}) : ${c.description}`, responsable, delai, statut: "A FAIRE", originId: c.id, originType: "AUDIT", normeConstat: c.norme, site: c.site as Site, createdAt: new Date().toISOString() });
+    await db.lierConstatPlanAction(c.id, id);
+  };
+
+  const enregistrer = async () => {
+    if (!f.clauseId) return alerte("Choisissez la clause.");
+    if (f.description.trim().length < 10) return alerte("Décrivez le constat (au moins 10 caractères).");
+    if (estNC && f.site === "TOUS") return alerte("Une non-conformité se rattache à un site précis.");
+    if (superadmin && estNC && (!f.responsable.trim() || !f.delai)) return alerte("Indiquez le responsable et le délai de l'action corrective.");
+    setEnCours(true);
+    try {
+      const c = await db.addConstatAudit({ contexte: f.contexte, type: f.type, norme: f.norme, clauseId: f.clauseId, site: f.site, date: getTodayLocalDateString(), description: f.description, ...(f.remplaceId ? { remplaceId: f.remplaceId } : {}) });
+      let msg = "Constat enregistré.";
+      if (superadmin && estNC) {
+        const frais = db.getConstatsAudit().find(x => x.id === c.id);
+        if (frais?.synced) { await creerAction(frais, f.responsable.trim(), f.delai); msg = "Constat enregistré et action corrective créée."; }
+        else msg = "Constat enregistré. L'action corrective pourra être créée dès que le constat sera synchronisé.";
+      }
+      alerte(msg); setF(vide); setOuvert(false); recharger();
+    } catch (e: any) { alerte(e?.message || String(e)); } finally { setEnCours(false); }
+  };
+
+  const groupesNorme = groupes.filter(g => g.norme === f.norme);
+  const BADGE_TYPE: Record<TypeConstat, string> = { NC_MAJEURE: BADGE.SANS, NC_MINEURE: BADGE.PARTIELLE, OBSERVATION: "bg-sky-100 text-sky-900 border-sky-200", PISTE: "bg-slate-100 text-slate-800 border-slate-200" };
+  return (
+    <div className="space-y-4" data-testid="salle-constats">
+      <div className="flex flex-wrap justify-between items-end gap-3">
+        <p className="text-sm text-slate-700 max-w-2xl">Notés pendant l'audit ou un audit blanc. Un constat ne se modifie pas et ne se supprime pas : une erreur se corrige par un nouveau constat qui remplace l'ancien.</p>
+        <button data-testid="constat-nouveau" onClick={() => setOuvert(o => !o)} className="min-h-[44px] px-5 rounded-xl border border-slate-900 bg-white text-sm font-bold">{ouvert ? "Fermer" : "Noter un constat"}</button>
+      </div>
+      {ouvert && (
+        <div className={`${carte} grid gap-3 md:grid-cols-3`} data-testid="constat-formulaire">
+          <label className={libelleChamp}>Contexte<select value={f.contexte} onChange={e => setF({ ...f, contexte: e.target.value as ContexteAudit })} className={champ}>{Object.entries(LIBELLE_CONTEXTE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          <label className={libelleChamp}>Type<select data-testid="constat-type" value={f.type} onChange={e => setF({ ...f, type: e.target.value as TypeConstat })} className={champ}>{Object.entries(LIBELLE_TYPE_CONSTAT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          <label className={libelleChamp}>Site<select data-testid="constat-site" value={f.site} onChange={e => setF({ ...f, site: e.target.value as any })} className={champ}>{SITES_AUDIT.map(s => <option key={s} value={s}>{s}</option>)}{!estNC && <option value="TOUS">Tous les sites</option>}</select></label>
+          <label className={libelleChamp}>Norme<select data-testid="constat-norme" value={f.norme} onChange={e => setF({ ...f, norme: e.target.value as IsoNorme, clauseId: "" })} className={champ}>{NORMES_AUDIT.map(n => <option key={n.norme} value={n.norme}>{n.code}</option>)}</select></label>
+          <label className={`${libelleChamp} md:col-span-2`}>Clause<select data-testid="constat-clause" value={f.clauseId} onChange={e => setF({ ...f, clauseId: e.target.value })} className={champ}><option value="">— Choisir —</option>{groupesNorme.map(g => <option key={g.cle} value={g.entrees[0].id}>§{g.clause} {g.titre}</option>)}</select></label>
+          <label className={`${libelleChamp} md:col-span-3`}>Constat (avec les mots de l'auditeur)<textarea data-testid="constat-description" rows={3} value={f.description} onChange={e => setF({ ...f, description: e.target.value })} className={`${champ} py-2`} /></label>
+          <label className={`${libelleChamp} md:col-span-3`}>Remplace un constat erroné (facultatif)<select value={f.remplaceId} onChange={e => setF({ ...f, remplaceId: e.target.value })} className={champ}><option value="">Aucun</option>{liste.map(c => <option key={c.id} value={c.id}>{c.date} · {LIBELLE_TYPE_CONSTAT[c.type]} · {c.description.slice(0, 60)}</option>)}</select></label>
+          {estNC && superadmin && <>
+            <label className={libelleChamp}>Responsable de l'action<input data-testid="constat-responsable" value={f.responsable} onChange={e => setF({ ...f, responsable: e.target.value })} className={champ} /></label>
+            <label className={libelleChamp}>Délai<input data-testid="constat-delai" type="date" value={f.delai} onChange={e => setF({ ...f, delai: e.target.value })} className={champ} /></label>
+          </>}
+          {estNC && !superadmin && <p className="md:col-span-3 text-xs text-slate-700">La non-conformité sera enregistrée avec la mention « Action corrective à créer » : le Superadmin la créera.</p>}
+          <div className="md:col-span-3 flex justify-end"><button data-testid="constat-enregistrer" onClick={enregistrer} disabled={enCours} className="min-h-[44px] px-6 rounded-xl bg-slate-900 text-amber-200 text-sm font-black disabled:opacity-60">Enregistrer le constat</button></div>
+        </div>
+      )}
+      <div className="space-y-2">
+        {liste.length === 0 && <div className={carte}><p className="text-sm text-slate-600">Aucun constat pour l'instant.</p></div>}
+        {liste.map(c => {
+          const g = groupes.find(x => x.entrees.some(e => e.id === c.clauseId));
+          const pa = c.planActionId ? actions.find((a: any) => a.id === c.planActionId) : undefined;
+          const nc = c.type === "NC_MAJEURE" || c.type === "NC_MINEURE";
+          const remplace = liste.some(x => x.remplaceId === c.id);
+          return (
+            <div key={c.id} data-testid="constat-ligne" className={`${carte} !py-3 flex flex-wrap gap-3 items-center ${remplace ? "opacity-60" : ""}`}>
+              <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full border ${BADGE_TYPE[c.type]}`}>{LIBELLE_TYPE_CONSTAT[c.type]}</span>
+              <div className="flex-1 min-w-[260px]">
+                <div className="text-sm font-bold text-slate-900">{NORMES_AUDIT.find(n => n.norme === c.norme)?.code} §{g?.clause || c.clauseId} · {c.site === "TOUS" ? "Tous les sites" : c.site} · {c.date}</div>
+                <div className="text-sm text-slate-800">{c.description}</div>
+                <div className="text-[11px] text-slate-600">{LIBELLE_CONTEXTE[c.contexte]} · noté par {c.auteur} ({c.auteurRole}){remplace ? " · remplacé par un constat plus récent" : ""}{c.remplaceId ? " · remplace un constat erroné" : ""}{c.synced === false ? " · non synchronisé" : ""}</div>
+              </div>
+              <div className="text-xs text-slate-700" data-testid="constat-suite">
+                {!nc ? "Pas d'action requise" : c.planActionId ? <span className="flex flex-wrap items-center gap-2">{`Action corrective : ${pa ? (pa.statut === "TERMINE" ? "terminée" : pa.statut === "EN COURS" ? "en cours" : "à faire") : "créée"}`}<LienPreuve col="plan_actions" libelle="Voir l'action" compact /></span> : superadmin && c.synced ? <ActionDepuisConstat onCreer={async (r, d) => { try { await creerAction(c, r, d); alerte("Action corrective créée."); recharger(); } catch (e: any) { alerte(e?.message || String(e)); } }} /> : "Action corrective à créer"}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function ActionDepuisConstat({ onCreer }: { onCreer: (responsable: string, delai: string) => Promise<void> }) {
+  const [r, setR] = useState(""); const [d, setD] = useState(""); const [o, setO] = useState(false);
+  if (!o) return <button data-testid="constat-creer-action" onClick={() => setO(true)} className="min-h-[36px] px-3 rounded-lg bg-[#D4AF37] text-slate-950 font-bold">Créer l'action corrective</button>;
+  return (
+    <span className="flex flex-wrap gap-2 items-center">
+      <input aria-label="Responsable" placeholder="Responsable" value={r} onChange={e => setR(e.target.value)} className="min-h-[36px] px-2 rounded-lg border border-slate-200" />
+      <input aria-label="Délai" type="date" value={d} onChange={e => setD(e.target.value)} className="min-h-[36px] px-2 rounded-lg border border-slate-200" />
+      <button disabled={!r.trim() || !d} onClick={() => onCreer(r.trim(), d)} className="min-h-[36px] px-3 rounded-lg bg-slate-900 text-white font-bold disabled:opacity-50">Créer</button>
+    </span>
+  );
+}
+
+// ─── Journal des modifications ───────────────────────────────────────────────
+function Journal({ journalSalle }: { journalSalle: JournalSalleAudit[] }) {
+  const [site, setSite] = useState<Scope>("TOUS");
+  const [nb, setNb] = useState(50);
+  const lignes = useMemo(() => {
+    type L = { date: string; qui: string; site: string; quoi: string; detail: string; source: string; protege: boolean };
+    const out: L[] = [];
+    const ajouter = (logs: any[], source: string, libelle: (l: any) => string) => logs.forEach(l => out.push({
+      date: l.modifiedAt || "", qui: l.modifiedBy || "—", site: l.site || "", quoi: libelle(l), source, protege: true,
+      detail: (l.changes || []).slice(0, 4).map((c: any) => `${c.field} : ${String(c.oldVal ?? "").slice(0, 40) || "∅"} → ${String(c.newVal ?? "").slice(0, 40) || "∅"}`).join(" ; "),
+    }));
+    ajouter(db.getDialogueEditLogs(), "Dialogues de sécurité", l => l.theme || "Dialogue");
+    ajouter(db.getAuditEditLogs(), "Audits internes", l => `Audit ${l.chantier || ""}`.trim());
+    ajouter(db.getRisqueEditLogs(), "Registre des risques", l => l.libelle);
+    ajouter(db.getObjectifEditLogs(), "Objectifs et cibles", l => l.libelle);
+    ajouter(db.getChangementEditLogs(), "Planification des changements", l => l.libelle);
+    ajouter(db.getFournisseurEditLogs(), "Fournisseurs", l => l.libelle);
+    ajouter(db.getPermisEditLogs(), "Permis de travail", l => l.libelle);
+    ajouter(db.getLoiEditLogs(), "Référentiel légal", l => l.libelle);
+    ajouter(db.getParametreEditLogs(), "Paramètres et saisie terrain", l => l.libelle);
+    db.getEvenements().forEach((e: any) => (e.history || []).forEach((h: any) => out.push({
+      date: h.timestamp || "", qui: h.userName || "—", site: e.site, quoi: `Événement du ${e.date || "?"}`, source: "Accidents (historique interne)", protege: false,
+      detail: (h.changes || []).filter((c: any) => !["nom", "prenom", "temoins", "travailleursConsultesAutres"].includes(c.field)).slice(0, 4).map((c: any) => `${c.field} modifié`).join(" ; "),
+    })));
+    journalSalle.forEach(j => out.push({
+      date: j.date, qui: `${j.par} (${j.parRole})`, site: j.siteCible || "TOUS", source: "Salle d'audit", protege: true,
+      quoi: j.type === "TIRAGE" ? `Tirage : ${j.idsTires?.length ?? 0} sur ${j.population ?? 0}` : j.type === "DEMASQUAGE" ? "Nom démasqué" : "Étape du cycle",
+      detail: j.type === "TIRAGE" ? `${REGISTRES.find(r => r.cle === j.registre)?.libelle || j.registre} · ${j.periodeDebut} à ${j.periodeFin}` : j.type === "DEMASQUAGE" ? `Fiche ${codeMasque(j.refId || "")}` : (j.etape ? LIBELLE_CONTEXTE[j.etape] : ""),
+    }));
+    return out.sort((a, b) => b.date.localeCompare(a.date));
+  }, [journalSalle]);
+  const liste = lignes.filter(l => site === "TOUS" || l.site === site);
+  return (
+    <div className="space-y-4" data-testid="salle-journal">
+      <div className="flex flex-wrap gap-3 items-end">
+        <label className={libelleChamp}>Site<select value={site} onChange={e => setSite(e.target.value as Scope)} className={champ}><option value="TOUS">Les 5 sites</option>{SITES_AUDIT.map(s => <option key={s} value={s}>{s}</option>)}</select></label>
+      </div>
+      <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-950">
+        Pas encore de journal pour : anomalies, actions correctives, documents ISO. L'historique des accidents est enregistré dans la fiche elle-même (non protégé). L'historique des rappels à l'ordre n'est pas affiché (dossiers disciplinaires).
+      </div>
+      <div className={`${carte} !p-0 overflow-x-auto`}>
+        <table className="w-full min-w-[760px] text-sm">
+          <thead><tr className="text-left text-[11px] uppercase tracking-wider text-slate-600"><th className="p-3">Date</th><th className="p-3">Qui</th><th className="p-3">Registre</th><th className="p-3">Enregistrement</th><th className="p-3">Modification</th></tr></thead>
+          <tbody>
+            {liste.slice(0, nb).map((l, i) => (
+              <tr key={i} className="border-t border-slate-100 align-top" data-testid="journal-ligne">
+                <td className="p-3 whitespace-nowrap">{dateFr(l.date)}</td><td className="p-3">{l.qui}</td>
+                <td className="p-3 text-xs">{l.source}<div className={l.protege ? "text-emerald-800" : "text-amber-800"}>{l.protege ? "protégé" : "non protégé"}</div></td>
+                <td className="p-3">{l.quoi}<div className="text-[11px] text-slate-600">{l.site}</div></td><td className="p-3 text-xs text-slate-700">{l.detail || "—"}</td>
+              </tr>
+            ))}
+            {liste.length === 0 && <tr><td colSpan={5} className="p-6 text-center text-slate-600">Aucune modification enregistrée.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {liste.length > nb && <button onClick={() => setNb(n => n + 50)} className="min-h-[44px] px-4 rounded-xl border border-slate-300 bg-white text-sm font-bold">Voir 50 de plus ({liste.length - nb} restantes)</button>}
+      <p className="text-[11px] text-slate-500">Source : journaux de modification protégés par le serveur (création seule) et historique interne des accidents.</p>
+    </div>
+  );
+}

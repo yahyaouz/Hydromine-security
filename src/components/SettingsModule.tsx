@@ -79,18 +79,21 @@ export function SettingsModule({
   onSuccess,
   messagesOfficiels = [],
   messagesReponses = [],
+  initialTab,
 }: {
   user: UserProfile;
   setUser: (u: UserProfile) => void;
   onSuccess?: (m: string) => void;
   messagesOfficiels?: MessageOfficiel[];
   messagesReponses?: MessageReponse[];
+  /** Onglet ouvert à l'arrivée (lien d'une preuve depuis la salle d'audit) */
+  initialTab?: "HEURES" | "CHANTIERS" | "MESSAGERIE";
 }) {
 
   const [accounts, setAccounts] = useState<any[]>([]);
   const [accountsLoading, setAccountsLoading] = useState(true);
 
-  const [activeTab, setActiveTab] = useState<"PROFIL" | "ACCES" | "HEURES" | "CHANTIERS" | "MESSAGERIE" | "CYBER" | "IA_ANALYSE">("PROFIL");
+  const [activeTab, setActiveTab] = useState<"PROFIL" | "ACCES" | "HEURES" | "CHANTIERS" | "MESSAGERIE" | "CYBER" | "IA_ANALYSE">(initialTab || "PROFIL");
 
   // Cybersecurity Admin States
   const [securityThreats, setSecurityThreats] = useState<SecurityThreat[]>([]);

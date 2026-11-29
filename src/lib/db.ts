@@ -10,7 +10,7 @@ import {
   PermisTravail, SatisfactionClientDonneurOrdre, AttachementMensuel, BienClient, ContratClient, AuditProgramme, EnlevementDechet, EquipementCritiqueEtalonnage,
   LoiEvaluation, ExerciceUrgence, CoordinationSite, SeuilEnv, DemandeSuppression,
   ExigenceConformite, ContexteEnvironnemental, ConditionEnv, EtapeCycleVieEnv,
-  EngagementPolitique
+  EngagementPolitique, ConstatAudit, JournalSalleAudit
 } from '../types';
 import { libelleFonction } from '../constants/fonctions';
 import { getTodayLocalDateString, getCurrentLocalTimeString, getCurrentLocalDateTimeString, toLocalDateString } from './dateUtils';
@@ -31,7 +31,7 @@ import { DEFAULT_SEUILS_ENV, PERIODE_REFERENCE_SURVEILLANCE_ENV_MOIS, PERIODE_RE
 import { ETAPES_CYCLE_DE_VIE, normaliserEtapeCycleDeVie } from '../constants/isoData';
 import { isPermisConforme } from '../constants/permisConditions';
 import { db as firestore, auth } from './firebase';
-import { canWriteData, canValidate, isSuperUser, sessionRoleOf, storedRoleFromFonction, READ_ONLY_MESSAGE } from './permissions';
+import { canWriteData, canValidate, isSuperUser, seesAllSites, roleLabel, sessionRoleOf, storedRoleFromFonction, READ_ONLY_MESSAGE } from './permissions';
 import { collection, doc, setDoc, onSnapshot, updateDoc, deleteDoc, getDoc, query, where } from 'firebase/firestore';
 import { 
   signInWithPopup, 
@@ -332,6 +332,8 @@ class DB {
 
     if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') {
       collections.push('accounts');
+      // Salle d'audit ISO : lisible seulement par la Direction et le Superadmin (règles serveur)
+      collections.push('constats_audit', 'journal_salle_audit');
     }
 
     const siteFilteredCollections = [
@@ -2543,7 +2545,7 @@ class DB {
       'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 
       'revues_direction', 'registre_risques', 'hierarchy_categories', 'locked_months',
       'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'attachements_mensuels', 'biens_client', 'contrats_client', 'programme_audits', 'enlevements_dechets', 'equipements_etalonnage',
-      'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'fournisseurs', 'permis_travail', 'permis_edit_logs', 'audit_schedules', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'exigences_conformite', 'contexte_environnemental', 'site_configs'
+      'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'fournisseurs', 'permis_travail', 'permis_edit_logs', 'audit_schedules', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'exigences_conformite', 'contexte_environnemental', 'site_configs', 'constats_audit', 'journal_salle_audit'
     ];
     let count = 0;
     collections.forEach(col => {
@@ -2567,7 +2569,7 @@ class DB {
       'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 
       'revues_direction', 'registre_risques', 'hierarchy_categories', 'locked_months',
       'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'attachements_mensuels', 'biens_client', 'contrats_client', 'programme_audits', 'enlevements_dechets', 'equipements_etalonnage',
-      'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'fournisseurs', 'permis_travail', 'permis_edit_logs', 'audit_schedules', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'exigences_conformite', 'contexte_environnemental', 'site_configs'
+      'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'fournisseurs', 'permis_travail', 'permis_edit_logs', 'audit_schedules', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'exigences_conformite', 'contexte_environnemental', 'site_configs', 'constats_audit', 'journal_salle_audit'
     ];
 
     let totalSynced = 0;
@@ -3047,6 +3049,69 @@ class DB {
     if (ok) this.save('enlevements_dechets', this.getEnlevementsDechets().map(e => e.id === item.id ? { ...e, synced: true } : e));
   }
 
+  // --- SALLE D'AUDIT ISO (Direction et Superadmin) ---
+  // Hors de WRITE_METHODS : la Direction y écrit (constats, tirages), comme pour la revue de direction.
+  // Chaque fonction vérifie elle-même le rôle ; le serveur le vérifie aussi (firestore.rules).
+  getConstatsAudit(): ConstatAudit[] {
+    return (this.get<ConstatAudit>('constats_audit') || []).slice().sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  }
+
+  async addConstatAudit(data: Omit<ConstatAudit, 'id' | 'createdAt' | 'auteur' | 'auteurRole' | 'synced'>): Promise<ConstatAudit> {
+    const user = this.getCurrentUser();
+    if (!seesAllSites(user)) throw new Error("Salle d'audit : réservée à la Direction et au Superadmin.");
+    if ((data.description || '').trim().length < 10) throw new Error('Décrivez le constat (au moins 10 caractères).');
+    const item: ConstatAudit = {
+      ...data,
+      description: data.description.trim(),
+      id: `cst-${crypto.randomUUID()}`,
+      auteur: user?.name || 'Inconnu',
+      auteurRole: roleLabel(user),
+      createdAt: new Date().toISOString(),
+      synced: false
+    };
+    this.save('constats_audit', [item, ...(this.get<ConstatAudit>('constats_audit') || [])]);
+    const ok = await this.pushToFirebase('constats_audit', item);
+    if (ok) this.save('constats_audit', (this.get<ConstatAudit>('constats_audit') || []).map(c => c.id === item.id ? { ...c, synced: true } : c));
+    return item;
+  }
+
+  /** Lien unique constat → action corrective, par le Superadmin seulement (la Direction ne crée pas d'action corrective). */
+  async lierConstatPlanAction(constatId: string, planActionId: string): Promise<void> {
+    if (!isSuperUser(this.getCurrentUser())) throw new Error("Seul le Superadmin crée l'action corrective d'un constat.");
+    const list = this.get<ConstatAudit>('constats_audit') || [];
+    const c = list.find(x => x.id === constatId);
+    if (!c) throw new Error('Constat introuvable.');
+    if (c.planActionId) throw new Error('Ce constat a déjà une action corrective.');
+    // Le serveur n'accepte le lien que sur un constat déjà enregistré chez lui (règle « création sans lien »)
+    if (c.synced !== true) throw new Error("Le constat n'est pas encore synchronisé : réessayez une fois la connexion revenue.");
+    const item = { ...c, planActionId, synced: false };
+    this.save('constats_audit', list.map(x => x.id === constatId ? item : x));
+    const ok = await this.pushToFirebase('constats_audit', item);
+    if (ok) this.save('constats_audit', (this.get<ConstatAudit>('constats_audit') || []).map(x => x.id === constatId ? { ...x, synced: true } : x));
+  }
+
+  getJournalSalleAudit(): JournalSalleAudit[] {
+    return (this.get<JournalSalleAudit>('journal_salle_audit') || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  }
+
+  async addJournalSalleAudit(data: Omit<JournalSalleAudit, 'id' | 'date' | 'par' | 'parRole' | 'site' | 'synced'>): Promise<JournalSalleAudit> {
+    const user = this.getCurrentUser();
+    if (!seesAllSites(user)) throw new Error("Salle d'audit : réservée à la Direction et au Superadmin.");
+    const item: JournalSalleAudit = {
+      ...data,
+      id: `jsa-${crypto.randomUUID()}`,
+      site: 'TOUS',
+      date: new Date().toISOString(),
+      par: user?.name || 'Inconnu',
+      parRole: roleLabel(user),
+      synced: false
+    };
+    this.save('journal_salle_audit', [item, ...(this.get<JournalSalleAudit>('journal_salle_audit') || [])]);
+    const ok = await this.pushToFirebase('journal_salle_audit', item);
+    if (ok) this.save('journal_salle_audit', (this.get<JournalSalleAudit>('journal_salle_audit') || []).map(x => x.id === item.id ? { ...x, synced: true } : x));
+    return item;
+  }
+
   // --- CONTRATS ET AVENANTS DU DONNEUR D'ORDRE (ISO 9001:2026 §8.2.3 et §8.2.4) ---
   getContratsClient(site?: Site | 'TOUS'): ContratClient[] {
     const all = this.get<ContratClient>('contrats_client') || [];
@@ -3371,6 +3436,8 @@ class DB {
       return !nonSstCategories.includes(anom.categorie);
     }
     if (p.originType === 'AUDIT') {
+      // Action issue d'un constat de la salle d'audit : sa norme est enregistrée sur l'action
+      if (p.normeConstat) return p.normeConstat === 'ISO_45001';
       const audit = audits.find(a => a.id === p.originId);
       if (!audit) return true;
       return !audit.portee || audit.portee === 'SECURITE' || audit.portee === 'MULTIPLE';
@@ -6778,7 +6845,8 @@ class DB {
           const matchDate = Boolean(p.clotureDate && p.clotureDate.startsWith(mois));
           const isEnv = envEventIds.has(p.originId) || envAnomalyIds.has(p.originId) ||
             (p.originType === 'INCIDENT' && envEventIds.has(p.originId)) ||
-            (p.originType === 'ANOMALIE' && envAnomalyIds.has(p.originId));
+            (p.originType === 'ANOMALIE' && envAnomalyIds.has(p.originId)) ||
+            (p.originType === 'AUDIT' && p.normeConstat === 'ISO_14001'); // constat d'audit 14001 (salle d'audit)
           return matchSite && matchStatut && matchDate && isEnv;
         });
 
@@ -7355,6 +7423,7 @@ class DB {
         return isAnoQualite(anomaliesById.get(p.originId)) || allAnomalies.some(a => a.planActionId === p.id && isAnoQualite(a));
       }
       if (p.originType === 'AUDIT') {
+        if (p.normeConstat) return p.normeConstat === 'ISO_9001'; // constat de la salle d'audit
         const au = auditsById.get(p.originId);
         return Boolean(au) && (au!.portee === 'QUALITE' || au!.portee === 'MULTIPLE');
       }

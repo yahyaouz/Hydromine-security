@@ -45,6 +45,7 @@ const ScoreSecuriteModule = lazy(() => import("./components/ScoreSecuriteModule"
 const WorkforceModule = lazy(() => import("./components/WorkforceModule").then(m => ({ default: m.WorkforceModule })));
 const VGPModule = lazy(() => import("./components/VGPComponents").then(m => ({ default: m.VGPModule })));
 const CertificationIsoModule = lazy(() => import("./components/IsoCertificationComponents").then(m => ({ default: m.CertificationIsoModule })));
+const SalleAuditModule = lazy(() => import("./components/SalleAuditModule").then(m => ({ default: m.SalleAuditModule })));
 const DocumentsModule = lazy(() => import("./components/DocumentsModule").then(m => ({ default: m.DocumentsModule })));
 const DirectionDashboard = lazy(() => import("./components/DirectionDashboard").then(m => ({ default: m.DirectionDashboard })));
 const RegistreRisquesModule = lazy(() => import("./components/RisquesObjectifsComponents").then(m => ({ default: m.RegistreRisquesModule })));
@@ -69,6 +70,16 @@ const lsSet = (key: string, value: string): void => {
 export default function App() {
   const [activeTab, setActiveTab] = useState("home");
   const [workforceSearch, setWorkforceSearch] = useState("");
+  // Salle d'audit : une preuve ouverte dans sa page garde un bouton « Retour à la salle d'audit »
+  const [retourSalle, setRetourSalle] = useState(false);
+  const [settingsTabInitial, setSettingsTabInitial] = useState<"HEURES" | "CHANTIERS" | "MESSAGERIE" | undefined>(undefined);
+  const ouvrirPreuve = (cible: { tab: string; settingsTab?: "HEURES" | "CHANTIERS" | "MESSAGERIE" }) => {
+    setSettingsTabInitial(cible.settingsTab);
+    setRetourSalle(true);
+    setActiveTab(cible.tab);
+    if (typeof window !== "undefined") window.scrollTo({ top: 0 });
+  };
+  useEffect(() => { if (activeTab === "salle_audit") setRetourSalle(false); }, [activeTab]);
   const [teslaMode, setTeslaMode] = useState(
     () => lsGet("teslaMode") === "true",
   );
@@ -584,6 +595,7 @@ export default function App() {
   }, [activeTab, isDirectionAllowed, isHseAgent]);
 
   const handleNavClick = (tab: string) => {
+    setSettingsTabInitial(undefined);
     setActiveTab(tab);
     setSidebarOpen(false);
   };
@@ -1088,6 +1100,17 @@ export default function App() {
             iconColor="text-[#D4AF37]"
             sidebarOpen={sidebarOpen}
           />
+          {/* Salle d'audit ISO : Direction et Superadmin uniquement */}
+          {isUserAdmin && (
+            <SidebarNavItem
+              active={activeTab === "salle_audit"}
+              icon={<ShieldCheck />}
+              label="Salle d'audit ISO"
+              onClick={() => handleNavClick("salle_audit")}
+              iconColor="text-[#991b1b]"
+              sidebarOpen={sidebarOpen}
+            />
+          )}
           {isHseAgent && (
             <SidebarNavItem
               active={activeTab === "cartographie"}
@@ -1563,6 +1586,15 @@ export default function App() {
               <span className="text-xs font-black uppercase tracking-widest text-[#D4AF37]">Chargement…</span>
             </div>
           }>
+          {retourSalle && activeTab !== "salle_audit" && isUserAdmin && (
+            <button
+              data-testid="retour-salle-audit"
+              onClick={() => { setSettingsTabInitial(undefined); setActiveTab("salle_audit"); if (typeof window !== "undefined") window.scrollTo({ top: 0 }); }}
+              className="fixed bottom-6 left-6 z-50 min-h-[48px] px-5 rounded-2xl bg-gradient-to-r from-[#B8960C] via-[#D4AF37] to-amber-500 text-slate-950 text-sm font-black shadow-2xl border border-amber-700/30 flex items-center gap-2"
+            >
+              <span aria-hidden="true">←</span> Retour à la salle d'audit
+            </button>
+          )}
           <AnimatePresence mode="wait">
             {activeTab === "home" && (
               <PilotageDashboard teslaMode={teslaMode} />
@@ -1628,6 +1660,8 @@ export default function App() {
             {activeTab === "score-securite" && <ScoreSecuriteModule />}
             {activeTab === "settings" && (
               <SettingsModule
+                key={settingsTabInitial || "parametres"}
+                initialTab={settingsTabInitial}
                 user={user}
                 setUser={(u) => {
                   db.setCurrentUser(u);
@@ -1650,7 +1684,17 @@ export default function App() {
                 <CertificationIsoModule onNavigate={(tab) => setActiveTab(tab)} teslaMode={teslaMode} />
               </Suspense>
             )}
-            {activeTab === "cartographie" && isHseAgent && <CartographieProcessusModule onNavigate={(tab) => setActiveTab(tab)} teslaMode={teslaMode} />}
+            {activeTab === "salle_audit" && (
+              <Suspense fallback={
+                <div className="flex flex-col items-center justify-center py-24 space-y-3">
+                  <div className="w-10 h-10 border-3 border-[#D4AF37] border-t-transparent rounded-full animate-spin" />
+                  <span className="text-xs font-black uppercase tracking-widest text-[#D4AF37]">Chargement de la salle d'audit...</span>
+                </div>
+              }>
+                <SalleAuditModule user={user} onOuvrirPreuve={ouvrirPreuve} />
+              </Suspense>
+            )}
+            {activeTab === "cartographie" && isHseAgent &&<CartographieProcessusModule onNavigate={(tab) => setActiveTab(tab)} teslaMode={teslaMode} />}
             {activeTab === "documents" && (
               <Suspense fallback={
                 <div className="flex flex-col items-center justify-center py-24 space-y-3">

@@ -363,6 +363,7 @@ export interface PlanAction {
   statut: 'A FAIRE' | 'EN COURS' | 'TERMINE';
   originId: string;
   originType: 'INCIDENT' | 'AVERTISSEMENT' | 'AUDIT' | 'ANOMALIE' | 'MANUEL' | 'VGP' | 'FOURNISSEUR' | 'URGENCE' | 'COORDINATION';
+  normeConstat?: IsoNorme; // action issue d'un constat de la salle d'audit (originId = id du constat) : norme du constat
   site: Site;
   typeMesure?: TypeMesurePrevention;
   justificationHierarchie?: string;
@@ -909,6 +910,48 @@ export interface IsoClauseScore {
   status: IsoScoreStatus;
   detail: string;
   preuves: string[];
+}
+
+// ─── Salle d'audit ISO (Direction et Superadmin) ───────────────────────────
+export type ContexteAudit = 'AUDIT_BLANC' | 'ETAPE_1' | 'ETAPE_2' | 'SURVEILLANCE' | 'RENOUVELLEMENT';
+export type TypeConstat = 'NC_MAJEURE' | 'NC_MINEURE' | 'OBSERVATION' | 'PISTE';
+
+/** Constat noté pendant un audit (ou un audit blanc). Ni modifié ni supprimé : un constat erroné est remplacé par un nouveau. */
+export interface ConstatAudit {
+  id: string;
+  site: Site | 'TOUS';
+  date: string;            // AAAA-MM-JJ
+  contexte: ContexteAudit;
+  type: TypeConstat;
+  norme: IsoNorme;
+  clauseId: string;        // id d'une entrée de ISO_CLAUSES_MAP
+  description: string;     // au moins 10 caractères
+  auteur: string;
+  auteurRole: string;
+  remplaceId?: string;     // constat corrigé par celui-ci
+  planActionId?: string;   // action corrective (NC), ajoutée une seule fois par le Superadmin
+  createdAt: string;
+  synced?: boolean;
+}
+
+/** Journal de la salle d'audit : tirages d'échantillons, noms démasqués, étape du cycle. Création seulement. */
+export interface JournalSalleAudit {
+  id: string;
+  site: 'TOUS';
+  type: 'TIRAGE' | 'DEMASQUAGE' | 'ETAPE_CYCLE';
+  date: string;            // horodatage ISO
+  par: string;
+  parRole: string;
+  registre?: string;
+  siteCible?: Site;
+  periodeDebut?: string;
+  periodeFin?: string;
+  tailleDemandee?: number;
+  population?: number;
+  idsTires?: string[];
+  refId?: string;          // enregistrement démasqué
+  etape?: ContexteAudit;
+  synced?: boolean;
 }
 
 export interface IsoScoreResult {

@@ -329,6 +329,34 @@ service cloud.firestore {
       allow delete: if isSuperAdmin();
     }
 
+    // Salle d'audit ISO : Direction et Superadmin uniquement (lecture et écriture).
+    // Constat : création seule ; ré-envoi identique permis (reprise de synchronisation) ;
+    // une seule mise à jour réelle : l'ajout du lien vers l'action corrective, par le Superadmin.
+    match /constats_audit/{id} {
+      allow get, list: if isApprovedUser() && hasTousSiteAccess();
+      allow create: if isApprovedUser() && hasTousSiteAccess() && isValidId(id)
+        && incoming().description is string && incoming().description.size() >= 10
+        && incoming().type in ['NC_MAJEURE', 'NC_MINEURE', 'OBSERVATION', 'PISTE']
+        && incoming().norme in ['ISO_45001', 'ISO_14001', 'ISO_9001']
+        && incoming().auteur is string
+        && !('planActionId' in incoming());
+      allow update: if request.resource.data == resource.data
+        || (isSuperAdmin() && !('planActionId' in resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['planActionId'])
+            && incoming().planActionId is string);
+      allow delete: if false;
+    }
+
+    // Journal de la salle d'audit (tirages, démasquages, étape du cycle) : création seule, ni modification ni suppression
+    match /journal_salle_audit/{id} {
+      allow get, list: if isApprovedUser() && hasTousSiteAccess();
+      allow create: if isApprovedUser() && hasTousSiteAccess() && isValidId(id)
+        && incoming().type in ['TIRAGE', 'DEMASQUAGE', 'ETAPE_CYCLE']
+        && incoming().par is string;
+      allow update: if request.resource.data == resource.data;
+      allow delete: if false;
+    }
+
     match /site_configs/{id} {
       allow read: if isApprovedUser();
       // Configuration d'un chantier : Superadmin, ou Responsable HSE / de chantier de ce chantier
