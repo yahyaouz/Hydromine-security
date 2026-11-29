@@ -17,6 +17,9 @@ import { Pagination } from "./CommonUI";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
 import { getCurrentLocalDateTimeString, getTodayLocalDateString } from "../lib/dateUtils";
 import { seesAllSites, canWriteData } from "../lib/permissions";
+import { ENRICHED_THEMES } from "../constants/safetyCulture";
+import { themeToDetails } from "../lib/speechSteps";
+import { estSaisieRaccourciCulture } from "../lib/db";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 const THEMES = [
@@ -27,7 +30,7 @@ const THEMES = [
   "Consignation et Lock-Out électrique",
   "Circulation des engins en rampe et galeries",
   "Soutènement : Boulonnage, Grillage et Gunitage",
-  "Incendie au fond : Utilisation des auto-sauveteurs",
+  "Incendie au fond : alerte et évacuation",
   "Travail en hauteur sur échelles et plateformes",
   "Manutention manuelle et ergonomie en milieu exigu",
   "Risques liés aux convoyeurs et points rentrants",
@@ -40,6 +43,9 @@ const THEMES = [
   "Sécurité du personnel en zone de tir",
   "Gestion des déchets et propreté des galeries",
 ];
+
+// Modules complets de la page « Culture HSE » : même contenu que les fiches détaillées
+const THEMES_MODULES = ENRICHED_THEMES.map((t) => t.title);
 
 const THEMES_QUALITE = [
   "Politique Qualité et objectifs du SMQ",
@@ -389,6 +395,10 @@ export function SensibilisationModule() {
         showToast("Impossible de passer à FAIT : le nombre de participants n'est pas renseigné. Ouvrez « Modifier » pour le compléter.", "error");
         return;
       }
+      if ((item.participantsIds || []).length === 0 && !(item.presentsHorsEffectif || "").trim()) {
+        showToast("Impossible de passer à FAIT : cochez les présents (liste nominative) ou renseignez une présence hors effectif. Ouvrez « Modifier ».", "error");
+        return;
+      }
       if (!item.photo) {
         showToast("Impossible de passer à FAIT : la photo preuve est obligatoire. Ouvrez « Modifier » pour l'ajouter.", "error");
         return;
@@ -609,6 +619,11 @@ export function SensibilisationModule() {
                           : 'Urgence'}
                       </span>
                     )}
+                    {estSaisieRaccourciCulture(item) && (
+                      <span className="text-[8px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider bg-rose-100 text-rose-800 border border-rose-200" title="Séance créée par l'ancien raccourci de la page Culture : sans photo ni animateur. Elle n'est pas comptée dans les scores ISO tant qu'elle n'est pas complétée.">
+                        Saisie incomplète · à compléter
+                      </span>
+                    )}
                     {item.objet === 'COMPETENCE' && item.efficaciteEvaluee && (
                       <span className="text-[8px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200">
                         Efficacité validée §7.2c
@@ -734,13 +749,13 @@ export function SensibilisationModule() {
                   {item.commentairesSalaries && (
                     <div className="bg-indigo-50/50 p-3 rounded-2xl border border-indigo-100">
                       <p className="text-[8px] font-black uppercase text-indigo-500 tracking-wider">💬 Avis des travailleurs</p>
-                      <p className="text-[11px] font-semibold text-indigo-900 mt-1 whitespace-pre-wrap" dir="ltr">{item.commentairesSalaries}</p>
+                      <p className="text-[11px] font-semibold text-indigo-900 mt-1 whitespace-pre-wrap" dir="auto">{item.commentairesSalaries}</p>
                     </div>
                   )}
                   {item.actionsRetenues && (
                     <div className="bg-teal-50/50 p-3 rounded-2xl border border-teal-100">
                       <p className="text-[8px] font-black uppercase text-teal-600 tracking-wider">✅ Actions retenues</p>
-                      <p className="text-[11px] font-semibold text-teal-900 mt-1 whitespace-pre-wrap" dir="ltr">{item.actionsRetenues}</p>
+                      <p className="text-[11px] font-semibold text-teal-900 mt-1 whitespace-pre-wrap" dir="auto">{item.actionsRetenues}</p>
                     </div>
                   )}
                 </div>
@@ -754,25 +769,25 @@ export function SensibilisationModule() {
                     {item.details.esprit && (
                       <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100">
                         <p className="text-[8px] font-black uppercase text-slate-400 tracking-wider">🛡️ 1. Esprit de sécurité</p>
-                        <p className="text-[11px] font-semibold text-slate-800 mt-1 whitespace-pre-wrap" dir="ltr">{item.details.esprit}</p>
+                        <p className="text-[11px] font-semibold text-slate-800 mt-1 whitespace-pre-wrap" dir="auto">{item.details.esprit}</p>
                       </div>
                     )}
                     {item.details.risques && (
                       <div className="bg-red-50/40 p-3 rounded-2xl border border-red-100">
                         <p className="text-[8px] font-black uppercase text-red-500 tracking-wider">⚠️ 2. Analyse des Risques du Sujet</p>
-                        <p className="text-[11px] font-semibold text-red-900 mt-1 whitespace-pre-wrap" dir="ltr">{item.details.risques}</p>
+                        <p className="text-[11px] font-semibold text-red-900 mt-1 whitespace-pre-wrap" dir="auto">{item.details.risques}</p>
                       </div>
                     )}
                     {item.details.prevention && (
                       <div className="bg-emerald-50/40 p-3 rounded-2xl border border-emerald-100">
                         <p className="text-[8px] font-black uppercase text-emerald-600 tracking-wider">🔍 3. Actions de Prévention & Consignes</p>
-                        <p className="text-[11px] font-semibold text-emerald-900 mt-1 whitespace-pre-wrap" dir="ltr">{item.details.prevention}</p>
+                        <p className="text-[11px] font-semibold text-emerald-900 mt-1 whitespace-pre-wrap" dir="auto">{item.details.prevention}</p>
                       </div>
                     )}
                     {item.details.urgence && (
                       <div className="bg-amber-50/40 p-3 rounded-2xl border border-amber-100">
                         <p className="text-[8px] font-black uppercase text-amber-600 tracking-wider">🚨 4. Conduite à Tenir en Cas d'Urgence</p>
-                        <p className="text-[11px] font-semibold text-amber-900 mt-1 whitespace-pre-wrap" dir="ltr">{item.details.urgence}</p>
+                        <p className="text-[11px] font-semibold text-amber-900 mt-1 whitespace-pre-wrap" dir="auto">{item.details.urgence}</p>
                       </div>
                     )}
                   </div>
@@ -1062,7 +1077,7 @@ export function SensibilisationModule() {
                   <textarea
                     required
                     rows={3}
-                    placeholder="Ex: Simulation d'incendie sur chargeuse en rampe -150m avec mise en œuvre des auto-sauveteurs et repli en chambre de refuge..."
+                    placeholder="Ex : Simulation d'un feu de chargeuse en rampe : alerte du chef de poste, arrêt des engins, évacuation vers l'entrée d'air et appel au point de rassemblement..."
                     value={exScenario}
                     onChange={(e) => setExScenario(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-medium text-slate-800 leading-relaxed"
@@ -1077,7 +1092,7 @@ export function SensibilisationModule() {
                   <textarea
                     required
                     rows={3}
-                    placeholder="Ex: Évacuation réalisée en 4 minutes. Bonne étanchéité de la chambre de refuge. Dysfonctionnement mineur détecté sur une valve d'air comprimé..."
+                    placeholder="Ex : Tout le monde au point de rassemblement en 6 minutes. Deux agents ne connaissaient pas l'itinéraire. Radio inaudible au niveau inférieur..."
                     value={exObservations}
                     onChange={(e) => setExObservations(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-medium text-slate-800 leading-relaxed"
@@ -1315,7 +1330,7 @@ export function SensibilisationModule() {
                       Journal des Modifications • Dialogues de sécurité
                     </h3>
                     <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider mt-1">
-                      Registre des actions d'édition • Traçabilité HSE EXCELLENCE
+                      Registre des actions d'édition • Traçabilité HSE Hydromines
                     </p>
                   </div>
                 </div>
@@ -1516,260 +1531,281 @@ export const THEME_PRESETS_QUALITE: Record<string, { risques: string[]; preventi
   }
 };
 
-export const THEME_PRESETS: Record<string, { risques: string[]; prevention: string[]; urgence: string }> = {
+export const THEME_PRESETS: Record<string, { esprit?: string; risques: string[]; prevention: string[]; urgence: string }> = {
   "Gestion des parois et purge (Puits/Galeries)": {
+    esprit: "Aucun travail ne commence sous un toit qui n'a pas été vérifié et purgé. Chaque purge bien faite est une vie protégée.",
     risques: [
-      "Éboulements rocheux imprévus avec chutes de blocs depuis la voûte.",
-      "Instabilité des parements non purgés sous l'effet du temps ou des infiltrations.",
-      "Vibrations intenses induites par le passage répété des engins lourds de fond."
+      "Chute de blocs ou de dalles depuis la couronne ou les parements.",
+      "Parements fragilisés par le tir, l'eau ou le temps.",
+      "Vibrations du passage répété des engins lourds."
     ],
     prevention: [
-      "Purger méticuleusement du haut vers le bas, toujours à l'abri d'un réseau soutenu.",
-      "Arroser abondamment les parements avant la purge pour détecter les fissures masquées.",
-      "Mettre en place un balisage rouge d'exclusion physique strict pour la zone."
+      "Sonder le toit et les parements au marteau avant et pendant le travail.",
+      "Purger depuis le terrain soutenu vers le terrain non purgé, du haut vers le bas, avec une barre de longueur adaptée.",
+      "Arroser les parements avant la purge pour faire apparaître les fissures.",
+      "Baliser et interdire l'accès à la zone tant qu'elle n'est pas purgée."
     ],
-    urgence: "Retrait instantané exigé face à tout bruit suspect de la roche au front. Ne travaillez jamais seul ou sous une zone non purgée !"
+    urgence: "Bruit de roche, craquement ou pierres fraîchement tombées : je recule sous le terrain soutenu, je balise l'accès et j'alerte le chef de poste. Personne ne revient avant contrôle."
   },
   "Risques Gaz : CO, NO2 et méthane au fond": {
+    esprit: "Au fond, on ne fait pas confiance à son nez mais à son détecteur.",
     risques: [
-      "Intoxication mortelle rapide par les gaz inodores et invisibles du tir (CO, NO2).",
-      "Asphyxie instantanée au front par chute brutale du taux d'oxygène disponible.",
-      "Risque d'inflammation ou explosion du méthane accumulé en cul-de-sac souterrain."
+      "Intoxication par le monoxyde de carbone (CO) des tirs et des moteurs : incolore et inodore.",
+      "Lésions pulmonaires par le NO2 des fumées de tir (gaz brun-roux et irritant), parfois plusieurs heures après.",
+      "Manque d'oxygène ou accumulation de gaz inflammable dans un cul-de-sac mal ventilé."
     ],
     prevention: [
-      "Respecter le délai de réentrée fixé par la consigne du site après le tir avant d'autoriser l'accès au chantier.",
-      "Étalonner et tester quotidiennement le bon état des détecteurs multigaz portatifs.",
-      "S'assurer du débit d'air et du fonctionnement continu de la ventilation secondaire."
+      "Respecter le délai de réentrée de la consigne de tir et attendre une mesure de gaz conforme.",
+      "Faire le bump test du détecteur multigaz chaque jour avant la descente ; étalonnage selon le fabricant.",
+      "Vérifier que la ventilation secondaire fonctionne et que la gaine arrive au front."
     ],
-    urgence: "En cas d'alarme de détection de gaz ou de malaise, évacuez instantanément le chantier vers la galerie principale d'entrée d'air frais !"
+    urgence: "Alarme du détecteur, maux de tête ou vertiges : j'arrête le travail, je sors vers l'entrée d'air frais et j'alerte le chef de poste. Après une exposition aux fumées de tir, je passe à l'infirmerie."
   },
   "Ventilation : Circuit d'air et barrages": {
+    esprit: "Pas d'air, pas d'entrée : la ventilation est le poumon de la mine.",
     risques: [
-      "Stagnation de chaleur excessive et d'émanations viciées au front de taille.",
-      "Court-circuit aérologique majeur causé par une porte ou un barrage laissé ouvert.",
-      "Perte subite du débit de renouvellement d'air aux chantiers les plus profonds."
+      "Fumées de tir et gaz diesel qui stagnent au front.",
+      "Court-circuit d'air causé par une porte ou un barrage laissé ouvert.",
+      "Chaleur excessive dans les chantiers profonds."
     ],
     prevention: [
-      "Fermer systématiquement toutes les portes d'aérage de sas après chaque passage.",
-      "Inspecter quotidiennement les gaines de ventilation et scotcher toute déchirure.",
-      "Remonter immédiatement à l'encadrement toute sensation de baisse notable d'aérage."
+      "Refermer les portes d'aérage après chaque passage.",
+      "Inspecter les gaines chaque jour et faire réparer toute déchirure selon la consigne.",
+      "Signaler immédiatement toute baisse d'aérage ressentie."
     ],
-    urgence: "En cas d'arrêt prolongé des ventilateurs de surface, arrêtez les engins diesel et regroupez-vous calmement à l'entrée d'air principale."
+    urgence: "Arrêt de la ventilation : j'arrête les engins diesel, je quitte les culs-de-sac et je rejoins l'entrée d'air selon la consigne. J'alerte le chef de poste."
   },
   "Manipulation des explosifs et tirs de mine": {
+    esprit: "Avec les explosifs, le doute n'a pas sa place : seul le boutefeu habilité manipule, et la zone est vidée avant chaque tir.",
     risques: [
-      "Explosion soudaine lors du transport, de la manipulation ou de la pose des tirs.",
-      "Impact mortel par projection de blocs rocheux dans le réseau de galeries voisines.",
-      "Présence critique de ratés de tir non détonés restés dans le front après coup."
+      "Explosion lors du transport, du chargement ou du raccordement.",
+      "Projections de roche dans les galeries voisines.",
+      "Raté de tir resté dans le front ou dans le tas abattu."
     ],
     prevention: [
-      "Autoriser uniquement le boutefeu qualifié à manipuler et connecter les détonateurs.",
-      "Baliser physiquement et poster des gardiens inflexibles à chaque accès au secteur.",
-      "Laver copieusement le front à l'eau sous pression après le tir pour déceler les ratés."
+      "Seul le boutefeu habilité manipule et raccorde les détonateurs.",
+      "Baliser et garder chaque accès au secteur par une sentinelle désignée.",
+      "Après le tir, inspecter le front et le tas abattu avant toute reprise ; arroser le tas."
     ],
-    urgence: "Au moindre doute sur la présence d'un raté après un tir, interdisez l'accès et relancez la procédure sécurisée avec le boutefeu agréé."
+    urgence: "Doute sur un raté : j'arrête le travail, j'éloigne tout le monde, j'interdis l'accès et je préviens le boutefeu. Je ne touche jamais le trou ni la charge."
   },
   "Consignation et Lock-Out électrique": {
+    esprit: "Pas de consignation, pas de travail : mon cadenas, ma clé, ma vie.",
     risques: [
-      "Contact électrique direct provoquant des brûlures ou une électrocution fatale.",
-      "Redémarrage intempestif de l'engin ou de la pompe pendant la phase de maintenance.",
-      "Départ d'incendie technique dans les armoires ou coffrets de distribution du fond."
+      "Contact électrique direct provoquant des brûlures ou une électrocution.",
+      "Redémarrage intempestif de l'engin ou de la pompe pendant la maintenance.",
+      "Départ de feu dans les armoires ou coffrets de distribution du fond."
     ],
     prevention: [
-      "Appliquer impérativement son cadenas personnel sur l'organe d'isolement principal.",
-      "Réaliser systématiquement une vérification d'absence de tension (VAT) avant d'opérer.",
-      "Suspendre et protéger tous les câbles d'alimentation pour éviter l'écrasement par engin."
+      "Poser son cadenas personnel sur l'organe d'isolement de chaque énergie.",
+      "Faire vérifier l'absence de tension (VAT) par une personne habilitée avant d'intervenir.",
+      "Suspendre et protéger les câbles d'alimentation contre l'écrasement par les engins."
     ],
-    urgence: "Pas de consignation, pas de travail ! Verrouiller les énergies à la source est notre absolue loi de sécurité active."
+    urgence: "Énergie présente, cadenas inconnu ou consignation douteuse : je n'interviens pas, je laisse la machine arrêtée et j'alerte le chef de poste et l'électricien."
   },
   "Circulation des engins en rampe et galeries": {
+    esprit: "En galerie, on se voit avant de bouger : contact visuel ou radio, toujours.",
     risques: [
-      "Collision mortelle avec un compagnon à pied liée à la visibilité restreinte en cabine.",
-      "Perte de contrôle motrice ou de freinage lors de la descente ou montée en rampe.",
-      "Écrasement de personnel par manque d'espace de dégagement ou repli latéral."
+      "Heurt d'un piéton par un engin à visibilité réduite.",
+      "Perte de freinage ou de contrôle en rampe.",
+      "Écrasement contre la paroi par manque de dégagement."
     ],
     prevention: [
-      "Établir un signal visuel ou un accord radio limpide avant d'approcher un engin de mine.",
-      "Tester impérativement les freins, le klaxon et le gyrophare au début de chaque quart.",
-      "Se replier systématiquement dans les niches de sécurité lors du passage de véhicules."
+      "Établir un contact visuel ou radio avec le conducteur avant d'approcher un engin.",
+      "Tester freins, klaxon et feux au début de chaque poste.",
+      "Piéton : se mettre dans la niche de sécurité au passage d'un engin ; le conducteur s'arrête et attend le signal."
     ],
-    urgence: "Gardez à l'esprit que le piéton a toujours la priorité absolue de passage ! Veillez à ce que vos vestes rétroréfléchissantes soient propres."
+    urgence: "Un engin arrive sans m'avoir vu : je rejoins la niche la plus proche ; sans niche, je m'arrête bien visible et j'éclaire le conducteur avec ma lampe. Je ne me colle jamais à la paroi et je ne cours jamais devant l'engin."
   },
   "Soutènement : Boulonnage, Grillage et Gunitage": {
+    esprit: "Le soutènement protège chaque passage : on ne fait pas un pas sous un toit non soutenu.",
     risques: [
-      "Effondrement brutal de la voûte en l'absence de consolidation rapide du rocher.",
-      "Glissement de plaques de roche et rupture des boulons d'ancrage défectueux.",
-      "Chutes de béton projeté ou projection de grillage sous tension élastique au toit."
+      "Effondrement de la voûte en l'absence de soutènement rapide.",
+      "Glissement de plaques de roche et rupture de boulons mal posés.",
+      "Chute de béton projeté ou retour brutal du grillage sous tension."
     ],
     prevention: [
-      "Suivre scrupuleusement le plan géotechnique d'espacement des boulons prescrit au site.",
-      "Respecter sans déviation le temps de malaxage chimique et de prise de la résine.",
-      "Toujours avancer de manière rétrograde, en se tenant constamment sous toit renforcé."
+      "Poser les boulons selon le plan de soutènement (type, longueur, maille).",
+      "Respecter les temps de malaxage et de prise de la résine.",
+      "Rester sous le dernier rang de boulons posé ; contrôler la tenue par essai d'arrachement selon la procédure."
     ],
-    urgence: "Ne faites jamais de reconnaissance, de travail ou même un passage sous un toit non soutenu. Le soutènement sauve nos vies !"
+    urgence: "Plaque qui bouge, boulon qui glisse ou craquement : je recule sous le terrain soutenu, je balise et j'alerte le chef de poste avant tout renforcement."
   },
-  "Incendie au fond : Utilisation des auto-sauveteurs": {
+  "Incendie au fond : alerte et évacuation": {
+    esprit: "Au fond, un incendie ne laisse pas de temps : chacun connaît son chemin de sortie avant de descendre.",
     risques: [
-      "Asphyxie fulgurante par inhalation des fumées grasses issues de feux moteurs ou pneus.",
-      "Perte totale d'orientation thermique suite à l'opacité extrême du nuage de suie.",
-      "Risque d'asphyxie au monoxyde de carbone pour le personnel démuni de protection."
+      "Asphyxie par les fumées et le monoxyde de carbone (CO) d'un feu d'engin, de pneu ou de câble.",
+      "Fumée qui suit la ventilation et coupe l'itinéraire d'évacuation.",
+      "Départ de feu sur un moteur chaud par fuite d'huile ou de gasoil."
     ],
     prevention: [
-      "Conserver son auto-sauveteur de protection accroché obligatoirement à la ceinture.",
-      "S'exercer régulièrement pour maîtriser rapidement la pose de l'auto-sauveteur.",
-      "Connaître l'emplacement des lignes de vie et le chemin des chambres de refuge du secteur."
+      "Connaître l'itinéraire d'évacuation et le point de rassemblement du secteur.",
+      "Vérifier l'extincteur et le système d'extinction de l'engin à la prise de poste.",
+      "Nettoyer les moteurs et signaler toute fuite d'huile ou de gasoil."
     ],
-    urgence: "En cas de perception d'émanation de fumée noire au fond : ouvrez l'auto-sauveteur, serrez le pince-nez et évacuez sans panique !"
+    urgence: "Fumée vue ou sentie : j'alerte le chef de poste, j'arrête les engins et j'évacue sans courir vers l'entrée d'air par l'itinéraire connu. Se baisser ne protège pas du CO : seule la sortie vers l'air frais protège."
   },
   "Travail en hauteur sur échelles et plateformes": {
+    esprit: "Dès qu'il y a un risque de chute, on est attaché : pas d'exception, même pour une minute.",
     risques: [
-      "Chute de hauteur mortelle due à une glissade, une perte d'appui ou un déséquilibre.",
-      "Chute accidentelle d'objets ou d'outils lourds sur le personnel situé en contrebas.",
-      "Renversement de plateforme mobile mal calée ou chargée au-delà des limites admises."
+      "Chute de hauteur par glissade, perte d'appui ou déséquilibre.",
+      "Chute d'objets ou d'outils sur le personnel en contrebas.",
+      "Renversement d'une plateforme mal calée ou surchargée."
     ],
     prevention: [
-      "S'ancrer systématiquement à l'aide d'un harnais double longe sur un point d'ancrage testé.",
-      "Équiper toutes les structures surélevées de plinthes, rails et garde-corps rigides.",
-      "Baliser rigoureusement les abords au sol pour interdire le passage sous la zone."
+      "S'attacher avec un harnais à double longe sur un point d'ancrage vérifié.",
+      "Garde-corps et plinthes sur les plateformes ; outils attachés.",
+      "Baliser le sol en dessous et interdire le passage."
     ],
-    urgence: "Tout travail en hauteur sans protection antichute adaptée est formellement proscrit. Votre vie dépend de cet ancrage !"
+    urgence: "Collègue suspendu dans son harnais : j'alerte immédiatement, je ne le laisse pas suspendu longtemps et j'applique le plan de secours prévu pour la tâche."
   },
   "Manutention manuelle et ergonomie en milieu exigu": {
+    esprit: "La force sans la technique, c'est le dos abîmé : on soulève avec les jambes et on se fait aider.",
     risques: [
-      "Lumbagos, hernies ou affections articulaires aiguës par effort brutal au dos.",
+      "Lumbagos, hernies ou douleurs articulaires par effort brutal.",
       "Écrasement ou coincement des mains lors de l'assemblage de barres ou de tuyauteries.",
-      "Fatigue physique par l'adoption prolongée de postures forcées ou inconfortables."
+      "Fatigue par des postures forcées prolongées."
     ],
     prevention: [
-      "Fléchir les jambes et garder le dos rectiligne pour soulever les matériels de fond.",
-      "Savoir demander de l'aide à son équipe ou privilégier les appareils de levage.",
-      "Porter des gants renforcés de manutention et s'accorder de courtes pauses d'étirement."
+      "Jambes fléchies, dos droit, charge près du corps.",
+      "Au-delà de 15 kg, évaluer la charge ; au-delà de 25 kg, aide mécanique ou port à plusieurs (NF X35-109).",
+      "Gants de manutention et chaussures de sécurité ; courtes pauses."
     ],
-    urgence: "Respectez les capacités physiques de votre corps ! Au-delà de la charge limite fixée par la consigne du site, l'aide mécanique est obligatoire."
+    urgence: "Douleur vive au dos ou main coincée : j'arrête, je pose la charge si c'est sans danger, j'appelle de l'aide et je déclare l'incident."
   },
   "Risques liés aux convoyeurs et points rentrants": {
+    esprit: "On ne touche jamais un convoyeur en marche.",
     risques: [
-      "Happement corporel irréversible par contact direct avec les tambours en rotation active.",
-      "Chute de blocs minéralisés défilant à haute cadence le long de la bande transporteuse.",
-      "Départ d'incendie dû au frottement anormal du tapis de gomme sur un tambour grippé."
+      "Happement par contact avec les tambours en rotation.",
+      "Chute de blocs depuis la bande transporteuse.",
+      "Départ de feu par frottement de la bande sur un tambour grippé."
     ],
     prevention: [
-      "Garantir la présence de grilles et cages de protection sur l'ensemble des points d'engrènement.",
-      "Interdire le nettoyage manuel ou la maintenance tant que le convoyeur est en service.",
-      "S'assurer du fonctionnement et de l'accessibilité permanente du cordon de déclenchement d'urgence."
+      "Grilles et carters de protection en place sur tous les points rentrants.",
+      "Aucun nettoyage ni maintenance tant que le convoyeur n'est pas consigné.",
+      "Câble d'arrêt d'urgence fonctionnel et accessible sur toute la longueur."
     ],
-    urgence: "Au moindre frottement suspect ou signe d'accumulation sur le tapis : tirez sans délai le câble d'arrêt d'urgence et signalez !"
+    urgence: "Frottement, fumée ou accumulation sur la bande : je tire le câble d'arrêt d'urgence, je n'interviens pas sans consignation et j'alerte le chef de poste."
   },
   "Signalisation et communication au fond (Radio/Codes)": {
+    esprit: "Au fond, une consigne mal comprise peut tuer : on répète avant d'agir.",
     risques: [
-      "Incompréhension des consignes radio provoquant des comportements accidentogènes.",
-      "Collision aux intersections de galeries par omission d'annonce radio obligatoire.",
-      "Retard de détection d'alertes dues au brouillage ou à la non-maîtrise du matériel."
+      "Consigne radio mal comprise menant à une manœuvre dangereuse.",
+      "Collision à une intersection faute d'annonce radio.",
+      "Alerte non entendue à cause d'un canal occupé ou d'un matériel mal utilisé."
     ],
     prevention: [
-      "Suivre la règle de la communication fermée : répéter la consigne entendue avant d'agir.",
-      "S'annoncer systématiquement par son nom et son engin à chaque approche stratégique.",
-      "Respecter scrupuleusement le code normalisé des coups de klaxon avant tout mouvement."
+      "Communication fermée : répéter la consigne reçue avant d'agir.",
+      "S'annoncer par son nom et son engin à chaque approche.",
+      "Respecter le code de klaxon et de signaux du site, affiché au fond."
     ],
-    urgence: "La radio est le lien opérationnel direct avec la sécurité générale. Laissez les canaux d'appel dégagés de toute conversation secondaire."
+    urgence: "Message incompris ou radio en panne : je m'arrête dans une zone sûre et je ne reprends qu'après confirmation. En cas d'alerte, je libère le canal radio pour les secours."
   },
   "Lutte contre la poussière : Abattage et Arrosage": {
+    esprit: "Pas d'eau, pas de travail : nos poumons ne se réparent pas.",
     risques: [
-      "Inhalation de silice cristalline invisible à long terme causant la silicose de mineur.",
-      "Perte de visibilité critique pour les conducteurs d'engins dans les chantiers de marinage.",
-      "Encrassement rapide des équipements et risques d'aspiration de poussières combustibles."
+      "Inhalation de silice cristalline, cause de silicose irréversible.",
+      "Perte de visibilité pour les conducteurs d'engins pendant le marinage.",
+      "Encrassement des engins et de leurs filtres."
     ],
     prevention: [
-      "Utiliser continuellement les buses d'arrosage et brumisateurs lors de l'abattage.",
-      "Arroser à grande eau le front de taille après le tir pour fixer les microparticules au sol.",
-      "Porter son demi-masque respiratoire adapté avec rigueur tout au long du poste."
+      "Forer à l'eau et arroser le tas avant et pendant le chargement.",
+      "Porter un masque FFP3 ou un demi-masque P3 bien ajusté, visage rasé.",
+      "Faire réparer tout arrosage défaillant avant de reprendre."
     ],
-    urgence: "La poussière de silice est un danger silencieux et irréversible. Protégez vos poumons aujourd'hui pour être en bonne santé demain !"
+    urgence: "Arrosage en panne ou nuage de poussière : j'arrête la foration ou le chargement, je m'éloigne vers l'air frais et je préviens le chef de poste. Je ne reprends qu'avec l'eau."
   },
   "Premiers secours en milieu souterrain": {
+    esprit: "Les premières minutes après un accident sont décisives : chacun doit savoir alerter et protéger.",
     risques: [
-      "Aggravation d'un traumatisme médullaire lors de déplacements intempestifs d'une victime.",
-      "Retard de déploiement des secours extérieurs liée à une description floue du sinistre.",
-      "Infection ou contamination du personnel blessé suite au manque d'hygiène locale."
+      "Aggravation d'une lésion de la colonne par un déplacement sans immobilisation.",
+      "Retard des secours par une alerte imprécise.",
+      "Hémorragie non contrôlée ou plaie infectée par la poussière."
     ],
     prevention: [
-      "Mémoriser l'emplacement des brancards, valises médicales et trousses de secours.",
-      "Former chaque poste pour maintenir des secouristes du travail (SST) actifs.",
-      "Formuler une alerte radio structurée : Qui ? Où précisément ? Quel type d'atteinte ? Combien de blessés ?"
+      "Connaître l'emplacement des trousses de secours et des brancards.",
+      "Avoir au moins un secouriste formé par poste, avec une formation à jour.",
+      "Alerte structurée : Qui ? Où précisément ? Quoi ? Combien de blessés ?"
     ],
-    urgence: "Face à l'accident : sécurisez le lieu (sécurité d'abord), protégez le blessé contre d'autres chutes, puis lancez l'appel d'urgence."
+    urgence: "Accident : je sécurise d'abord la zone, j'alerte, puis je protège le blessé. Sur une plaie qui saigne, j'appuie fort avec un pansement. Je ne déplace pas un blessé de la colonne sauf danger immédiat (feu, chute de blocs)."
   },
   "Gestion des huiles usagées et des déversements": {
+    esprit: "Une fuite d'huile, c'est une glissade, un feu possible et un sol pollué : on la contient tout de suite.",
     risques: [
-      "Infiltration irrémédiable d'hydrocarbures altérant la qualité des sols et nappes d'eau souterraine.",
-      "Accumulation de graisses et huiles combustibles à proximité des zones de mécanique du fond.",
-      "Chutes et glissades de compagnons par pellicule d'huile projetée sur la piste."
+      "Infiltration d'hydrocarbures dans les sols et les eaux souterraines.",
+      "Accumulation d'huiles et de graisses combustibles près des zones de mécanique.",
+      "Glissades sur une pellicule d'huile au sol."
     ],
     prevention: [
-      "Placer des plateaux et cuves d'égouttage sous les engins lors de chaque vidange.",
-      "Entreposer tous les fûts d'huiles et liquides techniques dans les zones de rétention étanches.",
-      "Épandre des absorbants d'origine minérale sur toute flaque résiduelle ou fuite décelée.",
-      "Assurer la récupération et la traçabilité complète des huiles usagées."
+      "Bacs d'égouttage sous les engins pendant chaque vidange.",
+      "Fûts d'huiles et liquides techniques stockés sur rétention étanche.",
+      "Absorbants minéraux sur toute flaque ou fuite détectée.",
+      "Récupération et traçabilité complète des huiles usagées."
     ],
-    urgence: "Notre devoir de mineur intègre la protection de l'environnement de travail. Contenez toute fuite d'huile ou déversement par des absorbants ou de la sciure !"
+    urgence: "Déversement : j'arrête la fuite si c'est sans danger, je contiens avec des absorbants minéraux (jamais de sciure), je balise et je préviens le chef de poste."
   },
   "Vérification des engins avant poste (Prise en main)": {
+    esprit: "Une machine défectueuse ne roule pas au fond : la vérification avant poste est non négociable.",
     risques: [
-      "Perte subite des capacités de freinage ou d'articulation de la machine en rampe d'accès.",
-      "Départ de feu compartiment moteur par frottement ou tuyau de lubrification fuyard.",
-      "Défaut d'éclairage empêchant le repérage à temps de compagnons à pied au fond."
+      "Perte de freinage ou de direction en rampe.",
+      "Départ de feu au compartiment moteur par fuite d'huile ou de gasoil.",
+      "Éclairage défaillant empêchant de voir les piétons."
     ],
     prevention: [
-      "Compléter soigneusement et sans omettre de ligne sa fiche Take 5.",
-      "Éprouver l'efficacité des freins de service, d'urgence, du klaxon et de l'extincteur.",
-      "Alerter sans attendre le contremaître mécanique pour tout dommage ou fuite d'huile."
+      "Remplir la check-list de prise de poste, ligne par ligne.",
+      "Tester freins de service et de parc, direction, klaxon, feux et extincteur.",
+      "Signaler sans attendre au mécanicien toute fuite ou tout défaut."
     ],
-    urgence: "Une machine défectueuse ou présentant un défaut de freinage ne doit en aucun cas rouler au fond. Bloquez l'engin et alertez !"
+    urgence: "Défaut de freinage ou fuite importante : l'engin ne roule pas. Je le laisse à l'arrêt en sécurité, je le signale et j'alerte le chef de poste."
   },
   "Consignes en cas de perte de visibilité (Fumée/Poussière)": {
+    esprit: "Quand on ne voit plus, on ralentit, on s'arrête et on se fait voir.",
     risques: [
-      "Collisions graves entre matériels mobiles du fond ou écrasement de piétons à pied.",
-      "Désorientation totale au sein des chantiers adjacents et asphyxie par les gaz.",
-      "Inquiétude collective menant à des manœuvres hâtives ou dangereuses d'engins."
+      "Collision entre engins ou écrasement d'un piéton.",
+      "Désorientation et exposition aux gaz de combustion.",
+      "Manœuvres précipitées sous l'effet de la panique."
     ],
     prevention: [
-      "Ralentir ou garer l'équipement en sécurité latérale, gyrophares allumés de suite.",
-      "Pour s'évacuer, suivre toujours visuellement ou manuellement la conduite principale d'air.",
-      "Se déplacer à vitesse contrôlée, tête baissée, sous l'éclairage de sa lampe individuelle."
+      "Ralentir ou garer l'engin sur le côté, feux et gyrophare allumés.",
+      "Suivre la ligne de vie ou les repères d'évacuation du site.",
+      "Se déplacer lentement, lampe allumée, en restant en contact radio."
     ],
-    urgence: "Si l'atmosphère devient brumeuse avec présence avérée de gaz de combustion : ouvrez l'auto-sauveteur, ajustez le pince-nez et évacuez !"
+    urgence: "Fumée ou gaz de combustion : j'arrête l'engin, j'alerte le chef de poste et j'évacue vers l'entrée d'air par l'itinéraire connu. Si c'est de la poussière, j'attends l'arrosage avant de repartir."
   },
   "Sécurité du personnel en zone de tir": {
+    esprit: "La zone de tir est mortelle tant que le boutefeu n'a pas donné le retour.",
     risques: [
-      "Destruction tissulaire ou mort par surpression de l'onde de détonation de tir.",
-      "Projections de roche et de déblais propulsés à haute énergie par le tir de développement.",
-      "Intoxication violente par exposition soudaine aux fumées de dynamitage de front."
+      "Blessure grave ou mort par l'onde de choc du tir.",
+      "Projections de roche à haute énergie.",
+      "Intoxication par les fumées de tir au retour trop tôt."
     ],
     prevention: [
-      "Évacuer la zone d'influence et se poster au point de ralliement réglementaire.",
-      "Mettre en place des têtes de barrière constituées de gardiens physiques inamovibles.",
-      "Attendre la levée d'alerte ainsi que le feu vert formel et écrit du boutefeu en chef."
+      "Évacuer la zone d'influence et rejoindre le point de ralliement prévu.",
+      "Garder chaque accès par une sentinelle désignée.",
+      "Attendre la levée d'alerte donnée par le boutefeu et une mesure de gaz conforme."
     ],
-    urgence: "La zone de tir est un espace mortel tant que l'autorisation de retour n'est pas proclamée. Ne franchissez jamais les balises de tir !"
+    urgence: "Tant que le retour n'est pas donné par le boutefeu, personne ne franchit le balisage. Si quelqu'un est dans la zone, j'alerte immédiatement le boutefeu pour arrêter le tir."
   },
   "Gestion des déchets et propreté des galeries": {
+    esprit: "Un chantier rangé, c'est moins de chutes et une évacuation plus rapide.",
     risques: [
-      "Chutes de plain-pied, entorses ou lésions par encombrement des voies par des ferrailles.",
-      "Propagation accélérée d'incendie favorisée par le stockage sauvage de détritus secs.",
-      "Développement de parasites attirés par des résidus organiques de repas laissés."
+      "Chutes de plain-pied sur des ferrailles ou des déchets.",
+      "Propagation d'un incendie par des déchets combustibles.",
+      "Nuisibles attirés par des restes de repas."
     ],
     prevention: [
-      "Éliminer les restes d'emballages de produits ou de repas à chaque fin de poste actif.",
-      "Entreposer sélectivement les déchets métalliques et plastiques dans les bacs du garage.",
-      "Garantir le désencombrement total et permanent des accès de secours et des refuges."
+      "Évacuer emballages et restes de repas à chaque fin de poste.",
+      "Trier les déchets métalliques et plastiques dans les bacs prévus.",
+      "Garder dégagés en permanence les accès de secours et les niches."
     ],
-    urgence: "L'ordre et la netteté évitent les chutes de plain-pied et facilitent une évacuation rapide. Rangez méthodiquement vos chantiers !"
+    urgence: "En fin de poste, je vérifie que les accès, les niches et les extincteurs sont dégagés. Tout encombrement non résolu est signalé au chef de poste."
   }
 };
 
 // Table de rétro-compatibilité en lecture pour les anciens libellés de thèmes hors métier
 export const THEME_LEGACY_MAP: Record<string, string> = {
   'Gestion des effluents et huiles usagées': 'Gestion des huiles usagées et des déversements',
+  'Incendie au fond : Utilisation des auto-sauveteurs': 'Incendie au fond : alerte et évacuation',
 };
 
 export const normalizeTheme = (theme?: string | null): string => {
@@ -1784,7 +1820,15 @@ for (const [oldTheme, newTheme] of Object.entries(THEME_LEGACY_MAP)) {
   }
 }
 
-export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () => void; editingItem: any }) {
+export interface SensibilisationPrefill {
+  theme: string;
+  norme?: Sensibilisation["norme"];
+  objet?: Sensibilisation["objet"];
+  duree?: number;
+  details?: { esprit: string; risques: string; prevention: string; urgence: string };
+}
+
+export function SensibilisationForm({ onSuccess, editingItem, prefill }: { onSuccess: () => void; editingItem: any; prefill?: SensibilisationPrefill }) {
   const formUser = db.getCurrentUser();
   const formIsAdmin = isHseAdminUser(formUser);
   const formUserSite = formUser?.site && formUser.site !== "TOUS" ? (formUser.site as string) : "";
@@ -1819,22 +1863,23 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
     return {
       site: (siteLocked ? formUserSite : "") as Site,
       date: getCurrentLocalDateTimeString(),
-      norme: 'SECURITE',
-      objet: undefined,
+      norme: prefill?.norme || 'SECURITE',
+      objet: prefill?.objet || undefined,
       sujets73: [],
       sujetsEnv: [],
       sujetsQualite: [],
       efficaciteEvaluee: false,
       sujetConsultation: undefined,
-      theme: "",
+      theme: prefill?.theme || "",
       animateur: "",
       secteur: "",
       commentairesSalaries: "",
       actionsRetenues: "",
-      duree: undefined,
+      duree: prefill?.duree || undefined,
       presents: undefined,
+      presentsHorsEffectif: "",
       statut: "FAIT",
-      details: {
+      details: prefill?.details ? { ...prefill.details } : {
         esprit: "",
         risques: "",
         prevention: "",
@@ -1846,10 +1891,10 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [customFieldsTouched, setCustomFieldsTouched] = useState({
-    esprit: !!editingItem,
-    risques: !!editingItem,
-    prevention: !!editingItem,
-    urgence: !!editingItem,
+    esprit: !!editingItem || !!prefill?.details,
+    risques: !!editingItem || !!prefill?.details,
+    prevention: !!editingItem || !!prefill?.details,
+    urgence: !!editingItem || !!prefill?.details,
   });
 
   // Secteurs du chantier, tels que configurés dans Paramètres
@@ -1870,24 +1915,26 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
   const effectiveTheme = normalizeTheme(data.theme);
   const preset = THEME_PRESETS[effectiveTheme] || THEME_PRESETS[data.theme || ""] || null;
   const presetQualite = !preset ? (THEME_PRESETS_QUALITE[data.theme || ""] || null) : null;
+  const moduleComplet = !preset && !presetQualite ? (ENRICHED_THEMES.find((t) => t.title === data.theme) || null) : null;
+  const moduleDetails = moduleComplet ? themeToDetails(moduleComplet) : null;
   const bullets = (arr: string[]) => arr.map((t) => `• ${t}`).join("\n");
 
-  const defaultEsprit = "";
+  const defaultEsprit = preset?.esprit || moduleDetails?.esprit || "";
   const defaultRisques = preset
     ? `⚠️ RISQUES IDENTIFIÉS :\n${bullets(preset.risques)}`
     : presetQualite
       ? `📋 ANALYSE DU PROBLÈME / NON-CONFORMITÉ :\n${bullets(presetQualite.risques)}`
-      : "";
+      : moduleDetails?.risques || "";
   const defaultPrevention = preset
     ? `🔍 ACTIONS DE PRÉVENTION & CONSIGNES :\n${bullets(preset.prevention)}`
     : presetQualite
       ? `🎯 ACTIONS CORRECTIVES & BONNES PRATIQUES :\n${bullets(presetQualite.prevention)}`
-      : "";
+      : moduleDetails?.prevention || "";
   const defaultUrgence = preset
     ? `🚨 CONDUITE À TENIR EN CAS D'URGENCE :\n• ${preset.urgence}`
     : presetQualite
       ? `📈 SUIVI & VÉRIFICATION D'EFFICACITÉ :\n• ${presetQualite.urgence}`
-      : "";
+      : moduleDetails?.urgence || "";
 
   // Mettre à jour dynamiquement les textes si l'utilisateur ne les a pas modifiés manuellement
   useEffect(() => {
@@ -2015,6 +2062,12 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
     if (presentsCoches.length > Number(data.presents || 0)) {
       return fail("ERREUR : Vous avez coché plus de présents que le nombre de travailleurs indiqué.");
     }
+    // Preuve nominative de présence (ISO 45001 / 14001 / 9001 §7.2 et §7.3) : qui a été sensibilisé.
+    // L'animateur coche les présents dans l'effectif ; une présence hors effectif (ex. client) peut suffire.
+    const horsEffectif = sanitizeInput(data.presentsHorsEffectif || "").trim();
+    if (realisee && presentsCoches.length === 0 && horsEffectif.length === 0) {
+      return fail("ERREUR : Indiquez les présents : cochez au moins un nom dans l'effectif, ou renseignez une présence hors effectif (preuve de qui a été sensibilisé, ISO 45001 §7.2/§7.3).");
+    }
     if (realisee && !data.photo) {
       return fail("ERREUR : Une photo preuve terrain est obligatoire pour une séance réalisée (FAIT).");
     }
@@ -2053,6 +2106,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
         duree: data.duree,
         presents: Number(data.presents) || 0,
         participantsIds: presentsCoches.length > 0 ? presentsCoches : undefined,
+        presentsHorsEffectif: horsEffectif || undefined,
         statut,
         details: cleanDetails as any,
         photo: data.photo || undefined,
@@ -2076,6 +2130,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
         diff("Secteur", editingItem.secteur, common.secteur);
         diff("Participants", editingItem.presents, common.presents);
         diff("Présents cochés", (editingItem.participantsIds || []).length || "", (common.participantsIds || []).length || "");
+        diff("Présence hors effectif", editingItem.presentsHorsEffectif, common.presentsHorsEffectif);
         diff("Durée (min)", editingItem.duree, common.duree);
         diff("Statut", editingItem.statut || "FAIT", common.statut);
         diff("Norme", editingItem.norme || "SECURITE", common.norme);
@@ -2117,14 +2172,14 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
   return (
     <div className="p-4 space-y-6 bg-white rounded-t-3xl shadow-inner max-w-4xl mx-auto">
       <h2 className="text-xl font-bold flex items-center gap-3 text-gray-800">
-        <BookOpen className="text-hydro" /> {editingItem ? "Modifier le Dialogue de sécurité" : "Nouvelle Sensibilisation"}
+        <BookOpen className="text-hydro" /> {editingItem ? "Modifier le Dialogue de sécurité" : "Nouveau Dialogue de sécurité"}
       </h2>
 
       <div className="space-y-5">
         <div className="grid grid-cols-1 gap-4">
           <div className="space-y-1">
             <label className="block text-[10px] font-bold text-gray-400 uppercase ml-1">
-              Site EXCELLENCE *
+              Site *
             </label>
             <select
               aria-label="Site"
@@ -2398,8 +2453,8 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
             {data.theme && !(
               (data.norme === 'QUALITE' ? THEMES_QUALITE
                 : data.norme === 'ENVIRONNEMENT' ? THEMES_ENVIRONNEMENT
-                : data.norme === 'MULTIPLE' ? [...THEMES, ...THEMES_QUALITE, ...THEMES_ENVIRONNEMENT]
-                : THEMES
+                : data.norme === 'MULTIPLE' ? [...THEMES, ...THEMES_MODULES, ...THEMES_QUALITE, ...THEMES_ENVIRONNEMENT]
+                : [...THEMES, ...THEMES_MODULES]
               ).includes(data.theme)
             ) && (
               <option value={data.theme}>{data.theme}</option>
@@ -2413,6 +2468,13 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
                 {t}
               </option>
             ))}
+            {(data.norme === 'SECURITE' || data.norme === 'MULTIPLE' || !data.norme) && (
+              <optgroup label="Modules complets (page Culture HSE)">
+                {THEMES_MODULES.filter((t) => !THEMES.includes(t)).map((t) => (
+                  <option key={`m-${t}`} value={t}>{t}</option>
+                ))}
+              </optgroup>
+            )}
           </select>
         </div>
 
@@ -2494,7 +2556,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
             </label>
             <textarea
               id="dlg-avis"
-              dir="ltr"
+              dir="auto"
               rows={3}
               className="w-full bg-white border border-indigo-100 rounded-2xl px-4 py-3 text-sm font-medium text-slate-800"
               placeholder="Remarques, propositions ou inquiétudes exprimées par les travailleurs..."
@@ -2508,7 +2570,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
             </label>
             <textarea
               id="dlg-actions"
-              dir="ltr"
+              dir="auto"
               rows={3}
               className="w-full bg-white border border-indigo-100 rounded-2xl px-4 py-3 text-sm font-medium text-slate-800"
               placeholder="Suite donnée aux remarques (action décidée, responsable...)"
@@ -2552,7 +2614,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
           />
         </div>
 
-        {(data.objet === 'SENSIBILISATION_ENV' || data.objet === 'COMPETENCE') && (
+        {data.objet && (
           <div className="space-y-2 p-4 bg-emerald-50/60 border border-emerald-200 rounded-2xl" data-testid="sensib-presents-bloc">
             <div className="flex items-center justify-between gap-2">
               <label className="text-[10px] font-black text-emerald-900 uppercase tracking-widest">
@@ -2568,7 +2630,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
               )}
             </div>
             <p className="text-[11px] text-emerald-900/80">
-              ISO 14001 §7.2 et §7.3 : cocher les présents permet de prouver qui a été formé ou sensibilisé, personne par personne.
+              ISO 45001 / 14001 / 9001 §7.2 et §7.3 : l'animateur coche les présents pour prouver qui a été sensibilisé, personne par personne.
             </p>
             {travailleursSite.length === 0 ? (
               <p className="text-[11px] font-bold text-slate-500">Aucun travailleur actif enregistré pour ce site.</p>
@@ -2596,10 +2658,20 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
                 </div>
               </>
             )}
+            <div className="space-y-1 pt-1">
+              <label className="text-[10px] font-black text-emerald-900 uppercase tracking-wider">
+                À la présence de (hors effectif)
+              </label>
+              <input type="text" data-testid="sensib-hors-effectif"
+                placeholder="Personnes hors effectif : représentant client / donneur d'ordre, sous-traitant, visiteur…"
+                className="w-full bg-white border border-gray-100 rounded-xl px-3 py-2 text-xs"
+                value={data.presentsHorsEffectif || ""}
+                onChange={(e) => setData({ ...data, presentsHorsEffectif: e.target.value })} />
+            </div>
           </div>
         )}
 
-        {/* Plan en 4 étapes Excellence */}
+        {/* Plan en 4 étapes (AGENTS.md) */}
         <div className="space-y-4 pt-4 border-t border-gray-50">
           <p className="text-[10px] font-black text-hydro uppercase tracking-widest leading-none">
             {data.norme === 'QUALITE' ? "Standard de Sensibilisation Qualité en 4 Étapes" : "Standard de Sensibilisation en 4 Étapes"}
@@ -2612,7 +2684,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
               </label>
             </div>
             <textarea
-              dir="ltr"
+              dir="auto"
               className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3 text-sm font-medium min-h-[120px] text-slate-800 focus:bg-white focus:ring-1 focus:ring-slate-300"
               placeholder={data.norme === 'QUALITE' ? "Contexte et enjeu qualité abordé..." : "Contexte et déroulement de la séance..."}
               value={data.details?.esprit}
@@ -2627,7 +2699,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
               </label>
             </div>
             <textarea
-              dir="ltr"
+              dir="auto"
               className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3 text-sm font-medium min-h-[120px] text-slate-800 focus:bg-white focus:ring-1 focus:ring-slate-300"
               placeholder={data.norme === 'QUALITE' ? "Analyse de la non-conformité ou risque qualité..." : "Dangers et risques identifiés..."}
               value={data.details?.risques}
@@ -2642,7 +2714,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
               </label>
             </div>
             <textarea
-              dir="ltr"
+              dir="auto"
               className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3 text-sm font-medium min-h-[120px] text-slate-800 focus:bg-white focus:ring-1 focus:ring-slate-300"
               placeholder={data.norme === 'QUALITE' ? "Actions correctives et bonnes pratiques..." : "Règles de sécurité et actions de prévention active..."}
               value={data.details?.prevention}
@@ -2657,7 +2729,7 @@ export function SensibilisationForm({ onSuccess, editingItem }: { onSuccess: () 
               </label>
             </div>
             <textarea
-              dir="ltr"
+              dir="auto"
               className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3 text-sm font-medium min-h-[120px] text-slate-800 focus:bg-white focus:ring-1 focus:ring-slate-300"
               placeholder={data.norme === 'QUALITE' ? "Indicateurs de suivi et vérification d'efficacité..." : "Engagement permanent ou réflexe d'urgence..."}
               value={data.details?.urgence}

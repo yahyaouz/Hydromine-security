@@ -111,11 +111,11 @@ export function ProgrammeAuditPanel({ user, onLog, onSuccess }: { user: UserProf
   return (
     <form onSubmit={submit} noValidate data-testid="prog-form" className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-5">
       <h3 className="text-[10px] font-black text-indigo-600 uppercase tracking-widest flex items-center gap-2">
-        <CalendarCheck className="w-4 h-4" /> Programme d'audit interne : audits prévus (ISO 14001:2026 §9.2)
+        <CalendarCheck className="w-4 h-4" /> Programme d'audit interne : audits prévus (ISO 45001, ISO 14001 et ISO 9001 §9.2)
       </h3>
       <p className="text-[11px] font-semibold text-slate-500">
         Inscrivez chaque audit prévu dans l'année. La clause 9.2 compare ce programme aux audits réellement faits dans Visites de terrain :
-        un audit prévu est « réalisé » si un audit de même portée du même site a lieu dans le même mois.
+        un audit prévu est « réalisé » si un audit interne de même portée du même site a lieu dans le même mois (les inspections terrain ne comptent pas).
       </p>
       <div className="grid grid-cols-2 gap-4">
         <label className="space-y-1"><span className={labelCls}>Site</span>

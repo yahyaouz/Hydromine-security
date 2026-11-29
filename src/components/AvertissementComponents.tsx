@@ -9,7 +9,7 @@ import { sanitizeInput } from "../lib/security";
 import { getTodayLocalDateString } from "../lib/dateUtils";
 import { generateAvertissementPDF } from "../lib/pdf";
 import { Pagination } from "./CommonUI";
-import { MANQUEMENTS, STATUT_LABELS, MODE_LABELS, LOG_LABELS, FENETRE_RECIDIVE_MOIS } from "../constants/avertissement";
+import { MANQUEMENTS, MANQUEMENT_AUTRE, STATUT_LABELS, MODE_LABELS, LOG_LABELS, FENETRE_RECIDIVE_MOIS } from "../constants/avertissement";
 import { seesAllSites, isSuperUser, canWriteData } from "../lib/permissions";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
@@ -660,6 +660,7 @@ export function AvertissementForm({
   const [date, setDate] = useState(today);
   const [lieu, setLieu] = useState("");
   const [manquement, setManquement] = useState("");
+  const [manquementAutre, setManquementAutre] = useState("");
   const [niveau, setNiveau] = useState<AvertissementNiveau | "">("");
   const [mapJours, setMapJours] = useState("");
   const [mapDebut, setMapDebut] = useState("");
@@ -719,6 +720,11 @@ export function AvertissementForm({
     if (date > today) return fail("La date des faits ne peut pas être située dans le futur.");
     if (db.isMonthLocked(date)) return fail("Ce mois est clôturé : impossible d'émettre un rappel à l'ordre avec cette date.");
     if (!manquement) return fail("Nature du manquement obligatoire.");
+    const manquementFinal =
+      manquement === MANQUEMENT_AUTRE ? `Autre : ${sanitizeInput(manquementAutre).trim()}` : manquement;
+    if (manquement === MANQUEMENT_AUTRE && sanitizeInput(manquementAutre).trim().length < 3) {
+      return fail("Précisez le manquement constaté (champ obligatoire pour « Autre »).");
+    }
     if (!niveau) return fail("Choisissez le niveau de sanction.");
 
     let sanction = "";
@@ -760,7 +766,7 @@ export function AvertissementForm({
         nom: `${worker.prenom} ${worker.nom}`.trim(),
         travailleurId: worker.id,
         site: site as Site,
-        manquement,
+        manquement: manquementFinal,
         date,
         niveau,
         sanction,
@@ -894,7 +900,18 @@ export function AvertissementForm({
               {MANQUEMENTS.map((m) => (
                 <option key={m} value={m}>{m}</option>
               ))}
+              <option value={MANQUEMENT_AUTRE}>Autre (écrire manuellement)</option>
             </select>
+            {manquement === MANQUEMENT_AUTRE && (
+              <input
+                type="text"
+                maxLength={120}
+                className="w-full mt-2 bg-gray-50 border border-gray-100 rounded-2xl px-5 py-4 font-bold"
+                placeholder="Décrivez le manquement constaté..."
+                value={manquementAutre}
+                onChange={(e) => setManquementAutre(e.target.value)}
+              />
+            )}
           </div>
 
           <div className="space-y-1">

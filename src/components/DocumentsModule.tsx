@@ -15,7 +15,7 @@ import {
 import { DemandeSuppressionModal } from "./DemandeSuppressionModal";
 import bannerExcellence from "../assets/images/Banner excellence.jpg";
 import { getTodayLocalDateString } from "../lib/dateUtils";
-import { seesAllSites, canWriteData } from "../lib/permissions";
+import { seesAllSites, canWriteData, lockedSiteOf } from "../lib/permissions";
 import { getContenuRequis, titreModeleAmbigu } from "../constants/contenuDocuments";
 
 interface DocumentFormModalProps {
@@ -32,7 +32,13 @@ export function DocumentFormModal({ editingDoc, template, onClose, onSaved }: Do
   const defaultCategory: DocCategorie = editingDoc?.categorie ?? template?.categorie ?? 'PROCEDURE';
   const defaultNormeLabel = editingDoc?.normeLabel ?? template?.normeLabel ?? '';
   const defaultClauseId = editingDoc?.clauseId ?? template?.clauseId ?? '';
-  const defaultSite: Site | 'TOUS' = editingDoc?.site ?? template?.site ?? 'TOUS';
+  // « TOUS LES SITES » (un seul document commun aux 5 chantiers) : réservé au Superadmin et à la Direction.
+  // Un rôle limité à un chantier ne peut créer que pour son propre site.
+  const formUser = db.getCurrentUser();
+  const peutDocCommun = seesAllSites(formUser);
+  const siteImpose = lockedSiteOf(formUser);
+  const siteInitial: Site | 'TOUS' | '' = editingDoc?.site ?? template?.site ?? 'TOUS';
+  const defaultSite = (peutDocCommun || editingDoc ? siteInitial : (siteInitial === 'TOUS' || siteInitial !== siteImpose ? siteImpose : siteInitial)) as Site | 'TOUS';
   const defaultVersion = editingDoc?.version ?? template?.version ?? 'v1.0';
   const defaultStatut: DocStatut = editingDoc?.statut ?? 'EN_VIGUEUR';
   const defaultDateRev = editingDoc?.dateProchRevision ?? (template?.delaiRevisionMois ? calculerDateRevision(today, template.delaiRevisionMois) : '');
@@ -303,12 +309,10 @@ export function DocumentFormModal({ editingDoc, template, onClose, onSaved }: Do
                 onChange={(e) => setFormData({ ...formData, site: e.target.value as Site | 'TOUS' })}
                 className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:border-[#D4AF37] focus:bg-white transition-all cursor-pointer"
               >
-                <option value="TOUS">TOUS LES SITES</option>
-                <option value="SMI">SMI</option>
-                <option value="OUMEJRANE">OUMEJRANE</option>
-                <option value="KOUDIA">KOUDIA</option>
-                <option value="OUANSIMI">OUANSIMI</option>
-                <option value="BOU-AZZER">BOU-AZZER</option>
+                {(peutDocCommun || formData.site === 'TOUS') && <option value="TOUS">TOUS LES SITES</option>}
+                {(['SMI', 'OUMEJRANE', 'KOUDIA', 'OUANSIMI', 'BOU-AZZER'] as Site[])
+                  .filter((st) => peutDocCommun || st === siteImpose || st === formData.site)
+                  .map((st) => <option key={st} value={st}>{st}</option>)}
               </select>
             </div>
           </div>
@@ -1131,7 +1135,7 @@ export function DocumentsModule() {
                               Voir le fichier
                             </button>
                           )}
-                          {canWriteData(db.getCurrentUser()) && <button
+                          {canWriteData(db.getCurrentUser()) && (doc.site !== 'TOUS' || isUserAdmin) && <button
                             onClick={() => {
                               setEditingDoc(doc);
                               setSelectedTemplate(null);

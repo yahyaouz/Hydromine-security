@@ -577,7 +577,7 @@ export function CertificationIsoModule({ onNavigate, teslaMode = false }: { onNa
       siteRecommendations.push("Intensifier les sensibilisations HSE (objectif interne : 4 par mois) et couvrir les 6 sujets de l'article 7.3");
     }
     if (findClauseScore(c45, '45001-9.2') < 70) {
-      siteRecommendations.push("Planifier les audits terrain manquants avant fin de mois");
+      siteRecommendations.push("Réaliser les audits internes SST prévus au programme, puis valider le rapport et présenter les résultats aux travailleurs");
     }
     if (findClauseScore(c45, '45001-10.2') < 70) {
       siteRecommendations.push("Associer un plan d'action à chaque anomalie signalée");

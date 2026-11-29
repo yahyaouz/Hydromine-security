@@ -1417,6 +1417,50 @@ export function AuditDetailModal({
                     {audit.typeTravaux || "—"}
                   </span>
                 </div>
+                <div className="flex justify-between py-1 border-b border-gray-50">
+                  <span className="text-gray-400 font-bold">
+                    Type :
+                  </span>
+                  <span
+                    className="text-slate-800 font-bold truncate max-w-[200px]"
+                    title={audit.typeVisite === "AUDIT_INTERNE" ? "Audit interne" : audit.typeVisite === "INSPECTION" ? "Inspection terrain" : "Non précisé (ancien rapport)"}
+                  >
+                    {audit.typeVisite === "AUDIT_INTERNE" ? "Audit interne" : audit.typeVisite === "INSPECTION" ? "Inspection terrain" : "Non précisé (ancien rapport)"}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-gray-50">
+                  <span className="text-gray-400 font-bold">
+                    Responsable de la zone :
+                  </span>
+                  <span
+                    className="text-slate-800 font-bold truncate max-w-[200px]"
+                    title={audit.responsableZone}
+                  >
+                    {audit.responsableZone || "—"}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-gray-50">
+                  <span className="text-gray-400 font-bold">
+                    Critères et périmètre :
+                  </span>
+                  <span
+                    className="text-slate-800 font-bold truncate max-w-[200px]"
+                    title={audit.objectifAudit}
+                  >
+                    {audit.objectifAudit || "—"}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1 border-b border-gray-50">
+                  <span className="text-gray-400 font-bold">
+                    Résultats aux travailleurs :
+                  </span>
+                  <span
+                    className="text-slate-800 font-bold truncate max-w-[200px]"
+                    title={audit.resultatsTravailleursDate ? `${new Date(audit.resultatsTravailleursDate + "T00:00:00").toLocaleDateString("fr-FR")}${audit.resultatsTravailleursMoyen ? ` · ${audit.resultatsTravailleursMoyen}` : ""}` : "Pas encore présentés"}
+                  >
+                    {audit.resultatsTravailleursDate ? `${new Date(audit.resultatsTravailleursDate + "T00:00:00").toLocaleDateString("fr-FR")}${audit.resultatsTravailleursMoyen ? ` · ${audit.resultatsTravailleursMoyen}` : ""}` : "Pas encore présentés"}
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -1863,6 +1907,10 @@ export function AuditForm({
   const [showAllWorkersSearch, setShowAllWorkersSearch] = useState(false);
   const [objet, setObjet] = useState<string>(auditToEdit?.objetVisite || "");
   const [objectifAudit, setObjectifAudit] = useState<string>(auditToEdit?.objectifAudit || "");
+  const [typeVisite, setTypeVisite] = useState<"" | "INSPECTION" | "AUDIT_INTERNE">(auditToEdit?.typeVisite || "");
+  const [responsableZone, setResponsableZone] = useState<string>(auditToEdit?.responsableZone || "");
+  const [resTravDate, setResTravDate] = useState<string>(auditToEdit?.resultatsTravailleursDate || "");
+  const [resTravMoyen, setResTravMoyen] = useState<string>(auditToEdit?.resultatsTravailleursMoyen || "");
   const [travaux, setTravaux] = useState<string>(auditToEdit?.typeTravaux || "");
   const [date, setDate] = useState<string>(
     auditToEdit
@@ -1980,12 +2028,18 @@ export function AuditForm({
 
     if (!site) return fail("Choisissez le site.");
     if (!portee) return fail("Choisissez la portée de l'audit.");
+    if (!typeVisite) return fail("Choisissez le type : inspection terrain ou audit interne.");
     if (secteursList.length > 0 && !secteur) return fail("Choisissez le secteur (liste des zones du site).");
     if (chs.length === 0) return fail("Saisissez au moins un chantier d'inspection (séparés par une virgule s'il y en a plusieurs).");
     if (!date) return fail("La date et l'heure de la visite sont obligatoires.");
     if (!poste) return fail("Choisissez le poste de travail.");
     if (!objet.trim()) return fail("L'objet de la visite est obligatoire.");
     if (!travaux.trim()) return fail("Le type de travaux est obligatoire.");
+    if (typeVisite === "AUDIT_INTERNE" && !objectifAudit.trim()) return fail("Les critères et le périmètre de l'audit sont obligatoires (ISO 45001 §9.2.2 b).");
+    if (typeVisite === "AUDIT_INTERNE" && !responsableZone.trim()) return fail("Le responsable de la zone auditée est obligatoire (impartialité, ISO 45001 §9.2.2 c).");
+    if (resTravMoyen.trim() && !resTravDate) return fail("Indiquez la date à laquelle les résultats ont été présentés aux travailleurs.");
+    if (resTravDate && !resTravMoyen.trim()) return fail("Indiquez comment les résultats ont été présentés aux travailleurs (ex. causerie).");
+    if (resTravDate && resTravDate < date.slice(0, 10)) return fail("Les résultats ne peuvent pas être présentés aux travailleurs avant la date de la visite.");
     if (sections.length === 0) {
       return fail("Aucune grille de contrôle n'est configurée pour ce site et cette portée. Configurez la checklist dans Paramètres.");
     }
@@ -2059,6 +2113,10 @@ export function AuditForm({
         personnesRencontrees: personnesFinal,
         objetVisite: sanitizeInput(objet).trim(),
         objectifAudit: sanitizeInput(objectifAudit).trim(),
+        typeVisite: typeVisite as "INSPECTION" | "AUDIT_INTERNE",
+        responsableZone: sanitizeInput(responsableZone).trim(),
+        resultatsTravailleursDate: resTravDate,
+        resultatsTravailleursMoyen: sanitizeInput(resTravMoyen).trim(),
         typeTravaux: sanitizeInput(travaux).trim(),
         date,
         auditeur,
@@ -2083,7 +2141,11 @@ export function AuditForm({
         cmp("Portée", auditToEdit.portee, payload.portee);
         cmp("Objet", auditToEdit.objetVisite, payload.objetVisite);
         cmp("Type de travaux", auditToEdit.typeTravaux, payload.typeTravaux);
-        cmp("Objectif de l'audit", auditToEdit.objectifAudit, payload.objectifAudit);
+        cmp("Type", auditToEdit.typeVisite, payload.typeVisite);
+        cmp("Critères et périmètre", auditToEdit.objectifAudit, payload.objectifAudit);
+        cmp("Responsable de la zone auditée", auditToEdit.responsableZone, payload.responsableZone);
+        cmp("Résultats présentés aux travailleurs (date)", auditToEdit.resultatsTravailleursDate, payload.resultatsTravailleursDate);
+        cmp("Résultats présentés aux travailleurs (moyen)", auditToEdit.resultatsTravailleursMoyen, payload.resultatsTravailleursMoyen);
         cmp("Personnes rencontrées", auditToEdit.personnesRencontrees, payload.personnesRencontrees);
         cmp("Score", auditToEdit.score, payload.score);
         let gridChanged = 0;
@@ -2277,6 +2339,38 @@ export function AuditForm({
         </div>
 
         <div className="space-y-1">
+          <label className={labelCls}>Type *</label>
+          <select
+            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-5 py-3.5 text-xs font-black text-slate-800"
+            value={typeVisite}
+            onChange={(e) => setTypeVisite(e.target.value as "" | "INSPECTION" | "AUDIT_INTERNE")}
+          >
+            <option value="">— Choisir le type —</option>
+            <option value="INSPECTION">Inspection terrain (surveillance du chantier)</option>
+            <option value="AUDIT_INTERNE">Audit interne (vérifie le système de management)</option>
+          </select>
+          <p className="text-[9px] text-slate-400 font-semibold ml-1">
+            {typeVisite === "AUDIT_INTERNE"
+              ? "Compte pour l'audit interne (§9.2) des 3 normes. Une fois par an, utilisez la Carte ISO comme grille pour auditer tout le système."
+              : typeVisite === "INSPECTION"
+                ? "Compte pour la surveillance (ISO 45001 §9.1.1), pas pour l'audit interne (§9.2)."
+                : "Inspection : surveiller le chantier. Audit interne : vérifier que le système fonctionne."}
+          </p>
+        </div>
+
+        <div className="space-y-1">
+          <label className={labelCls}>Responsable de la zone auditée{typeVisite === "AUDIT_INTERNE" ? " *" : " (facultatif)"}</label>
+          <input
+            type="text"
+            className={`${inputCls} placeholder:text-gray-400`}
+            placeholder="Nom du chef de chantier ou du responsable"
+            value={responsableZone}
+            onChange={(e) => setResponsableZone(e.target.value)}
+          />
+          <p className="text-[9px] text-slate-400 font-semibold ml-1">Impartialité : on n'audite pas son propre travail (ISO 45001 §9.2.2 c).</p>
+        </div>
+
+        <div className="space-y-1">
           <label className={labelCls}>Date & Heure de Visite *</label>
           <input type="datetime-local" className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />
         </div>
@@ -2293,16 +2387,40 @@ export function AuditForm({
 
         <div className="space-y-1 md:col-span-2">
           <label className="text-[9px] font-black text-gray-400 uppercase ml-1 flex items-center justify-between">
-            <span>Objectif de l'audit (distinct de la portée)</span>
-            <span className="text-[8px] text-slate-400 lowercase font-bold">ISO 19011:2018, §6.2.2 (objectifs, périmètre et critères)</span>
+            <span>Critères et périmètre de l'audit{typeVisite === "AUDIT_INTERNE" ? " *" : " (facultatif)"}</span>
+            <span className="text-[8px] text-slate-400 normal-case font-bold">ISO 45001 §9.2.2 b</span>
           </label>
           <input
             type="text"
             className={`${inputCls} placeholder:text-gray-400`}
-            placeholder="Ce que cette visite doit permettre de vérifier"
+            placeholder="Ce qu'on vérifie et par rapport à quoi (ex. soutènement du chantier 12 selon le mode opératoire)"
             value={objectifAudit}
             onChange={(e) => setObjectifAudit(e.target.value)}
           />
+        </div>
+
+        <div className="space-y-1 md:col-span-2">
+          <label className="text-[9px] font-black text-gray-400 uppercase ml-1 flex items-center justify-between">
+            <span>Résultats présentés aux travailleurs</span>
+            <span className="text-[8px] text-slate-400 normal-case font-bold">ISO 45001 §9.2.2 d · à remplir quand c'est fait</span>
+          </label>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <input
+              type="date"
+              aria-label="Date de présentation des résultats aux travailleurs"
+              className={inputCls}
+              value={resTravDate}
+              onChange={(e) => setResTravDate(e.target.value)}
+            />
+            <input
+              type="text"
+              aria-label="Moyen de présentation des résultats aux travailleurs"
+              className={`${inputCls} placeholder:text-gray-400`}
+              placeholder="Comment (ex. causerie du poste 1)"
+              value={resTravMoyen}
+              onChange={(e) => setResTravMoyen(e.target.value)}
+            />
+          </div>
         </div>
 
         <div className="space-y-4 md:col-span-2 pt-4 border-t border-dashed border-gray-150">

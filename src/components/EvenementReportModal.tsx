@@ -28,6 +28,15 @@ const TITRE_PAR_TYPE: Record<string, string> = {
 
 const EFFET_PAR_TYPE = (type: string, prenom: string, nom: string): string => {
   const agent = `${prenom || ""} ${nom || ""}`.trim();
+  if (!agent) {
+    switch (type) {
+      case "INCIDENT": return "Incident sans personne concernée";
+      case "QUASI ACCIDENT":
+      case "QUASI_ACCIDENT": return "Quasi-accident sans personne concernée";
+      case "INCIDENT_ENV": return "Incident environnemental";
+      default: return "Événement sans personne concernée";
+    }
+  }
   switch (type) {
     case "ACCIDENT": return `Accident de l'agent ${agent}`;
     case "INCIDENT": return `Incident impliquant ${agent}`;
@@ -47,7 +56,7 @@ const LIBELLES_CHAMPS: Record<string, string> = {
   planAction: "Plan d'actions", typeLesion: "Type de lésion", partieCorps: "Partie du corps",
   ishikawaMatiere: "Ishikawa — Matière", ishikawaMateriel: "Ishikawa — Matériel",
   ishikawaMilieu: "Ishikawa — Milieu", ishikawaMethode: "Ishikawa — Méthode",
-  travailleursConsultes: "Travailleurs consultés", risqueReevalueId: "Risque réévalué",
+  travailleursConsultes: "Travailleurs consultés", etudeDonneurOrdre: "Étude du donneur d'ordre", planActionsSupplementaires: "Actions supplémentaires", mesuresImmediates: "Mesures immédiates", donneurOrdreInformeLe: "Donneur d'ordre informé le", aucunePersonne: "Aucune personne concernée", risqueReevalueId: "Risque réévalué",
   descriptionAudio: "Dictée audio",
 };
 
@@ -311,7 +320,7 @@ export function EvenementReportModal({
                 )}
               </div>
               <h2 className="text-2xl font-black text-slate-900 tracking-tighter uppercase leading-tight pt-1">
-                Rapport d'Analyse : {item.prenom} {item.nom}
+                Rapport d'Analyse : {item.aucunePersonne ? "sans personne concernée" : `${item.prenom} ${item.nom}`}
               </h2>
               <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wide flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-slate-500" /> Lieu : {item.localisation} • Survenu le {item.date} à {item.heure}
@@ -450,6 +459,15 @@ export function EvenementReportModal({
                       <div className="p-5 bg-white border border-slate-200 rounded-3xl shadow-sm text-xs font-bold text-slate-700 italic leading-relaxed">
                         "{item.causeDirecte || "Non spécifié"}"
                       </div>
+                      {item.mesuresImmediates && (
+                        <div className="mt-3 p-4 bg-white border border-slate-200 rounded-2xl text-xs text-slate-700">
+                          <p className="text-[9px] font-black uppercase text-slate-400 tracking-wider mb-1">Mesures immédiates prises (10.2 a)</p>
+                          <p className="font-semibold">{item.mesuresImmediates}</p>
+                        </div>
+                      )}
+                      {item.donneurOrdreInformeLe && (
+                        <p className="mt-2 text-[10px] font-bold text-slate-500">Donneur d'ordre informé le {item.donneurOrdreInformeLe}</p>
+                      )}
                     </div>
 
                     {/* Cause Racine block */}
@@ -584,7 +602,7 @@ export function EvenementReportModal({
                         </h4>
                       </div>
                       <span className={`text-[8px] font-black px-2.5 py-1 rounded-full border ${(item.planAction.statut as string) === "FAIT" || (item.planAction.statut as string) === "TERMINE" ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30" : "bg-red-500/20 text-red-400 border-red-500/30"}`}>
-                        {(item.planAction.statut as string) === "FAIT" || (item.planAction.statut as string) === "TERMINE" ? "MESURE FAITE" : "ACTION RECOGNISÉE EN ATTENTE"}
+                        {(item.planAction.statut as string) === "FAIT" || (item.planAction.statut as string) === "TERMINE" ? "MESURE FAITE" : "ACTION EN ATTENTE"}
                       </span>
                     </div>
 
@@ -600,6 +618,55 @@ export function EvenementReportModal({
                         📅 Délai de réalisation : <strong className="text-white">{item.planAction.delai}</strong>
                       </span>
                     </div>
+                  </div>
+                )}
+
+                {(item.planActionsSupplementaires || []).map((a, idx) => {
+                  const fait = (a.statut as string) === "TERMINE" || (a.statut as string) === "FAIT";
+                  return (
+                    <div key={a.id} className="p-5 bg-slate-900 text-white rounded-[2rem] border border-slate-950 shadow-md space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-300">
+                          Action {idx + 2}
+                        </h4>
+                        <span className={`text-[8px] font-black px-2.5 py-1 rounded-full border ${fait ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" : "bg-amber-500/20 text-amber-300 border-amber-500/40"}`}>
+                          {fait ? "MESURE FAITE" : "ACTION EN ATTENTE"}
+                        </span>
+                      </div>
+                      <p className="text-xs font-bold leading-relaxed text-slate-200">"{a.description}"</p>
+                      <div className="flex flex-wrap gap-4 pt-2 text-[9px] font-bold uppercase text-slate-400 tracking-wider border-t border-white/10">
+                        <span>👤 Responsable : <strong className="text-white">{a.responsable}</strong></span>
+                        <span>📅 Délai : <strong className="text-white">{a.delai}</strong></span>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {item.etudeDonneurOrdre && (
+                  <div className="p-5 bg-slate-50 border border-slate-200 rounded-3xl space-y-2 text-xs">
+                    <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-700">
+                      Étude du donneur d'ordre
+                    </h4>
+                    <p className="font-semibold text-slate-800">
+                      {item.etudeDonneurOrdre.statut === "RECUE"
+                        ? `Reçue le ${item.etudeDonneurOrdre.dateReception || ""}${item.etudeDonneurOrdre.reference ? ` (réf. ${item.etudeDonneurOrdre.reference})` : ""}`
+                        : item.etudeDonneurOrdre.statut === "EN_ATTENTE"
+                          ? "En attente de l'étude"
+                          : "Aucune étude demandée"}
+                    </p>
+                    {item.etudeDonneurOrdre.conclusions && (
+                      <p className="text-slate-600">{item.etudeDonneurOrdre.conclusions}</p>
+                    )}
+                    {item.etudeDonneurOrdre.fichierUrl && (
+                      <a
+                        href={item.etudeDonneurOrdre.fichierUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-block text-[10px] font-black uppercase text-mines underline"
+                      >
+                        Ouvrir le rapport ({item.etudeDonneurOrdre.fichierNom || "fichier"})
+                      </a>
+                    )}
                   </div>
                 )}
 

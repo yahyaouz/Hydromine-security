@@ -10,7 +10,14 @@ export const MANQUEMENTS: string[] = [
   "Utilisation mobile au volant",
   "Manquement au plan de tir",
   "Consommation interdite",
+  "Risque non annoncé au chef de poste",
+  "Vérification avant tir ou chargement non faite",
+  "Téléphone ou appareil photo en souterrain",
+  "Conduite d'engin sans autorisation",
 ];
+
+// Valeur de la liste déroulante qui ouvre la saisie libre du manquement
+export const MANQUEMENT_AUTRE = "__AUTRE__";
 
 export const STATUT_LABELS: Record<AvertissementStatut, string> = {
   EMIS: "Émis",

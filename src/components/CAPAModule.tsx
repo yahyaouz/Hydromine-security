@@ -1,3 +1,4 @@
+import { ResponsableSelect } from "./ResponsableSelect";
 import React, { useState, useEffect } from "react";
 import {
   BookOpen, AlertTriangle, CheckCircle, User, Clock, Users, Plus, Search, Trash2,
@@ -70,9 +71,18 @@ export function CAPAModule() {
   const [showClosureModal, setShowClosureModal] = useState(false);
   const [closingActionId, setClosingActionId] = useState<string | null>(null);
   const [closureComment, setClosureComment] = useState("");
+  const [closureRealiseeLe, setClosureRealiseeLe] = useState("");
   const [closureCause, setClosureCause] = useState("");
   const [closureEfficacite, setClosureEfficacite] = useState("");
   const [closureSimilaires, setClosureSimilaires] = useState("");
+  const [closureVerifCorrection, setClosureVerifCorrection] = useState("");
+  // ISO 9001:2026 §8.7.1 : une anomalie qualité traitée par correction doit avoir sa vérification de conformité
+  const anomalieEnCloture = closingActionId ? db.getAnomalies().find(an => an.id === closingActionId) : undefined;
+  const verifCorrectionRequise = Boolean(anomalieEnCloture && anomalieEnCloture.traitementNonConformite === "CORRECTION");
+  // Clôture complète (cause, efficacité, risques, système) pour les actions correctives de non-conformité ;
+  // clôture simple (preuve écrite + date de réalisation) pour les petites actions courantes
+  const actionEnCloture = closingActionId ? db.getPlanActions().find((a) => a.id === closingActionId) : undefined;
+  const clotureComplete = !!actionEnCloture && ["INCIDENT", "AUDIT", "FOURNISSEUR", "URGENCE", "COORDINATION"].includes(actionEnCloture.originType);
   const [closureRisques, setClosureRisques] = useState<"" | "MIS_A_JOUR" | "NON_NECESSAIRE">("");
   const [closureRisquesDetail, setClosureRisquesDetail] = useState("");
   const [closureSysteme, setClosureSysteme] = useState<"" | "MODIFIE" | "NON_NECESSAIRE">("");
@@ -179,9 +189,11 @@ export function CAPAModule() {
       // Must prompt for closure proof written comment
       setClosingActionId(a.id);
       setClosureComment("");
+      setClosureRealiseeLe("");
       setClosureCause("");
       setClosureEfficacite("");
       setClosureSimilaires("");
+      setClosureVerifCorrection("");
       setClosureRisques(""); setClosureRisquesDetail(""); setClosureSysteme(""); setClosureSystemeDetail("");
       setClosureError("");
       setShowClosureModal(true);
@@ -298,23 +310,40 @@ export function CAPAModule() {
       return;
     }
 
-    if (closureCause.trim().length < 15) {
+    if (!closureRealiseeLe) {
+      setClosureError("La date de réalisation de l'action est obligatoire.");
+      return;
+    }
+    if (closureRealiseeLe > todayStr) {
+      setClosureError("La date de réalisation ne peut pas être dans le futur.");
+      return;
+    }
+    if (actionEnCloture?.createdAt && closureRealiseeLe < actionEnCloture.createdAt) {
+      setClosureError("L'action ne peut pas être réalisée avant sa date de création.");
+      return;
+    }
+
+    if (clotureComplete && closureCause.trim().length < 15) {
       setClosureError("La cause de la non-conformité est obligatoire (au moins 15 caractères ; ISO 9001:2026 §10.2.1 b).");
       return;
     }
-    if (closureEfficacite.trim().length < 15) {
+    if (clotureComplete && closureEfficacite.trim().length < 15) {
       setClosureError("La vérification de l'efficacité de l'action est obligatoire (au moins 15 caractères ; ISO 9001:2026 §10.2.1 d).");
       return;
     }
-    if (closureSimilaires.trim().length < 15) {
+    if (verifCorrectionRequise && closureVerifCorrection.trim().length < 15) {
+      setClosureError("La vérification de la conformité après correction est obligatoire (au moins 15 caractères ; ISO 9001:2026 §8.7.1).");
+      return;
+    }
+    if (clotureComplete && closureSimilaires.trim().length < 15) {
       setClosureError("Indiquez si des non-conformités similaires existent ou peuvent survenir ailleurs (au moins 15 caractères ; ISO 9001:2026 §10.2.1 b 3 et ISO 14001:2026 §10.2 b 3).");
       return;
     }
-    if (!closureRisques || closureRisquesDetail.trim().length < 15) {
+    if (clotureComplete && (!closureRisques || closureRisquesDetail.trim().length < 15)) {
       setClosureError("Indiquez si les risques et opportunités ont été mis à jour ou pourquoi ce n'est pas nécessaire (au moins 15 caractères ; ISO 9001:2026 §10.2.1 e).");
       return;
     }
-    if (!closureSysteme || closureSystemeDetail.trim().length < 15) {
+    if (clotureComplete && (!closureSysteme || closureSystemeDetail.trim().length < 15)) {
       setClosureError("Indiquez si le système de management a été modifié ou pourquoi ce n'est pas nécessaire (au moins 15 caractères ; ISO 9001:2026 §10.2.1 f / ISO 14001:2026 §10.2 e).");
       return;
     }
@@ -322,16 +351,21 @@ export function CAPAModule() {
     if (closingActionId) {
       db.updatePlanAction(closingActionId, {
         statut: "TERMINE",
-        causeRacine: sanitizeInput(closureCause).trim(),
-        verificationEfficacite: sanitizeInput(closureEfficacite).trim(),
-        nonConformitesSimilaires: sanitizeInput(closureSimilaires).trim(),
-        miseAJourRisques: closureRisques,
-        miseAJourRisquesDetail: sanitizeInput(closureRisquesDetail).trim(),
-        modificationSysteme: closureSysteme,
-        modificationSystemeDetail: sanitizeInput(closureSystemeDetail).trim(),
+        ...(clotureComplete
+          ? {
+              causeRacine: sanitizeInput(closureCause).trim(),
+              verificationEfficacite: sanitizeInput(closureEfficacite).trim(),
+              nonConformitesSimilaires: sanitizeInput(closureSimilaires).trim(),
+              miseAJourRisques: closureRisques,
+              miseAJourRisquesDetail: sanitizeInput(closureRisquesDetail).trim(),
+              modificationSysteme: closureSysteme,
+              modificationSystemeDetail: sanitizeInput(closureSystemeDetail).trim(),
+            }
+          : {}),
+        ...(verifCorrectionRequise ? { verificationApresCorrection: sanitizeInput(closureVerifCorrection).trim() } : {}),
         commentaireCloture: sanitizeInput(closureComment).trim(),
         cloturePar: userName,
-        clotureDate: todayStr
+        clotureDate: closureRealiseeLe
       }).catch((e) => console.warn("Envoi de la clôture en attente :", e));
 
       setNotification({
@@ -343,9 +377,11 @@ export function CAPAModule() {
       setShowClosureModal(false);
       setClosingActionId(null);
       setClosureComment("");
+      setClosureRealiseeLe("");
       setClosureCause("");
       setClosureEfficacite("");
       setClosureSimilaires("");
+      setClosureVerifCorrection("");
       setClosureRisques(""); setClosureRisquesDetail(""); setClosureSysteme(""); setClosureSystemeDetail("");
       refresh();
     }
@@ -816,7 +852,7 @@ export function CAPAModule() {
               <option value="ANOMALIE">ANOMALIES CONSTATÉES</option>
               <option value="AVERTISSEMENT">RAPPELS À L'ORDRE</option>
               <option value="AUDIT">CONSTATS D'AUDIT</option>
-              <option value="VGP">VÉRIFICATIONS VGP</option>
+              <option value="VGP">CONTRÔLES D'ENGINS</option>
               <option value="FOURNISSEUR">ÉVALUATIONS FOURNISSEURS</option>
               <option value="URGENCE">EXERCICES D'URGENCE</option>
               <option value="COORDINATION">COORDINATIONS DE SITE</option>
@@ -887,7 +923,7 @@ export function CAPAModule() {
                         {a.originType === "INCIDENT" ? "FLASH ACCIDENT"
                           : a.originType === "MANUEL" ? "CONSIGNATION DIRECTE"
                           : a.originType === "AUDIT" ? "CONSTAT D'AUDIT"
-                          : a.originType === "VGP" ? "VÉRIFICATION VGP"
+                          : a.originType === "VGP" ? "CONTRÔLE D'ENGIN"
                           : a.originType === "FOURNISSEUR" ? "ÉVALUATION FOURNISSEUR"
                           : a.originType} • {a.site}
                       </span>
@@ -1341,6 +1377,22 @@ export function CAPAModule() {
 
               <div className="space-y-1">
                 <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
+                  Réalisée le (date à laquelle l'action a vraiment été faite)
+                </label>
+                <input
+                  type="date"
+                  max={todayStr}
+                  data-testid="closure-realisee-le"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs font-semibold text-slate-800"
+                  value={closureRealiseeLe}
+                  onChange={(e) => { setClosureRealiseeLe(e.target.value); if (closureError) setClosureError(""); }}
+                />
+              </div>
+
+              {clotureComplete && (
+              <>
+              <div className="space-y-1">
+                <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
                   Cause de la non-conformité (ISO 9001:2026 §10.2.1 b / ISO 14001:2026 §10.2 b 2) — {closureCause.trim().length}/15 caractères min.
                 </label>
                 <textarea
@@ -1363,6 +1415,26 @@ export function CAPAModule() {
                 />
               </div>
 
+              </>
+              )}
+
+              {verifCorrectionRequise && (
+                <div className="space-y-1">
+                  <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
+                    Vérification de la conformité après correction (ISO 9001:2026 §8.7.1) — {closureVerifCorrection.trim().length}/15 caractères min.
+                  </label>
+                  <textarea
+                    data-testid="closure-verif-correction"
+                    placeholder="Comment a-t-on vérifié que la correction est conforme ? (contrôle, mesure, validation du donneur d'ordre)"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs font-semibold h-20 text-slate-800 focus:ring-1 focus:ring-emerald-500"
+                    value={closureVerifCorrection}
+                    onChange={(e) => { setClosureVerifCorrection(e.target.value); if (closureError) setClosureError(""); }}
+                  />
+                </div>
+              )}
+
+              {clotureComplete && (
+              <>
               <div className="space-y-1">
                 <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
                   Non-conformités similaires existantes ou possibles ailleurs (ISO 9001 §10.2.1 b 3, ISO 14001 §10.2 b 3) — {closureSimilaires.trim().length}/15 caractères min.
@@ -1419,16 +1491,19 @@ export function CAPAModule() {
                   value={closureSystemeDetail}
                   onChange={(e) => { setClosureSystemeDetail(e.target.value); if (closureError) setClosureError(""); }}
                 />
-                {closureError && (
-                  <p className="text-[9px] font-extrabold text-rose-650 ml-1 uppercase">
-                    ❌ {closureError}
-                  </p>
-                )}
               </div>
+              </>
+              )}
+
+              {closureError && (
+                <p className="text-[9px] font-extrabold text-rose-650 ml-1 uppercase">
+                  ❌ {closureError}
+                </p>
+              )}
 
               <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 text-[10px] text-slate-500 space-y-1">
                 <span className="font-extrabold text-slate-700 block uppercase tracking-wide">🔍 Signature numérique de l'action</span>
-                En validant, l'action sera datée au <span className="font-bold text-slate-800 font-mono">{todayStr}</span> au nom de l'agent <span className="font-bold text-slate-800">{userName}</span>.
+                En validant, l'action sera enregistrée comme réalisée le <span className="font-bold text-slate-800 font-mono">{closureRealiseeLe || "…"}</span> (saisie du {todayStr}) au nom de l'agent <span className="font-bold text-slate-800">{userName}</span>.
               </div>
 
               <div className="flex items-center justify-end gap-2.5 pt-3">
@@ -1526,14 +1601,14 @@ export function CAPAModule() {
                   <label className="block text-[8px] font-black text-slate-500 uppercase ml-1">
                     Responsable désigné
                   </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="ex: Chef Électricien / Ouzri"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-800 placeholder:text-slate-350"
-                    value={newResp}
-                    onChange={(e) => setNewResp(e.target.value)}
-                  />
+                  <div key={isUserAdmin ? String(newSite) : String(user?.site || "")}>
+                    <ResponsableSelect
+                      workers={db.getTravailleurs().filter((w) => w.site === (isUserAdmin ? newSite : user?.site) && w.actif !== false)}
+                      value={newResp}
+                      onChange={setNewResp}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-bold text-slate-800"
+                    />
+                  </div>
                 </div>
 
                 <div className="space-y-1">

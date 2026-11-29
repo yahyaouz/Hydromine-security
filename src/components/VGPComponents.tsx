@@ -7,20 +7,12 @@ import { sanitizeInput } from "../lib/security";
 import { getTodayLocalDateString } from "../lib/dateUtils";
 import { getIsoScoreColor } from "../constants/isoMapping";
 import { Pagination } from "./CommonUI";
+import { CHECKLIST_PAR_TYPE, TYPE_ENGIN_LABELS } from "../constants/engins";
 import { seesAllSites, canWriteData } from "../lib/permissions";
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 
-// Points de contrôle VGP : aucun n'est présélectionné, l'inspecteur doit répondre à chacun
-const VGP_CHECKLIST: string[] = [
-  "Niveau Huile & Eau",
-  "État des Pneus / Train",
-  "Klaxon & Signalisation SONORE",
-  "Éclairage & Gyrophare",
-  "Système de FREINAGE",
-  "Direction & Directionnel",
-  "Extincteur présent & vérifié",
-];
+// Les points de contrôle dépendent du type d'engin : voir constants/engins.ts
 
 const normalizeText = (t?: string | null): string =>
   (t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -136,11 +128,11 @@ export function VGPModule() {
     <div className="p-6 space-y-8 bg-slate-50 min-h-screen pb-24">
       <div className="flex items-center justify-between">
         <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase leading-none">
-          Contrôles VGP (Matériel)
+          Contrôle d'engins
         </h2>
         {canWriteData(db.getCurrentUser()) && <button
           onClick={() => setShowForm(true)}
-          aria-label="Nouveau contrôle VGP"
+          aria-label="Nouveau contrôle d'engin"
           className="w-14 h-14 bg-orange-600 text-white rounded-3xl flex items-center justify-center shadow-xl active:scale-95 transition-all"
         >
           <Plus className="w-8 h-8" />
@@ -272,19 +264,22 @@ export function VGPModule() {
                         {(item.vehiculeId || "").toUpperCase()}
                       </h4>
                       <p className="text-[10px] text-slate-400 font-bold uppercase">
-                        Inspecté par {item.inspecteur} • {formatDateFr(item.date)}
+                        {item.typeEngin ? `${TYPE_ENGIN_LABELS[item.typeEngin]} • ` : ""}Contrôlé par {item.controlePar || item.inspecteur}
+                        {item.controlePar && item.controlePar !== item.inspecteur ? ` (saisi par ${item.inspecteur})` : ""} • {formatDateFr(item.date)}
                       </p>
                     </div>
 
                     <div className="flex items-start gap-3">
-                      <div className="text-right shrink-0">
-                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-wider">
-                          Horamètre / KM
-                        </p>
-                        <p className="text-lg font-black text-slate-900 leading-none pt-1">
-                          {item.kilometrage} <span className="text-[8px] text-slate-400 uppercase">hrs/km</span>
-                        </p>
-                      </div>
+                      {item.kilometrage != null && (
+                        <div className="text-right shrink-0">
+                          <p className="text-[9px] font-black text-slate-400 uppercase tracking-wider">
+                            Horamètre / KM
+                          </p>
+                          <p className="text-lg font-black text-slate-900 leading-none pt-1">
+                            {item.kilometrage} <span className="text-[8px] text-slate-400 uppercase">hrs/km</span>
+                          </p>
+                        </div>
+                      )}
                       {isAdmin && (
                         (canWriteData(db.getCurrentUser()) && <button
                           onClick={() => setDeleteTarget(isDeleting ? null : item.id)}
@@ -327,7 +322,7 @@ export function VGPModule() {
 
                   {/* Checklist Summary */}
                   <div className="bg-slate-50/60 p-4 rounded-2xl border border-slate-100/50 space-y-2.5">
-                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Points de contrôle VGP :</p>
+                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Points de contrôle :</p>
                     <div className="flex flex-wrap gap-1.5">
                       {checkpoints.map((it, idx) => (
                         <span
@@ -398,7 +393,7 @@ export function VGPModule() {
             exit={{ y: "100%" }}
             role="dialog"
             aria-modal="true"
-            aria-label="Inspection VGP"
+            aria-label="Contrôle d'engin"
             className="fixed inset-0 z-50 bg-black/60 pt-20 overflow-y-auto"
           >
             <div className="min-h-full">
@@ -435,9 +430,10 @@ export function VGPForm({ onSuccess, defaultSite }: { onSuccess: () => void; def
   // Non-administrateur : chantier verrouillé. Administrateur : à choisir (aucun défaut inventé).
   const [site, setSite] = useState<string>(isAdmin ? defaultSite || "" : userSite);
   const [date, setDate] = useState<string>(today);
-  const [vehiculeId, setVehiculeId] = useState("");
-  const [horametre, setHorametre] = useState("");
-  const [answers, setAnswers] = useState<(boolean | null)[]>(() => VGP_CHECKLIST.map(() => null));
+  const [enginId, setEnginId] = useState("");
+  const [controleurId, setControleurId] = useState("");
+  const [confirmArret, setConfirmArret] = useState(false);
+  const [answers, setAnswers] = useState<(boolean | null)[]>([]);
   const [zone, setZone] = useState("");
   const [responsable, setResponsable] = useState("");
   const [delai, setDelai] = useState("");
@@ -451,9 +447,22 @@ export function VGPForm({ onSuccess, defaultSite }: { onSuccess: () => void; def
     };
   }, []);
 
+  const siteConfig = site ? db.getSiteConfig(site as Site) : null;
+  const siteEngins = siteConfig?.engins || [];
+  const selectedEngin = siteEngins.find((e) => e.id === enginId);
+  const checklist = selectedEngin ? CHECKLIST_PAR_TYPE[selectedEngin.type] : [];
+  const siteWorkers = site ? db.getTravailleurs().filter((w) => w.site === site && w.actif !== false) : [];
   const hasDefect = answers.some((a) => a === false);
-  const secteurs: string[] = site ? db.getSiteConfig(site as Site).secteurs || [] : [];
-  const unanswered = answers.filter((a) => a === null).length;
+  const criticalDefect = checklist.some((c, i) => c.critique && answers[i] === false);
+  const secteurs: string[] = siteConfig?.secteurs || [];
+  const unanswered = checklist.length - answers.filter((a) => a !== null && a !== undefined).length;
+
+  const handleEnginChange = (id: string) => {
+    setEnginId(id);
+    setConfirmArret(false);
+    const e = siteEngins.find((x) => x.id === id);
+    setAnswers(e ? CHECKLIST_PAR_TYPE[e.type].map(() => null) : []);
+  };
 
   const setAnswer = (idx: number, value: boolean) =>
     setAnswers((prev) => prev.map((a, i) => (i === idx ? value : a)));
@@ -464,19 +473,18 @@ export function VGPForm({ onSuccess, defaultSite }: { onSuccess: () => void; def
 
     if (!user?.name) return fail("ERREUR : Inspecteur non identifié. Reconnectez-vous.");
     if (!site) return fail("ERREUR : Site obligatoire.");
-    const engine = sanitizeInput(vehiculeId).trim().toUpperCase();
-    if (!engine) return fail("ERREUR : ID Engin obligatoire.");
+    if (!selectedEngin) return fail("ERREUR : Choisissez l'engin contrôlé dans la liste du site.");
+    const controleur = siteWorkers.find((w) => w.id === controleurId);
+    if (!controleur) return fail("ERREUR : Indiquez qui a effectué le contrôle (liste de l'effectif).");
     if (!date) return fail("ERREUR : Date obligatoire.");
     if (date > today) return fail("ERREUR : La date du contrôle ne peut pas être dans le futur.");
 
-    const hrRaw = horametre.trim().replace(",", ".");
-    if (!hrRaw) return fail("ERREUR : Horamètre / Km obligatoire.");
-    if (!/^\d+(\.\d+)?$/.test(hrRaw)) return fail("ERREUR : Horamètre / Km invalide (nombre positif attendu).");
-    const km = parseFloat(hrRaw);
-    if (!Number.isFinite(km)) return fail("ERREUR : Horamètre / Km invalide.");
-
     if (unanswered > 0) {
       return fail(`ERREUR : ${unanswered} point(s) de contrôle sans réponse. Choisissez Conforme ou Non conforme pour chacun.`);
+    }
+
+    if (criticalDefect && !confirmArret) {
+      return fail("ERREUR : Point critique non conforme : confirmez que l'engin est arrêté et que le chef de poste est prévenu.");
     }
 
     let defect: { zone: string; responsable: string; delai: string } | undefined;
@@ -499,9 +507,11 @@ export function VGPForm({ onSuccess, defaultSite }: { onSuccess: () => void; def
         site: site as Site,
         date,
         inspecteur: user.name,
-        vehiculeId: engine,
-        kilometrage: km,
-        items: VGP_CHECKLIST.map((label, i) => ({ label, conforme: answers[i] === true })),
+        vehiculeId: selectedEngin.id,
+        typeEngin: selectedEngin.type,
+        controlePar: `${controleur.prenom} ${controleur.nom}`.trim(),
+        ...(criticalDefect ? { engArretePrevenu: true } : {}),
+        items: checklist.map(({ label }, i) => ({ label, conforme: answers[i] === true })),
         synced: false,
       };
       const res = db.addVehicleCheck(check, defect);
@@ -517,7 +527,7 @@ export function VGPForm({ onSuccess, defaultSite }: { onSuccess: () => void; def
           type: "warning",
         });
       } else {
-        setStatusMessage({ text: `✓ Inspection VGP conforme enregistrée avec succès !${offlineNote}`, type: "success" });
+        setStatusMessage({ text: `✓ Contrôle d'engin conforme enregistré avec succès !${offlineNote}`, type: "success" });
       }
       closeTimer.current = setTimeout(onSuccess, 1500);
     } catch (err) {
@@ -534,7 +544,7 @@ export function VGPForm({ onSuccess, defaultSite }: { onSuccess: () => void; def
           <Activity />
         </div>
         <h3 className="text-xl font-black text-gray-900 tracking-tighter uppercase">
-          Inspection VGP Engins
+          Contrôle d'engin
         </h3>
       </div>
 
@@ -542,30 +552,46 @@ export function VGPForm({ onSuccess, defaultSite }: { onSuccess: () => void; def
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1">
             <label htmlFor="vgp-engin" className="text-[10px] font-black text-gray-400 uppercase ml-1">
-              ID Engin / Matos
+              Engin contrôlé
             </label>
-            <input
+            <select
               id="vgp-engin"
               className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black text-slate-800"
-              placeholder="Ex: LHD-45"
-              maxLength={40}
-              value={vehiculeId}
-              onChange={(e) => setVehiculeId(e.target.value)}
-            />
+              value={enginId}
+              disabled={!site}
+              onChange={(e) => handleEnginChange(e.target.value)}
+            >
+              <option value="">{site ? "-- Choisir l'engin --" : "-- Choisir d'abord le site --"}</option>
+              {siteEngins.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.id} ({TYPE_ENGIN_LABELS[e.type]})
+                </option>
+              ))}
+            </select>
+            {site && siteEngins.length === 0 && (
+              <p className="text-[10px] font-bold text-red-600 pl-1">
+                Aucun engin configuré pour {site}. Paramètres › Configuration.
+              </p>
+            )}
           </div>
           <div className="space-y-1">
-            <label htmlFor="vgp-horametre" className="text-[10px] font-black text-gray-400 uppercase ml-1">
-              Horamètre / Km
+            <label htmlFor="vgp-controleur" className="text-[10px] font-black text-gray-400 uppercase ml-1">
+              Contrôle effectué par
             </label>
-            <input
-              id="vgp-horametre"
-              type="text"
-              inputMode="decimal"
+            <select
+              id="vgp-controleur"
               className="w-full bg-gray-50 border-transparent rounded-2xl px-5 py-4 font-black text-slate-800"
-              placeholder="Ex: 1234,5"
-              value={horametre}
-              onChange={(e) => setHorametre(e.target.value)}
-            />
+              value={controleurId}
+              disabled={!site}
+              onChange={(e) => setControleurId(e.target.value)}
+            >
+              <option value="">-- Choisir dans l'effectif --</option>
+              {siteWorkers.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.prenom} {w.nom}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 
@@ -582,6 +608,10 @@ export function VGPForm({ onSuccess, defaultSite }: { onSuccess: () => void; def
                 onChange={(e) => {
                   setSite(e.target.value);
                   setZone("");
+                  setEnginId("");
+                  setControleurId("");
+                  setAnswers([]);
+                  setConfirmArret(false);
                 }}
               >
                 <option value="">-- Choisir le site --</option>
@@ -618,13 +648,18 @@ export function VGPForm({ onSuccess, defaultSite }: { onSuccess: () => void; def
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <p className="text-[10px] font-black text-orange-500 uppercase tracking-widest pl-2 border-l-2 border-orange-500">
-              Checklist Sécurité VGP
+              Checklist de l'engin
             </p>
             <p className="text-[10px] font-black text-slate-400 uppercase">
-              {VGP_CHECKLIST.length - unanswered}/{VGP_CHECKLIST.length} répondus
+              {checklist.length - unanswered}/{checklist.length} répondus
             </p>
           </div>
-          {VGP_CHECKLIST.map((label, idx) => {
+          {!selectedEngin && (
+            <p className="text-[11px] font-bold text-slate-400 italic px-2">
+              Choisissez l'engin pour afficher ses points de contrôle.
+            </p>
+          )}
+          {checklist.map(({ label }, idx) => {
             const a = answers[idx];
             return (
               <div
@@ -730,6 +765,20 @@ export function VGPForm({ onSuccess, defaultSite }: { onSuccess: () => void; def
           </div>
         )}
 
+        {criticalDefect && (
+          <label className="flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-2xl cursor-pointer">
+            <input
+              type="checkbox"
+              className="w-5 h-5 mt-0.5 accent-red-600"
+              checked={confirmArret}
+              onChange={(e) => setConfirmArret(e.target.checked)}
+            />
+            <span className="text-[11px] font-black text-red-800 uppercase leading-snug">
+              Point critique non conforme : l'engin est arrêté et le chef de poste est prévenu
+            </span>
+          </label>
+        )}
+
         {statusMessage && (
           <div
             role="status"
@@ -750,7 +799,7 @@ export function VGPForm({ onSuccess, defaultSite }: { onSuccess: () => void; def
           disabled={saving}
           className="w-full py-6 bg-orange-600 text-white font-black rounded-3xl shadow-xl uppercase tracking-widest text-xs active:scale-95 transition-all shadow-orange-600/35 disabled:opacity-60"
         >
-          {saving ? "Enregistrement..." : "Valider le Contrôle VGP"}
+          {saving ? "Enregistrement..." : "Valider le contrôle d'engin"}
         </button>
       </div>
     </div>

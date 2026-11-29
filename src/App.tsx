@@ -553,9 +553,15 @@ export default function App() {
     }
     setIsSyncing(true);
     await db.syncAll();
-    setUnsynced(db.getUnsyncedCount());
+    const restant = db.getUnsyncedCount();
+    setUnsynced(restant);
     setIsSyncing(false);
-    triggerSuccess("Synchronisation des données HSE terminée avec succès !");
+    if (restant === 0) {
+      triggerSuccess("Synchronisation des données HSE terminée avec succès !");
+    } else {
+      // Le serveur a refusé ou n'a pas confirmé certains envois (droits, connexion) : on ne ment pas à l'utilisateur
+      triggerError(`${restant} modification(s) n'ont pas pu être envoyées au serveur. Elles restent enregistrées sur cet appareil. Contactez l'administrateur si le message persiste.`);
+    }
   };
 
   // Périmètre : Superadmin et Direction voient tous les chantiers, les autres uniquement le leur

@@ -21,7 +21,7 @@ export function FieldRecordsHub({ renderModule, currentTab, onTabChange }: Field
     { id: 'anomaly', label: 'Anomalies', icon: Search, color: 'text-amber-500', bg: 'bg-amber-50' },
     { id: 'event', label: 'Flash Accidents', icon: AlertTriangle, color: 'text-red-500', bg: 'bg-red-50' },
     { id: 'capa', label: 'Plans d\'Actions', icon: ClipboardCheck, color: 'text-emerald-500', bg: 'bg-emerald-50' },
-    { id: 'vgp', label: 'VGP (Matériel)', icon: Activity, color: 'text-sky-500', bg: 'bg-sky-50' },
+    { id: 'vgp', label: 'Contrôle d\'engins', icon: Activity, color: 'text-sky-500', bg: 'bg-sky-50' },
     { id: 'warnings', label: 'Rappels à l\'Ordre', icon: Slash, color: 'text-rose-500', bg: 'bg-rose-50' },
   ];
 

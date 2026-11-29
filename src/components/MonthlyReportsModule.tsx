@@ -1120,7 +1120,7 @@ export function MonthlyReportsModule() {
                                     <p className="text-red-600"><strong>Le Danger :</strong> Intoxication mortelle rapide et sournoise par inhalation suite à l'absence totale de signes physiques avertisseurs.</p>
                                     <p><strong>Les Causes :</strong> Ventilation primaire défectueuse sous terre, stagnation de gaz d'un tir, ou pollution de moteurs diesel de chantier.</p>
                                     <p className="text-emerald-700"><strong>Comment Prévenir :</strong> Port obligatoire du détecteur Multi-Gaz individuel par le chef de chantier, et ventilation forcée active d'une heure minimum après chaque tir.</p>
-                                    <p className="text-amber-700"><strong>Conclusion/Urgence :</strong> Déclenchement d'un signal d'alarme de gaz supérieure aux VLEP exige l'évacuation collective immédiate avec auto-sauveteurs.</p>
+                                    <p className="text-amber-700"><strong>Conclusion/Urgence :</strong> Déclenchement d'un signal d'alarme de gaz supérieure aux VLEP exige l'évacuation collective immédiate vers l'entrée d'air.</p>
                                   </div>
                                 </div>
                               </div>

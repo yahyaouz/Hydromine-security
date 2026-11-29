@@ -7,7 +7,7 @@ import {
   FileText, Search, Trash2, FileDown, Camera, History, Edit, Lock
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { Site, Evenement, Travailleur, Witness, RisqueRegistre } from "../types";
+import { Site, Evenement, Travailleur, Witness, RisqueRegistre, PlanAction } from "../types";
 import { db } from "../lib/db";
 import { sanitizeInput, validateImageFile } from "../lib/security";
 import { PDFDownloadLink } from "./PDFDownloadLink";
@@ -16,6 +16,27 @@ import { generateEvenementPDF } from "../lib/pdf";
 import { Pagination } from "./CommonUI";
 import { getTodayLocalDateString, getCurrentLocalTimeString } from "../lib/dateUtils";
 import { seesAllSites, canWriteData } from "../lib/permissions";
+import { storage } from "../lib/firebase";
+import { ref as storageRef, uploadBytesResumable, getDownloadURL } from "firebase/storage";
+import { ResponsableSelect } from "./ResponsableSelect";
+
+interface PlanLine {
+  key: string;
+  id?: string;
+  description: string;
+  responsable: string;
+  delai: string;
+  statut?: string;
+  _orig?: any;
+}
+
+const SUGGESTIONS_ACTIONS = [
+  "Sensibilisation des équipes",
+  "Étude d'accident",
+  "Envoi du pré-rapport au donneur d'ordre",
+  "Vérification de la zone ou de l'équipement",
+];
+const MAX_ETUDE_MO = 10;
 
 const SITES: Site[] = ["SMI", "OUMEJRANE", "KOUDIA", "OUANSIMI", "BOU-AZZER"];
 export function EvenementModule() {
@@ -194,7 +215,7 @@ export function EvenementModule() {
                     </span>
                   </div>
                   <h4 className="font-black text-gray-800 text-sm leading-tight mt-2">
-                    {item.nom} {item.prenom}
+                    {item.aucunePersonne ? "Aucune personne concernée" : `${item.nom} ${item.prenom}`}
                   </h4>
                   <div className="flex items-center gap-3">
                     <p className="text-[10px] text-gray-400 font-medium flex items-center gap-1">
@@ -512,6 +533,13 @@ export function EvenementForm({
         ishikawaMethode: initialData.ishikawaMethode || "",
         travailleursConsultes: initialData.travailleursConsultes || "",
         risqueReevalueId: initialData.risqueReevalueId || "",
+        aucunePersonne: !!initialData.aucunePersonne,
+        mesuresImmediates: initialData.mesuresImmediates || "",
+        travailleursConsultesIds: initialData.travailleursConsultesIds || [],
+        travailleursConsultesAutres:
+          initialData.travailleursConsultesAutres ??
+          (initialData.travailleursConsultesIds ? "" : initialData.travailleursConsultes || ""),
+        donneurOrdreInformeLe: initialData.donneurOrdreInformeLe || "",
       };
     }
     return {
@@ -537,8 +565,94 @@ export function EvenementForm({
       ishikawaMethode: "",
       travailleursConsultes: "",
       risqueReevalueId: "",
+      aucunePersonne: false,
+      mesuresImmediates: "",
+      travailleursConsultesIds: [],
+      travailleursConsultesAutres: "",
+      donneurOrdreInformeLe: "",
     };
   });
+
+  // Identifiant stable dès l'ouverture du formulaire : sert aussi au dossier du fichier d'étude
+  const draftId = useRef<string>(initialData?.id || crypto.randomUUID()).current;
+
+  const [lines, setLines] = useState<PlanLine[]>(() => {
+    const base: any[] = initialData
+      ? [initialData.planAction, ...(initialData.planActionsSupplementaires || [])].filter(Boolean)
+      : [];
+    return base.length
+      ? base.map((a) => ({
+          key: a.id,
+          id: a.id,
+          description: a.description || "",
+          responsable: a.responsable || "",
+          delai: a.delai || "",
+          statut: a.statut,
+          _orig: a,
+        }))
+      : [{ key: crypto.randomUUID(), description: "", responsable: "", delai: "" }];
+  });
+  const lockedLine = (l: PlanLine) => l.statut === "TERMINE" || l.statut === "FAIT";
+  const lineIsEmpty = (l: PlanLine) => !l.description.trim() && !l.responsable.trim() && !l.delai;
+  const updateLine = (key: string, p: Partial<PlanLine>) =>
+    setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...p } : l)));
+  const addLine = (description = "") =>
+    setLines((prev) => {
+      const emptyIdx = prev.findIndex((l) => lineIsEmpty(l) && !lockedLine(l));
+      if (emptyIdx > -1 && description) return prev.map((l, i) => (i === emptyIdx ? { ...l, description } : l));
+      if (prev.length >= 10) return prev;
+      return [...prev, { key: crypto.randomUUID(), description, responsable: "", delai: "" }];
+    });
+  const removeLine = (key: string) =>
+    setLines((prev) => {
+      const next = prev.filter((l) => l.key !== key);
+      return next.length ? next : [{ key: crypto.randomUUID(), description: "", responsable: "", delai: "" }];
+    });
+
+  const [etude, setEtude] = useState(() => ({
+    statut: (initialData?.etudeDonneurOrdre?.statut || "") as "" | "NON_DEMANDEE" | "EN_ATTENTE" | "RECUE",
+    dateReception: initialData?.etudeDonneurOrdre?.dateReception || "",
+    reference: initialData?.etudeDonneurOrdre?.reference || "",
+    fichierUrl: initialData?.etudeDonneurOrdre?.fichierUrl || "",
+    fichierNom: initialData?.etudeDonneurOrdre?.fichierNom || "",
+    conclusions: initialData?.etudeDonneurOrdre?.conclusions || "",
+  }));
+  const [etudeUploadPct, setEtudeUploadPct] = useState<number | null>(null);
+  const extraSnapshot = useRef<string>(JSON.stringify([lines, etude]));
+
+  const handleEtudeFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setFormError(null);
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      return setFormError("Hors ligne : le fichier ne peut pas être envoyé maintenant. Enregistrez, puis rouvrez l'événement pour le joindre une fois en ligne.");
+    }
+    if (!(file.type === "application/pdf" || /^image\/(jpeg|png|webp|heic|heif)$/.test(file.type))) {
+      return setFormError("Le rapport d'étude doit être un PDF ou une photo.");
+    }
+    if (file.size > MAX_ETUDE_MO * 1024 * 1024) {
+      return setFormError(`Fichier trop volumineux (maximum ${MAX_ETUDE_MO} Mo).`);
+    }
+    const safeName = file.name.replace(/[^\w.\-]+/g, "_");
+    const task = uploadBytesResumable(storageRef(storage, `etudes_accidents/${draftId}/${Date.now()}_${safeName}`), file);
+    setEtudeUploadPct(0);
+    task.on(
+      "state_changed",
+      (s) => setEtudeUploadPct(Math.min(Math.round((s.bytesTransferred / s.totalBytes) * 100), 99)),
+      () => { setFormError("Erreur lors de l'envoi du fichier d'étude."); setEtudeUploadPct(null); },
+      async () => {
+        try {
+          const url = await getDownloadURL(task.snapshot.ref);
+          setEtude((prev) => ({ ...prev, fichierUrl: url, fichierNom: file.name }));
+          setEtudeUploadPct(100);
+        } catch {
+          setFormError("Fichier envoyé mais lien introuvable. Réessayez.");
+          setEtudeUploadPct(null);
+        }
+      }
+    );
+  };
 
   const [newWitness, setNewWitness] = useState<Partial<Witness>>({
     nomComplet: "",
@@ -555,10 +669,12 @@ export function EvenementForm({
   useEffect(() => {
     if (onDirtyChange) {
       onDirtyChange(
-        JSON.stringify(data) !== initialSnapshot.current || (newWitness.nomComplet || "").trim() !== "",
+        JSON.stringify(data) !== initialSnapshot.current ||
+          JSON.stringify([lines, etude]) !== extraSnapshot.current ||
+          (newWitness.nomComplet || "").trim() !== "",
       );
     }
-  }, [data, newWitness.nomComplet]);
+  }, [data, lines, etude, newWitness.nomComplet]);
 
   const addWitness = () => {
     const nomComplet = sanitizeInput(newWitness.nomComplet || "").trim();
@@ -660,7 +776,12 @@ export function EvenementForm({
     if (!data.type) return "ERREUR : Choisissez la nature de l'événement.";
     if (!data.site) return "ERREUR : Choisissez le site.";
     if (!(Number(data.gravite) >= 1 && Number(data.gravite) <= 5)) return "ERREUR : Choisissez la gravité réelle (1 à 5).";
-    if (!(data.nom || "").trim()) return "ERREUR : Le nom de la personne concernée est obligatoire.";
+    const personneObligatoire = data.type === "ACCIDENT" || data.type === "SOIN";
+    if (!data.aucunePersonne && !(data.nom || "").trim()) {
+      return personneObligatoire
+        ? "ERREUR : Le nom de la personne concernée est obligatoire."
+        : "ERREUR : Indiquez la personne concernée, ou cochez « Aucune personne concernée ».";
+    }
     if (!data.date) return "ERREUR : La date de l'événement est obligatoire.";
     if (data.date > todayStr) return "ERREUR : La date de l'événement ne peut pas être dans le futur.";
     if (data.date === todayStr && data.heure && data.heure > getCurrentLocalTimeString()) {
@@ -668,18 +789,31 @@ export function EvenementForm({
     }
     if (!(data.localisation || "").trim()) return "ERREUR : La localisation précise est obligatoire.";
     if (!(data.causeDirecte || "").trim()) return "ERREUR : La description des faits est obligatoire.";
+    if ((data.type === "ACCIDENT" || data.type === "INCIDENT") && !(data.mesuresImmediates || "").trim()) {
+      return "ERREUR : Indiquez les mesures immédiates prises (sécurisation, secours, arrêt du poste...).";
+    }
+    if (data.donneurOrdreInformeLe) {
+      if (data.donneurOrdreInformeLe > todayStr) return "ERREUR : La date d'information du donneur d'ordre ne peut pas être dans le futur.";
+      if (data.donneurOrdreInformeLe < (data.date as string)) return "ERREUR : Le donneur d'ordre ne peut pas être informé avant la date de l'événement.";
+    }
     if (data.type === "ACCIDENT" && data.estLTA && !(Number(data.joursPerdus) >= 1)) {
       return "ERREUR : Un accident avec arrêt doit déclarer au moins 1 jour perdu.";
     }
-    const pa = data.planAction;
-    const planDesc = (pa?.description || "").trim();
-    const planResp = (pa?.responsable || "").trim();
-    const planDelai = pa?.delai || "";
-    if (planDesc || planResp || planDelai) {
-      if (!planDesc) return "ERREUR : Plan d'action incomplet : décrivez l'action à entreprendre.";
-      if (!planResp) return "ERREUR : Plan d'action incomplet : le responsable est obligatoire.";
-      if (!planDelai) return "ERREUR : Plan d'action incomplet : le délai est obligatoire.";
-      if (planDelai < (data.date as string)) return "ERREUR : Le délai du plan d'action ne peut pas précéder la date de l'événement.";
+    const remplies = lines.filter((l) => !lineIsEmpty(l));
+    for (let i = 0; i < remplies.length; i++) {
+      const l = remplies[i];
+      if (lockedLine(l)) continue;
+      const n = `Action ${i + 1}`;
+      if (!l.description.trim()) return `ERREUR : ${n} incomplète : décrivez l'action à entreprendre.`;
+      if (!l.responsable.trim()) return `ERREUR : ${n} incomplète : le responsable est obligatoire.`;
+      if (!l.delai) return `ERREUR : ${n} incomplète : le délai est obligatoire.`;
+      if (l.delai < (data.date as string)) return `ERREUR : Le délai de l'${n.toLowerCase()} ne peut pas précéder la date de l'événement.`;
+    }
+    if (etudeUploadPct !== null && etudeUploadPct < 100) return "ERREUR : Envoi du fichier d'étude en cours : patientez avant d'enregistrer.";
+    if (etude.statut === "RECUE") {
+      if (!etude.dateReception) return "ERREUR : La date de réception de l'étude du donneur d'ordre est obligatoire.";
+      if (etude.dateReception > todayStr) return "ERREUR : La date de réception de l'étude ne peut pas être dans le futur.";
+      if (etude.dateReception < (data.date as string)) return "ERREUR : L'étude ne peut pas être reçue avant la date de l'événement.";
     }
     return null;
   };
@@ -694,9 +828,35 @@ export function EvenementForm({
 
     setIsSaving(true);
     try {
-      const eventId = initialData?.id || crypto.randomUUID();
-      const planDesc = sanitizeInput(data.planAction?.description || "").trim();
+      const eventId = draftId;
+      const planObjs: PlanAction[] = lines
+        .filter((l) => sanitizeInput(l.description).trim())
+        .map((l) =>
+          lockedLine(l) && l._orig
+            ? (l._orig as PlanAction)
+            : ({
+                ...(l._orig || {}),
+                id: l.id || crypto.randomUUID(),
+                originId: eventId,
+                originType: "INCIDENT",
+                site: (lockedSite || data.site) as Site,
+                description: sanitizeInput(l.description).trim(),
+                responsable: sanitizeInput(l.responsable).trim(),
+                delai: l.delai,
+                statut: l.statut || "A FAIRE",
+              } as any),
+        );
+      const tousFaits = planObjs.length > 0 && planObjs.every((a: any) => a.statut === "TERMINE" || a.statut === "FAIT");
+      const statutEvenement: "OUVERT" | "CLOTURE" = planObjs.length
+        ? tousFaits ? "CLOTURE" : "OUVERT"
+        : ((initialData?.statut as any) || "OUVERT");
       const gravite = data.gravite as number;
+      const consultesIds = (data.travailleursConsultesIds || []).filter((id) => workers.some((w) => w.id === id));
+      const consultesNoms = consultesIds.map((id) => {
+        const w = workers.find((x) => x.id === id)!;
+        return `${w.prenom} ${w.nom}`.trim();
+      });
+      const consultesAutres = sanitizeInput(data.travailleursConsultesAutres || "").trim();
 
       const newItem: Evenement = {
         id: eventId,
@@ -707,8 +867,9 @@ export function EvenementForm({
           (initialData && initialData.nom === data.nom && initialData.prenom === data.prenom
             ? initialData.travailleurId
             : undefined),
-        nom: sanitizeInput(data.nom || "").trim(),
-        prenom: sanitizeInput(data.prenom || "").trim(),
+        aucunePersonne: !!data.aucunePersonne,
+        nom: data.aucunePersonne ? "" : sanitizeInput(data.nom || "").trim(),
+        prenom: data.aucunePersonne ? "" : sanitizeInput(data.prenom || "").trim(),
         localisation: sanitizeInput(data.localisation || "").trim(),
         date: data.date!,
         heure: data.heure!,
@@ -726,26 +887,35 @@ export function EvenementForm({
         ishikawaMateriel: sanitizeInput(data.ishikawaMateriel || "").trim(),
         ishikawaMilieu: sanitizeInput(data.ishikawaMilieu || "").trim(),
         ishikawaMethode: sanitizeInput(data.ishikawaMethode || "").trim(),
-        travailleursConsultes: sanitizeInput(data.travailleursConsultes || "").trim() || undefined,
+        mesuresImmediates: sanitizeInput(data.mesuresImmediates || "").trim() || undefined,
+        donneurOrdreInformeLe: data.donneurOrdreInformeLe || undefined,
+        travailleursConsultesIds: consultesIds,
+        travailleursConsultesAutres: consultesAutres || undefined,
+        // Texte récapitulatif (noms de l'effectif + autres), lu par le rapport et le moteur ISO
+        travailleursConsultes: [...consultesNoms, consultesAutres].filter(Boolean).join(", ") || undefined,
         risqueReevalueId: data.risqueReevalueId || undefined,
         equipement: sanitizeInput(data.equipement || "").trim(),
         photo: data.photo || undefined,
         // Les dictées audio ne sont plus proposées ; une éventuelle dictée déjà enregistrée est conservée telle quelle
         descriptionAudio: initialData?.descriptionAudio,
         temoins: data.temoins || [],
-        statut: (initialData?.statut as any) || "OUVERT",
-        planAction: planDesc
-          ? ({
-              id: initialData?.planAction?.id || crypto.randomUUID(),
-              originId: eventId,
-              originType: "INCIDENT",
-              site: (lockedSite || data.site) as Site,
-              description: planDesc,
-              responsable: sanitizeInput(data.planAction?.responsable || "").trim(),
-              delai: data.planAction?.delai as string,
-              statut: initialData?.planAction?.statut || "A FAIRE",
-            } as any)
-          : null,
+        statut: statutEvenement,
+        planAction: planObjs[0] || null,
+        planActionsSupplementaires: planObjs.slice(1),
+        etudeDonneurOrdre: etude.statut
+          ? {
+              statut: etude.statut,
+              ...(etude.statut === "RECUE"
+                ? {
+                    dateReception: etude.dateReception,
+                    reference: sanitizeInput(etude.reference).trim() || undefined,
+                    fichierUrl: etude.fichierUrl || undefined,
+                    fichierNom: etude.fichierNom || undefined,
+                    conclusions: sanitizeInput(etude.conclusions).trim() || undefined,
+                  }
+                : {}),
+            }
+          : undefined,
         synced: false,
         history: initialData?.history || [],
         createdAt: initialData?.createdAt || new Date().toISOString(),
@@ -762,7 +932,8 @@ export function EvenementForm({
       if (gravite >= 4) {
         const alertId = `alert-evt-${eventId}`;
         const niveau = gravite >= 5 ? "CRITIQUE" : "URGENT";
-        const message = `⚠️ ALERTE SÉCURITÉ INTER-SITES (${newItem.site}) : accident de niveau ${gravite}/5 (${GRAVITE_LABELS[gravite]}) signalé à ${newItem.localisation}. Type de lésion : ${newItem.typeLesion || "Non défini"}. Rappel des consignes à toutes les équipes.`;
+        const natureAlerte: Record<string, string> = { ACCIDENT: "accident", INCIDENT: "incident", "QUASI ACCIDENT": "quasi-accident", QUASI_ACCIDENT: "quasi-accident", SOIN: "soin avec gravité élevée", INCIDENT_ENV: "incident environnemental" };
+        const message = `⚠️ ALERTE SÉCURITÉ INTER-SITES (${newItem.site}) : ${natureAlerte[newItem.type] || "événement"} de niveau ${gravite}/5 (${GRAVITE_LABELS[gravite]}) signalé à ${newItem.localisation}. Type de lésion : ${newItem.typeLesion || "Non défini"}. Rappel des consignes à toutes les équipes.`;
         const existing = db.getEmergencyAlerts().find((al) => al.id === alertId);
         if (!existing || existing.message !== message || existing.niveau !== niveau) {
           db.upsertEmergencyAlert({
@@ -820,7 +991,13 @@ export function EvenementForm({
             {["ACCIDENT", "INCIDENT", "QUASI ACCIDENT", "SOIN", "INCIDENT_ENV"].map((t) => (
               <button
                 key={t}
-                onClick={() => setData({ ...data, type: t as any })}
+                onClick={() =>
+                  setData({
+                    ...data,
+                    type: t as any,
+                    aucunePersonne: t === "ACCIDENT" || t === "SOIN" ? false : data.aucunePersonne,
+                  })
+                }
                 className={`py-4 rounded-2xl border-2 transition-all text-[10px] font-black tracking-tight ${
                   t === "INCIDENT_ENV" ? "col-span-2" : ""
                 } ${
@@ -866,7 +1043,21 @@ export function EvenementForm({
             </select>
           </div>
 
-          <div className="space-y-1">
+          {data.type && data.type !== "ACCIDENT" && data.type !== "SOIN" && (
+            <label className="flex items-center gap-3 bg-white border border-gray-100 rounded-2xl px-5 py-3 shadow-sm cursor-pointer">
+              <input
+                type="checkbox"
+                className="w-4 h-4 accent-[#D4AF37]"
+                checked={!!data.aucunePersonne}
+                onChange={(e) => setData({ ...data, aucunePersonne: e.target.checked, nom: "", prenom: "" })}
+              />
+              <span className="text-[11px] font-black text-gray-600 uppercase tracking-wider">
+                Aucune personne concernée
+              </span>
+            </label>
+          )}
+
+          <div className={`space-y-1 ${data.aucunePersonne ? "hidden" : ""}`}>
             <div className="flex items-center justify-between pb-1">
               <label className="block text-[10px] font-black text-gray-400 uppercase ml-1">
                 Salarié impliqué
@@ -1038,6 +1229,9 @@ export function EvenementForm({
                   <option value="Électrisation">Électrisation</option>
                   <option value="Corps étranger (Yeux / Peau)">Corps étranger (Yeux / Peau)</option>
                   <option value="Asphyxie">Asphyxie</option>
+                  <option value="Écrasement / Ensevelissement">Écrasement / Ensevelissement</option>
+                  <option value="Amputation">Amputation</option>
+                  <option value="Lésion due à l'effort (dos)">Lésion due à l'effort (dos)</option>
                   <option value="Autre">Autre</option>
                 </select>
               </div>
@@ -1150,6 +1344,31 @@ export function EvenementForm({
               onChange={(e) =>
                 setData({ ...data, causeDirecte: e.target.value })
               }
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1 tracking-widest">
+              Mesures immédiates prises{data.type === "ACCIDENT" || data.type === "INCIDENT" ? " *" : ""}
+            </label>
+            <textarea
+              className="w-full bg-white border border-gray-100 rounded-[2rem] px-6 py-5 h-24 text-sm font-medium shadow-sm"
+              placeholder="Ex : zone sécurisée, travaux arrêtés, secours apportés, chef de poste prévenu..."
+              value={data.mesuresImmediates || ""}
+              onChange={(e) => setData({ ...data, mesuresImmediates: e.target.value })}
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-[10px] font-black text-gray-400 uppercase ml-1 tracking-widest">
+              Donneur d'ordre informé le (facultatif)
+            </label>
+            <input
+              type="date"
+              max={todayStr}
+              className="w-full bg-white border border-gray-100 rounded-2xl px-5 py-4 font-bold text-gray-700 shadow-sm"
+              value={data.donneurOrdreInformeLe || ""}
+              onChange={(e) => setData({ ...data, donneurOrdreInformeLe: e.target.value })}
             />
           </div>
 
@@ -1270,7 +1489,7 @@ export function EvenementForm({
 
           <div className="bg-mines/[0.03] border border-mines/5 p-6 rounded-[2.5rem] space-y-4">
             <p className="text-[10px] font-black text-mines uppercase tracking-[0.2em] flex items-center gap-2">
-              <Shield className="w-3.5 h-3.5" /> Analyse de l'expert HSE
+              <Shield className="w-3.5 h-3.5" /> Analyse des causes
             </p>
             <div className="space-y-1">
               <label className="block text-[9px] font-bold text-mines/60 uppercase ml-1">
@@ -1353,14 +1572,38 @@ export function EvenementForm({
                   <label className="block text-[9px] font-bold text-mines/70 uppercase ml-1">
                     Travailleurs ayant participé à l'analyse (10.2 b)
                   </label>
+                  {siteWorkers.length > 0 && (
+                    <div className="max-h-40 overflow-y-auto bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-1.5">
+                      {siteWorkers.map((w) => {
+                        const checked = (data.travailleursConsultesIds || []).includes(w.id);
+                        return (
+                          <label key={w.id} className="flex items-center gap-2.5 text-xs font-semibold text-slate-700 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              className="w-4 h-4 accent-[#D4AF37]"
+                              checked={checked}
+                              onChange={() =>
+                                setData((prev) => {
+                                  const ids = prev.travailleursConsultesIds || [];
+                                  return {
+                                    ...prev,
+                                    travailleursConsultesIds: checked ? ids.filter((x) => x !== w.id) : [...ids, w.id],
+                                  };
+                                })
+                              }
+                            />
+                            {w.prenom} {w.nom}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
                   <textarea
                     rows={2}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs font-semibold text-slate-800"
-                    placeholder="Noms, fonctions ou représentants non-encadrants ayant participé à l'analyse des causes..."
-                    value={data.travailleursConsultes || ""}
-                    onChange={(e) =>
-                      setData({ ...data, travailleursConsultes: e.target.value })
-                    }
+                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs font-semibold text-slate-800 mt-2"
+                    placeholder="Autres participants hors effectif (nom, fonction), ex. représentant du donneur d'ordre..."
+                    value={data.travailleursConsultesAutres || ""}
+                    onChange={(e) => setData({ ...data, travailleursConsultesAutres: e.target.value })}
                   />
                 </div>
 
@@ -1388,69 +1631,138 @@ export function EvenementForm({
 
             <div className="bg-white p-5 rounded-2xl border border-mines/10 space-y-4 shadow-sm">
               <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest">
-                Plan d'Action Corrective (CAPA)
+                Plan d'actions correctives (CAPA)
               </p>
-              <div className="space-y-3">
-                <input
-                  placeholder="Action à entreprendre..."
-                  className="w-full bg-gray-50 border-transparent rounded-xl px-4 py-3 text-xs font-bold"
-                  value={data.planAction?.description || ""}
-                  onChange={(e) =>
-                    setData({
-                      ...data,
-                      planAction: {
-                        ...(data.planAction || {
-                          description: "",
-                          responsable: "",
-                          delai: "",
-                          statut: "A FAIRE",
-                        }),
-                        description: e.target.value,
-                      },
-                    })
-                  }
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    placeholder="Responsable"
-                    className="w-full bg-gray-50 border-transparent rounded-xl px-4 py-3 text-[10px] font-bold"
-                    value={data.planAction?.responsable || ""}
-                    onChange={(e) =>
-                      setData({
-                        ...data,
-                        planAction: {
-                          ...(data.planAction || {
-                            description: "",
-                            responsable: "",
-                            delai: "",
-                            statut: "A FAIRE",
-                          }),
-                          responsable: e.target.value,
-                        },
-                      })
-                    }
-                  />
-                  <input
-                    type="date"
-                    className="w-full bg-gray-50 border-transparent rounded-xl px-4 py-3 text-[10px] font-bold"
-                    value={data.planAction?.delai || ""}
-                    onChange={(e) =>
-                      setData({
-                        ...data,
-                        planAction: {
-                          ...(data.planAction || {
-                            description: "",
-                            responsable: "",
-                            delai: "",
-                            statut: "A FAIRE",
-                          }),
-                          delai: e.target.value,
-                        },
-                      })
-                    }
+              {(data.type === "ACCIDENT" || data.type === "INCIDENT" || data.type === "QUASI ACCIDENT") && (
+                <div className="flex flex-wrap gap-2">
+                  {SUGGESTIONS_ACTIONS.map((sug) => (
+                    <button
+                      key={sug}
+                      type="button"
+                      onClick={() => addLine(sug)}
+                      className="px-3 py-1.5 rounded-full bg-slate-100 text-[9px] font-black uppercase text-slate-600 hover:bg-slate-200"
+                    >
+                      + {sug}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {lines.map((l, i) => {
+                const locked = lockedLine(l);
+                return (
+                  <div
+                    key={l.key}
+                    className={`p-4 rounded-2xl border space-y-2 ${locked ? "bg-emerald-50 border-emerald-100" : "bg-slate-50 border-slate-100"}`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[9px] font-black uppercase text-slate-500">
+                        Action {i + 1}{locked ? " — terminée" : ""}
+                      </span>
+                      {!locked && (lines.length > 1 || !lineIsEmpty(l)) && (
+                        <button type="button" aria-label="Retirer cette action" onClick={() => removeLine(l.key)}>
+                          <Trash2 className="w-4 h-4 text-slate-400" />
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      disabled={locked}
+                      placeholder="Action à entreprendre..."
+                      className="w-full bg-white border border-gray-100 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 disabled:opacity-60"
+                      value={l.description}
+                      onChange={(e) => updateLine(l.key, { description: e.target.value })}
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <ResponsableSelect
+                        workers={siteWorkers}
+                        value={l.responsable}
+                        disabled={locked}
+                        className="w-full bg-white border border-gray-100 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 disabled:opacity-60"
+                        onChange={(v) => updateLine(l.key, { responsable: v })}
+                      />
+                      <input
+                        type="date"
+                        disabled={locked}
+                        min={data.date}
+                        className="w-full bg-white border border-gray-100 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 disabled:opacity-60"
+                        value={l.delai}
+                        onChange={(e) => updateLine(l.key, { delai: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+              {lines.length < 10 && (
+                <button
+                  type="button"
+                  onClick={() => addLine()}
+                  className="w-full py-3 rounded-2xl border-2 border-dashed border-slate-200 text-[10px] font-black uppercase text-slate-500 flex items-center justify-center gap-2 hover:bg-slate-50"
+                >
+                  <Plus className="w-4 h-4" /> Ajouter une action
+                </button>
+              )}
+            </div>
+
+            <div className="bg-white p-5 rounded-2xl border border-mines/10 space-y-3 shadow-sm">
+              <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest">
+                Étude du donneur d'ordre
+              </p>
+              <select
+                className="w-full bg-white border border-gray-100 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 disabled:opacity-60"
+                value={etude.statut}
+                onChange={(e) => setEtude((prev) => ({ ...prev, statut: e.target.value as any }))}
+              >
+                <option value="">-- Non renseignée --</option>
+                <option value="NON_DEMANDEE">Aucune étude demandée</option>
+                <option value="EN_ATTENTE">En attente de l'étude</option>
+                <option value="RECUE">Étude reçue</option>
+              </select>
+              {etude.statut === "RECUE" && (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="date"
+                      max={todayStr}
+                      min={data.date}
+                      className="w-full bg-white border border-gray-100 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 disabled:opacity-60"
+                      value={etude.dateReception}
+                      onChange={(e) => setEtude((prev) => ({ ...prev, dateReception: e.target.value }))}
+                    />
+                    <input
+                      type="text"
+                      maxLength={60}
+                      placeholder="Référence (facultatif)"
+                      className="w-full bg-white border border-gray-100 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 disabled:opacity-60"
+                      value={etude.reference}
+                      onChange={(e) => setEtude((prev) => ({ ...prev, reference: e.target.value }))}
+                    />
+                  </div>
+                  <label className="block text-[9px] font-black text-slate-500 uppercase">
+                    Rapport d'étude (PDF ou photo, {MAX_ETUDE_MO} Mo max)
+                    <input
+                      type="file"
+                      accept="application/pdf,image/*"
+                      className="w-full bg-white border border-gray-100 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 disabled:opacity-60 mt-1"
+                      onChange={handleEtudeFile}
+                    />
+                  </label>
+                  {etudeUploadPct !== null && etudeUploadPct < 100 && (
+                    <p className="text-[10px] font-bold text-slate-500">Envoi en cours : {etudeUploadPct} %</p>
+                  )}
+                  {etude.fichierUrl && (
+                    <p className="text-[10px] font-bold text-emerald-700">
+                      ✓ Fichier joint : {etude.fichierNom || "rapport"}
+                    </p>
+                  )}
+                  <textarea
+                    rows={2}
+                    maxLength={600}
+                    placeholder="Conclusions du donneur d'ordre (facultatif)"
+                    className="w-full bg-white border border-gray-100 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 disabled:opacity-60"
+                    value={etude.conclusions}
+                    onChange={(e) => setEtude((prev) => ({ ...prev, conclusions: e.target.value }))}
                   />
                 </div>
-              </div>
+              )}
             </div>
           </div>
         </div>

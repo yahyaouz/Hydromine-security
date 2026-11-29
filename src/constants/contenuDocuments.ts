@@ -387,6 +387,7 @@ export const CONTENU_DOCUMENTS: Record<string, ContenuItem[]> = {
   "Applicabilité des exigences ISO 9001 (domaine d'application)": [
     { id: 'J83', label: 'Justification de la non-applicabilité de 8.3 (conception et développement)', ref: '§4.3' },
     { id: 'J715', label: 'Justification de la non-applicabilité de 7.1.5 (appareils de mesure)', ref: '§4.3' },
+    { id: 'J851F', label: 'Justification de la non-applicabilité de la validation des processus (8.5.1 f) : le résultat de chaque étape (foration, chargement, marinage, soutènement) est vérifié sur place', ref: '§8.5.1 f' },
     { id: 'E855', label: 'Étendue des activités après livraison (8.5.5) selon le contrat', ref: '§8.5.5' },
     { id: 'INCIDENCE', label: 'Ces exigences n\'ont pas d\'incidence sur la conformité du service ni sur la satisfaction du client', ref: '§4.3' },
     { id: 'SITES', label: 'Confirmation site par site', ref: '§4.3' },

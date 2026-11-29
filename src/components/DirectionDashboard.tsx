@@ -26,6 +26,33 @@ const localMonth = (d: Date = new Date()): string =>
 const localDay = (d: Date = new Date()): string =>
   `${localMonth(d)}-${String(d.getDate()).padStart(2, '0')}`;
 
+// Résumé des retours du client sur les 12 mois se terminant à moisFin (ISO 9001:2026 §9.3.2 : satisfaction du client et retours d'information)
+const resumeRetoursClient = (site: Site | 'TOUS', moisFin: string): { texte: string; nb: number } => {
+  const fin = /^\d{4}-\d{2}$/.test(moisFin) ? moisFin : localMonth();
+  const d = new Date(Number(fin.slice(0, 4)), Number(fin.slice(5, 7)) - 1 - 11, 1);
+  const debut = localMonth(d);
+  const liste = db.getSatisfactionClients(site)
+    .filter(s => Boolean(s.periode) && s.periode >= debut && s.periode <= fin);
+  const retours = liste.filter(s => s.typeSaisie === 'RETOUR' && (s.contenu || '').trim().length >= 10);
+  const aucun = liste.filter(s => s.typeSaisie === 'AUCUN_RETOUR').length;
+  if (retours.length === 0) {
+    return { nb: 0, texte: `Aucun retour du client enregistré de ${debut} à ${fin}${aucun > 0 ? ` (${aucun} mois déclaré(s) « aucun retour »)` : ''}.` };
+  }
+  const anomalies = db.getAnomalies();
+  const positifs = retours.filter(r => r.appreciation === 'POSITIF').length;
+  const neutres = retours.filter(r => r.appreciation === 'NEUTRE').length;
+  const aAmeliorer = retours.filter(r => r.appreciation === 'A_AMELIORER');
+  const resolus = aAmeliorer.filter(r => anomalies.find(a => a.id === r.anomalyId)?.statut === 'RESOLU').length;
+  const lignes = [
+    `Retours du client de ${debut} à ${fin} : ${retours.length} retour(s) — ${positifs} positif(s), ${neutres} neutre(s), ${aAmeliorer.length} à améliorer (${resolus} action(s) résolue(s), ${aAmeliorer.length - resolus} en cours ou sans action).${aucun > 0 ? ` ${aucun} mois déclaré(s) « aucun retour ».` : ''}`,
+    ...aAmeliorer.map(r => {
+      const a = anomalies.find(x => x.id === r.anomalyId);
+      return `- ${r.dateRetour || r.periode} ${r.client} : ${(r.contenu || '').trim()} (${a ? `action ${a.ref}, ${a.statut}` : 'aucune action liée'})`;
+    })
+  ];
+  return { nb: retours.length, texte: lignes.join('\n') };
+};
+
 // Jours entiers écoulés entre une date AAAA-MM-JJ et aujourd'hui (minuit local). null si date illisible.
 const joursDepuis = (dateStr?: string): number | null => {
   if (!dateStr) return null;
@@ -1053,6 +1080,18 @@ export function RevueDirectionSection({ user, onUpdateScores }: { user: any; onU
 
                   <div>
                     <label className="block text-slate-400 font-semibold mb-1">11. Communication avec les parties intéressées (9.3 f)</label>
+                    {(() => {
+                      const r = resumeRetoursClient(formSite, formPeriode || localMonth());
+                      return (
+                        <div data-testid="revue-resume-retours" className="mb-2 p-3 rounded-xl bg-slate-900 border border-slate-800 text-slate-300">
+                          <p className="text-[#D4AF37] font-bold mb-1">Retours du client enregistrés (lecture seule)</p>
+                          <p className="whitespace-pre-wrap">{r.texte}</p>
+                          {r.nb > 0 && !formSatisfaction.includes(r.texte) && (
+                            <button type="button" data-testid="revue-inserer-retours" onClick={() => setFormSatisfaction(formSatisfaction.trim() ? `${formSatisfaction.trim()}\n${r.texte}` : r.texte)} className="mt-2 px-3 py-1 rounded-lg border border-[#D4AF37] text-[#D4AF37] font-bold cursor-pointer">Insérer ce résumé dans le champ</button>
+                          )}
+                        </div>
+                      );
+                    })()}
                     <textarea
                       rows={2}
                       value={formSatisfaction}

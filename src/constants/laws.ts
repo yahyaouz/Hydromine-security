@@ -44,8 +44,8 @@ export const LAWS_DATA: LegalReference[] = [
     keyPoints: [
       'Aérage forcé des chantiers de fond et renouvellement de l\'air sain (voir le texte officiel)',
       'Soutènement systématique selon classification du massif rocheux',
-      'Purge obligatoire des parois, toits et fronts (تساقط الأحجار / Purge)',
-      'Signalétique réfléchissante de fond et circulations encadrées avec priorité aux engins lourds'
+      'Purge des parois, toits et fronts contre les chutes de blocs (voir le texte officiel)',
+      'Circulation au fond encadrée par les consignes de l\'exploitant (voir le texte officiel)'
     ],
     decisionSummary: 'Le Règlement Général sur l\'exploitation des mines encadre l\'activité opérationnelle de fond. Aucun opérateur ne doit travailler sous un toit non boulonné, purgé et validé après tirs conformément aux prescriptions applicables.'
   },
@@ -138,9 +138,12 @@ export const LAWS_DATA: LegalReference[] = [
   {
     id: 'L9_VGP',
     category: 'Équipements',
-    title: 'Vérifications Générales Périodiques (VGP)',
-    officialName: 'Référence officielle à confirmer par le responsable juridique',
-    referenceAConfirmer: true,
+    title: 'Vérifications périodiques des appareils et machines (VGP)',
+    // Source vérifiée : NATLEX (OIT), MAR-2013-R-96186 — décret marocain sur l'utilisation des appareils et machines,
+    // qui renvoie aux vérifications générales périodiques. Le détail des périodicités est fixé par texte d'application.
+    officialName: 'Décret n° 2-12-236 du 25 novembre 2013 fixant les conditions d\'utilisation d\'appareils ou de machines susceptibles de porter atteinte à la santé des salariés ou de compromettre leur sécurité',
+    date: '2013-11-25',
+    noteStatut: 'Périodicités détaillées : voir l\'arrêté d\'application cité par le décret (à joindre par le juriste).',
     keyPoints: [
       'Contrôle d\'adéquation de levage, charge et freinage des engins de fond',
       'Épreuve de pression et contrôle des réservoirs des compresseurs d\'alimentation',

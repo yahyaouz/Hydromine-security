@@ -23,9 +23,25 @@ service firebase.storage {
       allow read: if request.auth != null &&
         (request.auth.token.email == 'yahyaouzrirou@gmail.com' ||
          firestore.get(/databases/(default)/documents/accounts/$(request.auth.uid)).data.active == true);
-      allow write: if request.auth != null &&
+      // Création seule : une preuve déjà déposée ne peut pas être remplacée (suppression réservée au superadmin)
+      allow create: if request.auth != null &&
         request.resource.size < 10 * 1024 * 1024 &&
-        (request.resource.contentType == 'application/pdf' || request.resource.contentType.matches('image/.*')) &&
+        (request.resource.contentType == 'application/pdf' || request.resource.contentType.matches('image/(jpeg|png|webp|heic|heif)')) &&
+        (request.auth.token.email == 'yahyaouzrirou@gmail.com' ||
+         (firestore.get(/databases/(default)/documents/accounts/$(request.auth.uid)).data.active == true &&
+          firestore.get(/databases/(default)/documents/accounts/$(request.auth.uid)).data.role != 'ADMIN'));
+      allow delete: if request.auth != null && request.auth.token.email == 'yahyaouzrirou@gmail.com';
+    }
+
+    // Étude d'accident du donneur d'ordre (ISO 45001 §10.2) : PDF ou image, 10 Mo max, saisie interdite à la Direction (lecture seule)
+    match /etudes_accidents/{id}/{fileName} {
+      allow read: if request.auth != null &&
+        (request.auth.token.email == 'yahyaouzrirou@gmail.com' ||
+         firestore.get(/databases/(default)/documents/accounts/$(request.auth.uid)).data.active == true);
+      // Création seule : une preuve déjà déposée ne peut pas être remplacée (suppression réservée au superadmin)
+      allow create: if request.auth != null &&
+        request.resource.size < 10 * 1024 * 1024 &&
+        (request.resource.contentType == 'application/pdf' || request.resource.contentType.matches('image/(jpeg|png|webp|heic|heif)')) &&
         (request.auth.token.email == 'yahyaouzrirou@gmail.com' ||
          (firestore.get(/databases/(default)/documents/accounts/$(request.auth.uid)).data.active == true &&
           firestore.get(/databases/(default)/documents/accounts/$(request.auth.uid)).data.role != 'ADMIN'));
@@ -37,9 +53,25 @@ service firebase.storage {
       allow read: if request.auth != null &&
         (request.auth.token.email == 'yahyaouzrirou@gmail.com' ||
          firestore.get(/databases/(default)/documents/accounts/$(request.auth.uid)).data.active == true);
-      allow write: if request.auth != null &&
+      // Création seule : une preuve déjà déposée ne peut pas être remplacée (suppression réservée au superadmin)
+      allow create: if request.auth != null &&
         request.resource.size < 10 * 1024 * 1024 &&
-        (request.resource.contentType == 'application/pdf' || request.resource.contentType.matches('image/.*')) &&
+        (request.resource.contentType == 'application/pdf' || request.resource.contentType.matches('image/(jpeg|png|webp|heic|heif)')) &&
+        (request.auth.token.email == 'yahyaouzrirou@gmail.com' ||
+         (firestore.get(/databases/(default)/documents/accounts/$(request.auth.uid)).data.active == true &&
+          firestore.get(/databases/(default)/documents/accounts/$(request.auth.uid)).data.role != 'ADMIN'));
+      allow delete: if request.auth != null && request.auth.token.email == 'yahyaouzrirou@gmail.com';
+    }
+
+    // Trace écrite d'un retour du client (PV, email ; ISO 9001:2026 §9.1.2) : PDF ou image, 10 Mo max, saisie interdite à la Direction (lecture seule)
+    match /satisfaction_clients/{id}/{fileName} {
+      allow read: if request.auth != null &&
+        (request.auth.token.email == 'yahyaouzrirou@gmail.com' ||
+         firestore.get(/databases/(default)/documents/accounts/$(request.auth.uid)).data.active == true);
+      // Création seule : une preuve déjà déposée ne peut pas être remplacée (suppression réservée au superadmin)
+      allow create: if request.auth != null &&
+        request.resource.size < 10 * 1024 * 1024 &&
+        (request.resource.contentType == 'application/pdf' || request.resource.contentType.matches('image/(jpeg|png|webp|heic|heif)')) &&
         (request.auth.token.email == 'yahyaouzrirou@gmail.com' ||
          (firestore.get(/databases/(default)/documents/accounts/$(request.auth.uid)).data.active == true &&
           firestore.get(/databases/(default)/documents/accounts/$(request.auth.uid)).data.role != 'ADMIN'));

@@ -63,9 +63,21 @@ export interface ChecklistItemConfig {
   ecartDefault: string;
 }
 
+export type TypeEngin = 'SCOOPTRAM' | 'PERFORATEUR' | 'VEHICULE_LEGER';
+
+export interface EnginConfig {
+  id: string;
+  type: TypeEngin;
+}
+
+export interface CollecteurConfig { nom: string; autorisation?: string; }
+
 export interface SiteConfig {
   site: Site;
   secteurs: string[];
+  clients?: string[]; // Clients / donneurs d'ordre connus du site (attachements)
+  collecteurs?: CollecteurConfig[]; // Collecteurs de déchets connus du site
+  engins?: EnginConfig[]; // Engins du site (contrôle d'engin) : liste fermée, évite les fautes de saisie
   checklist: ChecklistItemConfig[]; // conservé tel quel = alias historique de la checklist SÉCURITÉ, ne pas supprimer (rétrocompatibilité)
   checklistQualite?: ChecklistItemConfig[]; // NOUVEAU
   checklistEnvironnement?: ChecklistItemConfig[]; // NOUVEAU
@@ -220,13 +232,30 @@ export interface EquipementCritiqueEtalonnage {
 export interface SatisfactionClientDonneurOrdre {
   id: string;
   site: Site | 'TOUS';
-  client: string; // ex: Managem, OCP, client direct
+  client: string; // ex: Managem
   periode: string; // YYYY-MM
-  tauxSatisfaction: number; // 0-100%
-  nbReclamations: number;
-  tauxConformiteLots: number; // 0-100%
+  // Retour oral du client (ISO 9001:2026 §9.1.2) ; absent = ancien relevé en pourcentage
+  typeSaisie?: 'RETOUR' | 'AUCUN_RETOUR';
+  dateRetour?: string; // YYYY-MM-DD
+  contexte?: 'COMITE_SECURITE' | 'COMITE_CLIENT' | 'VISITE' | 'APPEL' | 'AUTRE';
+  donnePar?: string; // personne du client qui a formulé le retour
+  fonctionDonnePar?: string;
+  recuPar?: string; // personne de Hydromines qui l'a reçu
+  contenu?: string; // remarques du client, avec ses mots
+  appreciation?: 'POSITIF' | 'NEUTRE' | 'A_AMELIORER';
+  pvReference?: string; // référence du PV, email ou message (facultatif)
+  scanUrl?: string;
+  scanNom?: string;
+  anomalyId?: string; // action créée pour un retour « à améliorer »
+  createdBy?: string;
+  createdAt?: string;
+  synced?: boolean;
+  // Anciens relevés en pourcentage (conservés en lecture, plus utilisés dans le calcul)
+  tauxSatisfaction?: number;
+  nbReclamations?: number;
+  tauxConformiteLots?: number;
   commentaires?: string;
-  source?: string; // d'où vient le taux : email du donneur d'ordre, PV de réunion, évaluation écrite (§9.1.2)
+  source?: string;
 }
 
 // Attachement mensuel signé par le client : preuve d'acceptation des mètres avancés (ISO 9001:2026 §8.6)
@@ -235,9 +264,14 @@ export interface AttachementMensuel {
   site: Site;
   client: string;          // client qui signe (saisi, aucune valeur par défaut)
   periode: string;         // YYYY-MM : mois couvert par l'attachement
-  dateSignature: string;   // YYYY-MM-DD
-  signataire: string;      // nom de la personne du client qui a signé
+  statut?: 'EN_ATTENTE' | 'SIGNE'; // absent = signé (anciens enregistrements)
+  dateEnvoi?: string;      // YYYY-MM-DD : envoi au client pour signature
+  dateSignature?: string;  // YYYY-MM-DD (absent tant que l'attachement n'est pas signé)
+  signataire?: string;     // nom de la personne du client qui a signé
+  fonctionSignataire?: string; // fonction du signataire côté client
   reserves?: string;       // réserves éventuelles formulées par le client
+  reservesAnomalyId?: string; // anomalie créée pour traiter les réserves
+  synced?: boolean;
   scanUrl?: string;        // scan ou photo de l'attachement signé (facultatif)
   scanNom?: string;
   createdBy?: string;
@@ -262,8 +296,14 @@ export interface EnlevementDechet {
   site: Site;
   date: string;             // date d'enlèvement AAAA-MM-JJ
   typeDechet: string;       // ex. huiles usagées, chiffons souillés, filtres, emballages d'explosifs
-  quantiteKg: number;
+  quantiteKg?: number;      // anciens enregistrements (kg uniquement)
+  quantite?: number;        // quantité dans l'unité choisie
+  unite?: 'KG' | 'L' | 'UNITE';
+  dangereux?: boolean;      // classement du type de déchet (liste fermée)
   collecteur: string;       // prestataire qui enlève
+  autorisationCollecteur?: string; // n° d'autorisation du collecteur
+  destination?: 'RECYCLAGE' | 'VALORISATION' | 'TRAITEMENT' | 'ELIMINATION' | 'DONNEUR_ORDRE';
+  origine?: string;         // atelier, chantier, base vie…
   numeroBordereau: string;
   scanUrl?: string;         // scan ou photo du bordereau signé
   scanNom?: string;
@@ -299,8 +339,14 @@ export interface BienClient {
   site: Site;
   client: string;            // propriétaire (saisi, aucune valeur par défaut)
   designation: string;       // ex. ventilateur, pompe à eau, colliers métalliques
+  identifiant?: string;      // n° de série ou d'identification (facultatif)
+  emplacement?: string;      // galerie, chantier, magasin…
   quantite: number;
+  unite?: 'unités' | 'mètres' | 'lots'; // absent = unités
   dateVerification: string;  // YYYY-MM-DD : dernière vérification (identification, état, protection)
+  verifiePar?: string;       // personne de l'effectif qui a vérifié le bien
+  restitueLe?: string;       // YYYY-MM-DD : bien repris par le client (sort de la vérification périodique)
+  anomalyId?: string;        // anomalie créée pour un bien endommagé, perdu ou impropre
   etat: 'BON' | 'ENDOMMAGE' | 'PERDU' | 'IMPROPRE';
   dateNotificationClient?: string; // obligatoire si l'état n'est pas BON
   notificationResume?: string;
@@ -328,6 +374,7 @@ export interface PlanAction {
   miseAJourRisquesDetail?: string;
   modificationSysteme?: 'MODIFIE' | 'NON_NECESSAIRE';     // ISO 9001:2026 §10.2.1 f / ISO 14001:2026 §10.2 e
   modificationSystemeDetail?: string;
+  verificationApresCorrection?: string; // ISO 9001:2026 §8.7.1 : reportée sur l'anomalie d'origine à la clôture
   optionsConsiderees?: string;  // ISO 14001:2026 §6.1.5 : options technologiques et exigences financières, opérationnelles et métier considérées
   cloturePar?: string;
   clotureDate?: string;
@@ -396,6 +443,10 @@ export interface Audit {
   portee?: 'SECURITE' | 'QUALITE' | 'ENVIRONNEMENT' | 'MULTIPLE';
   poste?: string;
   objectifAudit?: string;
+  typeVisite?: 'INSPECTION' | 'AUDIT_INTERNE'; // ISO 45001 §9.1.1 (inspection) / §9.2 (audit interne du système) ; absent = ancien rapport
+  responsableZone?: string; // responsable de la zone auditée (§9.2.2 c)
+  resultatsTravailleursDate?: string; // AAAA-MM-JJ : résultats présentés aux travailleurs (§9.2.2 d)
+  resultatsTravailleursMoyen?: string; // moyen utilisé (ex. causerie)
   pointages?: AuditPointage[];
   createurUid?: string;
   createurSite?: Site | 'TOUS';
@@ -431,7 +482,8 @@ export interface Anomaly {
   actionImmediate?: string;
   typeMesure?: TypeMesurePrevention;
   justificationHierarchie?: string;
-  detecteur?: string;
+  detecteur?: string; // qui a détecté / signalé l'anomalie (participation des travailleurs, ISO 45001 §5.4)
+  aspectEnvironnemental?: 'SOL' | 'EAU' | 'AIR' | 'DECHETS' | 'BRUIT' | 'AUTRE'; // aspect ISO 14001 concerné (anomalie environnementale)
   commentaireResolution?: string;
   dateResolution?: string;
   resoluPar?: string;
@@ -440,6 +492,13 @@ export interface Anomaly {
   decisionNonConformite?: string; // auteur de la décision (§8.7.2 d)
   causeRacine?: string; // cause de la non-conformité (ISO 14001/9001 §10.2 b), saisie au passage à RÉSOLU
   verificationApresCorrection?: string; // ISO 9001:2026 §8.7.1 : vérification de la conformité après correction
+  // ISO 9001:2026 §10.2.1 b 3, d, e, f : saisis à la clôture (fiche anomalie ou fenêtre de clôture du plan d'actions)
+  verificationEfficacite?: string;
+  nonConformitesSimilaires?: string;
+  miseAJourRisques?: 'MIS_A_JOUR' | 'NON_NECESSAIRE';
+  miseAJourRisquesDetail?: string;
+  modificationSysteme?: 'MODIFIE' | 'NON_NECESSAIRE';
+  modificationSystemeDetail?: string;
 }
 
 export interface EvenementLog {
@@ -484,6 +543,20 @@ export interface Evenement {
   ishikawaMethode?: string;
   travailleursConsultes?: string; // Travailleurs ayant participé à l'analyse (Clause 10.2 b)
   risqueReevalueId?: string;      // Risque réévalué suite à l'événement (Clause 10.2 c)
+  aucunePersonne?: boolean;       // Incident/quasi-accident sans personne concernée (aucun nom inventé)
+  mesuresImmediates?: string;     // Réaction immédiate et maîtrise (Clause 10.2 a)
+  travailleursConsultesIds?: string[]; // Travailleurs de l'effectif ayant participé à l'analyse (10.2 b)
+  travailleursConsultesAutres?: string; // Participants hors effectif (texte libre)
+  donneurOrdreInformeLe?: string; // Date d'information du donneur d'ordre (facultatif)
+  planActionsSupplementaires?: PlanAction[]; // Actions 2..n du plan d'actions (la 1re reste dans planAction)
+  etudeDonneurOrdre?: {
+    statut: 'NON_DEMANDEE' | 'EN_ATTENTE' | 'RECUE';
+    dateReception?: string;
+    reference?: string;
+    fichierUrl?: string;
+    fichierNom?: string;
+    conclusions?: string;
+  };
   synced: boolean;
   history?: EvenementLog[];
   createdAt?: string;
@@ -514,7 +587,8 @@ export interface Sensibilisation {
   sujetConsultation?: SujetConsultationSST;
   animateur?: string;              // Animateur de la séance (obligatoire à la saisie)
   secteur?: string;                // Secteur / zone (issu de Paramètres > secteurs du site)
-  participantsIds?: string[];      // Travailleurs présents (liste nominative) — ISO 14001 §7.2 et §7.3
+  participantsIds?: string[];      // Travailleurs présents (liste nominative) — ISO 45001 / 14001 §7.2 et §7.3
+  presentsHorsEffectif?: string;   // Présents hors effectif (ex. représentant client / donneur d'ordre), noms libres
   commentairesSalaries?: string;   // Avis / remarques des travailleurs (ISO 45001 §5.4, boucle fermée)
   actionsRetenues?: string;        // Suite donnée aux remarques (ISO 45001 §5.4, boucle fermée)
   createdBy?: string;              // Auteur de la saisie
@@ -691,7 +765,10 @@ export interface VehicleCheck {
   date: string;
   inspecteur: string;
   vehiculeId: string;
-  kilometrage: number;
+  kilometrage?: number; // plus saisi (suivi des heures dans une autre plateforme) ; conservé pour les anciens contrôles
+  typeEngin?: TypeEngin;
+  controlePar?: string;
+  engArretePrevenu?: boolean; // point critique non conforme : engin arrêté et chef de poste prévenu
   items: {
     label: string;
     conforme: boolean;
@@ -714,10 +791,16 @@ export interface EnvMonitoring {
   id: string;
   site: Site;
   date: string;
+  periode?: string; // AAAA-MM : mois couvert par les consommations (anciens relevés : voir date)
   consommationEau: number; // m3
   consommationGasoil: number; // L
-  poussieres: number; // mg/m3
+  sourceConsommations?: string; // compteur, bon de livraison, facture…
+  poussieres?: number; // mg/m3 : seulement si le donneur d'ordre communique une mesure
+  poussieresSource?: string; // référence du rapport du donneur d'ordre
+  arrosage?: 'OUI' | 'PARTIEL' | 'NON'; // maîtrise opérationnelle des poussières (arrosage des galeries)
+  poussiereConstatee?: 'AUCUNE' | 'PONCTUELLE' | 'PERMANENTE'; // constat visuel du mois
   dechetsProduits: number; // kg
+  anomalyId?: string; // anomalie créée automatiquement en cas de dépassement ou d'arrosage insuffisant
   conforme?: boolean;
   aspectEnvironnementalLie?: string; // référence id de RisqueRegistre (typeRisque === 'ENVIRONNEMENT')
   synced?: boolean;
@@ -749,24 +832,6 @@ export interface LegalReference {
   decisionSummary: string;
   referenceAConfirmer?: boolean;
   noteStatut?: string;
-}
-
-export interface SafetyFlash {
-  id: string;
-  theme: string;
-  priority: 'Basse' | 'Moyenne' | 'Haute' | 'CRITIQUE';
-  risk: string;
-  consequence: string;
-  action: string;
-  controlPoint: string;
-}
-
-export interface SafetyToolTemplate {
-  id: string;
-  title: string;
-  type: 'Take 5' | 'Toolbox Meeting' | 'VGP Checklist';
-  description: string;
-  content: string[];
 }
 
 export interface SafetyQuizQuestion {

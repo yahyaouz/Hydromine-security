@@ -1,3 +1,4 @@
+import { TYPE_ENGIN_LABELS } from "../constants/engins";
 import React, { useState, useEffect } from "react";
 import { libelleFonction } from "../constants/fonctions";
 import {
@@ -8,7 +9,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import {
-  Site, StatsHeures, UserProfile, LockedMonth, SiteConfig, ChecklistItemConfig,
+  Site, StatsHeures, UserProfile, LockedMonth, SiteConfig, ChecklistItemConfig, TypeEngin,
   MessageOfficiel, MessageReponse, CommunicationExterne, SeuilEnv, SeuilParametre,
   SeuilNature, EquipementCritiqueEtalonnage, ParametreEditLog
 } from "../types";
@@ -837,6 +838,9 @@ export function SettingsModule({
 
   // States to add new items
   const [newSector, setNewSector] = useState("");
+  const [newClientNom, setNewClientNom] = useState("");
+  const [newEnginId, setNewEnginId] = useState("");
+  const [newEnginType, setNewEnginType] = useState<TypeEngin | "">("");
   const [activeChecklistNorme, setActiveChecklistNorme] = useState<'SECURITE' | 'QUALITE' | 'ENVIRONNEMENT'>('SECURITE');
   const [newItemCategory, setNewItemCategory] = useState(
     "Génie Minier & Soutènement",
@@ -855,6 +859,14 @@ export function SettingsModule({
       return false;
     }
     try {
+      // Les panneaux de saisie (clients, collecteurs…) peuvent avoir enregistré la configuration depuis le chargement de cet écran :
+      // les champs que ce geste n'a PAS modifiés sont repris de la version la plus récente, pour ne rien écraser
+      const fraiche = db.getSiteConfig(configSite) as any;
+      const base = currentConfig as any;
+      const cible = updated as any;
+      for (const k of new Set([...Object.keys(fraiche), ...Object.keys(cible)])) {
+        if (JSON.stringify(cible[k]) === JSON.stringify(base[k])) cible[k] = fraiche[k];
+      }
       await db.saveSiteConfig(updated);
       return true;
     } catch (e) {
@@ -863,6 +875,12 @@ export function SettingsModule({
       showToast("Échec : la modification n'a pas été enregistrée.");
       return false;
     }
+  };
+
+  // Un panneau de saisie peut avoir enregistré la configuration du chantier (client, collecteur) : on relit la version stockée
+  const apresPanneau = (m: string) => {
+    showToast(m);
+    setCurrentConfig(db.getSiteConfig(configSite));
   };
 
   // Handlers
@@ -912,6 +930,86 @@ export function SettingsModule({
         setCurrentConfig(updated);
         logParam("CONFIG_SITE", `${configSite}-secteurs`, configSite, `Secteurs ${configSite}`, [{ field: "Suppression secteur", oldVal: secToDelete, newVal: "" }]);
         if (onSuccess) onSuccess("Secteur supprimé et sauvegardé");
+      },
+    });
+  };
+
+  const handleAddEngin = async () => {
+    if (!canEditSettingFor(configSite)) return;
+    const id = sanitizeInput(newEnginId).trim().toUpperCase();
+    if (!id) {
+      showToast("Saisissez l'identifiant de l'engin (ex. ST2G-1).");
+      return;
+    }
+    if (!newEnginType) {
+      showToast("Choisissez le type de l'engin.");
+      return;
+    }
+    const list = currentConfig.engins || [];
+    if (list.some((e) => e.id.toUpperCase() === id)) {
+      showToast("Cet engin existe déjà sur ce site !");
+      return;
+    }
+    const updated: SiteConfig = { ...currentConfig, engins: [...list, { id, type: newEnginType }] };
+    if (!(await persistSiteConfig(updated))) return;
+    setCurrentConfig(updated);
+    logParam("CONFIG_SITE", `${configSite}-engins`, configSite, `Engins ${configSite}`, [{ field: "Ajout engin", oldVal: "", newVal: `${id} (${TYPE_ENGIN_LABELS[newEnginType]})` }]);
+    setNewEnginId("");
+    setNewEnginType("");
+    if (onSuccess) onSuccess(`Engin "${id}" ajouté pour ${configSite}`);
+  };
+
+  const handleDeleteEngin = (id: string) => {
+    if (!canEditSettingFor(configSite)) return;
+    setConfirmAction({
+      title: "Supprimer l'engin",
+      message: `Voulez-vous retirer l'engin "${id}" de la liste de ${configSite} ? Les anciens contrôles sont conservés.`,
+      confirmLabel: "Supprimer",
+      onConfirm: async () => {
+        const updated: SiteConfig = {
+          ...currentConfig,
+          engins: (currentConfig.engins || []).filter((e) => e.id !== id),
+        };
+        if (!(await persistSiteConfig(updated))) return;
+        setCurrentConfig(updated);
+        logParam("CONFIG_SITE", `${configSite}-engins`, configSite, `Engins ${configSite}`, [{ field: "Suppression engin", oldVal: id, newVal: "" }]);
+        if (onSuccess) onSuccess("Engin supprimé et sauvegardé");
+      },
+    });
+  };
+
+  const handleAddClient = async () => {
+    if (!canEditSettingFor(configSite)) return;
+    const nom = sanitizeInput(newClientNom).trim();
+    if (nom.length < 2) {
+      showToast("Saisissez le nom du client.");
+      return;
+    }
+    const list = currentConfig.clients || [];
+    if (list.some((c) => c.toLowerCase() === nom.toLowerCase())) {
+      showToast("Ce client existe déjà sur ce site !");
+      return;
+    }
+    const updated: SiteConfig = { ...currentConfig, clients: [...list, nom] };
+    if (!(await persistSiteConfig(updated))) return;
+    setCurrentConfig(updated);
+    logParam("CONFIG_SITE", `${configSite}-clients`, configSite, `Clients ${configSite}`, [{ field: "Ajout client", oldVal: "", newVal: nom }]);
+    setNewClientNom("");
+    if (onSuccess) onSuccess(`Client "${nom}" ajouté pour ${configSite}`);
+  };
+
+  const handleDeleteClient = (nom: string) => {
+    if (!canEditSettingFor(configSite)) return;
+    setConfirmAction({
+      title: "Retirer le client",
+      message: `Voulez-vous retirer "${nom}" de la liste des clients de ${configSite} ? Les anciens attachements et biens du client sont conservés.`,
+      confirmLabel: "Retirer",
+      onConfirm: async () => {
+        const updated: SiteConfig = { ...currentConfig, clients: (currentConfig.clients || []).filter((c) => c !== nom) };
+        if (!(await persistSiteConfig(updated))) return;
+        setCurrentConfig(updated);
+        logParam("CONFIG_SITE", `${configSite}-clients`, configSite, `Clients ${configSite}`, [{ field: "Suppression client", oldVal: nom, newVal: "" }]);
+        if (onSuccess) onSuccess("Client retiré et sauvegardé");
       },
     });
   };
@@ -1913,6 +2011,98 @@ export function SettingsModule({
               </div>
             </div>
 
+            {/* Clients du site (attachements, biens du client) */}
+            <div className="space-y-4">
+              <h4 className="text-[10px] font-black text-mines uppercase tracking-wider flex items-center gap-2 px-1">
+                <Settings className="w-3 h-3" /> Clients du site ({configSite}) : donneurs d'ordre
+              </h4>
+              <div className="flex flex-wrap gap-2">
+                {(currentConfig.clients || []).map((nom) => (
+                  <span
+                    key={nom}
+                    className="inline-flex items-center gap-2 px-3 py-1.5 bg-slate-100 text-slate-700 rounded-xl text-[10px] font-bold uppercase cursor-pointer transition hover:bg-rose-50 hover:text-rose-600"
+                    onClick={() => handleDeleteClient(nom)}
+                    title="Cliquer pour retirer"
+                  >
+                    {nom}
+                    <Trash2 className="w-3.5 h-3.5 text-slate-400" />
+                  </span>
+                ))}
+                {(currentConfig.clients || []).length === 0 && (
+                  <p className="text-[10px] text-slate-400 font-bold uppercase italic p-1">
+                    Aucun client configuré pour ce site
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2 max-w-xl pt-1">
+                <input
+                  type="text"
+                  placeholder="Ex: Managem"
+                  maxLength={60}
+                  value={newClientNom}
+                  onChange={(e) => setNewClientNom(e.target.value)}
+                  className="flex-1 min-w-[140px] bg-slate-50 border border-slate-150 rounded-xl px-4 py-2.5 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-mines text-slate-800"
+                />
+                <button
+                  onClick={handleAddClient}
+                  className="px-4 py-2.5 bg-slate-800 text-white text-[9px] font-black uppercase tracking-wider rounded-xl flex items-center gap-1.5 hover:bg-slate-900 active:scale-95 transition"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Ajouter
+                </button>
+              </div>
+            </div>
+
+            {/* Engins du site (contrôle d'engin) */}
+            <div className="space-y-4">
+              <h4 className="text-[10px] font-black text-mines uppercase tracking-wider flex items-center gap-2 px-1">
+                <Settings className="w-3 h-3" /> Engins du site ({configSite}) : contrôle d'engin
+              </h4>
+              <div className="flex flex-wrap gap-2">
+                {(currentConfig.engins || []).map((eng) => (
+                  <span
+                    key={eng.id}
+                    className="inline-flex items-center gap-2 px-3 py-1.5 bg-slate-100 text-slate-700 rounded-xl text-[10px] font-bold uppercase cursor-pointer transition hover:bg-rose-50 hover:text-rose-600"
+                    onClick={() => handleDeleteEngin(eng.id)}
+                    title="Cliquer pour supprimer"
+                  >
+                    {eng.id} · {TYPE_ENGIN_LABELS[eng.type]}
+                    <Trash2 className="w-3.5 h-3.5 text-slate-400" />
+                  </span>
+                ))}
+                {(currentConfig.engins || []).length === 0 && (
+                  <p className="text-[10px] text-slate-400 font-bold uppercase italic p-1">
+                    Aucun engin configuré pour ce site
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2 max-w-xl pt-1">
+                <input
+                  type="text"
+                  placeholder="Ex: ST2G-1, T23-02..."
+                  maxLength={40}
+                  value={newEnginId}
+                  onChange={(e) => setNewEnginId(e.target.value)}
+                  className="flex-1 min-w-[140px] bg-slate-50 border border-slate-150 rounded-xl px-4 py-2.5 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-mines text-slate-800"
+                />
+                <select
+                  value={newEnginType}
+                  onChange={(e) => setNewEnginType(e.target.value as TypeEngin | "")}
+                  className="bg-slate-50 border border-slate-150 rounded-xl px-4 py-2.5 text-xs font-semibold text-slate-800"
+                >
+                  <option value="">-- Type --</option>
+                  {(Object.keys(TYPE_ENGIN_LABELS) as TypeEngin[]).map((t) => (
+                    <option key={t} value={t}>{TYPE_ENGIN_LABELS[t]}</option>
+                  ))}
+                </select>
+                <button
+                  onClick={handleAddEngin}
+                  className="px-4 py-2.5 bg-slate-800 text-white text-[9px] font-black uppercase tracking-wider rounded-xl flex items-center gap-1.5 hover:bg-slate-900 active:scale-95 transition"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Ajouter
+                </button>
+              </div>
+            </div>
+
             {/* Grille de Contrôle checklist */}
             <div className="space-y-6 pt-4 border-t border-slate-50">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
@@ -2901,19 +3091,19 @@ export function SettingsModule({
       )}
 
       {activeTab === "CHANTIERS" && (
-        <EnvSatisfactionPanel user={user} onLog={logParam} onSuccess={showToast} />
+        <EnvSatisfactionPanel user={user} onLog={logParam} onSuccess={apresPanneau} />
       )}
       {activeTab === "CHANTIERS" && (
-        <AttachementsPanel user={user} onLog={logParam} onSuccess={showToast} />
+        <AttachementsPanel user={user} onLog={logParam} onSuccess={apresPanneau} />
       )}
       {activeTab === "CHANTIERS" && (
-        <ContratsClientPanel user={user} onLog={logParam} onSuccess={showToast} />
+        <ContratsClientPanel user={user} onLog={logParam} onSuccess={apresPanneau} />
       )}
       {activeTab === "CHANTIERS" && (
-        <BiensClientPanel user={user} onLog={logParam} onSuccess={showToast} />
+        <BiensClientPanel user={user} onLog={logParam} onSuccess={apresPanneau} />
       )}
       {activeTab === "CHANTIERS" && (
-        <EnlevementsDechetsPanel user={user} onLog={logParam} onSuccess={showToast} />
+        <EnlevementsDechetsPanel user={user} onLog={logParam} onSuccess={apresPanneau} />
       )}
       {activeTab === "CHANTIERS" && (
         <ProgrammeAuditPanel user={user} onLog={logParam} onSuccess={showToast} />

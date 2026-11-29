@@ -51,8 +51,23 @@ const CATEGORIES_COMPTEURS = [
 ];
 
 // Catégories pour lesquelles la cause de la non-conformité est exigée à la résolution (ISO 14001 / 9001 §10.2 b)
-const CATEGORIES_CAUSE = ["Environnement", "ENV", "Qualité", "Production", "Matériel", "Équipement"];
+// Catégories métier de sécurité (S&ST) dans la mine
+const CATEGORIES_SST = ["Chute de blocs", "Soutènement", "Électricité", "Incendie", "Engins", "Explosifs", "Ventilation"];
+// La cause est exigée pour toutes les normes, sécurité incluse (ISO 45001 §10.2 b 2 : rechercher et analyser les causes)
+const CATEGORIES_CAUSE = ["Environnement", "ENV", "Qualité", "Production", "Matériel", "Équipement", ...CATEGORIES_SST];
 const CATEGORIES_ENV = ["Environnement", "ENV"];
+// Non-conformités qualité (mêmes catégories que le calcul ISO 9001 §8.7 et §10.2.1)
+const CATEGORIES_QUALITE_NC = ["Qualité", "QUALITE", "Production", "Matériel", "Équipement"];
+// ISO 45001 §10.2 b : l'analyse complète (NC similaires, risques, système) est exigée « s'il est nécessaire de mener
+// une action corrective », c'est-à-dire pour une anomalie de sécurité grave ou rattachée à un plan d'action.
+// Une observation mineure corrigée sur place reste couverte par §10.2 a et par la cause.
+function actionCorrectiveRequise(a?: { categorie?: string; criticite?: string; planActionId?: string } | null): boolean {
+  if (!a) return false;
+  const cat = (a.categorie || "") as string;
+  if (CATEGORIES_QUALITE_NC.includes(cat)) return true;
+  if (!CATEGORIES_SST.includes(cat)) return false;
+  return a.criticite === "Haute" || a.criticite === "CRITIQUE" || Boolean(a.planActionId);
+}
 
 export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => void }) {
   const [showForm, setShowForm] = useState(false);
@@ -303,10 +318,29 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
       return;
     }
 
+    // ISO 9001:2026 §10.2.1 b 3, d, e, f : une non-conformité qualité close garde ses preuves d'action corrective
+    const actionCorrectiveQualite = actionCorrectiveRequise(e as any);
+    const eff = sanitizeInput(e.verificationEfficacite || "").trim();
+    const sim = sanitizeInput(e.nonConformitesSimilaires || "").trim();
+    const risDet = sanitizeInput(e.miseAJourRisquesDetail || "").trim();
+    const sysDet = sanitizeInput(e.modificationSystemeDetail || "").trim();
+    if (passeEnResolu && actionCorrectiveQualite) {
+      if (eff.length < 15) { setModalError("La vérification de l'efficacité de l'action est obligatoire (15 caractères minimum ; ISO 9001 §10.2.1 d / ISO 45001 §10.2 f)."); return; }
+      if (sim.length < 15) { setModalError("Indiquez si des non-conformités similaires existent ou peuvent arriver ailleurs (15 caractères minimum ; ISO 9001 §10.2.1 b 3 / ISO 45001 §10.2 b 3)."); return; }
+      if (!e.miseAJourRisques || risDet.length < 15) { setModalError("Indiquez si le registre des risques a été mis à jour, ou pourquoi ce n'est pas nécessaire (15 caractères minimum ; ISO 9001 §10.2.1 e)."); return; }
+      if (!e.modificationSysteme || sysDet.length < 15) { setModalError("Indiquez si le système de management a été modifié, ou pourquoi ce n'est pas nécessaire (15 caractères minimum ; ISO 9001 §10.2.1 f)."); return; }
+    }
+
     const next: Anomaly = { ...e, description, responsable, actionCorrective };
     if (causeRequise && (cause || original?.causeRacine)) next.causeRacine = cause;
     if (attenuationRequise && (attenuation || original?.actionImmediate)) next.actionImmediate = attenuation;
     if (verifRequise && (verif || original?.verificationApresCorrection)) next.verificationApresCorrection = verif;
+    if (actionCorrectiveQualite) {
+      if (eff || original?.verificationEfficacite) next.verificationEfficacite = eff;
+      if (sim || original?.nonConformitesSimilaires) next.nonConformitesSimilaires = sim;
+      if (risDet || original?.miseAJourRisquesDetail) next.miseAJourRisquesDetail = risDet;
+      if (sysDet || original?.modificationSystemeDetail) next.modificationSystemeDetail = sysDet;
+    }
     if (e.statut === "RESOLU") {
       next.commentaireResolution = commentaire;
       if (passeEnResolu) {
@@ -965,10 +999,24 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                   />
                 </div>
 
+                {/* Action immédiate prise sur place (ISO 45001 §10.2 a).
+                    Masquée pour une anomalie ENV passée en RÉSOLU : l'atténuation environnementale ci-dessous édite déjà ce champ. */}
+                {!(editingAnomaly.statut === "RESOLU" && CATEGORIES_ENV.includes(editingAnomaly.categorie as string)) && (
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Action immédiate prise sur place</label>
+                    <input
+                      className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-bold text-xs"
+                      placeholder="Ce qui a été fait tout de suite pour sécuriser (zone barrée, poste évacué…)"
+                      value={editingAnomaly.actionImmediate || ""}
+                      onChange={(e) => setEditingAnomaly({ ...editingAnomaly, actionImmediate: e.target.value })}
+                    />
+                  </div>
+                )}
+
                 {/* Action corrective & Délai */}
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Action Corrective Immédiate</label>
+                    <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Action corrective (à réaliser)</label>
                     <input
                       className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-bold text-xs"
                       value={editingAnomaly.actionCorrective}
@@ -1068,6 +1116,53 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                     />
                   </div>
                 )}
+
+                {editingAnomaly.statut === "RESOLU" && actionCorrectiveRequise(editingAnomaly as any) && (
+                  <div className="space-y-3" data-testid="ano-bloc-1021">
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Vérification de l'efficacité de l'action (ISO 9001 §10.2.1 d / ISO 45001 §10.2 f — 15 caractères minimum)</label>
+                      <textarea data-testid="ano-efficacite" className="w-full bg-amber-50/50 border border-amber-200 text-slate-800 rounded-2xl px-5 py-4 font-medium text-xs h-20"
+                        placeholder="Comment a-t-on vérifié que le problème ne revient pas ? (contrôle au poste suivant, attachement sans réserve...)"
+                        value={editingAnomaly.verificationEfficacite || ""}
+                        onChange={(e) => setEditingAnomaly({ ...editingAnomaly, verificationEfficacite: e.target.value })} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Non-conformités similaires ailleurs (ISO 9001 §10.2.1 b 3 / ISO 45001 §10.2 b 3 — 15 caractères minimum)</label>
+                      <textarea data-testid="ano-similaires" className="w-full bg-amber-50/50 border border-amber-200 text-slate-800 rounded-2xl px-5 py-4 font-medium text-xs h-20"
+                        placeholder="Le même problème existe-t-il ou peut-il arriver sur un autre chantier ou un autre site ?"
+                        value={editingAnomaly.nonConformitesSimilaires || ""}
+                        onChange={(e) => setEditingAnomaly({ ...editingAnomaly, nonConformitesSimilaires: e.target.value })} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Risques et opportunités (ISO 9001 §10.2.1 e / ISO 45001 §10.2 c)</label>
+                      <select data-testid="ano-risques" className="w-full bg-amber-50/50 border border-amber-200 text-slate-800 rounded-2xl px-5 py-3 font-medium text-xs"
+                        value={editingAnomaly.miseAJourRisques || ""}
+                        onChange={(e) => setEditingAnomaly({ ...editingAnomaly, miseAJourRisques: (e.target.value || undefined) as any })}>
+                        <option value="">— Choisir —</option>
+                        <option value="MIS_A_JOUR">Registre des risques mis à jour</option>
+                        <option value="NON_NECESSAIRE">Mise à jour non nécessaire</option>
+                      </select>
+                      <textarea data-testid="ano-risques-detail" className="w-full bg-amber-50/50 border border-amber-200 text-slate-800 rounded-2xl px-5 py-4 font-medium text-xs h-20"
+                        placeholder="Quel risque a été ajouté ou modifié, ou pourquoi aucune mise à jour n'est nécessaire (15 caractères minimum)"
+                        value={editingAnomaly.miseAJourRisquesDetail || ""}
+                        onChange={(e) => setEditingAnomaly({ ...editingAnomaly, miseAJourRisquesDetail: e.target.value })} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-black text-slate-500 uppercase ml-1">Système de management (ISO 9001 §10.2.1 f / ISO 45001 §10.2 g)</label>
+                      <select data-testid="ano-systeme" className="w-full bg-amber-50/50 border border-amber-200 text-slate-800 rounded-2xl px-5 py-3 font-medium text-xs"
+                        value={editingAnomaly.modificationSysteme || ""}
+                        onChange={(e) => setEditingAnomaly({ ...editingAnomaly, modificationSysteme: (e.target.value || undefined) as any })}>
+                        <option value="">— Choisir —</option>
+                        <option value="MODIFIE">Système modifié (procédure, document, processus)</option>
+                        <option value="NON_NECESSAIRE">Modification non nécessaire</option>
+                      </select>
+                      <textarea data-testid="ano-systeme-detail" className="w-full bg-amber-50/50 border border-amber-200 text-slate-800 rounded-2xl px-5 py-4 font-medium text-xs h-20"
+                        placeholder="Quel document ou processus a changé, ou pourquoi aucune modification n'est nécessaire (15 caractères minimum)"
+                        value={editingAnomaly.modificationSystemeDetail || ""}
+                        onChange={(e) => setEditingAnomaly({ ...editingAnomaly, modificationSystemeDetail: e.target.value })} />
+                    </div>
+                  </div>
+                )}
               </div>
 
               {modalError && (
@@ -1101,9 +1196,16 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
   );
 }
 
+// Délai de résolution par défaut selon la criticité : un danger grave doit être traité vite
+// (délai proportionné au risque — ISO 45001 §8.1.2 hiérarchie des mesures, bonne pratique §10.2).
+const JOURS_DELAI_PAR_CRITICITE: Record<string, number> = { CRITIQUE: 1, Haute: 3, Moyenne: 7, Faible: 14 };
+const delaiRecommande = (criticite?: string): string => addDaysLocal(JOURS_DELAI_PAR_CRITICITE[criticite as string] ?? 7);
+const CRITICITES_GRAVES = ["Haute", "CRITIQUE"];
+
 export function AnomalyForm({ onSuccess, getZonesForSite, onDirtyChange }: { onSuccess: () => void; getZonesForSite: (site: string) => string[]; onDirtyChange?: (pending: number) => void }) {
   const [workers] = useState<Travailleur[]>(db.getTravailleurs());
   const [manualResponsable, setManualResponsable] = useState(false);
+  const [manualDetecteur, setManualDetecteur] = useState(false);
   const [sessionAnomalies, setSessionAnomalies] = useState<Partial<Anomaly>[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -1125,6 +1227,8 @@ export function AnomalyForm({ onSuccess, getZonesForSite, onDirtyChange }: { onS
     categorie: "" as any,
     criticite: "" as any,
     responsable: "",
+    detecteur: "",
+    actionImmediate: "",
     actionCorrective: "",
     delai: addDaysLocal(7),
     statut: "A FAIRE",
@@ -1192,6 +1296,11 @@ export function AnomalyForm({ onSuccess, getZonesForSite, onDirtyChange }: { onS
     if (!(data.description || "").trim()) return "ERREUR : La description de l'anomalie est obligatoire.";
     if (!data.zone) return "ERREUR : Aucun secteur choisi. Les secteurs se configurent dans Paramètres › Configuration.";
     if (!(data.responsable || "").trim()) return "ERREUR : Le responsable de l'action est obligatoire.";
+    // ISO 45001 §10.2 a 1 / ISO 9001 §10.2.1 a : réagir à la non-conformité, la maîtriser et la corriger.
+    // Pour une anomalie grave, l'action immédiate prise sur place est obligatoire (ex. zone barrée, poste évacué).
+    if (CRITICITES_GRAVES.includes(data.criticite as string) && (data.actionImmediate || "").trim().length < 5) {
+      return "ERREUR : Pour une anomalie Haute ou CRITIQUE, décrivez l'action immédiate prise sur place pour sécuriser (ISO 45001 §10.2 a).";
+    }
     if (["Qualité", "Production", "Matériel", "Équipement"].includes(data.categorie as string)) {
       if (!data.traitementNonConformite) return "ERREUR : Choisissez le traitement de la non-conformité (ISO 9001 §8.7.2).";
       if ((data.decisionNonConformite || "").trim().length < 3) return "ERREUR : Indiquez qui a décidé du traitement de la non-conformité (ISO 9001 §8.7.2 d).";
@@ -1204,14 +1313,19 @@ export function AnomalyForm({ onSuccess, getZonesForSite, onDirtyChange }: { onS
 
   const estQualite = ["Qualité", "Production", "Matériel", "Équipement"].includes(data.categorie as string);
 
+  const estEnv = ["Environnement", "ENV"].includes(data.categorie as string);
+
   const buildAnomaly = (refsEnAttente: string[]): Partial<Anomaly> => ({
     ...(data as any),
     traitementNonConformite: estQualite ? data.traitementNonConformite : undefined,
     decisionNonConformite: estQualite ? sanitizeInput(data.decisionNonConformite || "").trim() : undefined,
+    aspectEnvironnemental: estEnv ? (data.aspectEnvironnemental || undefined) : undefined,
     id: crypto.randomUUID(),
     ref: nextAnomalyRef(data.site as string, refsEnAttente),
     description: sanitizeInput(data.description || "").trim(),
     responsable: sanitizeInput(data.responsable || "").trim(),
+    detecteur: sanitizeInput(data.detecteur || "").trim() || undefined,
+    actionImmediate: sanitizeInput(data.actionImmediate || "").trim() || undefined,
     actionCorrective: sanitizeInput(data.actionCorrective || "").trim(),
     synced: false,
   });
@@ -1227,13 +1341,15 @@ export function AnomalyForm({ onSuccess, getZonesForSite, onDirtyChange }: { onS
     const newAnomaly = buildAnomaly(sessionAnomalies.map((a) => a.ref as string));
     setSessionAnomalies((prev) => [...prev, newAnomaly]);
 
-    // On garde site, zone, date, responsable, délai ; on réinitialise catégorie, criticité, description, action corrective et photo
+    // On garde site, zone, date, responsable, détecteur, délai ; on réinitialise catégorie, criticité, description, actions et photo
     setData((prev) => ({
       ...prev,
       categorie: "" as any,
       criticite: "" as any,
       description: "",
+      actionImmediate: "",
       actionCorrective: "",
+      aspectEnvironnemental: undefined,
       photo: "",
       traitementNonConformite: undefined,
       decisionNonConformite: "",
@@ -1387,9 +1503,11 @@ export function AnomalyForm({ onSuccess, getZonesForSite, onDirtyChange }: { onS
             <select
               className="w-full bg-white border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
               value={data.criticite}
-              onChange={(e) =>
-                setData({ ...data, criticite: e.target.value as any })
-              }
+              onChange={(e) => {
+                const c = e.target.value;
+                // Délai par défaut proportionné au risque ; l'utilisateur peut encore l'ajuster ensuite
+                setData({ ...data, criticite: c as any, delai: delaiRecommande(c) });
+              }}
             >
               <option value="" disabled>— Choisir la criticité —</option>
               <option value="Faible">Faible</option>
@@ -1399,6 +1517,28 @@ export function AnomalyForm({ onSuccess, getZonesForSite, onDirtyChange }: { onS
             </select>
           </div>
         </div>
+
+        {/* Aspect environnemental (ISO 14001) — sous-catégorie, n'affecte pas le classement du moteur */}
+        {estEnv && (
+          <div className="space-y-1">
+            <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+              Aspect environnemental concerné (ISO 14001)
+            </label>
+            <select
+              className="w-full bg-white border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
+              value={data.aspectEnvironnemental || ""}
+              onChange={(e) => setData({ ...data, aspectEnvironnemental: (e.target.value || undefined) as any })}
+            >
+              <option value="">— Choisir l'aspect (facultatif) —</option>
+              <option value="SOL">Sol — déversement, souillure</option>
+              <option value="EAU">Eau — rejet, pollution</option>
+              <option value="AIR">Air — poussières, fumées, gaz</option>
+              <option value="DECHETS">Déchets — gestion, stockage</option>
+              <option value="BRUIT">Bruit / vibrations</option>
+              <option value="AUTRE">Autre</option>
+            </select>
+          </div>
+        )}
 
         {/* Description */}
         <div className="space-y-1">
@@ -1411,6 +1551,22 @@ export function AnomalyForm({ onSuccess, getZonesForSite, onDirtyChange }: { onS
             value={data.description}
             onChange={(e) => setData({ ...data, description: e.target.value })}
           />
+        </div>
+
+        {/* Action immédiate sur place (ISO 45001 §10.2 a 1 / ISO 9001 §10.2.1 a) — obligatoire pour Haute/CRITIQUE */}
+        <div className="space-y-1">
+          <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+            Action immédiate prise sur place {CRITICITES_GRAVES.includes(data.criticite as string) ? "(obligatoire)" : "(si danger immédiat)"}
+          </label>
+          <input
+            className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
+            placeholder="Ce qui a été fait tout de suite pour sécuriser (ex. zone barrée, poste évacué, engin consigné)"
+            value={data.actionImmediate || ""}
+            onChange={(e) => setData({ ...data, actionImmediate: e.target.value })}
+          />
+          <p className="text-[9px] font-semibold text-slate-400 ml-1">
+            Ce qu'on fait sur-le-champ pour maîtriser le danger (ISO 45001 §10.2 a). L'action corrective planifiée, elle, a un délai ci-dessous.
+          </p>
         </div>
 
         {estQualite && (
@@ -1446,6 +1602,46 @@ export function AnomalyForm({ onSuccess, getZonesForSite, onDirtyChange }: { onS
             </div>
           </div>
         )}
+
+        {/* Signalé par (traçabilité, participation des travailleurs ISO 45001 §5.4) */}
+        <div className="space-y-1">
+          <div className="flex items-center justify-between">
+            <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+              Signalé par (facultatif)
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setData({ ...data, detecteur: "" });
+                setManualDetecteur(!manualDetecteur);
+              }}
+              className="text-[9px] font-black text-hydro uppercase tracking-wider underline hover:text-amber-600 transition-colors"
+            >
+              {manualDetecteur ? "Sélection" : "Autre (hors effectif)"}
+            </button>
+          </div>
+          {!manualDetecteur ? (
+            <select
+              className="w-full bg-white border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
+              value={data.detecteur || ""}
+              onChange={(e) => setData({ ...data, detecteur: e.target.value })}
+            >
+              <option value="">— Choisir dans l'effectif (ou « Autre ») —</option>
+              {displayWorkers.map((w) => (
+                <option key={w.id} value={`${w.prenom} ${w.nom}`}>
+                  {w.prenom} {w.nom} ({w.poste})
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
+              placeholder="Nom de la personne (hors effectif : sous-traitant, visiteur…)"
+              value={data.detecteur || ""}
+              onChange={(e) => setData({ ...data, detecteur: e.target.value })}
+            />
+          )}
+        </div>
 
         {/* Responsable & Photo Option */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1494,6 +1690,9 @@ export function AnomalyForm({ onSuccess, getZonesForSite, onDirtyChange }: { onS
           <div className="space-y-1">
             <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
               Preuve Visuelle (Optionnelle)
+              {CRITICITES_GRAVES.includes(data.criticite as string) && (
+                <span className="ml-1 text-[8px] font-bold text-amber-600 normal-case">· utile si une photo est possible (non obligatoire en souterrain)</span>
+              )}
             </label>
             <label
               className="w-full h-[52px] border-2 border-dashed rounded-2xl flex items-center justify-center gap-3 transition-all cursor-pointer overflow-hidden bg-slate-50 border-slate-200 hover:border-hydro"
@@ -1537,11 +1736,11 @@ export function AnomalyForm({ onSuccess, getZonesForSite, onDirtyChange }: { onS
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
             <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
-              Action Corrective Immédiate
+              Action corrective (à réaliser)
             </label>
             <input
               className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-5 py-4 font-black text-xs h-[52px] focus:outline-none focus:ring-2 focus:ring-hydro"
-              placeholder="Ce qui doit être fait..."
+              placeholder="Ce qui doit être fait pour résoudre durablement..."
               value={data.actionCorrective}
               onChange={(e) =>
                 setData({ ...data, actionCorrective: e.target.value })

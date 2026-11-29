@@ -11,6 +11,7 @@ import { THEME_PRESETS_QUALITE } from '../components/SensibilisationComponents';
 import { CONDITION_REQUISE_PAR_TYPE } from '../constants/permisConditions';
 import { db } from './db';
 import { STATUT_LABELS, MODE_LABELS, FENETRE_RECIDIVE_MOIS } from '../constants/avertissement';
+import { UNITES_DECHET, DESTINATIONS_DECHET } from '../constants/dechets';
 import { splitChantiers, computeAuditStats, getCellStatus } from './auditUtils';
 
 const getSafejsPDFConstructor = (): any => {
@@ -2240,6 +2241,11 @@ export const generateAuditPDF = (data: Audit, returnDocOnly?: boolean): any => {
   else if (data.portee === 'ENVIRONNEMENT') porteeLabel = 'Environnement (ISO 14001)';
   else if (data.portee === 'MULTIPLE') porteeLabel = 'Intégré / Multi-domaines';
   doc.text(`Portée : ${porteeLabel}`, 18, 78);
+  const midColW = pageWidth / 2 - 26; // largeur d'une colonne du cadre d'informations
+  const uneLigne = (txt: string) => { const l = doc.splitTextToSize(txt, midColW - 3); return l.length > 1 ? `${l[0]}…` : l[0]; };
+  const typeVisiteLabel = data.typeVisite === 'AUDIT_INTERNE' ? 'Audit interne (§9.2)' : data.typeVisite === 'INSPECTION' ? 'Inspection terrain (§9.1.1)' : 'Non précisé (ancien rapport)';
+  doc.text(`Type : ${typeVisiteLabel}`, 18, 82);
+  doc.text(uneLigne(`Responsable de la zone : ${data.responsableZone || '—'}`), 18, 86);
   
   // Right Column (x = pageWidth / 2 + 10)
   doc.setFont('helvetica', 'bold');
@@ -2258,6 +2264,11 @@ export const generateAuditPDF = (data: Audit, returnDocOnly?: boolean): any => {
   doc.text(`Poste de Travail : ${data.poste || '—'}`, midX, 66);
   doc.text(`Objet : ${data.objetVisite || '—'}`, midX, 70);
   doc.text(`Personnes : ${data.personnesRencontrees || '—'}`, midX, 74);
+  doc.text(uneLigne(`Critères et périmètre : ${data.objectifAudit || '—'}`), midX, 78);
+  const resTravLabel = data.resultatsTravailleursDate
+    ? `${new Date(data.resultatsTravailleursDate + 'T00:00:00').toLocaleDateString('fr-FR')}${data.resultatsTravailleursMoyen ? ` · ${data.resultatsTravailleursMoyen}` : ''}`
+    : 'Pas encore présentés';
+  doc.text(uneLigne(`Résultats aux travailleurs : ${resTravLabel}`), midX, 82);
   
   // 3. Draw Summary cards on page 1 (under y=96)
   doc.setFont('helvetica', 'bold');
@@ -3251,7 +3262,8 @@ export const generateEvenementPDF = async (dataInput: Evenement, returnDocOnly?:
     }
     const data = { ...dataInput, photo: safePhoto };
     const doc = new ResolvedjsPDF();
-    addHeader(doc, `NOTIFICATION D'ÉVÉNEMENT - ${data.type}`);
+    const analyseFaite = !!(data.causeRacine || '').trim();
+    addHeader(doc, `${analyseFaite ? "RAPPORT D'ÉTUDE" : 'PRÉ-RAPPORT DE DÉCLARATION'} - ${data.type}`);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11);
     doc.setTextColor(153, 27, 27); // Accent Red
@@ -3261,7 +3273,7 @@ export const generateEvenementPDF = async (dataInput: Evenement, returnDocOnly?:
       head: [['Champ', 'Détails']],
       body: [
         ['Site', data.site], ['Nature', data.type], ['Date/Heure', `${data.date} ${data.heure}`],
-        ['Agent', `${data.prenom} ${data.nom}`], ['Lieu', data.localisation],
+        ['Agent', data.aucunePersonne ? 'Aucune personne concernée' : `${data.prenom} ${data.nom}`], ['Lieu', data.localisation],
         ['Accident avec Arrêt ?', data.estLTA ? `OUI (${data.joursPerdus || 0} Jours Perdus)` : 'NON'],
         ['Type de Lésion', data.typeLesion || 'Non spécifié'],
         ['Partie du Corps Touchée', data.partieCorps || 'Non spécifié'],
@@ -3269,7 +3281,16 @@ export const generateEvenementPDF = async (dataInput: Evenement, returnDocOnly?:
         ['Ishikawa - Matériel', data.ishikawaMateriel || 'N/A'],
         ['Ishikawa - Milieu', data.ishikawaMilieu || 'N/A'],
         ['Ishikawa - Méthode', data.ishikawaMethode || 'N/A'],
-        ['Faits', data.causeDirecte], ['RCA', data.causeRacine]
+        ['Faits', data.causeDirecte],
+        ['Mesures immédiates', data.mesuresImmediates || 'N/A'],
+        ['RCA', data.causeRacine || 'N/A'],
+        ['Donneur d\'ordre informé le', data.donneurOrdreInformeLe || 'N/A'],
+        ['Étude du donneur d\'ordre', data.etudeDonneurOrdre
+          ? ({ NON_DEMANDEE: 'Non demandée', EN_ATTENTE: 'En attente', RECUE: `Reçue le ${data.etudeDonneurOrdre.dateReception || ''}${data.etudeDonneurOrdre.reference ? ' (réf. ' + data.etudeDonneurOrdre.reference + ')' : ''}` } as any)[data.etudeDonneurOrdre.statut] || 'N/A'
+          : 'N/A'],
+        ...[data.planAction, ...(data.planActionsSupplementaires || [])]
+          .filter(Boolean)
+          .map((a: any, i: number) => [`Action ${i + 1}`, `${a.description} — ${a.responsable} — avant le ${a.delai} — ${a.statut === 'TERMINE' || a.statut === 'FAIT' ? 'Terminée' : a.statut === 'EN COURS' ? 'En cours' : 'À faire'}`]),
       ],
       headStyles: { fillColor: [17, 24, 39] }
     });
@@ -3284,7 +3305,7 @@ export const generateEvenementPDF = async (dataInput: Evenement, returnDocOnly?:
     if (returnDocOnly) {
       return doc;
     }
-    savePDFResiliently(doc, `Event_${data.type}_${(data.id || 'err').slice(0,5)}.pdf`);
+    savePDFResiliently(doc, `${analyseFaite ? 'Etude' : 'PreRapport'}_${data.type}_${(data.id || 'err').slice(0,5)}.pdf`);
     return doc;
   } catch (pdfError: any) {
     console.error("Critical error while generating event PDF, retrying without photo...", pdfError);
@@ -3756,9 +3777,13 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
       ['Annexe J', 'Surveillance & Mesures Environnementales (Eau, Gasoil, Poussières)', 'ISO 14001 Clauses 9.1 & 8.1', 'Relevés d\'impact & Rejets miniers'],
       ['Annexe K', 'Permis de Travail Miniers & Activités Critiques (Tir, Confiné, Feu)', 'ISO 45001 Clause 8.1', 'Permis de travail délivrés (PTW)'],
       ['Annexe L', 'Métrologie & Étalonnage des Équipements Critiques (4-Gaz, Anémomètres)', 'ISO 45001 §9.1.1', 'Chaîne métrologique & Échéances'],
-      ['Annexe M', 'Évaluation & Suivi HSE des Sous-Traitants & Fournisseurs', 'ISO 45001 / ISO 9001 §8.1.4', 'Fiches d\'homologation & Suivi'],
-      ['Annexe N', 'Satisfaction des Donneurs d\'Ordre & Conformité Marchande', 'ISO 9001 Clause 9.1.2', 'Évaluations clients & Réclamations'],
+      ['Annexe M', 'Évaluation & Suivi HSE des Sous-Traitants & Fournisseurs', 'ISO 45001 §8.1.4 / ISO 9001 §8.4', 'Fiches d\'homologation & Suivi'],
+      ['Annexe N', 'Satisfaction des Donneurs d\'Ordre & Conformité Marchande', 'ISO 9001 Clause 9.1.2', 'Retours du client & suite donnée'],
       ['Annexe O', 'Préparation aux Urgences, PUI & Sauvetage Minier (Simulations fond)', 'ISO 45001 / ISO 14001 §8.2', 'Exercices d\'évacuation & PUI'],
+      ['Annexe P', 'Enlèvements de Déchets Dangereux & Bordereaux', 'ISO 14001:2026 §8.1', 'Registre des enlèvements & preuves'],
+      ['Annexe Q', 'Attachements Mensuels du Client & Réserves', 'ISO 9001:2026 §8.6 / §9.1.1', 'Attachements signés & réserves'],
+      ['Annexe R', 'Biens Fournis par le Client (Inventaire & Vérification)', 'ISO 9001:2026 §8.5.3', 'Inventaire, état & notifications'],
+      ['Annexe S', 'Contrats & Avenants du Donneur d\'Ordre (Revue avant engagement)', 'ISO 9001:2026 §8.2.3 / §8.2.4', 'Revues de contrats & avenants'],
       ['Clôture', 'Engagement de la Direction Générale & Visas d\'Auditabilité', 'Gouvernance SMI', 'Procès-verbal tripartite et signatures']
     ],
     theme: 'grid',
@@ -4086,7 +4111,21 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
     .sort((a, b) => (b.scoreGlobal || 0) - (a.scoreGlobal || 0));
 
   const satisfactionsList = db.getSatisfactionClients(isAllSites ? undefined : site)
-    .filter(s => isAllSites || s.site === site || s.site === 'TOUS');
+    .filter(s => isAllSites || s.site === site || s.site === 'TOUS')
+    .sort((a, b) => (b.dateRetour || b.periode || '').localeCompare(a.dateRetour || a.periode || ''));
+
+  const dechetsList = db.getEnlevementsDechets()
+    .filter(x => isAllSites || x.site === site)
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const attachementsList = db.getAttachementsMensuels()
+    .filter(x => isAllSites || x.site === site)
+    .sort((a, b) => (b.periode || '').localeCompare(a.periode || ''));
+  const biensList = db.getBiensClient()
+    .filter(x => isAllSites || x.site === site)
+    .sort((a, b) => (b.dateVerification || '').localeCompare(a.dateVerification || ''));
+  const contratsList = db.getContratsClient()
+    .filter(x => isAllSites || x.site === site)
+    .sort((a, b) => (b.dateRevue || '').localeCompare(a.dateRevue || ''));
 
   const allAlertsForSite = db.getEmergencyAlerts()
     .filter(a => isAllSites || a.site === site || a.site === 'TOUS')
@@ -4544,11 +4583,15 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
     const evalResult = db.getEnvMonitoringEvaluation(m);
     const statusText = !evalResult.evaluable ? 'NON ÉVALUÉ' : (evalResult.conforme ? 'CONFORME ✓' : 'ÉCART / CAPA');
     return [
-      m.date || '-',
+      m.periode || m.date || '-',
       m.site || '',
       m.consommationEau != null ? `${m.consommationEau.toLocaleString()} m³` : '-',
       m.consommationGasoil != null ? `${m.consommationGasoil.toLocaleString()} L` : '-',
-      m.poussieres != null ? `${m.poussieres} mg/m³` : '-',
+      [
+        m.arrosage ? `Arrosage ${m.arrosage === 'OUI' ? 'oui' : m.arrosage === 'PARTIEL' ? 'partiel' : 'non'}` : '',
+        m.poussiereConstatee ? `poussière ${m.poussiereConstatee === 'AUCUNE' ? 'aucune' : m.poussiereConstatee === 'PONCTUELLE' ? 'ponctuelle' : 'permanente'}` : '',
+        m.poussieres != null ? `mesure donneur d'ordre ${m.poussieres} mg/m³` : '',
+      ].filter(Boolean).join(', ') || '-',
       m.dechetsProduits != null ? `${m.dechetsProduits.toLocaleString()} kg` : '-',
       statusText
     ];
@@ -4556,7 +4599,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
 
   autoTable(doc, {
     startY: 32,
-    head: [['DATE', 'SITE', 'EAU (m³)', 'GASOIL (L)', 'POUSSIÈRES (mg/m³)', 'DÉCHETS (kg)', 'CONFORMITÉ']],
+    head: [['MOIS', 'SITE', 'EAU (m³)', 'GASOIL (L)', 'POUSSIÈRES (arrosage / constat)', 'DÉCHETS (kg)', 'CONFORMITÉ']],
     body: envRows.length > 0 ? envRows : [['-', 'Aucun relevé environnemental enregistré ce mois', '-', '-', '-', '-', '-']],
     theme: 'striped',
     headStyles: { fillColor: [16, 185, 129], textColor: [255, 255, 255], fontStyle: 'bold' },
@@ -4567,9 +4610,11 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   const totalEau = envMonitoringList.reduce((acc, c) => acc + (c.consommationEau || 0), 0);
   const totalGasoil = envMonitoringList.reduce((acc, c) => acc + (c.consommationGasoil || 0), 0);
   const totalDechets = envMonitoringList.reduce((acc, c) => acc + (c.dechetsProduits || 0), 0);
-  const moyPoussieres = envMonitoringList.length > 0 
-    ? (envMonitoringList.reduce((acc, c) => acc + (c.poussieres || 0), 0) / envMonitoringList.length).toFixed(1)
-    : '0.0';
+  const mesuresPoussieres = envMonitoringList.filter(c => c.poussieres != null);
+  const nbArrosageOui = envMonitoringList.filter(c => c.arrosage === 'OUI').length;
+  const bilanPoussieres = mesuresPoussieres.length > 0
+    ? `mesures du donneur d'ordre : moyenne ${(mesuresPoussieres.reduce((acc, c) => acc + (c.poussieres || 0), 0) / mesuresPoussieres.length).toFixed(1)} mg/m³ (${mesuresPoussieres.length} relevé(s))`
+    : `pas de mesure (maîtrise par arrosage : ${nbArrosageOui}/${envMonitoringList.length} mois avec arrosage systématique)`;
 
   const lastTableY = (doc as any).lastAutoTable?.finalY || 100;
   if (lastTableY < 230) {
@@ -4586,8 +4631,8 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
     doc.setFontSize(8);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(71, 85, 105);
-    doc.text(`• Eau consommée : ${totalEau.toLocaleString()} m³    • Gasoil engins fond/surface : ${totalGasoil.toLocaleString()} L`, 18, lastTableY + 22);
-    doc.text(`• Poussières moyennes galerie : ${moyPoussieres} mg/m³ (Seuil VLEP < 5 mg/m³)    • Déchets générés : ${totalDechets.toLocaleString()} kg`, 18, lastTableY + 28);
+    doc.text(`• Eau consommée : ${totalEau.toLocaleString()} m³    • Gasoil : ${totalGasoil.toLocaleString()} L    • Déchets produits : ${totalDechets.toLocaleString()} kg`, 18, lastTableY + 22);
+    doc.text(`• Poussières : ${bilanPoussieres}`, 18, lastTableY + 28);
   }
 
   // -------------------------------------------------------------
@@ -4737,7 +4782,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   doc.setFontSize(13);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(26, 26, 46);
-  doc.text("ANNEXE M — ÉVALUATION & SUIVI HSE DES SOUS-TRAITANTS MINIERS (CLAUSE 8.1.4)", 14, 20);
+  doc.text("ANNEXE M — ÉVALUATION & SUIVI HSE DES SOUS-TRAITANTS MINIERS (ISO 45001 §8.1.4 · ISO 9001 §8.4)", 14, 20);
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);
@@ -4791,33 +4836,45 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   doc.setFontSize(13);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(26, 26, 46);
-  doc.text("ANNEXE N — SATISFACTION DES DONNEURS D'ORDRE & QUALITÉ MARCHANDE (ISO 9001 §9.1.2)", 14, 20);
+  doc.text("ANNEXE N — RETOURS DES DONNEURS D'ORDRE (ISO 9001 §9.1.2)", 14, 20);
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);
-  doc.text(`Surveillance de la perception des clients miniers et conformité des expéditions (${siteLabel})`, 14, 25);
+  doc.text(`Retours du client / donneur d'ordre et suite donnée (${siteLabel})`, 14, 25);
   doc.line(14, 28, 196, 28);
 
-  const satRows = satisfactionsList.map(s => [
-    s.client,
-    s.site,
-    s.periode,
-    `${s.tauxSatisfaction}%`,
-    `${s.tauxConformiteLots}%`,
-    String(s.nbReclamations || 0),
-    s.commentaires || 'Conformité analytique et physique validée'
-  ]);
+  const CTX: Record<string, string> = { COMITE_SECURITE: 'Comité sécurité Hydromines', COMITE_CLIENT: 'Comité du client', VISITE: 'Visite de chantier', APPEL: 'Appel ou message', AUTRE: 'Autre' };
+  const APP: Record<string, string> = { POSITIF: 'Positif', NEUTRE: 'Neutre', A_AMELIORER: 'À améliorer' };
+  const anomaliesAnnexeN = db.getAnomalies();
+  const suiteDonnee = (s: typeof satisfactionsList[number]): string => {
+    if (s.appreciation !== 'A_AMELIORER') return '-';
+    const ano = anomaliesAnnexeN.find(x => x.id === s.anomalyId);
+    return ano ? `${ano.ref} — ${ano.statut}${ano.delai ? ` (délai ${ano.delai})` : ''}` : 'Aucune action liée';
+  };
+  const satRows = satisfactionsList.map(s => s.typeSaisie === 'RETOUR'
+    ? [
+        s.client, s.site, s.dateRetour || s.periode,
+        `${CTX[s.contexte || 'AUTRE'] || ''}${s.donnePar ? ` — ${s.donnePar}${s.fonctionDonnePar ? ` (${s.fonctionDonnePar})` : ''}` : ''}${s.recuPar ? `\nReçu par : ${s.recuPar}` : ''}${s.pvReference ? `\nRéf. : ${s.pvReference}` : ''}${s.scanUrl ? '\nScan joint' : ''}`,
+        APP[s.appreciation || 'NEUTRE'] || '', s.contenu || '', suiteDonnee(s)
+      ]
+    : s.typeSaisie === 'AUCUN_RETOUR'
+      ? [s.client, s.site, s.periode, '-', 'Aucun retour ce mois', '', '-']
+      : [s.client, s.site, s.periode, 'Ancien relevé', s.tauxSatisfaction != null ? `${s.tauxSatisfaction} %` : '-', s.commentaires || '', '-']);
 
   autoTable(doc, {
     startY: 32,
-    head: [['DONNEUR D\'ORDRE / CLIENT', 'SITE', 'PÉRIODE', 'SATISFACTION', 'CONFORMITÉ LOTS', 'RÉCLAMATIONS', 'APPRÉCIATION QUALITÉ']],
-    body: satRows.length > 0 ? satRows : [['-', 'Aucune évaluation de satisfaction enregistrée', '-', '-', '-', '-', '-']],
+    head: [['CLIENT', 'SITE', 'DATE', 'CONTEXTE ET INTERLOCUTEUR', 'APPRÉCIATION', 'REMARQUES DU CLIENT', 'SUITE DONNÉE']],
+    body: satRows.length > 0 ? satRows : [['-', 'Aucun retour du client enregistré', '-', '-', '-', '-', '-']],
     theme: 'striped',
     headStyles: { fillColor: [212, 175, 55], textColor: [26, 26, 46], fontStyle: 'bold' },
-    styles: { fontSize: 7.5, cellPadding: 2.2 },
+    styles: { fontSize: 7, cellPadding: 2 },
     columnStyles: {
-      0: { cellWidth: 44 },
-      6: { cellWidth: 50 }
+      0: { cellWidth: 24 },
+      1: { cellWidth: 14 },
+      2: { cellWidth: 19 },
+      3: { cellWidth: 35 },
+      4: { cellWidth: 24 },
+      6: { cellWidth: 30 }
     }
   });
 
@@ -4855,6 +4912,119 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
       0: { cellWidth: 28 },
       2: { cellWidth: 68 }
     }
+  });
+
+  // -------------------------------------------------------------
+  // ANNEXES P à S — registres de saisie terrain (déchets, attachements, biens du client, contrats)
+  // -------------------------------------------------------------
+  const enteteAnnexe = (titre: string, sousTitre: string) => {
+    doc.addPage();
+    doc.setFontSize(13);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(26, 26, 46);
+    doc.text(titre, 14, 20);
+    doc.setFontSize(8.5);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(100, 116, 139);
+    doc.text(sousTitre, 14, 25);
+    doc.line(14, 28, 196, 28);
+  };
+
+  // ANNEXE P — ENLÈVEMENTS DE DÉCHETS (ISO 14001:2026 §8.1)
+  enteteAnnexe("ANNEXE P — ENLÈVEMENTS DE DÉCHETS ET BORDEREAUX (ISO 14001:2026 §8.1)",
+    `Registre des enlèvements avec collecteur, destination et bordereau (${siteLabel}) — ${dechetsList.length} enlèvement(s)`);
+  autoTable(doc, {
+    startY: 32,
+    head: [['DATE', 'SITE', 'TYPE DE DÉCHET', 'QUANTITÉ', 'COLLECTEUR (AUTORISATION)', 'DESTINATION', 'BORDEREAU']],
+    body: dechetsList.length > 0 ? dechetsList.map(x => [
+      x.date || '-',
+      x.site,
+      `${x.typeDechet}${x.dangereux ? ' (dangereux)' : ''}${x.origine ? `\nOrigine : ${x.origine}` : ''}`,
+      x.quantite !== undefined ? `${x.quantite} ${UNITES_DECHET[x.unite || 'KG']}` : `${x.quantiteKg ?? 0} kg`,
+      `${x.collecteur}${x.autorisationCollecteur ? `\nAutorisation : ${x.autorisationCollecteur}` : ''}`,
+      x.destination ? DESTINATIONS_DECHET[x.destination] : '-',
+      `${x.numeroBordereau}${x.scanUrl ? '\nScan joint' : '\nSans scan'}`
+    ]) : [['-', 'Aucun enlèvement de déchets enregistré', '-', '-', '-', '-', '-']],
+    theme: 'striped',
+    headStyles: { fillColor: [22, 163, 74], textColor: [255, 255, 255], fontStyle: 'bold' },
+    styles: { fontSize: 7, cellPadding: 2 },
+    columnStyles: { 0: { cellWidth: 19 }, 1: { cellWidth: 14 }, 3: { cellWidth: 20 } }
+  });
+
+  // ANNEXE Q — ATTACHEMENTS MENSUELS (ISO 9001:2026 §8.6 et §9.1.1)
+  enteteAnnexe("ANNEXE Q — ATTACHEMENTS MENSUELS DU CLIENT (ISO 9001:2026 §8.6 / §9.1.1)",
+    `Attachements envoyés et signés par le client, avec réserves et suite donnée (${siteLabel}) — ${attachementsList.length} attachement(s)`);
+  const anomaliesAnnexeQ = db.getAnomalies();
+  autoTable(doc, {
+    startY: 32,
+    head: [['PÉRIODE', 'SITE', 'CLIENT', 'STATUT', 'ENVOI / SIGNATURE', 'SIGNATAIRE', 'RÉSERVES ET SUITE DONNÉE']],
+    body: attachementsList.length > 0 ? attachementsList.map(x => {
+      const signe = !x.statut || x.statut === 'SIGNE';
+      const ano = x.reservesAnomalyId ? anomaliesAnnexeQ.find(a => a.id === x.reservesAnomalyId) : undefined;
+      const reserves = (x.reserves || '').trim();
+      return [
+        x.periode, x.site, x.client,
+        signe ? `Signé${x.scanUrl ? ' (scan joint)' : ''}` : 'En attente de signature',
+        `${x.dateEnvoi ? `Envoi : ${x.dateEnvoi}` : ''}${x.dateSignature ? `${x.dateEnvoi ? '\n' : ''}Signé : ${x.dateSignature}` : ''}` || '-',
+        x.signataire ? `${x.signataire}${x.fonctionSignataire ? ` (${x.fonctionSignataire})` : ''}` : '-',
+        reserves ? `${reserves}${ano ? `\nSuite : ${ano.ref} — ${ano.statut}` : '\nAucune action liée'}` : 'Sans réserve'
+      ];
+    }) : [['-', 'Aucun attachement mensuel enregistré', '-', '-', '-', '-', '-']],
+    theme: 'striped',
+    headStyles: { fillColor: [37, 99, 235], textColor: [255, 255, 255], fontStyle: 'bold' },
+    styles: { fontSize: 7, cellPadding: 2 },
+    columnStyles: { 0: { cellWidth: 17 }, 1: { cellWidth: 14 }, 3: { cellWidth: 24 }, 4: { cellWidth: 26 } }
+  });
+
+  // ANNEXE R — BIENS FOURNIS PAR LE CLIENT (ISO 9001:2026 §8.5.3)
+  enteteAnnexe("ANNEXE R — BIENS FOURNIS PAR LE CLIENT (ISO 9001:2026 §8.5.3)",
+    `Inventaire, vérification et notification au client en cas de perte ou de dégât (${siteLabel}) — ${biensList.length} bien(s)`);
+  const ETAT_BIEN: Record<string, string> = { BON: 'Bon état', ENDOMMAGE: 'Endommagé', PERDU: 'Perdu', IMPROPRE: "Impropre à l'usage" };
+  const anomaliesAnnexeR = db.getAnomalies();
+  autoTable(doc, {
+    startY: 32,
+    head: [['CLIENT', 'SITE', 'BIEN (IDENTIFIANT)', 'QTÉ', 'ÉTAT', 'DERNIÈRE VÉRIFICATION', 'NOTIFICATION AU CLIENT / SUITE']],
+    body: biensList.length > 0 ? biensList.map(x => {
+      const ano = x.anomalyId ? anomaliesAnnexeR.find(a => a.id === x.anomalyId) : undefined;
+      const notif = x.etat !== 'BON'
+        ? `${x.dateNotificationClient ? `Notifié le ${x.dateNotificationClient}` : 'Notification non enregistrée'}${x.notificationResume ? `\n${x.notificationResume}` : ''}${ano ? `\nSuite : ${ano.ref} — ${ano.statut}` : ''}`
+        : '-';
+      return [
+        x.client, x.site,
+        `${x.designation}${x.identifiant ? ` (${x.identifiant})` : ''}${x.emplacement ? `\n${x.emplacement}` : ''}`,
+        `${x.quantite} ${x.unite || 'unités'}`,
+        `${ETAT_BIEN[x.etat] || x.etat}${x.restitueLe ? `\nRestitué le ${x.restitueLe}` : ''}`,
+        `${x.dateVerification || '-'}${x.verifiePar ? `\npar ${x.verifiePar}` : ''}`,
+        notif
+      ];
+    }) : [['-', 'Aucun bien du client enregistré', '-', '-', '-', '-', '-']],
+    theme: 'striped',
+    headStyles: { fillColor: [124, 58, 237], textColor: [255, 255, 255], fontStyle: 'bold' },
+    styles: { fontSize: 7, cellPadding: 2 },
+    columnStyles: { 1: { cellWidth: 14 }, 3: { cellWidth: 18 }, 4: { cellWidth: 24 }, 5: { cellWidth: 26 } }
+  });
+
+  // ANNEXE S — CONTRATS ET AVENANTS (ISO 9001:2026 §8.2.3 et §8.2.4)
+  enteteAnnexe("ANNEXE S — CONTRATS ET AVENANTS (ISO 9001:2026 §8.2.3 / §8.2.4)",
+    `Revue des exigences avant l'engagement et mise à jour des documents (${siteLabel}) — ${contratsList.length} contrat(s) ou avenant(s)`);
+  autoTable(doc, {
+    startY: 32,
+    head: [['TYPE / RÉFÉRENCE', 'SITE', 'CLIENT — OBJET', 'REVUE (DATE, PAR)', 'POINTS REVUS §8.2.3.1', 'ÉCARTS RÉSOLUS', 'AVENANT : DOCUMENTS ET COMMUNICATION (§8.2.4)']],
+    body: contratsList.length > 0 ? contratsList.map(x => [
+      `${x.type === 'AVENANT' ? 'Avenant' : 'Contrat'}\n${x.reference}`,
+      x.site,
+      `${x.client}\n${x.objet}`,
+      `${x.dateRevue || '-'}\n${x.revuePar || ''}\nEngagement : ${x.dateEngagement || '-'}`,
+      (x.pointsRevus || []).map(pt => pt.toLowerCase()).join(', ') || '-',
+      x.ecartsResolus || '-',
+      x.type === 'AVENANT'
+        ? `${x.documentsMisAJour || '-'}\nCommuniqué le ${x.dateCommunication || '-'}${x.communiqueA ? ` à ${x.communiqueA}` : ''}`
+        : '-'
+    ]) : [['-', 'Aucun contrat ni avenant enregistré', '-', '-', '-', '-', '-']],
+    theme: 'striped',
+    headStyles: { fillColor: [217, 119, 6], textColor: [255, 255, 255], fontStyle: 'bold' },
+    styles: { fontSize: 7, cellPadding: 2 },
+    columnStyles: { 1: { cellWidth: 14 }, 4: { cellWidth: 20 } }
   });
 
   // -------------------------------------------------------------
