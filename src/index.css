@@ -119,3 +119,10 @@
 }
 
 
+
+/* Salle d'audit : fiche ouverte depuis une preuve, entourée en or */
+[data-focus-actif] {
+  outline: 3px solid #D4AF37;
+  outline-offset: 4px;
+  box-shadow: 0 0 0 10px rgba(212, 175, 55, 0.22);
+}

@@ -203,7 +203,7 @@ export function BiensClientPanel({
     <p className="text-xs font-bold text-slate-400">Aucun bien du client inventorié.</p>
   ) : (
     visible.map((b) => (
-      <div key={b.id} data-testid="bien-row" className="flex items-start justify-between gap-3 text-[11px] font-bold text-slate-600">
+      <div key={b.id} data-focus-id={b.id} data-testid="bien-row" className="flex items-start justify-between gap-3 text-[11px] font-bold text-slate-600">
         <p className={b.restitueLe ? "text-slate-400" : ""}>
           {b.site} • {b.designation}{b.identifiant ? ` (${b.identifiant})` : ""} ×{b.quantite}{b.unite && b.unite !== "unités" ? ` ${b.unite}` : ""}{b.emplacement ? ` • ${b.emplacement}` : ""} • {b.client} — vérifié le {b.dateVerification}{b.verifiePar ? ` par ${b.verifiePar}` : ""} • {etatLabel(b.etat)}
           {b.etat !== "BON" && b.dateNotificationClient ? ` • notifié le ${b.dateNotificationClient}` : ""}

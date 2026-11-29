@@ -1,4 +1,5 @@
 import React from "react";
+import { pageDuFocus } from "../lib/focusPreuve";
 
 export function Pagination({
   items,
@@ -11,7 +12,8 @@ export function Pagination({
   renderItem: (item: any, idx: number) => React.ReactNode;
   noItemsMessage?: string;
 }) {
-  const [currentPage, setCurrentPage] = React.useState(1);
+  // Ouverte depuis la salle d'audit : on commence à la page qui contient la fiche demandée
+  const [currentPage, setCurrentPage] = React.useState(() => pageDuFocus(items, itemsPerPage) ?? 1);
   const totalPages = Math.ceil(items.length / itemsPerPage);
 
   // Si la liste rétrécit (filtre, suppression), on revient à une page existante

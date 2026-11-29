@@ -884,6 +884,7 @@ export function CAPAModule() {
             return (
               <motion.div
                 key={a.id}
+                data-focus-id={a.id}
                 layout
                 className={`bg-white p-6 rounded-[2.5rem] shadow-sm border relative overflow-hidden group transition-all duration-300 ${
                   isEscalated 

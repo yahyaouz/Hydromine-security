@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { Leaf, Smile } from "lucide-react";
+import { lireFocusPreuve } from "../lib/focusPreuve";
 import { db } from "../lib/db";
 import { EnvMonitoring, RisqueRegistre, SatisfactionClientDonneurOrdre, Site, UserProfile } from "../types";
 import { canWriteData, isSuperUser, lockedSiteOf } from "../lib/permissions";
@@ -88,7 +89,7 @@ export function EnvSatisfactionPanel({
   const [satMotif, setSatMotif] = useState("");
   const draftSatId = useRef<string>(crypto.randomUUID());
   const [satError, setSatError] = useState<string | null>(null);
-  const [voirToutSat, setVoirToutSat] = useState(false);
+  const [voirToutSat, setVoirToutSat] = useState(() => Boolean(lireFocusPreuve())); // ouvert depuis la salle d'audit : liste complète
   const [voirToutEnv, setVoirToutEnv] = useState(false);
   const [satList, setSatList] = useState<SatisfactionClientDonneurOrdre[]>(() => db.getSatisfactionClients());
 
@@ -628,7 +629,7 @@ export function EnvSatisfactionPanel({
           {visibleSat.length === 0 ? (
             <p className="text-xs font-bold text-slate-400">Aucun retour du client enregistré.</p>
           ) : listeSat.map((s) => (
-            <p key={s.id} className="text-[11px] font-bold text-slate-600">
+            <p key={s.id} data-focus-id={s.id} className="text-[11px] font-bold text-slate-600">
               {ligneSat(s)}
               {s.scanUrl && s.scanUrl.startsWith("https://") && <> • <a href={s.scanUrl} target="_blank" rel="noopener noreferrer" className="text-indigo-600 underline">scan</a></>}
               {s.typeSaisie && s.site !== "TOUS" && <> <button type="button" onClick={() => startEditSat(s)} className="text-indigo-600 underline cursor-pointer">Corriger</button></>}

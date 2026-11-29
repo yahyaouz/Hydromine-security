@@ -55,6 +55,7 @@ const FournisseursModule = lazy(() => import("./components/RisquesObjectifsCompo
 const CartographieProcessusModule = lazy(() => import("./components/CartographieProcessusComponents").then(m => ({ default: m.CartographieProcessusModule })));
 const PermisTravailModule = lazy(() => import("./components/PermisTravailComponents").then(m => ({ default: m.PermisTravailModule })));
 import { EmergencyAlertBanner } from "./components/EmergencyAlertBanner";
+import { poserFocusPreuve, chercherFiche, type FocusPreuve } from "./lib/focusPreuve";
 import { isSuperUser, seesAllSites, canValidate, canWriteData, sessionRoleOf, roleLabel, roleLabelFromStored, hasValidSiteAssignment } from "./lib/permissions";
 
 
@@ -73,13 +74,22 @@ export default function App() {
   // Salle d'audit : une preuve ouverte dans sa page garde un bouton « Retour à la salle d'audit »
   const [retourSalle, setRetourSalle] = useState(false);
   const [settingsTabInitial, setSettingsTabInitial] = useState<"HEURES" | "CHANTIERS" | "MESSAGERIE" | undefined>(undefined);
-  const ouvrirPreuve = (cible: { tab: string; settingsTab?: "HEURES" | "CHANTIERS" | "MESSAGERIE" }) => {
+  // Fiche précise à montrer (salle d'audit v2) : cherchée sur la page ouverte, puis entourée en or
+  const [focusPreuve, setFocusPreuve] = useState<FocusPreuve | null>(null);
+  const [etatFocus, setEtatFocus] = useState<"CHERCHE" | "TROUVE" | "ABSENT" | null>(null);
+  const oublierFocus = () => { poserFocusPreuve(null); setFocusPreuve(null); setEtatFocus(null); };
+  const ouvrirPreuve = (cible: { tab: string; settingsTab?: "HEURES" | "CHANTIERS" | "MESSAGERIE" }, focus?: FocusPreuve) => {
+    poserFocusPreuve(focus || null); setFocusPreuve(focus || null); setEtatFocus(focus ? "CHERCHE" : null);
     setSettingsTabInitial(cible.settingsTab);
     setRetourSalle(true);
     setActiveTab(cible.tab);
     if (typeof window !== "undefined") window.scrollTo({ top: 0 });
   };
-  useEffect(() => { if (activeTab === "salle_audit") setRetourSalle(false); }, [activeTab]);
+  useEffect(() => { if (activeTab === "salle_audit") { setRetourSalle(false); oublierFocus(); } }, [activeTab]);
+  useEffect(() => {
+    if (!focusPreuve || activeTab === "salle_audit") return;
+    return chercherFiche(focusPreuve.id, setEtatFocus);
+  }, [focusPreuve, activeTab]);
   const [teslaMode, setTeslaMode] = useState(
     () => lsGet("teslaMode") === "true",
   );
@@ -596,6 +606,7 @@ export default function App() {
 
   const handleNavClick = (tab: string) => {
     setSettingsTabInitial(undefined);
+    oublierFocus();
     setActiveTab(tab);
     setSidebarOpen(false);
   };
@@ -1587,13 +1598,22 @@ export default function App() {
             </div>
           }>
           {retourSalle && activeTab !== "salle_audit" && isUserAdmin && (
-            <button
-              data-testid="retour-salle-audit"
-              onClick={() => { setSettingsTabInitial(undefined); setActiveTab("salle_audit"); if (typeof window !== "undefined") window.scrollTo({ top: 0 }); }}
-              className="fixed bottom-6 left-6 z-50 min-h-[48px] px-5 rounded-2xl bg-gradient-to-r from-[#B8960C] via-[#D4AF37] to-amber-500 text-slate-950 text-sm font-black shadow-2xl border border-amber-700/30 flex items-center gap-2"
-            >
-              <span aria-hidden="true">←</span> Retour à la salle d'audit
-            </button>
+            <div className="fixed bottom-6 left-6 z-50 flex flex-col items-start gap-2 max-w-[calc(100vw-3rem)]">
+              {focusPreuve && etatFocus && (
+                <div data-testid="focus-preuve-etat" data-etat={etatFocus} role="status" className={`max-w-sm rounded-2xl px-4 py-2.5 text-xs font-semibold shadow-xl border ${etatFocus === "ABSENT" ? "bg-white text-red-900 border-red-300" : "bg-slate-900 text-white border-[#D4AF37]/60"}`}>
+                  {etatFocus === "CHERCHE" ? `Recherche de la fiche ${focusPreuve.ref}…`
+                    : etatFocus === "TROUVE" ? `Fiche ${focusPreuve.ref} entourée en or.`
+                    : `Fiche ${focusPreuve.ref} non affichée sur cette page (filtre de site, de mois ou de statut) : cherchez la référence ${focusPreuve.ref}.`}
+                </div>
+              )}
+              <button
+                data-testid="retour-salle-audit"
+                onClick={() => { setSettingsTabInitial(undefined); setActiveTab("salle_audit"); if (typeof window !== "undefined") window.scrollTo({ top: 0 }); }}
+                className="min-h-[48px] px-5 rounded-2xl bg-gradient-to-r from-[#B8960C] via-[#D4AF37] to-amber-500 text-slate-950 text-sm font-black shadow-2xl border border-amber-700/30 flex items-center gap-2"
+              >
+                <span aria-hidden="true">←</span> Retour à la salle d'audit
+              </button>
+            </div>
           )}
           <AnimatePresence mode="wait">
             {activeTab === "home" && (

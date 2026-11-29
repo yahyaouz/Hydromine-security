@@ -577,6 +577,7 @@ export function SensibilisationModule() {
           renderItem={(item) => (
             <motion.div
               key={item.id}
+              data-focus-id={item.id}
               layout
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}

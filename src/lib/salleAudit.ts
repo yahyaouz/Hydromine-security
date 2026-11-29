@@ -307,6 +307,45 @@ export function construireChaines(d: DonneesChaines): Chaine[] {
   return chaines.sort((a, b) => b.date.localeCompare(a.date));
 }
 
+// ─── Comparaison entre deux périodes (point 4) ───────────────────────────────
+export const rangEtat = (e: EtatPreuve) => RANG[e];
+/** +1 progrès, −1 recul, 0 inchangé */
+export function ecartEtat(avant: EtatPreuve, apres: EtatPreuve): -1 | 0 | 1 {
+  const d = RANG[apres] - RANG[avant];
+  return d > 0 ? 1 : d < 0 ? -1 : 0;
+}
+export type ModeComparaison = 'MOIS' | 'ANNEE';
+/** Mois de référence : le mois précédent, ou le même mois de l'année passée (AAAA-MM). */
+export function moisReference(mois: string, mode: ModeComparaison): string {
+  const [a, m] = mois.split('-').map(Number);
+  const d = mode === 'ANNEE' ? new Date(a - 1, m - 1, 1) : new Date(a, m - 2, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+// ─── Plan de visite (point 5) ────────────────────────────────────────────────
+/** État courant de chaque clause = son dernier pointage (les pointages ne sont jamais modifiés). */
+export function etatsVisite<T extends { cleClause: string; date: string }>(pointages: T[]): Map<string, T> {
+  const m = new Map<string, T>();
+  pointages.slice().sort((a, b) => b.date.localeCompare(a.date)).forEach(p => { if (!m.has(p.cleClause)) m.set(p.cleClause, p); });
+  return m;
+}
+
+// ─── Échantillonnage des sites, IAF MD 1:2018 éd. 2 v2 (2023) (point 6) ─────
+/** Arrondi à l'entier supérieur, sans l'erreur de virgule flottante (0,3 × 10 = 3,000…04 ne doit pas donner 4). */
+const plafond = (x: number) => Math.ceil(Number(x.toFixed(9)));
+export interface TaillesEchantillon {
+  avec: { initial: number; surveillance: number; renouvellement: number; renouvellementReduit: number };
+  sans: { initial: number; surveillance: number; renouvellement: number };
+}
+/** §6.1.3.3 : √x, 0,6√x, √x (ou 0,8√x) ; §6.2.1 sans échantillonnage : tous, 30 % par an, tous. */
+export function taillesEchantillon(nombreSites: number): TaillesEchantillon {
+  const r = Math.sqrt(nombreSites);
+  return {
+    avec: { initial: plafond(r), surveillance: plafond(0.6 * r), renouvellement: plafond(r), renouvellementReduit: plafond(0.8 * r) },
+    sans: { initial: nombreSites, surveillance: plafond(0.3 * nombreSites), renouvellement: nombreSites },
+  };
+}
+
 export const LIBELLE_CONTEXTE: Record<string, string> = {
   AUDIT_BLANC: 'Audit blanc', ETAPE_1: 'Certification initiale — étape 1', ETAPE_2: 'Certification initiale — étape 2',
   SURVEILLANCE: 'Audit de surveillance', RENOUVELLEMENT: 'Audit de renouvellement',

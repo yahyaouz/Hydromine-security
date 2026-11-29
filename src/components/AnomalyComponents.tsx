@@ -601,6 +601,7 @@ export function AnomalyModule({ onTabChange }: { onTabChange?: (tab: string) => 
                 return (
                   <motion.div
                     key={a.id}
+                    data-focus-id={a.id}
                     layout
                     className={`p-6 bg-white border rounded-[2.5rem] shadow-sm relative overflow-hidden transition-all duration-300 ${
                       isOverdue 

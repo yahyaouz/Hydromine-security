@@ -3,7 +3,7 @@ import jsPDFDefault, { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
   Sensibilisation, Evenement, Site, Avertissement, Audit, Anomaly, StatsHeures,
-  PlanAction, LegalReference, IsoScoreResult, IsoClauseScore, IsoScoreStatus
+  PlanAction, LegalReference, IsoScoreResult, IsoClauseScore, IsoScoreStatus, ConstatAudit
 } from '../types';
 import { ISO_CLAUSES_MAP, getIsoScoreStatus, getIsoScoreLabel } from '../constants/isoMapping';
 import { getDocumentExigenceLabel } from '../constants/documentsObligatoires';
@@ -3589,7 +3589,28 @@ export interface GenerateIsoAuditPdfOptions {
     iso9001: number;
     statutGlobal: IsoScoreStatus;
   }[];
+  /** Constats de la salle d'audit (annexe T). Passés seulement depuis la salle : sans eux, pas d'annexe T. */
+  constats?: ConstatAudit[];
 }
+
+const LIB_TYPE_CONSTAT: Record<string, string> = { NC_MAJEURE: 'NC majeure', NC_MINEURE: 'NC mineure', OBSERVATION: 'Observation', PISTE: "Piste d'amélioration" };
+const LIB_CONTEXTE_AUDIT: Record<string, string> = {
+  AUDIT_BLANC: 'Audit blanc', ETAPE_1: 'Certification initiale — étape 1', ETAPE_2: 'Certification initiale — étape 2',
+  SURVEILLANCE: 'Audit de surveillance', RENOUVELLEMENT: 'Audit de renouvellement',
+};
+const LIB_NORME: Record<string, string> = { ISO_45001: 'ISO 45001:2018', ISO_14001: 'ISO 14001:2026', ISO_9001: 'ISO 9001:2026' };
+const RANG_CONSTAT: Record<string, number> = { NC_MAJEURE: 0, NC_MINEURE: 1, OBSERVATION: 2, PISTE: 3 };
+const numeroClauseDe = (clauseId: string) => ISO_CLAUSES_MAP.find(c => c.id === clauseId)?.clause.match(/^\d+(?:\.\d+)*/)?.[0] || clauseId;
+/** Suite donnée à un constat : état de l'action corrective liée, lue dans les plans d'actions. */
+const suiteConstat = (c: ConstatAudit, constats: ConstatAudit[]): string => {
+  if (constats.some(x => x.remplaceId === c.id)) return 'Remplacé par un constat plus récent';
+  if (c.type !== 'NC_MAJEURE' && c.type !== 'NC_MINEURE') return "Pas d'action requise";
+  if (!c.planActionId) return 'Action corrective à créer';
+  const pa: any = db.getPlanActions().find((a: any) => a.id === c.planActionId);
+  if (!pa) return 'Action corrective créée (fiche absente de cet appareil)';
+  const st = pa.statut === 'TERMINE' ? 'terminée' : pa.statut === 'EN COURS' ? 'en cours' : 'à faire';
+  return `Action ${st} · ${pa.responsable || '—'} · délai ${pa.delai || '—'}`;
+};
 
 export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) => {
   await ensureLogoLoaded();
@@ -3784,6 +3805,7 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
       ['Annexe Q', 'Attachements Mensuels du Client & Réserves', 'ISO 9001:2026 §8.6 / §9.1.1', 'Attachements signés & réserves'],
       ['Annexe R', 'Biens Fournis par le Client (Inventaire & Vérification)', 'ISO 9001:2026 §8.5.3', 'Inventaire, état & notifications'],
       ['Annexe S', 'Contrats & Avenants du Donneur d\'Ordre (Revue avant engagement)', 'ISO 9001:2026 §8.2.3 / §8.2.4', 'Revues de contrats & avenants'],
+      ...(options.constats ? [['Annexe T', 'Constats d\'Audit (Salle d\'audit) & Suite Donnée', 'ISO 45001 / 14001 / 9001 §9.2 · §10.2', 'Constats notés pendant les audits']] : []),
       ['Clôture', 'Engagement de la Direction Générale & Visas d\'Auditabilité', 'Gouvernance SMI', 'Procès-verbal tripartite et signatures']
     ],
     theme: 'grid',
@@ -5027,6 +5049,35 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
     columnStyles: { 1: { cellWidth: 14 }, 4: { cellWidth: 20 } }
   });
 
+  // ANNEXE T — CONSTATS D'AUDIT (seulement depuis la salle d'audit)
+  if (options.constats) {
+    const listeConstats = options.constats.slice().sort((a, b) =>
+      (RANG_CONSTAT[a.type] ?? 9) - (RANG_CONSTAT[b.type] ?? 9) || (b.date || '').localeCompare(a.date || ''));
+    enteteAnnexe("ANNEXE T — CONSTATS D'AUDIT ET SUITE DONNÉE (§9.2 / §10.2)",
+      `Constats notés dans la salle d'audit, du plus grave au moins grave — ${listeConstats.length} constat(s)`);
+    autoTable(doc, {
+      startY: 32,
+      head: [['DATE ET CONTEXTE', 'TYPE', 'NORME ET CLAUSE', 'SITE', 'CONSTAT', 'SUITE DONNÉE']],
+      body: listeConstats.length > 0 ? listeConstats.map(c => [
+        `${c.date}\n${LIB_CONTEXTE_AUDIT[c.contexte] || c.contexte}`,
+        LIB_TYPE_CONSTAT[c.type] || c.type,
+        `${LIB_NORME[c.norme] || c.norme}\n§${numeroClauseDe(c.clauseId)}`,
+        c.site === 'TOUS' ? 'Tous les sites' : c.site,
+        `${c.description}${c.remplaceId ? '\n(remplace un constat erroné)' : ''}`,
+        suiteConstat(c, listeConstats)
+      ]) : [['-', '-', '-', '-', 'Aucun constat enregistré', '-']],
+      theme: 'striped',
+      headStyles: { fillColor: [153, 27, 27], textColor: [255, 255, 255], fontStyle: 'bold' },
+      styles: { fontSize: 7, cellPadding: 2 },
+      columnStyles: { 0: { cellWidth: 24 }, 1: { cellWidth: 18 }, 2: { cellWidth: 24 }, 3: { cellWidth: 16 }, 5: { cellWidth: 36 } },
+      didParseCell: (d: any) => {
+        if (d.section === 'body' && listeConstats[d.row.index] && listeConstats.some(x => x.remplaceId === listeConstats[d.row.index].id)) {
+          d.cell.styles.textColor = [148, 163, 184]; d.cell.styles.fontStyle = 'italic';
+        }
+      }
+    });
+  }
+
   // -------------------------------------------------------------
   // PAGE FINALE — DÉCLARATION OFFICIELLE ET SIGNATURES
   // -------------------------------------------------------------
@@ -5156,4 +5207,161 @@ export const generateIsoAuditPdf = async (options: GenerateIsoAuditPdfOptions) =
   const fileName = `HydroMines_Dossier_Audit_ISO_${cleanSiteName}_${cleanMoisName}.pdf`;
 
   savePDFResiliently(doc, fileName);
+};
+
+// =============================================================
+// RAPPORT D'AUDIT (audit blanc ou audit de l'organisme) — depuis la salle d'audit
+// Pas de pourcentage, pas de nom de travailleur : des comptes de clauses et des constats.
+// =============================================================
+export interface RapportAuditOptions {
+  titre: string;                 // ex. « Audit blanc — novembre 2026 »
+  contexte: string;              // ex. « Audit blanc » (libellé déjà lisible)
+  periode: string;               // ex. « du 24/11/2026 au 26/11/2026 »
+  moisPreuves: string;           // mois des preuves lues, AAAA-MM
+  auditeurs?: string;
+  sites: string[];
+  normes: string[];              // libellés, ex. « ISO 45001:2018 »
+  synthese: { norme: string; complete: number; partielle: number; sans: number; total: number }[];
+  constats: ConstatAudit[];
+  clausesARevoir: { norme: string; clause: string; titre: string; note?: string }[];
+  signataire: { nom: string; fonction: string };
+}
+
+export const generateRapportAuditPdf = async (o: RapportAuditOptions): Promise<string> => {
+  await ensureLogoLoaded();
+  const doc: any = new ResolvedjsPDF('portrait', 'mm', 'a4');
+  const aujourdHui = new Date().toLocaleDateString('fr-FR');
+  const NUIT: [number, number, number] = [26, 26, 46];
+  const OR: [number, number, number] = [212, 175, 55];
+  const GRIS: [number, number, number] = [100, 116, 139];
+
+  // Page de garde
+  doc.setFillColor(...NUIT); doc.rect(0, 0, 210, 52, 'F');
+  doc.setFillColor(...OR); doc.rect(0, 48, 210, 4, 'F');
+  const logo = getSidebarLogoBase64();
+  if (logo && logo.startsWith('data:image/')) { try { doc.addImage(logo, 'PNG', 14, 10, 30, 20); } catch { /* logo facultatif */ } }
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(...OR); doc.text('HYDROMINES HSE', 48, 24);
+  doc.setFontSize(9); doc.setTextColor(255, 255, 255); doc.text("SYSTÈME DE MANAGEMENT INTÉGRÉ · RAPPORT D'AUDIT", 48, 32);
+
+  doc.setFontSize(22); doc.setTextColor(...NUIT);
+  doc.text(doc.splitTextToSize(o.titre, 182), 14, 76);
+  doc.setFontSize(12); doc.setTextColor(...GRIS); doc.text(o.contexte, 14, 88);
+  doc.setDrawColor(...OR); doc.setLineWidth(1.2); doc.line(14, 94, 196, 94);
+
+  const infos: [string, string][] = [
+    ['Période de l’audit', o.periode],
+    ['Preuves lues', `mois ${o.moisPreuves}`],
+    ['Sites', o.sites.join(', ') || '—'],
+    ['Normes', o.normes.join(' · ') || '—'],
+    ['Auditeur(s)', o.auditeurs?.trim() || '—'],
+    ['Rapport émis le', aujourdHui],
+  ];
+  autoTable(doc, {
+    startY: 102, body: infos, theme: 'plain',
+    styles: { fontSize: 10, cellPadding: 2.5, textColor: NUIT },
+    columnStyles: { 0: { cellWidth: 48, textColor: GRIS }, 1: { fontStyle: 'bold' } },
+  });
+  doc.setFontSize(8.5); doc.setFont('helvetica', 'normal'); doc.setTextColor(...GRIS);
+  doc.text(doc.splitTextToSize("Ce rapport reprend l'état des preuves enregistrées dans la plateforme et les constats notés pendant l'audit. "
+    + "L'état d'une clause est le plus faible des sites audités. La décision de certification appartient à l'organisme certificateur.", 182), 14, 250);
+
+  // 1. Synthèse
+  doc.addPage();
+  const titreSection = (t: string, y = 22) => {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(...NUIT); doc.text(t, 14, y);
+    doc.setDrawColor(...OR); doc.setLineWidth(0.6); doc.line(14, y + 3, 196, y + 3);
+    return y + 9;
+  };
+  const yApres = () => ((doc as any).lastAutoTable?.finalY ?? 30) + 12;
+  const suiteSi = (y: number) => { if (y > 250) { doc.addPage(); return 22; } return y; };
+
+  let y = titreSection('1. Synthèse par norme');
+  autoTable(doc, {
+    startY: y,
+    head: [['NORME', 'PREUVES COMPLÈTES', 'PREUVES PARTIELLES', 'SANS PREUVE', 'CLAUSES']],
+    body: o.synthese.map(s => [s.norme, String(s.complete), String(s.partielle), String(s.sans), String(s.total)]),
+    theme: 'grid', headStyles: { fillColor: NUIT, textColor: [255, 255, 255], fontStyle: 'bold' },
+    styles: { fontSize: 9, cellPadding: 2.5, halign: 'center' }, columnStyles: { 0: { halign: 'left', fontStyle: 'bold' } },
+  });
+
+  const actifs = o.constats.filter(c => !o.constats.some(x => x.remplaceId === c.id))
+    .sort((a, b) => (RANG_CONSTAT[a.type] ?? 9) - (RANG_CONSTAT[b.type] ?? 9) || (a.date || '').localeCompare(b.date || ''));
+  const compte = (t: string) => actifs.filter(c => c.type === t).length;
+  y = suiteSi(yApres());
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...NUIT);
+  doc.text(`Constats retenus : ${compte('NC_MAJEURE')} NC majeure(s), ${compte('NC_MINEURE')} NC mineure(s), `
+    + `${compte('OBSERVATION')} observation(s), ${compte('PISTE')} piste(s) d'amélioration.`, 14, y);
+
+  // 2. Constats, du plus grave au moins grave
+  y = titreSection('2. Constats', suiteSi(y + 14));
+  autoTable(doc, {
+    startY: y,
+    head: [['TYPE', 'NORME ET CLAUSE', 'SITE', 'CONSTAT', 'DATE']],
+    body: actifs.length > 0 ? actifs.map(c => [
+      LIB_TYPE_CONSTAT[c.type] || c.type, `${LIB_NORME[c.norme] || c.norme}\n§${numeroClauseDe(c.clauseId)}`,
+      c.site === 'TOUS' ? 'Tous les sites' : c.site, c.description, c.date,
+    ]) : [['—', '—', '—', 'Aucun constat noté pendant cet audit', '—']],
+    theme: 'striped', headStyles: { fillColor: [153, 27, 27], textColor: [255, 255, 255], fontStyle: 'bold' },
+    styles: { fontSize: 8, cellPadding: 2 },
+    columnStyles: { 0: { cellWidth: 24, fontStyle: 'bold' }, 1: { cellWidth: 28 }, 2: { cellWidth: 20 }, 4: { cellWidth: 20 } },
+  });
+
+  // 3. Actions correctives (NC seulement)
+  const nc = actifs.filter(c => c.type === 'NC_MAJEURE' || c.type === 'NC_MINEURE');
+  y = titreSection('3. Actions correctives', suiteSi(yApres()));
+  autoTable(doc, {
+    startY: y,
+    head: [['NON-CONFORMITÉ', 'NORME ET CLAUSE', 'SUITE DONNÉE']],
+    body: nc.length > 0 ? nc.map(c => [`${LIB_TYPE_CONSTAT[c.type]} — ${c.site === 'TOUS' ? 'tous les sites' : c.site}`,
+      `${LIB_NORME[c.norme] || c.norme} §${numeroClauseDe(c.clauseId)}`, suiteConstat(c, o.constats)])
+      : [['Aucune non-conformité', '—', '—']],
+    theme: 'striped', headStyles: { fillColor: NUIT, textColor: [255, 255, 255], fontStyle: 'bold' },
+    styles: { fontSize: 8, cellPadding: 2 }, columnStyles: { 0: { cellWidth: 52 }, 1: { cellWidth: 44 } },
+  });
+
+  // 4. Clauses à revoir (plan de visite)
+  y = titreSection('4. Clauses à revoir', suiteSi(yApres()));
+  autoTable(doc, {
+    startY: y,
+    head: [['NORME', 'CLAUSE', 'NOTE DE L’AUDITEUR']],
+    body: o.clausesARevoir.length > 0 ? o.clausesARevoir.map(c => [c.norme, `§${c.clause} ${c.titre}`, c.note || '—'])
+      : [['—', 'Aucune clause marquée « à revoir »', '—']],
+    theme: 'striped', headStyles: { fillColor: [180, 83, 9], textColor: [255, 255, 255], fontStyle: 'bold' },
+    styles: { fontSize: 8, cellPadding: 2 }, columnStyles: { 0: { cellWidth: 30 }, 1: { cellWidth: 80 } },
+  });
+
+  // 5. Signature (nom et fonction tapés à chaque rapport)
+  y = yApres();
+  if (y > 230) { doc.addPage(); y = 22; }
+  y = titreSection('5. Validation', y);
+  doc.setDrawColor(226, 232, 240); doc.setLineWidth(0.4); doc.roundedRect(14, y, 182, 42, 3, 3, 'D');
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...GRIS);
+  doc.text('Établi par', 20, y + 9); doc.text('Date', 120, y + 9); doc.text('Signature', 120, y + 24);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...NUIT);
+  doc.text(doc.splitTextToSize(o.signataire.nom, 90), 20, y + 17);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
+  doc.text(doc.splitTextToSize(o.signataire.fonction, 90), 20, y + 25);
+  doc.text(aujourdHui, 120, y + 17);
+
+  // En-tête et pied sur chaque page, avec la date du rapport
+  const n = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= n; i++) {
+    doc.setPage(i);
+    if (i > 1) {
+      doc.setFontSize(7.5); doc.setFont('helvetica', 'bold'); doc.setTextColor(...GRIS);
+      doc.text("HYDROMINES HSE · RAPPORT D'AUDIT", 14, 10);
+      doc.setFont('helvetica', 'normal'); doc.text(o.contexte, 196, 10, { align: 'right' });
+      doc.setDrawColor(226, 232, 240); doc.setLineWidth(0.3); doc.line(14, 12, 196, 12);
+    }
+    doc.setFontSize(7.5); doc.setFont('helvetica', 'normal'); doc.setTextColor(...GRIS);
+    doc.text(`Rapport d'audit · émis le ${aujourdHui}`, 14, 287);
+    doc.text(`Page ${i}/${n}`, 196, 287, { align: 'right' });
+    doc.setDrawColor(226, 232, 240); doc.setLineWidth(0.3); doc.line(14, 283, 196, 283);
+  }
+
+  const d = new Date();
+  const jour = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const nom = `HydroMines_Rapport_Audit_${o.contexte.replace(/[^a-zA-Z0-9_-]+/g, '_')}_${jour}.pdf`;
+  savePDFResiliently(doc, nom);
+  return nom;
 };

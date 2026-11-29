@@ -10,7 +10,7 @@ import {
   PermisTravail, SatisfactionClientDonneurOrdre, AttachementMensuel, BienClient, ContratClient, AuditProgramme, EnlevementDechet, EquipementCritiqueEtalonnage,
   LoiEvaluation, ExerciceUrgence, CoordinationSite, SeuilEnv, DemandeSuppression,
   ExigenceConformite, ContexteEnvironnemental, ConditionEnv, EtapeCycleVieEnv,
-  EngagementPolitique, ConstatAudit, JournalSalleAudit
+  EngagementPolitique, ConstatAudit, JournalSalleAudit, VisiteAudit, PointageVisite
 } from '../types';
 import { libelleFonction } from '../constants/fonctions';
 import { getTodayLocalDateString, getCurrentLocalTimeString, getCurrentLocalDateTimeString, toLocalDateString } from './dateUtils';
@@ -77,6 +77,13 @@ export const estSaisieRaccourciCulture = (s: { id?: string; photo?: string | nul
 /** Collections où un enregistrement peut s'appliquer aux 5 chantiers (site « TOUS »), lisible par tous les comptes approuvés. */
 const COLLECTIONS_AVEC_COMMUNS = ['fournisseurs', 'equipements_etalonnage', 'exigences_conformite'];
 
+/** Registres dont chaque modification locale est journalisée (journal protégé : création seule côté serveur). */
+const COLLECTIONS_JOURNALISEES: Record<string, { journal: string; libelle: (x: any) => string }> = {
+  anomalies: { journal: 'anomalie_edit_logs', libelle: x => `Anomalie ${x.ref || ''} ${x.categorie ? '· ' + x.categorie : ''}`.trim() },
+  plan_actions: { journal: 'plan_action_edit_logs', libelle: x => `Action : ${String(x.description || '').slice(0, 80)}` },
+  documents_iso: { journal: 'document_edit_logs', libelle: x => `Document : ${x.titre || ''} ${x.version || ''}`.trim() },
+};
+
 class DB {
   private prefix = 'excellence_v1_';
   private listeners: (() => void)[] = [];
@@ -101,6 +108,8 @@ class DB {
 
   constructor() {
     this.initMocks();
+    // Le journal des modifications démarre après le nettoyage initial (retrait des anciennes données de démonstration)
+    this.journalActif = true;
     this.initAuth();
     this.initNetworkMonitoring();
   }
@@ -327,20 +336,20 @@ class DB {
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
       'vehicle_checks', 'locked_months', 'emergency_alerts', 'env_monitoring',
-      'audit_schedules', 'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'iso_scores', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'attachements_mensuels', 'biens_client', 'contrats_client', 'programme_audits', 'enlevements_dechets', 'equipements_etalonnage', 'fournisseurs', 'permis_travail', 'permis_edit_logs', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'demandes_suppression', 'exigences_conformite', 'contexte_environnemental', 'site_configs'
+      'audit_schedules', 'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'iso_scores', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'attachements_mensuels', 'biens_client', 'contrats_client', 'programme_audits', 'enlevements_dechets', 'equipements_etalonnage', 'fournisseurs', 'permis_travail', 'permis_edit_logs', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'demandes_suppression', 'exigences_conformite', 'contexte_environnemental', 'site_configs', 'anomalie_edit_logs', 'plan_action_edit_logs', 'document_edit_logs'
     ];
 
     if (userRole === 'SUPER_ADMIN' || userRole === 'ADMIN') {
       collections.push('accounts');
       // Salle d'audit ISO : lisible seulement par la Direction et le Superadmin (règles serveur)
-      collections.push('constats_audit', 'journal_salle_audit');
+      collections.push('constats_audit', 'journal_salle_audit', 'visites_audit', 'pointages_visite_audit');
     }
 
     const siteFilteredCollections = [
       'anomalies', 'sensibilisations', 'evenements', 'stats_heures', 
       'plan_actions', 'audits', 'avertissements', 'travailleurs', 
       'vehicle_checks', 'env_monitoring', 'documents_iso', 'revues_direction', 'registre_risques', 'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'attachements_mensuels', 'biens_client', 'contrats_client', 'programme_audits', 'enlevements_dechets', 'equipements_etalonnage', 'fournisseurs', 'permis_travail', 'permis_edit_logs',
-      'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'demandes_suppression', 'exigences_conformite', 'contexte_environnemental', 'site_configs'
+      'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'demandes_suppression', 'exigences_conformite', 'contexte_environnemental', 'site_configs', 'anomalie_edit_logs', 'plan_action_edit_logs', 'document_edit_logs'
     ];
 
 
@@ -420,7 +429,7 @@ class DB {
           });
         }
 
-        this.save(col, merged);
+        this.saveDepuisServeur(col, merged);
       }, (error) => {
         console.warn(`=== DIAGNOSTIC === setupRealtimeSync - [AVERTISSEMENT FIRESTORE] Collection: "${col}" - Code: "${error.code}" - Message: "${error.message}"`);
         // Fallback gracefully to offline/local data without crashing the applet
@@ -440,7 +449,7 @@ class DB {
           localData.forEach(item => { if (item && item.site === 'TOUS' && item.synced === false) enAttente.set(item.id, item); });
           const fusion = communs.map(c => enAttente.get(c.id) || c);
           enAttente.forEach((item, id) => { if (!communs.some(c => c.id === id)) fusion.unshift(item); });
-          this.save(col, [...localData.filter(item => !(item && item.site === 'TOUS')), ...fusion]);
+          this.saveDepuisServeur(col, [...localData.filter(item => !(item && item.site === 'TOUS')), ...fusion]);
         }, (error) => {
           console.warn(`=== DIAGNOSTIC === setupRealtimeSync - [AVERTISSEMENT FIRESTORE] Enregistrements communs "${col}" - Code: "${error.code}"`);
         });
@@ -919,7 +928,75 @@ class DB {
     }
   }
 
+  // ─── Journal protégé des anomalies, actions correctives et documents ISO (salle d'audit, version 2) ───
+  // Posé ici, à un seul endroit : toute écriture locale passe par save(). Les données reçues du serveur
+  // (journalSuspendu > 0) et le seul champ « synced » ne sont jamais journalisés.
+  private journalActif = false;
+  private journalSuspendu = 0;
+  private instantanes = new Map<string, Map<string, Record<string, any>>>();
+
+  private lireInstantane(key: string): Map<string, Record<string, any>> {
+    const m = new Map<string, Record<string, any>>();
+    try {
+      const brut = localStorage.getItem(this.prefix + key);
+      const liste = brut ? JSON.parse(brut) : [];
+      if (Array.isArray(liste)) liste.forEach((x: any) => { if (x && x.id) { const { synced, ...reste } = x; m.set(String(x.id), reste); } });
+    } catch { /* instantané vide */ }
+    return m;
+  }
+
+  private journaliser(key: string, data: any[]) {
+    const cfg = COLLECTIONS_JOURNALISEES[key];
+    if (!cfg) return;
+    const avant = this.instantanes.get(key) ?? this.lireInstantane(key);
+    const apres = new Map<string, Record<string, any>>();
+    const parId = new Map<string, any>();
+    (data || []).forEach((x: any) => {
+      if (x && x.id) {
+        const { synced, ...reste } = x;
+        // copie profonde : un objet modifié sur place plus tard ne doit pas changer l'instantané
+        apres.set(String(x.id), JSON.parse(JSON.stringify(reste)));
+        parId.set(String(x.id), x);
+      }
+    });
+    if (this.journalActif && this.journalSuspendu === 0) {
+      const user = this.getCurrentUser();
+      const val = (v: any) => (v === undefined || v === null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v)).slice(0, 300);
+      const ecrire = (refId: string, item: any, action: 'CREATION' | 'MODIFICATION' | 'SUPPRESSION', changes: { field: string; oldVal: string; newVal: string }[]) => {
+        const log = {
+          id: `log-${crypto.randomUUID()}`, refId, site: item?.site || 'TOUS', libelle: cfg.libelle(item || {}), action,
+          modifiedAt: new Date().toISOString(), modifiedBy: user?.name || 'Utilisateur inconnu', modifiedById: user?.id || 'inconnu', changes
+        };
+        this.save(cfg.journal, [log, ...this.get<any>(cfg.journal)]);
+        this.pushToFirebase(cfg.journal, log).then(ok => {
+          if (ok) this.save(cfg.journal, this.get<any>(cfg.journal).map((l: any) => l.id === log.id ? { ...l, synced: true } : l));
+        }).catch(() => undefined);
+      };
+      apres.forEach((neuf, id) => {
+        const ancien = avant.get(id);
+        if (!ancien) { ecrire(id, parId.get(id), 'CREATION', []); return; }
+        const champs = Array.from(new Set([...Object.keys(ancien), ...Object.keys(neuf)])).filter(k => k !== 'history');
+        const changes = champs.filter(k => JSON.stringify(ancien[k] ?? null) !== JSON.stringify(neuf[k] ?? null))
+          .map(k => ({ field: k, oldVal: val(ancien[k]), newVal: val(neuf[k]) }));
+        if (changes.length > 0) ecrire(id, parId.get(id), 'MODIFICATION', changes);
+      });
+      avant.forEach((ancien, id) => { if (!apres.has(id)) ecrire(id, ancien, 'SUPPRESSION', []); });
+    }
+    this.instantanes.set(key, apres);
+  }
+
+  /** Enregistrement de données reçues du serveur : jamais journalisé sur l'appareil qui reçoit. */
+  private saveDepuisServeur<T>(key: string, data: T[]) {
+    this.journalSuspendu++;
+    try { this.save(key, data); } finally { this.journalSuspendu--; }
+  }
+
+  getJournalRegistre(cle: 'anomalie_edit_logs' | 'plan_action_edit_logs' | 'document_edit_logs'): any[] {
+    return (this.get<any>(cle) || []).slice().sort((a: any, b: any) => (b.modifiedAt || '').localeCompare(a.modifiedAt || ''));
+  }
+
   public save<T>(key: string, data: T[]) {
+    if (COLLECTIONS_JOURNALISEES[key]) this.journaliser(key, data as any[]);
     this.memoryCache.set(key, data);
     this.isoScoreCalcCache.clear();
     try {
@@ -2545,7 +2622,7 @@ class DB {
       'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 
       'revues_direction', 'registre_risques', 'hierarchy_categories', 'locked_months',
       'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'attachements_mensuels', 'biens_client', 'contrats_client', 'programme_audits', 'enlevements_dechets', 'equipements_etalonnage',
-      'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'fournisseurs', 'permis_travail', 'permis_edit_logs', 'audit_schedules', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'exigences_conformite', 'contexte_environnemental', 'site_configs', 'constats_audit', 'journal_salle_audit'
+      'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'fournisseurs', 'permis_travail', 'permis_edit_logs', 'audit_schedules', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'exigences_conformite', 'contexte_environnemental', 'site_configs', 'constats_audit', 'journal_salle_audit', 'anomalie_edit_logs', 'plan_action_edit_logs', 'document_edit_logs', 'visites_audit', 'pointages_visite_audit'
     ];
     let count = 0;
     collections.forEach(col => {
@@ -2569,7 +2646,7 @@ class DB {
       'vehicle_checks', 'env_monitoring', 'emergency_alerts', 'documents_iso', 
       'revues_direction', 'registre_risques', 'hierarchy_categories', 'locked_months',
       'objectifs_cibles', 'changements_sme', 'satisfaction_clients', 'attachements_mensuels', 'biens_client', 'contrats_client', 'programme_audits', 'enlevements_dechets', 'equipements_etalonnage',
-      'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'fournisseurs', 'permis_travail', 'permis_edit_logs', 'audit_schedules', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'exigences_conformite', 'contexte_environnemental', 'site_configs', 'constats_audit', 'journal_salle_audit'
+      'dialogues', 'dialogue_edit_logs', 'audit_edit_logs', 'risque_edit_logs', 'objectif_edit_logs', 'changement_edit_logs', 'fournisseur_edit_logs', 'loi_edit_logs', 'parametres_edit_logs', 'fournisseurs', 'permis_travail', 'permis_edit_logs', 'audit_schedules', 'iso_scores', 'lois_evaluations', 'exercices_urgence', 'coordinations_site', 'exigences_conformite', 'contexte_environnemental', 'site_configs', 'constats_audit', 'journal_salle_audit', 'anomalie_edit_logs', 'plan_action_edit_logs', 'document_edit_logs', 'visites_audit', 'pointages_visite_audit'
     ];
 
     let totalSynced = 0;
@@ -3088,6 +3165,51 @@ class DB {
     this.save('constats_audit', list.map(x => x.id === constatId ? item : x));
     const ok = await this.pushToFirebase('constats_audit', item);
     if (ok) this.save('constats_audit', (this.get<ConstatAudit>('constats_audit') || []).map(x => x.id === constatId ? { ...x, synced: true } : x));
+  }
+
+  // --- Plan de visite de l'auditeur ---
+  getVisitesAudit(): VisiteAudit[] {
+    return (this.get<VisiteAudit>('visites_audit') || []).slice().sort((a, b) => (b.dateDebut || '').localeCompare(a.dateDebut || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
+  }
+
+  async saveVisiteAudit(data: Omit<VisiteAudit, 'id' | 'site' | 'creePar' | 'createdAt' | 'synced'> & { id?: string }): Promise<VisiteAudit> {
+    const user = this.getCurrentUser();
+    if (!seesAllSites(user)) throw new Error("Salle d'audit : réservée à la Direction et au Superadmin.");
+    if (!(data.titre || '').trim()) throw new Error('Donnez un titre à la visite.');
+    if (!data.dateDebut || !data.dateFin || data.dateFin < data.dateDebut) throw new Error('Vérifiez les dates : la fin ne peut pas précéder le début.');
+    if (!data.sites || data.sites.length === 0) throw new Error('Choisissez au moins un site visité.');
+    if (!data.normes || data.normes.length === 0) throw new Error('Choisissez au moins une norme.');
+    const liste = this.get<VisiteAudit>('visites_audit') || [];
+    const existant = data.id ? liste.find(v => v.id === data.id) : undefined;
+    const item = {
+      ...(existant || {}), ...data, titre: data.titre.trim(), auditeurs: (data.auditeurs || '').trim(),
+      id: existant?.id || `vis-${crypto.randomUUID()}`, site: 'TOUS',
+      creePar: existant?.creePar || user?.name || 'Inconnu', createdAt: existant?.createdAt || new Date().toISOString(), synced: false
+    } as VisiteAudit;
+    this.save('visites_audit', existant ? liste.map(v => v.id === item.id ? item : v) : [item, ...liste]);
+    const ok = await this.pushToFirebase('visites_audit', item);
+    if (ok) this.save('visites_audit', (this.get<VisiteAudit>('visites_audit') || []).map(v => v.id === item.id ? { ...v, synced: true } : v));
+    return item;
+  }
+
+  getPointagesVisite(visiteId: string): PointageVisite[] {
+    return (this.get<PointageVisite>('pointages_visite_audit') || []).filter(p => p.visiteId === visiteId)
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  }
+
+  async addPointageVisite(data: Pick<PointageVisite, 'visiteId' | 'cleClause' | 'statut' | 'note'>): Promise<PointageVisite> {
+    const user = this.getCurrentUser();
+    if (!seesAllSites(user)) throw new Error("Salle d'audit : réservée à la Direction et au Superadmin.");
+    const note = (data.note || '').trim();
+    const item: PointageVisite = {
+      visiteId: data.visiteId, cleClause: data.cleClause, statut: data.statut, ...(note ? { note } : {}),
+      id: `pt-${crypto.randomUUID()}`, site: 'TOUS', date: new Date().toISOString(),
+      par: user?.name || 'Inconnu', parRole: roleLabel(user), synced: false
+    };
+    this.save('pointages_visite_audit', [item, ...(this.get<PointageVisite>('pointages_visite_audit') || [])]);
+    const ok = await this.pushToFirebase('pointages_visite_audit', item);
+    if (ok) this.save('pointages_visite_audit', (this.get<PointageVisite>('pointages_visite_audit') || []).map(x => x.id === item.id ? { ...x, synced: true } : x));
+    return item;
   }
 
   getJournalSalleAudit(): JournalSalleAudit[] {

@@ -195,6 +195,7 @@ export function EvenementModule() {
           renderItem={(item) => (
             <motion.div
               key={item.id}
+              data-focus-id={item.id}
               layout
               className="p-6 bg-white border border-gray-100 rounded-[2.5rem] shadow-sm relative overflow-hidden group"
             >

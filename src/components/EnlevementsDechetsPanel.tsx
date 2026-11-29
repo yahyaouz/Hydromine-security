@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { Recycle } from "lucide-react";
+import { lireFocusPreuve } from "../lib/focusPreuve";
 import { db } from "../lib/db";
 import { storage } from "../lib/firebase";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
@@ -49,10 +50,12 @@ export function EnlevementsDechetsPanel({ user, onLog, onSuccess }: { user: User
   const [uploadPct, setUploadPct] = useState<number | null>(null);
   const [list, setList] = useState<EnlevementDechet[]>(() => db.getEnlevementsDechets());
 
-  const visible = list
+  const tries = list
     .filter((x) => !ownSite || x.site === ownSite)
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, 15);
+    .sort((a, b) => b.date.localeCompare(a.date));
+  // Les 15 plus récents ; ouvert depuis la salle d'audit sur un enlèvement plus ancien : liste complète
+  const focus = lireFocusPreuve();
+  const visible = focus && tries.findIndex((x) => x.id === focus.id) >= 15 ? tries : tries.slice(0, 15);
 
   const typeConnu = TYPES_DECHETS.find((t) => t.id === typeId);
   const dangereux = typeId === TYPE_DECHET_AUTRE ? autreDangereux === "OUI" : !!typeConnu?.dangereux;
@@ -195,7 +198,7 @@ export function EnlevementsDechetsPanel({ user, onLog, onSuccess }: { user: User
     <p className="text-xs font-bold text-slate-400">Aucun enlèvement enregistré.</p>
   ) : (
     visible.map((x) => (
-      <p key={x.id} data-testid="dechet-row" className="text-[11px] font-bold text-slate-600">
+      <p key={x.id} data-focus-id={x.id} data-testid="dechet-row" className="text-[11px] font-bold text-slate-600">
         {x.date} • {x.site} • {x.typeDechet}{x.dangereux ? " (dangereux)" : ""} {qteLabel(x)} • {x.collecteur} • {x.destination ? DESTINATIONS_DECHET[x.destination] + " • " : ""}{x.numeroBordereau ? `bordereau ${x.numeroBordereau}` : "sans bordereau"}
         {x.scanUrl && x.scanUrl.startsWith("https://") ? (
           <> • <a href={x.scanUrl} target="_blank" rel="noopener noreferrer" className="text-indigo-600 underline">voir</a></>

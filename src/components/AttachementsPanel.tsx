@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { FileSignature } from "lucide-react";
+import { lireFocusPreuve } from "../lib/focusPreuve";
 import { db } from "../lib/db";
 import { storage } from "../lib/firebase";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
@@ -62,7 +63,7 @@ export function AttachementsPanel({
   const [scanNom, setScanNom] = useState("");
   const [uploadPct, setUploadPct] = useState<number | null>(null);
   const [list, setList] = useState<AttachementMensuel[]>(() => db.getAttachementsMensuels());
-  const [voirTout, setVoirTout] = useState(false);
+  const [voirTout, setVoirTout] = useState(() => Boolean(lireFocusPreuve())); // ouvert depuis la salle d'audit : liste complète
 
   const estSigne = (a: AttachementMensuel) => a.statut !== "EN_ATTENTE";
   const clientsSite = site ? db.getSiteConfig(site as Site).clients || [] : [];
@@ -233,7 +234,7 @@ export function AttachementsPanel({
     <p className="text-xs font-bold text-slate-400">Aucun attachement enregistré.</p>
   ) : (
     listeAff.map((a) => (
-      <p key={a.id} className="text-[11px] font-bold text-slate-600">
+      <p key={a.id} data-focus-id={a.id} className="text-[11px] font-bold text-slate-600">
         {a.periode} • {a.site} • {a.client} —{" "}
         {estSigne(a)
           ? <>signé le {a.dateSignature}{a.signataire ? ` par ${a.signataire}` : ""}{a.fonctionSignataire ? ` (${a.fonctionSignataire})` : ""}</>

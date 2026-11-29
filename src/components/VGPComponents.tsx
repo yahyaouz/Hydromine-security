@@ -237,6 +237,7 @@ export function VGPModule() {
               return (
                 <div
                   key={item.id}
+                  data-focus-id={item.id}
                   className={`p-6 bg-white border rounded-[2.5rem] shadow-sm space-y-4 hover:shadow-md transition-all relative overflow-hidden ${
                     isNonConforme ? "border-rose-100 bg-white" : "border-slate-100 bg-white"
                   }`}

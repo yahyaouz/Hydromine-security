@@ -357,6 +357,51 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Journal protégé des anomalies, actions correctives et documents ISO (salle d'audit v2) : création seule.
+    // La Direction y écrit aussi : elle valide des suppressions de documents, dont le journal ne doit pas être refusé.
+    match /anomalie_edit_logs/{id} {
+      allow get: if canReadSite(existing().site);
+      allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create: if (canWrite() || isDirection()) && isValidId(id) && canAccessSite(incoming().site)
+        && incoming().modifiedBy is string && incoming().changes is list;
+      allow update: if request.resource.data == resource.data;
+      allow delete: if false;
+    }
+    match /plan_action_edit_logs/{id} {
+      allow get: if canReadSite(existing().site);
+      allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create: if (canWrite() || isDirection()) && isValidId(id) && canAccessSite(incoming().site)
+        && incoming().modifiedBy is string && incoming().changes is list;
+      allow update: if request.resource.data == resource.data;
+      allow delete: if false;
+    }
+    match /document_edit_logs/{id} {
+      allow get: if canReadSite(existing().site);
+      allow list: if isApprovedUser() && (hasTousSiteAccess() || hasMatchingSiteAccess(resource.data.site));
+      allow create: if (canWrite() || isDirection()) && isValidId(id) && canAccessSite(incoming().site)
+        && incoming().modifiedBy is string && incoming().changes is list;
+      allow update: if request.resource.data == resource.data;
+      allow delete: if false;
+    }
+
+    // Plan de visite de l'auditeur : Direction et Superadmin. Visite : création et mise à jour, jamais de suppression.
+    match /visites_audit/{id} {
+      allow get, list: if isApprovedUser() && hasTousSiteAccess();
+      allow create, update: if isApprovedUser() && hasTousSiteAccess() && isValidId(id)
+        && incoming().titre is string && incoming().titre.size() > 0
+        && incoming().dateDebut is string && incoming().dateFin is string;
+      allow delete: if false;
+    }
+    // Pointages : chaque clic est une nouvelle ligne ; ni modification ni suppression
+    match /pointages_visite_audit/{id} {
+      allow get, list: if isApprovedUser() && hasTousSiteAccess();
+      allow create: if isApprovedUser() && hasTousSiteAccess() && isValidId(id)
+        && incoming().statut in ['VUE', 'A_REVOIR', 'HORS_PERIMETRE', 'A_FAIRE']
+        && incoming().visiteId is string && incoming().cleClause is string && incoming().par is string;
+      allow update: if request.resource.data == resource.data;
+      allow delete: if false;
+    }
+
     match /site_configs/{id} {
       allow read: if isApprovedUser();
       // Configuration d'un chantier : Superadmin, ou Responsable HSE / de chantier de ce chantier

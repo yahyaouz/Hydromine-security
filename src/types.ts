@@ -954,6 +954,36 @@ export interface JournalSalleAudit {
   synced?: boolean;
 }
 
+/** Visite d'audit (plan de visite de la salle d'audit) : créée et mise à jour par la Direction ou le Superadmin, jamais supprimée. */
+export interface VisiteAudit {
+  id: string;
+  site: 'TOUS';
+  titre: string;
+  contexte: ContexteAudit;
+  dateDebut: string;       // AAAA-MM-JJ
+  dateFin: string;
+  auditeurs: string;       // nom(s) de l'auditeur ou de l'organisme
+  sites: Site[];           // sites visités
+  normes: IsoNorme[];
+  creePar: string;
+  createdAt: string;
+  synced?: boolean;
+}
+
+/** Pointage d'une clause pendant la visite. Jamais modifié : l'état d'une clause est son dernier pointage. */
+export interface PointageVisite {
+  id: string;
+  site: 'TOUS';
+  visiteId: string;
+  cleClause: string;       // « ISO_9001|8.5.3 »
+  statut: 'VUE' | 'A_REVOIR' | 'HORS_PERIMETRE' | 'A_FAIRE';
+  note?: string;
+  date: string;            // horodatage ISO
+  par: string;
+  parRole: string;
+  synced?: boolean;
+}
+
 export interface IsoScoreResult {
   site: Site | 'TOUS';
   norme: IsoNorme;

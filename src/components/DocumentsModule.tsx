@@ -1057,6 +1057,7 @@ export function DocumentsModule() {
                   return (
                     <div
                       key={doc.id}
+                      data-focus-id={doc.id}
                       className="p-6 rounded-3xl bg-white border border-slate-200 hover:border-amber-500/50 transition-all flex flex-col justify-between space-y-4 shadow-sm hover:shadow-md group relative overflow-hidden"
                     >
                       <div className="space-y-3">
